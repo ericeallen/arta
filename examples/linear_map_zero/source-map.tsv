@@ -1,0 +1,6 @@
+core_path	before_line	source_sentence
+#[]	5	Define z = T 0
+#[0]	6	We have z = T (0 + 0)
+#[0, 1]	8	We have z = z + z
+#[0, 1, 1]	10	We have z + -z = (z + z) + -z
+#[0, 1, 1, 1]	12	Hence T 0 = 0, as desired

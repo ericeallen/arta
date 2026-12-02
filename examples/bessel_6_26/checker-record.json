@@ -1,0 +1,33 @@
+{"unusedLeadingCitationRejected": true,
+ "unusedLeadingCitationError":
+ "cited result or definition does not occur: Corpus.Axler.inner_sub_first",
+ "topLevelSentences": 7,
+ "surfaceChecked": true,
+ "structurallyEqual": false,
+ "stage": "complete",
+ "recordedWitnesses": 8,
+ "recordCommit": "f15b2924fdb42d4de024513773ae0dbc8152c559",
+ "record": "bessel_6_26.record.txt",
+ "proofNodes": 16,
+ "proof": "bessel_6_26",
+ "parsed": true,
+ "mutationRejected": true,
+ "mutationError":
+ "cited result or definition does not occur: Corpus.Axler.pythagoras",
+ "leaves": 8,
+ "leanVersion": "4.33.0",
+ "leanCommit": "d8b18978322de05a8f3dba51ef03cf5461676c17",
+ "leadingLaterLinkCitationAccepted": true,
+ "kernelChecked": true,
+ "kernelCalls": 18250,
+ "judgments": 37,
+ "inputSha256":
+ "4ad28826cfc12d58f38bf120cd0257e78b599ac5300cb18a1d8a2ab7b12e3655",
+ "inputBytes": 1424,
+ "headingMutationRejected": true,
+ "headingMutationError":
+ "parsed heading differs from the frozen theorem type: ∀ {m : ℕ} {e : Fin m → V} (v : V),\n  Corpus.Axler.IsOrthonormal e →\n    ¬∑ k, ‖⟪v,e k⟫‖ ^ 2 ≤\n        ‖v‖ ^ 2 versus ∀ {m : ℕ} {e : Fin m → V} (v : V), Corpus.Axler.IsOrthonormal e → ∑ k, ‖⟪v,e k⟫‖ ^ 2 ≤ ‖v‖ ^ 2",
+ "headingChecked": true,
+ "differences": 95,
+ "coreChecked": true,
+ "closerCalls": 8}

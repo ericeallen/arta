@@ -1,0 +1,152 @@
+# Optional traditional notation: --table scripts/render/notation.toml.
+# Default rendering preserves written names, relations, binders, and application syntax.
+# These semantic transformations are used only when this table is selected explicitly.
+#
+# Each entry maps a Lean term to LaTeX. The key is written in Lean, with holes:
+#   #1 … #9   any term, inserted where the template says
+#   #x        a bound name, as in "Finset.univ.filter fun #x => #1"
+# In the template, #1 inserts the term as it is (put it where brackets already surround it, as
+# in \sqrt{#1} or \lvert #1 \rvert), and #^1 inserts it as a base, bracketed unless it is an
+# atom or an application. A value is a string, or { tex = '…', prec = '…' } where the template's
+# outermost construct is not what the key's is: prec is one of atom, application, power, product,
+# sum, big, relation, not, and, or, implies, iff, binder, low.
+#
+# Use TOML's literal strings, in single quotes, so that a backslash is a backslash.
+#
+# More specific patterns win: "#1 ∈ Finset.univ \\ #2" before "#1 ∈ #2". A section
+# [namespace."A.B".names] or [namespace."A.B".patterns] applies in files whose namespace is A.B or
+# inside it, ahead of the global entries, so a paper's notation lives here with the rest.
+#
+# What no entry covers is typeset by rule: Fortress's identifiers (a single letter in italic, a
+# spelled-out Greek name as its letter, a name's trailing digits or Lean subscripts as a subscript,
+# a capitalized word in roman), the operators as their symbols, multiplication written `*` as
+# juxtaposition, division as a fraction; multiplication written `⋅` stays a centred dot.
+# Type ascriptions, coercion marks, casts and named arguments always remain visible.
+# A publication rule must include every bound argument in its template; a rule omitting
+# an argument leaves the matched source written instead.
+# A qualified name with no entry is set in monospace;
+# `arta_render.py --unknown` lists them, which is the list of entries to write next.
+
+[names]
+"ℝ" = '\mathbb{R}'
+"ℕ" = '\mathbb{N}'
+"ℤ" = '\mathbb{Z}'
+"ℚ" = '\mathbb{Q}'
+"ℂ" = '\mathbb{C}'
+"Real.pi" = '\pi'
+"π" = '\pi'
+"Complex.I" = '\mathrm{i}'
+"True" = '\top'
+"False" = '\bot'
+"∞" = '\infty'
+"⊤" = '\top'
+"⊥" = '\bot'
+"∅" = '\varnothing'
+"…" = '\ldots'
+"⋯" = '\cdots'
+"Set.univ" = '\mathrm{univ}'
+"id" = '\mathrm{id}'
+"Finset.univ" = '\mathrm{univ}'
+"Polynomial.X" = 'X'
+
+[patterns]
+# Roots, exponentials, absolute values.
+"Real.sqrt #1" = '\sqrt{#1}'
+"Real.exp #1" = { tex = 'e^{#1}', prec = 'power' }
+"Complex.exp #1" = { tex = 'e^{#1}', prec = 'power' }
+"abs #1" = { tex = '\lvert #1 \rvert', prec = 'atom' }
+"Complex.abs #1" = { tex = '\lvert #1 \rvert', prec = 'atom' }
+"star #1" = { tex = '\overline{#1}', prec = 'atom' }
+"starRingEnd ℂ #1" = { tex = '\overline{#1}', prec = 'atom' }
+
+# Counting.
+"Finset.card #1" = { tex = '\lvert #1 \rvert', prec = 'atom' }
+"Fintype.card #1" = { tex = '\lvert #1 \rvert', prec = 'atom' }
+"Nat.card #1" = { tex = '\lvert #1 \rvert', prec = 'atom' }
+"#1.card" = { tex = '\# #^1', prec = 'application' }
+"Nat.choose #1 #2" = { tex = '\binom{#1}{#2}', prec = 'atom' }
+"Nat.factorial #1" = { tex = '#^1!', prec = 'application' }
+
+# Finite sets.
+"Finset.range #1" = { tex = '\{0, \dots, #1 - 1\}', prec = 'atom' }
+"Finset.Icc #1 #2" = { tex = '[#1, #2]', prec = 'atom' }
+"Finset.Ico #1 #2" = { tex = '[#1, #2)', prec = 'atom' }
+"Set.Icc #1 #2" = { tex = '[#1, #2]', prec = 'atom' }
+"Set.Ioo #1 #2" = { tex = '(#1, #2)', prec = 'atom' }
+"Set.Ico #1 #2" = { tex = '[#1, #2)', prec = 'atom' }
+"Set.Ioc #1 #2" = { tex = '(#1, #2]', prec = 'atom' }
+"Set.Ioi #1" = { tex = '(#1, \infty)', prec = 'atom' }
+"Set.Ici #1" = { tex = '[#1, \infty)', prec = 'atom' }
+"Set.Iio #1" = { tex = '(-\infty, #1)', prec = 'atom' }
+"Set.Iic #1" = { tex = '(-\infty, #1]', prec = 'atom' }
+"Finset.Ioc #1 #2" = { tex = '(#1, #2]', prec = 'atom' }
+"Finset.Ioo #1 #2" = { tex = '(#1, #2)', prec = 'atom' }
+"Finset.univ.erase #1" = { tex = '\mathrm{univ} \setminus \{#1\}', prec = 'sum' }
+"Set.range #1" = { tex = '\operatorname{range} #^1', prec = 'application' }
+"Metric.ball #1 #2" = { tex = 'B(#1, #2)', prec = 'atom' }
+"Metric.closedBall #1 #2" = { tex = '\overline{B}(#1, #2)', prec = 'atom' }
+# `Fin.last n`, the greatest element of Fin (n + 1), is the number n.
+"Fin.last #1" = { tex = '#1', prec = 'atom' }
+"Finset.univ.filter fun #x => #1" = { tex = '\{#x \mid #1\}', prec = 'atom' }
+"Finset.filter (fun #x => #1) #2" = { tex = '\{#x \in #2 \mid #1\}', prec = 'atom' }
+# The membership a big operator's binder states: `∑ x ∈ Finset.univ \ {0, 1}` is a sum over x ∉ {0, 1}.
+"#1 ∈ Finset.univ \\ #2" = '#1 \notin #2'
+"#1 ∈ Finset.univ" = { tex = '#1', prec = 'atom' }
+"#1 ∈ Finset.range #2" = '0 \le #1 < #2'
+"#1 ∈ Finset.Icc #2 #3" = '#2 \le #1 \le #3'
+
+# Floors, ceilings, fractional parts, coprimality.
+"Nat.floor #1" = { tex = '\lfloor #1 \rfloor', prec = 'atom' }
+"Nat.ceil #1" = { tex = '\lceil #1 \rceil', prec = 'atom' }
+"Int.floor #1" = { tex = '\lfloor #1 \rfloor', prec = 'atom' }
+"Int.ceil #1" = { tex = '\lceil #1 \rceil', prec = 'atom' }
+"Int.fract #1" = { tex = '\{#1\}', prec = 'atom' }
+"Nat.Coprime #1 #2" = { tex = '\gcd(#1, #2) = 1', prec = 'relation' }
+
+# Ideals and quotients.
+"Ideal.span {#1}" = { tex = '(#1)', prec = 'atom' }
+"Ideal.Quotient.mk #1 #2" = { tex = '(#2 \bmod #1)', prec = 'atom' }
+"#1.IsMaximal" = { tex = '#1 \text{ is maximal}', prec = 'relation' }
+"#1.IsPrime" = { tex = '#1 \text{ is prime}', prec = 'relation' }
+
+# Predicates read as words.
+"Function.Injective #1" = { tex = '#1 \text{ is injective}', prec = 'relation' }
+"Function.Surjective #1" = { tex = '#1 \text{ is surjective}', prec = 'relation' }
+"Function.Bijective #1" = { tex = '#1 \text{ is bijective}', prec = 'relation' }
+"Nat.Prime #1" = { tex = '#1 \text{ is prime}', prec = 'relation' }
+"#1.IsPrimitive" = { tex = '#1 \text{ is primitive}', prec = 'relation' }
+"Even #1" = { tex = '#1 \text{ is even}', prec = 'relation' }
+"Odd #1" = { tex = '#1 \text{ is odd}', prec = 'relation' }
+
+# Calculus and linear algebra.
+"deriv #1 #2" = { tex = "#^1'(#2)", prec = 'application' }
+"Module.finrank #1 #2" = { tex = '\dim_{#1} #^2', prec = 'application' }
+"Polynomial.eval #1 #2" = { tex = '#^2(#1)', prec = 'application' }
+"LinearMap.ker #1" = { tex = '\ker #^1', prec = 'application' }
+"LinearMap.range #1" = { tex = '\operatorname{range} #^1', prec = 'application' }
+"Submodule.span #1 #2" = { tex = '\operatorname{span}_{#1} #^2', prec = 'application' }
+
+# Characters and Gauss sums (Mathlib's names; a paper section may rename them).
+"gaussSum #1 #2" = { tex = 'g(#1, #2)', prec = 'application' }
+"jacobiSum #1 #2" = { tex = 'J(#1, #2)', prec = 'application' }
+
+# --- The quasi-Riemann hypothesis transcription (Corpus/OpenAIMath/F003), in the paper's notation.
+
+[namespace."Corpus.OpenAIMath.F003".names]
+"O" = '\mathcal{O}'
+"FixedSet" = '\mathcal{S}'
+
+[namespace."Corpus.OpenAIMath.F003".patterns]
+# On ℂ the norm is the absolute value, which the paper writes |z|.
+"‖#1‖" = { tex = '\lvert #1 \rvert', prec = 'atom' }
+"gamma #1 #2" = { tex = '\gamma_{#1}(#2)', prec = 'application' }
+"chi (Ideal.span {#1}) #2" = { tex = '\chi_{#1}(#2)', prec = 'application' }
+"chi #1 #2" = { tex = '\chi_{#1}(#2)', prec = 'application' }
+"symbolChar (Ideal.span {#1})" = { tex = '\chi_{#1}', prec = 'atom' }
+"q #1" = { tex = 'q_{#1}', prec = 'atom' }
+"traceChar #1" = { tex = 'e(\,\cdot\,/#1)', prec = 'atom' }
+"gaussSum #1 #2" = { tex = '\tau(#1)', prec = 'application' }
+"τ #1" = { tex = '\tau_{#1}', prec = 'atom' }
+# The embedding 𝒪 → ℂ, which the paper does not write.
+"embed #1" = { tex = '#^1', prec = 'application' }
+"Primary #1" = { tex = '#1 \text{ primary}', prec = 'relation' }

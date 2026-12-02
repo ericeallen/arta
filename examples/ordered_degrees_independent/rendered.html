@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Arta: ordered_degrees_independent</title>
+<style>
+/* Secondary text is the ink around it, thinned: it stays readable on whatever that ink is read on
+   (WCAG AA), so nothing here is a gray of its own. */
+:root { color-scheme: light dark; --muted: color-mix(in srgb, currentColor 72%, transparent);
+  --ink: #1d232b; --rule: #dde1e6; --paper: #fbfbf9; --accent: #2c5aa0;
+  --soft: #eef2f8; --tag: #8a5a00; --tag-bg: #f6ecd8; --code: #f1f3f5;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Source Serif 4", Georgia, serif;
+  --mono: "SF Mono", Menlo, "JetBrains Mono", Consolas, monospace;
+  --unchecked-bg: #f2f2f2; --unchecked-rule: #808080; --sans: system-ui, sans-serif; }
+@media screen and (prefers-color-scheme: dark) { :root { --ink: #e4e7eb; --rule: #2d343d;
+  --paper: #15191e; --accent: #8fb0ec; --soft: #1e2632; --tag: #e0b04a; --tag-bg: #2c2412;
+  --code: #1d2228; --unchecked-bg: #242a31; --unchecked-rule: #9aa3ae; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.6 var(--serif);
+  -webkit-text-size-adjust: 100%; }
+header { position: sticky; top: 0; z-index: 2; color: var(--ink); background: var(--paper);
+  border-bottom: 1px solid var(--rule); padding: .5rem 1rem; display: flex; flex-wrap: wrap;
+  align-items: baseline; gap: .25rem 1rem; }
+header h1 { font-size: 1rem; font-weight: 600; margin: 0; flex: 1 1 auto; }
+nav { display: flex; gap: .5rem; font: 14px/1.4 system-ui, sans-serif; }
+nav label { border: 1px solid var(--rule); border-radius: 999px; padding: .15rem .7rem;
+  cursor: pointer; user-select: none; color: var(--muted); }
+/* Clipping keeps the native checkboxes in the Tab order; display:none would disable keyboard
+   access. Their associated visible labels carry the focus ring. */
+.toggle, .jt { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+#t-just:focus-visible ~ header label[for="t-just"], .jt:focus-visible + .jl {
+  outline: 2px solid var(--accent); outline-offset: 2px; }
+#t-just:checked ~ header label[for="t-just"] {
+  background: var(--soft); color: var(--accent); border-color: var(--accent); }
+main { max-width: 44rem; margin: 0 auto; padding: 1rem 1.1rem 4rem; }
+h2 { font-size: 1.15rem; margin: 2.2rem 0 .6rem; display: flex; flex-wrap: wrap;
+  align-items: baseline; gap: .2rem .8rem; }
+h2 .title { font-weight: 700; }
+.lean-name { font: .9em var(--mono); overflow-wrap: anywhere; }
+.stmt { margin: .6rem 0 1rem 2ch; }
+.stmt math { font-style: normal; }
+.stmt p { margin: 0; padding-left: 1.25em; text-indent: -1.25em; }
+.stmt ul, .standing ul { list-style: none; padding-left: 0; }
+.standing { border-left: 2px solid var(--accent); padding: .3rem .8rem; margin: 1rem 0; }
+.standing p { margin: .2rem 0; }
+.proof-head { margin: .8rem 0 .3rem; font-weight: 700; }
+.s { position: relative; margin: .35rem 0; padding-right: 1.8rem;
+  padding-left: 1.25em; text-indent: -1.25em; }
+.blk { margin-top: .2rem; margin-bottom: .5rem; }
+.calculation { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  max-width: 100%; margin: .35rem 0; align-items: baseline; column-gap: .3em;
+  container-type: inline-size; }
+.calc-row { display: contents; }
+.calc-right { min-width: 0; }
+/* An inline block's baseline is its last line: a left side that wraps keeps its relation beside
+   its last line, not its first, where `(fun z ↦` would seem to be followed by `= 1`.
+   WebKit sizes the row from that baseline as the left side lies before its column is resolved,
+   across the calculation's whole width, so a left side that wraps only in its column rose over
+   the line above. Its width is therefore its column's own, fit-content(45%), stated against the
+   calculation (`cqw`), and it breaks into the same lines in both layouts. */
+.calc-lhs { display: inline-block; max-width: 45cqw; min-width: min-content;
+  padding-left: 1.25em; text-indent: -1.25em; }
+.calc-right .s { margin: 0; }
+.proof-line .txt { white-space: pre-wrap; }
+.qed { text-align: right; margin: .2rem 0 0; }
+.jl { position: absolute; right: 0; top: .05rem; width: 1.4rem; text-align: center;
+  color: var(--muted); cursor: pointer; font: 13px/1.6 var(--mono); border-radius: 4px;
+  user-select: none; text-indent: 0; }
+.jl:hover, .jt:checked + .jl { color: var(--accent); background: var(--soft); }
+.just { display: none; margin: .3rem 0 .5rem; padding: .5rem .7rem; background: var(--code);
+  border-radius: 6px; font: 12.5px/1.45 var(--mono); white-space: pre-wrap; overflow-x: auto;
+  color: var(--ink); text-indent: 0; }
+.jt:checked ~ .just, #t-just:checked ~ main .just { display: block; }
+.note { margin-left: .6em; white-space: pre-wrap; }
+.unchecked { margin: .6rem 0; padding: .4rem .7rem; color: var(--ink);
+  font-family: var(--sans); font-style: normal; border-left: 3px solid var(--unchecked-rule);
+  background: var(--unchecked-bg); overflow-wrap: anywhere; text-indent: 0; }
+.unchecked-tag { display: block; font: 700 .65rem/1.4 var(--sans); letter-spacing: .04em; }
+/* The author's comments: quiet, and in grayscale still not the mathematics. */
+.comment { margin: .3rem 0; padding-left: .6em; border-left: 1px solid var(--muted);
+  color: var(--muted); font: .82em/1.45 var(--sans); overflow-wrap: anywhere; text-indent: 0; }
+.comment p { margin: .2rem 0; }
+.comment > .unchecked-tag { display: inline; }
+.comment-inline { display: inline-block; max-width: 100%; margin: .1rem 0; vertical-align: baseline;
+  white-space: normal; }
+.comment-math { margin: 0; padding: 0 .3em; font-family: var(--sans); }
+.prose p, .doc p { margin: .6rem 0; }
+.prose h2, .prose h3, .prose h4, .prose h5 { display: block; margin: 2.2rem 0 .5rem; line-height: 1.25; }
+.prose h2 { font-size: 1.6rem; }
+.prose h3 { font-size: 1.45rem; }
+.prose h4 { font-size: 1.3rem; }
+.prose h5 { font-size: 1.2rem; }
+blockquote { margin: .7rem 0; padding-left: 1rem; border-left: 3px solid var(--rule);
+  white-space: normal; }
+.md { display: block; margin: .35rem 0; overflow-x: auto; overflow-y: hidden; }
+.md math[display="block"] { text-align: left; margin-left: 0; margin-right: 0; }
+.md.math-wrap { padding-left: 1.25em; text-indent: -1.25em; overflow: visible; }
+.math-chunk { display: inline-block; text-indent: 0; }
+.narrow { display: none; }
+@media (max-width: 640px) { .wide { display: none; } .narrow { display: block; }
+  body { font-size: 17px; } main { padding: .8rem .8rem 3rem; } }
+.m math { white-space: nowrap; }
+code.lean { font: .82em var(--mono); color: var(--ink); background: var(--code); border-radius: 4px;
+  padding: 0 .25rem; white-space: pre-wrap; }
+.lean-fallback { font: .9em var(--mono); white-space: pre-wrap;
+  overflow-wrap: anywhere; }
+details.src { margin: 1rem 0 0; font: 13px system-ui, sans-serif; color: var(--muted); }
+details.src summary { cursor: pointer; }
+details.src pre { font: 12px/1.45 var(--mono); background: var(--code); padding: .6rem .8rem;
+  border-radius: 6px; overflow-x: auto; color: var(--ink); }
+section.other { margin: 1rem 0; }
+@media print { :root { --paper: white; }
+  .unchecked { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+math { font-size: 1.05em; }
+/* Temml-Local.css, the Temml stylesheet, is distributed under the MIT license. */
+/*
+Temml.woff2 is a clone of KaTeX_Script-Regular, except that the code points
+have been changed from ASCII to Unicode Mathematical Alphanumeric Symbols Script capitals,
+Unicode range 1D49C to 1D4B5.
+*/
+
+
+
+math {
+  font-family: "Cambria Math", 'STIXTwoMath-Regular', 'NotoSansMath-Regular', math;
+  font-style: normal;
+  font-weight: normal;
+  line-height: normal;
+  font-size-adjust: none;
+  text-indent: 0;
+  text-transform: none;
+  letter-spacing: normal;
+  word-wrap: normal;
+  direction: ltr;
+  /* Prevent Firefox from omitting the dot on i or j. */
+  font-feature-settings: "dtls" off;
+}
+
+math * {
+  border-color: currentColor;
+}
+
+/* display: block is necessary in Firefox and Safari.
+ * Not in Chromium, which recognizes display: "block math" written inline. */
+ math.tml-display {
+  display: block;
+  width: 100%;
+}
+
+*.mathcal {
+  /* NotoSans */
+  font-feature-settings: 'ss01';
+}
+
+math .mathscr {
+  font-family: "Temml";
+}
+
+mo.tml-prime {
+  font-family: Temml;
+}
+
+/* Cramped superscripts in WebKit */
+mfrac > :nth-child(2),
+msqrt,
+mover > :first-child {
+  math-shift: compact
+}
+
+.menclose {
+  display: inline-block;
+  position: relative;
+  padding: 0.5ex 0ex;
+}
+.tml-cancelto {
+  display: inline-block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.5ex 0ex;
+  background-color: currentColor;
+  /* Use the SVG as an alpha mask (painted by background-color) */
+  -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><defs><marker id='a' markerHeight='5' markerUnits='strokeWidth' markerWidth='7' orient='auto' refX='7' refY='2.5'><path fill='black' d='m0 0 7 2.5L0 5z'/></marker></defs><line x2='100%25' y1='100%25' stroke='black' stroke-width='.06em' marker-end='url(%23a)' vector-effect='non-scaling-stroke'/></svg>");
+          mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><defs><marker id='a' markerHeight='5' markerUnits='strokeWidth' markerWidth='7' orient='auto' refX='7' refY='2.5'><path fill='black' d='m0 0 7 2.5L0 5z'/></marker></defs><line x2='100%25' y1='100%25' stroke='black' stroke-width='.06em' marker-end='url(%23a)' vector-effect='non-scaling-stroke'/></svg>");
+  -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+          mask-size: 100% 100%;
+  -webkit-mask-position: 0 0;
+          mask-position: 0 0;
+}
+
+@supports (-moz-appearance: none) {
+  /* \vec w/o italic correction for Firefox */
+  .tml-vec {
+    transform: scale(0.75)
+  }
+  /* Fix \cancelto in Firefox */
+  .ff-narrow {
+    width: 0em;
+  }
+  .ff-nudge-left {
+    margin-left: -0.2em;
+  }
+  /* Squash hidden mrows in \bordermatrix. Messes with centering, but necessary to squash. */
+  .ff-squash mtd {
+    display: block;
+    height: 0;
+  }
+}
+
+@supports (not (-moz-appearance: none)) {
+  /* Chromium and WebKit */
+  /* prime vertical alignment */
+  mo.tml-prime {
+    font-family: Temml;
+  }
+  /* Italic correction on superscripts */
+  .tml-sml-pad {
+    padding-left: 0.05em;
+  }
+  .tml-med-pad {
+    padding-left: 0.10em;
+  }
+  .tml-lrg-pad {
+    padding-left: 0.15em;
+  }
+}
+
+@supports (-webkit-backdrop-filter: blur(1px)) {
+  /* WebKit vertical & italic correction on accents */
+  .wbk-acc {
+    /* lower by x-height distance */
+    transform: translate(0em, 0.431em);
+  }
+  .wbk-sml {
+    transform: translate(0.07em, 0);
+  }
+  .wbk-sml-acc {
+    transform: translate(0.07em, 0.431em);
+  }
+  .wbk-sml-vec {
+    transform: scale(0.75) translate(0.07em, 0);
+  }
+  .wbk-med {
+    transform: translate(0.14em, 0);
+  }
+  .wbk-med-acc {
+    transform: translate(0.14em, 0.431em);
+  }
+  .wbk-med-vec {
+    transform: scale(0.75) translate(0.14em, 0);
+  }
+  .wbk-lrg {
+    transform: translate(0.21em, 0);
+  }
+  .wbk-lrg-acc {
+    transform: translate(0.21em, 0.431em);
+  }
+  .wbk-lrg-vec {
+    transform: scale(0.75) translate(0.21em, 0);
+  }
+}
+
+/* \cancel & \phase use background images. Get them to print. */
+menclose {
+  -webkit-print-color-adjust: exact;  /* Chrome & Edge */
+          print-color-adjust: exact;
+}
+
+/* Array cell justification in Firefox & WebKit */
+.tml-right {
+  text-align: right;
+}
+.tml-left {
+  text-align: left;
+}
+
+/* For CD labels that grow to the left in Firefox and WebKit */
+.tml-shift-left { margin-left:-200% }
+
+/* Styles for Chromium only */
+@supports (not (-webkit-backdrop-filter: blur(1px))) and (not (-moz-appearance: none)) {
+  /* Italic correction on accents */
+  .chr-sml {
+    transform: translate(0.07em, 0)
+  }
+  .chr-sml-vec {
+    transform: scale(0.75) translate(0.07em, 0)
+  }
+  .chr-med {
+    transform: translate(0.14em, 0)
+  }
+  .chr-med-vec {
+    transform: scale(0.75) translate(0.14em, 0)
+  }
+  .chr-lrg {
+    transform: translate(0.21em, 0)
+  }
+  .chr-lrg-vec {
+    transform: scale(0.75) translate(0.21em, 0)
+  }
+
+  /* For CD labels that grow to the left */
+  .tml-shift-left { margin-left:-100% }
+
+  /* MathML Core & Chromium do not support the MathML 3.0 element <menclose> attributes. */
+  /* So use styles. */
+  menclose {
+    position: relative;
+    padding: 0.5ex 0ex;
+  }
+  
+    .tml-overline {
+    padding: 0.1em 0 0 0;
+    border-top: 0.065em solid;
+  }
+
+  .tml-underline {
+    padding: 0 0 0.1em 0;
+    border-bottom: 0.065em solid;
+  }
+
+  .tml-cancel {
+    display: inline-block;
+    position: absolute;
+    left: 0.5px;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    background-color: currentColor;
+  }
+  .upstrike {
+    clip-path: polygon(0.05em 100%, 0em calc(100% - 0.05em), calc(100% - 0.05em) 0em, 100% 0.05em);
+  }
+  .downstrike {
+    clip-path: polygon(0em 0.05em, 0.05em 0em, 100% calc(100% - 0.05em), calc(100% - 0.05em) 100%);
+  }
+  .sout {
+    clip-path: polygon(0em calc(55% + 0.0333em), 0em calc(55% - 0.0333em), 100% calc(55% - 0.0333em), 100% calc(55% + 0.0333em));
+  }
+  .tml-xcancel {
+    clip-path: polygon(0.05em 0em, 0em 0.05em, calc(50% - 0.05em) 50%, 0em calc(100% - 0.05em), 0.05em 100%, 50% calc(50% + 0.05em), calc(100% - 0.05em) 100%, 100% calc(100% - 0.05em), calc(50% + 0.05em) 50%, 100% 0.05em, calc(100% - 0.05em) 0%, 50% calc(50% - 0.05em));
+  }
+
+  .longdiv-top {
+    border-top: 0.067em solid;
+    padding: 0.1em 0.2em 0.2em 0.433em;
+  }
+  .longdiv-arc {
+    position: absolute;
+    top: 0;
+    bottom: 0.1em;
+    left: -0.4em;
+    width: 0.7em;
+    border: 0.067em solid;
+    transform: translateY(-0.067em);
+    border-radius: 70%;
+    clip-path: inset(0 0 0 0.4em);
+    box-sizing: border-box;}
+    .menclose {display: inline-block;
+    text-align: left;
+    position: relative;
+  }
+  
+  .phasor-bottom {
+    border-bottom: 0.067em solid;
+    padding: 0.2em 0.2em 0.1em 0.6em;
+  }
+  .phasor-angle {
+    display: inline-block;
+    position: absolute;
+    left: 0.5px;
+    bottom: -0.04em;
+    height: 100%;
+    aspect-ratio: 0.5;
+    background-color: currentColor;
+    clip-path: polygon(0.05em 100%, 0em calc(100% - 0.05em), calc(100% - 0.05em) 0em, 100% 0.05em);
+  }
+
+  .tml-fbox {
+    padding: 3pt;
+    border: 1px solid;
+  }
+
+  .circle-pad {
+    padding: 0.267em;
+  }
+  .textcircle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    left: 0;
+    border: 0.067em solid;
+    border-radius: 50%;
+   }
+
+   .actuarial {
+    padding: 0.03889em 0.03889em 0 0.03889em;
+    border-width: 0.08em 0.08em 0em 0em;
+    border-style: solid;
+    margin-right: 0.03889em;
+   }
+
+   /* Stretch \widetilde */
+  .tml-tilde-2 {
+    transform: scale(2.0, 1.1)
+  }
+  .tml-tilde-3 {
+    transform: scale(3.0, 1.1)
+  }
+  .tml-tilde-4 {
+    transform: scale(4.0, 1.1)
+  }
+  /* Stretch \widehat */
+  .tml-hat-1 {
+    transform: scale(1.9, 1.0)
+  }
+  .tml-hat-2 {
+    transform: scale(3.9, 1.0)
+  }
+  .tml-hat-3 {
+    transform: scale(5.8, 1.0)
+  }
+  .tml-hat-4 {
+    transform: scale(7.8, 1.0)
+  }
+  
+  /* set array cell justification */
+  .tml-right {
+    text-align: -webkit-right;
+  }
+  .tml-left {
+    text-align: -webkit-left;
+  }
+}
+
+.special-fraction {
+  font-family: 'STIX TWO', 'Times New Roman', Times, Tinos, serif;
+}
+
+/* flex-wrap for line-breaking in Chromium */
+math {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+math > mrow {
+  padding: 0.5ex 0ex;
+}
+
+/* Default mtd top padding is 0.5ex per MathML-Core and user-agent CSS */
+/* We adjust for jot and small */
+mtable.tml-jot > mtr > mtd {
+  padding-top: 0.7ex;
+  padding-bottom: 0.7ex;
+}
+mtable.tml-small mtd {
+  padding-top: 0.35ex;
+  padding-bottom: 0.35ex;
+}
+
+/* Firefox */
+@-moz-document url-prefix() {
+  /* Avoid flex-wrap */
+  math { display: inline; }
+  math > mrow { padding: 0 }
+  /* Adjust Firefox spacing between array rows */
+  mtd, mtable.tml-small mtd { padding-top: 0; padding-bottom: 0; }
+  mtable.tml-jot > mtr > mtd { padding-top: 0.2ex; padding-bottom: 0.2ex; }
+}
+
+/* AMS environment auto-numbering via CSS counter. */
+.tml-eqn::before {
+  counter-increment: tmlEqnNo;
+  content: "(" counter(tmlEqnNo) ")";
+}
+
+body {
+  counter-reset: tmlEqnNo;
+}
+</style>
+</head>
+<body>
+<input type="checkbox" id="t-just" class="toggle">
+<header>
+<h1>Arta: ordered_degrees_independent</h1>
+<nav>
+<label for="t-just">Justifications</label>
+</nav>
+</header>
+<main>
+<section class="result" id="ordered_degrees_independent">
+<h2><span class="title">Theorem <span class="lean-name">ordered_degrees_independent</span></span></h2>
+<div class="stmt"> <div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Let <span class="m" title="n ∈ ℕ"><math><mrow><mi>n</mi><mo>∈</mo><mi>ℕ</mi></mrow></math></span> and <span class="m" title="v : Fin (n + 1) → (F → F)"><math><mrow><mi>v</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>→</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>F</mi><mo>→</mo><mi>F</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span>.</span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Suppose <span class="m" title="∀ i, (v i) has degree i.val"><math><mrow><mi>∀</mi><mi>i</mi><mo separator="true">,</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>has</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>degree</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mi>i</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></mrow></math></span>.</span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Then <span class="m" title="v is linearly independent"><math><mrow><mi>v</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>linearly</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>independent</mi></mpadded></mrow></math></span>.</span></div></div></div>
+<div class="proof"><p class="proof-head">Proof</p>
+<div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L6"><span class="txt">We claim that <span class="m math-wrap" title="∀ i : Fin (n + 1), ∃ a : Fin (n + 1) → F,"><span class="math-chunk"><math><mrow><mi>∀</mi><mi>i</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo separator="true">,</mo><mi>∃</mi><mi>a</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>→</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mi>F</mi><mo separator="true">,</mo></mrow></math></span></span></span></div></div>
+<div class="proof-line" style="margin-left: 4ch"><div class="s" id="L7"><span class="txt"><span class="m math-wrap" title="a i ≠ 0 ∧ (∀ j, i.val &lt; j.val → a j = 0) ∧"><span class="math-chunk"><math><mrow><mi>a</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>≠</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mn>0</mn><mo lspace="0.2778em" rspace="0.2778em">∧</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>∀</mi><mi>j</mi><mo separator="true">,</mo><mrow><mi>i</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>&lt;</mo><mrow><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>→</mo><mi>a</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>=</mo><mn>0</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2778em" rspace="0.2778em">∧</mo></mrow></math></span></span></span></div></div>
+<div class="proof-line" style="margin-left: 6ch"><div class="s" id="L8"><span class="txt"><span class="m" title="∀ z : F, v i z = ∑ j, a j ⋅ z ^ j.val"><math><mrow><mi>∀</mi><mi>z</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mi>F</mi><mo separator="true">,</mo><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>z</mi><mo>=</mo><mo movablelimits="false">∑</mo><mi>j</mi><mo separator="true">,</mo><mi>a</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>⋅</mo><msup><mi>z</mi><mrow class="tml-sml-pad"><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></msup></mrow></math></span>, and call this <span class="m" title="representations"><math><mpadded lspace="0"><mi>representations</mi></mpadded></math></span></span></div></div><div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L9"><span class="txt">Let <span class="m" title="i ∈ Fin (n + 1)"><math><mrow><mi>i</mi><mo>∈</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L10"><span class="txt">Choose <span class="m" title="b : Fin (i.val + 1) → F"><math><mrow><mi>b</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mi>i</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>→</mo><mi>F</mi></mrow></math></span> such that</span></div></div>
+<div class="proof-line" style="margin-left: 4ch"><div class="s" id="L11"><input type="checkbox" class="jt" id="j11" aria-label="Justification for line 11"><label class="jl" for="j11" title="Show the justification">⊢</label><span class="txt"><span class="m math-wrap" title="b (Fin.last i.val) ≠ 0 ∧ ∀ z : F, v i z = ∑ j, b j ⋅ z ^ j.val"><span class="math-chunk"><math><mrow><mi>b</mi><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mrow><mi mathvariant="normal">F</mi><mspace></mspace></mrow><mrow><mi mathvariant="normal">i</mi><mspace></mspace></mrow><mrow><mi mathvariant="normal">n</mi><mspace></mspace></mrow><mi>.</mi><mrow><mi mathvariant="normal">l</mi><mspace></mspace></mrow><mrow><mi mathvariant="normal">a</mi><mspace></mspace></mrow><mrow><mi mathvariant="normal">s</mi><mspace></mspace></mrow><mrow><mi mathvariant="normal">t</mi><mspace></mspace></mrow></mrow><mspace width="0.1667em"></mspace><mrow><mi>i</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>≠</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mn>0</mn><mo lspace="0.2778em" rspace="0.2778em">∧</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mi>∀</mi><mi>z</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mi>F</mi><mo separator="true">,</mo><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>z</mi><mo>=</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo movablelimits="false">∑</mo><mi>j</mi><mo separator="true">,</mo><mi>b</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><msup><mi>z</mi><mrow class="tml-sml-pad"><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></msup></math></span></span></span><pre class="just">:= ‹∀ i, HasDegree (v i) i.val› i</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L13"><span class="txt">Define <span class="m" title="a = padFinite b (n + 1)"><math><mrow><mi>a</mi><mo>=</mo><mpadded lspace="0"><mi>padFinite</mi></mpadded><mspace width="0.1667em"></mspace><mi>b</mi><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L14"><input type="checkbox" class="jt" id="j14" aria-label="Justification for line 14"><label class="jl" for="j14" title="Show the justification">⊢</label><span class="txt">By padFinite_value, <span class="m" title="a i = b (Fin.last i.val)"><math><mrow><mi>a</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>=</mo><mi>b</mi><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mrow><mi mathvariant="normal">F</mi><mspace></mspace></mrow><mrow><mi mathvariant="normal">i</mi><mspace></mspace></mrow><mrow><mi mathvariant="normal">n</mi><mspace></mspace></mrow><mi>.</mi><mrow><mi mathvariant="normal">l</mi><mspace></mspace></mrow><mrow><mi mathvariant="normal">a</mi><mspace></mspace></mrow><mrow><mi mathvariant="normal">s</mi><mspace></mspace></mrow><mrow><mi mathvariant="normal">t</mi><mspace></mspace></mrow></mrow><mspace width="0.1667em"></mspace><mrow><mi>i</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span><pre class="just">:= padFinite_value (a := b) (j := Fin.last i.val) rfl</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L16"><input type="checkbox" class="jt" id="j16" aria-label="Justification for line 16"><label class="jl" for="j16" title="Show the justification">⊢</label><span class="txt">Hence <span class="m" title="a i ≠ 0"><math><mrow><mi>a</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>≠</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= rw [this, ‹b (Fin.last i.val) ≠ 0 ∧ ∀ z : F, v i z = ∑ j, b j ⋅ z ^ j.val›.1]</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L18"><span class="txt">We claim that <span class="m math-wrap" title="∀ j : Fin (n + 1), i.val &lt; j.val → a j = 0"><span class="math-chunk"><math><mrow><mi>∀</mi><mi>j</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo separator="true">,</mo><mrow><mi>i</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>&lt;</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mrow><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>→</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mi>a</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>=</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mn>0</mn></math></span></span></span></div></div><div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L19"><span class="txt">Let <span class="m" title="j ∈ Fin (n + 1)"><math><mrow><mi>j</mi><mo>∈</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L20"><span class="txt">Suppose <span class="m" title="i.val &lt; j.val"><math><mrow><mrow><mi>i</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>&lt;</mo><mrow><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L21"><input type="checkbox" class="jt" id="j21" aria-label="Justification for line 21"><label class="jl" for="j21" title="Show the justification">⊢</label><span class="txt">By padFinite_zero, <span class="m" title="a j = 0"><math><mrow><mi>a</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>=</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= padFinite_zero (a := b) (i := j) (Nat.succ_le_of_lt this)</pre></div></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L23"><span class="txt">We claim that <span class="m" title="∀ z : F, v i z = ∑ j, a j ⋅ z ^ j.val"><math><mrow><mi>∀</mi><mi>z</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mi>F</mi><mo separator="true">,</mo><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>z</mi><mo>=</mo><mo movablelimits="false">∑</mo><mi>j</mi><mo separator="true">,</mo><mi>a</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>⋅</mo><msup><mi>z</mi><mrow class="tml-sml-pad"><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></msup></mrow></math></span></span></div></div><div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L24"><span class="txt">Let <span class="m" title="z ∈ F"><math><mrow><mi>z</mi><mo>∈</mo><mi>F</mi></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L25"><input type="checkbox" class="jt" id="j25" aria-label="Justification for line 25"><label class="jl" for="j25" title="Show the justification">⊢</label><span class="txt">By sum_padFinite, <span class="m" title="v i z = ∑ j, a j ⋅ z ^ j.val"><math><mrow><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>z</mi><mo>=</mo><mo movablelimits="false">∑</mo><mi>j</mi><mo separator="true">,</mo><mi>a</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>⋅</mo><msup><mi>z</mi><mrow class="tml-sml-pad"><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></msup></mrow></math></span></span><pre class="just">:= rw [‹b (Fin.last i.val) ≠ 0 ∧ ∀ z : F, v i z = ∑ j, b j ⋅ z ^ j.val›.2 z, (sum_padFinite (a := b) (n := n + 1) (f := fun k ↦ z ^ k) (Nat.succ_le_of_lt i.isLt)).symm]</pre></div></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L27"><span class="txt">Then <span class="m" title="∃ a : Fin (n + 1) → F, a i ≠ 0 ∧"><math><mrow><mi>∃</mi><mi>a</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>→</mo><mi>F</mi><mo separator="true">,</mo><mi>a</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>≠</mo><mn>0</mn><mo lspace="0.2778em" rspace="0.2778em">∧</mo></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 4ch"><div class="s" id="L28"><input type="checkbox" class="jt" id="j28" aria-label="Justification for line 28"><label class="jl" for="j28" title="Show the justification">⊢</label><span class="txt"><span class="m math-wrap" title="(∀ j, i.val &lt; j.val → a j = 0) ∧ ∀ z : F, v i z = ∑ j, a j ⋅ z ^ j.val"><span class="math-chunk"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>∀</mi><mi>j</mi><mo separator="true">,</mo><mrow><mi>i</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>&lt;</mo><mrow><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>→</mo><mi>a</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>=</mo><mn>0</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2778em" rspace="0.2778em">∧</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mi>∀</mi><mi>z</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mi>F</mi><mo separator="true">,</mo><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>z</mi><mo>=</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo movablelimits="false">∑</mo><mi>j</mi><mo separator="true">,</mo><mi>a</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><msup><mi>z</mi><mrow class="tml-sml-pad"><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></msup></math></span></span></span><pre class="just">:= ⟨a, ‹a i ≠ 0›, ‹∀ j : Fin (n + 1), i.val &lt; j.val → a j = 0›, this⟩</pre></div></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L30"><span class="txt">For each <span class="m" title="i, choose A i : Fin (n + 1) → F"><math><mrow><mi>i</mi><mo separator="true">,</mo><mpadded lspace="0"><mi>choose</mi></mpadded><mspace width="0.1667em"></mspace><mi>A</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>→</mo><mi>F</mi></mrow></math></span> such that</span></div></div>
+<div class="proof-line" style="margin-left: 4ch"><div class="s" id="L31"><span class="txt"><span class="m math-wrap" title="(A i) i ≠ 0 ∧ (∀ j, i.val &lt; j.val → (A i) j = 0) ∧"><span class="math-chunk"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>A</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mspace width="0.1667em"></mspace><mi>i</mi><mo>≠</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mn>0</mn><mo lspace="0.2778em" rspace="0.2778em">∧</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>∀</mi><mi>j</mi><mo separator="true">,</mo><mrow><mi>i</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>&lt;</mo><mrow><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>→</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>A</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mspace width="0.1667em"></mspace><mi>j</mi><mo>=</mo><mn>0</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2778em" rspace="0.2778em">∧</mo></mrow></math></span></span></span></div></div>
+<div class="proof-line" style="margin-left: 6ch"><div class="s" id="L32"><input type="checkbox" class="jt" id="j32" aria-label="Justification for line 32"><label class="jl" for="j32" title="Show the justification">⊢</label><span class="txt"><span class="m math-wrap" title="∀ z : F, v i z = ∑ j, (A i) j ⋅ z ^ j.val"><span class="math-chunk"><math><mrow><mi>∀</mi><mi>z</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mi>F</mi><mo separator="true">,</mo><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>z</mi><mo>=</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo movablelimits="false">∑</mo><mi>j</mi><mo separator="true">,</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>A</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mspace width="0.1667em"></mspace><mi>j</mi><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><msup><mi>z</mi><mrow class="tml-sml-pad"><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></msup></math></span></span> using representations</span><pre class="just">:= representations</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L34"><span class="txt">Let <span class="m" title="c ∈ Fin (n + 1) → F"><math><mrow><mi>c</mi><mo>∈</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>→</mo><mi>F</mi></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L35"><span class="txt">Suppose <span class="m" title="∑ i, c i • v i = 0"><math><mrow><mo movablelimits="false">∑</mo><mi>i</mi><mo separator="true">,</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>=</mo><mn>0</mn></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L36"><span class="txt">Define <span class="m math-wrap" title="d = fun j : Fin (n + 1) ↦ ∑ i, c i ⋅ A i j"><span class="math-chunk"><math><mrow><mi>d</mi><mo>=</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mpadded lspace="0"><mi>fun</mi></mpadded><mspace width="0.1667em"></mspace><mi>j</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>↦</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo movablelimits="false">∑</mo><mi>i</mi><mo separator="true">,</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mi>A</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>j</mi></mrow></math></span></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L37"><span class="txt">We claim that <span class="m" title="∀ z : F, (∑ j, d j ⋅ z ^ j.val) = 0"><math><mrow><mi>∀</mi><mi>z</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mi>F</mi><mo separator="true">,</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo movablelimits="false">∑</mo><mi>j</mi><mo separator="true">,</mo><mi>d</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>⋅</mo><msup><mi>z</mi><mrow class="tml-sml-pad"><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></msup><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mn>0</mn></mrow></math></span></span></div></div><div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L38"><span class="txt">Let <span class="m" title="z ∈ F"><math><mrow><mi>z</mi><mo>∈</mo><mi>F</mi></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L39"><input type="checkbox" class="jt" id="j39" aria-label="Justification for line 39"><label class="jl" for="j39" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="(∑ i, c i • v i) z = 0"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo movablelimits="false">∑</mo><mi>i</mi><mo separator="true">,</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mspace width="0.1667em"></mspace><mi>z</mi><mo>=</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= congrFun ‹∑ i, c i • v i = 0› z</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L41"><input type="checkbox" class="jt" id="j41" aria-label="Justification for line 41"><label class="jl" for="j41" title="Show the justification">⊢</label><span class="txt">By sum_map, <span class="m" title="(∑ i, c i ⋅ v i z) = (∑ i, c i • v i) z"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo movablelimits="false">∑</mo><mi>i</mi><mo separator="true">,</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>⋅</mo><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>z</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo movablelimits="false">∑</mo><mi>i</mi><mo separator="true">,</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mspace width="0.1667em"></mspace><mi>z</mi></mrow></math></span></span><pre class="just">:= (sum_map Finset.univ (f := fun p : F → F ↦ p z)
+  (fun i ↦ c i • v i) rfl (fun _ _ ↦ rfl)).symm</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L44"><input type="checkbox" class="jt" id="j44" aria-label="Justification for line 44"><label class="jl" for="j44" title="Show the justification">⊢</label><span class="txt">Hence <span class="m" title="(∑ i, c i ⋅ v i z) = 0"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo movablelimits="false">∑</mo><mi>i</mi><mo separator="true">,</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>⋅</mo><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>z</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= this.trans ‹(∑ i, c i • v i) z = 0›</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L46"><span class="txt">We claim that <span class="m math-wrap" title="∀ i : Fin (n + 1), c i ⋅ v i z = c i ⋅ ∑ j, A i j ⋅ z ^ j.val"><span class="math-chunk"><math><mrow><mi>∀</mi><mi>i</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo separator="true">,</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>z</mi><mo>=</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo movablelimits="false">∑</mo><mi>j</mi><mo separator="true">,</mo><mi>A</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><msup><mi>z</mi><mrow class="tml-sml-pad"><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></msup></math></span></span></span></div></div><div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L47"><span class="txt">Let <span class="m" title="i ∈ Fin (n + 1)"><math><mrow><mi>i</mi><mo>∈</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L48"><input type="checkbox" class="jt" id="j48" aria-label="Justification for line 48"><label class="jl" for="j48" title="Show the justification">⊢</label><span class="txt">Then <span class="m math-wrap" title="c i ⋅ v i z = c i ⋅ ∑ j, A i j ⋅ z ^ j.val"><span class="math-chunk"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mi>v</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>z</mi><mo>=</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo movablelimits="false">∑</mo><mi>j</mi><mo separator="true">,</mo><mi>A</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><msup><mi>z</mi><mrow class="tml-sml-pad"><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></msup></math></span></span></span><pre class="just">:= rw [(‹∀ i, A i i ≠ 0 ∧ (∀ j, i.val &lt; j.val → A i j = 0) ∧ ∀ z : F, v i z = ∑ j, A i j ⋅ z ^ j.val› i).2.2 z]</pre></div></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L50"><input type="checkbox" class="jt" id="j50" aria-label="Justification for line 50"><label class="jl" for="j50" title="Show the justification">⊢</label><span class="txt">By sum_equal, <span class="m" title="(∑ i, c i ⋅ ∑ j, A i j ⋅ z ^ j.val) = 0"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo movablelimits="false">∑</mo><mi>i</mi><mo separator="true">,</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>⋅</mo><mo movablelimits="false">∑</mo><mi>j</mi><mo separator="true">,</mo><mi>A</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>⋅</mo><msup><mi>z</mi><mrow class="tml-sml-pad"><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></msup><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= rw [(sum_equal (S := Finset.univ) (fun i _ ↦ this i)).symm, ‹(∑ i, c i ⋅ v i z) = 0›]</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L52"><span class="txt">By weighted_sum_interchange,</span></div></div>
+<div class="proof-line" style="margin-left: 4ch"><div class="s" id="L53"><input type="checkbox" class="jt" id="j53" aria-label="Justification for line 53"><label class="jl" for="j53" title="Show the justification">⊢</label><span class="txt"><span class="m math-wrap" title="(∑ j, d j ⋅ z ^ j.val) = ∑ i, c i ⋅ ∑ j, A i j ⋅ z ^ j.val"><span class="math-chunk"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo movablelimits="false">∑</mo><mi>j</mi><mo separator="true">,</mo><mi>d</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>⋅</mo><msup><mi>z</mi><mrow class="tml-sml-pad"><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></msup><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo movablelimits="false">∑</mo><mi>i</mi><mo separator="true">,</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo movablelimits="false">∑</mo><mi>j</mi><mo separator="true">,</mo><mi>A</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><msup><mi>z</mi><mrow class="tml-sml-pad"><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></msup></math></span></span></span><pre class="just">:= (weighted_sum_interchange (c := c) (h := A) (v := fun j ↦ z ^ j.val)).symm</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L55"><input type="checkbox" class="jt" id="j55" aria-label="Justification for line 55"><label class="jl" for="j55" title="Show the justification">⊢</label><span class="txt">Hence <span class="m" title="(∑ j, d j ⋅ z ^ j.val) = 0"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo movablelimits="false">∑</mo><mi>j</mi><mo separator="true">,</mo><mi>d</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>⋅</mo><msup><mi>z</mi><mrow class="tml-sml-pad"><mi>j</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></msup><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= this.trans ‹(∑ i, c i ⋅ ∑ j, A i j ⋅ z ^ j.val) = 0›</pre></div></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L57"><input type="checkbox" class="jt" id="j57" aria-label="Justification for line 57"><label class="jl" for="j57" title="Show the justification">⊢</label><span class="txt">By zero_polynomial_coefficients, <span class="m" title="∀ j, d j = 0"><math><mrow><mi>∀</mi><mi>j</mi><mo separator="true">,</mo><mi>d</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>=</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= zero_polynomial_coefficients (a := d) this</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L59"><span class="txt">We claim that <span class="m" title="¬ ∃ i : Fin (n + 1), c i ≠ 0"><math><mrow><mo form="prefix" stretchy="false">¬</mo><mi>∃</mi><mi>i</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo separator="true">,</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>≠</mo><mn>0</mn></mrow></math></span></span></div></div><div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L60"><span class="txt">Suppose <span class="m" title="∃ i : Fin (n + 1), c i ≠ 0"><math><mrow><mi>∃</mi><mi>i</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo separator="true">,</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>≠</mo><mn>0</mn></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L61"><span class="txt">Define <span class="m" title="nonzero = fun i : Fin (n + 1) ↦ c i ≠ 0"><math><mrow><mpadded lspace="0"><mi>nonzero</mi></mpadded><mo>=</mo><mpadded lspace="0"><mi>fun</mi></mpadded><mspace width="0.1667em"></mspace><mi>i</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>↦</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>≠</mo><mn>0</mn></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L62"><span class="txt">Choose <span class="m" title="k ∈ Fin (n + 1)"><math><mrow><mi>k</mi><mo>∈</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span> such that <span class="m" title="c k ≠ 0 ∧ ∀ i, c i ≠ 0 → i ≤ k"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>≠</mo><mn>0</mn><mo lspace="0.2778em" rspace="0.2778em">∧</mo><mi>∀</mi><mi>i</mi><mo separator="true">,</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>≠</mo><mn>0</mn><mo>→</mo><mi>i</mi><mo>≤</mo><mi>k</mi></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 4ch"><div class="s" id="L63"><input type="checkbox" class="jt" id="j63" aria-label="Justification for line 63"><label class="jl" for="j63" title="Show the justification">⊢</label><span class="txt">using greatest_finite_index</span><pre class="just">:= greatest_finite_index (P := nonzero) ‹∃ i : Fin (n + 1), c i ≠ 0›</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L65"><span class="txt">We claim that <span class="m math-wrap" title="∀ i : Fin (n + 1), i ≠ k → c i ⋅ A i k = 0"><span class="math-chunk"><math><mrow><mi>∀</mi><mi>i</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo separator="true">,</mo><mi>i</mi><mo>≠</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mi>k</mi><mo>→</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mi>A</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mn>0</mn></math></span></span></span></div></div><div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L66"><span class="txt">Let <span class="m" title="i ∈ Fin (n + 1)"><math><mrow><mi>i</mi><mo>∈</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L67"><span class="txt">Suppose <span class="m" title="i ≠ k"><math><mrow><mi>i</mi><mo>≠</mo><mi>k</mi></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L68"><span class="txt">We consider the cases of <span class="m" title="i.val &lt; k.val"><math><mrow><mrow><mi>i</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>&lt;</mo><mrow><mi>k</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L69"><span class="txt">Case <span class="m" title="i.val &lt; k.val"><math><mrow><mrow><mi>i</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>&lt;</mo><mrow><mi>k</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></mrow></math></span></span></div></div><div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L70"><input type="checkbox" class="jt" id="j70" aria-label="Justification for line 70"><label class="jl" for="j70" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="A i k = 0"><math><mrow><mi>A</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= (‹∀ i, A i i ≠ 0 ∧ (∀ j, i.val &lt; j.val → A i j = 0) ∧
+  ∀ z : F, v i z = ∑ j, A i j ⋅ z ^ j.val› i).2.1 k this</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L73"><input type="checkbox" class="jt" id="j73" aria-label="Justification for line 73"><label class="jl" for="j73" title="Show the justification">⊢</label><span class="txt">Then <span class="m" title="c i ⋅ A i k = 0"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>⋅</mo><mi>A</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= simp only [this, MulZeroClass.mul_zero (c i)]</pre></div></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L75"><span class="txt">Case <span class="m" title="¬ i.val &lt; k.val"><math><mrow><mo form="prefix" stretchy="false">¬</mo><mrow><mi>i</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>&lt;</mo><mrow><mi>k</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></mrow></math></span></span></div></div><div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L76"><span class="txt">We claim that <span class="m" title="c i = 0"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>=</mo><mn>0</mn></mrow></math></span></span></div></div><div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L77"><span class="txt">Suppose for a contradiction that <span class="m" title="c i ≠ 0"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>≠</mo><mn>0</mn></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L78"><input type="checkbox" class="jt" id="j78" aria-label="Justification for line 78"><label class="jl" for="j78" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="i ≤ k"><math><mrow><mi>i</mi><mo>≤</mo><mi>k</mi></mrow></math></span></span><pre class="just">:= ‹c k ≠ 0 ∧ ∀ i, c i ≠ 0 → i ≤ k›.2 i this</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L80"><input type="checkbox" class="jt" id="j80" aria-label="Justification for line 80"><label class="jl" for="j80" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="i.val = k.val"><math><mrow><mrow><mi>i</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow><mo>=</mo><mrow><mi>k</mi><mi>.</mi><mpadded lspace="0"><mi>val</mi></mpadded></mrow></mrow></math></span></span><pre class="just">:= omega [‹¬ i.val &lt; k.val›, this]</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L82"><input type="checkbox" class="jt" id="j82" aria-label="Justification for line 82"><label class="jl" for="j82" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="i = k"><math><mrow><mi>i</mi><mo>=</mo><mi>k</mi></mrow></math></span></span><pre class="just">:= Fin.ext this</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L84"><span class="txt"><span class="m" title="This is a contradiction"><math><mrow><mpadded lspace="0"><mi>This</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mi>a</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>contradiction</mi></mpadded></mrow></math></span></span></div></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L85"><input type="checkbox" class="jt" id="j85" aria-label="Justification for line 85"><label class="jl" for="j85" title="Show the justification">⊢</label><span class="txt">Then <span class="m" title="c i ⋅ A i k = 0"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>⋅</mo><mi>A</mi><mspace width="0.1667em"></mspace><mi>i</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= simp only [this, MulZeroClass.zero_mul (A i k)]</pre></div></div></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L87"><input type="checkbox" class="jt" id="j87" aria-label="Justification for line 87"><label class="jl" for="j87" title="Show the justification">⊢</label><span class="txt">By sum_at_single, <span class="m" title="d k = c k ⋅ A k k"><math><mrow><mi>d</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>⋅</mo><mi>A</mi><mspace width="0.1667em"></mspace><mi>k</mi><mspace width="0.1667em"></mspace><mi>k</mi></mrow></math></span></span><pre class="just">:= sum_at_single (f := fun i ↦ c i ⋅ A i k) this</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L89"><input type="checkbox" class="jt" id="j89" aria-label="Justification for line 89"><label class="jl" for="j89" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="c k ⋅ A k k = 0"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>⋅</mo><mi>A</mi><mspace width="0.1667em"></mspace><mi>k</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= rw [this.symm, ‹∀ j, d j = 0› k]</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L91"><input type="checkbox" class="jt" id="j91" aria-label="Justification for line 91"><label class="jl" for="j91" title="Show the justification">⊢</label><span class="txt">By product_zero, <span class="m" title="c k = 0 ∨ A k k = 0"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn><mo lspace="0.2778em" rspace="0.2778em">∨</mo><mi>A</mi><mspace width="0.1667em"></mspace><mi>k</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= (product_zero (c k) (A k k)).mp this</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L93"><input type="checkbox" class="jt" id="j93" aria-label="Justification for line 93"><label class="jl" for="j93" title="Show the justification">⊢</label><span class="txt">We consider the cases <span class="m" title="c k = 0 and A k k = 0"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>and</mi></mpadded><mspace width="0.1667em"></mspace><mi>A</mi><mspace width="0.1667em"></mspace><mi>k</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= this</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L95"><span class="txt">Case <span class="m" title="c k = 0"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn></mrow></math></span></span></div></div><div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L96"><span class="txt"><span class="m" title="This is a contradiction"><math><mrow><mpadded lspace="0"><mi>This</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mi>a</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>contradiction</mi></mpadded></mrow></math></span></span></div></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L97"><span class="txt">Case <span class="m" title="A k k = 0"><math><mrow><mi>A</mi><mspace width="0.1667em"></mspace><mi>k</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn></mrow></math></span></span></div></div><div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L98"><input type="checkbox" class="jt" id="j98" aria-label="Justification for line 98"><label class="jl" for="j98" title="Show the justification">⊢</label><span class="txt">But <span class="m" title="A k k ≠ 0"><math><mrow><mi>A</mi><mspace width="0.1667em"></mspace><mi>k</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>≠</mo><mn>0</mn></mrow></math></span>, a contradiction</span><pre class="just">:= (‹∀ i, A i i ≠ 0 ∧ (∀ j, i.val &lt; j.val → A i j = 0) ∧
+  ∀ z : F, v i z = ∑ j, A i j ⋅ z ^ j.val› k).1</pre></div></div></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L101"><span class="txt">Let <span class="m" title="i ∈ Fin (n + 1)"><math><mrow><mi>i</mi><mo>∈</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L102"><span class="txt">Suppose for a contradiction that <span class="m" title="c i ≠ 0"><math><mrow><mi>c</mi><mspace width="0.1667em"></mspace><mi>i</mi><mo>≠</mo><mn>0</mn></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L103"><input type="checkbox" class="jt" id="j103" aria-label="Justification for line 103"><label class="jl" for="j103" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="∃ j : Fin (n + 1), c j ≠ 0"><math><mrow><mi>∃</mi><mi>j</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo separator="true">,</mo><mi>c</mi><mspace width="0.1667em"></mspace><mi>j</mi><mo>≠</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= ⟨i, this⟩</pre></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L105"><span class="txt"><span class="m" title="This is a contradiction"><math><mrow><mpadded lspace="0"><mi>This</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mi>a</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>contradiction</mi></mpadded></mrow></math></span></span></div></div></div>
+<p class="qed">∎</p></div>
+<details class="src"><summary>Lean source (line 1)</summary><pre>Theorem ordered_degrees_independent
+  Let n ∈ ℕ and v : Fin (n + 1) → (F → F).
+  Suppose ∀ i, (v i) has degree i.val.
+  Then v is linearly independent.
+Proof
+  We claim that ∀ i : Fin (n + 1), ∃ a : Fin (n + 1) → F,
+      a i ≠ 0 ∧ (∀ j, i.val &lt; j.val → a j = 0) ∧
+        ∀ z : F, v i z = ∑ j, a j ⋅ z ^ j.val, and call this representations
+    Let i ∈ Fin (n + 1)
+    Choose b : Fin (i.val + 1) → F such that
+        b (Fin.last i.val) ≠ 0 ∧ ∀ z : F, v i z = ∑ j, b j ⋅ z ^ j.val
+      := ‹∀ i, HasDegree (v i) i.val› i
+    Define a = padFinite b (n + 1)
+    By padFinite_value, a i = b (Fin.last i.val)
+      := padFinite_value (a := b) (j := Fin.last i.val) rfl
+    Hence a i ≠ 0
+      := rw [this, ‹b (Fin.last i.val) ≠ 0 ∧ ∀ z : F, v i z = ∑ j, b j ⋅ z ^ j.val›.1]
+    We claim that ∀ j : Fin (n + 1), i.val &lt; j.val → a j = 0
+      Let j ∈ Fin (n + 1)
+      Suppose i.val &lt; j.val
+      By padFinite_zero, a j = 0
+        := padFinite_zero (a := b) (i := j) (Nat.succ_le_of_lt this)
+    We claim that ∀ z : F, v i z = ∑ j, a j ⋅ z ^ j.val
+      Let z ∈ F
+      By sum_padFinite, v i z = ∑ j, a j ⋅ z ^ j.val
+        := rw [‹b (Fin.last i.val) ≠ 0 ∧ ∀ z : F, v i z = ∑ j, b j ⋅ z ^ j.val›.2 z, (sum_padFinite (a := b) (n := n + 1) (f := fun k ↦ z ^ k) (Nat.succ_le_of_lt i.isLt)).symm]
+    Then ∃ a : Fin (n + 1) → F, a i ≠ 0 ∧
+        (∀ j, i.val &lt; j.val → a j = 0) ∧ ∀ z : F, v i z = ∑ j, a j ⋅ z ^ j.val
+      := ⟨a, ‹a i ≠ 0›, ‹∀ j : Fin (n + 1), i.val &lt; j.val → a j = 0›, this⟩
+  For each i, choose A i : Fin (n + 1) → F such that
+      (A i) i ≠ 0 ∧ (∀ j, i.val &lt; j.val → (A i) j = 0) ∧
+        ∀ z : F, v i z = ∑ j, (A i) j ⋅ z ^ j.val using representations
+    := representations
+  Let c ∈ Fin (n + 1) → F
+  Suppose ∑ i, c i • v i = 0
+  Define d = fun j : Fin (n + 1) ↦ ∑ i, c i ⋅ A i j
+  We claim that ∀ z : F, (∑ j, d j ⋅ z ^ j.val) = 0
+    Let z ∈ F
+    We have (∑ i, c i • v i) z = 0
+      := congrFun ‹∑ i, c i • v i = 0› z
+    By sum_map, (∑ i, c i ⋅ v i z) = (∑ i, c i • v i) z
+      := (sum_map Finset.univ (f := fun p : F → F ↦ p z)
+        (fun i ↦ c i • v i) rfl (fun _ _ ↦ rfl)).symm
+    Hence (∑ i, c i ⋅ v i z) = 0
+      := this.trans ‹(∑ i, c i • v i) z = 0›
+    We claim that ∀ i : Fin (n + 1), c i ⋅ v i z = c i ⋅ ∑ j, A i j ⋅ z ^ j.val
+      Let i ∈ Fin (n + 1)
+      Then c i ⋅ v i z = c i ⋅ ∑ j, A i j ⋅ z ^ j.val
+        := rw [(‹∀ i, A i i ≠ 0 ∧ (∀ j, i.val &lt; j.val → A i j = 0) ∧ ∀ z : F, v i z = ∑ j, A i j ⋅ z ^ j.val› i).2.2 z]
+    By sum_equal, (∑ i, c i ⋅ ∑ j, A i j ⋅ z ^ j.val) = 0
+      := rw [(sum_equal (S := Finset.univ) (fun i _ ↦ this i)).symm, ‹(∑ i, c i ⋅ v i z) = 0›]
+    By weighted_sum_interchange,
+        (∑ j, d j ⋅ z ^ j.val) = ∑ i, c i ⋅ ∑ j, A i j ⋅ z ^ j.val
+      := (weighted_sum_interchange (c := c) (h := A) (v := fun j ↦ z ^ j.val)).symm
+    Hence (∑ j, d j ⋅ z ^ j.val) = 0
+      := this.trans ‹(∑ i, c i ⋅ ∑ j, A i j ⋅ z ^ j.val) = 0›
+  By zero_polynomial_coefficients, ∀ j, d j = 0
+    := zero_polynomial_coefficients (a := d) this
+  We claim that ¬ ∃ i : Fin (n + 1), c i ≠ 0
+    Suppose ∃ i : Fin (n + 1), c i ≠ 0
+    Define nonzero = fun i : Fin (n + 1) ↦ c i ≠ 0
+    Choose k ∈ Fin (n + 1) such that c k ≠ 0 ∧ ∀ i, c i ≠ 0 → i ≤ k
+        using greatest_finite_index
+      := greatest_finite_index (P := nonzero) ‹∃ i : Fin (n + 1), c i ≠ 0›
+    We claim that ∀ i : Fin (n + 1), i ≠ k → c i ⋅ A i k = 0
+      Let i ∈ Fin (n + 1)
+      Suppose i ≠ k
+      We consider the cases of i.val &lt; k.val
+      Case i.val &lt; k.val
+        We have A i k = 0
+          := (‹∀ i, A i i ≠ 0 ∧ (∀ j, i.val &lt; j.val → A i j = 0) ∧
+            ∀ z : F, v i z = ∑ j, A i j ⋅ z ^ j.val› i).2.1 k this
+        Then c i ⋅ A i k = 0
+          := simp only [this, MulZeroClass.mul_zero (c i)]
+      Case ¬ i.val &lt; k.val
+        We claim that c i = 0
+          Suppose for a contradiction that c i ≠ 0
+          We have i ≤ k
+            := ‹c k ≠ 0 ∧ ∀ i, c i ≠ 0 → i ≤ k›.2 i this
+          We have i.val = k.val
+            := omega [‹¬ i.val &lt; k.val›, this]
+          We have i = k
+            := Fin.ext this
+          This is a contradiction
+        Then c i ⋅ A i k = 0
+          := simp only [this, MulZeroClass.zero_mul (A i k)]
+    By sum_at_single, d k = c k ⋅ A k k
+      := sum_at_single (f := fun i ↦ c i ⋅ A i k) this
+    We have c k ⋅ A k k = 0
+      := rw [this.symm, ‹∀ j, d j = 0› k]
+    By product_zero, c k = 0 ∨ A k k = 0
+      := (product_zero (c k) (A k k)).mp this
+    We consider the cases c k = 0 and A k k = 0
+      := this
+    Case c k = 0
+      This is a contradiction
+    Case A k k = 0
+      But A k k ≠ 0, a contradiction
+        := (‹∀ i, A i i ≠ 0 ∧ (∀ j, i.val &lt; j.val → A i j = 0) ∧
+          ∀ z : F, v i z = ∑ j, A i j ⋅ z ^ j.val› k).1
+  Let i ∈ Fin (n + 1)
+  Suppose for a contradiction that c i ≠ 0
+  We have ∃ j : Fin (n + 1), c j ≠ 0
+    := ⟨i, this⟩
+  This is a contradiction</pre></details></section>
+</main>
+</body>
+</html>

@@ -1,0 +1,60 @@
+version = 1
+
+[[annotations]]
+path = ["metatheory/**", "semantics/check_quotes.py", "examples/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Eric Allen"
+SPDX-License-Identifier = "Apache-2.0"
+
+# The root README, the semantics document and nine examples contain Axler's transcribed text.
+# Code, generated records and authored mathematical justifications retain their license.
+[[annotations]]
+path = [
+    "README.md",
+    "semantics/README.md",
+    "examples/bessel_6_26/*.lean", "examples/bessel_6_26/README.md",
+    "examples/bessel_6_26/source-map.tsv",
+    "examples/linear_map_zero/*.lean", "examples/linear_map_zero/README.md",
+    "examples/linear_map_zero/source-map.tsv",
+    "examples/norm_basic/*.lean", "examples/norm_basic/README.md",
+    "examples/norm_basic/source-map.tsv",
+    "examples/orthogonality_zero/*.lean", "examples/orthogonality_zero/README.md",
+    "examples/orthogonality_zero/source-map.tsv",
+    "examples/orthonormal_length_dim/*.lean", "examples/orthonormal_length_dim/README.md",
+    "examples/orthonormal_length_dim/source-map.tsv",
+    "examples/orthonormal_linIndep/*.lean", "examples/orthonormal_linIndep/README.md",
+    "examples/orthonormal_linIndep/source-map.tsv",
+    "examples/parallelogram/*.lean", "examples/parallelogram/README.md",
+    "examples/parallelogram/source-map.tsv",
+    "examples/pythagoras/*.lean", "examples/pythagoras/README.md",
+    "examples/pythagoras/source-map.tsv",
+    "examples/zero_smul/*.lean", "examples/zero_smul/README.md",
+    "examples/zero_smul/source-map.tsv",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2024 Sheldon Axler", "2026 Eric Allen"]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+# Each rendering embeds Temml. Give the complete set of licenses in a single
+# annotation for that file, including the authors of its proof and code.
+[[annotations]]
+path = [
+    "examples/bessel_6_26/rendered.html",
+    "examples/linear_map_zero/rendered.html",
+    "examples/norm_basic/rendered.html",
+    "examples/orthogonality_zero/rendered.html",
+    "examples/orthonormal_length_dim/rendered.html",
+    "examples/orthonormal_linIndep/rendered.html",
+    "examples/parallelogram/rendered.html",
+    "examples/pythagoras/rendered.html",
+    "examples/zero_smul/rendered.html",
+]
+precedence = "override"
+SPDX-FileCopyrightText = ["2024 Sheldon Axler", "2026 Eric Allen", "2020 Ron Kok"]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0 AND MIT"
+
+[[annotations]]
+path = ["examples/scalar_neg_smul/rendered.html", "examples/ordered_degrees_independent/rendered.html"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Eric Allen", "2020 Ron Kok"]
+SPDX-License-Identifier = "Apache-2.0 AND MIT"

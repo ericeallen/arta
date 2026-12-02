@@ -1,0 +1,62 @@
+core_path	before_line	source_sentence
+#[]	6	We claim that ∀ i : Fin (n + 1), ∃ a : Fin (n + 1) → F,
+#[0]	9	Let i ∈ Fin (n + 1)
+#[0, 0]	10	Choose b : Fin (i.val + 1) → F such that
+#[0, 0, 1]	13	Define a = padFinite b (n + 1)
+#[0, 0, 1, 0]	14	By padFinite_value, a i = b (Fin.last i.val)
+#[0, 0, 1, 0, 1]	16	Hence a i ≠ 0
+#[0, 0, 1, 0, 1, 1]	18	We claim that ∀ j : Fin (n + 1), i.val < j.val → a j = 0
+#[0, 0, 1, 0, 1, 1, 0]	19	Let j ∈ Fin (n + 1)
+#[0, 0, 1, 0, 1, 1, 0, 0]	20	Suppose i.val < j.val
+#[0, 0, 1, 0, 1, 1, 0, 0, 0]	21	By padFinite_zero, a j = 0
+#[0, 0, 1, 0, 1, 1, 1]	23	We claim that ∀ z : F, v i z = ∑ j, a j ⋅ z ^ j.val
+#[0, 0, 1, 0, 1, 1, 1, 0]	24	Let z ∈ F
+#[0, 0, 1, 0, 1, 1, 1, 0, 0]	25	By sum_padFinite, v i z = ∑ j, a j ⋅ z ^ j.val
+#[0, 0, 1, 0, 1, 1, 1, 1]	29	Then ∃ a : Fin (n + 1) → F, a i ≠ 0 ∧
+#[1]	32	For each i, choose A i : Fin (n + 1) → F such that
+#[1, 1]	32	For each i, choose A i : Fin (n + 1) → F such that
+#[1, 1, 1]	36	Let c ∈ Fin (n + 1) → F
+#[1, 1, 1, 0]	37	Suppose ∑ i, c i • v i = 0
+#[1, 1, 1, 0, 0]	38	Define d = fun j : Fin (n + 1) ↦ ∑ i, c i ⋅ A i j
+#[1, 1, 1, 0, 0, 0]	39	We claim that ∀ z : F, (∑ j, d j ⋅ z ^ j.val) = 0
+#[1, 1, 1, 0, 0, 0, 0]	40	Let z ∈ F
+#[1, 1, 1, 0, 0, 0, 0, 0]	41	We have (∑ i, c i • v i) z = 0
+#[1, 1, 1, 0, 0, 0, 0, 0, 1]	43	By sum_map, (∑ i, c i ⋅ v i z) = (∑ i, c i • v i) z
+#[1, 1, 1, 0, 0, 0, 0, 0, 1, 1]	46	Hence (∑ i, c i ⋅ v i z) = 0
+#[1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1]	48	We claim that ∀ i : Fin (n + 1), c i ⋅ v i z = c i ⋅ ∑ j, A i j ⋅ z ^ j.val
+#[1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0]	49	Let i ∈ Fin (n + 1)
+#[1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0]	50	Then c i ⋅ v i z = c i ⋅ ∑ j, A i j ⋅ z ^ j.val
+#[1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1]	53	By sum_equal, (∑ i, c i ⋅ ∑ j, A i j ⋅ z ^ j.val) = 0
+#[1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1]	55	By weighted_sum_interchange,
+#[1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]	58	Hence (∑ j, d j ⋅ z ^ j.val) = 0
+#[1, 1, 1, 0, 0, 0, 1]	60	By zero_polynomial_coefficients, ∀ j, d j = 0
+#[1, 1, 1, 0, 0, 0, 1, 1]	62	We claim that ¬ ∃ i : Fin (n + 1), c i ≠ 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 0]	63	Suppose ∃ i : Fin (n + 1), c i ≠ 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0]	64	Define nonzero = fun i : Fin (n + 1) ↦ c i ≠ 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0]	65	Choose k ∈ Fin (n + 1) such that c k ≠ 0 ∧ ∀ i, c i ≠ 0 → i ≤ k
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1]	68	We claim that ∀ i : Fin (n + 1), i ≠ k → c i ⋅ A i k = 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0]	69	Let i ∈ Fin (n + 1)
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0]	70	Suppose i ≠ k
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0]	71	We consider the cases of i.val < k.val
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1]	73	We have A i k = 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1]	76	Then c i ⋅ A i k = 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 2]	79	We claim that c i = 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 2, 0]	80	Suppose for a contradiction that c i ≠ 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 2, 0, 1]	80	Suppose for a contradiction that c i ≠ 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 2, 0, 1, 0]	81	We have i ≤ k
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 2, 0, 1, 0, 1]	83	We have i.val = k.val
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 2, 0, 1, 0, 1, 1]	85	We have i = k
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 2, 0, 1, 0, 1, 1, 1]	87	This is a contradiction
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 2, 1]	88	Then c i ⋅ A i k = 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1]	90	By sum_at_single, d k = c k ⋅ A k k
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1]	92	We have c k ⋅ A k k = 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1]	94	By product_zero, c k = 0 ∨ A k k = 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1]	96	We consider the cases c k = 0 and A k k = 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1]	99	This is a contradiction
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 2]	101	But A k k ≠ 0, a contradiction
+#[1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 2, 1]	101	But A k k ≠ 0, a contradiction
+#[1, 1, 1, 0, 0, 0, 1, 1, 1]	104	Let i ∈ Fin (n + 1)
+#[1, 1, 1, 0, 0, 0, 1, 1, 1, 0]	105	Suppose for a contradiction that c i ≠ 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 1]	105	Suppose for a contradiction that c i ≠ 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 1, 0]	106	We have ∃ j : Fin (n + 1), c j ≠ 0
+#[1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 1, 0, 1]	108	This is a contradiction

@@ -1,0 +1,5 @@
+core_path	before_line	source_sentence
+#[]	5	We have -a = (-1) ⋅ a
+#[1]	7	Hence (-a) • x = ((-1) ⋅ a) • x
+#[1, 1]	9	We have ((-1) ⋅ a) • x = (-1) • (a • x)
+#[1, 1, 1]	11	By 1.32, (-a) • x = -(a • x), as desired

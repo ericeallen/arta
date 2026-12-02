@@ -1,0 +1,4397 @@
+import ArtaReader.Structure
+import ArtaReader.ProofParts
+import ArtaReader.Similarly
+import ArtaReader.Operations
+import ArtaReader.Formulas
+import ArtaReader.ForEach
+import ArtaReader.Properties
+import ArtaReader.Transcription
+import ArtaReader.Statements
+import ArtaReader.Opaque
+import ArtaReader.Theorems
+import ArtaReader.StatementCheck
+import ArtaReader.WordFormulas
+
+/-!
+# Validating correspondence
+
+Whether a ArtaReader proof's kernel term is what its text says it is. The validator walks a theorem's sentences and its proof term together.
+Each goal consumes a prefix of the sentences, as a tactic proof does, so that `First
+suppose` hands the sentences after its direction to the other one. At each sentence:
+
+* the term must apply the sentence's rule (`Arta.Rule`);
+* the variables the rule binds must carry the names the text gives them;
+* each claim the text states, elaborated again in the context rebuilt from the term's
+  binders, must be the claim the rule records, up to reducible unfolding;
+* each assertion the sentence's word makes must hold of the justification the term
+  records, by the definitions of `ArtaReader.Assertions`.
+
+The implementation of the sentences is not consulted. A bug in it can make validation
+fail, but not make the text say something the proof does not. The validator elaborates
+claim text, as Lean elaborates a theorem's statement, and it runs the stock oracle for the
+two assertions defined by it; otherwise it only reads the term.
+
+Not yet validated: the reduction of `Without loss of generality`, beyond locating the
+branch that continues under the supposition.
+-/
+
+namespace Arta.Validate
+
+open Lean Meta Elab Term
+
+/-- A place where the text and its proof term disagree. -/
+structure Mismatch where
+  ref : Syntax
+  message : MessageData
+  /-- A native source/foundation policy failure, outside positional correspondence. -/
+  policy : Bool := false
+  /-- A correspondence failure while reading an admitted goal. This only classifies the
+  diagnostic; the validator still records and refuses the mismatch. -/
+  admissionDerived : Bool := false
+
+/-- An implication between conditions, open. -/
+structure OpenImplication where
+  /-- The condition supposed. -/
+  supposed : Nat
+  /-- The condition the proof concludes. -/
+  concluded : Nat
+  /-- The number of goals of the whole proof open outside the implication: the walk's, and
+  those beside the blocks it is in (`Scope.goalsOutside`), so that the implication's end may be
+  in a block, as in a case, and is counted there as the whole proof. -/
+  outside : Nat
+  /-- Whether the text has named the conclusion yet; until it does, no claim can close it. -/
+  named : Bool := false
+
+/-- A block the walk has completed: where it is, its sentences, and the context they began in,
+whose variables a replay's `let`s name. A replay walks its sentences again (`walkSimilarly`). -/
+structure WalkedBlock where
+  site : Blocks.Site
+  sentences : List Syntax
+  lctx : LocalContext
+  deriving Inhabited
+
+/-- What the elaborator's tag on a goal says of it, which the sentence that begins the goal's text
+reads (`beginPart`, `elabTo`): it is the rest of a result from part `label` on; that the witness
+`Take` supplied for "there exists a unique" is the only one; or the second direction of an "if
+and only if", after `First suppose`. A goal without a tag begins a result's parts at `(a)`. -/
+inductive GoalTag where
+  | part (label : Char)
+  | uniqueness
+  | otherDirection
+  deriving BEq
+
+/-- The part a goal's text begins with, by its tag: `(a)` unless an earlier label split the
+result (`partOf`). -/
+def GoalTag.expectedPart : Option GoalTag → Char
+  | some (.part label) => label
+  | _ => 'a'
+
+/-! ## What the walk records for the certificate
+
+When `arta certify` asks, the walk records where it reads each
+sentence, and what it elaborates there, in an `IO.Ref` of `Scope`. Nothing it decides reads the
+record. -/
+
+/-- Where the walk reads a sentence: its local context and instances, the goal it reads the
+sentence against, and what the text in scope is about there: the conditions labels name
+(`Scope.conditions?`), and the unique existence a definition's block proves
+(`Scope.propertyDefinition?`). -/
+structure Snapshot where
+  sentence : Syntax
+  lctx : LocalContext
+  localInstances : LocalInstances
+  /-- The section variables, as the walk binds them to the theorem's parameters
+  (`Term.Context.sectionFVars`), which local notation that refers to one names. -/
+  sectionFVars : NameMap Expr := {}
+  goal : Expr
+  headingParts? : Option (Array ProofParts.Part) := none
+  conditions? : Option (Array Expr) := none
+  /-- The items of the statement's labelled list, as the theorem's parameters state them, which
+  its labels name (`ArtaReader.Labels`). -/
+  statement? : Option (Array Expr) := none
+  defining? : Option (Name × Expr) := none
+  /-- A replay is read after substitution, not at the original source position. -/
+  replayed : Bool := false
+
+/-- A formula the walk elaborated: the syntax, the context it elaborated it in, and what it got. -/
+structure Elaboration where
+  stx : Syntax
+  lctx : LocalContext
+  localInstances : LocalInstances
+  sectionFVars : NameMap Expr := {}
+  expected? : Option Expr
+  /-- Whether this value must inhabit its expected type, as a substitution's replacement does.
+  Most formula readings use the expected type only as an elaboration hint. -/
+  ensureType : Bool := false
+  expr : Expr
+  /-- For an untyped choice's property, the proof's existential its whole claim was read against
+  (`recordChoiceProperty`): elaborating the property alone may give other instance paths. -/
+  choice? : Option Expr := none
+
+/-- A `Case` or named group pattern as the walk resolved it, matching it to a branch of the
+proof (`caseItemFor`): the sentence and selected pattern; the constructor of the branch, as the extraction names it; the names the case gives
+the branch's binders; and, for a case of a disjunction, the disjunct it states, with the context
+of the analysis it is read in. -/
+structure ResolvedCase where
+  sentence : Syntax
+  pattern : Syntax
+  constructor : Name
+  names : Array Name
+  disjunct? : Option Expr := none
+  lctx : LocalContext
+  localInstances : LocalInstances := #[]
+  sectionFVars : NameMap Expr := {}
+  /-- The names the case's patterns give values that a premise names again, each with its value:
+  `written` of `Case some x, written, where parse x = some stored, and written = stored`, whose
+  branch has one value for both. The case's block calls it by the premise's name; its premises
+  are read where the pattern's name is the value's too. -/
+  aliases : Array (Name × FVarId) := #[]
+
+/-- An unfolding recorded by the independent source walk, by definition or by an equation
+proof: its statement before and after, in the context where it was restated. -/
+structure Unfolded where
+  lctx : LocalContext
+  before : Expr
+  after : Expr
+  /-- The independent walk actually replaced the local type without an equation proof.
+  Proof-based restatements and goal proposals are candidates, not local type changes. -/
+  replacesLocalType : Bool := false
+  /-- This local type changed definitionally before entering the cases. Deferred changes
+  recorded inside a case cannot be applied to the context outside it. -/
+  beforeCases : Bool := false
+
+/-- The walk's record of one proof: the variables of the context it began in, which are no
+variables of the certificate's context, its snapshots in the order it read the sentences, its
+elaborations in the order it made them, the cases it resolved, and the hypotheses it restated
+as an unfolding left no trace of. -/
+structure WalkRecord where
+  outside : Std.HashSet FVarId := {}
+  /-- Model numbers of recorded locals. Erased locals retain their numbers; each branch's
+  new locals start after the retained prefix, rather than compressing the visible context. -/
+  numbers : Std.HashMap FVarId Nat := {}
+  snapshots : Array Snapshot := #[]
+  elaborations : Array Elaboration := #[]
+  cases : Array ResolvedCase := #[]
+  unfoldings : Array Unfolded := #[]
+  deriving Inhabited
+
+/-- What the text in scope is about: the conditions of a result that "the following are
+equivalent", and the implication open among them. -/
+structure Scope where
+  /-- The list of conditions, and its elements. -/
+  conditions? : Option (Expr × Array Expr) := none
+  /-- The items of the statement's labelled list, its labels' (`ArtaReader.Labels`). -/
+  statementItems? : Option (Array Expr) := none
+  implication? : Option OpenImplication := none
+  /-- A proposed definition and its captured unique-existence target, inside its block. -/
+  propertyDefinition? : Option (Name × Expr) := none
+  /-- Where the theorem's remarks are, whose facts need not be used. -/
+  remarks : Array (String.Pos.Raw × String.Pos.Raw) := #[]
+  /-- The unfolding an `Unfolding … , we consider the cases of …` leaves to each case of the
+  analysis it begins, which the analysis's walk reads once. -/
+  caseUnfolding? : Option CaseUnfolding := none
+  /-- The blocks the walk has completed, which a replay may name (`ArtaReader.Blocks`). -/
+  blocks : IO.Ref (Array WalkedBlock)
+  /-- The blocks open where the walk is, innermost last. -/
+  opened : Array Blocks.Site := #[]
+  /-- The strong induction whose step the walk is in: the expression it is on, as the proof
+  records it, and its hypothesis `ih`, which a supposition's `inductionClause` speaks of. -/
+  strongInduction? : Option (Expr × FVarId) := none
+  /-- How many goals are open outside the blocks the walk is in, a case's, `In … , S`'s, or a
+  claim's, whose walk counts only its own: a sentence saying the proof is complete speaks of
+  the whole proof. -/
+  goalsOutside : Nat := 0
+  /-- The tag of the goal the walk is at, which only the first sentence of its text reads: every
+  sentence that sentence walks is at a goal of its own (`GoalTag`). -/
+  headingParts? : Option (Array ProofParts.Part) := none
+  goalTag? : Option GoalTag := none
+  /-- Where the walk records what the certificate needs, if asked (`WalkRecord`). -/
+  record? : Option (IO.Ref WalkRecord) := none
+  /-- Replayed text is checked again but has no new source location. -/
+  replayed : Bool := false
+  /-- The numbered prefix before a context-clearing operation, including locals now gone. -/
+  numberedPrefix : Array FVarId := #[]
+
+/-- Validation, collecting mismatches. -/
+abbrev ValidateM := ReaderT Scope (StateRefT (Array Mismatch) TermElabM)
+
+/-- The context's certificate variables, retaining the pre-clearing prefix. This is only
+emission data; validation's comparisons do not read it. -/
+def numberedVariables : ValidateM (Array FVarId) := do
+  let scope ← read
+  let outside : Std.HashSet FVarId ← match scope.record? with
+    | some record => do pure (← record.get).outside
+    | none => pure {}
+  let mut variables := scope.numberedPrefix
+  for d in (← getLCtx) do
+    if outside.contains d.fvarId || variables.contains d.fvarId then continue
+    -- A definition equation is hidden from automation, but is a numbered fact of the text.
+    unless ← isKnownDecl d do continue
+    variables := variables.push d.fvarId
+  return variables
+
+/-- Preserve the existing numbers while the walk removes locals that the model keeps as
+`gone`; sibling branches each extend the same prefix independently. -/
+def withRetainedNumbering {α : Type} (k : ValidateM α) : ValidateM α := do
+  if (← read).record?.isNone then return ← k
+  let retained ← numberedVariables
+  withReader ({ · with numberedPrefix := retained }) k
+
+/-- Record the actual numbering for each local in this path. -/
+def recordNumbering : ValidateM Unit := do
+  let some record := (← read).record? | return
+  let variables ← numberedVariables
+  record.modify fun r =>
+    let numbers := variables.zipIdx.foldl (fun numbers (x, i) => numbers.insert x i) r.numbers
+    { r with numbers }
+
+/-- Record each named hypothesis's actual unfolding, including an equation proved by `simp`.
+Only definitional changes replace its local type here; proof-based restatements are entered
+from the kernel proof by `underReduction`, as `unfoldInCase` recorded them. -/
+def withUnfolded? {α : Type} (unfolding? : Option CaseUnfolding) (k : ValidateM α)
+    (beforeCases := false) :
+    ValidateM α := do
+  let some unfolding := unfolding? | k
+  let before ← getLCtx
+  let mut lctx := before
+  for name in unfolding.hypotheses do
+    let some d := lctx.findFromUserName? name | continue
+    let type ← instantiateMVars d.type
+    let some (unfolded, proof?) ← unfolding.unfold type | continue
+    if proof?.isNone then
+      lctx := lctx.modifyLocalDecl d.fvarId (·.setType unfolded)
+    if let some record := (← read).record? then
+      record.modify fun r =>
+        { r with unfoldings := r.unfoldings.push {
+          lctx := before, before := type, after := unfolded,
+          replacesLocalType := proof?.isNone, beforeCases := beforeCases && proof?.isNone } }
+  withLCtx lctx (← getLocalInstances) k
+
+/-- A proposed goal unfolding for one real branch. Its original goal and numbered scope
+come from the kernel case, and the certifier independently reruns the named unfolding. -/
+def recordCaseGoalUnfolding (unfolding : CaseUnfolding) (goal : Expr) : ValidateM Unit := do
+  let some record := (← read).record? | return
+  unless unfolding.inGoal do return
+  let goal ← instantiateMVars goal
+  let proposed : TermElabM (Option (Expr × Option Expr)) :=
+    withoutModifyingState (unfolding.unfold goal)
+  let some (unfolded, _) ← proposed | return
+  recordNumbering
+  let lctx ← getLCtx
+  record.modify fun r => { r with unfoldings := r.unfoldings.push {
+    lctx, before := goal, after := unfolded } }
+
+/-- An omitted case has no sentence snapshot. Keep its actual unfolding witnesses and
+branch-local numbering nevertheless, so independent checking can reconstruct its view. -/
+def recordOmittedUnfolding (unfolding? : Option CaseUnfolding) : ValidateM Unit := do
+  if (← read).record?.isNone || unfolding?.isNone then return
+  recordNumbering
+  withUnfolded? unfolding? (pure ())
+
+/-- Walk `k`, a block's text, with `beside` more goals open outside it. -/
+def besideBlock {α : Type} (beside : Nat) (k : ValidateM α) : ValidateM α :=
+  withReader (fun scope => { scope with goalsOutside := scope.goalsOutside + beside }) k
+
+/-- The goals the whole proof has open, where the walk has `pending` after its own. -/
+def openGoals (pending : Nat) : ValidateM Nat :=
+  return pending + (← read).goalsOutside
+
+/-- How many of a case analysis's `items`, in the text's order, come after `item`: each gives a
+case still open while `item`'s block is elaborated. -/
+def laterItems (items : List Syntax) (item : Syntax) : Nat :=
+  match items.findIdx? (· == item) with
+  | some i => items.length - 1 - i
+  | none => 0
+
+/-- Record a mismatch, and go on. The message keeps the local context it mentions. -/
+def report (ref : Syntax) (message : MessageData) : ValidateM Unit := do
+  let message ← addMessageContext message
+  modify (·.push { ref, message })
+
+/-- Keep all failures, marking those whose goal is an admission for the CLI's diagnostics.
+An admission below a genuine rule does not mark that rule's independent checks. -/
+def withAdmissionDiagnostics {α : Type} (term : Expr) (action : ValidateM α) : ValidateM α := do
+  let first := (← get).size
+  try action
+  finally
+    if term.consumeMData.isSorry then
+      modify fun found => found.mapIdx fun i mismatch =>
+        if i ≥ first && !mismatch.policy then { mismatch with admissionDerived := true }
+        else mismatch
+
+/-- The statements an unfolding before the cases (`unfolding`) makes of the hypotheses it names
+that change, by name, as `simp only [names]` restates them (`unfoldBeforeCases`). -/
+def restatementsOf (unfolding : CaseUnfolding) : MetaM (Array (Name × Expr)) := do
+  let mut restated := #[]
+  for name in unfolding.hypotheses do
+    let some d := (← getLCtx).findFromUserName? name | continue
+    let type ← instantiateMVars d.type
+    let (unfolded, _) ← simp type unfolding.simpCtx
+    if unfolded.expr != type then restated := restated.push (name, unfolded.expr)
+  return restated
+
+/-- That each binder the current context has beyond `outer`, on the way from an unfolding
+before the cases to its `Rule.unfolded`, restates a hypothesis the unfolding names, under its
+name, as `expected` says the unfolding makes it (`restatementsOf`, `bindRestatements`). -/
+def checkRestatements (s : Syntax) (outer : LocalContext) (expected : Array (Name × Expr)) :
+    ValidateM Unit := do
+  for d in ← getLCtx do
+    if outer.contains d.fvarId then continue
+    unless (outer.findFromUserName? d.userName).isSome do
+      report s m!"the proof binds {d.userName} before the cases, which restates no hypothesis \
+        of that name"
+      continue
+    let restates ← match expected.find? (·.1 == d.userName) with
+      | some (_, type) => isDefEq type d.type
+      | none => pure false
+    unless restates do
+      report s m!"the proof restates {d.userName} as{indentExpr d.type}\nwhich is not what the \
+        unfolding makes of it"
+
+/-- Preserve the existing source checks separately from mathematical correspondence. -/
+def reportPolicy (ref : Syntax) (message : MessageData) : ValidateM Unit := do
+  let message ← addMessageContext message
+  modify (·.push { ref, message, policy := true })
+
+/-- The error with which validation of a proof stops, once the text and the term have
+parted ways and nothing after can be matched. -/
+def abortTag : String := "arta: correspondence validation stops here"
+
+/-- Record a mismatch after which the rest of the proof cannot be matched, and stop. -/
+def abort {α : Type} (ref : Syntax) (message : MessageData) : ValidateM α := do
+  report ref message
+  throwError abortTag
+
+/-- Walk `k`, the text of the block at `site?`, with the block open, then record it completed:
+its sentences, and the context they begin in, here. Text without positions is not recorded. -/
+def withWalkedBlock {α : Type} (site? : Option Blocks.Site) (sentences : List Syntax)
+    (k : ValidateM α) : ValidateM α := do
+  let some site := site? | k
+  let lctx ← getLCtx
+  let result ← withReader (fun scope => { scope with opened := scope.opened.push site }) k
+  (← read).blocks.modify (·.push { site, sentences, lctx })
+  return result
+
+/-- Label the walked block that `sentence` opens, as `(A) We claim that p` labels its block. -/
+def labelWalked (sentence : Syntax) (label : Name) : ValidateM Unit := do
+  let some start := sentence.getPos? | return
+  let blocks ← (← read).blocks.get
+  if let some i := (blocks.zipIdx.filter (·.1.site.sentence == start)).back?.map (·.2) then
+    (← read).blocks.set (blocks.modify i fun b => { b with site.label? := some label })
+
+/-- The arguments of `e` if it applies `rule` to exactly `arity` arguments. -/
+def ruleArgs? (e : Expr) (rule : Name) (arity : Nat) : Option (Array Expr) :=
+  let e := e.consumeMData
+  if e.isAppOfArity rule arity then some e.getAppArgs else none
+
+/-- Elaborate the text `stx` here, against `type?`. An error throws, rather than becoming a
+`sorry` that would compare as some other text. -/
+def elabHere (stx : Syntax) (type? : Option Expr) (ensureType := false) : TermElabM Expr := do
+  -- A proposition as the elaborator reads one (`elabProposition`): a `Bool` is that it is
+  -- `true`.
+  let elaborate := if ensureType then elabTermEnsuringType stx type? else elabTerm stx type?
+  let e ← instantiateMVars (← classically (withSynthesize (withoutErrToSorry elaborate)))
+  if type?.any (·.isProp) then asProposition e else pure e
+
+/-- Record that the walk elaborated `stx` here to `e`, if a record is kept. -/
+def recordElaboration (stx : Syntax) (expected? : Option Expr) (e : Expr)
+    (choice? : Option Expr := none) (ensureType := false) : ValidateM Unit := do
+  let some record := (← read).record? | return
+  recordNumbering
+  let elaboration := {
+    stx, lctx := ← getLCtx, localInstances := ← getLocalInstances, expected?, ensureType, expr := e, choice?
+    sectionFVars := (← readThe Term.Context).sectionFVars }
+  record.modify fun r => { r with elaborations := r.elaborations.push elaboration }
+
+/-- Retain the independently elaborated property of an untyped choice under its inferred
+witness types, with `existential`, the proof's existential its whole `claim` was read against.
+Its source formula is still re-read in the certificate's checked context. -/
+def recordChoiceProperty (witnesses body : Syntax) (claim existential : Expr) :
+    ValidateM Unit := do
+  unless (← read).record?.isSome do return
+  let groups := witnessGroups witnesses
+  unless groups.all (·.domain matches .none) do return
+  let names := Binders.namesOf groups
+  let rec enterNames (i : Nat) (claim : Expr) : ValidateM Unit := do
+    if h : i < names.size then
+      let some (type, property) := (← whnfR claim).app2? ``Exists | return
+      withLocalDeclD names[i].getId type fun x =>
+        enterNames (i + 1) (property.beta #[x])
+    else recordElaboration body (some (mkSort .zero)) claim (choice? := some existential)
+  enterNames 0 claim
+
+/-- Record that the walk reads the sentence `s` here, against `goal`, if a record is kept. -/
+def recordSnapshot (s : Syntax) (goal : Expr) : ValidateM Unit := do
+  let some record := (← read).record? | return
+  recordNumbering
+  let scope ← read
+  let snapshot := {
+    sentence := s, lctx := ← getLCtx, localInstances := ← getLocalInstances, goal
+    sectionFVars := (← readThe Term.Context).sectionFVars
+    conditions? := scope.conditions?.map (·.2), statement? := scope.statementItems?,
+    headingParts? := scope.headingParts?, defining? := scope.propertyDefinition?, replayed := scope.replayed }
+  record.modify fun r => { r with snapshots := r.snapshots.push snapshot }
+
+/-- The text `stx`, elaborated here, or `none` with a mismatch if it does not elaborate. A
+proposition the text states, a formula, refers to no hypothesis or proof
+(`ArtaReader.ProofArguments`); `formula := false` where the text names a fact instead, as the `h` of
+"We consider the cases of h". -/
+def stated (ref stx : Syntax) (type? : Option Expr := some (mkSort .zero)) (formula := true)
+    (ensureType := false) :
+    ValidateM (Option Expr) := do
+  try
+    let formula := formula && type?.any (·.isProp) && (← ProofArguments.enabled)
+    let (e, refused?) ← if formula then
+        (ProofArguments.withRefusal stx (elabHere stx type? ensureType) : TermElabM _)
+      else pure ((← (elabHere stx type? ensureType : TermElabM Expr)), none)
+    if let some (at_, why) := refused? then report at_ m!"{why}\n\n{ProofArguments.advice}"
+    recordElaboration stx type? e (ensureType := ensureType)
+    return some e
+  catch e =>
+    report ref m!"the text does not elaborate in the proof's context: {e.toMessageData}"
+    pure none
+
+/-- Compare what the text states with what the proof records: up to reducible unfolding, or
+else up to definitional equality, as the elaborator accepts a stated type or supposition that
+unfolds to the goal's, `Fin 0` for `Fin [].length`, so that the two checks agree. -/
+def compare (ref : Syntax) (what : String) (text recorded : Expr) : ValidateM Unit := do
+  unless ← (withReducible (isDefEq text recorded) : MetaM Bool) <||> isDefEq text recorded do
+    report ref m!"the {what} the text states,{indentExpr text}\nis not the one the proof \
+      records,{indentExpr recorded}"
+
+/-- Compare the text `stx`, elaborated here, with what the proof records. -/
+def compareText (ref stx : Syntax) (what : String) (recorded : Expr)
+    (type? : Option Expr := some (mkSort .zero)) (formula := true) (ensureType := false) :
+    ValidateM Unit := do
+  if let some text ← stated ref stx type? formula ensureType then compare ref what text recorded
+
+/-- Compare the text `stx`, elaborated here as a type, a set read as its subtype `↥S`, with the
+type the proof records. -/
+def compareTypeText (ref stx : Syntax) (recorded : Expr) : ValidateM Unit := do
+  let text? ← try
+      some <$> (do instantiateMVars (← classically (withSynthesize (withoutErrToSorry
+        (elabType stx)))) : TermElabM Expr)
+    catch e =>
+      report ref m!"the text does not elaborate in the proof's context: {e.toMessageData}"
+      pure none
+  if let some text := text? then compare ref "type" text recorded
+
+/-! ## What the proof uses
+
+A fact the text introduces by its own choice, a claim, a case, a supposition for a
+contradiction, the property of a choice, an induction's hypothesis, or a reduction without
+loss of generality, must be used by the rest of the proof, itself or a hypothesis stating the
+same: otherwise the text
+states an argument the checked proof does not go through, as a translation that keeps a proof's
+claims and proves its result another way does. What a
+statement's own shape introduces, the variables and hypotheses of "for every x, if p, then …"
+and the directions of an "if and only if", is not checked, since an unused one only shows the
+statement assumes more than it needs; nor are definitions, which assert nothing about the
+argument's path. -/
+
+/-- `e` without the claims and bindings that nothing uses: a claim (`Rule.note`, `Rule.because`)
+whose rest never mentions its fact, and a `have` or `let` whose body never mentions its
+variable, innermost first, so that a fact used only by a claim nothing uses is unused too. -/
+partial def withoutUnusedClaims (e : Expr) : Expr :=
+  (go e).run' {}
+where
+  go (e : Expr) : StateM (Std.HashMap Expr Expr) Expr := do
+    if let some done := (← get)[e]? then return done
+    let result ← match e with
+      | .app f a => do
+        let e' := mkApp (← go f) (← go a)
+        pure ((unusedCutRest? e').getD e')
+      | .lam n type body bi => return .lam n type (← go body) bi
+      | .letE n type value body nondep => do
+        let body' ← go body
+        if body'.hasLooseBVar 0 then return .letE n type (← go value) body' nondep
+        return body'.lowerLooseBVars 1 1
+      | .mdata d inner => return .mdata d (← go inner)
+      | .proj s i inner => return .proj s i (← go inner)
+      | e => pure e
+    modify (·.insert e result)
+    return result
+
+/-- Whether the proof `rest` uses none of the variables `xs`, once the claims and bindings
+nothing uses are set aside. -/
+def unusedIn (rest : Expr) (xs : Array Expr) : MetaM Bool := do
+  let pruned ← dependencyView (withoutUnusedClaims rest)
+  return xs.all fun x => !pruned.containsFVar x.fvarId!
+
+/-- A conjunction and its parts, retaining each exact projection from the original proof.
+A reference to the parent does not establish use of a particular component. -/
+partial def conjunctProofs (p proof : Expr) : List (Expr × Expr) :=
+  match p.consumeMData.and? with
+  | some (a, b) => (p, proof) ::
+      (conjunctProofs a (mkApp3 (mkConst ``And.left) a b proof) ++
+        conjunctProofs b (mkApp3 (mkConst ``And.right) a b proof))
+  | none => [(p, proof)]
+
+/-- Whether `a` and `b` state the same: reducibly, or else unfolding further within a small
+budget, never more than the declaration has left (`withinBudget`), a comparison that would not
+finish counting as not the same, so that it cannot stop the validation. -/
+def sameStatement (a b : Expr) : MetaM Bool := do
+  if ← withReducible (isDefEq a b) then return true
+  tryCatchRuntimeEx
+    (withinBudget (20000 * 1000) <| isDefEq a b)
+    fun _ => pure false
+
+/-- Whether `rest` uses a hypothesis of the context stating `type`, or a conjunction with
+`type` among its conjuncts: a fact restated, as "note that n = 2" restates `h : n = 2`, or as
+"note 0 ∈ U" restates a part of the supposition `0 ∈ U ∧ …`, is used when what it restates
+is. -/
+def usesCopy (rest type : Expr) : MetaM Bool := do
+  for decl in ← getLCtx do
+    if decl.isImplementationDetail || !rest.containsFVar decl.fvarId then continue
+    for ((part, projected), index) in (conjunctProofs (← instantiateMVars decl.type) decl.toExpr).zipIdx do
+      if index != 0 && !(← usesLocalValue rest projected) then continue
+      if ← sameStatement part type then return true
+  return false
+
+/-- Continue into `fun x => body`, whose variable must be called `name?` if given. With
+`unused?`, the variable is a fact the text introduces, and if the rest of the proof uses
+neither it nor a hypothesis stating the same, `unused?` is reported. With `bindAs?`, an
+intermediate of ArtaReader's own, the variable is bound under that name, not the proof's, so that
+no name in the proof term can capture one the text gives (`Hygiene.internalName`). -/
+def enter {α : Type} (ref : Syntax) (e : Expr) (name? : Option Name)
+    (k : Expr → Expr → ValidateM α) (unused? : Option MessageData := none)
+    (bindAs? : Option Name := none) : ValidateM α := do
+  match e.consumeMData with
+  | .lam n type body bi =>
+    if let some name := name? then
+      unless n.eraseMacroScopes == name.eraseMacroScopes do
+        report ref m!"the text introduces `{name}`, but the proof binds `{n.eraseMacroScopes}`"
+    if let some unused := unused? then
+      let rest ← dependencyView (withoutUnusedClaims body)
+      let inRemark := (← read).remarks.any fun (start, stop) =>
+        (ref.getPos?.any (start ≤ ·)) && (ref.getTailPos?.any (· ≤ stop))
+      unless ← pure (inRemark || rest.hasLooseBVar 0) <||> usesCopy rest type do
+        report ref unused
+    withLocalDecl (bindAs?.getD n) bi type fun x => k x (body.instantiate1 x)
+  | e => abort ref m!"the proof binds no variable here:{indentExpr e}"
+
+/-- The context after a substitution that eliminates `gone`, a variable and its equation: each
+hypothesis that mentions them goes with them, restated by the proof on the way to its
+`Rule.substituted`, except one the proof goes on using as it is, which `continuation`, the proof
+from the marker on, mentions. That is a hypothesis Lean's `subst` kept, because as the elaborator
+has it, its statement does not mention the variable: a case analysis reduces `(x', y').2 = y` to
+`y' = y` definitionally, so the proof term still states it of the pair. Whatever a kept
+hypothesis's statement mentions stays too, under a name no source can write, since for the
+elaborator it is gone (`Hygiene.internalName`). -/
+def substitutedContext (lctx : LocalContext) (gone : Array FVarId) (continuation : Expr) :
+    MetaM LocalContext := do
+  -- What goes, as `Certify.Extract.erasedWith` reads it: the variable, its equation, and each
+  -- hypothesis that mentions one gone, unless the proof goes on using it as it is.
+  let mut erased := gone
+  for d in lctx do
+    if erased.contains d.fvarId || continuation.containsFVar d.fvarId then continue
+    let type ← instantiateMVars d.type
+    if type.hasAnyFVar erased.contains || d.value?.any (·.hasAnyFVar erased.contains) then
+      erased := erased.push d.fvarId
+  -- What the hypotheses that stay mention among those, latest first, so that a dependency of a
+  -- dependency is found.
+  let mut needed : Array FVarId := #[]
+  for d in lctx.decls.toArray.reverse do
+    let some d := d | continue
+    if erased.contains d.fvarId && !needed.contains d.fvarId then continue
+    let type ← instantiateMVars d.type
+    for y in erased do
+      if !needed.contains y && (type.containsFVar y || d.value?.any (·.containsFVar y)) then
+        needed := needed.push y
+  let mut result := lctx
+  for x in erased do
+    if !needed.contains x then result := result.erase x
+    else if let some d := lctx.find? x then
+      result := result.setUserName x (← Hygiene.internalName d.userName.eraseMacroScopes)
+  return result
+
+/-- The sentences that suppose what the statement's own shape gives, which the rest of the
+proof need not use. -/
+def statementSuppositions : List Name :=
+  [``Arta.supposeSentence, ``Arta.supposeCondition, ``Arta.firstSuppose,
+    ``Arta.converselySuppose]
+
+/-- What is reported of a claim the rest of the proof does not use. -/
+def unusedClaim : MessageData := m!"this claim is not used by the rest of the proof"
+
+/-! ## Claims -/
+
+/-- One link of a claim as written. -/
+structure TextLink where
+  ref : Syntax
+  relation? : Option String
+  term : Syntax
+  cited : Array Syntax
+  ending : Option (Syntax × Ending)
+  /-- The link's justification as written, `:= j`. -/
+  justification? : Option Syntax := none
+  /-- The witness the link names for its existential, `taking x = t`: the head's only. -/
+  witness? : Option (Name × Syntax) := none
+  /-- The reason stated after this link, `, since p`. -/
+  since? : Option Syntax := none
+  deriving Inhabited
+
+/-- A claim's links as written: the head statement, then each step. -/
+def textLinks (chain : Syntax) : CoreM (Array TextLink) := do
+  let chain ← regroupChain chain
+  let head := chain[0]
+  let steps := chain[1].getArgs.map fun s =>
+    if s.getKind == ``chainStep || s.getKind == ``iffStep then s else s[0]!
+  return #[TextLink.mk head none head[0] (citedTerms head[3]) (endingOf head[2])
+      (justificationTerm head[6]) (witnessOf head) ((optionalArg head[5]).map (·[2]))] ++
+    steps.map fun s => TextLink.mk s (some (firstAtom s[0])) s[1] (citedTerms s[4]) (endingOf s[3])
+    (justificationTerm s[6]) none ((optionalArg s[5]).map (·[2]))
+
+/-- The statement of each link, elaborated as the text states it: a step continues from
+the previous link's right side, as elaborated. -/
+def textStatements (links : Array TextLink) : ValidateM (Option (Array Expr)) := do
+  let mut statements := #[]
+  let mut previous : Option Expr := none
+  for link in links do
+    if (Labels.conditionClaim? link.term).isSome then
+      let { conditions?, implication?, .. } ← read
+      let some (_, conditions) := conditions?
+        | report link.ref m!"the text refers to labeled conditions, but the goal is not that \
+            conditions are equivalent"
+          return none
+      let (e, _) ← Labels.labelStatement link.term conditions (implication?.map (·.supposed))
+      statements := statements.push e
+      previous := none
+      continue
+    let stx ← match link.relation?, previous with
+      | some rel, some p => relate rel (← Term.exprToSyntax p) ⟨link.term⟩
+      | _, _ => pure ⟨link.term⟩
+    let some e ← stated link.ref stx | return none
+    statements := statements.push e
+    previous := rightSide e
+  return some statements
+
+/-- The proof and statement of each link of a chain, from the `Rule.chain` applications
+that combine them, the first link innermost. -/
+partial def chainLeaves (proof statement : Expr) (count : Nat) : Option (Array (Expr × Expr)) :=
+  if count ≤ 1 then some #[(proof, statement)] else
+  match ruleArgs? proof ``Rule.chain 12 with
+  | some a =>
+    (chainLeaves a[10]! (mkApp2 a[3]! a[7]! a[8]!) (count - 1)).map
+      (·.push (a[11]!, mkApp2 a[4]! a[8]! a[9]!))
+  | none =>
+    -- The universe levels of a membership rule, which are those of its `Membership`.
+    let levels (_ : Unit) := proof.consumeMData.getAppFn.constLevels!
+    if let some a := ruleArgs? proof ``Rule.chainMem 8 then
+      let levels := levels ()
+      let equation := mkApp3 (mkConst ``Eq [.succ levels[0]!]) a[0]! a[3]! a[4]!
+      let membership := mkAppN (mkConst ``Membership.mem levels) #[a[0]!, a[1]!, a[2]!, a[5]!, a[4]!]
+      (chainLeaves a[6]! equation (count - 1)).map (·.push (a[7]!, membership))
+    else if let some a := ruleArgs? proof ``Rule.chainMemEq 8 then
+      let levels := levels ()
+      let membership := mkAppN (mkConst ``Membership.mem levels) #[a[0]!, a[1]!, a[2]!, a[4]!, a[3]!]
+      let equation := mkApp3 (mkConst ``Eq [.succ levels[1]!]) a[1]! a[4]! a[5]!
+      (chainLeaves a[6]! membership (count - 1)).map (·.push (a[7]!, equation))
+    else if let some a := ruleArgs? proof ``Rule.chainMemWithin 10 then
+      let levels := levels ()
+      let membership := mkAppN (mkConst ``Membership.mem levels) #[a[0]!, a[1]!, a[2]!, a[4]!, a[3]!]
+      (chainLeaves a[8]! membership (count - 1)).map (·.push (a[9]!, mkApp2 a[6]! a[4]! a[5]!))
+    else none
+
+/-- That `proof`, of a link's statement `statement`, supplies the witness the text names for its
+existential, `taking x = t`, as the elaborator builds it (`dischargeTaking`): within the
+statement's leading binders, under their own names, so that `t` may mention them, `Exists.intro`
+for each existential up to the one that binds `x`, whose witness is `t`, elaborated at its type;
+the witnesses of the existentials before it are the proof's, as unification left them. -/
+def checkWitness (ref : Syntax) (name : Name) (value : Syntax) (proof statement : Expr) :
+    ValidateM Unit :=
+  forallTelescopeReducing statement fun xs body => do
+    -- The proof within the binders: `fun xs => …`, as the elaborator introduced them.
+    let mut proof ← instantiateMVars proof
+    for x in xs do
+      proof := match proof.consumeMData with
+        | .lam _ _ inner _ => inner.instantiate1 x
+        | e => mkApp e x
+    let mut target ← whnfR body
+    repeat
+      let some (α, p) := target.app2? ``Exists
+        | return ← report ref m!"the text names the witness for {name}, but the claim's \
+            existentials bind no {name}"
+      let .lam binder .. := p.consumeMData
+        | return ← report ref m!"the text names the witness for {name}, but the proof's \
+            existential binds no variable here:{indentExpr target}"
+      let proof' := proof.consumeMData
+      unless proof'.isAppOfArity ``Exists.intro 4 do
+        return ← report ref m!"the text names the witness for {name}, but the proof supplies \
+          none:{indentExpr proof}"
+      let args := proof'.getAppArgs
+      if binder.eraseMacroScopes == name.eraseMacroScopes then
+        return ← compareText ref value s!"witness for {name}" args[2]! (type? := some α)
+      proof := args[3]!
+      target ← whnfR (p.beta #[args[2]!])
+    return
+
+/-- A link's reason is known in its enclosing context, and its leaf uses that reason. -/
+def checkLinkSince (ref p : Syntax) (proof : Expr) : ValidateM Unit := do
+  let some reason ← stated ref p | return
+  let fact? ← knownPart? reason
+  let structure? ← if fact?.isSome then pure none else knownByStructure? reason
+  unless fact?.isSome || structure?.isSome || (← inspects reason) do
+    report p m!"Since presents{indentExpr reason}\nas known, but it is neither a fact of the argument, an instance, a field of what is known, nor evident by inspection"
+    return
+  let used : Bool ← match fact?, structure? with
+    | some (fact, _), _ => usesFact proof #[fact]
+    | none, some known => do
+      let viewed ← dependencyView (← withoutUnusedBindings (← instantiateMVars proof))
+      let known ← instantiateMVars known
+      pure (viewed.find? (· == known)).isSome
+    | none, none => do
+      let viewed ← dependencyView (← withoutUnusedBindings (← instantiateMVars proof))
+      let search : StateRefT Bool MetaM Unit := viewed.forEach' fun e => do
+        if ← get then return false
+        unless e.hasLooseBVars do
+          let sameType ← try withNewMCtxDepth (isDefEq (← inferType e) reason)
+            catch _ => pure false
+          set sameType
+        return !(← get)
+      pure (← search.run false).2
+  unless used do
+    report p m!"Since gives{indentExpr reason}\nas the reason for this link, but its justification does not use it"
+
+/-- Check a claim's links against its proof: each link's statement, and each link's use of
+the results it cites, and the witness a link names. "Clearly" also asks that each link close by
+inspection. -/
+def checkLinks (links : Array TextLink) (proof claim : Expr) (clearly : Bool) :
+    ValidateM Unit := do
+  let some statements ← textStatements links | return
+  let some leaves := chainLeaves proof claim links.size
+    | report links[0]!.ref m!"the text states a chain of {links.size} links, but the proof \
+        does not combine that many"
+  for i in [:links.size] do
+    let (leaf, recorded) := leaves[i]!
+    compare links[i]!.ref "claim" statements[i]! recorded.headBeta
+    if let some reason := links[i]!.since? then
+      checkLinkSince links[i]!.ref reason leaf
+    if let some (name, value) := links[i]!.witness? then
+      checkWitness links[i]!.ref name value leaf recorded.headBeta
+    let cited ← Numbering.resolveCitations links[i]!.cited
+    if let some c ← unusedCitation? leaf cited (justificationsIn links[i]!.ref) then
+      report links[i]!.ref (unusedCitationMessage c cited)
+    -- Only for "Clearly": `(← …)` inside a condition would run the oracle on every link.
+    if clearly then
+      unless ← inspects statements[i]! do
+        report links[i]!.ref m!"Clearly presents this step as easy, but it does not close by \
+          inspection"
+
+/-- Whether the first `count` binders of `text` and `recorded` have the same types. -/
+partial def bindersAgree (count : Nat) (text recorded : Expr) : MetaM Bool := do
+  if count == 0 then return true
+  match text.consumeMData, recorded.consumeMData with
+  | .forallE _ t b _, .forallE _ t' b' _ =>
+    unless ← withReducible (isDefEq t t') <||> isDefEq t t' do return false
+    withLocalDeclD `x t fun x => bindersAgree (count - 1) (b.instantiate1 x) (b'.instantiate1 x)
+  | _, _ => return false
+
+/-- How many `∀`s `e` begins with. -/
+partial def leadingForalls (e : Expr) : Nat :=
+  match e.consumeMData with
+  | .forallE _ _ body _ => leadingForalls body + 1
+  | _ => 0
+
+/-- Check the claim `chain` against its proof (`checkLinks`). A chain under `∀ xs`
+ is checked within the claim's binders, which must be the text's,
+its head their body. -/
+partial def checkChain (chain : Syntax) (proof claim : Expr) (clearly : Bool) :
+    ValidateM Unit := do
+  let some (head, inner) := forallChain? (← getEnv) chain
+    | checkLinks (← textLinks chain) proof claim clearly
+  let some text ← stated head head | return
+  let count := leadingForalls text
+  unless ← bindersAgree count text claim do
+    return ← report head m!"the variables the text states,{indentExpr text}\nare not those of \
+      the claim the proof records,{indentExpr claim}"
+  forallBoundedTelescope claim (some count) fun binders conclusion =>
+    checkChain inner (mkAppN proof binders).headBeta conclusion clearly
+
+/-- How a proof term continues with a claim. -/
+inductive Use where
+  /-- The claim becomes the fact `this`: `Rule.note`. -/
+  | note (claim proof rest : Expr)
+  /-- The claim closes the goal: `Rule.closes`, or `Rule.closesSymm`, whose claim is the
+  goal's equation stated the other way round. -/
+  | closes (claim goalForm proof : Expr)
+  /-- The claim closes any goal by a contradiction: `Rule.contradiction`. -/
+  | contradiction (claim proof absurd : Expr)
+
+/-- How `e` uses a claim, if it applies a claim rule. -/
+def useOf? (e : Expr) : MetaM (Option Use) := do
+  if let some a := ruleArgs? e ``Rule.note 4 then return some (.note a[0]! a[2]! a[3]!)
+  if let some a := ruleArgs? e ``Rule.closes 4 then return some (.closes a[0]! a[0]! a[3]!)
+  -- A claim the reader completes with witnesses and known facts states the goal only once
+  -- completed, as `as desired` says.
+  if let some a := ruleArgs? e ``Rule.closesWith 4 then return some (.closes a[0]! a[0]! a[3]!)
+  if let some a := ruleArgs? e ``Rule.closesSymm 4 then
+    return some (.closes (← mkEq a[2]! a[1]!) (← mkEq a[1]! a[2]!) a[3]!)
+  if let some a := ruleArgs? e ``Rule.contradiction 4 then
+    return some (.contradiction a[0]! a[2]! a[3]!)
+  return none
+
+/-- The text after a goal is closed: a sentence saying the proof is complete must find no
+goal open. -/
+partial def afterClose (ss : List Syntax) (pending : Nat) : ValidateM (List Syntax) := do
+  match ss with
+  | s :: rest =>
+    if s.getKind != ``Arta.completesSentence then return ss
+    let remaining ← openGoals pending
+    unless remaining == 0 do
+      report s m!"this sentence says the proof is complete, but {remaining} goal(s) remain"
+    afterClose rest pending
+  | [] => return []
+
+/-- Check how a claim is used against how the text ends it. -/
+def checkEnding (s : Syntax) (ending : Option (Syntax × Ending)) (use : Use) (target : Expr)
+    (pending : Nat) (concluded : Bool := false) : ValidateM Unit := do
+  match use, ending.map (·.2) with
+  | .note claim .., none =>
+    if ← statesGoal claim target false then
+      report s m!"this claim states the goal, but the proof does not close the goal with it"
+  | .note .., some _ =>
+    report s m!"the text ends the proof with this claim, but the proof continues past it"
+  | .closes _ goalForm _, none =>
+    unless ← statesGoal goalForm target false do
+      report s m!"the proof closes the goal with this claim, which states the goal only with \
+        definitions unfolded; the text should say `, as desired`"
+  | .closes .., some Ending.contradiction =>
+    report s m!"the text ends this claim with a contradiction, but the proof closes the goal \
+      with it directly"
+  | .closes .., some Ending.completing =>
+    let remaining ← openGoals pending
+    unless remaining == 0 do
+      report s m!"`completing the proof`, but {remaining} goal(s) remain"
+  | .closes .., some Ending.desired => pure ()
+  -- The implication concluded is checked where the proof records it, `Rule.implied`.
+  | .closes .., some Ending.implies =>
+    unless concluded do
+      report s m!"the text concludes an implication between conditions, but the proof records \
+        none here"
+  | .contradiction .., some Ending.contradiction => pure ()
+  | .contradiction .., _ =>
+    report s m!"the proof closes the goal by a contradiction the text does not state"
+
+/-- Report at `s` the first of `cited` that `proof` does not use, as the elaborator does
+(`unusedCitation?`): a sentence that cites several results says that its proof uses each, not
+only one of them. -/
+def reportUnusedCitation (s : Syntax) (proof : Expr) (cited : Array Syntax) : ValidateM Unit := do
+  if let some c ← unusedCitation? proof cited (justificationsIn s) then
+    report s (unusedCitationMessage c cited)
+
+/-- Written construction fills are checked directly, independently of the sentence tactic.
+A valid fill and the recorded construction proof need not be syntactically identical:
+Lean proofs are irrelevant, but both must prove the reconstructed obligation. -/
+private def checkConstruction (s : Syntax) (expected recorded proof : Expr)
+    (justification? : Option Syntax) (cited : Array Syntax)
+    (transparency : TransparencyMode := .reducible) : ValidateM Unit := do
+  unless ← withTransparency transparency (isDefEq expected recorded) do
+    report s m!"the recorded construction obligation does not match the independently reconstructed obligation"
+  if let some c ← unusedCitation? proof cited then
+    report s (if cited.size == 1 then
+        m!"the recorded construction proof does not use the result cited for this obligation"
+      else m!"the recorded construction proof does not use {c}, one of the results cited for \
+        this obligation")
+  if let some justification := justification? then
+    try
+      let written ← Construction.completeTerm justification expected
+      let unpermitted ← Prerequisites.refusalsIn written
+      unless unpermitted.isEmpty do
+        throwError (← Prerequisites.unpermittedMessage "it" unpermitted)
+      if let some c ← unusedCitation? written cited then
+        throwError (if cited.size == 1 then m!"it does not use its cited result"
+          else m!"it does not use {c}, one of its cited results")
+      for name in written.getUsedConstants do
+        let axioms ← collectAxioms name
+        -- A cited prerequisite is admitted, as `arta check` admits it, and reported there.
+        unless axioms.all (Cited.isAdmissibleAxiom (← getEnv) ·) do
+          throwError "it uses nonstandard axioms"
+    -- Why, which the elaboration of the fill or one of the checks above says.
+    catch e =>
+      reportPolicy s m!"the written construction justification failed its independent check: \
+        {e.toMessageData}"
+
+
+/-- The local instances of `instances` still in `lctx`: a context without the variables an
+induction cleared has none of their instances either. -/
+def instancesIn (lctx : LocalContext) (instances : LocalInstances) : LocalInstances :=
+  instances.filter fun i => lctx.contains i.fvar.fvarId!
+
+/-- `inner`, an unfolding's context where its goal `goal` is marked `Rule.unfolded`, without the
+hypotheses it restated by proofs: each binder `inner` has beyond `outer` is a restatement under
+the old hypothesis's name (`bindRestatements`), and the latest of `outer` by that name is gone
+unless something still depends on it, as `MVarId.tryClear` leaves it. -/
+def restatedBefore (outer inner : LocalContext) (goal : Expr) : MetaM LocalContext := do
+  let mut lctx := inner
+  for d in inner do
+    if outer.contains d.fvarId then continue
+    let some old := outer.findFromUserName? d.userName | continue
+    let mentions (e : Expr) := e.containsFVar old.fvarId
+    let needed := (← instantiateMVars goal).containsFVar old.fvarId ||
+      (← lctx.foldlM (init := false) fun found d' => do
+        if found || d'.fvarId == old.fvarId then return found
+        return mentions (← instantiateMVars d'.type) || d'.value?.any mentions)
+    unless needed do lctx := lctx.erase old.fvarId
+  return lctx
+
+/-- That the image `image` a replay's text states for the replayed block's variable `name`, `with
+g for f`, is the one the replay takes it to: the value of the last of the replay's `lets` that
+binds `name`, or, where none does, the variable itself, which the substitution leaves as it is.
+The image is read where the sentence is, `outside` the `let`s. -/
+def checkStatedImage (block : WalkedBlock) (outside : LocalContext)
+    (lets : Array (Name × Expr × Bool)) (name image : Syntax) : ValidateM Unit := do
+  let some replaced := block.lctx.findFromUserName? name.getId
+    | report name m!"{name.getId} names no variable of the block this sentence replays"
+  withLCtx outside (instancesIn outside (← getLocalInstances)) do
+    match lets.reverse.find? (·.1 == name.getId) with
+    | some (_, value, _) =>
+      compareText image image s!"image of {name.getId}" value (type? := some (← inferType value))
+    | none =>
+      -- No `let`: the replay keeps the variable, which the text must state as itself.
+      unless outside.contains replaced.fvarId do
+        return ← report image m!"the text takes {name.getId} to {image}, but the replay binds no \
+          {name.getId}"
+      if let some text ← stated image image (some replaced.type) then
+        compare image s!"image of {name.getId}" text replaced.toExpr
+
+/-- A supposition's `, and the desired result holds for …`, read where the supposition is made,
+which the walk marks by a node of this kind after it: a strong induction is in progress, its
+hypothesis in scope, and the clause speaks of it. -/
+def checkInductionClause (clause : Syntax) : ValidateM Unit := do
+  let noInduction := m!"the text says the result holds for smaller values, but no induction is in \
+    progress"
+  let some (inducted, ih) := (← read).strongInduction? | report clause noInduction
+  let some decl := (← getLCtx).find? ih | report clause noInduction
+  let some value ← inductionValue? (← instantiateMVars decl.type) | report clause noInduction
+  try
+    if let some failure ← inductionClauseFailure clause inducted value then report clause failure
+  catch e => report clause m!"the text does not elaborate in the proof's context: \
+    {e.toMessageData}"
+
+-- The walk dispatches on every sentence form, and compiling one so large takes the compiler
+-- past the default budget; a larger one, still finite, so that a runaway still fails.
+/-- Whether a sentence is one of a case analysis's cases: a `Case`, `In … , S`, or an
+induction's part heading, `Proof of the base case`. -/
+def isCaseItem (s : Syntax) : Bool :=
+  s.getKind == ``Arta.caseSentence || s.getKind == ``Arta.eachCaseSentence ||
+    s.getKind == ``Arta.caseHeading
+
+/-- The sentences `In … , S` gives each case it speaks of: `S`, or the block's. -/
+def bodySentences (s : Syntax) : List Syntax :=
+  let body := eachCaseBody s
+  if body.getKind == ``Lean.Parser.Tactic.tacticSeq then Blocks.sentencesOf body else [body]
+
+/-- The text of one case of a case analysis: the sentence that gives it, which of its patterns
+names it (`0` for a `Case` or `In each case`), the names it gives the case's binders, its
+sentences, and whether it names every binder, as `In each case` does where the text names
+none. -/
+structure CaseItem where
+  sentence : Syntax
+  pattern : Nat
+  names : Array Name
+  sentences : List Syntax
+  allNamed : Bool
+
+/-- The text's case for `alt`: the first `Case`, or pattern of `In the cases …`, not yet
+`claimed`, that names its rule; or else `In each case` or `In each remaining case`. A pattern
+that is the rule's name alone, and `In each case`, give the case's binders `defaults`. -/
+def caseItemFor (items : List Syntax) (claimed : Array (Syntax × Nat)) (alt : Cases.Alt)
+    (defaults : Array Name) (induction := false)
+    (partNames : Cases.Alt → Array (List String) := fun _ => #[]) :
+    TermElabM (Option CaseItem) := do
+  for c in items do
+    -- `Proof of the base case`: the case its principle's part name names, its binders named as
+    -- `In each case` names them.
+    if c.getKind == ``Arta.caseHeading then
+      if !claimed.contains (c, 0) && (partNames alt).contains (caseHeadingWords c) then
+        return some (CaseItem.mk c 0 defaults (Blocks.sentencesOf c[3]) true)
+      continue
+    if c.getKind == ``Arta.caseSentence then
+      if claimed.contains (c, 0) then continue
+      -- An induction's case that states its constructor's hypothesis fields names them so, its
+      -- rule named alone (`Cases.fieldPremiseNames`), as the elaborator names them.
+      let clause := caseClause c
+      let fields := induction && clause.getNumArgs != 0 && alt.premises.isEmpty && !alt.isInversion
+      if let some names ← Cases.patternNames? (casePattern c) alt (alone := fields) then
+        let names ← if fields then
+            Cases.fieldPremiseNames (statedPremises clause) (premiseLabels clause) alt names
+          else pure names
+        return some (CaseItem.mk c 0 names (Blocks.sentencesOf (caseBlock c)) false)
+    else if let .named patterns := caseSelectionOf c then
+      for (p, j) in patterns.zipIdx do
+        if claimed.contains (c, j) then continue
+        -- A rule's name alone names its fields as `In each case` does.
+        if Cases.namesRuleAlone p alt then
+          return some (CaseItem.mk c j defaults (bodySentences c) true)
+        if let some names ← Cases.patternNames? p alt then
+          return some (CaseItem.mk c j names (bodySentences c) false)
+  for c in items do
+    if c.getKind == ``Arta.eachCaseSentence then
+      if let .each _ := caseSelectionOf c then
+        return some (CaseItem.mk c 0 defaults (bodySentences c) true)
+  return none
+
+/-- Record that the walk resolved the case `sentence` as the case of `constructor`, naming its
+binders `names` (a disjunction's, `disjunct?`), read in `lctx`, if a record is kept and the
+sentence is a `Case` or a named group. -/
+def recordCase (sentence : Syntax) (constructor : Name) (names : Array Name)
+    (disjunct? : Option Expr) (lctx : LocalContext) (patternIndex : Nat := 0)
+    (aliases : Array (Name × FVarId) := #[]) : ValidateM Unit := do
+  let some record := (← read).record? | return
+  let pattern ← if sentence.getKind == ``Arta.caseSentence then
+      pure (Arta.casePatternsNode sentence)
+    -- A part heading's descriptor stands where a pattern does.
+    else if sentence.getKind == ``Arta.caseHeading then pure sentence[2]
+    else match caseSelectionOf sentence with
+      | .named patterns => match patterns[patternIndex]? with
+        | some p => pure p
+        | none => return
+      | .each _ => return
+  let localInstances ← getLocalInstances
+  let sectionFVars := (← readThe Term.Context).sectionFVars
+  let resolved := { sentence, pattern, constructor, names, disjunct?, lctx, localInstances,
+                    sectionFVars, aliases }
+  record.modify fun r => { r with cases := r.cases.push resolved }
+
+/-- All branch binders, including values named by a validated premise, in kernel order. -/
+def caseBinderNames (lctx : LocalContext) (bound : Array Expr) : Array Name :=
+  bound.map fun binder =>
+    if binder.isFVar then (lctx.get! binder.fvarId!).userName else .anonymous
+
+/-- The constructor whose case the rule `rule` of the eliminator `elim` is, as the extraction
+names a branch (`Arta.Certify.constructorName`): the constructor of the rule's name of the
+eliminator's inductive type, else the rule's name. -/
+def ruleConstructor (elim : Expr) (rule : Name) : MetaM Name := do
+  let some e := elim.getAppFn.constName? | return rule
+  if let some (.inductInfo info) := (← getEnv).find? e.getPrefix then
+    -- A rule an unnamed premise binds has a hygienic name, whose last part is no string.
+    if let .str _ r := rule then
+      if let some c := info.ctors.find? (fun | .str _ s => s == r | _ => false) then return c
+  return rule
+
+/-- Report each `Case`, or pattern of `In the cases …`, that names none of the analysis's
+cases (`what`), an `In each case` after the text has given some, an `In each remaining case`
+before it has given any, and an `In each remaining case` that takes no case, the text having
+given them all, whose sentences nothing checks. An `In each case` or `In each
+remaining case` that takes a case is `claimed` at pattern 0. -/
+def checkCaseItems (items : List Syntax) (claimed : Array (Syntax × Nat)) (what : MessageData) :
+    ValidateM Unit := do
+  for (c, i) in items.zipIdx do
+    -- A part heading, `Proof of the base case`, is one case, as `Case p` is.
+    if c.getKind == ``Arta.caseSentence || c.getKind == ``Arta.caseHeading then
+      unless claimed.contains (c, 0) do report c m!"this case names none of {what}"
+    else match caseSelectionOf c with
+      | .named patterns =>
+        for (p, j) in patterns.zipIdx do
+          unless claimed.contains (c, j) do report p m!"this case names none of {what}"
+      | .each remaining =>
+        if remaining && i == 0 then
+          report c[1] m!"the text has given no case yet, so every case remains: say `In each case`"
+        else if remaining && !claimed.contains (c, 0) then report c[1] noCaseRemains
+        if !remaining && i != 0 then
+          report c[1] m!"the text has given some of the cases already: say `In each remaining case`"
+
+/-- The proofs of the `count` parts of a conjunction, as `Cases.conjunctionProof` builds them, by
+`And.intro`; `none` if `proof` is not built so. -/
+def conjunctionProofs (proof : Expr) : Nat → Option (List Expr)
+  | 0 => some []
+  | 1 => some [proof]
+  | count + 1 =>
+    let proof := proof.consumeMData
+    if proof.isAppOfArity ``And.intro 4 then
+      (conjunctionProofs proof.appArg! count).map (proof.appFn!.appArg! :: ·)
+    else none
+
+/-- `k`, in the context without the reason `r`: what follows the move a reason is given for,
+which cannot cite it (`Arta.hideReason`). A `term` that still mentions it, because something
+the elaborator could not leave depended on it, is walked with it. -/
+def withoutReason {α : Type} (r : FVarId) (term : Expr) (k : ValidateM α) : ValidateM α := do
+  if (← instantiateMVars term).containsFVar r then k else
+  -- The reason keeps its number, as the model keeps it, `gone` (`Step.reasonedBy`).
+  withRetainedNumbering do
+    let lctx := (← getLCtx).erase r
+    withLCtx lctx (instancesIn lctx (← getLocalInstances)) k
+
+/-! ## The general sentence's moves
+
+The validator reads a general sentence (`Arta.generalSentence`) as the elaborator does, but
+from the syntax alone: its reasons by their kinds (`walkReasons`), then its move by the move's
+walker. A library that adds a move, or reads a sentence form as a move after reasons, registers
+its walker, `@[move_walker kind]` (`MoveWalker`); one that adds a reason registers how the
+validator reads it, `@[reason_walker kind]` (`ReasonWalker`). -/
+
+/-- A general sentence's reasons as the validator reads them: the words, what they cite as
+written, and a reason presented as known. -/
+structure WalkReasons where
+  sentence : Syntax
+  refs : Array Syntax := #[]
+  words : Array (Word × Syntax) := #[]
+  cited : Array Syntax := #[]
+  /-- `Because p`: the proposition and the reason's syntax. -/
+  known? : Option (Syntax × Syntax) := none
+  /-- An operation's independently recomputed derived reason and hidden sources. -/
+  proof? : Option (Expr × Expr × Name × Array FVarId × Syntax) := none
+  deriving Inhabited
+
+/-- Whether the sentence gives no reason. -/
+def WalkReasons.isEmpty (r : WalkReasons) : Bool := r.refs.isEmpty
+
+/-- The one word of the reasons, `.note` if none. -/
+def WalkReasons.word (r : WalkReasons) : Word := (r.words[0]?.map (·.1)).getD .note
+
+/-- How the validator reads a reason of a registered syntax kind (`ReasonRead`). -/
+abbrev ReasonWalker := Syntax → ValidateM ReasonRead
+
+/-- `@[reason_walker kind]`: how the validator reads a reason of the syntax kind `kind`. -/
+initialize reasonWalkerAttribute : KeyedDeclsAttribute ReasonWalker ←
+  unsafe KeyedDeclsAttribute.init {
+    name := `reason_walker
+    descr := "how ArtaReader's validator reads a reason of this syntax kind"
+    valueTypeName := ``ReasonWalker
+    evalKey := fun _ stx => syntaxNodeKindOfAttrParam `Arta stx
+  }
+
+def walkOperationReason : ReasonWalker := fun ref => do
+  let derived ← derive ref[0]
+  return .proof derived.fact derived.proof `this derived.hidden ref
+
+initialize reasonWalkerAttribute.addBuiltin ``Arta.operationReason ``walkOperationReason walkOperationReason
+
+/-- How the validator walks a move of a registered syntax kind after a general sentence's
+reasons: the move, the reasons, then as `walk` does, the sentences after it, the term, the goal,
+and the goals pending; it returns the sentences left for those goals. -/
+abbrev MoveWalker := Syntax → WalkReasons → List Syntax → Expr → Expr → Nat →
+  ValidateM (List Syntax)
+
+/-- `@[move_walker kind]`: how the validator walks a move of the syntax kind `kind` after a
+general sentence's reasons (`MoveWalker`). -/
+initialize moveWalkerAttribute : KeyedDeclsAttribute MoveWalker ←
+  unsafe KeyedDeclsAttribute.init {
+    name := `move_walker
+    descr := "how ArtaReader's validator walks a move of this syntax kind after reasons"
+    valueTypeName := ``MoveWalker
+    evalKey := fun _ stx => syntaxNodeKindOfAttrParam `Arta stx
+  }
+
+/-- A reason as the validator reads it from its syntax: a reason word by its phrase, what `By X`
+or a subject cites, `Because p`; any other kind by its registered reader. -/
+def walkReason (reason : Syntax) : ValidateM ReasonRead := do
+  let kind := reason.getKind
+  if let some (word, _) := sentenceWordOf? kind then
+    if word != .note then return .word word reason
+  if kind == ``Arta.byCited then return .cited (citedListItems reason[1]) reason
+  if kind == ``Arta.becauseReason then return .known reason[1] reason
+  if kind == ``Arta.subjectReason then return .cited (citedListItems reason[0]) reason
+  match reasonWalkerAttribute.getValues (← getEnv) kind with
+  | w :: _ => w reason
+  | [] => abort reason m!"the validator does not read the reason {kind}"
+
+/-- The reasons of the general sentence `s` (`walkReason`), the keywords of `By definition` and
+`By assumption` words. -/
+def walkReasons (s : Syntax) (reasons : Array Syntax) : ValidateM WalkReasons := do
+  let mut gathered : WalkReasons := { sentence := s, refs := reasons }
+  for reason in reasons do
+    match ← walkReason reason with
+    | .word w ref => gathered := { gathered with words := gathered.words.push (w, ref) }
+    | .cited items ref =>
+      for item in items do
+        match citedWord? item with
+        | some word => gathered := { gathered with words := gathered.words.push (word, ref) }
+        | none => gathered := { gathered with cited := gathered.cited.push item }
+    | .known p ref => gathered := { gathered with known? := some (p, ref) }
+    | .proof fact proof name hidden ref =>
+      if gathered.proof?.isSome || gathered.known?.isSome then
+        abort reason m!"a sentence takes one reason with a proof"
+      gathered := { gathered with proof? := some (fact, proof, name, hidden, ref) }
+  return gathered
+
+/-- What the reasons cite, resolved as `By X` resolves it (`resolvedReason?`); a number is
+resolved where it is used. -/
+def WalkReasons.resolved (r : WalkReasons) : ValidateM (Array Syntax) :=
+  r.cited.mapM fun item => return (← resolvedReason? item).getD (citedReason item)
+
+/-- Report each of `words` whose assertion fails of the obligation `claim`, proved by `proof`
+(`wordFailure`; `Clearly`: the obligation closes by inspection), the facts the latest fact and
+`recent`. -/
+def reportWords (words : Array (Word × Syntax)) (fact? : Option LocalDecl)
+    (recent : Array LocalDecl) (cites : Bool) (claim proof : Expr) : ValidateM Unit := do
+  for (word, ref) in words do
+    if word == .clearly then
+      unless ← inspects claim do
+        report ref m!"Clearly presents this step as easy, but it does not close by inspection"
+    else if let some failure ← wordFailure word fact? recent proof claim cites then
+      report ref failure
+
+/-- Independently read whether a substitution's written type names its replacement value,
+and whether that value really has the written carrier. Kernel binders alone need not retain
+the definitional normalization the elaborator made in its local context. -/
+def substitutionCarrierFromText? (written : Syntax) (replacement : Expr) :
+    TermElabM (Option (Expr × Expr)) := do
+  let saved ← saveState
+  try
+    let type ← withoutErrToSorry <| classically (elabTerm written none)
+    synthesizeSyntheticMVarsNoPostponing
+    let type ← instantiateMVars type
+    let sort ← whnfR (← inferType type)
+    unless sort.isSort && !type.hasMVar do return none
+    let valueType ← whnfR (← inferType replacement)
+    if valueType.isSort || valueType.hasMVar then return none
+    let coercion ← mkAppM ``CoeDep #[sort, type, valueType]
+    let .some inst ← trySynthInstance coercion | return none
+    let represented ← mkAppOptM ``CoeDep.coe #[some sort, some type, some valueType, some inst]
+    unless ← isDefEq represented replacement do return none
+    let some carrier ← coerceToSort? replacement | return none
+    unless ← isDefEq carrier type do return none
+    return some (← instantiateMVars carrier, type)
+  catch ex =>
+    if ex.isInterrupt then throw ex
+    return none
+  finally saved.restore (restoreInfo := true)
+
+/-- Read the continuation with the carrier normalization authorized by its substitution's
+source, independently of the proof's surviving binder annotations. -/
+def withSubstitutionCarrier {α : Type} (carrier? : Option (Expr × Expr)) (goal : Expr)
+    (k : Expr → ValidateM α) : ValidateM α := do
+  let some (carrier, type) := carrier? | k goal
+  let normalize (e : Expr) := Meta.transform e (pre := fun part => do
+    if part.hasMVar then return .continue
+    if part == carrier then return .done type
+    if part.getAppFn == carrier.getAppFn && part.getAppNumArgs == carrier.getAppNumArgs then
+      if ← isDefEq part carrier then return .done type
+    return .continue)
+  let mut lctx ← getLCtx
+  for decl in lctx do
+    let before ← instantiateMVars decl.type
+    let after ← normalize before
+    if before != after then lctx := lctx.modifyLocalDecl decl.fvarId (·.setType after)
+  withLCtx lctx (instancesIn lctx (← getLocalInstances)) do
+    k (← normalize (← instantiateMVars goal))
+
+set_option maxHeartbeats 1000000 in
+mutual
+
+/-- Walk the sentences `ss` against `term`, a proof of `target`, with `pending` further
+goals open after this one. Returns the sentences left for those goals. -/
+partial def walk (ss : List Syntax) (term target : Expr) (pending : Nat) :
+    ValidateM (List Syntax) := withAdmissionDiagnostics term do
+  -- An equivalence, or a chain of implications, that the implications shown have proved
+  -- closed as it was proved.
+  if let some a := (ruleArgs? term ``Rule.equivalent 2).orElse
+      fun _ => ruleArgs? term ``Rule.implications 2 then
+    return ← walkEquivalent ss a[0]! target pending
+  -- Labels name the conditions of a goal that they are equivalent or form a chain.
+  if let some conditions ← Conditions.conditionsOf? target then
+    if (← read).conditions?.map (·.1) != some conditions.1 then
+      return ← withReader ({ · with conditions? := some conditions }) (walk ss term target pending)
+  match ss with
+  | [] => abort .missing m!"the text ends, but the proof continues:{indentExpr term}"
+  | s :: rest =>
+    -- A failure while validating a sentence, even a runtime one such as a recursion limit,
+    -- is reported at that sentence; the tag of a mismatch already reported passes through.
+    -- The goal's tag is the first sentence's to read, and no other's.
+    let tag? := (← read).goalTag?
+    -- A sentence read as several (`splitsItself`) is recorded piece by piece, each its own
+    -- snapshot, so that a slot of a later piece is read where the earlier pieces have bound.
+    unless s.isOfKind `Arta.proofPartAim || splitsItself s do recordSnapshot s target
+    -- `the desired result` in the sentence's formulas is the goal here, as the elaborator sets it
+    -- (`Arta.withSentenceGoal`).
+    -- Labels name the conditions in scope, or the statement's items, as the elaborator's do.
+    let labels : Labels.Scope :=
+      { conditions? := (← read).conditions?.map (·.2), statement? := (← read).statementItems? }
+    tryCatchRuntimeEx (withReader ({ · with goalTag? := none })
+        (Labels.withScope labels <|
+          WordFormulas.withDesiredResult target (walkSentence s rest term target pending tag?)))
+      fun e => do
+      if (← e.toMessageData.toString) == abortTag then throw e
+      abort s m!"validating this sentence failed: {e.toMessageData}"
+
+/-- Walk from the sentence `s`, followed by `rest`, at a goal tagged `tag?`. -/
+partial def walkSentence (s : Syntax) (rest : List Syntax) (term target : Expr) (pending : Nat)
+    (tag? : Option GoalTag) : ValidateM (List Syntax) := do
+    if s.isOfKind `Arta.proofPartAim then
+      let first := s[1].getNumArgs != 0
+      let parts ← if first then do
+        let some obligation ← ProofParts.obligation? target s
+          | abort s m!"this heading names no part of the obligation: no parts are declared"
+        let blocks := s[1].getArgs
+        let groups ← ProofParts.partition (blocks.map (·[0])) obligation.parts
+        if blocks.size > 1 then
+          let some a := ruleArgs? term ``Rule.asConjunction 4
+            | abort s m!"a partitioned proof does not introduce its declared parts"
+          let expected := Labels.conjunction (groups.map (ProofParts.groupType obligation.parts))
+          compare s "parts" expected a[1]!
+          compare s "introduction" (← ProofParts.groupedIntroduction obligation groups) a[2]!
+          return ← withReader ({ · with headingParts? := some obligation.parts })
+            (walkSentence (s.setArg 1 mkNullNode) rest a[3]! a[1]! pending tag?)
+        pure obligation.parts
+      else
+        let some parts := (← read).headingParts?
+          | abort s m!"a proof heading occurs outside its partition"
+        pure parts
+      let indices ← ProofParts.select s[0] parts
+      let stated := if first then target else ProofParts.groupType parts indices
+      -- Record the resolved declaration context rather than trusting an emitted formula.
+      withReader ({ · with headingParts? := some parts }) (recordSnapshot s[0] stated)
+      if let some a := ruleArgs? term ``Rule.parts 4 then
+        compare s "heading's parts" stated a[0]!
+        let remaining ← withReader ({ · with headingParts? := some parts })
+          (walk rest a[2]! a[0]! (pending + 1))
+        return ← enter s a[3]! (some `this) fun _ body =>
+          withReader ({ · with headingParts? := some parts }) (walk remaining body a[1]! pending)
+      let some a := ruleArgs? term ``Rule.restate 4
+        | abort s m!"a proof heading does not state the goal its block proves"
+      compare s "heading's parts" stated a[0]!
+      return ← withReader ({ · with headingParts? := some parts }) (walk rest a[3]! a[0]! pending)
+    -- A sentence `S` that a label or a number wraps begins the goal's text in its place.
+    let tagged {α : Type} (k : ValidateM α) : ValidateM α :=
+      withReader ({ · with goalTag? := tag? }) k
+    -- `S, and call this h`: `S`, then its fact named, as `(h) S` names it.
+    if let some (clause, stripped) := namedSentence? s then
+      let name ← try namedHypothesis clause[4] catch e => abort clause e.toMessageData
+      let closes := match ← useOf? term with
+        | some (.closes ..) | some (.contradiction ..) => true
+        | _ => false
+      if closes then
+        report clause m!"this names the fact the sentence leaves, but this sentence closes its goal"
+        return ← tagged (walk (stripped :: rest) term target pending)
+      let (bare, consequences) := splitChoiceConsequences stripped
+      let following := consequences.toList.map fun c => (mkNode `Arta.choiceConsequence #[c] : Syntax)
+      return ← tagged (walk (bare :: mkNode `Arta.displayName #[mkIdent name, bare] ::
+        following ++ rest) term target pending)
+    if productionKinds.contains s.getKind then
+      return ← tagged (walk (s[0] :: rest) term target pending)
+    let kind := s.getKind
+    match kind with
+    | `Arta.choiceConsequence =>
+      let c := s[0]
+      walkClaim c (consequenceChain c []) (consequenceWord c) #[] rest term target pending
+        (← rangeOf? (consequenceChain c []))
+    | ``Arta.generalSentence => walkGeneral s rest term target pending tag?
+    | ``Arta.letSentence => walkLet s rest term target pending
+    | ``Arta.defineSentence =>
+      walkSentence (definitionMode s) rest term target pending tag?
+    | ``Arta.defineTermSentence =>
+      let stated := s[2]
+      if beginsWith stated "=" then walkDefine s s[1] none stated[1] rest term target pending
+      else match splitTrailingRelation stated[1] with
+        | some (type, "=", value) => walkDefine s s[1] (some type) value rest term target pending
+        | _ => abort s m!"`Define` names a term"
+    | ``Arta.supposeSentence =>
+      -- Several suppositions are as many sentences, each supposing one (`supposeOne`).
+      if let some (pieces, _) := splitSentence? s then
+        return ← walk (pieces.toList ++ rest) term target pending
+      let p := supposedFormulaOf s
+      let naming := supposedNamingOf s
+      -- `, and the desired result holds for …`, checked where the supposition is made.
+      let rest := match s[3].getOptional? with
+        | some clause => mkNode `Arta.inductionClauseCheck #[clause] :: rest
+        | none => rest
+      if p.isIdent && p.getId == `not then
+        if let some clause := naming.getOptional? then
+          abort clause m!"`Suppose not` supposes the goal false, which names nothing"
+        walkContrary s none rest term pending
+      else if let some a ← (if naming.getOptional?.isNone then conditionOfText? s p term
+          else pure none) then
+        walkConditionAt s a none rest term target pending
+      -- `Suppose` introduces only a hypothesis: `Suppose v ∈ S` for a new
+      -- `v` is `Let v ∈ S`.
+      else if p.getKind == `«term_∈_» && p[0].isIdent &&
+          ((← getLCtx).findFromUserName? p[0].getId).isNone then
+        abort s (freshSupposition p[0] p[2] (← getFileMap).source)
+      else walkSuppose s p rest term pending (name := ← suppositionName naming)
+    | ``Arta.supposeContradiction => walkContrary s (some s[6]) rest term pending
+    | ``Arta.converselySuppose =>
+      if let some a ← conditionOfText? s s[3] term then
+        return ← walkConditionAt s a none rest term target pending
+      walkSuppose s s[3] rest term pending
+    | ``Arta.firstSuppose =>
+      if let some a ← conditionOfText? s s[2] term then
+        return ← walkConditionAt s a none rest term target pending
+      let some a := ruleArgs? term ``Rule.iff 4
+        | abort s m!"`First suppose` begins an \"if and only if\", but the proof applies no \
+            `Rule.iff`:{indentExpr term}"
+      compareText s s[2] "supposition" a[0]!
+      let remaining ← enter s a[2]! (some `this) fun _ body => walk rest body a[1]! (pending + 1)
+      withReader ({ · with goalTag? := some .otherDirection })
+        (walk remaining a[3]! (← mkArrow a[1]! a[0]!) pending)
+    | ``Arta.takeSentence => walkTake s rest term target pending
+    | ``Arta.weShow => walkRestate s s[s.getNumArgs - 1]! rest term pending
+    | ``Arta.remainsSentence =>
+      -- The goals of the part or direction being proved: `pending` counts the later ones,
+      -- which it does not speak of. A conjunct already known leaves the other.
+      if let some a := ruleArgs? term ``Rule.remainsRight 4 then
+        compareText s s[5] "goal" a[1]!
+        walk rest a[3]! a[1]! pending
+      else if let some a := ruleArgs? term ``Rule.remainsLeft 4 then
+        compareText s s[5] "goal" a[0]!
+        walk rest a[3]! a[0]! pending
+      else walkRestate s s[5] rest term pending
+    | ``Arta.completesSentence =>
+      report s m!"this sentence says the proof is complete, but a goal remains"
+      walk rest term target pending
+    | ``Arta.weClaim =>
+      let some a := ruleArgs? term ``Rule.note 4
+        | abort s m!"`We claim` adds a claim, but the proof applies no `Rule.note`:\
+            {indentExpr term}"
+      compareText s s[3] "claim" a[0]!
+      let sentences := Blocks.sentencesOf s[5]
+      -- Beside the claim's block, the goal its claim continues, and the walk's others.
+      let left ← withReader ({ · with propertyDefinition? := none }) <| besideBlock (pending + 1) <|
+        withWalkedBlock (← Blocks.blockSite? .claim s s[5]) sentences <|
+          walk sentences a[2]! a[0]! 0
+      if let s' :: _ := left then report s' m!"the claim's block continues past its proof"
+      enter s a[3]! (some `this) (unused? := some unusedClaim) fun _ body => walk rest body target pending
+    | ``Arta.sufficesSentence =>
+      let some a := ruleArgs? term ``Rule.suffices 4
+        | abort s m!"`It suffices to show` reduces the goal, but the proof applies no \
+            `Rule.suffices`:{indentExpr term}"
+      compareText s s[5] "claim" a[0]!
+      reportUnusedCitation s a[2]! (← Numbering.resolveCitations (citedTerms s[6]))
+      walk rest a[3]! a[0]! pending
+    | ``Arta.substitutionSentence =>
+      walkSubstitution s (substitutionPairs s).toList rest term pending
+    | ``Arta.wordPartSentence =>
+      walkPart s s[0] (s[1] :: rest) term target pending (GoalTag.expectedPart tag?)
+    | ``Arta.partSentence =>
+      if !isPartLabelIn (← getEnv) s[1] && s[3].getNumArgs != 0 then
+        -- `(hlen) S`: the sentence, then its fact named, as a numbered display's.
+        let closes := match ← useOf? term with
+          | some (.closes ..) | some (.contradiction ..) => true
+          | _ => false
+        if closes then
+          report s[1] m!"a label names the fact its sentence leaves, but this sentence closes \
+            its goal"
+          return ← tagged (walk (s[3][0] :: rest) term target pending)
+        return ← tagged (walk (s[3][0] :: mkNode `Arta.displayName #[s[1], s[3][0]] :: rest)
+          term target pending)
+      -- The part's first sentence, if on the label's line, comes first.
+      walkPart s s[1] ((if s[3].getNumArgs == 0 then [] else [s[3][0]]) ++ rest) term target
+        pending (GoalTag.expectedPart tag?)
+    | ``Arta.toSentence =>
+      let rest := s[3] :: rest
+      match aimOf (← getEnv) s[1] with
+      | .goal p => walkAim s p rest term target pending
+      | .condition label =>
+        if let some named ← condition? s label then compare label "goal" named target
+        -- The implication open, if this goal is its own, now has its conclusion named.
+        withReader (fun scope => { scope with
+            implication? := scope.implication?.map ({ · with named := true }) })
+          (walk rest term target pending)
+      | .part label => walkPart s label rest term target pending (GoalTag.expectedPart tag?)
+      | .uniqueness =>
+        -- The goal `Take` left for the uniqueness of its witness (`Rule.takeUnique`).
+        unless tag? == some .uniqueness && (← namedPremiseMatches s[1] target) do
+          report s[1] m!"the text proves uniqueness, but the goal is not that a witness is the \
+            only one"
+        walk rest term target pending
+      | .otherDirection =>
+        -- The second direction of an "if and only if"; or, for an equation, a block whose proof
+        -- closes, then a fact.
+        if tag? == some .otherDirection && (← namedPremiseMatches s[1] target) then walk rest term target pending
+        else if (← PremiseNames.remainingPremise?
+            (PremiseNames.declarations (← getEnv) (atomsOf s[1][0][1])) target).isSome then
+          walkOtherDirection s rest term target pending
+        else
+          report s[1] m!"the text proves the other direction, but the goal is neither the second \
+            direction of an \"if and only if\" nor an equation of which a fact states one \
+            direction"
+          walk rest term target pending
+      | .premise _ => walkOtherDirection s rest term target pending
+      | .undeclared words => abort s[1] m!"no introduction rule declares the premise name `{words}`"
+      | _ => walk rest term target pending
+    | ``Arta.remarkSentence =>
+      -- An aside adds its fact and closes nothing, neither the goal nor an implication.
+      if let some rule := term.consumeMData.getAppFn.constName? then
+        if [``Rule.closes, ``Rule.closesWith, ``Rule.closesSymm, ``Rule.contradiction,
+            ``Rule.implied].contains rule then
+          report s m!"a remark is an aside, but the proof closes a goal with it"
+      walk (s[2] :: rest) term target pending
+    | ``Arta.inductionSentence =>
+      walkStructural s s[4] s[7] rest term pending
+        (principle? := if s[6].getNumArgs != 0 then some s[6][1] else none)
+        (further := furtherTargetsOf s)
+    | ``Arta.sizeInductionSentence =>
+      walkInduction s (← liftMacroM (sizeInducted s)) s[10] rest term pending
+    | ``Arta.casesSentence =>
+      if let some a := ruleArgs? term ``Rule.disjunctionCases 4 then
+        walkDisjunction s none rest term pending (ofProposition := a[1]!.isAppOf ``Classical.em)
+      else if (ruleArgs? term ``Rule.inversion 4).isSome then
+        walkInversion s rest term pending (inverted := s[5])
+      else
+        walkStructural (induction := false) s s[5] mkNullNode rest term pending
+          (principle? := if s[6].getNumArgs != 0 then some s[6][1] else none)
+    | ``Arta.unfoldingCasesSentence =>
+      let some a := ruleArgs? term ``Rule.unfolding 2
+        | abort s m!"the text unfolds definitions, but the proof applies no `Rule.unfolding`:\
+            {indentExpr term}"
+      -- The definitions the text names unfold where it says, found so again here: an
+      -- unfolding by definitional equations leaves no trace in the proof.
+      let pending? ← IO.mkRef (none : Option CaseUnfolding)
+      let replay? ← IO.mkRef (none : Option CaseUnfolding)
+      -- What the unfolding restates by proofs, found where the definitions' equations are made.
+      let restatements? ← IO.mkRef (#[] : Array (Name × Expr))
+      let unfolds : TermElabM Unit := withoutModifyingState do
+        let g ← mkFreshExprMVar a[0]!
+        discard <| Tactic.run g.mvarId! do
+          let replay ← definitionalUnfolding (unfoldedNames s) (unfoldLocations? s)
+          replay?.set (some replay)
+          restatements?.set (← Tactic.withMainContext (restatementsOf replay))
+          pending?.set (← unfoldDefinitions (unfoldedNames s) (unfoldLocations? s))
+      try unfolds catch e => report s e.toMessageData
+      -- An unfolding left to each case is made again there, where the case analysis checks
+      -- what it omits; one made before the cases, definitionally, is made again here, so that
+      -- the hypotheses read as the elaborator left them.
+      let caseUnfolding? ← pending?.get
+      let before ← if caseUnfolding?.isSome then pure none else replay?.get
+      let restatements ← restatements?.get
+      let outer ← getLCtx
+      let found ← withRetainedNumbering <|
+          underApplication (·.isAppOfArity ``Rule.unfolded 2) a[1]! fun e => do
+        -- A hypothesis restated by a proof is bound on the way, under its name, and the one it
+        -- restates is gone, as the elaborator cleared it (`bindRestatements`).
+        checkRestatements s outer restatements
+        let lctx ← restatedBefore outer (← getLCtx) e.appFn!.appArg!
+        withLCtx lctx (instancesIn lctx (← getLocalInstances)) <|
+          withReader ({ · with caseUnfolding? }) <| withUnfolded? before (beforeCases := true) <|
+            walk (unfoldedCases s :: rest) e.appArg! e.appFn!.appArg! pending
+      let some remaining := found
+        | abort s m!"the unfolding leaves no goal marked `Rule.unfolded`"
+      return remaining
+    | ``Arta.enumeratedCases => walkDisjunction s (some (listedCases s)) rest term pending
+    | ``Arta.inversionSentence => walkInversion s rest term pending
+    | ``Arta.computationSentence => walkComputation s rest term pending
+    | ``Arta.simultaneousInduction => walkSimultaneous s rest term pending
+    | ``Arta.caseSentence =>
+      abort s m!"the text begins a case, but no induction precedes it"
+    | ``Arta.strongInductionSentence => walkInduction s s[5] s[6] rest term pending
+    | ``Arta.statedMotive => walkStatedMotive s rest term target pending
+    | ``Arta.processSentence =>
+      abort s m!"Axler's process is no longer a form of ArtaReader: the text states the induction's \
+        motive, `We use induction on k, proving P for k = 1, …, m`"
+    | ``Arta.numberedDisplay =>
+      -- The sentence, then the fact it leaves named by the display's number. A sentence that
+      -- closes its goal leaves no fact, and the number would name one of the next goal.
+      let closes := match ← useOf? term with
+        | some (.closes ..) | some (.contradiction ..) => true
+        | _ => false
+      if closes then
+        report s[1] m!"a display number names the fact its sentence leaves, but this sentence \
+          closes its goal"
+        return ← tagged (walk (s[3] :: rest) term target pending)
+      tagged (walk (s[3] :: mkNode `Arta.displayName #[s[1], s[3]] :: rest) term target pending)
+    | `Arta.inductionClauseCheck =>
+      checkInductionClause s[0]
+      walk rest term target pending
+    | `Arta.displayName =>
+      let some a := ruleArgs? term ``Rule.note 4
+        | abort s m!"the text numbers a display, but the proof does not name its fact"
+      -- The fact the sentence leaves, the latest of the context, as the elaborator's `nameFact`
+      -- names it.
+      match (← getLCtx).lastDecl with
+      | some fact =>
+        if !(← isProp fact.type) then report s[0] m!"the labeled sentence leaves no fact"
+        else unless a[2]!.consumeMData == fact.toExpr do
+          report s[0] m!"a label names the fact its sentence leaves, but the proof names\
+            {indentExpr a[2]!}"
+      | none => report s[0] m!"the labeled sentence leaves no fact"
+      let name := if s[0].isIdent then s[0].getId
+        else .mkSimple ((s[0].isLit? scientificLitKind).getD "")
+      -- A block the sentence opens is named so too, as `As in (A)` names it.
+      labelWalked s[1] name
+      -- A label names a fact, and asks no more of it than the fact's sentence does: a
+      -- supposition or the property of a definition need not be used, labeled or not.
+      let supposition := statementSuppositions.contains (s[1]?.map (·.getKind) |>.getD .anonymous)
+      let definition := s[1]?.map (·.getKind) == some ``Arta.defineSentence
+      enter s[1] a[3]! (some name)
+          (unused? := if supposition || definition then none else some unusedClaim)
+        fun _ body => walk rest body target pending
+    | ``Arta.desiredFollows =>
+      walkDesired s (desiredCitations s) (justificationTerm s[5]) rest term pending
+    | ``Arta.eachCaseSentence =>
+      abort s m!"the text speaks of the cases, but no case analysis precedes it"
+    | ``Arta.stepSentence =>
+      abort s m!"a step of a process is no longer a form of ArtaReader: the stated motive's cases are \
+        `Case a` and `Case j + 1`"
+    | ``Arta.supposeCondition => walkCondition s rest term target pending
+    | ``Arta.completesImplication => walkCompletesImplication s rest term pending
+    | ``Arta.implicationsShown =>
+      abort s m!"the text says the implications are shown, but the proof has not yet proved \
+        the equivalence"
+    | ``Arta.ifSentence =>
+      walkClaim s s[4] .note #[] rest term target pending (some s[1])
+    | ``Arta.ifBinding =>
+      let (hypothesis, bare) ← try ifHypothesisOf s catch e => abort s e.toMessageData
+      try checkBareNames bare hypothesis catch e => report s e.toMessageData
+      walkClaim s s[4] .note #[] rest term target pending (some hypothesis)
+    | ``Arta.chooseSentence | ``Arta.existSentence => walkChoose s rest term target pending
+    | ``Arta.wlogSentence => walkWlog s rest term pending
+    | ``Arta.operationSentence => walkOperation s rest term target pending
+    | ``Arta.defineBySentence => walkDefineBy s rest term target pending
+    | ``Arta.eachDefine | ``Arta.defineApplied => walkEachDefine s rest term target pending
+    | ``Arta.eachChoose => walkEachChoose s rest term target pending
+    | ``Arta.definePropertiesSentence => walkDefineProperties s rest term target pending
+    | ``Arta.definePropertiesBlock => walkDefineProperties s rest term target pending
+    | ``Arta.contradictsSentence =>
+      -- What it cites, resolved as `By` resolves it, as the elaborator does.
+      let cited ← (finalListItems s[2][0] s[2][1].getArgs).mapM fun item => do
+        if item.getKind == ``definitionOf then return (← resolvedReason? item).getD item[3]
+        return item
+      walkContradicts s rest term pending (contradicted := cited)
+    | ``Arta.isContradiction => walkContradicts s rest term pending (contradicted := #[])
+    | ``Arta.similarlySentence => walkSimilarly s rest term target pending
+    | _ => abort s m!"this is not a ArtaReader sentence, so its correspondence cannot be checked"
+
+/-- The general sentence `s` (`Arta.generalSentence`): its reasons read from the syntax
+(`walkReasons`), then its move: the claim, `If p, then q`, a choice and a reduction here, any
+other by its registered walker (`@[move_walker]`). A move without one takes no reason, and is
+walked as it would be alone, at the goal's tag. -/
+partial def walkGeneral (s : Syntax) (rest : List Syntax) (term target : Expr) (pending : Nat)
+    (tag? : Option GoalTag) : ValidateM (List Syntax) := do
+  let parts := generalParts s
+  let move := parts.move
+  if move.getKind == choiceKind then abort s m!"this sentence reads two ways"
+  let reasons ← walkReasons s parts.reasons
+  if reasons.proof?.isSome && move.getKind != ``Arta.claimMove then
+    abort s m!"a derived operation reason before this move is not read"
+  match move.getKind with
+  | ``Arta.claimMove => walkClaimMove s move reasons rest term target pending
+  | ``Arta.ifSentence | ``Arta.ifBinding =>
+    let (hypothesis, bare) ← try ifHypothesisOf move catch e => abort s e.toMessageData
+    try checkBareNames bare hypothesis catch e => report s e.toMessageData
+    match reasons.known? with
+    | none =>
+      walkClaim s move[4] reasons.word (← reasons.resolved) rest term target pending
+        (some hypothesis)
+    | some (p, known) =>
+      unless reasons.words.isEmpty && reasons.cited.isEmpty do
+        abort known m!"a claim after a reason presented as known takes no other reason"
+      let word := becauseWord known
+      walkReasoned s move[4] (fun reason reasonProof => do
+          compareText s p "reason" reason
+          checkKnownReason s word reason reasonProof)
+        (fun reason => m!"{word} gives{indentExpr reason}\nas the reason for the claim, but the \
+          justification does not use it")
+        rest term target pending (hypothesis? := some hypothesis)
+  | ``Arta.existSentence | ``Arta.choiceMove =>
+    walkExistMove s move reasons rest term target pending
+  | ``Arta.defineBySentence | ``Arta.defineByMove =>
+    match reasons.known? with
+    | none => walkDefineBy move rest term target pending reasons
+    | some (p, known) =>
+      let word := becauseWord known
+      walkBecause s term (fun reason reasonProof => do
+          compareText s p "reason" reason
+          checkKnownReason s word reason reasonProof)
+        fun r reasonProof body => do
+          if let some a := ruleArgs? body ``Rule.defineBy 6 then
+            unless ← usesReason a[3]! r reasonProof do
+              report s m!"the text gives{indentExpr r.type}\nas the reason, but the proof of what \
+                building the value requires does not use it"
+          withoutReason r.fvarId body do
+            walkDefineBy move rest body target pending { reasons with known? := none }
+  | ``Arta.wlogSentence =>
+    if reasons.known?.isSome then
+      abort s m!"a reason presented as known before `Without loss of generality` is not read"
+    walkWlog move rest term pending reasons
+  | ``Arta.sufficesSentence => walkSufficesMove s move reasons rest term target pending
+  | ``Arta.supposeSentence =>
+    -- After a lead alone, the supposition is what it is alone: a lead asserts nothing (G5).
+    if reasons.isEmpty then return ← walkSentence move rest term target pending none
+    -- A case supposition: its obligation, the other case, meeting the reasons.
+    unless marksCase move do
+      abort s m!"a reason says what the proof of a step uses, but this sentence's move takes \
+        none"
+    let fact? ← lastFact
+    let recent ← recentFacts
+    let cited ← Numbering.resolveCitations (← reasons.resolved)
+    -- The case at `term`, its obligation meeting the reasons, and `also`.
+    let walkCase (term : Expr) (also : Expr → ValidateM Unit) : ValidateM (List Syntax) := do
+      let some a := ruleArgs? term ``Rule.cases 4
+        | abort s m!"the text supposes a case, but the proof applies no `Rule.cases`:\
+            {indentExpr term}"
+      for reason in cited do
+        unless ← usesCitation a[2]! #[reason] (justificationsIn s) do
+          report s m!"the justification does not use {reason}, which the sentence cites"
+      reportWords reasons.words fact? recent (!cited.isEmpty) (← mkArrow (mkNot a[0]!) a[1]!) a[2]!
+      also a[2]!
+      walkSentence move rest term target pending none
+    match reasons.known? with
+    | none => walkCase term fun _ => pure ()
+    | some (p, known) =>
+      -- `Because r, now suppose p := j`: `Rule.because`, then the case, whose other case uses `r`.
+      let word := becauseWord known
+      walkBecause s term (fun reason reasonProof => do
+          compareText s p "reason" reason
+          checkKnownReason s word reason reasonProof)
+        fun r reasonProof body => withoutReason r.fvarId body do
+          walkCase body fun other => do
+            unless ← usesReason other r reasonProof do
+              report s m!"the text gives{indentExpr r.type}\nas the reason, but the justification \
+                of the other case does not use it"
+  | kind =>
+    match moveWalkerAttribute.getValues (← getEnv) kind with
+    | w :: _ => w move reasons rest term target pending
+    | [] =>
+      unless reasons.isEmpty do
+        abort s m!"a reason says what the proof of a step uses, but this sentence's move takes \
+          none"
+      walkSentence move rest term target pending tag?
+
+/-- The claim as a move after reasons: its word, what the reasons cite as the claim's hints
+(`walkClaim`), or, after `Because p`, the claim from the reason (`walkReasoned`). -/
+partial def walkClaimMove (s move : Syntax) (reasons : WalkReasons) (rest : List Syntax)
+    (term target : Expr) (pending : Nat) : ValidateM (List Syntax) := do
+  let chain := move[0]
+  if let some (fact, proof, _, hidden, ref) := reasons.proof? then
+    unless reasons.words.isEmpty && reasons.cited.isEmpty && reasons.known?.isNone do
+      abort ref m!"a claim after an operation takes no other reason"
+    return ← walkReasoned s chain (hidden := hidden) (fun reason reasonProof => do
+        if ← withReducible (isDefEq fact reason) then
+          unless ← isDefEq proof reasonProof do
+            report s m!"the proof does not derive its reason by the operation the text states"
+        else compare s "fact the operation gives" fact reason)
+      (fun reason => m!"the operation gives{indentExpr reason}\nbut the justification of the claim does not use it")
+      rest term target pending
+  if let some (p, known) := reasons.known? then
+    unless reasons.words.isEmpty && reasons.cited.isEmpty do
+      abort known m!"a claim after a reason presented as known takes no other reason"
+    let word := becauseWord known
+    return ← walkReasoned s chain (fun reason reasonProof => do
+        compareText s p "reason" reason
+        checkKnownReason s word reason reasonProof)
+      (fun reason => m!"{word} gives{indentExpr reason}\nas the reason for the claim, but the \
+        justification does not use it")
+      rest term target pending
+  let range? ← rangeOf? chain
+  if let (some range, some node) := (range?, rangeNode? chain) then
+    try checkBareNames (rangeBare node) range catch e => report s e.toMessageData
+  walkClaim s chain reasons.word (← reasons.resolved) rest term target pending range?
+
+/-- A choice as a move after reasons (`walkChooseWith`): what they cite used by the existence
+proof, each word checked of it, after `Because p` the reason. -/
+partial def walkExistMove (s move : Syntax) (reasons : WalkReasons) (rest : List Syntax)
+    (term target : Expr) (pending : Nat) : ValidateM (List Syntax) := do
+  let cited ← Numbering.resolveCitations (← reasons.resolved)
+  let fact? ← lastFact
+  let recent ← recentFacts
+  match reasons.known? with
+  | none =>
+    walkChooseWith move move[1] move[4] (citedTerms move[6])
+      ((move[8].getArgs.toList.map fun c => (mkNode `Arta.choiceConsequence #[c] : Syntax)) ++ rest) term target pending
+      (reasons := cited) (words := reasons.words) (facts := (fact?, recent))
+  | some (p, known) =>
+    walkBecause s term (fun reason reasonProof => do
+        compareText s p "reason" reason
+        checkKnownReason s (becauseWord known) reason reasonProof)
+      fun r reasonProof body =>
+        walkChooseWith move move[1] move[4] (citedTerms move[6])
+          ((move[8].getArgs.toList.map fun c => (mkNode `Arta.choiceConsequence #[c] : Syntax)) ++ rest) body target pending
+          (reason? := some (r, reasonProof)) (reasons := cited) (words := reasons.words)
+          (facts := (fact?, recent))
+
+/-- A reduction as a move after reasons: `Rule.suffices`, the claim the text's, its obligation's
+proof using what the reasons cite and the reason presented as known, each word checked of it. -/
+partial def walkSufficesMove (s move : Syntax) (reasons : WalkReasons) (rest : List Syntax)
+    (term target : Expr) (pending : Nat) : ValidateM (List Syntax) := do
+  if let some reason := singleByReason? reasons.refs then
+    if [some "definition", some "extensionality"].contains (keywordOf reason) &&
+        (citedTerms move[6]).isEmpty then
+      let some a := ruleArgs? term ``Rule.suffices 4
+        | abort s m!"the text reduces the goal, but the proof applies no `Rule.suffices`:{indentExpr term}"
+      compareText s move[5] "claim" a[0]!
+      let by_ ← backwardOf reason
+      let found : TermElabM Unit := withoutModifyingState do
+        discard <| backwardReduction s by_ a[0]! target
+      try found
+      catch e => report s m!"the claim is not what the step reduces the goal to: {e.toMessageData}"
+      return ← walk rest a[3]! a[0]! pending
+  let cited ← Numbering.resolveCitations (← reasons.resolved)
+  let fact? ← lastFact
+  let recent ← recentFacts
+  let reduce (term target : Expr) (reason? : Option (LocalDecl × Expr)) :
+      ValidateM (List Syntax) := do
+    let some a := ruleArgs? term ``Rule.suffices 4
+      | abort s m!"`It suffices to show` reduces the goal, but the proof applies no \
+          `Rule.suffices`:{indentExpr term}"
+    compareText s move[5] "claim" a[0]!
+    reportUnusedCitation move a[2]! (← Numbering.resolveCitations (citedTerms move[6]))
+    for reason in cited do
+      unless ← usesCitation a[2]! #[reason] (justificationsIn s) do
+        report s m!"the justification does not use {reason}, which the sentence cites"
+    reportWords reasons.words fact? recent (!cited.isEmpty) (← mkArrow a[0]! target) a[2]!
+    if let some (r, reasonProof) := reason? then
+      unless ← usesReason a[2]! r reasonProof do
+        report s m!"the text gives{indentExpr r.type}\nas the reason, but the justification of the \
+          reduction does not use it"
+      return ← withoutReason r.fvarId a[3]! (walk rest a[3]! a[0]! pending)
+    walk rest a[3]! a[0]! pending
+  match reasons.known? with
+  | none => reduce term target none
+  | some (p, known) =>
+    walkBecause s term (fun reason reasonProof => do
+        compareText s p "reason" reason
+        checkKnownReason s (becauseWord known) reason reasonProof)
+      fun r reasonProof body => reduce body target (some (r, reasonProof))
+
+/-- That `falsity`, a proof of `False`, uses each of `contradicted`, what the text says a fact
+contradicts. -/
+partial def checkContradicted (s : Syntax) (falsity : Expr) (contradicted : Array Syntax) :
+    ValidateM Unit := do
+  for c in ← Numbering.resolveCitations contradicted do
+    unless ← usesCitation falsity #[c] do
+      report s m!"the contradiction does not involve {c}, which the text says the fact \
+        contradicts"
+
+/-- That `absurd`, the contradiction `φ → False` a claim `φ` ends in, uses the claim and each of
+`contradicted`, what the text says it contradicts: `, a contradiction`, `, which contradicts X`. -/
+partial def checkAbsurd (s : Syntax) (absurd : Expr) (contradicted : Array Syntax) :
+    ValidateM Unit :=
+  enter s absurd none fun this falsity => do
+    -- A contradiction the text's check did not find was reported there, and admitted.
+    unless falsity.hasSyntheticSorry do
+      unless ← usesFact falsity #[← this.fvarId!.getDecl] do
+        report s m!"`a contradiction`, but the contradiction does not involve the claim"
+      checkContradicted s falsity contradicted
+
+/-- `This contradicts X`: `Rule.contradiction` of the latest fact (`lastFact`), whose contradiction
+uses it and each `X`. -/
+partial def walkContradicts (s : Syntax) (rest : List Syntax) (term : Expr) (pending : Nat)
+    (contradicted : Array Syntax := contradictedTerms s[2]) : ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.contradiction 4
+    | abort s m!"the text says the latest fact contradicts another, but the proof applies no \
+        `Rule.contradiction`:{indentExpr term}"
+  let some fact ← lastFact
+    | abort s m!"`This contradicts`, but no fact precedes it"
+  unless a[2]!.consumeMData == fact.toExpr do
+    report s m!"the text says the latest fact contradicts another, but the proof's \
+      contradiction is of{indentExpr a[2]!}"
+  enter s a[3]! none fun this falsity => do
+    -- A contradiction the text's check did not find was reported there, and admitted.
+    unless falsity.hasSyntheticSorry do
+      unless ← usesFact falsity #[← this.fvarId!.getDecl] do
+        report s m!"the contradiction does not involve the latest fact"
+      checkContradicted s falsity contradicted
+  afterClose rest pending
+
+/-- `Similarly, q` (also `By symmetry`, `As in (A)`, `By the argument for 6.3`): a claim whose
+proof replays the block the sentence names, found again here as the elaborator found it
+(`Blocks.find?`). The claim must be what the replay concludes; the replay is checked by
+`walkReplay`; and the claim is used as its ending says. -/
+partial def walkSimilarly (s : Syntax) (rest : List Syntax) (term target : Expr) (pending : Nat) :
+    ValidateM (List Syntax) := do
+  let (reference, exchange) := replayReference s[0]
+  let blocks ← (← read).blocks.get
+  let some pos := s.getPos? | abort s m!"a replay is read from the source"
+  let some i ← Blocks.find? (blocks.map (·.site)) (← read).opened reference pos
+    | abort s m!"the text replays a block, but none that it names precedes it"
+  let block := blocks[i]!
+  let some use ← useOf? term
+    | abort s m!"the text states a claim here, but the proof applies no claim rule:\
+        {indentExpr term}"
+  let (claim, proof) := match use with
+    | .note claim proof _ | .closes claim _ proof | .contradiction claim proof _ => (claim, proof)
+  compareText s s[2] "claim" claim
+  unless ← isDefEq (← inferType proof) claim do
+    report s m!"the replay concludes{indentExpr (← inferType proof)}\nwhich is not the claim\
+      {indentExpr claim}"
+  walkReplay s block exchange (← getLCtx) proof #[]
+  let ending := endingOf s[3]
+  checkEnding s ending use target pending
+  match use with
+  | .note _ _ restFn =>
+    enter s restFn (some `this) (unused? := some unusedClaim) fun _ body =>
+      walk rest body target pending
+  | .closes .. => afterClose rest pending
+  | .contradiction _ _ absurd =>
+    checkAbsurd s absurd (ending.map (endingContradicts ·.1) |>.getD #[])
+    afterClose rest pending
+
+/-- The proof of a replay of `block` for the sentence `s`, from `e` on, inside the `lets` it has
+entered: each `let` names a variable of the block, and there is one at least, or the
+substitution would change nothing; each image the text states is the value of its variable's
+`let` (`checkStatedImage`); inside them `Rule.similarly` records the replayed proof,
+against which the block's sentences are walked again, so that the replay corresponds when the
+substituted text does. With `exchange`, the `let`s exchange variables, as the variables' names
+denote them `outside`. The walk's record of blocks is kept as it was. -/
+partial def walkReplay (s : Syntax) (block : WalkedBlock) (exchange : Bool)
+    (outside : LocalContext) (e : Expr) (lets : Array (Name × Expr × Bool)) :
+    ValidateM Unit := do
+  match e.consumeMData with
+  | .letE n type value body _ =>
+    unless (block.lctx.findFromUserName? n).isSome do
+      report s m!"the replay binds `{n}`, which names no variable of the block it replays"
+    let ofVariable := !(← isProp type)
+    withLetDecl n type value (kind := .implDetail) fun x =>
+      walkReplay s block exchange outside (body.instantiate1 x) (lets.push (n, value, ofVariable))
+  | e =>
+    let some a := ruleArgs? e ``Rule.similarly 2
+      | report s m!"the text replays a block, but the proof applies no `Rule.similarly`:\
+          {indentExpr e}"
+    -- The substitution binds each variable it changes, so that one binding none changes nothing.
+    if lets.isEmpty then
+      report s m!"the replay changes nothing: every variable of the block it replays keeps its \
+        value, so that the sentence repeats the block's conclusion"
+    if exchange then
+      if let some (n, value) := unexchanged? outside lets then
+        report s m!"`By symmetry` exchanges variables, but the replay takes {n} to\
+          {indentExpr value}\nwhich it does not take back to {n}"
+    -- The substitution the text states is the one the `let`s make.
+    for (name, image) in statedSubstitution s[1] do checkStatedImage block outside lets name image
+    let saved ← (← read).blocks.get
+    let left ← try
+        withReader (fun scope => { scope with opened := scope.opened.push block.site, replayed := true }) <|
+          walk block.sentences a[1]! a[0]! 0
+      finally (← read).blocks.set saved
+    if let s' :: _ := left then report s' m!"the replayed block continues past its proof"
+
+/-- A part of a result, the sentence `s` labeling it `label`, which must be the part `expected`,
+as the elaborator's `beginPart` requires: `Rule.parts`, the part's sentences first, then the
+rest, from the next part, at a goal so tagged; or the last part, which the proof does not split.
+The part is a block, open while its sentences are walked, which completes where the next part's
+label begins. -/
+partial def walkPart (s label : Syntax) (rest : List Syntax) (term target : Expr) (pending : Nat)
+    (expected : Char) : ValidateM (List Syntax) := do
+  -- A label the statement declares names its item, by its letter; any other is a letter.
+  let letter ← match Labels.letterIn (← getEnv) label with
+    | .ok letter => pure letter
+    | .error _ => abort label m!"a part is labeled by a letter, as `(a)`"
+  unless letter == expected do
+    report label m!"this is part ({expected}) of the result, but the text labels it ({letter})"
+  -- A structure of propositions proved as the conjunction of its fields, from its first part.
+  if let some a := ruleArgs? term ``Rule.asConjunction 4 then
+    unless letter == 'a' do
+      report label m!"the proof proves a structure as the conjunction of its fields from part \
+        ({letter}), but only its first part, (a), begins it"
+    return ← walkPart s label rest a[3]! a[1]! pending expected
+  let site? ← Blocks.partSite? s (.mkSimple (toString letter)) (rest.head? >>= (·.getPos?))
+  let opened {α : Type} (k : ValidateM α) : ValidateM α :=
+    match site? with
+    | some site => withReader (fun scope => { scope with opened := scope.opened.push site }) k
+    | none => k
+  match ruleArgs? term ``Rule.parts 4 with
+  | some a =>
+    let lctx ← getLCtx
+    let remaining ← opened (walk rest a[2]! a[0]! (pending + 1))
+    if let (some site, some next) := (site?, remaining.head? >>= (·.getPos?)) then
+      let stop := (Blocks.lineOpening (← getFileMap) next).1
+      let sentences := rest.take (rest.length - remaining.length)
+      let block : WalkedBlock := { site := { site with stop }, sentences, lctx }
+      (← read).blocks.modify (·.push block)
+    -- The rest has the part, as `part_a`, which its text may cite, and begins with the part
+    -- after this one, whatever the text labeled this one.
+    let next := Char.ofNat (expected.toNat + 1)
+    enter .missing a[3]! none fun _ body =>
+      withReader ({ · with goalTag? := some (.part next) }) (walk remaining body a[1]! pending)
+  | none => opened (walk rest term target pending)
+
+/-- A claim sentence: its links, its word's assertion, and how the proof uses the claim. An
+`If p, then q` sentence gives its hypothesis `p` as `opening?`: the claim is then `q` under
+the variables `p` binds and `p` itself. -/
+partial def walkClaim (s chain : Syntax) (word : Word) (hints : Array Syntax)
+    (rest : List Syntax) (term target : Expr) (pending : Nat) (opening? : Option Syntax := none)
+    (concluded : Bool := false) : ValidateM (List Syntax) := do
+  let links ← textLinks chain
+  let ending := links.back!.ending
+  -- A claim that concludes an implication between conditions: the one the text names.
+  if let some a := ruleArgs? term ``Rule.implied 5 then
+    let last := links.back!
+    let stated? := match ending with
+      | some (ref, .implies) => (implicationIn? ref).map fun i => (i[0], i[2])
+      | _ =>
+        if last.term.getKind == ``Arta.labelImplies then some (last.term[0], last.term[2])
+        else none
+    let some (aStx, bStx) := stated?
+      | abort s m!"the proof concludes an implication between conditions here, but the text \
+          does not say so"
+    checkImplied s aStx bStx a[1]! a[2]! pending
+    return ← walkClaim s chain word hints rest a[4]! a[3]! pending opening? (concluded := true)
+  -- "(a) implies (b)", within the implication open from (a), concludes it.
+  let last := links.back!
+  if !concluded && last.term.getKind == ``Arta.labelImplies then
+    if let some { supposed, .. } := (← read).implication? then
+      if let some (_, conditions) := (← read).conditions? then
+        if (← Labels.labelIndex last.term[0] conditions.size) == supposed then
+          report s m!"the text concludes an implication between conditions, but the proof \
+            records none here"
+  let fact? ← lastFact
+  let recent ← recentFacts
+  let some use ← useOf? term
+    | abort s m!"the text states a claim here, but the proof applies no claim rule:\
+        {indentExpr term}"
+  let checkBody (claim proof : Expr) : ValidateM Unit := do
+    if (← read).propertyDefinition?.isSome && links.size == 1 then
+      let link := links[0]!
+      let cited ← Numbering.resolveCitations link.cited
+      let some expected ← stated s link.term | return
+      checkConstruction s expected (← inferType proof) proof link.justification? cited .default
+    checkChain chain proof claim (word == .clearly)
+    let cites := links.any (!·.cited.isEmpty) || !hints.isEmpty
+    if let some failure ← wordFailure word fact? recent proof claim cites then report s failure
+    for hint in ← Numbering.resolveCitations hints do
+      unless ← usesCitation proof #[hint] (justificationsIn s) do
+        report s m!"the justification does not use {hint}, which the sentence cites"
+  -- `If p, then q, a contradiction`: under `p`, the claim `q` and its contradiction, which must
+  -- use it and each `X` it names.
+  let underContradiction := opening?.isSome && ending matches some (_, .contradiction)
+  let checkUnder (conclusion body : Expr) : ValidateM Unit := do
+    unless underContradiction do return ← checkBody conclusion body
+    let some a := ruleArgs? body ``Rule.contradiction 4
+      | report s m!"the text ends its conclusion in a contradiction, but the proof records none \
+          under the hypothesis"
+    checkBody a[0]! a[2]!
+    checkAbsurd s a[3]! (ending.map (endingContradicts ·.1) |>.getD #[])
+  let check (claim proof : Expr) : ValidateM Unit := do
+    let some p := opening? | checkBody claim proof
+    if let some (xs, type, further?) ← rangesOverType? p then
+      let count := xs.size + if further?.isSome then 1 else 0
+      forallBoundedTelescope claim (some count) fun binders conclusion => do
+        unless binders.size == count do
+          report s m!"the text claims a statement for every {xs[0]!}, but the proof records\
+            {indentExpr claim}"
+          return
+        for binder in binders[:xs.size] do
+          compare s "type of the variable" type (← inferType binder)
+        if let some further := further? then
+          compareText s further "hypothesis" (← inferType binders[xs.size]!)
+        checkUnder conclusion (mkAppN proof binders).headBeta
+      return
+    let p ← rangingAsTerm p
+    let (count, _) ← ifHypothesis p
+    forallBoundedTelescope claim (some (count + 1)) fun binders conclusion => do
+      unless binders.size == count + 1 do
+        report s m!"the text claims an implication with {count} variables, but the proof \
+          records{indentExpr claim}"
+        return
+      compareText s p "hypothesis" (← inferType binders.back!)
+      checkUnder conclusion (mkAppN proof binders).headBeta
+  let consequences := consequencesOf chain
+  -- A claim cannot close the implication open before its conclusion is named, so a claim
+  -- stating it is not expected to; nor is a claim that consequences follow.
+  unless ((← read).implication?.any (!·.named) || !consequences.isEmpty) && ending.isNone &&
+      use matches .note .. do
+    -- An `If` whose conclusion ends in a contradiction ended it under the hypothesis.
+    unless underContradiction do checkEnding s ending use target pending concluded
+  match use with
+  | .note claim proof restFn =>
+    check claim proof
+    enter s restFn (some `this) (unused? := some unusedClaim) fun _ body => match consequences with
+      | [] => walk rest body target pending
+      | c :: more => do
+        -- Under the claim's hypothesis, or for every value in the consequence's own range.
+        let opening ← match opening? with
+          | some opening => pure (some opening)
+          | none => rangeOf? (consequenceChain c more)
+        walkClaim c (consequenceChain c more) (consequenceWord c) #[] rest body target pending
+          opening
+  | .closes claim _ proof =>
+    check claim proof
+    afterClose rest pending
+  | .contradiction claim proof absurd =>
+    check claim proof
+    checkAbsurd s absurd (ending.map (endingContradicts ·.1) |>.getD #[])
+    afterClose rest pending
+
+/-- Condition `label` of the result in scope, or `none` with a mismatch. -/
+partial def condition? (s label : Syntax) : ValidateM (Option Expr) := do
+  let some (_, conditions) := (← read).conditions?
+    | report s m!"the text refers to labeled conditions, but the goal is not that conditions \
+        are equivalent"
+      return none
+  return some conditions[← Labels.labelIndex label conditions.size]!
+
+/-- The text concludes that condition `aStx` implies `bStx` where the proof records the
+implication from `from_` to `to` (`Rule.implied`): they must be the implication open, and
+no goal of it may remain. -/
+partial def checkImplied (s aStx bStx : Syntax) (from_ to : Expr) (pending : Nat) :
+    ValidateM Unit := do
+  let { conditions?, implication?, .. } ← read
+  let (some (_, conditions), some { supposed := open_, concluded := conclusion, outside, .. }) :=
+      (conditions?, implication?)
+    | report s m!"the proof concludes an implication between conditions, but none is open"
+  let a ← Labels.labelIndex aStx conditions.size
+  let b ← Labels.labelIndex bStx conditions.size
+  let letter := Conditions.letter
+  unless from_.nat? == some a && to.nat? == some b do
+    report s m!"the text concludes that ({letter a}) implies ({letter b}), but the proof \
+      records{indentExpr from_}\nand{indentExpr to}"
+  unless a == open_ && b == conclusion do
+    report s m!"the text concludes that ({letter a}) implies ({letter b}), but the implication \
+      open is from ({letter open_}) to ({letter conclusion})"
+  -- The whole proof's goals, not the block's: in a case, the implication ends only in its last,
+  -- every earlier case complete.
+  let remaining ← openGoals pending
+  if remaining > outside then
+    report s m!"the text concludes that ({letter a}) implies ({letter b}), but \
+      {remaining - outside} goal(s) of it remain"
+  else if remaining < outside then
+    report s m!"the text concludes that ({letter a}) implies ({letter b}), but the walk counts \
+      {remaining} goal(s) open, fewer than the {outside} outside the implication"
+
+/-- `Suppose (a) holds`: `Rule.note` of an implication from (a) to a condition, whose proof
+the text continues with until it concludes the implication, then returns to the
+equivalence. -/
+partial def walkCondition (s : Syntax) (rest : List Syntax) (term target : Expr)
+    (pending : Nat) : ValidateM (List Syntax) := do
+  let some (_, conditions) := (← read).conditions?
+    | abort s m!"the text supposes a labeled condition, but the goal is not that conditions \
+        are equivalent"
+  let from_ ← Labels.labelIndex s[2] conditions.size
+  walkConditionAt s from_ (if s[4].getNumArgs != 0 then some s[4][1] else none) rest term target
+    pending
+
+/-- The condition of the conditions in scope that the formula `p` states, if the proof notes the
+implication from one and `p` states one, as `First suppose n = 0` supposes condition (a) of
+`the following are equivalent: (a) n = 0; …` (`Arta.conditionOfFormula?`): its index. -/
+partial def conditionOfText? (s p : Syntax) (term : Expr) : ValidateM (Option Nat) := do
+  let some (_, conditions) := (← read).conditions? | return none
+  unless (ruleArgs? term ``Rule.note 4).isSome do return none
+  let some supposed ← stated s p | return none
+  for c in conditions, i in [0:conditions.size] do
+    if ← withNewMCtxDepth (isDefEq supposed c) then return some i
+  return none
+
+/-- The supposition of condition `from_` (`walkCondition`), with its claim `, so p` if any. -/
+partial def walkConditionAt (s : Syntax) (from_ : Nat) (so? : Option Syntax) (rest : List Syntax)
+    (term target : Expr) (pending : Nat) : ValidateM (List Syntax) := do
+  let some (_, conditions) := (← read).conditions?
+    | abort s m!"the text supposes a condition, but the goal is not that conditions are \
+        equivalent"
+  let some a := ruleArgs? term ``Rule.note 4
+    | abort s m!"the text supposes a condition, but the proof notes no implication:\
+        {indentExpr term}"
+  let .forallE _ supposed conclusion _ := (← instantiateMVars a[0]!).consumeMData
+    | abort s m!"the text supposes a condition, but the proof notes no implication:\
+        {indentExpr a[0]!}"
+  compare s "supposition" conditions[from_]! supposed
+  let some to ← Conditions.indexOf? conditions conclusion
+    | abort s m!"the implication the proof proves concludes no condition:{indentExpr conclusion}"
+  -- After the implication the proof returns to the equivalence, which it may then prove.
+  let proves := match a[3]!.consumeMData with
+    | .lam _ _ body _ =>
+      (ruleArgs? body ``Rule.equivalent 2).isSome || (ruleArgs? body ``Rule.implications 2).isSome
+    | _ => false
+  let outside := if proves then pending else pending + 1
+  -- Counted as the whole proof's, with the goals beside the blocks the walk is in.
+  let implication : OpenImplication :=
+    { supposed := from_, concluded := to, outside := ← openGoals outside }
+  let remaining ← enter s a[2]! (some `this) fun _ body =>
+    withReader ({ · with implication? := some implication }) do
+      match so? with
+      | some so => walkClaim s so .latest #[] rest body conclusion outside
+      | none => walk rest body conclusion outside
+  enter s a[3]! (some `this) fun _ body => walk remaining body target pending
+
+/-- `This completes the proof that (a) implies (b)`: `Rule.implied`, closing the goal with
+the last fact. -/
+partial def walkCompletesImplication (s : Syntax) (rest : List Syntax) (term : Expr)
+    (pending : Nat) : ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.implied 5
+    | abort s m!"the text concludes an implication, but the proof records none here:\
+        {indentExpr term}"
+  checkImplied s s[5][0] s[5][2] a[1]! a[2]! pending
+  let fact? ← lastFact
+  match ← useOf? a[4]!, fact? with
+  | some (.closes _ _ proof), some fact =>
+    unless proof.consumeMData == fact.toExpr do
+      report s m!"the proof concludes the implication with something other than the last fact"
+  | _, _ => report s m!"the proof does not close the goal with the last fact"
+  afterClose rest pending
+
+/-- The rest of the text once the implications shown have proved the equivalence of the
+conditions `list` (`Rule.equivalent`): sentences that say so. `We have shown that (a) ⇒ (b)
+⇒ …` states implications, each of which must be a fact. -/
+partial def walkEquivalent (ss : List Syntax) (list target : Expr) (pending : Nat) :
+    ValidateM (List Syntax) := do
+  let some conditions ← Conditions.listElements? list | return ← afterClose ss pending
+  match ss with
+  | s :: rest =>
+    if s.getKind != ``Arta.implicationsShown then return ← afterClose ss pending
+    -- The closing sentence has no further proof node, but its implicit equivalence still
+    -- needs the context in which its labels were read.
+    withReader ({ · with conditions? := some (list, conditions) }) (recordSnapshot s target)
+    for (label, a, b) in ← Labels.unshown (shownLabels s) conditions do
+      report label (Labels.unshownMessage a b)
+    if s[6].getNumArgs != 0 then
+      let ending := s[6][1]
+      if firstAtom ending == "completing" then
+        let remaining ← openGoals pending
+        unless remaining == 0 do
+          report s m!"`completing the proof`, but {remaining} goal(s) remain"
+      else
+        let (stated, _) ← Labels.labelStatement ending[3] conditions none
+        compare ending "equivalence" stated target
+    walkEquivalent rest list target pending
+  | [] => return []
+
+/-- `To prove that p, S`: the goal restated (`Rule.restate`), its first part split off
+(`Rule.parts`), or `p` proved as a claim of its own by the sentences from `S` until its
+proof closes (`Rule.note`). -/
+partial def walkAim (s p : Syntax) (rest : List Syntax) (term target : Expr) (pending : Nat) :
+    ValidateM (List Syntax) := do
+  if let some a := ruleArgs? term ``Rule.parts 4 then
+    compareText s p "first part" a[0]!
+    let remaining ← walk rest a[2]! a[0]! (pending + 1)
+    return ← enter s a[3]! (some `this) fun _ body => walk remaining body a[1]! pending
+  if let some a := ruleArgs? term ``Rule.note 4 then
+    compareText s p "claim" a[0]!
+    let remaining ← walk rest a[2]! a[0]! (pending + 1)
+    return ← enter s a[3]! (some `this) (unused? := some unusedClaim) fun _ body => walk remaining body target pending
+  walkRestate s p rest term pending
+
+/-- `To prove the inclusion in the other direction, S`, for a goal `a = b`: `Rule.note` of
+the reverse of a fact stating one direction, proved by the sentences from `S` until its
+proof closes; then the equation, with it as `this`. -/
+partial def walkOtherDirection (s : Syntax) (rest : List Syntax) (term target : Expr)
+    (pending : Nat) : ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.note 4
+    | abort s m!"the text proves the other direction, but the proof notes none:\
+        {indentExpr term}"
+  let other? ← PremiseNames.remainingPremise?
+    (PremiseNames.declarations (← getEnv) (atomsOf s[1][0][1])) target
+  match other? with
+  | some other =>
+    unless ← withReducible (isDefEq other a[0]!) do
+      report s m!"the declared premise is{indentExpr other}\nbut the proof proves{indentExpr a[0]!}"
+  | none => report s m!"no declared introduction rule identifies this premise of{indentExpr target}"
+  let remaining ← walk rest a[2]! a[0]! (pending + 1)
+  enter s a[3]! (some `this) (unused? := some unusedClaim) fun _ body => walk remaining body target pending
+
+/-- Variables and hypotheses the proof introduces with the names `names`, its target the
+body of as many binders of `target`; then the rest of the text. -/
+partial def walkIntros (s : Syntax) (names : List Name) (rest : List Syntax) (term target : Expr)
+    (pending : Nat) : ValidateM (List Syntax) := do
+  match names with
+  | [] => walk rest term target.headBeta pending
+  | name :: more =>
+    let .forallE _ _ codomain _ := (← whnfR target)
+      | abort s m!"the text introduces {name}, but the goal is{indentExpr target}"
+    enter s term (some name) fun x body => walkIntros s more rest body (codomain.instantiate1 x) pending
+
+/-- `We use induction on k, proving P for k = a, …, b`: `Rule.statedMotive`, with the text's start,
+last value and statement at each value; then its two cases, each a `Case` and its block, `Case a`
+the start's, with `this : a ≤ b`, and `Case j + 1` the value after `j`'s, with `this : a ≤ j`,
+`this : j + 1 ≤ b` and the induction hypothesis; then the rest of the proof, with the statement at
+the last value. Each case's block ends where its proof does. -/
+partial def walkStatedMotive (s : Syntax) (rest : List Syntax) (term target : Expr)
+    (pending : Nat) : ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.statedMotive 7
+    | abort s m!"the text states an induction's motive, but the proof applies no \
+        `Rule.statedMotive`:{indentExpr term}"
+  try checkStatedMotive s catch e => report s e.toMessageData
+  let (k, stated, start, last) := statedMotiveParts s
+  compareText s start "first value" a[1]! (type? := some (mkConst ``Nat))
+  compareText s last "last value" a[2]! (type? := some (mkConst ``Nat))
+  let stateText ← `(fun ($k:ident : Nat) => $(⟨stated⟩))
+  compareText s stateText "statement at each value" a[3]!
+    (type? := some (← mkArrow (mkConst ``Nat) (mkSort .zero)))
+  let (firstCase, nextCase, after) ← match rest with
+    | c₁ :: c₂ :: after =>
+      if c₁.getKind == ``Arta.caseSentence && c₂.getKind == ``Arta.caseSentence then
+        pure (c₁, c₂, after)
+      else abort s m!"the stated motive's cases follow it, `Case {start}` and `Case j + 1`, each \
+        with its block"
+    | _ => abort s m!"the stated motive's cases follow it, `Case {start}` and `Case j + 1`, each \
+        with its block"
+  -- A case's block, walked in the case's context, its binders entered and named as the text names
+  -- them; the goals beside it are the later case's and the rest's.
+  let walkBlock (c : Syntax) (beside : Nat) (proof goal : Expr) : ValidateM Unit := do
+    let sentences := Blocks.sentencesOf (caseBlock c)
+    let left ← besideBlock (pending + beside) <|
+      withWalkedBlock (← Blocks.blockSite? .case c (caseBlock c)) sentences <|
+        walk sentences proof goal 0
+    if let s' :: _ := left then report s' m!"the case's block continues past its proof"
+  let site ← Hygiene.siteOf s k
+  -- `Case a`: the start, under `this : a ≤ b`.
+  let firstGoal ← inferType a[4]!
+  -- The cases' sentences, read here, where the certificate's slots of their patterns are filled.
+  recordSnapshot firstCase firstGoal
+  let .forallE _ _ firstBody _ := (← whnfR firstGoal)
+    | abort firstCase m!"the stated motive's first case proves{indentExpr firstGoal}"
+  enter firstCase a[4]! (some `this) fun x body => do
+    let firstBody := firstBody.instantiate1 x
+    let (firstAlt, _) ← statedMotiveAlts a[1]! a[1]! a[1]!
+    if (← Cases.patternNames? (casePattern firstCase) firstAlt).isNone then
+      report (casePattern firstCase) m!"the stated motive's first case is its start,\
+        {indentExpr a[1]!}"
+    -- The case as the certificate reads it: the stated motive's start (`MotiveCase.start`).
+    recordCase firstCase `Arta.Rule.statedMotive.start #[] none (← getLCtx)
+    walkBlock firstCase 2 body firstBody
+  -- `Case j + 1`: the value after `j`, under `this : a ≤ j`, `this : j + 1 ≤ b` and the
+  -- induction hypothesis, named as the pattern names them.
+  let stepGoal ← inferType a[5]!
+  recordSnapshot nextCase stepGoal
+  let rec intros (e goal : Expr) (bound : Array Expr) (n : Nat) : ValidateM Unit := do
+    if n == 0 then
+      let j := bound[0]!
+      let ih := bound[3]!
+      let (_, nextAlt) ← statedMotiveAlts a[1]! j ih
+      let some names ← Cases.patternNames? (casePattern nextCase) nextAlt
+        | report (casePattern nextCase) m!"the stated motive's general case is the value after \
+            some j, `Case j + 1`"
+      let mut lctx ← getLCtx
+      for (binder, name) in nextAlt.binders.zip names do
+        unless name.isAnonymous do lctx := lctx.setUserName binder.fvarId! name
+      -- The case as the certificate reads it: the value after `j` (`MotiveCase.next`).
+      recordCase nextCase `Arta.Rule.statedMotive.next names none lctx
+      let frame ← withLCtx lctx (← getLocalInstances) (Hygiene.caseFrameHere site #[ih.fvarId!])
+      withLCtx lctx (← getLocalInstances) <| Hygiene.withCaseFrame (some frame) <|
+        walkBlock nextCase 1 e goal
+      return
+    let .forallE _ _ codomain _ := (← whnfR goal)
+      | abort nextCase m!"the stated motive's general case proves{indentExpr goal}"
+    enter nextCase e none fun x body =>
+      intros body (codomain.instantiate1 x) (bound.push x) (n - 1)
+  intros a[5]! stepGoal #[] 4
+  -- The rest, with the statement at the last value.
+  enter s a[6]! (some `this) fun _ body => walk after body target pending
+
+/-- That `reason`, proved by `reasonProof`, is known as `Because` (`word`) presents it: a
+hypothesis or a part of one, an instance, a field of what is known, or evident by inspection.
+The one check of a reason with a proof before any move, as `knownReasonProof`
+finds it. -/
+partial def checkKnownReason (s : Syntax) (word : String) (reason reasonProof : Expr) :
+    ValidateM Unit := do
+  -- A hypothesis, or a part of one.
+  let known ← match projectedFact? reasonProof with
+    | some _ => withReducible (isDefEq (← inferType reasonProof) reason)
+    | none => pure false
+  let known ← if known then pure true else pure (← knownByStructure? reason).isSome
+  let evident ← if known then pure true else inspects reason
+  unless evident do
+    report s m!"{word} presents{indentExpr reason}\nas known, but it is neither a \
+      hypothesis, an instance, a field of what is known, nor evident by inspection"
+
+/-- A reason with a proof before a move: `Rule.because`, the reason checked by `checkReason`
+(given it and its proof), then `k` on the move's term, in the context with the reason, given
+its declaration and proof. `k` checks the move uses it, and walks what follows the move
+`withoutReason`. -/
+partial def walkBecause (s : Syntax) (term : Expr) (checkReason : Expr → Expr → ValidateM Unit)
+    (k : LocalDecl → Expr → Expr → ValidateM (List Syntax)) : ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.because 4
+    | abort s m!"the text gives a reason for its move, but the proof applies no \
+        `Rule.because`:{indentExpr term}"
+  checkReason a[0]! a[2]!
+  enter s a[3]! none fun r body => do k (← r.fvarId!.getDecl) a[2]! body
+
+/-- An operation on facts, then a claim: `Rule.because`, its reason the fact the text's
+operation derives, derived as the text says, and used. -/
+partial def walkOperation (s : Syntax) (rest : List Syntax) (term target : Expr)
+    (pending : Nat) : ValidateM (List Syntax) := do
+  let derived ← derive s[0] (claimBinders s[2])
+  let fact := derived.fact
+  let proof := derived.proof
+  let hidden := derived.hidden
+  walkReasoned s s[2] (hidden := hidden) (fun reason reasonProof => do
+      if ← withReducible (isDefEq fact reason) then
+        unless ← isDefEq proof reasonProof do
+          report s m!"the proof derives{indentExpr reason}\nby{indentExpr reasonProof}\nnot \
+            by the operation the text states"
+      else compare s "fact the operation gives" fact reason)
+    (fun reason => m!"the operation gives{indentExpr reason}\nbut the justification of the \
+      claim does not use it")
+    rest term target pending
+
+/-- Within the variables a claim's range `p` binds ("for each k ∈ Fin n"), the claim's
+conclusion and its proof, for `k`; the claim and its proof if there is no range. -/
+partial def underRange (p? : Option Syntax) (claim proof : Expr) (k : Expr → Expr → ValidateM Unit) :
+    ValidateM Unit := do
+  let some p := p? | k claim proof
+  let count ← match ← rangesOverType? p with
+    | some (xs, _, further?) => pure (xs.size + if further?.isSome then 1 else 0)
+    | none => pure ((← ifHypothesis (← rangingAsTerm p)).1 + 1)
+  forallBoundedTelescope claim (some count) fun binders conclusion =>
+    k conclusion (mkAppN proof binders).headBeta
+
+/-- A claim `chain` from a reason: `Rule.because`, the reason checked by `checkReason` (given
+the reason and its proof), then the claim's rule, the justification using the reason (`unused`
+says it does not), and the claim used as its ending says, the rest without the reason. The
+justification does not see the facts `hidden`, as the elaborator's `sinceWith` hides them: it is
+read without them, and must not use them. -/
+partial def walkReasoned (s chain : Syntax) (checkReason : Expr → Expr → ValidateM Unit)
+    (unused : Expr → MessageData) (rest : List Syntax) (term target : Expr) (pending : Nat)
+    (hidden : Array FVarId := #[]) (hypothesis? : Option Syntax := none) :
+    ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.because 4
+    | abort s m!"the text gives a reason for a claim, but the proof applies no `Rule.because`:\
+        {indentExpr term}"
+  let (reason, reasonProof) := (a[0]!, a[2]!)
+  checkReason reason reasonProof
+  let links ← textLinks chain
+  -- `Because r, if p, then q`: the claim under `p`.
+  let range ← match hypothesis? with
+    | some p => pure (some p)
+    | none => rangeOf? chain
+  -- The hidden facts the elaborator could clear: those nothing else in the context, the goal,
+  -- or the reason depends on (`tryClearMany`).
+  let lctx ← getLCtx
+  let clearable ← hidden.filterM fun h => do
+    let dependent ← lctx.anyM fun d => do
+      if d.fvarId == h then return false
+      return (← instantiateMVars d.type).containsFVar h || d.value?.any (·.containsFVar h)
+    return !dependent && !(← instantiateMVars target).containsFVar h &&
+      !(← instantiateMVars reason).containsFVar h
+  -- Hiding the operated-on facts does not renumber the remaining kernel binders. Retain
+  -- their positions before entering the reason, including for earlier recorded snapshots.
+  withRetainedNumbering <| enter s a[3]! none fun r body => do
+    let some use ← useOf? body
+      | abort s m!"the text states a claim from a reason, but the proof applies no claim rule \
+          after it:{indentExpr body}"
+    let (claim, proof) := match use with
+      | .note claim proof _ | .closes claim _ proof | .contradiction claim proof _ => (claim, proof)
+    for h in clearable do
+      if (← dependencyView (withoutUnusedClaims proof)).containsFVar h then
+        report s m!"the justification of the claim uses {(← h.getDecl).userName}, which the \
+          operation operates on: the claim follows from the fact the operation derives, not \
+          from what it operates on"
+    let inner := clearable.foldl (fun l h => l.erase h) (← getLCtx)
+    withLCtx inner (instancesIn inner (← getLocalInstances)) <|
+      underRange range claim proof fun claim proof => do
+        checkChain chain proof claim false
+        unless ← usesReason proof (← r.fvarId!.getDecl) reasonProof do report s (unused reason)
+    let ending := links.back!.ending
+    withoutReason r.fvarId! body do
+      match use, consequencesOf chain with
+      | .note claim _ restFn, more =>
+        enter s restFn (some `this) (unused? := some unusedClaim) fun _ body => do
+          match more with
+          | [] =>
+            checkEnding s ending (.note claim claim body) target pending
+            walk rest body target pending
+          | c :: more =>
+            walkClaim c (consequenceChain c more) (consequenceWord c) #[] rest body target pending
+              (← rangeOf? (consequenceChain c more))
+      | use, _ =>
+        checkEnding s ending use target pending
+        -- A contradiction uses the claim and what the text says it contradicts.
+        if let .contradiction _ _ absurd := use then
+          checkAbsurd s absurd (ending.map (endingContradicts ·.1) |>.getD #[])
+        afterClose rest pending
+
+/-- `Let x, y …`: `Rule.let`, `Rule.letSuch` or `Rule.letSuchDep` once per variable
+(`walkGroup`), or Lean's `let` for `Let x = t` and `Let x : τ = t`, which always define. A `Let` of several groups is as many sentences, one group each (`splitSentence?`). -/
+partial def walkLet (s : Syntax) (rest : List Syntax) (term target : Expr) (pending : Nat) :
+    ValidateM (List Syntax) := do
+  if let some (pieces, _) := splitSentence? s then
+    return ← walk (pieces.toList ++ rest) term target pending
+  if let some (x, typed?, value) := letDefinition? s then
+    match typed? with
+    | none => return ← walkDefine s x none value rest term target pending
+    | some (type, written) =>
+      -- A hypothesis written as a definition, `Let h : a = b`, is refused as `Let h : p` is.
+      if let some a := ruleArgs? term ``Rule.«let» 3 then
+        if ← isProp a[0]! then
+          abort s (letHypothesisMessage x written (← getFileMap).source)
+      return ← walkDefine s x (some type) value rest term target pending
+  let binders := s[1]
+  let some g := (Binders.groupsOf binders)[0]? | abort s m!"the `Let` binds no name"
+  if let some p := Binders.suchThat? binders then
+    return ← walkLetBe s g p rest term target pending
+  walkGroup s g term target fun term target => walk rest term target pending
+
+/-- The names of one group of a `Let` (`Binders.Group`), as the elaborator introduces them
+(`introduceGroup`): a name group's as it states them (`walkBinding`); a noun phrase's each as what
+it is (`Preamble.nounReading`), at a type, or with `hx` for what the noun phrase says of it. -/
+partial def walkGroup (s : Syntax) (g : Binders.Group) (term target : Expr)
+    (k : Expr → Expr → ValidateM (List Syntax)) : ValidateM (List Syntax) := do
+  if let some msg := Binders.nounNumberError? g then abort g.ref msg
+  let names := g.names.toList.map (·.raw)
+  match g.domain with
+  | .noun constant _ holes =>
+    match ← Preamble.nounReading constant holes g.ref with
+    | .unconstrained type | .former type =>
+      walkBinding s names (some (mkNode groupKind #[mkAtom ":", type])) term target k
+    | .supposed property =>
+      walkBinding s names none term target k (property? := some fun x => pure (property ⟨x⟩))
+  | _ => walkBinding s names g.stated? term target k
+
+/-- The variables `xs` a `Let` introduces as `stated?` states them, `: τ`, `: τ ∈ S`, `∈ S`, or
+another binder predicate: `Rule.let` or `Rule.letSuch` once per variable, `Rule.letSuchDep` where
+the rest of the goal depends on the hypothesis, then `k` with the term and goal after them. `Let x ∈ S` and `Let x : S` are synonyms: a member of the
+set `S` with its hypothesis, or a term of the type `S`, as the proof introduces it. A binder of a
+proposition, `Let h : p`, is refused: a hypothesis is introduced by `Suppose`. -/
+partial def walkBinding (s : Syntax) (xs : List Syntax) (stated? : Option Syntax)
+    (term target : Expr) (k : Expr → Expr → ValidateM (List Syntax))
+    (property? : Option (Syntax → TermElabM Term) := none) :
+    ValidateM (List Syntax) := do
+  -- `Let x` states nothing of `x`; its type is the goal's. A noun phrase states its `property?`.
+  let bare := stated?.isNone && property?.isNone
+  let stated := stated?.getD .missing
+  let typed := beginsWith stated ":"
+  -- What the text says of each variable: its type, and a set or predicate.
+  let mut type? : Option Syntax := if typed then some stated[1] else none
+  let mut set? : Option Syntax := if typed then none else membershipIn? stated |>.map (·.raw)
+  if typed then
+    if let some (type, "∈", value) := splitTrailingRelation stated[1] then
+      type? := some type
+      set? := some value
+  -- `Let x : S`, written as a type: an element of `S`, which a proof may introduce as a member
+  -- of the set `S`.
+  let element? : Option Syntax := if typed && set?.isNone then type? else none
+  let predicate (x : Syntax) : TermElabM Term := do
+    match property?, set? with
+    | some property, _ => property x
+    | none, some set => `($(⟨x⟩):ident ∈ $(⟨set⟩))
+    | none, none => `(satisfies_binder_pred% $(⟨x⟩):ident $(⟨stated⟩))
+  let rec each (xs : List Syntax) (term target : Expr) : ValidateM (List Syntax) := do
+    match xs with
+    | [] => k term target
+    | x :: more =>
+      if let some a := ruleArgs? term ``Rule.«let» 3 then
+        if let some type := type? then
+          if ← isProp a[0]! then abort s (letHypothesisMessage x type (← getFileMap).source)
+          -- As a type, so that a set `S` written `Let x : S` is the subtype `↥S`.
+          compareTypeText s type a[0]!
+          -- `Let x : τ ∈ S` states a set beside the type, which `Rule.let` has no hypothesis
+          -- for.
+          if let some set := set? then
+            report s m!"the text states that {x} ∈ {set}, but the proof introduces it with no \
+              hypothesis"
+        else if let some set := set? then
+          compareTypeText s set a[0]!
+        else unless bare do
+          report s m!"the text states a predicate of {x}, but the proof introduces it with none"
+        enter s a[2]! (some x.getId) fun v body => do
+          -- `x` comes alone, and ends the argument so far.
+          markAlone v.fvarId!
+          each more body (a[1]!.beta #[v])
+      else if let some (a, dependent) := (ruleArgs? term ``Rule.letSuch 4).map (·, false) <|>
+          (ruleArgs? term ``Rule.letSuchDep 4).map (·, true) then
+        if element?.isNone then
+          if let some type := type? then
+            compareTypeText s type a[0]!
+        let stated := (!typed && !bare) || set?.isSome || element?.isSome
+        unless stated do
+          report s m!"the text states no predicate of {x}, but the proof introduces one"
+        enter s a[3]! (some x.getId) fun v body =>
+          enter s body (some (hypIdent ⟨x⟩).getId) fun h body' => do
+            if let some set := element? then
+              compareText s (← `($(⟨x⟩):ident ∈ $(⟨set⟩))) "hypothesis" (← inferType h)
+            else if stated then
+              compareText s (← predicate x) "hypothesis" (← inferType h)
+            -- `Rule.letSuchDep`'s goal is the motive at the variable and its hypothesis.
+            each more body' (a[2]!.beta (if dependent then #[v, h] else #[v]))
+      else abort s m!"the text introduces {x}, but the proof applies neither `Rule.let`, \
+        `Rule.letSuch`, nor `Rule.letSuchDep`:{indentExpr term}"
+  each xs term target
+
+/-- Reconstruct the full unique-existence promise and check both recorded and written fills. -/
+partial def walkDefineProperties (s : Syntax) (rest : List Syntax) (term target : Expr)
+    (pending : Nat) : ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.defineProperties 5
+    | abort s m!"the text defines an object by properties, but the proof applies no `Rule.defineProperties`"
+  let (x, _, _, _) := propertyDefinitionParts (← getEnv) s
+  let (type, spec) ← uniqueDefinitionSpecification s
+  compare s "type" type a[0]!
+  compare s "defining property" spec a[2]!
+  let expected ← uniquePropertyClaim type spec
+  let cited ← if s.getKind == ``Arta.definePropertiesBlock then pure #[]
+    else Numbering.resolveCitations (citedTerms s[4])
+  let recorded ← inferType a[3]!
+  if s.getKind == ``Arta.definePropertiesBlock then
+    unless ← withTransparency .default (isDefEq expected recorded) do
+      report s m!"the recorded construction obligation does not match the independently reconstructed obligation"
+    let left ← withReader ({ · with propertyDefinition? := some (x.getId, expected) }) <|
+      walk (Blocks.sentencesOf s[4]) a[3]! expected 0
+    if let next :: _ := left then
+      report next m!"the construction block continues past its existence-and-uniqueness proof"
+  else
+    checkConstruction s expected recorded a[3]! (justificationTerm s[5]) cited .default
+  let unpermitted ← Prerequisites.refusalsIn a[3]!
+  unless unpermitted.isEmpty do
+    reportPolicy s (← Prerequisites.unpermittedMessage "the unique-existence justification"
+      unpermitted)
+  for name in a[3]!.getUsedConstants do
+    let axioms ← collectAxioms name
+    unless axioms.all (Cited.isAdmissibleAxiom (← getEnv) ·) do
+      reportPolicy s m!"the unique-existence justification uses nonstandard axioms"
+  enter s a[4]! (some x.getId) fun value body =>
+    enter s body (some (propertyUniqueIdent x).getId) fun unique body' => do
+      compare s "uniqueness" (← propertyUniqueness type spec value) (← inferType unique)
+      enter s body' (some (hypIdent x).getId) fun property body'' => do
+        compare s "property hypothesis" (mkApp spec value).headBeta (← inferType property)
+        walk rest body'' target pending
+
+/-- `Define x : τ by x v = e`: `Rule.defineBy`, introducing `x` with the defining property
+the text's formula states, and its equation `hx`. -/
+partial def walkDefineBy (s : Syntax) (rest : List Syntax) (term target : Expr)
+    (pending : Nat) (reasons : WalkReasons := { sentence := s }) : ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.defineBy 6
+    | abort s m!"the text defines a value by a formula, but the proof applies no \
+        `Rule.defineBy`:{indentExpr term}"
+  let x : Ident := ⟨s[1]⟩
+  compareText s s[3] "type" a[0]! (type? := none)
+  try compare s "definition" (← formulaSpec x s[3] s[5]) a[2]!
+  catch e => report s m!"the text's formula does not elaborate: {e.toMessageData}"
+  reportUnusedCitation s a[3]! (← Numbering.resolveCitations (citedTerms s[6]))
+  -- The sentence's reasons, of the value whose construction holds what building it requires.
+  let reasonCited ← Numbering.resolveCitations (← reasons.resolved)
+  for reason in reasonCited do
+    unless ← usesCitation a[3]! #[reason] (justificationsIn reasons.sentence) do
+      report reasons.sentence m!"the justification does not use {reason}, which the sentence cites"
+  reportWords reasons.words (← lastFact) (← recentFacts) (!reasonCited.isEmpty) (← inferType a[3]!)
+    a[3]!
+  enter s a[5]! (some x.getId) fun _ body =>
+    enter s body (some (hypIdent x).getId) fun _ body' => walk rest body' target pending
+
+/-- `For each k, define w k = e`: `Rule.defineBy` of the function the text defines, its type, its
+defining property and its value each the text's, read again from the source (`eachDefinition`). -/
+partial def walkEachDefine (s : Syntax) (rest : List Syntax) (term target : Expr)
+    (pending : Nat) : ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.defineBy 6
+    | abort s m!"the text defines a function for each value, but the proof applies no \
+        `Rule.defineBy`:{indentExpr term}"
+  let w : Ident := ⟨(appliedParts s).function⟩
+  try
+    let (value, type, spec) ← eachDefinition s
+    compare s "type" type a[0]!
+    compare s "definition" spec a[2]!
+    compare s "function" value a[3]!
+  catch e => report s m!"the text's definition does not elaborate: {e.toMessageData}"
+  enter s a[5]! (some w.getId) fun _ body =>
+    enter s body (some (hypIdent w).getId) fun _ body' => walk rest body' target pending
+
+/-- `For each k, choose x k such that P := j`: `Rule.choose` of the function, from `Rule.eachChoice`
+applied to the proof of the statement for each value the text states (`eachPointwise`), which uses
+what the sentence cites; then `x` and `hx`. -/
+partial def walkEachChoose (s : Syntax) (rest : List Syntax) (term target : Expr)
+    (pending : Nat) : ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.choose 5
+    | abort s m!"the text chooses a function for each value, but the proof applies no \
+        `Rule.choose`:{indentExpr term}"
+  let some step := ruleArgs? a[3]! ``Rule.eachChoice 4
+    | abort s m!"the text chooses a function for each value, but the proof does not choose it from \
+        a statement for each value (`Rule.eachChoice`):{indentExpr a[3]!}"
+  let proof := step[3]!
+  try compare s "statement for each value" (← eachPointwise s) (← inferType proof)
+  catch e => report s m!"the text does not elaborate in the proof's context: {e.toMessageData}"
+  reportUnusedCitation s proof (← Numbering.resolveCitations (citedTerms s[8]))
+  let x : Ident := ⟨s[2]⟩
+  enter s a[4]! (some x.getId) fun _ body =>
+    enter s body (some (hypIdent x).getId)
+      (unused? := some m!"the property of the chosen function is not used by the rest of the proof")
+      fun _ body' => walk rest body' target pending
+
+/-- `Let x = t` or `Define x = t`: Lean's `let`, with the text's name, type, and value, then the
+definition's equation `x_def : x = t` (`Rule.definedAs`). -/
+partial def walkDefine (s x : Syntax) (type? : Option Syntax) (value : Syntax)
+    (rest : List Syntax) (term target : Expr) (pending : Nat) : ValidateM (List Syntax) := do
+  match term.consumeMData with
+  | .letE n type v body _ =>
+    unless n.eraseMacroScopes == x.getId do
+      report s m!"the text names `{x.getId}`, but the proof names `{n.eraseMacroScopes}`"
+    if let some typeStx := type? then compareText s typeStx "type" type (type? := none)
+    -- Against the written type, as `let x : τ := v` elaborates the value; without one, as
+    -- `let x := v` does, against nothing: the proof's type would choose another elaboration
+    -- than the proof's, as `![a, b]`'s length `1` against `Fin 2` for the proof's `Nat.succ 0`.
+    compareText s value "value" v (type? := type?.map fun _ => type)
+    withLetDecl n type v fun y => do
+      let body := body.instantiate1 y
+      -- A definition of a proof names a fact, and records no equation.
+      if ← isProp type then return ← walk rest body target pending
+      let some a := ruleArgs? body ``Rule.definedAs 6
+        | abort s m!"the text defines `{x.getId}`, but the proof records no equation for it \
+            (`Rule.definedAs`):{indentExpr body}"
+      unless ← isDefEq a[2]! v do
+        report s m!"the equation the proof records for `{x.getId}` is not its definition"
+      -- An implementation detail, as the elaborator binds it.
+      match a[5]!.consumeMData with
+      | .lam n type' body' bi =>
+        unless n.eraseMacroScopes == (defIdent ⟨x⟩).getId do
+          report s m!"the definition's equation is `{(defIdent ⟨x⟩).getId}`, but the proof names \
+            it `{n.eraseMacroScopes}`"
+        withLocalDecl n bi type' (kind := .implDetail) fun h => do
+          markDefinition h.fvarId!
+          walk rest (body'.instantiate1 h) target pending
+      | e => abort s m!"the proof binds no equation for `{x.getId}` here:{indentExpr e}"
+  | e => abort s m!"the text names a term, but the proof has no `let`:{indentExpr e}"
+
+/-- `Suppose p`: `Rule.suppose`, supposing the text's `p`, or `Rule.supposeDep` where the rest of
+the goal depends on the hypothesis; the hypothesis is `name`, `this` unless the text calls it
+otherwise (`, and call this h`). -/
+partial def walkSuppose (s p : Syntax) (rest : List Syntax) (term : Expr) (pending : Nat)
+    (name : Name := `this) : ValidateM (List Syntax) := do
+  -- A case, the other settled by the justification: `Rule.cases`.
+  if let some a := ruleArgs? term ``Rule.cases 4 then
+    compareText s p "supposition" a[0]!
+    -- A case says so.
+    if s.getKind == ``Arta.supposeSentence && !marksCase s then
+      report s m!"the proof supposes a case here, but the text does not say so: a case is \
+        `Now suppose p`"
+    if s.getKind == ``Arta.supposeSentence then
+      reportUnusedCitation s a[2]! (← Numbering.resolveCitations (citedTerms s[4]))
+    return ← enter s a[3]! (some name)
+      (unused? := some m!"the proof of this case does not use its supposition")
+      fun _ body => walk rest body a[1]! pending
+  if let some a := ruleArgs? term ``Rule.supposeDep 3 then
+    compareText s p "supposition" a[0]!
+    return ← enter s a[2]! (some name) fun h body => walk rest body (a[1]!.beta #[h]) pending
+  let some a := ruleArgs? term ``Rule.suppose 3
+    | abort s m!"the text supposes, but the proof applies neither `Rule.suppose`, \
+        `Rule.supposeDep`, nor `Rule.cases`:{indentExpr term}"
+  compareText s p "supposition" a[0]!
+  enter s a[2]! (some name) fun _ body => walk rest body a[1]! pending
+
+/-- `Take t`, `Take a, b`: for each witness in turn, `Rule.take`, or, where the goal's
+existential bounds its variable (`existentialBound?`, read from the goal the walk has),
+`Rule.takeBounded`, its bound the goal's at the text's witness; for one witness of a goal that
+there exists a unique value, `Rule.takeUnique`, or `Rule.takeUniqueBounded` where the goal's
+property bounds its variable (`uniqueProperty?`). A bound the goal does not state, as a
+conjunction the text writes split, and a bound the proof does not take, are mismatches; so is a
+justification where no witness has a bound, since the bounds are what it justifies. -/
+partial def walkTake (s : Syntax) (rest : List Syntax) (term target : Expr) (pending : Nat) :
+    ValidateM (List Syntax) := do
+  let witnesses := takenWitnesses s
+  let justified := (justificationTerm s[3]).isSome
+  let unbounded : ValidateM Unit := do
+    if justified then
+      report s m!"the text justifies the bounds of its witnesses, but no witness has a bound"
+  if witnesses.size == 1 then
+    -- A goal that a unique value has a property: the property's bound, read from the goal.
+    let uniqueBound? : Option Expr := (← uniqueProperty? target).bind fun p =>
+      (existentialBound? p).map (·.1)
+    if let some a := ruleArgs? term ``Rule.takeUnique 5 then
+      compareText s s[1] "witness" a[2]! (type? := some a[0]!) (ensureType := true)
+      if uniqueBound?.isSome then
+        abort s m!"the goal's property bounds its variable,{indentExpr target}\nand `Take` takes \
+          the bound with the witness, as the sentence's obligation, but the proof applies \
+          `Rule.takeUnique`, which leaves the bound to the existence that follows"
+      unbounded
+      let remaining ← walk rest a[3]! (a[1]!.beta #[a[2]!]) (pending + 1)
+      return ← withReader ({ · with goalTag? := some .uniqueness })
+        (walk remaining a[4]! (← inferType a[4]!) pending)
+    if let some a := ruleArgs? term ``Rule.takeUniqueBounded 7 then
+      compareText s s[1] "witness" a[3]! (type? := some a[0]!) (ensureType := true)
+      let some bound := uniqueBound?
+        | abort s m!"the proof takes{indentExpr (a[1]!.beta #[a[3]!])}\nas the bound of the \
+            witness, but the goal's property does not bound its variable,{indentExpr target}\nand \
+            `Take` splits no conjunction the text writes"
+      compare s "bound" (bound.beta #[a[3]!]) (a[1]!.beta #[a[3]!])
+      let remaining ← walk rest a[5]! (a[2]!.beta #[a[3]!]) (pending + 1)
+      return ← withReader ({ · with goalTag? := some .uniqueness })
+        (walk remaining a[6]! (← inferType a[6]!) pending)
+  let rec each (i : Nat) (term target : Expr) (bounded : Bool) : ValidateM (List Syntax) := do
+    if h : i < witnesses.size then
+      let bound? : Option Expr := match (← whnfR target).consumeMData with
+        | .app (.app (.const ``Exists _) _) p => (existentialBound? p).map (·.1)
+        | _ => none
+      if let some bound := bound? then
+        let some a := ruleArgs? term ``Rule.takeBounded 6
+          | abort s m!"the goal's existential bounds its variable,{indentExpr target}\nand `Take` \
+              takes the bound with the witness, as the sentence's obligation, but the proof \
+              applies no `Rule.takeBounded`:{indentExpr term}"
+        compareText s witnesses[i] "witness" a[3]! (type? := some a[0]!) (ensureType := true)
+        compare s "bound" (bound.beta #[a[3]!]) (a[1]!.beta #[a[3]!])
+        return ← each (i + 1) a[5]! (a[2]!.beta #[a[3]!]) true
+      if let some a := ruleArgs? term ``Rule.takeBounded 6 then
+        abort s m!"the proof takes{indentExpr (a[1]!.beta #[a[3]!])}\nas the bound of a witness, \
+          but the goal's existential does not bound its variable,{indentExpr target}\nand `Take` \
+          splits no conjunction the text writes"
+      let some a := ruleArgs? term ``Rule.take 4
+        | abort s (if witnesses.size == 1 then
+            m!"`Take` supplies a witness, but the proof applies no `Rule.take`:{indentExpr term}"
+          else m!"`Take` supplies {witnesses.size} witnesses, but the proof applies `Rule.take` \
+            for {i}")
+      compareText s witnesses[i] "witness" a[2]! (type? := some a[0]!) (ensureType := true)
+      each (i + 1) a[3]! (a[1]!.beta #[a[2]!]) bounded
+    else
+      unless bounded do unbounded
+      walk rest term target pending
+  each 0 term target false
+
+/-- `Suppose for a contradiction that p`, or `Suppose not`: `Rule.supposeContrary` or
+`Rule.byContradiction`, the goal becoming `False`. -/
+partial def walkContrary (s : Syntax) (p? : Option Syntax) (rest : List Syntax) (term : Expr)
+    (pending : Nat) : ValidateM (List Syntax) := do
+  let body ← match ruleArgs? term ``Rule.supposeContrary 2, ruleArgs? term ``Rule.byContradiction 2 with
+    | some a, _ | none, some a => pure a[1]!
+    | none, none => abort s m!"the text argues by contradiction, but the proof applies neither \
+        `Rule.supposeContrary` nor `Rule.byContradiction`:{indentExpr term}"
+  enter s body (some `this)
+      (unused? := some m!"the contradiction is derived without this supposition")
+      fun this body => do
+    if let some p := p? then compareText s p "supposition" (← inferType this)
+    walk rest body (mkConst ``False) pending
+
+/-- `We show p`, `It remains to show p`: `Rule.restate`, restating the goal as the text's
+`p`. -/
+partial def walkRestate (s p : Syntax) (rest : List Syntax) (term : Expr) (pending : Nat) :
+    ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.restate 4
+    | abort s m!"the text restates the goal, but the proof applies no `Rule.restate`:\
+        {indentExpr term}"
+  compareText s p "goal" a[0]!
+  walk rest a[3]! a[0]! pending
+
+/-- Witnesses `xs`, of type `type?`, that `body` holds of, chosen as the text says:
+`Rule.choose` once per witness, with the text's names, each after the first chosen from what the
+claim leaves once the earlier ones are, the `rest.1` the previous choice binds
+(`Hygiene.choiceRemainderName`). -/
+partial def walkChooseWith (s witnesses body : Syntax)
+    (cited : Array Syntax) (rest : List Syntax) (term target : Expr) (pending : Nat)
+    (reason? : Option (LocalDecl × Expr) := none) (reasons : Array Syntax := #[])
+    (words : Array (Word × Syntax) := #[])
+    (facts : Option LocalDecl × Array LocalDecl := (none, #[])) :
+    ValidateM (List Syntax) := do
+  let some first := ruleArgs? term ``Rule.choose 5
+    | abort s m!"the text chooses witnesses, but the proof applies no `Rule.choose`:\
+        {indentExpr term}"
+  -- The words of a general sentence's reasons, each of the existential and its proof.
+  unless words.isEmpty do
+    let exists_ := mkApp2 (mkConst ``Exists term.consumeMData.getAppFn.constLevels!) first[0]!
+      first[1]!
+    reportWords words facts.1 facts.2 (!reasons.isEmpty) exists_ first[3]!
+  let (xs, _) := witnessesOf witnesses
+  -- The claim that witnesses exist, as the text states it, the types it leaves open those of
+  -- the proof's existential.
+  let exists_ := mkApp2 (mkConst ``Exists term.consumeMData.getAppFn.constLevels!) first[0]! first[1]!
+  try
+    let claim ← elabWitnessClaim witnesses ⟨body⟩ (some exists_)
+    compare s "claim" claim exists_
+    recordChoiceProperty witnesses body claim (← instantiateMVars exists_)
+  catch e => report s m!"the text does not elaborate in the proof's context: {e.toMessageData}"
+  let cited ← Numbering.resolveCitations cited
+  if let some c ← unusedCitation? first[3]! cited (justificationsIn s) then
+    report s (unusedCitationMessage c cited)
+  for reason in reasons do
+    unless ← usesCitation first[3]! #[reason] (justificationsIn s) do
+      report s m!"the justification does not use {reason}, which the sentence cites"
+  -- A reason with a proof (`Because p, there exist …`, `walkBecause`): the existence proof
+  -- uses it.
+  if let some (r, reasonProof) := reason? then
+    unless ← usesReason first[3]! r reasonProof do
+      report s m!"the text gives{indentExpr r.type}\nas the reason, but the justification does \
+        not use it"
+  -- A later witness from another existential than the claim's rest would have a type and a
+  -- property the claim does not state.
+  let rec each (i : Nat) (term : Expr) (remaining? : Option Expr) : ValidateM (List Syntax) := do
+    if i == xs.size then
+      return ← match reason? with
+        | some (r, _) => withoutReason r.fvarId term (walk rest term target pending)
+        | none => walk rest term target pending
+    let some a := ruleArgs? term ``Rule.choose 5
+      | abort s m!"the text chooses {xs.size} witnesses, but the proof chooses {i}"
+    if let some remaining := remaining? then
+      unless a[3]!.consumeMData == remaining do
+        report s m!"the text chooses {xs[i]!} from the claim it states, but the proof chooses it \
+          from{indentExpr a[3]!}"
+    let last := i + 1 == xs.size
+    -- What remains to be chosen is bound under a name no source can write, whatever the proof
+    -- calls it: a witness the text calls `rest` is still the witness when a later sentence
+    -- names it.
+    let remainder := Hygiene.choiceRemainderName
+    enter s a[4]! (some xs[i]!.getId) fun _ body =>
+      enter s body (some (if last then (hypIdent xs[0]!).getId else remainder))
+        (unused? := if last then some m!"the property of the chosen value is not used by the rest of the proof" else none)
+        (bindAs? := if last then none else some remainder)
+        fun chosen body' =>
+        each (i + 1) body' (some chosen)
+  each 0 term none
+
+/-- `Choose x, y such that p`. -/
+partial def walkChoose (s : Syntax) (rest : List Syntax) (term target : Expr) (pending : Nat) :
+    ValidateM (List Syntax) :=
+  walkChooseWith s s[1] s[4] (citedTerms s[6])
+    ((s[8].getArgs.toList.map fun c => (mkNode `Arta.choiceConsequence #[c] : Syntax)) ++ rest) term target pending
+
+/-- `Let x, y be such that p`, also after a binder, `Let v ∈ U be such that p`: variables
+introduced as `Let` introduces them (`walkGroup`), then the supposition `p`, as `Let x, y. Suppose
+p.`. It never chooses, and takes no justification. -/
+partial def walkLetBe (s : Syntax) (g : Binders.Group) (p : Syntax) (rest : List Syntax)
+    (term target : Expr) (pending : Nat) : ValidateM (List Syntax) := do
+  let xs := g.names
+  let written := (sourceText (← getFileMap).source p).trimAscii.toString
+  let (citation, justification) := letObligation s
+  unless (citedTerms citation).isEmpty && (justificationTerm justification).isNone do
+    report s m!"`Let … be such that` only introduces, assuming nothing exists, so it takes no \
+      justification or citation: {letBeChoiceAdvice xs written}"
+  if (ruleArgs? term ``Rule.choose 5).isSome then
+    abort s m!"the proof chooses here, but `Let … be such that` only introduces, assuming \
+      nothing exists: {letBeChoiceAdvice xs written}"
+  walkGroup s g term target fun term _ => do
+    if (ruleArgs? term ``Rule.cases 4).isSome then
+      abort s m!"the proof supposes a case here, but `Let … be such that` supposes what the goal \
+        assumes of the variables it introduces"
+    walkSuppose s p rest term pending
+
+/-- Check what an induction generalizes against what the text says (`, for every y and z`).
+Lean reverts the generalized variables and passes them to the eliminator after its own
+arguments, so these, `extra`, are read from the kernel term, not found by name. Each must be a
+variable the text names, one the inducted expression `inducted` mentions, or depend on the
+eliminator's targets (`targets`: the value inducted on and its type's indices) or on what is
+reverted before it, as everything that depends on a generalized variable is generalized with
+it; and each variable the text names must be among them. Otherwise the induction hypothesis
+holds for more than the text says. -/
+partial def checkGeneralized (s inducted generalized : Syntax) (extra : Array Expr)
+    (targets : Array Expr) (what := "the induction") : ValidateM Unit := do
+  try checkGeneralizing generalized catch e => report s e.toMessageData
+  let named := (generalizedNames generalized).map (·.getId)
+  let mentioned : Array Name := Id.run do
+    let mut names := #[]
+    for t in inducted.topDown do
+      -- A dotted name, as `l.length`, mentions its root, `l`.
+      if t.isIdent then names := names.push t.getId |>.push t.getId.getRoot
+    return names
+  let mut sources := targets
+  let mut reverted : Array Name := #[]
+  for x in extra do
+    let name? ← if x.isFVar then
+        pure (some (← x.fvarId!.getUserName).eraseMacroScopes) else pure none
+    let dependent := (← inferType x).hasAnyFVar fun f => sources.contains (.fvar f)
+    unless name?.any (named.contains ·) || name?.any (mentioned.contains ·) || dependent do
+      report s m!"{what} generalizes {name?.getD `_}, which the text does not name"
+    if let some name := name? then reverted := reverted.push name
+    sources := sources.push x
+  for name in named do
+    unless reverted.contains name do
+      report s m!"the text generalizes {name}, but the induction does not"
+
+/-- The arguments an eliminator application `app` passes beyond the eliminator's own: what
+Lean reverted to generalize it. -/
+partial def revertedArgs (app : Expr) : MetaM (Array Expr) := do
+  let arity ← forallTelescope (← inferType app.getAppFn) fun xs _ => pure xs.size
+  return app.getAppArgs.extract arity app.getAppNumArgs
+
+/-- `We use strong induction on e`: `Rule.induction`, whose step leads, through the variables
+the induction introduces, to `Rule.inductionStep` recording `e`, where the text continues. -/
+partial def walkInduction (s inducted generalized : Syntax) (rest : List Syntax) (term : Expr)
+    (pending : Nat) : ValidateM (List Syntax) := do
+  -- The step binds the value and the hypothesis anonymously; the text calls them by the
+  -- variable inducted on, or `n` for an expression, and `ih`.
+  -- A variable, not an expression such as `l.length`, which is a dotted identifier too.
+  -- `m = e` names the value of `e`, which is then the expression inducted on.
+  let (named?, inducted) := match namedInducted? (← getLCtx) inducted with
+    | some (name, rhs) => (some name, rhs)
+    | none => (none, inducted)
+  let isVariable := named?.isNone && inducted.isIdent &&
+    ((← getLCtx).findFromUserName? inducted.getId).isSome
+  let fresh := freshValueName (← getLCtx)
+  let value := if isVariable then inducted.getId else named?.getD fresh
+  let rec into (e : Expr) (names : List Name) (ih? : Option FVarId) : ValidateM (List Syntax) := do
+    if let some b := ruleArgs? e ``Rule.inductionStep 3 then
+      compareText s inducted "expression inducted on" b[0]! (type? := some (mkConst ``Nat))
+      -- The step, in which a supposition's clause speaks of this induction.
+      return ← withReader ({ · with strongInduction? := ih?.map (b[0]!, ·) })
+        (walk rest b[2]! b[1]! pending)
+    match e.consumeMData with
+    | .lam n type body bi =>
+      let (name, names) := match names with
+        | name :: more => (name, more)
+        | [] => (n, [])
+      if name == `ih && !(← dependencyView (withoutUnusedClaims body)).hasLooseBVar 0 then
+        report s m!"the proof does not use the induction hypothesis"
+      withLocalDecl name bi type fun x => do
+        -- The record's strong induction (`ArtaReader.Hygiene`), as the elaborator's.
+        if name == `ih then Hygiene.recordStrong x.fvarId! (← Hygiene.siteOf s inducted) type
+        into (body.instantiate1 x) names (if name == `ih then some x.fvarId! else ih?)
+    | e => abort s m!"the proof binds no variable here:{indentExpr e}"
+  -- The whole application, reached through what names an expression's value first, the
+  -- variables it generalizes passed after its own arguments.
+  let walked ← underApplication (fun e => e.isAppOf ``Rule.induction && e.getAppNumArgs ≥ 3)
+      term (kind := .implDetail) fun induction => do
+    let a := induction.getAppArgs
+    let generalizedFVars ← revertedArgs induction
+    checkGeneralized s inducted generalized generalizedFVars #[a[1]!]
+    -- The step is walked where the elaborator was, without the variables the induction
+    -- generalized, which it introduces again.
+    let lctx ← eraseWithDependents (← getLCtx)
+      (generalizedFVars.filter (·.isFVar) |>.map (·.fvarId!))
+    withRetainedNumbering <|
+      withLCtx lctx (instancesIn lctx (← getLocalInstances)) (into a[2]! [value, `ih] none)
+  let some remaining := walked
+    | abort s m!"the text uses induction, but the proof applies no `Rule.induction`"
+  return remaining
+
+/-- The case an argument of an eliminator proves, if it is one: the number of binders before
+its `Rule.case k`, and `k`. A binder may be a `let`: a definition the induction generalized
+with the case's variables, as `Define` makes one, stands among them. -/
+partial def caseIn? (e : Expr) (binders : Nat := 0) : Option (Nat × Nat) :=
+  match e.consumeMData with
+  | .lam _ _ body _ | .letE _ _ _ body _ => caseIn? body (binders + 1)
+  | e => (ruleArgs? e ``Rule.case 3).bind fun a => a[0]!.nat?.map (binders, ·)
+
+/-- Run `k` with the first `count` binders of `e` entered, its `fun`s and `let`s, as a case's
+binders are (`caseIn?`), on them and on what follows. -/
+partial def caseTelescope {α : Type} (e : Expr) (count : Nat)
+    (k : Array Expr → Expr → ValidateM α) (bound : Array Expr := #[]) : ValidateM α := do
+  if count == 0 then return ← k bound e
+  match e.consumeMData with
+  | .lam n type body bi =>
+    withLocalDecl n bi type fun x => caseTelescope (body.instantiate1 x) (count - 1) k (bound.push x)
+  | .letE n type value body _ =>
+    withLetDecl n type value fun x =>
+      caseTelescope (body.instantiate1 x) (count - 1) k (bound.push x)
+  | e => k bound e
+
+/-- `k` on `proof` with each restatement marked in it (`Rule.restated`) bound again, in the order
+they are found: each hypothesis a case restated, which Lean's instantiation of the term
+beta-reduces to its marked proof wherever it is used, bound as a hypothesis of its new statement
+under the old one's name, as the elaborator has it. -/
+partial def withRestatements {α : Type} (proof : Expr) (k : Expr → ValidateM α) : ValidateM α := do
+  let some marked := proof.find? fun x =>
+      x.isAppOfArity ``Rule.restated 2 && !x.hasLooseBVars
+    | k proof
+  let type := marked.appFn!.appArg!
+  -- The old hypothesis, under whose name the case knows the new statement.
+  let name ← match (marked.appArg!.getAppArgs.back?) with
+    | some (.fvar h) => h.getUserName
+    | _ => pure `this
+  withLocalDeclD name type fun x =>
+    withRestatements (proof.replace fun y => if y == marked then some x else none) k
+
+/-- Run `k` on the proof and goal where a case's text begins if its statements were restated
+by proofs (`unfoldInCase`, `reduceMatchesByCase`): at `Rule.reduced`, reached through the
+rewrites of the goal (`Eq.mpr`), each restated hypothesis bound again (`withRestatements`).
+`none` if the case begins otherwise. -/
+partial def underReduction {α : Type} (e : Expr) (k : Expr → Expr → ValidateM α) :
+    ValidateM (Option α) := do
+  let e := e.consumeMData
+  if e.isAppOfArity ``Rule.reduced 2 then
+    return some (← withRestatements e.appArg! fun rest => k rest e.appFn!.appArg!)
+  if e.isAppOfArity ``Eq.mpr 4 || e.isAppOfArity ``id 2 then return ← underReduction e.appArg! k
+  return none
+
+/-- Run `k` on the first application in `e` of which `wanted` holds, with the binders on the
+way to it entered, its `fun`s and `let`s, so that it has no loose bound variables: a `let` on the
+way is a definition the proof makes there, as a case names the projections of an induction
+hypothesis it restates. `kind` marks administrative binders as implementation details when they
+are glue rather than source context entries. -/
+partial def underApplication {α : Type} (wanted : Expr → Bool) (e : Expr)
+    (k : Expr → ValidateM α) (kind : LocalDeclKind := .default) : ValidateM (Option α) := do
+  match e.consumeMData with
+  | .lam n type body bi =>
+    withLocalDecl n bi type (kind := kind) fun x =>
+      underApplication wanted (body.instantiate1 x) k kind
+  | .letE n type value body _ =>
+    withLetDecl n type value (kind := kind) fun x =>
+      underApplication wanted (body.instantiate1 x) k kind
+  | e@(.app ..) =>
+    if wanted e then return some (← k e)
+    for part in #[e.getAppFn] ++ e.getAppArgs do
+      if let some found ← underApplication wanted part k kind then return some found
+    return none
+  | _ => return none
+
+/-- Run `k` on the first application in `e` with a case among its arguments, an eliminator's,
+with the binders on the way to it entered. -/
+partial def underEliminator {α : Type} (e : Expr) (k : Expr → ValidateM α) :
+    ValidateM (Option α) :=
+  underApplication (fun e => e.getAppArgs.any (caseIn? · |>.isSome)) e k
+
+/-- `We use induction on x`, then a `Case` for each rule: `Rule.structural x` around the
+eliminator's application, whose arguments for its rules are the cases, each marked
+`Rule.case k` after the rule's binders. Each case's text must name its rule, and is walked
+with the rule's fields named as its pattern names them and its induction hypotheses after
+them; some case must use an induction hypothesis, or the induction is a case analysis. -/
+partial def walkStructural (s inducted generalized : Syntax) (rest : List Syntax) (term : Expr)
+    (pending : Nat) (induction := true) (principle? : Option Syntax := none)
+    (further : Array Syntax := #[]) :
+    ValidateM (List Syntax) := do
+  -- An unfolding left to each case, this analysis's only: the walks within see none.
+  let caseUnfolding? := (← read).caseUnfolding?
+  withReader ({ · with caseUnfolding? := none }) do
+  let rule := if induction then ``Rule.structural else ``Rule.casesOf
+  -- An induction at indices that are not variables (`Rule.structuralAt`): each case's text
+  -- begins where its indices are unified, at `Rule.unified`.
+  let indexed := induction && (ruleArgs? term ``Rule.structuralAt 4).isSome
+  let rule := if indexed then ``Rule.structuralAt else rule
+  let some a := ruleArgs? term rule 4
+    | abort s m!"the text uses {if induction then "structural induction" else "a case analysis"}, \
+        but the proof applies no `{rule}`:{indentExpr term}"
+  -- The value is read at its own type, not as a proposition: the cases of a `Bool` are of
+  -- the `Bool`, not of the proposition that it is `true`. Several values, by a principle that
+  -- takes them, are the marker's pairs, in order.
+  let some values := Cases.markerTargets a[1]! (further.size + 1)
+    | abort s m!"the text names {further.size + 1} values the induction is on, but the proof's \
+        induction is on{indentExpr a[1]!}"
+  for (written, value) in (#[inducted] ++ further).zip values do
+    compareText s written "variable inducted on" value (some (← inferType value))
+  -- The text's cases: `Case`s and `In … , S` sentences, in any order.
+  let (caseItems, after) := rest.span isCaseItem
+  -- The variable the cases are of, which `In each case` defines in each case as its value.
+  let value? := if inducted.isIdent && further.isEmpty then some inducted.getId else none
+  -- The eliminator's application, reached through what binds the value first, as the cases
+  -- of an expression are those of its value, named by `Exists.casesOn`.
+  let found ← underEliminator a[3]! fun elimApp => do
+    let info ← getElimExprInfo elimApp.getAppFn
+    let major := (info.targetsPos.back? >>= (elimApp.getAppArgs[·]?)).getD a[1]!
+    -- The principle is applied to the values the marker records, in order.
+    unless further.isEmpty do
+      let applied ← Cases.explicitTargetValues elimApp info
+      unless applied.size == values.size &&
+          (← (applied.zip values).allM fun (x, y) => isDefEq x y) do
+        report s m!"the proof applies {elimApp.getAppFn} to the values {applied.toList}, not to \
+          those its induction records, {values.toList}"
+    -- What depends on the targets, the value and its indices, Lean generalizes by itself.
+    let targets := info.targetsPos.filterMap (elimApp.getAppArgs[·]?)
+    -- At fixed indices, the equations of the generalization are passed as `rfl`, which the
+    -- text does not name.
+    let generalizedFVars := (← revertedArgs elimApp).filter fun x =>
+      !indexed || !(x.isAppOfArity ``Eq.refl 2 || x.isAppOfArity ``HEq.refl 2)
+    checkGeneralized s inducted generalized generalizedFVars (targets.push major)
+      (if induction then "the induction" else "the case analysis")
+    let indexNames ← Cases.indexNamesOf (← inferType a[1]!)
+    -- The principle is the one the text cites (`using P`), or else the type's own.
+    let expected ← match principle? with
+      | some p => realizeGlobalConstNoOverload p
+      | none => Cases.eliminatorFor a[1]! induction
+    unless elimApp.getAppFn.constName? == some expected do
+      report s m!"the text inducts by {expected}, but the proof applies{indentExpr elimApp.getAppFn}"
+    -- The part names a case heading may use: the principle's declared ones, or `base case` and
+    -- `inductive step` where it declares none and has one case without an induction hypothesis
+    -- and one with (`Arta.casePartNames`, as the elaborator reads them).
+    let env ← getEnv
+    let mut ruleAlts : Array Cases.Alt := #[]
+    for arg in elimApp.getAppArgs do
+      let some (count, k) := caseIn? arg | continue
+      let some ruleInfo := (← Cases.ruleInfos info)[k]? | continue
+      ruleAlts := ruleAlts.push (← withRetainedNumbering <| caseTelescope arg count fun all _ =>
+        Cases.altOf elimApp k (all.extract 0 ruleInfo.numFields))
+    let partNames (alt : Cases.Alt) : Array (List String) :=
+      Arta.casePartNames env (some expected) ruleAlts alt
+    let mut claimed : Array (Syntax × Nat) := #[]
+    let mut hypotheses := 0
+    let mut used := false
+    let mut unfoldedSome := false
+    for arg in elimApp.getAppArgs do
+      let some (count, k) := caseIn? arg | continue
+      let some ruleInfo := (← Cases.ruleInfos info)[k]? | abort s m!"the eliminator has no rule {k}"
+      let fields := ruleInfo.numFields
+      -- Which case of the text is this rule's, and the names it gives the rule's binders.
+      -- The pattern is read where the case is, the inducted variable and those generalized
+      -- gone, as the induction clears them: `Case n + 2` names a new `n`, and `Case p :: rows`
+      -- after `for every rows` a new `rows`.
+      let outer ← getLCtx
+      -- An induction on several values clears each of them, as it binds each again.
+      let cleared := (generalizedFVars.push major ++ (if further.isEmpty then #[] else values)).filter
+        (·.isFVar)
+      let lctx ← eraseWithDependents outer (cleared.map (·.fvarId!))
+      -- Whether the unfolding left to each case changes this one, where the elaborator makes it.
+      if let some unfolding := caseUnfolding? then
+        if ← withRetainedNumbering <|
+            withLCtx lctx (instancesIn lctx (← getLocalInstances)) <|
+            caseTelescope arg count fun _ body => do
+              let some b := ruleArgs? body ``Rule.case 3 | return false
+              recordCaseGoalUnfolding unfolding b[1]!
+              let changes : TermElabM Bool := withoutModifyingState do
+                unfolding.changes (← mkFreshExprMVar b[1]!).mvarId!
+              changes then
+          unfoldedSome := true
+      -- A case the proof omits must be one a hypothesis makes impossible, found so again here.
+      let omitted ← withRetainedNumbering <|
+          withLCtx lctx (instancesIn lctx (← getLocalInstances)) <|
+          caseTelescope arg count fun _ body => do
+        let some b := ruleArgs? body ``Rule.case 3 | return false
+        unless b[2]!.isAppOfArity ``Rule.omitted 2 do return false
+        recordOmittedUnfolding caseUnfolding?
+        let refuted : TermElabM Bool := withoutModifyingState do
+          let g ← mkFreshExprMVar b[1]!
+          let g ← match caseUnfolding? with
+            | some unfolding => pure (← unfoldInCase unfolding g.mvarId!).1
+            | none => pure g.mvarId!
+          return (← refuteByHypothesis? (← reduceMatches (← reduceMatchesByCase g).1)).isSome
+        unless ← refuted do
+          report s m!"the proof omits a case of rule {ruleInfo.name} that no hypothesis makes \
+            impossible:{indentExpr b[1]!}"
+        return true
+      if omitted then continue
+      let found? ← withLCtx lctx (instancesIn lctx (← getLocalInstances)) <|
+          caseTelescope arg count fun all _ => do
+        let binders := all.extract 0 fields
+        let alt := { ← Cases.altOf elimApp k binders with indexNames }
+        -- The names the case's binders have, and those in scope there besides, as
+        -- `In each case` names the fields where the text names none.
+        let binderNames ← binders.mapM (·.fvarId!.getUserName)
+        let later ← (all.extract fields all.size).mapM (·.fvarId!.getUserName)
+        let inScope (n : Name) : Bool := (lctx.findFromUserName? n).isSome || later.contains n
+        return (← caseItemFor caseItems claimed alt (defaultCaseNames alt binderNames inScope)
+          (induction := induction) (partNames := partNames)).map
+          fun item => (item, alt.isHypothesis, alt.disjunct?)
+      let some (item, isHypothesis, disjunct?) := found?
+        | report s m!"the proof has a case for rule {ruleInfo.name}, but the text gives none"
+          continue
+      let c := item.sentence
+      let names := item.names
+      let each := c.getKind == ``Arta.eachCaseSentence
+      claimed := claimed.push (c, item.pattern)
+      hypotheses := hypotheses + (isHypothesis.filter id).size
+      -- Whether the case uses one of its induction hypotheses.
+      let rec into (e : Expr) (i : Nat) (ihs bound : Array Expr) : ValidateM Bool := do
+        if i == count then
+          let some b := ruleArgs? e ``Rule.case 3 | abort c m!"the case's proof is not marked"
+          -- An indexed case transports its hypotheses through unification. An unused
+          -- argument of that transport is not a use of the induction hypothesis.
+          let pruned ← dependencyView (withoutUnusedClaims b[2]!)
+          let sentences := item.sentences
+          -- `In each case` defines the variable the cases are of as the case's value.
+          let walkCase (proof goal : Expr) : ValidateM (List Syntax) := do
+            -- `In … , S` cites, as the induction hypotheses, the case's own.
+            let record ← IO.mkRef ({ current := #[], ownOnly := induction } : EachCaseHypotheses)
+            -- The case of an induction is the record's innermost induction in it
+            -- (`ArtaReader.Hygiene`), as the elaborator's; a strong induction's hypothesis the split
+            -- reintroduced is still the record's.
+            Hygiene.carryStrong (outer.foldl (fun ids d => ids.push d.fvarId) #[])
+            let frame? ← if induction then
+                some <$> Hygiene.caseFrameHere (← Hygiene.siteOf s inducted) (ihs.map (·.fvarId!))
+              else pure none
+            let walkText (proof goal : Expr) : ValidateM (List Syntax) :=
+              Hygiene.withCaseFrame frame? <|
+              if each then do
+                let names ← ihs.mapM (·.fvarId!.getUserName)
+                withEachCaseHypotheses (ihs.map (·.fvarId!)) names record
+                  (walk sentences proof goal 0)
+              else do
+                withWalkedBlock (← Blocks.blockSite? .case c (caseBlock c)) sentences <|
+                  walk sentences proof goal 0
+            let walkHere (proof goal : Expr) : ValidateM (List Syntax) :=
+              match proof.consumeMData, value? with
+              | .letE n type value body _, some name =>
+                if each && n == name then do
+                  -- The variable stands for the case's value, as the text reads it there
+
+                  let alt ← Cases.altOf elimApp k (bound.extract 0 fields)
+                  unless ← isDefEq value alt.value do
+                    report c m!"`In each case` lets {name} stand for the case's value,\
+                      {indentExpr alt.value}\nbut the proof defines it as{indentExpr value}"
+                  withLetDecl n type value fun x => walkText (body.instantiate1 x) goal
+                else walkText proof goal
+              | _, _ => walkText proof goal
+            -- The case's hypotheses read as the elaborator left them: the unfolding left to
+            -- each case made in it, and a case whose statements were restated by proofs begun
+            -- after them.
+            withUnfolded? caseUnfolding? do
+              match ← underReduction proof walkHere with
+              | some left => pure left
+              | none => walkHere proof goal
+          -- `, where p`: a case of an expression states its equation, the case's binder
+          -- `this`, which a label names; the hypotheses restated about the value follow it.
+          let equation? ← bound.reverse.findM? fun x => do
+            return (← x.fvarId!.getUserName) == `this && (← inferType x).isEq
+          -- An induction's case that states its hypothesis fields named them already
+          -- (`caseItemFor`).
+          let renames ← if each || (caseClause c).getNumArgs == 0 || induction then pure #[] else
+            match equation? with
+            | some equation =>
+              let clause := caseClause c
+              try Cases.premiseNames (statedPremises clause) #[equation] (premiseLabels clause)
+              catch e => do report clause e.toMessageData; pure #[]
+            | none => do
+              report (caseClause c) m!"only a case of an inversion states what its rule's premises \
+                give, and of an expression its equation"
+              pure #[]
+          let caseLctx := renames.foldl (fun l (x, n) => l.setUserName x n) (← getLCtx)
+          -- The pattern names the constructor's fields, not the hypotheses that dependent
+          -- elimination generalizes and binds again. A shared case can rebind a different
+          -- number of those hypotheses in each branch; their actual source names are already
+          -- authenticated on the branch binders.
+          recordCase c (← ruleConstructor elimApp ruleInfo.name)
+            (caseBinderNames caseLctx (bound.extract 0 fields)) disjunct? outer item.pattern
+          -- Beside the case's block, the cases the text gives later, and the walk's others.
+          let left ← withLCtx caseLctx (← getLocalInstances) <|
+              besideBlock (pending + laterItems caseItems c) do
+            if indexed then do
+              let some left ← underApplication (·.isAppOfArity ``Rule.unified 2) b[2]! fun u =>
+                  walkCase u.appArg! u.appFn!.appArg!
+                | abort c m!"the case's indices are not unified where its proof begins"
+              pure left
+            else walkCase b[2]! b[1]!
+          if let s' :: _ := left then report s' m!"the case's block continues past its proof"
+          return ihs.any (pruned.containsFVar ·.fvarId!)
+        match e.consumeMData with
+        | .lam n type body bi =>
+          let limit := if item.allNamed then names.size else fields
+          let name := if i < limit && !(names[i]?.getD .anonymous).isAnonymous then names[i]! else n
+          withLocalDecl name bi type fun x =>
+            into (body.instantiate1 x) (i + 1)
+              (if isHypothesis[i]?.getD false then ihs.push x else ihs) (bound.push x)
+        | .letE n type value body _ =>
+          withLetDecl n type value fun x => into (body.instantiate1 x) (i + 1) ihs (bound.push x)
+        | e => abort c m!"the case binds no variable here:{indentExpr e}"
+      -- The case is walked where the elaborator was, without what the induction cleared.
+      if ← withRetainedNumbering <|
+          withLCtx lctx (instancesIn lctx (← getLocalInstances)) (into arg 0 #[] #[]) then
+        used := true
+    checkCaseItems caseItems claimed "the induction's rules"
+    -- An unfolding left to each case changes some case (`elabUnfoldingCases`).
+    if let some unfolding := caseUnfolding? then
+      unless unfoldedSome do report s unfolding.unchangedMessage
+    if induction && hypotheses > 0 && !used then
+      report s m!"the proof does not use an induction hypothesis: no case does, so the \
+        induction is a case analysis"
+  if found.isNone then
+    abort s m!"the text uses induction, but the proof applies no eliminator with cases"
+  afterClose after pending
+
+/-- `Substituting e for x`, for each substitution in turn: `Rule.substitution x e h` around
+the substitution, whose replaced term and replacement must be the text's, and the proof
+continuing at its `Rule.substituted`, with the binders on the way to it entered. A variable
+eliminated, and its equation, are gone from there on, as they are for the elaborator. -/
+partial def walkSubstitution (s : Syntax) (pairs : List (Syntax × Syntax)) (rest : List Syntax)
+    (term : Expr) (pending : Nat) : ValidateM (List Syntax) := do
+  let (replacement, replaced) :: more := pairs
+    | abort s m!"the substitution names nothing to substitute"
+  let some a := ruleArgs? term ``Rule.substitution 6
+    | abort s m!"the text substitutes {replacement} for {replaced}, but the proof applies no \
+        `Rule.substitution`:{indentExpr term}"
+  compareText s replaced "term substituted for" a[1]! none
+  compareText s replacement "replacement" a[2]! (← inferType a[1]!) (ensureType := true)
+  let carrier? ← substitutionCarrierFromText? replacement a[2]!
+  let equation := if a[3]!.isAppOfArity ``Eq.symm 4 then a[3]!.appArg! else a[3]!
+  let gone := if eliminates a[1]! a[2]! then #[a[1]!, equation].filter (·.isFVar) else #[]
+  -- With them, the hypotheses that mention them, which the substitution restated: the proof
+  -- binds the restatements on the way to `Rule.substituted`, and the old ones are gone. One the
+  -- proof goes on using as it is, Lean's `subst` kept (`substitutedContext`).
+  let continuation := (a[5]!.find? (·.isAppOfArity ``Rule.substituted 2)).getD a[5]!
+  let lctx ← substitutedContext (← getLCtx) (gone.map (·.fvarId!)) continuation
+  let found ← withRetainedNumbering <|
+    withLCtx lctx (instancesIn lctx (← getLocalInstances)) <|
+    underApplication (·.isAppOfArity ``Rule.substituted 2) a[5]! fun e =>
+      withSubstitutionCarrier carrier? e.appFn!.appArg! fun goal =>
+        if more.isEmpty then walk rest e.appArg! goal pending
+        else walkSubstitution s more rest e.appArg! pending
+  let some remaining := found
+    | abort s m!"the substitution leaves no goal marked `Rule.substituted`:{indentExpr a[5]!}"
+  return remaining
+
+/-- `The desired result follows from X := j`, and `In each case, …` in one case: the proof
+closes the goal by `j`, which uses each result cited. -/
+partial def walkDesired (s : Syntax) (cited : Array Cited) (justification? : Option Syntax)
+    (rest : List Syntax) (term : Expr) (pending : Nat) : ValidateM (List Syntax) := do
+  let some (.closes _ _ proof) ← useOf? term
+    | abort s m!"the text says the desired result follows, but the proof does not close the \
+        goal here:{indentExpr term}"
+  for c in ← Numbering.resolveCitations (resultsCited cited) do
+    unless ← usesCitation proof #[c] justification?.toArray do
+      report s m!"the justification does not use {c}, which the sentence cites"
+  -- The induction hypotheses cited, where the validator knows them by name; where it cannot
+  -- find them, the text's citation of them is not checked, which is reported.
+  let hypotheses ← try citedHypotheses s cited
+    catch e =>
+      report s m!"the check could not find the induction hypotheses the sentence cites: \
+        {e.toMessageData}"
+      pure #[]
+  for ihs in hypotheses do
+    unless ← usesFact proof ihs do
+      report s m!"the justification does not use the induction hypothesis the sentence cites"
+  afterClose rest pending
+
+/-- Each case in `e`, a `Rule.case k`, wherever the proof puts it: `k` is called with the
+binders on the path to it, entered, those of them the case analysis substituted away, and the
+case's goal and proof. An inversion's cases sit inside the unification Lean's case analysis
+performs, under `noConfusion` and `Eq.ndrec`: `Eq.ndrec m h`, for `h : x = y`, states `m` of `x`,
+so within `m` the binder `y`, a rule's field its conclusion fixes to an index, is in no case the
+analysis leaves, as the elaborator finds the case (`Cases.inversionAlt`). -/
+partial def forEachCase (e : Expr) (k : Array Expr → Array Expr → Nat → Expr → Expr → ValidateM Unit)
+    (bound : Array Expr := #[]) (substituted : Array Expr := #[]) : ValidateM Unit := do
+  match e with
+  | .mdata _ b => forEachCase b k bound substituted
+  | .lam n type body bi =>
+    withLocalDecl n bi type fun x => forEachCase (body.instantiate1 x) k (bound.push x) substituted
+  | .letE n type value body _ =>
+    withLetDecl n type value fun x =>
+      forEachCase (body.instantiate1 x) k (bound.push x) substituted
+  | .app .. =>
+    if let some a := ruleArgs? e ``Rule.case 3 then
+      if let some i := a[0]!.nat? then k bound substituted i a[1]! a[2]!
+    else
+      let args := e.getAppArgs
+      -- `@Eq.ndrec α x motive m y h` and `Eq.rec` alike: `y` is gone within `m`.
+      let rewrites := [``Eq.ndrec, ``Eq.rec].any (e.getAppFn.isConstOf ·) && args.size ≥ 6 &&
+        args[4]!.isFVar
+      forEachCase e.getAppFn k bound substituted
+      for (arg, i) in args.zipIdx do
+        forEachCase arg k bound (if rewrites && i == 3 then substituted.push args[4]! else substituted)
+  | _ => pure ()
+
+/-- An indexed expression's obtained value and equation scope over the inversion. They are
+not binders of each constructor branch, though both remain available while its text is read. -/
+partial def forEachInversionCase (e : Expr)
+    (k : Array Expr → Array Expr → Nat → Expr → Expr → ValidateM Unit) : ValidateM Unit := do
+  let some (.lam vn vt vb vbi) := Cases.obtainedValueMinor? e | forEachCase e k
+  withLocalDecl vn vbi vt fun v => do
+    let .lam hn ht hb hbi := (vb.instantiate1 v).consumeMData
+      | throwError "the obtained expression has no equation binder"
+    withLocalDecl hn hbi ht fun h => forEachCase (hb.instantiate1 h) k
+
+/-- `We consider how h was derived`, then a `Case` for each rule that can apply:
+`Rule.inversion h` around Lean's case analysis, each case marked `Rule.case k`, `k` the rule.
+Each case of the text names a rule; a case stating `, where p` must state all the rule's
+premises, each one the case knows, and the values `p` names are those it introduces. -/
+partial def walkInversion (s : Syntax) (rest : List Syntax) (term : Expr) (pending : Nat)
+    (inverted : Syntax := s[3]) : ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.inversion 4
+    | abort s m!"the text inverts a derivation, but the proof applies no `Rule.inversion`:\
+        {indentExpr term}"
+  compareText s inverted "derivation inverted" a[1]! (formula := false)
+  let some typeName := (← whnfD a[0]!).getAppFn.constName?
+    | abort s m!"the derivation inverted is not of an inductive relation"
+  let some (.inductInfo info) := (← getEnv).find? typeName
+    | abort s m!"the derivation inverted is not of an inductive relation"
+  -- An unfolding left to each case, this analysis's only: the walks within see none.
+  let caseUnfolding? := (← read).caseUnfolding?
+  withReader ({ · with caseUnfolding? := none }) do
+  let (caseItems, after) := rest.span isCaseItem
+  let claimed ← IO.mkRef (#[] : Array (Syntax × Nat))
+  let unfoldedSome ← IO.mkRef false
+  forEachInversionCase a[3]! fun bound substituted k goal proof => do
+    let some _ := info.ctors[k]? | report s m!"the proof has a case for no rule, {k}"
+    -- Whether the unfolding left to each case changes this one, where the elaborator makes it.
+    if let some unfolding := caseUnfolding? then
+      withRetainedNumbering (recordCaseGoalUnfolding unfolding goal)
+      let changes : TermElabM Bool := withoutModifyingState do
+        unfolding.changes (← mkFreshExprMVar goal).mvarId!
+      if ← changes then unfoldedSome.set true
+    -- The rule's fields, by the names Lean's case analysis gives them, each the latest value
+    -- on the path to the case with its name that the analysis did not substitute away.
+    let fieldNames := (← Cases.caseFieldNames info k a[3]!).getD #[]
+    let rule ← Cases.inversionAlt info k fieldNames (bound.filter (!substituted.contains ·))
+    -- A case the proof omits, as the unfolding left to each case makes it visibly impossible,
+    -- must be found so again here; it takes no case of the text.
+    if proof.consumeMData.isAppOfArity ``Rule.omitted 2 then
+      recordOmittedUnfolding caseUnfolding?
+      let refuted : TermElabM Bool := withoutModifyingState do
+        let g ← mkFreshExprMVar goal
+        let g ← match caseUnfolding? with
+          | some unfolding => pure (← unfoldInCase unfolding g.mvarId!).1
+          | none => pure g.mvarId!
+        return (← refuteByHypothesis? (← reduceMatches g)).isSome
+      unless ← refuted do
+        report s m!"the proof omits a case of rule {rule.name} that no hypothesis makes \
+          impossible:{indentExpr goal}"
+      return
+    let lctx ← getLCtx
+    let binderNames ← rule.binders.mapM fun b =>
+      if b.isFVar then b.fvarId!.getUserName else pure .anonymous
+    let defaults := defaultCaseNames rule binderNames (lctx.findFromUserName? · |>.isSome)
+    let some item ← caseItemFor caseItems (← claimed.get) rule defaults
+      | report s m!"the proof has a case for rule {rule.name}, but the text gives none"
+    let c := item.sentence
+    claimed.modify (·.push (c, item.pattern))
+    -- The fields the case's pattern names, and the values its stated premises introduce, named
+    -- as the text names them.
+    let mut lctx := lctx
+    for (binder, name) in rule.binders.zip item.names do
+      unless name.isAnonymous || !binder.isFVar do lctx := lctx.setUserName binder.fvarId! name
+    if c.getKind == ``Arta.caseSentence && (caseClause c).getNumArgs != 0 then
+      let clause := caseClause c
+      let renames ← try Cases.premiseNames (statedPremises clause) bound (premiseLabels clause)
+        catch e =>
+          -- The case states what its rule does not give: its block cannot be read.
+          report (caseClause c) e.toMessageData
+          return
+      for (fvarId, name) in renames do
+        lctx := lctx.setUserName fvarId name
+    recordCase c info.ctors[k]! (caseBinderNames lctx bound) none lctx item.pattern
+    -- The case's hypotheses read as the elaborator left them: the unfolding left to each case
+    -- made in it, and a case whose statements were restated by proofs begun after them.
+    let walkText (proof goal : Expr) : ValidateM (List Syntax) := do
+      let site? ← if c.getKind == ``Arta.caseSentence then Blocks.blockSite? .case c (caseBlock c)
+        else pure none
+      withWalkedBlock site? item.sentences (walk item.sentences proof goal 0)
+    let left ← withLCtx lctx (← getLocalInstances) <| withUnfolded? caseUnfolding? <|
+        besideBlock (pending + laterItems caseItems c) do
+      match ← underReduction proof walkText with
+      | some left => pure left
+      | none => walkText proof goal
+    if let s' :: _ := left then report s' m!"the case's block continues past its proof"
+  checkCaseItems caseItems (← claimed.get)
+    m!"the rules that can derive the statement inverted"
+  -- An unfolding left to each case changes some case (`elabUnfoldingCases`).
+  if let some unfolding := caseUnfolding? then
+    unless ← unfoldedSome.get do report s unfolding.unchangedMessage
+  afterClose after pending
+
+/-- The claims and cases of a simultaneous induction by `r`, applied as `recApp` to its motives and
+its rules (`args`): each claim the statement of one motive, found by its statement, every other
+motive `True` of every value, whose rules the proof proves with no case; each case of the text
+names its rule, its induction hypotheses named after their claims, `(b) for t`, each walked in
+`lctx` with what its rule binds; and some case uses an induction hypothesis. Where the induction
+is on the claims' values, `named?` is their name, which each claim binds. Returns, in the text's
+order, each claim's motive, by number, and the claim. -/
+partial def walkSimultaneousCases (s : Syntax) (caseItems : List Syntax)
+    (claimed : IO.Ref (Array (Syntax × Nat))) (r : Cases.SimultaneousElim) (recApp : Expr)
+    (lctx : LocalContext) (parts : Bool) (pending : Nat) :
+    ValidateM (Array Nat × Array Expr) := do
+  let args := recApp.getAppArgs
+  let firstMinor := r.numParams + r.numMotives
+  let motives := args.extract r.numParams firstMinor
+  -- Each claim concerns the type of one motive, found by its binders; the motive is its
+  -- statement, or, where several claims concern the type, which only the goal's parts may, the
+  -- conjunction of theirs.
+  let mut labels : Array (Array Char) := Array.replicate motives.size #[]
+  let mut stated : Array (Array Expr) := Array.replicate motives.size #[]
+  let mut order := #[]
+  let mut claims := #[]
+  -- A principle's claims state its motives in its order (`assignClaimMotives`).
+  let ordered := !r.ruleNames.isEmpty
+  for (label, claimStx) in simultaneousClaims s do
+    let some c := label.toString.toList.head? | continue
+    let claim ← try elabHere claimStx (some (mkSort .zero))
+      catch e => do report claimStx e.toMessageData; continue
+    let mut concerns := false
+    let first := if ordered then (order.back?.map (· + 1)).getD 0 else 0
+    for i in [first:motives.size] do
+      if !parts && !labels[i]!.isEmpty then continue
+      let motiveType ← inferType motives[i]!
+      let arity ← lambdaTelescope motives[i]! fun xs _ => pure xs.size
+      let candidate? ← forallBoundedTelescope claim arity fun ys body => do
+        unless ys.size == arity do return none
+        let candidate ← mkLambdaFVars ys body
+        let typed : TermElabM Bool :=
+          withoutModifyingState (isDefEq (← inferType candidate) motiveType)
+        if ← typed then return some candidate else return none
+      if let some candidate := candidate? then
+        labels := labels.modify i (·.push c)
+        stated := stated.modify i (·.push candidate)
+        order := order.push i
+        claims := claims.push claim
+        concerns := true
+        break
+    unless concerns do
+      report claimStx m!"the claim ({c}) is the statement of no motive of the proof's \
+        induction:{indentExpr claim}"
+  for i in [:motives.size] do
+    let statement? ← match stated[i]!.toList with
+      | [] => pure none
+      | [m] => pure (some m)
+      | first :: _ => some <$> lambdaTelescope first fun ys _ =>
+          mkLambdaFVars ys (Cases.conjunctionOf (stated[i]!.toList.map (·.beta ys)))
+    let some statement := statement? | continue
+    let same : TermElabM Bool := withoutModifyingState (isDefEq motives[i]! statement)
+    unless ← same do
+      let which := ", ".intercalate (labels[i]!.toList.map fun c => s!"({c})")
+      report s m!"the claims {which} are not the statement of the proof's induction's motive:\
+        {indentExpr motives[i]!}"
+  -- Every other motive is `True` of every value, and its rules are proved with no case.
+  for i in [:motives.size] do
+    unless labels[i]!.isEmpty do continue
+    let trivial ← lambdaTelescope motives[i]! fun _ body => pure (body.isConstOf ``True)
+    unless trivial do
+      report s m!"the proof's induction has a motive no claim states:{indentExpr motives[i]!}"
+  let hypotheses ← IO.mkRef 0
+  let used ← IO.mkRef false
+  -- The types of the values whose rules each `Case` names, which must be one.
+  let named ← IO.mkRef (#[] : Array (Syntax × Expr))
+  for j in [:r.numMinors] do
+    let some minor := args[firstMinor + j]? | abort s m!"the recursor is applied to no rule {j}"
+    unless (minor.find? (·.isAppOfArity ``Rule.case 3)).isSome do
+      if (minor.find? fun x => x.isConst && (`Arta.Rule).isPrefixOf x.constName!).isSome then
+        report s m!"the proof gives rule {j} of the induction a proof the text does not give"
+      continue
+    forEachCase minor fun bound _ _ goal proof => do
+      -- The case's context: `lctx`, with what the rule binds.
+      let current ← getLCtx
+      let base := bound.foldl (fun l b => match current.find? b.fvarId! with
+        | some d => l.addDecl d
+        | none => l) lctx
+      let alt ← Cases.simultaneousAltOf recApp r j bound labels
+      for c in caseItems do
+        unless c.getKind == ``Arta.caseSentence do continue
+        let names? ← withLCtx base (instancesIn base (← getLocalInstances)) do
+          try Cases.patternNames? (casePattern c) alt catch _ => pure none
+        if names?.isSome then
+          let type ← instantiateMVars (← inferType alt.value)
+          unless (← named.get).contains (c, type) do named.modify (·.push (c, type))
+      let binderNames ← bound.mapM (·.fvarId!.getUserName)
+      let inScope (n : Name) : Bool := (lctx.findFromUserName? n).isSome
+      let some item ← withLCtx base (instancesIn base (← getLocalInstances))
+          (caseItemFor caseItems (← claimed.get) alt
+            (defaultCaseNames alt binderNames inScope) (induction := true))
+        | report s m!"the proof has a case for rule {alt.name}, but the text gives none"
+      claimed.modify (·.push (item.sentence, item.pattern))
+      let ihs := (bound.zip alt.isHypothesis).filterMap fun (b, ih) => if ih then some b else none
+      hypotheses.modify (· + ihs.size)
+      if ihs.any ((← dependencyView (withoutUnusedClaims proof)).containsFVar ·.fvarId!) then used.set true
+      let mut caseLctx := base
+      for (binder, name) in bound.zip item.names do
+        unless name.isAnonymous do caseLctx := caseLctx.setUserName binder.fvarId! name
+      recordCase item.sentence (← Cases.recursorRuleCtor r j)
+        (caseBinderNames caseLctx bound) none base item.pattern
+      let c := item.sentence
+      let site? ← if c.getKind == ``Arta.caseSentence then
+          Blocks.blockSite? .case c (caseBlock c) else pure none
+      -- `In … , S` cites, as the induction hypotheses, the case's own, as for an induction.
+      let record ← IO.mkRef ({ current := #[] } : EachCaseHypotheses)
+      let names := ihs.map fun b => (caseLctx.find? b.fvarId!).map (·.userName) |>.getD .anonymous
+      let left ← withLCtx caseLctx (instancesIn caseLctx (← getLocalInstances)) do
+        -- The case is the record's innermost induction in it (`ArtaReader.Hygiene`).
+        let frame ← Hygiene.caseFrameHere (← Hygiene.siteOf s .missing) (ihs.map (·.fvarId!))
+        Hygiene.withCaseFrame (some frame) <|
+          besideBlock (pending + laterItems caseItems c) <|
+            if c.getKind == ``Arta.eachCaseSentence then
+              withEachCaseHypotheses (ihs.map (·.fvarId!)) names record
+                (walk item.sentences proof goal 0)
+            else withWalkedBlock site? item.sentences (walk item.sentences proof goal 0)
+      if let s' :: _ := left then report s' m!"the case's block continues past its proof"
+  if (← hypotheses.get) > 0 && !(← used.get) then
+    report s m!"the proof does not use an induction hypothesis: no case does, so the \
+      induction is a case analysis"
+  for c in caseItems do
+    let types := (← named.get).filterMap fun (c', t) => if c' == c then some t else none
+    if types.size > 1 then
+      let shown ← types.mapM fun t => return s!"`{← ppExpr t}`"
+      report (casePattern c) m!"this case names a rule of several types of the induction, \
+        {" and ".intercalate shown.toList}: say which by the type of its value, as \
+        `Case ([] : {toString (← ppExpr types[0]!)})`"
+  return (order, claims)
+
+/-- `We prove the following simultaneously, by induction on x, y and z using P:` and its claims, then
+a `Case` for each rule of a claimed motive: `Rule.simultaneous` around the principle `P` the text
+cites, applied to the values the text names, which the marker records, and generalizing nothing; its
+motives the claims, each found among them by its statement, every other `True` of every value,
+whose rules the proof proves with no case; each case of the text names its rule; and some case
+uses an induction hypothesis. -/
+partial def walkSimultaneousBy (s : Syntax) (targets : Array Syntax) (principle : Syntax)
+    (rest : List Syntax) (a : Array Expr) (pending : Nat) : ValidateM (List Syntax) := do
+  let some values := Cases.markerTargets a[1]! targets.size
+    | abort s m!"the text names {targets.size} values the induction is on, but the proof's \
+        induction is on{indentExpr a[1]!}"
+  for (written, value) in targets.zip values do
+    compareText s written "variable inducted on" value (some (← inferType value))
+  let name ← try realizeGlobalConstNoOverload principle
+    catch e => abort principle e.toMessageData
+  let r ← try Cases.SimultaneousElim.ofPrinciple name catch e => abort principle e.toMessageData
+  let (caseItems, after) := rest.span isCaseItem
+  let claimed ← IO.mkRef (#[] : Array (Syntax × Nat))
+  let found ← underApplication (·.isAppOf r.name) a[3]! fun app => do
+    let args := app.getAppArgs
+    let firstMinor := r.numParams + r.numMotives
+    let arity := firstMinor + r.numMinors + r.numTargets
+    unless args.size == arity do
+      report s m!"the induction generalizes what the text does not name"
+    let majors := args.extract (firstMinor + r.numMinors) arity
+    for (major, value) in majors.zip values do
+      unless ← isDefEq major value do
+        report s m!"the induction is on{indentExpr major}\nnot on the text's{indentExpr value}"
+    -- The cases are read without the values, which each case binds again.
+    let erased := values.filter (·.isFVar)
+    let lctx ← eraseWithDependents (← getLCtx) (erased.map (·.fvarId!))
+    discard <| withRetainedNumbering <|
+      walkSimultaneousCases s caseItems claimed r app lctx false pending
+  if found.isNone then
+    abort s m!"the text uses simultaneous induction by {name}, but the proof applies no {name}"
+  checkCaseItems caseItems (← claimed.get) m!"the rules of the motives the claims state"
+  afterClose after pending
+
+/-- `We prove the following simultaneously, by induction on h:` and its claims, where the claims
+are the parts of the goal, each binding `h` as its value, then a `Case` for each
+rule of every type a claim concerns: `Rule.simultaneousParts` around the conjunction's proof, each
+part's by its claim's type's recursor, the recursors of one block, applied to the same motives and
+cases and to nothing more. -/
+partial def walkSimultaneousParts (s : Syntax) (rest : List Syntax) (a : Array Expr)
+    (pending : Nat) : ValidateM (List Syntax) := do
+  let .derivations judgments := simultaneousSubjectOf s
+    | abort s m!"the text inducts on values, but the proof proves the goal's parts by \
+        `Rule.simultaneousParts`"
+  let target ← instantiateMVars a[0]!
+  let count := (simultaneousClaims s).size
+  let some proofs := conjunctionProofs (← instantiateMVars a[1]!) count
+    | abort s m!"the proof of the claims is not a conjunction of {count} proofs"
+  let some firstProof := proofs.head? | abort s m!"a simultaneous induction states a claim"
+  let some (.recInfo r) := (← getEnv).find? (Cases.partRecursorName firstProof)
+    | abort s m!"the proof of the first claim applies no recursor:{indentExpr firstProof}"
+  let arity := r.numParams + r.numMotives + r.numMinors
+  let some (first, _) := Cases.partRecursor? firstProof arity
+    | abort s m!"the proof of the first claim applies no recursor:{indentExpr firstProof}"
+  let cores := proofs.map (Cases.partRecursor? · arity)
+  for (proof, core?) in proofs.zip cores do
+    unless core?.any (·.1.getAppArgs == first.getAppArgs) do
+      report s m!"the claims' proofs do not apply their recursors to the same motives and cases, \
+        and to nothing more:{indentExpr proof}"
+  let (caseItems, after) := rest.span isCaseItem
+  let claimed ← IO.mkRef (#[] : Array (Syntax × Nat))
+  -- The cases are read in the context, which the induction leaves as it is.
+  let (order, claims) ← walkSimultaneousCases s caseItems claimed r first (← getLCtx) true pending
+  -- The head names the judgment of each motive the claims concern, in the order they first
+  -- concern it, each once.
+  let motives := first.getAppArgs.extract r.numParams (r.numParams + r.numMotives)
+  let concerned := order.toList.eraseDups
+  let subjects ← concerned.mapM fun k => do
+    let some i := order.idxOf? k | throwError "no claim concerns motive {k}"
+    let arity ← lambdaTelescope motives[k]! fun ys _ => pure ys.size
+    forallBoundedTelescope claims[i]! arity fun ys _ => do
+      let some value := ys.back? | throwError "a claim binds no value"
+      mkLambdaFVars ys.pop (← inferType value)
+  let named ← judgments.toList.mapM fun j => do
+    try some <$> elabJudgment j catch e => do report j e.toMessageData; pure none
+  let agrees : TermElabM Bool := withoutModifyingState do
+    unless subjects.length == named.length do return false
+    for (subject, judgment?) in subjects.zip named do
+      let some judgment := judgment? | return false
+      unless ← isDefEq subject judgment do return false
+    return true
+  unless ← agrees do
+    report s[9] m!"the head does not name, in the order the claims first concern them, each once, \
+      the judgments whose derivations they concern:{indentD (" and ".intercalate (← subjects.mapM
+        fun e => lambdaTelescope e fun _ b => return toString (← ppExpr b)))}"
+  -- Each claim proved by its type's recursor, in the order of the claims.
+  let recursors ← Cases.blockRecursors r
+  let labels := (simultaneousClaims s).map (·.1)
+  for (((core?, k), label), i) in ((cores.zip order.toList).zip labels.toList).zipIdx do
+    let some (core, path) := core? | continue
+    let applied := core.getAppFn.constName!
+    unless recursors[k]? == some applied do
+      report s m!"the proof of claim ({label}) applies {applied}, not its type's recursor \
+        {recursors[k]?.getD .anonymous}"
+    -- Where several claims concern the type, the claim's part of what the recursor proves.
+    let shared := order.count k
+    unless path == Cases.partPath ((order.extract 0 i).count k) shared do
+      report s m!"the proof of claim ({label}) is not its part of what {applied} proves"
+  -- The goal: the conjunction of the claims, in order.
+  let parts : TermElabM Bool :=
+    withoutModifyingState (isDefEq target (Cases.conjunctionOf claims.toList))
+  unless ← parts do
+    report s m!"the claims are not, in order, the parts of the goal{indentExpr target}"
+  checkCaseItems caseItems (← claimed.get) m!"the rules of the types the claims concern"
+  afterClose after pending
+
+/-- `We prove the following simultaneously, by induction on h:` and its claims, then a `Case`
+for each rule of every type a claim concerns: `Rule.simultaneous h` around the recursor of `h`'s
+type, applied to `h` and generalizing nothing, its motives the claims, each found among them by
+its statement, every other motive `True` of every value, whose rules the proof proves with no
+case; each case of the text names its rule, its induction hypotheses named after their claims,
+`(b) for t`; and some case uses an induction hypothesis. Where the claims are the parts of the
+goal, `walkSimultaneousParts`. -/
+partial def walkSimultaneous (s : Syntax) (rest : List Syntax) (term : Expr) (pending : Nat) :
+    ValidateM (List Syntax) := do
+  if let some a := ruleArgs? term ``Rule.simultaneousParts 2 then
+    return ← walkSimultaneousParts s rest a pending
+  let some a := ruleArgs? term ``Rule.simultaneous 4
+    | abort s m!"the text uses simultaneous induction, but the proof applies no \
+        `Rule.simultaneous`:{indentExpr term}"
+  let inducted ← match simultaneousSubjectOf s with
+    | .value inducted => pure inducted
+    | .principle targets principle => return ← walkSimultaneousBy s targets principle rest a pending
+    | .derivations _ =>
+      abort s m!"the text inducts on the derivations its claims concern, but the proof applies \
+        `Rule.simultaneous` to a variable"
+  compareText s inducted "variable inducted on" a[1]! (some (← inferType a[1]!))
+  let h ← instantiateMVars a[1]!
+  let r ← try Cases.simultaneousRecursor h catch e => abort s e.toMessageData
+  let (caseItems, after) := rest.span isCaseItem
+  let claimed ← IO.mkRef (#[] : Array (Syntax × Nat))
+  let found ← underApplication (·.isAppOf r.name) a[3]! fun recApp => do
+    let args := recApp.getAppArgs
+    let firstMinor := r.numParams + r.numMotives
+    let arity := firstMinor + r.numMinors + r.numIndices + 1
+    unless args.size == arity do
+      report s m!"the induction generalizes what the text does not name"
+    let some major := args[arity - 1]? | abort s m!"the recursor is applied to no value"
+    unless ← isDefEq major h do
+      report s m!"the induction is on{indentExpr major}\nnot on the text's{indentExpr h}"
+    -- The cases are read without the value and its indices, which each case binds again.
+    let erased := (#[h] ++ args.extract (firstMinor + r.numMinors) (arity - 1)).filter (·.isFVar)
+    let lctx ← eraseWithDependents (← getLCtx) (erased.map (·.fvarId!))
+    discard <| withRetainedNumbering <|
+      walkSimultaneousCases s caseItems claimed r recApp lctx false pending
+  if found.isNone then
+    abort s m!"the text uses simultaneous induction on{indentExpr h}\nbut the proof applies no \
+      {r.name}"
+  checkCaseItems caseItems (← claimed.get) m!"the rules of the types the claims concern"
+  afterClose after pending
+
+/-- The text's case for a computation's branch `alt`, whose binders and those after them are
+`bound`: the first `Case` not yet `claimed` whose patterns are the branch's, and whose stated
+conditions, each whole, the case knows, with the names it gives the branch's binders and the
+values and hypotheses its premises name; or else `In each case` or `In each remaining case`. -/
+partial def computationItemFor (items : List Syntax) (claimed : Array (Syntax × Nat))
+    (alt : Cases.Alt) (bound : Array Expr) :
+    ValidateM (Option (Syntax × Array Name × Array (FVarId × Name))) := do
+  for c in items do
+    unless c.getKind == ``Arta.caseSentence && !claimed.contains (c, 0) do continue
+    let names? ← try Cases.computationPatternNames? (casePatterns c) alt catch _ => pure none
+    let some names := names? | continue
+    let clause := caseClause c
+    if clause.getNumArgs == 0 then return some (c, names, #[])
+    -- The premises are read where the patterns' names are the branch's binders'.
+    let named := (alt.binders.zip names).foldl (init := ← getLCtx) fun lctx (binder, name) =>
+      if name.isAnonymous || !binder.isFVar then lctx else lctx.setUserName binder.fvarId! name
+    let renames? ← try
+        some <$> withLCtx named (← getLocalInstances)
+          (Cases.premiseNames (statedPremises clause) bound (premiseLabels clause) (whole := true))
+      catch _ => pure none
+    if let some renames := renames? then return some (c, names, renames)
+  for c in items do
+    if c.getKind == ``Arta.eachCaseSentence then
+      if let .each _ := caseSelectionOf c then return some (c, #[], #[])
+  return none
+
+/-- `We consider how f x was computed`, then a `Case` for each branch that remains:
+`Rule.computation` around `f`'s functional cases principle, `f.fun_cases_unfolding`, at the
+text's computation, each case marked `Rule.case k` after the branch's binders and the hypotheses
+the analysis generalized, introduced again. Each case of the text gives the branch's patterns of
+the arguments `f` matches on, and may state, each whole, conditions the branch tests; the values
+its patterns and premises name are named so. A case the proof omits is one a hypothesis makes
+visibly impossible, found so again here. -/
+partial def walkComputation (s : Syntax) (rest : List Syntax) (term : Expr) (pending : Nat) :
+    ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.computation 4
+    | abort s m!"the text considers how a value was computed, but the proof applies no \
+        `Rule.computation`:{indentExpr term}"
+  compareText s s[3] "computation considered" a[1]! (some (← inferType a[1]!))
+  let value ← instantiateMVars a[1]!
+  let .const f _ := value.getAppFn
+    | abort s m!"the computation considered applies no definition:{indentExpr value}"
+  let elimName := f ++ `fun_cases_unfolding
+  let shape ← try Cases.computationShape elimName
+    catch e => abort s m!"{f} has no functional cases principle: {e.toMessageData}"
+  let (caseItems, after) := rest.span isCaseItem
+  let claimed ← IO.mkRef (#[] : Array (Syntax × Nat))
+  let found ← underApplication (·.isAppOf elimName) a[3]! fun elimApp => do
+    let args := elimApp.getAppArgs
+    unless args.size ≥ shape.arity do
+      abort s m!"{elimName} is applied to fewer arguments than it takes"
+    -- The principle takes apart the text's computation.
+    let call := mkAppN value.getAppFn (shape.callPos.map (args[·]!))
+    unless ← isDefEq call value do
+      report s m!"the proof takes apart{indentExpr call}\nnot the computation the text \
+        considers,{indentExpr value}"
+    let targets := shape.targetPos.map (args[·]!)
+    -- What the analysis generalizes: each hypothesis mentions the computation, an argument it
+    -- takes apart, or one generalized before it.
+    let reverted := args.extract shape.arity args.size
+    let mut sources := targets
+    for x in reverted do
+      let type ← instantiateMVars (← inferType x)
+      let mentions := type.hasAnyFVar (fun y => sources.contains (.fvar y)) ||
+        (← kabstract type value).hasLooseBVars
+      unless x.isFVar && mentions do
+        report s m!"the analysis generalizes{indentExpr x}\nwhich mentions neither the \
+          computation nor an argument it takes apart"
+      sources := sources.push x
+    let cleared := (targets ++ reverted).filter (·.isFVar) |>.map (·.fvarId!)
+    let lctx ← eraseWithDependents (← getLCtx) cleared
+    withRetainedNumbering <| withLCtx lctx (instancesIn lctx (← getLocalInstances)) do
+    for k in [:shape.cases.size] do
+      let some minor := args[shape.motivePos + 1 + k]?
+        | abort s m!"{elimName} is applied to no case {k}"
+      forEachCase minor fun bound _ k' goal proof => do
+        unless k' == k do report s m!"case {k} of the principle is marked as case {k'}"
+        let alt ← Cases.computationAltOf elimApp shape k bound
+        -- A case whose `if`s the branch decides begins where they are reduced, at
+        -- `Rule.reduced`; one the proof then omits must be one whose goal
+        -- the reduction closes, or that a hypothesis then makes visibly impossible, found so
+        -- again here.
+        let omittedReduced? ← underApplication (·.isAppOfArity ``Rule.reduced 2) proof fun r => do
+          unless r.appArg!.isAppOfArity ``Rule.omitted 2 do return false
+          let refuted : TermElabM Bool := withoutModifyingState do
+            let g ← mkFreshExprMVar goal
+            let some lemmas ← decidedIfs g.mvarId! | return false
+            match ← rewriteIfsWith g.mvarId! lemmas none with
+            | some (g', _) => return (← refuteByHypothesis? g').isSome
+            | none => return true
+          unless ← refuted do
+            report s m!"the proof omits branch {alt.name}, whose goal its decided `if`s do not \
+              close and which no hypothesis then makes impossible:{indentExpr goal}"
+          return true
+        if omittedReduced? == some true then return
+        -- A case the proof omits must be one a hypothesis makes visibly impossible.
+        if proof.consumeMData.isAppOfArity ``Rule.omitted 2 then
+          let refuted : TermElabM Bool := withoutModifyingState do
+            let g ← mkFreshExprMVar goal
+            return (← refuteByHypothesis? g.mvarId!).isSome
+          unless ← refuted do
+            report s m!"the proof omits branch {alt.name}, which no hypothesis makes \
+              impossible:{indentExpr goal}"
+          return
+        let some (c, names, renames) ← computationItemFor caseItems (← claimed.get) alt bound
+          | report s m!"the proof has a case for branch {alt.name} of {f}'s definition, but the \
+              text gives none"
+        claimed.modify (·.push (c, 0))
+        let mut caseLctx ← getLCtx
+        for (binder, name) in alt.binders.zip names do
+          unless name.isAnonymous || !binder.isFVar do
+            caseLctx := caseLctx.setUserName binder.fvarId! name
+        -- A premise may name again a value the patterns named, as `stored` the `written` of
+        -- `where parse x = some stored, and written = stored`, which the principle unified.
+        let mut aliases := #[]
+        for (fvarId, name) in renames do
+          let previous := (caseLctx.find? fvarId).map (·.userName)
+          if let some pattern := previous then
+            if names.contains pattern && pattern != name then aliases := aliases.push (pattern, fvarId)
+          caseLctx := caseLctx.setUserName fvarId name
+        -- A premise can name a value that the patterns left implicit. Record that actual
+        -- binder's source name too, rather than the inaccessible name in the kernel lambda.
+        recordCase c alt.name (caseBinderNames caseLctx bound) none (← getLCtx) (aliases := aliases)
+        let isCase := c.getKind == ``Arta.caseSentence
+        let sentences := if isCase then Blocks.sentencesOf (caseBlock c) else bodySentences c
+        let site? ← if isCase then Blocks.blockSite? .case c (caseBlock c) else pure none
+        -- Each hypothesis whose decided `if`s the case rewrote is bound again under its name,
+        -- as the elaborator restated it.
+        let walkText (proof goal : Expr) : ValidateM (List Syntax) :=
+          withWalkedBlock site? sentences (walk sentences proof goal 0)
+        let left ← withLCtx caseLctx (← getLocalInstances) <|
+          besideBlock (pending + laterItems caseItems c) do
+            match ← underApplication (·.isAppOfArity ``Rule.reduced 2) proof fun r =>
+                withRestatements r.appArg! fun rest => walkText rest r.appFn!.appArg! with
+            | some left => pure left
+            | none => walkText proof goal
+        if let s' :: _ := left then report s' m!"the case's block continues past its proof"
+  if found.isNone then
+    abort s m!"the text considers how{indentExpr value}\nwas computed, but the proof applies no \
+      {elimName}"
+  checkCaseItems caseItems (← claimed.get) m!"the branches of {f}'s definition that remain"
+  afterClose after pending
+
+/-- `We consider the cases p, q, and r`, or `We consider the cases of h` for a disjunction `h`,
+then a `Case` for each disjunct in order: `Rule.disjunctionCases` around `Or.elim`, each case
+marked `Rule.case k` after its supposition `this`. Each case of the text must state its
+disjunct, and its proof must use it. The listed cases, `items?`, must be the disjunction's,
+and its justification must use what the sentence cites. -/
+partial def walkDisjunction (s : Syntax) (items? : Option (Array Syntax)) (rest : List Syntax)
+    (term : Expr) (pending : Nat) (ofProposition := false) : ValidateM (List Syntax) := do
+  let some a := ruleArgs? term ``Rule.disjunctionCases 4
+    | abort s m!"the text considers the cases of a disjunction, but the proof applies no \
+        `Rule.disjunctionCases`:{indentExpr term}"
+  -- An unfolding left to each case, which a disjunction's cases never make (`elabUnfoldingCases`
+  -- finds it changes none); the walks within see none.
+  if let some unfolding := (← read).caseUnfolding? then report s unfolding.unchangedMessage
+  withReader ({ · with caseUnfolding? := none }) do
+  -- The cases a list gives, the last of them the rest of the disjunction.
+  let disjuncts : Array Expr := match items? with
+    | some items => Cases.disjunctsUpTo a[0]! items.size
+    | none => Cases.disjunctsOf a[0]!
+  match items? with
+  | some items =>
+    unless items.size == disjuncts.size do
+      report s m!"the text lists {items.size} cases, but the proof's disjunction has \
+        {disjuncts.size}:{indentExpr a[0]!}"
+    for (item, disjunct) in items.zip disjuncts do compareText s item "case" disjunct
+    reportUnusedCitation s a[1]! (← Numbering.resolveCitations (citedTerms s[6]))
+  | none =>
+    -- The cases of a proposition `c` are `c` and `¬ c`, by the excluded middle.
+    if ofProposition then compareText s s[5] "proposition" (disjuncts[0]?.getD a[0]!)
+    else compareText s s[5] "disjunction" a[1]! (formula := false)
+  -- A case of a proposition begins where its `if`s are reduced, at `Rule.reduced`.
+  let walkCase (ref : Syntax) (sentences : List Syntax) (proof goal : Expr) :
+      ValidateM (List Syntax) := do
+    let site? ← if ref.getKind == ``Arta.caseSentence then
+        Blocks.blockSite? .case ref (caseBlock ref)
+      else pure none
+    if !ofProposition then return ← withWalkedBlock site? sentences (walk sentences proof goal 0)
+    -- Each hypothesis whose `if`s the case rewrote is bound again under its name, as the
+    -- elaborator restated it.
+    let some left ← underApplication (·.isAppOfArity ``Rule.reduced 2) proof fun r =>
+        withRestatements r.appArg! fun rest =>
+          withWalkedBlock site? sentences (walk sentences rest r.appFn!.appArg! 0)
+      | abort ref m!"the case of the proposition is not marked where its text begins"
+    return left
+  -- The text's cases: `Case`s, which take the disjunction's cases in order, each stating its
+  -- disjunct; `In the case p, S` and `In the cases p and q, S`, which take the cases whose
+  -- disjuncts they state, in any order among the `Case`s; and `In each case, S` or `In each
+  -- remaining case, S`, which takes the rest. Each takes its cases as the elaborator gives
+  -- them, in the text's order, among the cases the proof does not omit.
+  let (caseItems, after) := rest.span isCaseItem
+  let givenRef ← IO.mkRef (#[] : Array Nat)
+  forEachCase a[3]! fun _ _ k _ proof => do
+    if ofProposition then
+      if (← underApplication (·.isAppOfArity ``Rule.reduced 2) proof fun r =>
+          pure (r.appArg!.isAppOfArity ``Rule.omitted 2)) == some true then return
+    givenRef.modify (·.push k)
+  let given ← givenRef.get
+  -- Whether the text `p` states disjunct `k`.
+  let states (p : Syntax) (k : Nat) : ValidateM Bool := do
+    let some disjunct := disjuncts[k]? | return false
+    let same : TermElabM Bool := withoutModifyingState do
+      try isDefEq (← elabHere p none) disjunct catch _ => pure false
+    same
+  let mut assigned : Std.HashMap Nat (Syntax × Nat) := {}
+  let mut claimed : Array (Syntax × Nat) := #[]
+  for c in caseItems do
+    if c.getKind == ``Arta.caseSentence then
+      if let some k := given.find? (!assigned.contains ·) then
+        assigned := assigned.insert k (c, 0)
+        claimed := claimed.push (c, 0)
+    else match caseSelectionOf c with
+      | .named patterns =>
+        for (p, j) in patterns.zipIdx do
+          let unassigned := given.filter (!assigned.contains ·)
+          if let some k ← unassigned.findM? (states p ·) then
+            assigned := assigned.insert k (c, j)
+            claimed := claimed.push (c, j)
+      | .each _ =>
+        for k in given do
+          unless assigned.contains k do
+            assigned := assigned.insert k (c, 0)
+            unless claimed.contains (c, 0) do claimed := claimed.push (c, 0)
+  forEachCase a[3]! fun bound _ k goal proof => do
+    -- A case of a proposition the proof omits must be one its hypotheses visibly refute once
+    -- its `if`s are reduced, or whose goal they close, found so again here; it takes no case
+    -- of the text.
+    if ofProposition then
+      let omitted? ← underApplication (·.isAppOfArity ``Rule.reduced 2) proof fun r => do
+        unless r.appArg!.isAppOfArity ``Rule.omitted 2 do return false
+        -- The rewriting of the case's `if`s, which leaves no binder in the proof, made again.
+        let refuted : TermElabM Bool := withoutModifyingState do
+          let g ← mkFreshExprMVar r.appFn!.appArg!
+          let found ← IO.mkRef false
+          discard <| Tactic.run g.mvarId! do
+            -- Omitted because its hypotheses refute it, or because its goal closes.
+            match ← rewriteIfsBy (← Tactic.getMainGoal) (k == 0) with
+            | some (g', _) => found.set (← refuteByHypothesis? (← reduceMatches g')).isSome
+            | none => found.set true
+          found.get
+        unless ← refuted do
+          report s m!"the proof omits a case of the proposition that no hypothesis makes \
+            impossible and whose goal its `if`s do not close:{indentExpr (disjuncts[k]?.getD a[0]!)}"
+        return true
+      if omitted? == some true then return
+    let some (c, patternIndex) := assigned[k]?
+      | report s m!"the proof has a case for{indentExpr (disjuncts[k]?.getD a[0]!)}\nbut \
+          the text gives none"
+    let some this := bound.back? | abort c m!"the case supposes nothing"
+    recordCase c .anonymous #[] (some (disjuncts[k]?.getD a[0]!)) (← getLCtx) patternIndex
+    let isCase := c.getKind == ``Arta.caseSentence
+    if isCase then
+      compareText c (casePattern c) "case" (← inferType this)
+      if (caseClause c).getNumArgs != 0 then
+        report (caseClause c) m!"only a case of an inversion states what its rule's premises \
+          give, and of an expression its equation"
+    unless (withoutUnusedClaims proof).containsFVar this.fvarId! do
+      report c (if isCase then m!"the proof of this case does not use its supposition"
+        else m!"the proof of a case does not use its supposition")
+    -- `Case (h) p` names the supposition.
+    let here ← getLCtx
+    let lctx := match (if isCase then caseLabel? c else none) with
+      | some label => here.setUserName this.fvarId! label
+      | none => here
+    let left ← withLCtx lctx (← getLocalInstances) <| besideBlock (pending + laterItems caseItems c) <|
+      walkCase c (if isCase then Blocks.sentencesOf (caseBlock c) else bodySentences c) proof goal
+    if let s' :: _ := left then report s' m!"the case's block continues past its proof"
+  checkCaseItems caseItems claimed m!"the disjunction's cases"
+  afterClose after pending
+
+/-- `Without loss of generality, suppose p`: Mathlib's `wlog` term, whose branch under the
+supposition `Rule.withoutLoss` marks. The rest of the text continues there, in the context
+of the binders around the branch, which the search enters as it descends. -/
+partial def walkWlog (s : Syntax) (rest : List Syntax) (term : Expr) (pending : Nat)
+    (reasons : WalkReasons := { sentence := s }) : ValidateM (List Syntax) := do
+  let rec marked : Expr → Bool
+    | .lam _ _ body _ | .letE _ _ _ body _ | .mdata _ body => marked body
+    | e => (ruleArgs? e ``Rule.withoutLoss 3).isSome
+  -- `wlog` binds the context again: a strong induction's hypothesis is still the record's.
+  let before := (← getLCtx).foldl (fun ids d => ids.push d.fvarId) #[]
+  let rec into (e : Expr) (entered : Array Expr) : ValidateM (List Syntax) := do
+    if let some a := ruleArgs? e ``Rule.withoutLoss 3 then
+      Hygiene.carryStrong before
+      compareText s s[2] "supposition" a[0]!
+      -- The supposition is the binder around the branch that states it.
+      let supposed ← entered.filterM fun x => do withReducible (isDefEq (← inferType x) a[0]!)
+      if !supposed.isEmpty && (← unusedIn a[2]! supposed) then
+        report s m!"the proof does not use the supposition made without loss of generality"
+      return ← walk rest a[2]! a[1]! pending
+    if let .letE n type value body _ := e.consumeMData then
+      withLetDecl n type value fun x => into (body.instantiate1 x) (entered.push x)
+    else enter s e none fun x body => into body (entered.push x)
+  -- The marked branch, found in the context of the binders around it.
+  let rec search (e : Expr) : ValidateM (Option (List Syntax)) := do
+    match e with
+    | .mdata _ inner => search inner
+    | .lam n type body bi =>
+      if marked e then return some (← into e #[])
+      -- These are the eliminator's administrative binders, outside the marked branch.
+      -- Keep them available to read its term, but out of the source context's numbering.
+      withLocalDecl n bi type (kind := .implDetail) fun x => search (body.instantiate1 x)
+    | .letE n type value body _ =>
+      if let some found ← search value then return some found
+      withLetDecl n type value (kind := .implDetail) fun x => search (body.instantiate1 x)
+    | .app .. =>
+      for arg in e.getAppArgs do
+        if let some found ← search arg then return some found
+      search e.getAppFn
+    | _ => return none
+  -- The reduction's proof is the term outside the marked branch, which must use what the
+  -- sentence cites.
+  let cited ← Numbering.resolveCitations (citedTerms s[3])
+  -- What the sentence's reasons cite (`By X, without loss of generality, …`), and their words,
+  -- checked of the reduction's proof too.
+  let reasonCited ← Numbering.resolveCitations (← reasons.resolved)
+  unless cited.isEmpty && reasonCited.isEmpty && reasons.words.isEmpty do
+    -- The marked branch without its proof, standing for a term of every variable in scope there,
+    -- so that the arguments `wlog` passes to the branch, among them the reduction's proof, stay
+    -- in the term rather than being dropped with the branch's now unused binders.
+    let outside ← Meta.transform term (pre := fun e => do
+      if (ruleArgs? e ``Rule.withoutLoss 3).isSome then
+        return .done (mkAppN (mkConst ``True.intro) (← getLCtx).getFVars)
+      return .continue)
+    if let some c ← unusedCitation? outside cited (justificationsIn s) then
+      report s (unusedCitationMessage c cited)
+    for reason in reasonCited do
+      unless ← usesCitation outside #[reason] (justificationsIn reasons.sentence) do
+        report reasons.sentence m!"the justification does not use {reason}, which the sentence cites"
+    reportWords reasons.words (← lastFact) (← recentFacts) (!reasonCited.isEmpty)
+      (← inferType outside) outside
+  match ← search term with
+  | some remaining => return remaining
+  | none => abort s m!"the text assumes without loss of generality, but the proof has no branch \
+      marked `Rule.withoutLoss`"
+
+end
+
+/-- Enable realizations for the definitions of this module that `value` uses, directly or through
+one another, whose realizations are not enabled here. A `match` in a theorem's proof, as in a local
+`Define`'s value, makes its matcher, and the matcher its `_sparseCasesOn`, on the proof's own
+environment branch, where Lean enables their realizations; the theorem's environment afterwards has
+the definitions but not that branch's realizations. A reader or a certificate that unfolds the
+local afterwards asks for the matcher's equations, which Lean realizes only where they are enabled
+(SE7's `mem_readsReadings`). -/
+partial def enableUsedRealizations (value : Expr) : CoreM Unit :=
+  discard <| visit value.getUsedConstants {}
+where
+  /-- Each of `cs` not `seen`, after the definitions it uses: a realization reads the environment
+  in which it was enabled, so a matcher's `_sparseCasesOn` is enabled before the matcher. -/
+  visit (cs : Array Name) (seen : NameSet) : CoreM NameSet :=
+    cs.foldlM (init := seen) fun seen c => do
+      if seen.contains c then return seen
+      let env ← getEnv
+      let some (.defnInfo info) := env.find? c | return seen.insert c
+      unless (env.getModuleIdxFor? c).isNone && !env.areRealizationsEnabledForConst c do
+        return seen.insert c
+      let seen ← visit info.value.getUsedConstants (seen.insert c)
+      enableRealizationsForConst c
+      return seen
+
+/--
+Validate a theorem's proof: the sentences of `block` against its kernel term `value`, a
+proof of `type`. The value's leading binders are the theorem's parameters, section
+variables among them; `sections` gives each section variable's unique id and name, so that
+local notation that refers to one finds the parameter standing for it.
+-/
+partial def validate (block : Syntax) (type value : Expr) (sections : Array (Name × Name) := #[])
+    (record? : Option (IO.Ref WalkRecord) := none) : TermElabM (Array Mismatch) := do
+  enableUsedRealizations value
+  if let some record := record? then
+    let outside := (← getLCtx).foldl (fun set d => set.insert d.fvarId) {}
+    record.modify fun r => { r with outside }
+  -- The labelled list the statement declares, whose items its labels name: its conclusion's.
+  let labelled? := Numbering.labelledAround? (← getEnv) block
+  let rec start (value type : Expr) : ValidateM Unit := do
+    match value.consumeMData, type.consumeMData with
+    | .lam n t body bi, .forallE _ _ typeBody _ =>
+      withLocalDecl n bi t fun x => do
+        let uids := sections.filter (·.2 == n.eraseMacroScopes)
+        let register (ctx : Term.Context) : Term.Context :=
+          let fvars := uids.foldl (fun m (uid, _) => m.insert uid x) ctx.sectionFVars
+          { ctx with sectionFVars := fvars }
+        withTheReader Term.Context register do
+          start (body.instantiate1 x) (typeBody.instantiate1 x)
+    | _, _ =>
+      -- What a justification may contain (ArtaReader/Opaque.lean), read with the statement's
+      -- parameters in scope; a local only a sentence adds is the elaborator's to resolve.
+      if ← checkJustificationStructure then
+        for (inner, message) in ← structuralJustificationsM block (permissive := true) do
+          report inner m!"{message}"
+      -- A labelled conclusion is no `∀`, so the statement's parameters are bound here, the
+      -- section's included ones before them.
+      let items ← match labelled? with
+        | some s => Labels.listItems s.site s.labels.size type
+        | none => pure none
+      let left ← withReader ({ · with statementItems? := items })
+        (walk (Blocks.sentencesOf block) value type 0)
+      if let s :: _ := left then report s m!"the proof ends before this sentence"
+  let run : ValidateM Unit := do
+    -- A sentence inside a justification is prose the walk never reads, since it reads a
+    -- justification as a term.
+    for inner in sentencesInJustifications (← getEnv) block do
+      report inner m!"{sentenceInJustificationMessage}"
+    try start value type
+    catch e =>
+      let message ← e.toMessageData.toString
+      unless message == abortTag do
+        report block m!"validation could not finish: {e.toMessageData}"
+  -- The remarks of the proof, whose facts need not be used.
+  let remarks := Id.run do
+    let mut found := #[]
+    for r in block.topDown do
+      if r.isOfKind ``Arta.remarkSentence then
+        if let (some start, some stop) := (r.getPos?, r.getTailPos?) then
+          found := found.push (start, stop)
+    return found
+  let ((), mismatches) ← (run.run { remarks, blocks := ← IO.mkRef #[], record? }).run #[]
+  let domains ← Junk.requiredDomainFindings type (some value) `«this theorem»
+  return mismatches ++ domains.map (fun finding =>
+    { ref := block, message := m!"{finding.message}", policy := true })
+
+/-- Whether a declaration's proof is built from ArtaReader's rules (`Prerequisites.builtFromRules`). -/
+def builtFromRules (info : ConstantInfo) : Bool :=
+  Prerequisites.builtFromRules info
+
+/-- The name and value of a `theorem` command, of a named `instance` of a class of
+propositions, which Lean declares as a theorem, or of a heading's result, by the lowerings
+registered in `env` (`Theorems.lower`). -/
+def theoremValueIn? (env : Environment) (cmd : Syntax) : Option (Syntax × Syntax) :=
+  (Arta.Theorems.lower env cmd)[0]?.map fun l => (l.name, l.value)
+
+/-- The name and proof block of each declaration of `cmd` whose proof is a tactic block, by the
+lowerings registered in `env` (`Theorems.lower`). -/
+def theoremBlocksIn (env : Environment) (cmd : Syntax) : Array (Syntax × Syntax) :=
+  (Arta.Theorems.lower env cmd).filterMap fun l => l.block?.map (l.name, ·)
+
+/-- The name and proof block of the first declaration of `cmd` whose proof is a tactic block, by
+the lowerings registered in `env` (`Theorems.lower`). -/
+def theoremBlockIn? (env : Environment) (cmd : Syntax) : Option (Syntax × Syntax) :=
+  (theoremBlocksIn env cmd)[0]?
+
+/-- `theoremBlockIn?` by ArtaReader's own lowerings, without those other modules register, for a
+caller with no environment at hand, as the tests that read one theorem are. -/
+def theoremBlock? (cmd : Syntax) : Option (Syntax × Syntax) :=
+  ((Arta.Theorems.lowerWith (fun _ => none) cmd).filterMap fun l => l.block?.map (l.name, ·))[0]?
+
+/-- The statement of the heading `cmd`, if it declares the theorem named `id` from a statement
+written in ArtaReader that no conclusion hook declares otherwise. -/
+def statementOf? (env : Environment) (cmd id : Syntax) : Option Syntax := do
+  let h ← Arta.Theorems.Heading.ofSyntax? cmd
+  guard (h.body.isOfKind ``Arta.Theorems.statement && h.name == id)
+  let formula := Arta.Preamble.conclusionBody h.body[1]
+  guard (Arta.Theorems.conclusionHookAttribute.getValues env formula.getKind).isEmpty
+  return h.body
+
+/-- The signature, `binders : type`, of the `theorem` command in `cmd` that declares `id`, if it
+is one. -/
+def leanSignatureOf? (cmd id : Syntax) : Option Syntax :=
+  (cmd.find? fun s => s.isOfKind ``Lean.Parser.Command.theorem &&
+    s[1][0].getId == id.getId && s[1][0].getPos? == id.getPos?).map (·[2])
+
+/-- The declaration identity shared by elaboration, validation and certification. -/
+abbrev declarationName? := DeclarationNames.declarationName?
+
+open Command in
+/-- The library results that the text of `decl`, a transcription, names although the library
+result it transcribes does not follow them. The proof term shows what a proof uses, except a
+lemma that holds by definition, which `simp` applies without a trace, as `simp only
+[LambdaS.density_apply]` would in the proof of `density_apply` itself. -/
+def laterNamed (decl : Name) (block : Syntax) : CommandElabM (Array Mismatch) := do
+  let some result ← liftCoreM (Transcription.transcribed? decl) | return #[]
+  -- A block's transcription names its theorems as itself, its place the block's first.
+  let results ← liftCoreM (Transcription.transcribedAll decl)
+  let place ← liftCoreM (Transcription.placeOf result)
+  let library ← liftCoreM (Transcription.libraryOf result)
+  let scope ← liftTermElabM Prerequisites.scope
+  let mut found := #[]
+  for id in block.topDown do
+    unless id.isIdent do continue
+    for (name, fields) in ← resolveGlobalName id.getId do
+      unless fields.isEmpty && (scope.env.getModuleIdxFor? name).isSome &&
+          library.isPrefixOf (scope.moduleOf name) do continue
+      unless ← liftCoreM (Transcription.isResult name) do continue
+      if ← liftCoreM (place.precedes name) then continue
+      let what := if results.contains name then m!"{Transcription.nameOf name} itself"
+        else Transcription.nameOf name
+      found := found.push { ref := id, message := m!"the text names {what}, which the library \
+        does not prove before {Transcription.nameOf result}: a transcription may assume only the \
+        results before the one it transcribes" }
+  return found
+
+open Command in
+/--
+Validate the proofs of the theorems `cmd` declares, if they are written in ArtaReader: a
+theorem command itself, or any command containing one, as `#guard_msgs in` does. For
+`c₁ in c₂`, which is `section c₁ c₂ end`, `c₂` is validated in the scope `c₁` sets, so that
+`open … in` applies to its claims as it did when they were elaborated. Returns the names of
+the theorems validated and the mismatches found.
+-/
+partial def validateCommand (cmd : Syntax) : CommandElabM (Array Name × Array Mismatch) := do
+  if cmd.getKind == ``Lean.Parser.Command.in then
+    elabCommand (← `(command| section))
+    -- Closed however the validation ends, or the scope `c₁` sets, as an option, would outlive it.
+    try
+      elabCommand cmd[0]
+      return ← validateCommand cmd[2]
+    finally
+      elabCommand (← `(command| end))
+  if let some h := Theorems.Heading.ofSyntax? cmd then
+    if h.kind == .definition then
+      if let some proof := h.proof? then
+        if h.body[1].getKind != `Arta.Definitions.uniqueSentence &&
+            h.body[1].getKind != `Arta.Definitions.formulaSentence &&
+            h.body[1].getKind != `Arta.Definitions.recursionSentence then
+          return (#[], #[{ ref := proof, message := m!"this definition has nothing to prove" }])
+        if h.body[1].getKind == `Arta.Definitions.recursionSentence then
+          let ns ← getCurrNamespace
+          let names := h.body[1][1].getSepArgs.map fun n => DeclarationNames.qualify ns n.getId
+          unless ProofParts.hasTerminationObligation (← getEnv) names do
+            return (#[], #[{ ref := proof, message := m!"this definition has nothing to prove: its equations are not recursive" }])
+        unless ProofParts.isPartitioned proof do
+          return (#[], #[{ ref := proof, message := m!"a definition's obligation needs part headings; a bare `Proof` is never allowed under a definition" }])
+  let blocks := theoremBlocksIn (← getEnv) cmd
+  unless blocks.isEmpty do
+    let mut names := #[]
+    let mut mismatches := #[]
+    for (id, block) in blocks do
+      let some name ← declarationName? id | continue
+      let some (.thmInfo info) := (← getEnv).find? name | continue
+      -- A private theorem is a helper, read as ArtaReader text only if it is written in ArtaReader,
+      -- its proof built from ArtaReader's rules; a transcription always is.
+      let transcribes ← liftCoreM (Transcription.transcribed? name)
+      if isPrivateName name && transcribes.isNone && !builtFromRules (.thmInfo info) then
+        continue
+      let scope ← getScope
+      let statement? := statementOf? (← getEnv) cmd id
+      let found ← runTermElabM fun xs => do
+        let sections ← (scope.varUIds.zip xs).mapM fun (uid, x) =>
+          return (uid, (← x.fvarId!.getUserName).eraseMacroScopes)
+        -- A statement written in ArtaReader is checked as its proof is (`ArtaReader.StatementCheck`);
+        -- a Lean header, for the premises its theorem takes from the Lean setup.
+        let stated ← match statement? with
+          | some body => do
+            let found ← StatementCheck.check body info.type xs scope.varUIds
+            pure (found.map fun (ref, message) => ({ ref, message } : Mismatch))
+          | none => do
+            let header? := (leanSignatureOf? cmd id).map fun signature => do
+              Term.elabBinders signature[0].getArgs fun _ => discard <| Term.elabType signature[1][1]
+              Term.synthesizeSyntheticMVarsNoPostponing
+            let found ← StatementCheck.checkSetup info.type xs scope.varUIds header?
+            pure (found.map fun message => ({ ref := id, message } : Mismatch))
+        return stated ++ (← validate block info.type info.value sections)
+      -- A statement that holds for a junk reason.
+      let junk ← runTermElabM fun _ => junkWitnessFailure? name info.type
+      let junk : Array Mismatch := junk.toArray.map fun message => { ref := id, message }
+      names := names.push name
+      mismatches := mismatches ++ found ++ junk ++ (← laterNamed name block)
+    return (names, mismatches)
+  -- A transcription is written in ArtaReader, never a bare term.
+  if let some (id, _) := theoremValueIn? (← getEnv) cmd then
+    let some name ← declarationName? id | return (#[], #[])
+    if (← liftCoreM (Transcription.transcribed? name)).isSome then
+      return (#[name], #[{ ref := cmd, message := m!"{Transcription.nameOf name} transcribes a \
+        library result, but its proof is not written in ArtaReader: write `:= by` and its \
+        sentences" }])
+  let mut names := #[]
+  let mut mismatches := #[]
+  for arg in cmd.getArgs do
+    let (n, m) ← validateCommand arg
+    names := names ++ n
+    mismatches := mismatches ++ m
+  return (names, mismatches)
+
+/-- `arta_validated theorem …`: elaborate the theorem, then validate its proof against
+its text, reporting each mismatch as an error. `arta check` validates every theorem
+without it, from outside the file. A directive, not a word of the language, so a keyword.
+-/
+syntax (name := artaValidated) "arta_validated " command : command
+
+@[command_elab artaValidated] def elabArtaValidated : Command.CommandElab := fun stx => do
+  let cmd := stx[1]
+  Command.elabCommand cmd
+  for mismatch in (← validateCommand cmd).2 do
+    reportFailure mismatch.ref mismatch.message
+
+/-- `/-- doc -/ arta_validated theorem …`: the same, the docstring the theorem's, as a docstring
+before any declaration is. -/
+syntax (name := artaValidatedDoc) docComment "arta_validated " command : command
+
+@[command_elab artaValidatedDoc] def elabArtaValidatedDoc : Command.CommandElab := fun stx => do
+  let doc := stx[0]
+  let cmd := stx[2]
+  unless Arta.Theorems.isDeclaration cmd do
+    throwErrorAt doc "a docstring before `arta_validated` documents the declaration after it, \
+      but this is not one"
+  let modifiers := cmd[0]
+  unless modifiers[0].getNumArgs == 0 do
+    throwErrorAt doc "the declaration after `arta_validated` has a docstring already"
+  let documented : Syntax := cmd.setArg 0 (modifiers.setArg 0 (mkNullNode #[doc]))
+  Command.elabCommand documented
+  for mismatch in (← validateCommand documented).2 do
+    reportFailure mismatch.ref mismatch.message
+
+end Arta.Validate

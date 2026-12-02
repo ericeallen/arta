@@ -1,0 +1,7 @@
+core_path	before_line	source_sentence
+#[]	5	We have ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 =
+#[0]	5	We have ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 =
+#[0, 1]	5	We have ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 =
+#[0, 1, 1]	5	We have ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 =
+#[0, 1, 1, 1]	5	We have ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 =
+#[1]	14	Hence ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 = 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2), as desired

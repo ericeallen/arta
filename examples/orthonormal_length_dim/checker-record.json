@@ -1,0 +1,26 @@
+{"topLevelSentences": 3,
+ "surfaceChecked": true,
+ "stage": "complete",
+ "sourceNodes": 3,
+ "recordCommit": "f15b2924fdb42d4de024513773ae0dbc8152c559",
+ "proof": "orthonormal_length_dim",
+ "parsed": true,
+ "mutationRejected": true,
+ "mutationError": "Show states a different goal",
+ "leaves": 0,
+ "leanVersion": "4.33.0",
+ "leanCommit": "d8b18978322de05a8f3dba51ef03cf5461676c17",
+ "kernelChecked": true,
+ "kernelCalls": 1125,
+ "interfaceSeeds":
+ ["Corpus.Axler.orthonormal_linIndep", "Corpus.Axler.isBasis_of_linIndep"],
+ "inputBytes": 549,
+ "headingMutationRejected": true,
+ "headingMutationError":
+ "parsed heading differs from the frozen theorem type: Corpus.Axler.IsFiniteDimensional Set.univ →\n  ∀ {m : ℕ} {e : Fin m → V},\n    Corpus.Axler.IsOrthonormal e →\n      m = Corpus.Axler.dim Set.univ →\n        ¬Corpus.Axler.IsOrthonormalBasis Set.univ\n            e versus Corpus.Axler.IsFiniteDimensional Set.univ →\n  ∀ {m : ℕ} {e : Fin m → V},\n    Corpus.Axler.IsOrthonormal e → m = Corpus.Axler.dim Set.univ → Corpus.Axler.IsOrthonormalBasis Set.univ e",
+ "headingChecked": true,
+ "elapsedMs": 28537,
+ "coreRevision": "1.0",
+ "coreChecked": true,
+ "checkedSource":
+ "Theorem 6.28 orthonormal_length_dim (orthonormal lists of the right length are orthonormal bases)\n  Suppose V is finite-dimensional.\n  Let m ∈ ℕ and e : Fin m → V.\n  Suppose e is orthonormal.\n  Suppose m = dim V.\n  Then IsOrthonormalBasis V e.\nProof\n  By 6.25, e is linearly independent\n    := orthonormal_linIndep ‹IsOrthonormal e›\n  By 2.38, e is a basis of V\n    := isBasis_of_linIndep ‹IsFiniteDimensional V›\n      ‹m = dim V› ‹LinIndep e›\n  Then IsOrthonormalBasis V e, as desired\n    := ⟨‹IsOrthonormal e›, this⟩\n"}

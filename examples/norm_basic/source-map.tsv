@@ -1,0 +1,18 @@
+core_path	before_line	source_sentence
+#[]	6	Proof of (a)
+#[0]	7	We have 0 ≤ re ⟪v, v⟫
+#[0, 1]	9	We have ‖v‖ = 0 ↔ re ⟪v, v⟫ = 0
+#[0, 1, 1]	11	We have im ⟪v, v⟫ = 0
+#[0, 1, 1, 1]	13	Hence re ⟪v, v⟫ = ⟪v, v⟫
+#[0, 1, 1, 1, 1]	15	Then ‖v‖ = 0 ↔ v = 0, as desired
+#[1]	19	Let a ∈ F
+#[1, 0]	20	We have ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
+#[1, 0, 0]	20	We have ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
+#[1, 0, 0, 1]	20	We have ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
+#[1, 0, 0, 1, 1]	20	We have ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
+#[1, 0, 0, 1, 1, 1]	20	We have ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
+#[1, 0, 0, 1, 1, 1, 1]	20	We have ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
+#[1, 0, 1]	28	Hence ‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2
+#[1, 0, 1, 1]	31	We have 0 ≤ ‖a • v‖
+#[1, 0, 1, 1, 1]	33	We have 0 ≤ ‖a‖ ⋅ ‖v‖
+#[1, 0, 1, 1, 1, 1]	35	Then ‖a • v‖ = ‖a‖ ⋅ ‖v‖, as desired

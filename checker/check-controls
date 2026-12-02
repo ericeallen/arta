@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Run from the checker package after lake build.
+set -euo pipefail
+cd "$(dirname "$0")"
+lake build --wfail ArtaHeadingFixtures +ArtaCore.Input.CorpusFixtureControls +ArtaCore.ControlFuzzer +Corpus.Axler.Counterparts
+python3 -m unittest ArtaCore.Examples.test_check_release ArtaCore.Input.test_check_corpus
+flags=(-DautoImplicit=false -DwarningAsError=true -DmaxHeartbeats=1000000)
+for source in ArtaCore/{RecordFuzzerTests,HostTests,RawTests,RuleTests,SurfaceTests,ArtifactBoundaryTests,QuotedReadingTests,ConformanceTests,CompletenessTests,ExtraUniverseTests,UniverseConstraintTests,CasesUniverseRecordTests,ConstantInstanceUsageTests,RecordedUniverseTests,ReadingSealTests,ReadingRecordTests,NativeReadingTests,InterfacePremiseTests,PremiseShapeControls,UniverseSolverTests,CompletenessSweep,PhaseSeparationTests,InstanceReadingControls}.lean \
+    ArtaCore/Input/{CloserControls,GeneralControls,LocationTests,ParserControls,PrintedFormsControls,SentenceBoundaryControls,HeadingReadingControls,ClauseReadingControls,ElaborationScreenControls,HeadingOwnershipControls,RegistrationControls,StandingReadingControls,VisibleTruthControls,DeclarationContextControls,HeadingClosureControls,HeadingLocalScopeControls,HeadingTextControls,WrittenUniverseControls,ReadingPremiseControls,CaptureControls,PartReadingControls,NameControls,SurfaceConformanceControls,ArgumentEndControls,ContextualInductionControls,GenericInductionControls,FrozenControls,ContradictionControls,ExtensionControls,PhraseControls,InductionControls,CopyControls,PartsControls}.lean; do
+  echo "Checking $source" >&2
+  ARTA_RECORD_FUZZ=readings lake env lean "${flags[@]}" "$source"
+done
+lake env lean "${flags[@]}" --run ArtaCore/Input/ModuleExportsControls.lean .lake/build/lib/lean/ArtaReader/Claims.olean
+lake env bash ArtaCore/Input/check-forge.sh
+lake env bash ArtaCore/Input/check-heading-input.sh
+ARTA_RECORD_FUZZ=1 lake env lean "${flags[@]}" ArtaCore/Examples/ExtensionFailureControls.lean
+bash ArtaCore/Examples/check-manuscript.sh
+./arta-check

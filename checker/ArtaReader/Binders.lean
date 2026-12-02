@@ -1,0 +1,487 @@
+import ArtaReader.Reserved
+import ArtaReader.Pattern
+import Lean.Meta.Coe
+
+/-!
+# Binders
+
+One binder grammar for every slot that binds names:
+
+    Binders ::= Group { "and" Group } ["such that" Prop]
+    Group::= Name { "," Name } [ ":" Type | Rel Term ]          Rel ∈ ∈ ∉ ⊆ ⊂ ⊇ ⊃ < ≤ > ≥ ≠
+              | Name { "," Name } "be" NounPhrase                  "V be a vector space over F"
+              | Det NounWords Name { "," Name } NounRest           "a basis v of V", "bases v, w of V"
+    Prefix::= "For each" Binders ","                             before Define and Choose
+
+The slots: a statement's `Let` and `Throughout` (`Arta.Preamble.bindings`), the words `for all
+B, φ` and `there exist B such that φ` (`ArtaReader.WordFormulas`), and in proofs `Let`, `Choose` and
+`There exist`, `If B, then q`, a claim's range `q for every B`, an induction's `, for every B`, and
+the `For each B,` prefix. A group is a statement's binding (`Arta.Preamble.binding`: names, then a
+type, a binder predicate, or nothing) or a noun phrase in scope (`arta_noun_binder`, whose forms
+`ArtaReader.NounBinders` declares once the noun phrases of definitions and structures exist). Groups are
+joined by `and`, the next group's determiner repeated or not (`and every a : τ`); a comma ends the
+binders, as it ends `for all x ∈ S, φ`.
+
+What a group says of a name it binds (`Group.property`) is read once here, for every slot: nothing,
+a type, `x ∈ S` (over a type `T`, `x : T`), `x > 0`, or the noun phrase's proposition, `v is a basis
+of V`; `such that p` is said of all the names together, after them.
+
+The statement's grammar (`binding`, `bindings`, `rangeBindings`) and the readers that bound a
+formula by its sentence's period are here too, under their `ArtaReader.Preamble` names, which B5's
+`Throughout`, B6's definitions and B7's structures read.
+-/
+
+namespace Arta.Preamble
+
+open Lean Parser
+
+/-! ## Reading a sentence up to its period -/
+
+/-- The end of the last token from `start` to `stop`, by Lean's own lexer, so that no comment
+is read as one, if there is one. A character Lean cannot read as a token, as a symbol a structure's
+definition introduces before its notation exists (`⟫`), is a token of its own here, so that the
+sentence is not cut short at it. -/
+partial def lastTokenEnd? (c : ParserContext) (s : ParserState) (start stop : String.Pos.Raw) :
+    Option String.Pos.Raw :=
+  go (whitespace c (s.setPos start)) none 100000
+where
+  /-- From the token at `s.pos` on, the last end seen `last`, at most `fuel` tokens more. -/
+  go (s : ParserState) (last : Option String.Pos.Raw) : Nat → Option String.Pos.Raw
+    | 0 => last
+    | fuel + 1 =>
+      if s.hasError || s.pos ≥ stop || c.atEnd s.pos then last else
+      let read := tokenFn [] c s
+      if read.hasError then
+        let next := String.Pos.Raw.next c.inputString s.pos
+        go (whitespace c (s.setPos next)) (some next) fuel
+      else
+      go read.popSyntax ((read.stxStack.back.getTailPos? (canonicalOnly := false)).orElse
+        fun _ => last) fuel
+
+/-- The column of the first token of the line `pos` is on: the line's indentation. -/
+def lineIndentation (c : ParserContext) (pos : String.Pos.Raw) : Nat :=
+  let lineStart := c.fileMap.lineStart (c.fileMap.toPosition pos).line
+  let text := String.Pos.Raw.extract c.inputString lineStart pos
+  text.length - text.trimAsciiStart.toString.length
+
+/-- Where the formulas of the statement sentence being read must end: before its final period,
+the sentence being its first line and every later line indented more deeply than that line
+(`Layout.sentenceEnd`), from the position it saved (`withPosition`). The line's indentation, not
+the saved position's column, so that a binding in the middle of a proof's sentence, as `Choose x :
+τ such that` with its property on the next line, reads the sentence's continuation lines as its
+own. A sentence that does not end with a period ends at its last token, and its form then fails
+at the period it expects. -/
+def sentenceBound (c : ParserContext) (s : ParserState) (pos : String.Pos.Raw) : String.Pos.Raw :=
+  let start := c.savedPos?.getD pos
+  let stop := Layout.sentenceEnd c s start (lineIndentation c start)
+  match lastTokenEnd? c s start stop with
+  | none => stop
+  | some last =>
+    if last.byteIdx > 0 && String.Pos.Raw.get c.inputString ⟨last.byteIdx - 1⟩ == '.' then
+      ⟨last.byteIdx - 1⟩
+    else last
+
+/-- `p` from where the state is, with the position saved at `pos` (`withPosition`'s, for
+`checkColGt` and the sentence's end). -/
+def atSavedPosition (pos : String.Pos.Raw) (p : ParserFn) : ParserFn := fun c s =>
+  (withPosition { fn := fun c' s' => p c' (s'.setPos s.pos) }).fn c (s.setPos pos)
+
+/-- `p`, read only before the end of its statement sentence (`sentenceBound`), and, with
+`slot`, before the first of the slot's stop phrases outside brackets before which `p` reads: a
+stop phrase inside the formula, as the `such that` of `there exists x such that q`, belongs to
+it. Where `p` reads before none, the failure is the one before the first. -/
+def boundedFn (slot? : Option StopSlot) (p : ParserFn) : ParserFn := fun c s =>
+  let bound := sentenceBound c s s.pos
+  -- The formula's later lines are its sentence's, indented more deeply than the sentence's line,
+  -- wherever on the line the formula begins: an application's arguments there are its own
+  -- (`checkColGt`), as in `Suppose ∀ p, f p = g` with `(h p)` on the next line.
+  let start := c.savedPos?.getD s.pos
+  let lineStart := c.fileMap.lineStart (c.fileMap.toPosition start).line
+  let p := atSavedPosition ⟨lineStart.byteIdx + lineIndentation c start⟩ p
+  let within (stop : String.Pos.Raw) : ParserState :=
+    -- `endPos` is absent from Lean's parser-cache key: a term parsed under another
+    -- formula boundary cannot be reused here or left behind for an outer reader.
+    let read := if h : stop ≤ c.inputString.rawEndPos then
+        withResetCacheFn p (c.setEndPos stop h) s
+      else p c s
+    -- The artificial formula boundary may precede the sentence's trailing whitespace. Restore
+    -- the ordinary token-parser position before a following clause or indented block reads.
+    -- The original context still bounds the sentence, and whitespace never consumes its period.
+    if read.hasError then read else
+      let resumed := whitespace c read
+      let trailing := c.substring (startPos := read.pos) (stopPos := resumed.pos)
+      resumed.popSyntax.pushSyntax (read.stxStack.back.addTrailing trailing)
+  match slot? with
+  | none => within bound
+  | some slot =>
+    -- From `start`, the reading before the next stop phrase, or before a later one where that
+    -- fails; `fuel` bounds the phrases tried.
+    let rec before (start : String.Pos.Raw) : Nat → ParserState
+      | 0 => within bound
+      | fuel + 1 => match phraseStart? c s start bound slot.phrases with
+        | none => within bound
+        | some (phrase, words) =>
+          let read := within phrase
+          if !read.hasError then read else
+          let later := before (Layout.afterWords c s phrase words.length) fuel
+          if later.hasError then read else later
+    before s.pos 64
+
+/-- `p`, bounded within its statement sentence (`boundedFn`). -/
+def bounded (slot? : Option StopSlot) (p : Parser) : Parser :=
+  { p with fn := boundedFn slot? p.fn }
+
+/-- `bounded slot? p` prints as `p` does. -/
+@[combinator_formatter bounded] def bounded.formatter (_ : Option StopSlot)
+    (p : PrettyPrinter.Formatter) : PrettyPrinter.Formatter := p
+
+/-- `bounded slot? p` parenthesizes as `p` does. -/
+@[combinator_parenthesizer bounded] def bounded.parenthesizer (_ : Option StopSlot)
+    (p : PrettyPrinter.Parenthesizer) : PrettyPrinter.Parenthesizer := p
+
+/-- A formula of a statement sentence: a term ending before the sentence's period. -/
+@[run_parser_attribute_hooks] def sentenceTerm : Parser :=
+  bounded none (termParser 0)
+
+/-- A binding's set or type, or a supposition: a term ending before the sentence's period and
+before `and` or `such that` (`StopSlot.statement`). -/
+@[run_parser_attribute_hooks] def statementTerm : Parser :=
+  bounded (some .statement) (termParser 0)
+
+/-- A binder predicate, its relation then its side, whose side `slot`'s stop phrase leaves
+empty, as `x ∈ such that p`: refused, saying to bracket the term. -/
+def emptySideFn (slot : StopSlot) (p : ParserFn) : ParserFn := fun c s =>
+  let relation := tokenFn [] c s
+  -- A word is no relation, as `be` of `Let x be such that p` is not: the predicate is not there.
+  if relation.hasError || relation.stxStack.back.isIdent then p c s else
+  let side := relation.pos
+  match phraseStart? c s side c.endPos slot.phrases with
+  | some (stop, words) =>
+    if stop == side then
+      s.mkErrorAt s!"a term before `{StopSlot.phraseText words}`, which ends {slot.description} \
+        outside brackets; a term with these words is bracketed, `(…)`" side
+    else p c s
+  | none => p c s
+
+/-- `p`, a binder predicate, refused where its side is empty (`emptySideFn`). -/
+def emptySide (slot : StopSlot) (p : Parser) : Parser :=
+  { p with fn := emptySideFn slot p.fn }
+
+/-- `emptySide slot p` prints as `p` does. -/
+@[combinator_formatter emptySide] def emptySide.formatter (_ : StopSlot)
+    (p : PrettyPrinter.Formatter) : PrettyPrinter.Formatter := p
+
+/-- `emptySide slot p` parenthesizes as `p` does. -/
+@[combinator_parenthesizer emptySide] def emptySide.parenthesizer (_ : StopSlot)
+    (p : PrettyPrinter.Parenthesizer) : PrettyPrinter.Parenthesizer := p
+
+/-- A binding's predicate, `∈ S`, `≤ d`: Lean's binder predicate, bounded as `statementTerm`, its
+side not empty (`emptySide`). -/
+@[run_parser_attribute_hooks] def statementBinderPred : Parser :=
+  emptySide .statement (bounded (some .statement) (categoryParser `binderPred 0))
+
+/-- The period that ends a sentence of a statement, the whitespace before it read too, so that a
+sentence whose formula's last token ends the bound (`sentenceBound`) without a period is
+reported as missing it. -/
+def periodFn : ParserFn := fun c s =>
+  let start := s.stxStack.back.getTailPos?.getD s.pos
+  let s := whitespace c s
+  if !s.hasError && !c.atEnd s.pos && String.Pos.Raw.get c.inputString s.pos == '.' then
+    rawFn (satisfyFn (· == '.') "'.'") (trailingWs := true) c s
+  else s.mkErrorAt "'.', which ends each sentence of a statement" start
+
+/-- The period that ends a sentence of a statement (`periodFn`). -/
+def period : Parser :=
+  { fn := periodFn }
+
+/-- A period prints as its atom does. -/
+@[combinator_formatter period] def period.formatter : PrettyPrinter.Formatter :=
+  PrettyPrinter.Formatter.visitAtom Name.anonymous
+
+/-- A period parenthesizes as an atom does. -/
+@[combinator_parenthesizer period] def period.parenthesizer : PrettyPrinter.Parenthesizer :=
+  PrettyPrinter.Parenthesizer.visitToken
+
+attribute [run_parser_attribute_hooks] period
+
+/-! ## The grammar -/
+
+/-- Whether the whitespace just before `pos` in `input` holds a line break. -/
+partial def linebreakBefore (input : String) (pos : String.Pos.Raw) : Bool :=
+  if pos.byteIdx == 0 then false else
+  let before := String.Pos.Raw.prev input pos
+  match String.Pos.Raw.get input before with
+  | '\n' => true
+  | ' ' | '\t' | '\r' => linebreakBefore input before
+  | _ => false
+
+/-- Succeed, reading nothing, where a line ends before the next token (`linebreakBefore`). Lean's
+`checkLinebreakBefore` reads the syntax before, which a lookahead's first parser has none of. -/
+def lineBreakHere : Parser where
+  fn c s := if linebreakBefore c.inputString s.pos then s else s.mkError "the end of the line"
+
+@[combinator_formatter lineBreakHere] def lineBreakHere.formatter : PrettyPrinter.Formatter := pure ()
+@[combinator_parenthesizer lineBreakHere] def lineBreakHere.parenthesizer :
+    PrettyPrinter.Parenthesizer := pure ()
+
+/-- The end of a name's line: a proof's sentence has no period, so `Let x, y` ends at its last
+name, as a statement's `Let x, y.` ends at its period. -/
+@[run_parser_attribute_hooks] def lineEnds : Parser := lineBreakHere >> pushNone
+
+/-- What may follow a binding's name when another name follows it in the same binding: a comma,
+a type, a binder predicate (Lean's extensible `binderPred`, one list for every binding), `and`,
+`such that` or `be such that`, the period, or the end of the line. -/
+syntax nameFollower := ", " <|> " : " <|> binderPred <|> &"and" <|> &"such" <|> &"be" <|> "." <|>
+  lineEnds
+
+/-- A name a binding introduces, never the word `and`. -/
+syntax bindingName := notFollowedBy(&"and") ident
+
+/-- The comma between two names of one binding, as `d, n ∈ ℕ`: only where the next name is
+followed by what may follow a name, so that `For all n, n + 0 = n` reads `n` once. -/
+syntax nameSep := atomic(", " lookahead(bindingName nameFollower))
+
+/-- A binding's type, `: τ`. -/
+syntax typeBinding := " : " statementTerm
+
+/-- A binding's predicate, `∈ S`, `≤ d`, read as Lean's binder predicates are. -/
+syntax predicateBinding := statementBinderPred
+
+/-- One binding: names, then a type `: τ`, a set `∈ S`, or another binder predicate, or none,
+as `d, n ∈ ℕ`, `μ : Fin m → 𝐅`, `ℓ ≤ d`. -/
+syntax binding := sepBy1(bindingName, ", ", nameSep) (typeBinding <|> predicateBinding)?
+
+/-- What separates the items of a list: `,`, `, and`, or `and`. -/
+syntax listSep := (", " (&"and")?) <|> &"and"
+
+/-- A preamble's bindings, as `d, n ∈ ℕ and ε ∈ ℝ`. -/
+syntax bindings := sepBy1(binding, ", ", listSep)
+
+/-- A range's bindings, joined by `and`, as `x ∈ S and y ∈ T`: a comma there ends the range.
+(The separator's text is `,`, which only printing uses, so that no splice token `and*` is
+declared.) -/
+syntax rangeBindings := sepBy1(binding, ", ", &"and")
+
+/-- The names and the type or predicate of a `binding`. -/
+def bindingParts (binding : Syntax) : Array Ident × Option Syntax :=
+  (binding[0].getSepArgs.map fun name => ⟨name[0]⟩, binding[1].getOptional?)
+
+/-- Whether the predicate is membership or inclusion, `∈ S` or `⊆ S`, and if so which, with
+`S`. -/
+def boundedBy? (pred : Syntax) : Option (String × Term) :=
+  if pred.getNumArgs == 2 && pred[0].isAtom then
+    let relation := pred[0].getAtomVal.trimAscii.toString
+    if relation == "∈" || relation == "⊆" then some (relation, ⟨pred[1]⟩) else none
+  else none
+
+
+end Arta.Preamble
+
+namespace Arta.Binders
+
+open Lean Parser
+
+/-- A bound's domain used as a type, directly or through `CoeSort`. Collections keep their
+membership meaning rather than becoming their coerced subtype. -/
+def typeCarrier? (e : Expr) : MetaM (Option Expr) := do
+  let type ← Meta.whnfR (← Meta.inferType e)
+  if type.isSort then return some e
+  let some carrier ← Meta.coerceToSort? e | return none
+  let collection ← Meta.withNewMCtxDepth do
+    let element ← Meta.mkFreshTypeMVar
+    let membership := mkApp2 (← Meta.mkConstWithFreshMVarLevels ``Membership) element type
+    return (← Meta.synthInstance? membership).isSome
+  return if collection then none else some carrier
+
+/-! ## The general grammar -/
+
+/-- A binding by a noun phrase in scope: `a basis v of V`, `bases v, w of V`, `every basis v of
+V`, and after names, `V be a vector space over F`, `v and w be bases of V`. The forms are declared
+by `ArtaReader.NounBinders`, which reads the noun phrases of definitions and structures; before that
+module, no group is a noun phrase. -/
+declare_syntax_cat arta_noun_binder (behavior := both)
+
+/-- The determiner of a group after `and`, repeated from the first: `for every v ∈ V and every
+a : τ`. A name the text binds is never one of these words. -/
+syntax determiner := &"every" <|> &"each" <|> &"all"
+
+/-- A group of names with what they range over (`Arta.Preamble.binding`), after a determiner
+if the slot's first has one. -/
+syntax nameGroup := (atomic(determiner))? Arta.Preamble.binding
+
+/-- One group of a binding: a noun phrase, or names with a type, a relation, or nothing. -/
+syntax group := atomic(arta_noun_binder) <|> nameGroup
+
+/-- The groups of a binding, joined by `and`: a comma ends them. (The separator's text is `,`,
+which only printing uses, as `rangeBindings`'s is.) Its formulas end before its sentence ends,
+and before `and` or `such that` (`StopSlot.statement`), wherever the slot is in the sentence: the
+position is saved at the binding, from whose line the sentence's end is found
+(`Preamble.sentenceBound`). -/
+syntax groups := withPosition(sepBy1(group, ", ", (atomic(", " &"and") <|> &"and")))
+
+/-- What all the names of a binding are said to satisfy together, after them: `such that p`. -/
+syntax suchThat := &"such" &"that" Arta.Preamble.sentenceTerm
+
+/-- A binding: its groups, and what they are said to satisfy together. -/
+syntax binders := groups (suchThat)?
+
+/-- What separates the groups of a `Let`'s binding: `,`, `, and` or `and`, as a list is written,
+but never before `let` or `suppose`, which begin the next part of a standing assumption. -/
+syntax letSep := atomic(Arta.Preamble.listSep
+  notFollowedBy(&"let" <|> &"Let" <|> &"suppose" <|> &"Suppose"))
+
+/-- The groups of a `Let`'s binding, `letSep` between them, read as `groups` reads its own. -/
+syntax letGroups := withPosition(sepBy1(group, ", ", letSep))
+
+/-- What a `Let`'s names are said to satisfy together, `such that p`, or `be such that p`, `be`
+being the copula after `Let x`. -/
+syntax letSuchThat := (&"be")? &"such" &"that" Arta.Preamble.sentenceTerm
+
+/-- The binding of a `Let`, the one grammar of a statement's `Let`, a proof's, and `Throughout`'s
+(G2): groups, as `d, n ∈ ℕ and ε ∈ ℝ`, `V be a vector space over F`, `x ∈ S, y > 0`, then perhaps
+what they satisfy together, `such that p`. -/
+syntax letBinders := letGroups (letSuchThat)?
+
+/-! ## Reading a binding -/
+
+/-- What a group says its names range over. -/
+inductive Domain where
+  /-- Nothing: the type is the slot's, or inferred. -/
+  | none
+  /-- A type, `x : τ`. -/
+  | type (τ : Term)
+  /-- A binder predicate, `x ∈ S`, `x > 0`: the predicate's node, its relation and its side. -/
+  | pred (pred : Syntax) (relation : String) (side : Term)
+  /-- A noun phrase, `a basis v of V`: the constant it means, whether it is plural, and the terms
+  of its holes, in order. -/
+  | noun (constant : Name) (plural : Bool) (holes : Array Term)
+  deriving Inhabited
+
+/-- One group: its names, what they range over, and its syntax. -/
+structure Group where
+  names : Array Ident
+  domain : Domain
+  ref : Syntax
+  deriving Inhabited
+
+/-- The relation and the side of a binder predicate, `∈ S`. -/
+def predParts (pred : Syntax) : String × Term :=
+  if pred.getNumArgs == 2 && pred[0].isAtom then (pred[0].getAtomVal.trimAscii.toString, ⟨pred[1]⟩)
+  else ("", ⟨pred⟩)
+
+/-- The group of a statement's binding (`Arta.Preamble.binding`). -/
+def bindingGroup (binding : Syntax) : Group :=
+  let (names, stated?) := Preamble.bindingParts binding
+  let domain := match stated? with
+    | none => .none
+    | some stated =>
+      if stated.getKind == ``Preamble.typeBinding then .type ⟨stated[1]⟩
+      else
+        let (relation, side) := predParts stated[0]
+        .pred stated[0] relation side
+  { names, domain, ref := binding }
+
+/-- The node kinds of the noun phrase groups `ArtaReader.NounBinders` declares: the noun phrase first,
+`a basis v of V`, and names first, `v be a basis of V`. -/
+def nounFirstKind : SyntaxNodeKind := `Arta.NounBinders.nounFirst
+@[inherit_doc nounFirstKind] def nounBeKind : SyntaxNodeKind := `Arta.NounBinders.nounBe
+
+/-- The constant a noun phrase's node means, whether it is plural, and its holes, from the node
+`Arta.Structures.nounPhrase` reads, or the same three children of a noun group: the constant
+as the kind of a node whose empty children name the holes, then the number, words and holes. -/
+def nounParts (constant number parts : Syntax) : Name × Bool × Array Term :=
+  (constant.getKind, number.getKind == `plural, (parts.getArgs.filter (!·.isAtom)).map (⟨·⟩))
+
+/-- The group a noun phrase binding reads. A `nounFirst` node is `determiner constant number
+words names rest`; a `nounBe` node is `names be phrase`, its phrase a noun phrase's node. -/
+def nounGroup? (stx : Syntax) : Option Group :=
+  if stx.getKind == nounFirstKind then
+    let (constant, plural, before) := nounParts stx[1] stx[2] stx[3]
+    let (_, _, after) := nounParts stx[1] stx[2] stx[5]
+    some { names := stx[4].getSepArgs.map (⟨·⟩), domain := .noun constant plural (before ++ after),
+           ref := stx }
+  else if stx.getKind == nounBeKind then
+    let phrase := stx[2]
+    let (constant, plural, holes) := nounParts phrase[0] phrase[1] phrase[2]
+    some { names := stx[0].getSepArgs.map fun n => ⟨if n.isIdent then n else n[0]⟩,
+           domain := .noun constant plural holes, ref := stx }
+  else none
+
+/-- The group `stx` is: a `group`, a `nameGroup`, a statement's binding, or a noun group. -/
+def groupOf (stx : Syntax) : Group :=
+  let stx := if stx.getKind == ``group then stx[0] else stx
+  if stx.getKind == ``nameGroup then bindingGroup stx[1]
+  else if stx.getKind == ``Preamble.binding then bindingGroup stx
+  else (nounGroup? stx).getD { names := #[], domain := .none, ref := stx }
+
+/-- The groups of a `groups` or `letGroups` node, or of a `binders` or `letBinders` node's. -/
+def groupsOf (stx : Syntax) : Array Group :=
+  let stx := if stx.getKind == ``binders || stx.getKind == ``letBinders ||
+      stx.getKind == `Arta.proofLetBinders then stx[0] else stx
+  stx[0].getSepArgs.map groupOf
+
+/-- What a `binders` or `letBinders` node says all its names satisfy together, `such that p`. -/
+def suchThat? (stx : Syntax) : Option Term :=
+  if stx.getKind == ``binders then stx[1].getOptional?.map fun st => ⟨st[2]⟩
+  else if stx.getKind == ``letBinders then stx[1].getOptional?.map fun st => ⟨st[3]⟩
+  -- A proof's `Let` (`Arta.proofLetBinders`), its condition with what may follow it.
+  else if stx.getKind == `Arta.proofLetBinders then
+    if stx[1].getNumArgs == 0 then none else some ⟨stx[1][0][3]⟩
+  else none
+
+/-- What a name group states of its names, as the node a `Let` read it from: its `typeBinding`
+(`: τ`), or its binder predicate's node (`∈ S`, `> 0`); none for a bare name or a noun phrase. -/
+def Group.stated? (g : Group) : Option Syntax :=
+  match g.domain with
+  | .type _ => g.ref[1].getOptional?
+  | .pred pred _ _ => some pred
+  | _ => none
+
+/-- Every name a binding binds, in order. -/
+def namesOf (groups : Array Group) : Array Ident :=
+  groups.flatMap (·.names)
+
+/-- Whether a noun phrase's number agrees with its names: a singular noun phrase binds one name,
+a plural one several. -/
+def nounNumberError? (g : Group) : Option String :=
+  match g.domain with
+  | .noun _ plural _ =>
+    if plural && g.names.size == 1 then
+      some "one name is bound by the singular noun phrase: `a basis v of V`, `v be a basis of V`"
+    else if !plural && g.names.size > 1 then
+      some "several names are bound by the plural noun phrase: `bases v, w of V`, `v and w be \
+        bases of V`"
+    else none
+  | _ => none
+
+/-- A noun group's holes bound to the argument names its reader retained. -/
+def nounArguments (holes : Array Term) (ref : Syntax) : Option (Array Term) := do
+  let constant ← if ref.getKind == nounFirstKind then some ref[1]
+    else if ref.getKind == nounBeKind then some ref[2][0] else none
+  Pattern.namedArguments (constant.getArgs.map Syntax.getKind) holes
+
+/-- The proposition a noun phrase states, preserving its holes' argument names. -/
+def nounProposition (constant : Name) (x : Term) (holes : Array Term) (ref : Syntax) : Term :=
+  match nounArguments holes ref with
+  | some arguments => ⟨Syntax.mkApp (mkCIdentFrom ref constant) (#[x] ++ arguments)⟩
+  | none => ⟨Pattern.lostArguments ref "a noun phrase"⟩
+
+/-- What the group says of its name `x`, as a proposition, if anything: `x ∈ S` (or the binder
+predicate, `x > 0`), the noun phrase's `v is a basis of V`; nothing for a type or nothing. -/
+def Group.propertyTerm (g : Group) (x : Ident) : Option Term :=
+  match g.domain with
+  | .none | .type _ => none
+  | .pred pred _ _ => some (Unhygienic.run `(satisfies_binder_pred% $x $(⟨pred⟩)))
+  | .noun constant _ holes => some (nounProposition constant x holes g.ref)
+
+/-- The shared property syntax, in a macro reader. -/
+def Group.property (g : Group) (x : Ident) : MacroM (Option Term) :=
+  pure (g.propertyTerm x)
+
+/-- The type the group gives its names, if it writes one: `x : τ`. -/
+def Group.type? (g : Group) : Option Term :=
+  match g.domain with
+  | .type τ => some τ
+  | _ => none
+
+end Arta.Binders

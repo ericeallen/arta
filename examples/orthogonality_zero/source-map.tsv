@@ -1,0 +1,6 @@
+core_path	before_line	source_sentence
+#[]	5	Proof of (a)
+#[0]	6	Let v ∈ V
+#[0, 0]	7	By 6.6, 0 is orthogonal to v, as desired
+#[1]	10	Let v ∈ V
+#[1, 0]	11	By inner_definite, v is orthogonal to v ↔ v = 0, as desired

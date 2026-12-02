@@ -1,0 +1,10 @@
+core_path	before_line	source_sentence
+#[]	4	Let v ∈ V
+#[0]	5	We have 0 • v = (0 + 0) • v
+#[0, 0]	5	We have 0 • v = (0 + 0) • v
+#[0, 0, 1]	5	We have 0 • v = (0 + 0) • v
+#[0, 0, 1, 1]	5	We have 0 • v = (0 + 0) • v
+#[0, 1]	9	Adding (-(0 • v)) to both sides of the equation above gives
+#[0, 1, 1]	9	Adding (-(0 • v)) to both sides of the equation above gives
+#[0, 1, 1, 1]	12	Hence 0 = 0 • v, as desired
+#[0, 1, 1, 1, 1]	12	Hence 0 = 0 • v, as desired

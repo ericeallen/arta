@@ -1,0 +1,1123 @@
+# Reviewed changes from the calculus before the readability rewrite, in module and name order.
+# The columns give the defining module, exact declaration, changed facets and reason.
+# The reviewed expressions come from the universe-scope repair with the field changes in comparison/host-fields.patch.
+# Lean generates record and inductive constructors, recursors, projections, equations and proof helpers.
+# Each appears in the module that emitted it, including independently generated copies of an equation.
+# The six named regression theorems and seven scoped notations are replayed in the archived sources.
+# The five Arta judgment notations are unchanged. The two host notations add U between Σ and Γ.
+# comparison/transport.py spells out those commands. Their generated parsers, macros and printers compare directly.
+Arta.Binding	Arta.JustificationSoundness.Spine.apply_fields	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.Binding	Arta.JustificationSoundness.Spine.apply_parameters	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.Cases	Arta.Host.absent_of_fresh	type	Apply H1 free-name scoping to the typing premise at U to exclude a fresh name.
+Arta.Cases	Arta.Host.arrow_app	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.Host.arrow_prop	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.Host.lambda_arrow	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.Host.weaken_bind	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.A_Hole	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.A_Term	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.Have	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.J_App	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.J_Term	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.Let	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.LetDef	type	Type LetDef’s equality and reflexivity instances at the sorted domain’s scoped level.
+Arta.Cases	Arta.SoundCases.Show	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.Suffices	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.Suppose	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.binder_case	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.binder_valid	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.eq_head	type	Type LetDef’s equality and reflexivity instances at the sorted domain’s scoped level.
+Arta.Cases	Arta.SoundCases.eq_prop	type	Type LetDef’s equality proposition at the sorted domain’s scoped level.
+Arta.Cases	Arta.SoundCases.letDef_valid	type	Type LetDef’s equality and reflexivity instances at the sorted domain’s scoped level.
+Arta.Cases	Arta.SoundCases.note_apply	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.note_head	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.Cases	Arta.SoundCases.refl_typed	type	Type LetDef’s equality and reflexivity instances at the sorted domain’s scoped level.
+Arta.Cases	Arta.SoundCases.suffices_head	type	Type the term assembled by the proof rule in the item’s universe context.
+Arta.CasesSoundness	Arta.CasesInstance.sideGoal.eq_1	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesRepresentation.bound_zero_untypable	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesRepresentation.leaking_minor_generation_impossible	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesRepresentation.override_untyped_preserves_H5	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.Binding.append_typed_prefixes	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.Binding.arrow_domains	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.Binding.equal_under_pi	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.Binding.replay_prop	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.Binding.replay_prop_prefixes	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.Binding.wf_mentions	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.Binding.wf_pi_captures	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.Cases	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.DisplayedTyping.arms_applied	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.DisplayedTyping.arrows_apply	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.DisplayedTyping.displayed_application	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.DisplayedTyping.displayed_body_closed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.DisplayedTyping.displayed_tail_closed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.DisplayedTyping.motive_apply	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.DisplayedTyping.motive_target_prefixes	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.DisplayedTyping.sideGoal_prop	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.DisplayedTyping.target_prefixes	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.DisplayedTyping.targets_applied	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.DisplayedTyping.targets_named	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.ambient_avoids_freshDelta	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.ambient_avoids_freshTargets	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.ambient_supports_delta_annotations	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.arm_abstract_typed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.arm_minor_opened	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.arm_minor_opened._proof_1_1	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.arm_motive_beta	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.arm_motive_prefixes	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.arm_motive_prop	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.arm_motive_substituted	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.arm_sound	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.arm_targets_closed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.arm_valid	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.assembled_declaredArguments	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.assembled_declaredArguments_explicit	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.canonical_body_closed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.canonical_exact	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.canonical_parameter_prefixes	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.canonical_tail_closed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.canonical_typed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.declaration_named	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.deltaRename	type, body	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.deltaRename.eq_1	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.deltaRename_injective	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.delta_avoids_targets	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.delta_names_avoid_targets	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.delta_sublist	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.displayed_argument_count	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.displayed_side_count	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.displayed_suffix_prefixes	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.exposes_no_definitions	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.exposes_typed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.finish	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.freshTargetBinders	type, body	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.freshTargetBinders_distinct	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.freshTargetBinders_names	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.freshTargetBinders_no_definitions	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.minor_generation	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.minor_types_closed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.motive_body_closed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.motive_body_substitution	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.motive_final_beta	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.motive_final_specialization	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.motive_fresh	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.parameter_instantiation	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.parameter_substitution_closed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.parameter_values_closed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.parameter_values_closed._proof_1_1	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.renamedDelta_named	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.renamedDelta_names	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.renamedDelta_twice	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.renamedGoal_closed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.renaming_values_closed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.target_annotations_closed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.targets_in_ambient	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.telescope_typed_prefixes	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.twice_rename_agreement	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.DisplayedTyping.motive_fresh_targets	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.DisplayedTyping.motive_not_target	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.DisplayedTyping.target_actual_fresh	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.DisplayedTyping.target_apply	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.DisplayedTyping.target_body_subst	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.DisplayedTyping.target_name_mem	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.DisplayedTyping.target_type_absent	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.DisplayedTyping.targets_apart	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.DisplayedTyping.targets_distinct	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.DisplayedTyping.targets_names	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.DisplayedTyping.targets_subst	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.DisplayedTyping.targets_values	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.aligned_displayed	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.arm_delta_apart	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.arm_delta_names	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.arm_fresh_motive	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.arm_motive_absent	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.arm_motive_head	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.arm_motive_shape	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.arm_targets_avoid_delta	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.assemblyArm	type, body	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.assemblyArm.eq_1	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.assemblyDisplayed	type, body	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.assemblyDisplayed.eq_1	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.assemblyPairs_other	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.assemblyPairs_other._proof_1_1	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.assemblyPairs_other._proof_1_2	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.assemblyPairs_parameters	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.assemblyRole	type, body	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.motive_mem	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	_private.Arta.CasesSoundness.0.Arta.CasesSoundness.target_values_take	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.FidelityRegression	Arta.ApplicationInstance.mk.congr_simp	type	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	Arta.Declared.eq_1	type	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	Arta.FidelityRegression.UniverseScope.escaped_declaration	added theorem	Check escaped and legal instances, declaration arities and realization at the universe boundary.
+Arta.FidelityRegression	Arta.FidelityRegression.UniverseScope.escaped_instance	added theorem	Check escaped and legal instances, declaration arities and realization at the universe boundary.
+Arta.FidelityRegression	Arta.FidelityRegression.UniverseScope.incongruent_images_excluded	added theorem	Exclude different images for the equal constant instances at zero and max zero zero.
+Arta.FidelityRegression	Arta.FidelityRegression.UniverseScope.polymorphic_in_monomorphic	added theorem	Check escaped and legal instances, declaration arities and realization at the universe boundary.
+Arta.FidelityRegression	Arta.FidelityRegression.UniverseScope.realization_boundary	added theorem	Check escaped and legal instances, declaration arities and realization at the universe boundary.
+Arta.FidelityRegression	Arta.FidelityRegression.closer_definition	type	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	Arta.FidelityRegression.colliding_types_distinct_visibility	type	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	Arta.FidelityRegression.definition_citation	type	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	Arta.FidelityRegression.definition_not_fact	type	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	Arta.FidelityRegression.definition_not_generation_head	type	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	Arta.FidelityRegression.hostWithExactGeneration	type, body	Update X2_spine at the item’s universe context in the revised Host record.
+Arta.FidelityRegression	Arta.FidelityRegression.prop_definition	type	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	Arta.GenerationHeadType.eq_1	type	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	Arta.Language.isFact.eq_1	type	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	Arta.Language.met.eq_1	type	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	Arta.Level.wf.eq_1	added theorem	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.FidelityRegression	Arta.Level.wf.eq_2	added theorem	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.FidelityRegression	Arta.Level.wf.eq_3	added theorem	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.FidelityRegression	Arta.Level.wf.eq_4	added theorem	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.FidelityRegression	Arta.Level.wf.eq_5	added theorem	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.FidelityRegression	Arta.Level.wf.eq_def	added theorem	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.FidelityRegression	Arta.SigContains.eq_1	added theorem	Lean emits this equation on demand in the fresh-declaration boundary check.
+Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.FidelityRegression.UniverseScope.declaration_type_scoped	added theorem	Check escaped and legal instances, declaration arities and realization at the universe boundary.
+Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.FidelityRegression.UniverseScope.formed	added theorem	Check escaped and legal instances, declaration arities and realization at the universe boundary.
+Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.FidelityRegression.UniverseScope.image	added def	Check escaped and legal instances, declaration arities and realization at the universe boundary.
+Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.FidelityRegression.UniverseScope.polySort	added def	Check escaped and legal instances, declaration arities and realization at the universe boundary.
+Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.FidelityRegression.resultApplication	type, body	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.FidelityRegression.resultApplication._proof_1	type	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.FidelityRegression.resultApplication.eq_1	type	Exercise the previous fidelity cases with scoped declarations and host judgments.
+Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.Level.wf.match_1.eq_1	added theorem	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.Level.wf.match_1.eq_2	added theorem	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.Level.wf.match_1.eq_3	added theorem	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.Level.wf.match_1.eq_4	added theorem	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.Level.wf.match_1.eq_5	added theorem	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.Level.wf.match_1.splitter	added def	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.Host	Arta.Declared	type, body	Require every level of a constant instance to be in the item’s universe context.
+Arta.Host	Arta.FullHost.H2_sigEqual	added theorem	Keep signature weakening for equality in the appendix contract for FullHost.
+Arta.Host	Arta.FullHost.H6_proofArgument	added theorem	Keep the requirement that a proof argument identified in a stated read is a local fact at its exact formula.
+Arta.Host	Arta.FullHost.H8_equal	type	Transport judgments at U between well-formed signatures through a congruent realization.
+Arta.Host	Arta.FullHost.H8_type	type	Transport judgments at U between well-formed signatures through a congruent realization.
+Arta.Host	Arta.FullHost.X3_equal	added theorem	Keep telescope strengthening for equality in the appendix contract for FullHost.
+Arta.Host	Arta.FullHost._sizeOf_1	body	Reflect the universe-indexed Host and the equality and reader clauses carried by FullHost.
+Arta.Host	Arta.FullHost.acceptsBlock	body	Shift this projection past the additional equality and reader fields of FullHost.
+Arta.Host	Arta.FullHost.casesOn	type, body	Reflect the universe-indexed Host and the equality and reader clauses carried by FullHost.
+Arta.Host	Arta.FullHost.mk	type, constructor	Add the equality and reader clauses to the constructor that extends Host.
+Arta.Host	Arta.FullHost.mk._flat_ctor	type, body	Reflect the universe-indexed Host and the equality and reader clauses carried by FullHost.
+Arta.Host	Arta.FullHost.mk.inj	type	Reflect the universe-indexed Host and the equality and reader clauses carried by FullHost.
+Arta.Host	Arta.FullHost.mk.injEq	type	Reflect the universe-indexed Host and the equality and reader clauses carried by FullHost.
+Arta.Host	Arta.FullHost.mk.noConfusion	type, body	Reflect the universe-indexed Host and the equality and reader clauses carried by FullHost.
+Arta.Host	Arta.FullHost.mk.sizeOf_spec	type	Reflect the universe-indexed Host and the equality and reader clauses carried by FullHost.
+Arta.Host	Arta.FullHost.noConfusion	body	Reflect the universe-indexed Host and the equality and reader clauses carried by FullHost.
+Arta.Host	Arta.FullHost.noConfusionType	body	Reflect the universe-indexed Host and the equality and reader clauses carried by FullHost.
+Arta.Host	Arta.FullHost.nonInstanceProofArgument	added def	The FullHost reader identifies the proof arguments subject to its stated-reading clause.
+Arta.Host	Arta.FullHost.realizationFixed	body	Shift this projection past the additional equality and reader fields of FullHost.
+Arta.Host	Arta.FullHost.realizationUnits	body	Shift this projection past the additional equality and reader fields of FullHost.
+Arta.Host	Arta.FullHost.rec	type, recursor	Reflect the universe-indexed Host and the equality and reader clauses carried by FullHost.
+Arta.Host	Arta.FullHost.recOn	type, body	Reflect the universe-indexed Host and the equality and reader clauses carried by FullHost.
+Arta.Host	Arta.GenerationHeadType	type, body	Require every level of a constant instance to be in the item’s universe context.
+Arta.Host	Arta.HeadType	type, body	Require every level of a constant instance to be in the item’s universe context.
+Arta.Host	Arta.Host.H1_bound	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H1_const	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H1_free	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H1_level	added theorem	Require every level in both the typed term and its type to be in U.
+Arta.Host	Arta.Host.H2_equal	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H2_sigEqual	removed theorem	Require signature weakening for equality only of FullHost. The proofs use the typing clause.
+Arta.Host	Arta.Host.H2_sigType	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H2_type	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H3_equal	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H3_type	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H3_wf	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H4_beta	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H4_congr	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H4_const	type	Require scoped levels before unfolding a transparent constant.
+Arta.Host	Arta.Host.H4_let	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H4_local	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H4_refl	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H4_symm	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H4_trans	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H4a	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H4b	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H5	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H6_expected	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H6_infer	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.H6_proofArgument	removed theorem	Require the proof-argument policy of FullHost. The proofs use the typing of successful reads.
+Arta.Host	Arta.Host.H6_wf	type	Derive read validity at U from H6_expected or H6_infer and X1, removing the separate Host field.
+Arta.Host	Arta.Host.IsProp	type, body	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.IsType	type, body	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.P0_app	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.P0_const	type	Require every level of a constant instance to be in the item’s universe context.
+Arta.Host	Arta.Host.P0_lam	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.P0_let	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.P0_piProp	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.P0_var	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.WF	type	Check each telescope entry at the item’s U.
+Arta.Host	Arta.Host.X1	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.X2_let	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.X2_pi	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.X2_spine	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.X3_equal	removed theorem	Require telescope strengthening for equality only of FullHost. The proofs use the typing clause.
+Arta.Host	Arta.Host.X3_type	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.X5	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host._sizeOf_1	body	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
+Arta.Host	Arta.Host.casesOn	type, body	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
+Arta.Host	Arta.Host.equal	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.equal_typed	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.marks_equal	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.marks_type	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.mk	type, constructor	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
+Arta.Host	Arta.Host.mk._flat_ctor	type, body	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
+Arta.Host	Arta.Host.mk.inj	type	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
+Arta.Host	Arta.Host.mk.injEq	type	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
+Arta.Host	Arta.Host.mk.noConfusion	type, body	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
+Arta.Host	Arta.Host.mk.sizeOf_spec	type	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
+Arta.Host	Arta.Host.noConfusion	body	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
+Arta.Host	Arta.Host.noConfusionType	body	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
+Arta.Host	Arta.Host.nonInstanceProofArgument	removed def	Move the proof-argument predicate to FullHost with the sole field that uses it.
+Arta.Host	Arta.Host.read	type	Read in the universe context of the item.
+Arta.Host	Arta.Host.rec	type, recursor	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
+Arta.Host	Arta.Host.recOn	type, body	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
+Arta.Host	Arta.Host.statedTree	body	Shift the stated-tree projection after removing the read-validity field.
+Arta.Host	Arta.Host.typing	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.whnf	type	Reduce in the universe context of the item.
+Arta.Host	Arta.Realization	type, inductive	Require scoped instances and preserve source equality between instances of one declaration.
+Arta.Host	Arta.Realization.casesOn	type, body	Require scoped instances and preserve source equality between instances of one declaration.
+Arta.Host	Arta.Realization.closed	type	Check realizations and the judgments they transport for legal instances at U.
+Arta.Host	Arta.Realization.congruent	added theorem	Require equal legal instances of a source declaration to have equal images in the target.
+Arta.Host	Arta.Realization.identity	type	Check realizations and the judgments they transport for legal instances at U.
+Arta.Host	Arta.Realization.mk	type, constructor	Require scoped instances and preserve source equality between instances of one declaration.
+Arta.Host	Arta.Realization.mk._flat_ctor	type, body	Require scoped instances and preserve source equality between instances of one declaration.
+Arta.Host	Arta.Realization.rec	type, recursor	Require scoped instances and preserve source equality between instances of one declaration.
+Arta.Host	Arta.Realization.recOn	type, body	Require scoped instances and preserve source equality between instances of one declaration.
+Arta.Host	Arta.Realization.transparent	type	Check realizations and the judgments they transport for legal instances at U.
+Arta.Host	Arta.Realization.typed	type	Check realizations and the judgments they transport for legal instances at U.
+Arta.Host	Arta.SigWellFormed	type	Check each declaration at its own parameter count.
+Arta.Host	Arta.SigWellFormed.below	type	Check each declaration at its own parameter count.
+Arta.Host	Arta.SigWellFormed.below.casesOn	type, body	Check each declaration at its own parameter count.
+Arta.Host	Arta.SigWellFormed.below.nil	type	Check each declaration at its own parameter count.
+Arta.Host	Arta.SigWellFormed.below.opaque	type	Check each declaration at its own parameter count.
+Arta.Host	Arta.SigWellFormed.below.rec	type, recursor	Check each declaration at its own parameter count.
+Arta.Host	Arta.SigWellFormed.below.transparent	type	Check each declaration at its own parameter count.
+Arta.Host	Arta.SigWellFormed.brecOn	type	Check each declaration at its own parameter count.
+Arta.Host	Arta.SigWellFormed.casesOn	type, body	Check each declaration at its own parameter count.
+Arta.Host	Arta.SigWellFormed.nil	type	Check each declaration at its own parameter count.
+Arta.Host	Arta.SigWellFormed.opaque	type	Check each declaration at its own parameter count.
+Arta.Host	Arta.SigWellFormed.rec	type, recursor	Check each declaration at its own parameter count.
+Arta.Host	Arta.SigWellFormed.recOn	type, body	Check each declaration at its own parameter count.
+Arta.Host	Arta.SigWellFormed.transparent	type	Check each declaration at its own parameter count.
+Arta.Host	Arta.WellFormed	type, inductive	Check each telescope entry at the item’s U.
+Arta.Host	Arta.WellFormed.below	type, inductive	Check each telescope entry at the item’s U.
+Arta.Host	Arta.WellFormed.below.bind	type, constructor	Check each telescope entry at the item’s U.
+Arta.Host	Arta.WellFormed.below.casesOn	type, body	Check each telescope entry at the item’s U.
+Arta.Host	Arta.WellFormed.below.define	type, constructor	Check each telescope entry at the item’s U.
+Arta.Host	Arta.WellFormed.below.nil	type, constructor	Check each telescope entry at the item’s U.
+Arta.Host	Arta.WellFormed.below.rec	type, recursor	Check each telescope entry at the item’s U.
+Arta.Host	Arta.WellFormed.bind	type, constructor	Check each telescope entry at the item’s U.
+Arta.Host	Arta.WellFormed.brecOn	type	Check each telescope entry at the item’s U.
+Arta.Host	Arta.WellFormed.casesOn	type, body	Check each telescope entry at the item’s U.
+Arta.Host	Arta.WellFormed.define	type, constructor	Check each telescope entry at the item’s U.
+Arta.Host	Arta.WellFormed.nil	type, constructor	Check each telescope entry at the item’s U.
+Arta.Host	Arta.WellFormed.rec	type, recursor	Check each telescope entry at the item’s U.
+Arta.Host	Arta.WellFormed.recOn	type, body	Check each telescope entry at the item’s U.
+Arta.JustificationSoundness	Arta.JustificationSoundness.closer_closed	type	Type tuple assembly and the closer’s restricted and ambient judgments at U.
+Arta.JustificationSoundness	Arta.JustificationSoundness.closer_constants	type	Type tuple assembly and the closer’s restricted and ambient judgments at U.
+Arta.JustificationSoundness	Arta.JustificationSoundness.component_type	type	Type tuple assembly and the closer’s restricted and ambient judgments at U.
+Arta.JustificationSoundness	Arta.JustificationSoundness.entry_constants	type	Type tuple assembly and the closer’s restricted and ambient judgments at U.
+Arta.JustificationSoundness	Arta.JustificationSoundness.fieldsAt_get	type	Type tuple assembly and the closer’s restricted and ambient judgments at U.
+Arta.JustificationSoundness	Arta.JustificationSoundness.tuple_of_fields	type	Type tuple assembly and the closer’s restricted and ambient judgments at U.
+Arta.JustificationSoundness	Arta.JustificationSoundness.tuple_of_fields._proof_1_1	type	Type tuple assembly and the closer’s restricted and ambient judgments at U.
+Arta.JustificationSoundness	Arta.JustificationSoundness.tuple_of_fields._proof_1_2	type	Type tuple assembly and the closer’s restricted and ambient judgments at U.
+Arta.JustificationSoundness	Arta.SoundCases.J_Closer	type	Type tuple assembly and the closer’s restricted and ambient judgments at U.
+Arta.JustificationSoundness	Arta.SoundCases.J_Tuple	type	Type tuple assembly and the closer’s restricted and ambient judgments at U.
+Arta.JustificationSoundness	Arta.SoundCases.J_Tuple._proof_1_1	type	Type tuple assembly and the closer’s restricted and ambient judgments at U.
+Arta.JustificationSoundness	Arta.TupleInstance.assembled.eq_1	type	Type tuple assembly and the closer’s restricted and ambient judgments at U.
+Arta.JustificationSoundness	Arta.TupleInstance.fieldsAt.eq_1	type	Type tuple assembly and the closer’s restricted and ambient judgments at U.
+Arta.Metatheory	Arta.T2	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Metatheory	Arta.T2_a	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Metatheory	Arta.T2_b	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Metatheory	Arta.T2_c	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Metatheory	Arta.soundnessStatement	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.CloserBounds	type, body	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.OutlineTheorem	type, body	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.PositionSound	type, inductive	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.PositionSound.binders	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.PositionSound.casesOn	type, body	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.PositionSound.mk	type, constructor	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.PositionSound.mk._flat_ctor	type, body	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.PositionSound.proposition	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.PositionSound.rec	type, recursor	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.PositionSound.recOn	type, body	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.PositionSound.subterm	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.PositionSound.typed	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.PositionSound.wellFormed	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.ReasonMet	type, body	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.ReasonMet.eq_1	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.T2	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.T2_a	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.T2_b	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.T2_c	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.at	type, body	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.at_down	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.Outline	Arta.Outline.at_root	type	Instantiate the outline assertions and their soundness hypothesis at the root’s U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall	type, inductive	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall._sizeOf_1	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall._sizeOf_inst	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.carried	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.casesOn	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.citations_used	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.closer	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.constant_bound	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.context	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.ctorIdx	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.derivation	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.details	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.fact_bound	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.factsUsed	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.free_restricted	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.goal	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.inputs	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.mk	type, constructor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.mk._flat_ctor	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.mk.inj	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.mk.injEq	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.mk.noConfusion	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.mk.sizeOf_spec	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.noConfusion	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.noConfusionType	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.rec	type, recursor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.recOn	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.result_bound	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.resultsUsed	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.term	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.CloserCall.typed	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.ObligationOwnsCloser	type, inductive	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.ObligationOwnsCloser.bounds	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.ObligationOwnsCloser.casesOn	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.ObligationOwnsCloser.context_eq	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.ObligationOwnsCloser.just	type, constructor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.ObligationOwnsCloser.not_block	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.ObligationOwnsCloser.rec	type, recursor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.ObligationOwnsCloser.recOn	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser	type, inductive	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.app	type, constructor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.argument	type, constructor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.below	type, inductive	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.below.app	type, constructor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.below.argument	type, constructor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.below.casesOn	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.below.component	type, constructor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.below.here	type, constructor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.below.rec	type, recursor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.below.tuple	type, constructor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.brecOn	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.casesOn	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.component	type, constructor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.context_eq	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.here	type, constructor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.rec	type, recursor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.recOn	type, body	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloser	Arta.OutlineCloser.OwnsCloser.tuple	type, constructor	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloserAudit	Arta.OutlineCloser.Audit.block_inherits_no_closer	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineCloserAudit	Arta.OutlineCloser.Audit.raw_reading_owns_no_closer	type	Relate a closer call to its owner and bounds in a derivation at U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.assembled_eq_caseArgs	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseArgs	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseArgs.eq_1	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseArgs_at_role	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseArgs_length	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseRoleContext	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseRoleContext.eq_1	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseRoleContext_binders	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseRoleContext_fill	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseValue	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseValue.eq_1	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseValue.eq_2	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseValue.eq_3	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseValue.eq_4	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseValue.eq_5	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.caseValue_full	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.casesArmContext	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.casesArmContext.eq_1	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.casesArmContext_binders	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.casesArmContext_fill	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.casesSideContext	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.casesSideContext.eq_1	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.casesSideContext_binders	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.casesSideContext_fill	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.roleOrdinal	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.roleOrdinal_lt	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.roleOrdinal_role	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.splitContext	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.splitContext_binders	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineEmbedding	Arta.OutlineEmbedding.splitContext_fill	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.ChildPlacement	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.Position.context	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.Position.context._f	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.Position.context._sunfold	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.Position.context._unsafe_rec	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.Position.context.eq_1	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.Position.context.eq_2	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.Position.context.eq_def	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.Position.context.match_1	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_1	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_10	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_11	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_12	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_13	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_14	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_15	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_16	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_17	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_18	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_19	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_2	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_20	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_21	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_3	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_4	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_5	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_6	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_7	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_8	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.child.eq_9	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_1	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_10	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_11	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_12	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_14	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_16	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_18	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_20	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_22	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_24	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_25	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_26	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_27	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_28	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_29	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_3	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_31	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_32	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_34	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_35	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_36	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_37	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_38	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_39	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_4	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_41	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_42	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_44	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_45	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_47	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_48	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_49	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_50	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_51	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_52	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_54	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_55	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_57	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_58	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_6	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_60	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_61	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_62	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_63	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_64	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_65	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_66	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_67	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_68	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_69	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_70	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_8	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.childPlacement._proof_9	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.localContext	type, body	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.localContext.eq_1	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.position_binders	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	Arta.Outline.position_fill	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.Position.context.match_1.eq_1	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.Position.context.match_1.eq_2	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.Position.context.match_1.splitter	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_1	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_10	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_11	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_12	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_13	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_14	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_15	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_16	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_17	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_18	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_19	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_2	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_20	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_21	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_3	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_4	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_5	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_6	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_7	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_8	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.eq_9	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlineLocation	_private.Arta.OutlineLocation.0.Arta.Outline.child.match_9.splitter	type	Identify the same subterm and binders in an assembly whose derivation carries U.
+Arta.OutlinePositions	Arta.Derivation.Choose.congr_simp	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Derivation.Have.congr_simp	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.ChildIndex	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.ChildIndex._sparseCasesOn_1	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.ChildIndex.match_1	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.ContinuationUsed	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.ContinuationUsed._sparseCasesOn_1	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.ContinuationUsed._sparseCasesOn_1.else_eq	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.ContinuationUsed.eq_1	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.ContinuationUsed.eq_2	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.ContinuationUsed.eq_3	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.ContinuationUsed.match_1	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node	type, inductive	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node._sizeOf_1	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node._sizeOf_inst	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.casesOn	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.ctorIdx	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.derivation	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.judgment	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.mk	type, constructor	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.mk._flat_ctor	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.mk.inj	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.mk.injEq	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.mk.noConfusion	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.mk.sizeOf_spec	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.noConfusion	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.noConfusionType	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.rec	type, recursor	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Node.recOn	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position	type, inductive	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position._sizeOf_1	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position._sizeOf_inst	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.below	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.brecOn	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.brecOn.eq	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.brecOn.go	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.casesOn	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.ctorElim	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.ctorElimType	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.ctorIdx	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.down	type, constructor	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.down.elim	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.down.inj	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.down.injEq	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.down.noConfusion	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.down.sizeOf_spec	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.noConfusion	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.noConfusionType	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.path	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.path._f	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.path._sunfold	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.path._unsafe_rec	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.path.match_1	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.rec	type, recursor	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.recOn	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.root	type, constructor	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.root.elim	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.Position.root.sizeOf_spec	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.SoundnessStatement	type, inductive	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.SoundnessStatement.casesOn	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.SoundnessStatement.immediate	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.SoundnessStatement.mk	type, constructor	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.SoundnessStatement.mk._flat_ctor	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.SoundnessStatement.obligation	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.SoundnessStatement.proof	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.SoundnessStatement.rec	type, recursor	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.SoundnessStatement.recOn	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.child	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.child._proof_1	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.child._proof_2	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.child._proof_3	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.child._proof_4	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.child.match_1	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.child.match_3	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.child.match_5	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.child.match_7	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.child.match_9	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.childStep	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.child_kind	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.child_valid	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.continuation_used	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.ctx	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.goal	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.node_immediate	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.position_kind	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.position_typed	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.position_valid	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	Arta.Outline.slot_reason	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	_private.Arta.OutlinePositions.0.Arta.Outline.ContinuationUsed.match_1.eq_1	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	_private.Arta.OutlinePositions.0.Arta.Outline.ContinuationUsed.match_1.eq_2	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	_private.Arta.OutlinePositions.0.Arta.Outline.ContinuationUsed.match_1.eq_3	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlinePositions	_private.Arta.OutlinePositions.0.Arta.Outline.ContinuationUsed.match_1.splitter	type, body	Locate children, obligations and proof positions in the derivation at U.
+Arta.OutlineRegression	Arta.OutlineRegression.show_block_identity_positions	type	Locate children, obligations and proof positions in the derivation at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.Choose	type	Type the existential, choice and witness rules at their scoped instance.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.Split	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.actualPrefix	type, body	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.actualPrefix.eq_1	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.actual_count	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.actual_count._proof_1_3	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.actual_step	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.constructor_head	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.constructor_prefix	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.context	type, body	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.context.eq_1	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.context_step	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.count	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.domains	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.entry	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.env	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.env._proof_1_3	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.env._proof_1_4	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.exposed_field	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.exposed_field._proof_1_1	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.field_prop	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.field_prop._proof_1_1	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.fields_closed	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.final	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.final._proof_1_1	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.formalPrefix	type, body	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.formalPrefix.eq_1	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.fresh	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.fresh._proof_1_1	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.fresh._proof_1_2	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.fresh._proof_1_3	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.fresh._proof_1_4	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.names_take	type	Identify the names of the first i instantiated Split fields at U with their part labels.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.names_take._proof_1_1	type	Discharge the index bound for the Split prefix-name proof at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.plain	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.prefix_distinct	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.prefix_plain	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.prefix_valid	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.prefix_valid._proof_1_3	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.prefix_valid._proof_1_4	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.SplitData.result_closed	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.Take	type	Type the existential, choice and witness rules at their scoped instance.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.choose_head	type	Type the existential, choice and witness rules at their scoped instance.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.choose_valid	type	Type the existential, choice and witness rules at their scoped instance.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.close_prop	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.exists_generation	type	Type the existential, choice and witness rules at their scoped instance.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.exists_head	type	Type the existential, choice and witness rules at their scoped instance.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.exists_prop	type	Type the existential, choice and witness rules at their scoped instance.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.notes_typed	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.predicate_typed	type	Type Choose’s predicate abstraction in the item’s universe context.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.specialize_parameters	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.specialize_prop	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.split_valid	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.split_valid._proof_1_1	type	Type the split fields, constructor and sequenced terms at U.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.take_head	type	Type the existential, choice and witness rules at their scoped instance.
+Arta.ProofRuleSoundness	Arta.ProofRuleSoundness.take_valid	type	Type the existential, choice and witness rules at their scoped instance.
+Arta.Rules	Arta.ApplicationInstance	type, inductive	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance._sizeOf_1	type, body	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance._sizeOf_inst	type, body	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.allowed	type	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.casesOn	type, body	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.count	type	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.ctorIdx	type, body	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.headDeclared	type	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.headType	type, body	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.match_1	type, body	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.mk	type, constructor	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.mk._flat_ctor	type, body	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.mk.inj	type	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.mk.injEq	type	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.mk.noConfusion	type, body	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.mk.sizeOf_spec	type	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.noConfusion	type, body	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.noConfusionType	type, body	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.positions	type	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.rec	type, recursor	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.recOn	type, body	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.slots	type, body	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.values	type, body	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.visibility	type	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.ApplicationInstance.written	type	Check J-App’s local or instantiated result head at U.
+Arta.Rules	Arta.CasesInstance	type, inductive	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance._sizeOf_1	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance._sizeOf_inst	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.armBinders	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.armCount	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.armDataCount	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.armDelta	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.armFresh	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.armGoal	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.armShapes	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.armTargets	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.assembled	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.canonical	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.canonicalExact	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.canonicalTyped	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.casesOn	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.ctorIdx	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.declaration	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.declarationFresh	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.declarationValid	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.declared	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.declaredPositions	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.delta	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.deltaExact	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.dependentExact	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.dependents	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.distinctTargets	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.forVariables	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.freshAll	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.freshCounts	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.freshDelta	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.freshTargets	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.minorEntries	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.minorEntriesExact	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.minors	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.minorsExact	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.mk	type, constructor	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.mk._flat_ctor	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.mk.inj	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.mk.injEq	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.mk.noConfusion	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.mk.sizeOf_spec	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.motive	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.motiveExact	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.motiveNotInSide	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.motiveType	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.motiveTypeExact	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.motiveTyped	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.nameMatches	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.noConfusion	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.noConfusionType	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.noTargets	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.originalOrder	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.parameterCount	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.parameterRead	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.parameterRoles	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.parameters	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.rec	type, recursor	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.recOn	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.registered	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.renameDelta	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.renameGoal	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.renamedDelta	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.renamedGoal	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.side	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.sideExact	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.sideGoal	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.sideProp	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.targetCount	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.targetVariables	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.targets	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.targetsExact	type	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CasesInstance.values	type, body	Check the eliminator’s instance, motive, readings and exposed binders at U.
+Arta.Rules	Arta.CloserInstance	type, inductive	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance._sizeOf_1	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance._sizeOf_inst	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.casesOn	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.closes	type	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.ctorIdx	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.declared	type	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.facts	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.factsExact	type	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.inOrder	type	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.mentioned	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.mentionedExact	type	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.mk	type, constructor	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.mk._flat_ctor	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.mk.inj	type	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.mk.injEq	type	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.mk.noConfusion	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.mk.sizeOf_spec	type	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.noConfusion	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.noConfusionType	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.readTerms	type	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.readingCount	type	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.readings	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.rec	type, recursor	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.recOn	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.restricted	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.restricts	type	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.results	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.resultsExact	type	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.signature	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.CloserInstance.theory	type, body	Use U for bracket readings, local facts and closer restriction.
+Arta.Rules	Arta.Derivation	type, inductive	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Closer	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Closer.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Closer.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Closer.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Closer.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Closer.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_ComponentTerm	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_ComponentTerm.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_ComponentTerm.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_ComponentTerm.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Hole	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Hole.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Hole.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Hole.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Just	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Just.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Just.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Just.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Just.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Just.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Term	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Term.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Term.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.A_Term.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Cases	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Cases.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Cases.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Cases.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Cases.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Cases.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Choose	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Choose.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Choose.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Choose.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Choose.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Choose.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Have	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Have.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Have.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Have.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Have.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Have.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_App	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_App.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_App.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_App.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_App.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_App.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Closer	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Closer.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Closer.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Closer.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Closer.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Closer.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Term	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Term.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Term.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Term.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Tuple	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Tuple.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Tuple.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Tuple.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Tuple.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.J_Tuple.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Let	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Let.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Let.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Let.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Let.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Let.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.LetDef	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.LetDef.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.LetDef.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.LetDef.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.LetDef.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.LetDef.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.O_Block	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.O_Block.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.O_Block.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.O_Block.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.O_Block.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.O_Block.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.O_Just	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.O_Just.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.O_Just.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.O_Just.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.O_Just.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.O_Just.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Show	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Show.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Show.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Show.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Show.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Show.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Split	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Split.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Split.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Split.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Split.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Split.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Suffices	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Suffices.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Suffices.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Suffices.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Suffices.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Suffices.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Suppose	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Suppose.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Suppose.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Suppose.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Suppose.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Suppose.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Take	type, constructor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Take.elim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Take.inj	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Take.injEq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Take.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.Take.sizeOf_spec	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation._sizeOf_1	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation._sizeOf_inst	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.below	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.brecOn	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.brecOn.eq	type	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.brecOn.go	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.casesOn	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.ctorElim	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.ctorElimType	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.ctorIdx	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.noConfusion	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.noConfusionType	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.rec	type, recursor	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Derivation.recOn	type, body	Use one U for a rule’s host premises, subordinate derivations and result.
+Arta.Rules	Arta.Exposes	type, inductive	Reduce each exposed binder at U.
+Arta.Rules	Arta.Exposes.below	type, inductive	Reduce each exposed binder at U.
+Arta.Rules	Arta.Exposes.below.bind	type, constructor	Reduce each exposed binder at U.
+Arta.Rules	Arta.Exposes.below.casesOn	type, body	Reduce each exposed binder at U.
+Arta.Rules	Arta.Exposes.below.done	type, constructor	Reduce each exposed binder at U.
+Arta.Rules	Arta.Exposes.below.rec	type, recursor	Reduce each exposed binder at U.
+Arta.Rules	Arta.Exposes.bind	type, constructor	Reduce each exposed binder at U.
+Arta.Rules	Arta.Exposes.brecOn	type	Reduce each exposed binder at U.
+Arta.Rules	Arta.Exposes.casesOn	type, body	Reduce each exposed binder at U.
+Arta.Rules	Arta.Exposes.done	type, constructor	Reduce each exposed binder at U.
+Arta.Rules	Arta.Exposes.rec	type, recursor	Reduce each exposed binder at U.
+Arta.Rules	Arta.Exposes.recOn	type, body	Reduce each exposed binder at U.
+Arta.Rules	Arta.Restriction	type, body	Classify the local facts retained by a closer at U.
+Arta.Rules	Arta.RestrictionCandidate	type, body	Classify the local facts retained by a closer at U.
+Arta.Rules	Arta.Setup	type, inductive	Provide each builtin instance for levels scoped by U.
+Arta.Rules	Arta.Setup.casesOn	type, body	Provide each builtin instance for levels scoped by U.
+Arta.Rules	Arta.Setup.closed	type	Provide each builtin instance for levels scoped by U.
+Arta.Rules	Arta.Setup.coreSubset	type	Provide each builtin instance for levels scoped by U.
+Arta.Rules	Arta.Setup.mk	type, constructor	Provide each builtin instance for levels scoped by U.
+Arta.Rules	Arta.Setup.mk._flat_ctor	type, body	Provide each builtin instance for levels scoped by U.
+Arta.Rules	Arta.Setup.rec	type, recursor	Provide each builtin instance for levels scoped by U.
+Arta.Rules	Arta.Setup.recOn	type, body	Provide each builtin instance for levels scoped by U.
+Arta.Rules	Arta.Setup.ruleConstants	type	Provide each builtin instance for levels scoped by U.
+Arta.Rules	Arta.Setup.theories	type	Provide each builtin instance for levels scoped by U.
+Arta.Rules	Arta.Setup.wellFormed	type	Provide each builtin instance for levels scoped by U.
+Arta.Rules	Arta.SplitInstance	type, inductive	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance._sizeOf_1	type, body	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance._sizeOf_inst	type, body	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.assembled	type, body	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.casesOn	type, body	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.ctorIdx	type, body	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.fieldProps	type	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.freshLabels	type	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.instantiated	type, body	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.instantiatedExact	type	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.labels	type	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.mk	type, constructor	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.mk._flat_ctor	type, body	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.mk.inj	type	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.mk.injEq	type	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.mk.noConfusion	type, body	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.mk.sizeOf_spec	type	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.noConfusion	type, body	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.noConfusionType	type, body	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.proposition	type	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.rec	type, recursor	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.recOn	type, body	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.SplitInstance.toTupleInstance	type, body	Use the scoped tuple declaration and check split fields at U.
+Arta.Rules	Arta.TupleInstance	type, inductive	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance._sizeOf_1	type, body	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance._sizeOf_inst	type, body	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.arity	type	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.assembled	type, body	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.casesOn	type, body	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.constructorDeclared	type	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.ctorIdx	type, body	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.exposed	type	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.fieldsAt	type, body	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.mk	type, constructor	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.mk._flat_ctor	type, body	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.mk.inj	type	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.mk.injEq	type	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.mk.noConfusion	type, body	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.mk.sizeOf_spec	type	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.noConfusion	type, body	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.noConfusionType	type, body	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.parameters	type, body	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.rec	type, recursor	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.recOn	type, body	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.registered	type	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.typeDeclared	type	Check the tuple head and constructor at their scoped instance.
+Arta.Rules	Arta.TupleInstance.unit	type, body	Check the tuple head and constructor at their scoped instance.
+Arta.Sanity	Arta.Builtin.declared_instances	type	Exhibit all builtin declarations at every legal instance.
+Arta.Soundness	Arta.ImmediateValidity	type, body	State validity, induction and each soundness clause at the derivation’s U.
+Arta.Soundness	Arta.ImmediateValidity._sparseCasesOn_1	type, body	State validity, induction and each soundness clause at the derivation’s U.
+Arta.Soundness	Arta.ImmediateValidity.match_1	type, body	State validity, induction and each soundness clause at the derivation’s U.
+Arta.Soundness	Arta.Requirements	type, body	State validity, induction and each soundness clause at the derivation’s U.
+Arta.Soundness	Arta.T1_A	type	State validity, induction and each soundness clause at the derivation’s U.
+Arta.Soundness	Arta.T1_I	type	State validity, induction and each soundness clause at the derivation’s U.
+Arta.Soundness	Arta.T1_J	type	State validity, induction and each soundness clause at the derivation’s U.
+Arta.Soundness	Arta.T1_O	type	State validity, induction and each soundness clause at the derivation’s U.
+Arta.Soundness	Arta.T1_P	type	State validity, induction and each soundness clause at the derivation’s U.
+Arta.Soundness	Arta.T1_component	type	State validity, induction and each soundness clause at the derivation’s U.
+Arta.Soundness	Arta.Valid	type, body	State validity, induction and each soundness clause at the derivation’s U.
+Arta.Soundness	Arta.ValidDerivation	type, body	State validity, induction and each soundness clause at the derivation’s U.
+Arta.Soundness	Arta.simultaneous	type	State validity, induction and each soundness clause at the derivation’s U.
+Arta.Syntax	Arta.Language.base	body	Classify signature declarations at their own parameter counts.
+Arta.Syntax	Arta.Language.isData	body	Classify signature declarations at their own parameter counts.
+Arta.Syntax	Arta.Language.isFact	type, body	Classify local facts and their use in reasons at U.
+Arta.Syntax	Arta.Language.isResult	body	Classify signature declarations at their own parameter counts.
+Arta.Syntax	Arta.Language.met	type, body	Classify local facts and their use in reasons at U.
+Arta.Syntax	Arta.Reading	type, inductive	Read written and supplied terms at U.
+Arta.Syntax	Arta.Reading.casesOn	type, body	Read written and supplied terms at U.
+Arta.Syntax	Arta.Reading.inferred	type	Read written and supplied terms at U.
+Arta.Syntax	Arta.Reading.rec	type, recursor	Read written and supplied terms at U.
+Arta.Syntax	Arta.Reading.recOn	type, body	Read written and supplied terms at U.
+Arta.Syntax	Arta.Reading.suppliedAt	type, constructor	Read written and supplied terms at U.
+Arta.Syntax	Arta.Reading.suppliedInfer	type, constructor	Read written and supplied terms at U.
+Arta.Syntax	Arta.Reading.typed	type	Read written and supplied terms at U.
+Arta.Syntax	Arta.Reading.written	type, constructor	Read written and supplied terms at U.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.Ab	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.B	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.D1	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.D2	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.D3	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.D4	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.Instantiates	type, body	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.Op	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.Op_type	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.Pm	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.Sc	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.T	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.T_plus	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.W	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.W_equal	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.W_type	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.displayed_ordered	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.displayed_pi_type	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.early_scope	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.entry_pair	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.filtered_scope	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.instantiate_entries	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.minor_absent_all	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.motive_scope	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.scoped_index	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.side_scope	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.wf_named	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.wf_names_nodup	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.wf_prefix	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.wf_take	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	Arta.TelescopeLemmas.wf_type_not_self	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.Op_explicit	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.abstract_equal	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.bg_equal_apps	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.bg_raw_beta	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.bg_raw_beta._unary	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.da_displayedType_pi	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.da_typed_prefixes	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.da_values_take	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.eliminate_identity	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.eliminate_identity_equal	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.entry_type	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.equal_transport	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.erase_wf	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.fresh_of_wf_cons	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.instantiate_aux	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.permutation_wf	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.remove_type	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.sc_all	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.type_transport	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.typed_scoped	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.Term	Arta.Level.wf	added def	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.Term	Arta.Level.wf._f	added def	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.Term	Arta.Level.wf._sunfold	added def	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.Term	Arta.Level.wf._unsafe_rec	added def	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.Term	Arta.Level.wf.match_1	added def	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.Term	Arta.Term.levelsWF	added def	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.Term	Arta.Term.levelsWF._f	added def	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.Term	Arta.Term.levelsWF._sunfold	added def	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.Term	Arta.Term.levelsWF._unsafe_rec	added def	Define level and term scope recursively, including Lean’s generated equations and recursors.
+Arta.Term	Arta.Term.levelsWF.match_1	added def	Define level and term scope recursively, including Lean’s generated equations and recursors.

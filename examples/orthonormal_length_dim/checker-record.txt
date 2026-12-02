@@ -1,0 +1,747 @@
+ACCEPTED
+Arta core derivation.
+Implementation commit: f15b2924fdb42d4de024513773ae0dbc8152c559
+The complete closed term was accepted as a theorem by Lean's kernel.
+The independent checker reconstructed the proof and compared its assembled
+type and value structurally up to bound names with that accepted artifact.
+Both comparisons passed; all 0 leaf records were consumed.
+Kernel calls: 1125; distinct replay environments: 1.
+The complete closed artifact and recorded universe inputs are included below.
+
+
+Goal: IsOrthonormalBasis Set.univ e
+
+Source rule skeleton (AST paths; written arguments only).
+Inferred arguments, leaf terms and typed telescopes belong to the checked record.
+root  Have  arg artaParsed.0 : e is linearly independent
+root.obligation  O-Just  (plain; ⋆; [Corpus.Axler.orthonormal_linIndep])
+root.obligation.justification  J-Term  orthonormal_linIndep ‹IsOrthonormal e›
+root.rest  Have  arg artaParsed.1 : e is a basis of V
+root.rest.obligation  O-Just  (plain; ⋆; [Corpus.Axler.isBasis_of_linIndep])
+root.rest.obligation.justification  J-Term  isBasis_of_linIndep ‹IsFiniteDimensional V›
+      ‹m = dim V› ‹LinIndep e›
+root.rest.rest  Show  IsOrthonormalBasis V e
+root.rest.rest.obligation  O-Just  (plain; ⋆; ⋆)
+root.rest.rest.obligation.justification  J-Term  ⟨‹IsOrthonormal e›, this⟩
+
+Source origins (original source lines; local listing lines in source-map.tsv):
+SOURCE_NODE #[] LINE 186
+SOURCE_NODE #[1] LINE 188
+SOURCE_NODE #[1, 1] LINE 191
+
+Successful recomputed judgments (postorder):
+
+#[0]: O-Just
+Signature: 10658 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, h✝, m, e, h✝, h✝]
+Goal: LinIndep e
+
+#[1, 0]: O-Just
+Signature: 10658 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, h✝, m, e, h✝, h✝, artaParsed.0]
+Goal: IsBasis e Set.univ
+
+#[1, 1, 0]: O-Just
+Signature: 10658 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, h✝, m, e, h✝, h✝, artaParsed.0, artaParsed.1]
+Goal: IsOrthonormalBasis Set.univ e
+
+#[1, 1]: Show
+Signature: 10658 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, h✝, m, e, h✝, h✝, artaParsed.0, artaParsed.1]
+Goal: IsOrthonormalBasis Set.univ e
+
+#[1]: Have
+Signature: 10658 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, h✝, m, e, h✝, h✝, artaParsed.0]
+Goal: IsOrthonormalBasis Set.univ e
+
+#[]: Have
+Signature: 10658 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, h✝, m, e, h✝, h✝]
+Goal: IsOrthonormalBasis Set.univ e
+
+Prop-valued instance arguments inserted by reading (H6):
+
+Source: e is linearly independent
+Callee: @LinIndep F V standing1✝.toVectorSpace
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804511)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804510)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804512))
+
+Source: IsOrthonormal e
+Callee: @IsOrthonormal F V standing1✝
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804511)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804510)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804512))
+
+Source: e is a basis of V
+Callee: @IsBasis F V standing1✝.toVectorSpace
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804511)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804510)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804512))
+
+Source: IsFiniteDimensional V
+Callee: @IsFiniteDimensional F V standing1✝.toVectorSpace
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804511)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804510)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804512))
+
+Source: m = dim V
+Callee: @dim F V standing1✝.toVectorSpace
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804511)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804510)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804512))
+
+Source: LinIndep e
+Callee: @LinIndep F V standing1✝.toVectorSpace
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804511)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804510)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804512))
+
+Source: IsOrthonormalBasis V e
+Callee: @IsOrthonormalBasis F V standing1✝
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804511)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804510)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804512))
+
+Source: IsOrthonormal e
+Callee: @IsOrthonormal F V standing1✝
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804511)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804510)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804512))
+
+Source: ⟨‹IsOrthonormal e›, this⟩
+Callee: @IsOrthonormal F V standing1✝
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804511)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804510)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804512))
+
+Source: ⟨‹IsOrthonormal e›, this⟩
+Callee: @IsBasis F V standing1✝.toVectorSpace
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804511)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804510)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1804512))
+
+Recorded universe inputs: 2 rule constant records; 11 written readings.
+Every rule constant record was consumed and every written reading was verified.
+Native reading completed defaults, instances, coercions, and postponed syntax before the checker applied recorded universe vectors.
+Witnesses carry universe vectors in Expr.const nodes; written readings record only vectors in constant-occurrence preorder.
+
+Rule constant universe instances:
+
+RULE_CONSTANT #[1]: ArtaCore.Rule.note, occurrence 0
+Universe vector: []
+
+RULE_CONSTANT #[]: ArtaCore.Rule.note, occurrence 0
+Universe vector: []
+
+Verified written readings (universe vectors in constant-occurrence preorder):
+
+WRITTEN_READING 0
+Source: "e is linearly independent"
+Constant-occurrence universe vectors: #[[Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1]]
+
+WRITTEN_READING 1
+Source: "IsOrthonormal e"
+Constant-occurrence universe vectors: #[[Lean.Level.param `u_1], [Lean.Level.param `u_1]]
+
+WRITTEN_READING 2
+Source: "orthonormal_linIndep  ?  m "
+Constant-occurrence universe vectors: #[[Lean.Level.param `u_1]]
+
+WRITTEN_READING 3
+Source: "e is a basis of V"
+Constant-occurrence universe vectors: #[[Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1]]
+
+WRITTEN_READING 4
+Source: "IsFiniteDimensional V"
+Constant-occurrence universe vectors: #[[Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1]]
+
+WRITTEN_READING 5
+Source: "m = dim V"
+Constant-occurrence universe vectors: #[[Lean.Level.succ (Lean.Level.zero)], [], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1],
+  [Lean.Level.param `u_1]]
+
+WRITTEN_READING 6
+Source: "LinIndep e"
+Constant-occurrence universe vectors: #[[Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1]]
+
+WRITTEN_READING 7
+Source: "isBasis_of_linIndep  ?  m  ?  m  ?  m "
+Constant-occurrence universe vectors: #[[Lean.Level.param `u_1], [Lean.Level.param `u_1]]
+
+WRITTEN_READING 8
+Source: "IsOrthonormalBasis V e"
+Constant-occurrence universe vectors: #[[Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1]]
+
+WRITTEN_READING 9
+Source: "IsOrthonormal e"
+Constant-occurrence universe vectors: #[[Lean.Level.param `u_1], [Lean.Level.param `u_1]]
+
+WRITTEN_READING 10
+Source: "⟨ ?  m ,  ?  m ⟩"
+Constant-occurrence universe vectors: #[[], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1]]
+
+Complete closed artifact (including all witness constant universe vectors):
+Accepted type (Expr): Lean.Expr.forallE
+  `F
+  (Lean.Expr.const `Corpus.Axler.RealOrComplex [])
+  (Lean.Expr.forallE
+    `V
+    (Lean.Expr.sort (Lean.Level.succ (Lean.Level.param `u_1)))
+    (Lean.Expr.forallE
+      `standing1
+      (Lean.Expr.app
+        (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.InnerProductSpace [Lean.Level.param `u_1]) (Lean.Expr.bvar 0))
+        (Lean.Expr.bvar 1))
+      (Lean.Expr.forallE
+        `h
+        (Lean.Expr.app
+          (Lean.Expr.app
+            (Lean.Expr.app
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.const `Corpus.Axler.IsFiniteDimensional [Lean.Level.param `u_1])
+                  (Lean.Expr.bvar 2))
+                (Lean.Expr.bvar 1))
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.const `Corpus.Axler.InnerProductSpace.toVectorSpace [Lean.Level.param `u_1])
+                    (Lean.Expr.bvar 1))
+                  (Lean.Expr.bvar 2))
+                (Lean.Expr.bvar 0)))
+            (Lean.Expr.app
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                  (Lean.Expr.bvar 1))
+                (Lean.Expr.bvar 2))
+              (Lean.Expr.bvar 0)))
+          (Lean.Expr.app (Lean.Expr.const `Set.univ [Lean.Level.param `u_1]) (Lean.Expr.bvar 1)))
+        (Lean.Expr.forallE
+          `m
+          (Lean.Expr.const `Nat [])
+          (Lean.Expr.forallE
+            `e
+            (Lean.Expr.forallE
+              `a
+              (Lean.Expr.app (Lean.Expr.const `Fin []) (Lean.Expr.bvar 0))
+              (Lean.Expr.bvar 4)
+              (Lean.BinderInfo.default))
+            (Lean.Expr.forallE
+              `h
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.const `Corpus.Axler.IsOrthonormal [Lean.Level.param `u_1])
+                          (Lean.Expr.bvar 5))
+                        (Lean.Expr.bvar 4))
+                      (Lean.Expr.bvar 3))
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                          (Lean.Expr.bvar 4))
+                        (Lean.Expr.bvar 5))
+                      (Lean.Expr.bvar 3)))
+                  (Lean.Expr.bvar 1))
+                (Lean.Expr.bvar 0))
+              (Lean.Expr.forallE
+                `h
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.zero)]) (Lean.Expr.const `Nat []))
+                    (Lean.Expr.bvar 2))
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.dim [Lean.Level.param `u_1]) (Lean.Expr.bvar 6))
+                          (Lean.Expr.bvar 5))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.const `Corpus.Axler.InnerProductSpace.toVectorSpace [Lean.Level.param `u_1])
+                              (Lean.Expr.bvar 5))
+                            (Lean.Expr.bvar 6))
+                          (Lean.Expr.bvar 4)))
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                            (Lean.Expr.bvar 5))
+                          (Lean.Expr.bvar 6))
+                        (Lean.Expr.bvar 4)))
+                    (Lean.Expr.app (Lean.Expr.const `Set.univ [Lean.Level.param `u_1]) (Lean.Expr.bvar 5))))
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.const `Corpus.Axler.IsOrthonormalBasis [Lean.Level.param `u_1])
+                              (Lean.Expr.bvar 7))
+                            (Lean.Expr.bvar 6))
+                          (Lean.Expr.bvar 5))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                              (Lean.Expr.bvar 6))
+                            (Lean.Expr.bvar 7))
+                          (Lean.Expr.bvar 5)))
+                      (Lean.Expr.app (Lean.Expr.const `Set.univ [Lean.Level.param `u_1]) (Lean.Expr.bvar 6)))
+                    (Lean.Expr.bvar 3))
+                  (Lean.Expr.bvar 2))
+                (Lean.BinderInfo.default))
+              (Lean.BinderInfo.default))
+            (Lean.BinderInfo.implicit))
+          (Lean.BinderInfo.implicit))
+        (Lean.BinderInfo.default))
+      (Lean.BinderInfo.instImplicit))
+    (Lean.BinderInfo.implicit))
+  (Lean.BinderInfo.implicit)
+Accepted value (Expr): Lean.Expr.lam
+  `F
+  (Lean.Expr.const `Corpus.Axler.RealOrComplex [])
+  (Lean.Expr.lam
+    `V
+    (Lean.Expr.sort (Lean.Level.succ (Lean.Level.param `u_1)))
+    (Lean.Expr.lam
+      `standing1
+      (Lean.Expr.app
+        (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.InnerProductSpace [Lean.Level.param `u_1]) (Lean.Expr.bvar 0))
+        (Lean.Expr.bvar 1))
+      (Lean.Expr.lam
+        `h✝
+        (Lean.Expr.app
+          (Lean.Expr.app
+            (Lean.Expr.app
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.const `Corpus.Axler.IsFiniteDimensional [Lean.Level.param `u_1])
+                  (Lean.Expr.bvar 2))
+                (Lean.Expr.bvar 1))
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.const `Corpus.Axler.InnerProductSpace.toVectorSpace [Lean.Level.param `u_1])
+                    (Lean.Expr.bvar 1))
+                  (Lean.Expr.bvar 2))
+                (Lean.Expr.bvar 0)))
+            (Lean.Expr.app
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                  (Lean.Expr.bvar 1))
+                (Lean.Expr.bvar 2))
+              (Lean.Expr.bvar 0)))
+          (Lean.Expr.app (Lean.Expr.const `Set.univ [Lean.Level.param `u_1]) (Lean.Expr.bvar 1)))
+        (Lean.Expr.lam
+          `m
+          (Lean.Expr.const `Nat [])
+          (Lean.Expr.lam
+            `e
+            (Lean.Expr.forallE
+              `a
+              (Lean.Expr.app (Lean.Expr.const `Fin []) (Lean.Expr.bvar 0))
+              (Lean.Expr.bvar 4)
+              (Lean.BinderInfo.default))
+            (Lean.Expr.lam
+              `h✝
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.const `Corpus.Axler.IsOrthonormal [Lean.Level.param `u_1])
+                          (Lean.Expr.bvar 5))
+                        (Lean.Expr.bvar 4))
+                      (Lean.Expr.bvar 3))
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                          (Lean.Expr.bvar 4))
+                        (Lean.Expr.bvar 5))
+                      (Lean.Expr.bvar 3)))
+                  (Lean.Expr.bvar 1))
+                (Lean.Expr.bvar 0))
+              (Lean.Expr.lam
+                `h✝
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.zero)]) (Lean.Expr.const `Nat []))
+                    (Lean.Expr.bvar 2))
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.dim [Lean.Level.param `u_1]) (Lean.Expr.bvar 6))
+                          (Lean.Expr.bvar 5))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.const `Corpus.Axler.InnerProductSpace.toVectorSpace [Lean.Level.param `u_1])
+                              (Lean.Expr.bvar 5))
+                            (Lean.Expr.bvar 6))
+                          (Lean.Expr.bvar 4)))
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                            (Lean.Expr.bvar 5))
+                          (Lean.Expr.bvar 6))
+                        (Lean.Expr.bvar 4)))
+                    (Lean.Expr.app (Lean.Expr.const `Set.univ [Lean.Level.param `u_1]) (Lean.Expr.bvar 5))))
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.const `ArtaCore.Rule.note [])
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.LinIndep [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 7))
+                                  (Lean.Expr.bvar 6))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const
+                                        `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                        [Lean.Level.param `u_1])
+                                      (Lean.Expr.bvar 6))
+                                    (Lean.Expr.bvar 7))
+                                  (Lean.Expr.bvar 5)))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 6))
+                                  (Lean.Expr.bvar 7))
+                                (Lean.Expr.bvar 5)))
+                            (Lean.Expr.bvar 3))
+                          (Lean.Expr.bvar 2)))
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.IsOrthonormalBasis [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 7))
+                                  (Lean.Expr.bvar 6))
+                                (Lean.Expr.bvar 5))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 6))
+                                  (Lean.Expr.bvar 7))
+                                (Lean.Expr.bvar 5)))
+                            (Lean.Expr.app (Lean.Expr.const `Set.univ [Lean.Level.param `u_1]) (Lean.Expr.bvar 6)))
+                          (Lean.Expr.bvar 3))
+                        (Lean.Expr.bvar 2)))
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.orthonormal_linIndep [Lean.Level.param `u_1])
+                                (Lean.Expr.bvar 7))
+                              (Lean.Expr.bvar 6))
+                            (Lean.Expr.bvar 5))
+                          (Lean.Expr.bvar 3))
+                        (Lean.Expr.bvar 2))
+                      (Lean.Expr.bvar 1)))
+                  (Lean.Expr.lam
+                    (Lean.Name.mkNum `artaParsed 0)
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.LinIndep [Lean.Level.param `u_1])
+                                (Lean.Expr.bvar 7))
+                              (Lean.Expr.bvar 6))
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.const
+                                    `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                    [Lean.Level.param `u_1])
+                                  (Lean.Expr.bvar 6))
+                                (Lean.Expr.bvar 7))
+                              (Lean.Expr.bvar 5)))
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                                (Lean.Expr.bvar 6))
+                              (Lean.Expr.bvar 7))
+                            (Lean.Expr.bvar 5)))
+                        (Lean.Expr.bvar 3))
+                      (Lean.Expr.bvar 2))
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.const `ArtaCore.Rule.note [])
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const `Corpus.Axler.IsBasis [Lean.Level.param `u_1])
+                                          (Lean.Expr.bvar 8))
+                                        (Lean.Expr.bvar 7))
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const
+                                              `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                              [Lean.Level.param `u_1])
+                                            (Lean.Expr.bvar 7))
+                                          (Lean.Expr.bvar 8))
+                                        (Lean.Expr.bvar 6)))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const
+                                            `Corpus.Axler.InnerProductSpace.scalars
+                                            [Lean.Level.param `u_1])
+                                          (Lean.Expr.bvar 7))
+                                        (Lean.Expr.bvar 8))
+                                      (Lean.Expr.bvar 6)))
+                                  (Lean.Expr.bvar 4))
+                                (Lean.Expr.bvar 3))
+                              (Lean.Expr.app (Lean.Expr.const `Set.univ [Lean.Level.param `u_1]) (Lean.Expr.bvar 7))))
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `Corpus.Axler.IsOrthonormalBasis [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 8))
+                                      (Lean.Expr.bvar 7))
+                                    (Lean.Expr.bvar 6))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const
+                                          `Corpus.Axler.InnerProductSpace.scalars
+                                          [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 7))
+                                      (Lean.Expr.bvar 8))
+                                    (Lean.Expr.bvar 6)))
+                                (Lean.Expr.app (Lean.Expr.const `Set.univ [Lean.Level.param `u_1]) (Lean.Expr.bvar 7)))
+                              (Lean.Expr.bvar 4))
+                            (Lean.Expr.bvar 3)))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `Corpus.Axler.isBasis_of_linIndep [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 8))
+                                      (Lean.Expr.bvar 7))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const
+                                            `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                            [Lean.Level.param `u_1])
+                                          (Lean.Expr.bvar 7))
+                                        (Lean.Expr.bvar 8))
+                                      (Lean.Expr.bvar 6)))
+                                  (Lean.Expr.bvar 5))
+                                (Lean.Expr.bvar 4))
+                              (Lean.Expr.bvar 3))
+                            (Lean.Expr.bvar 1))
+                          (Lean.Expr.bvar 0)))
+                      (Lean.Expr.lam
+                        (Lean.Name.mkNum `artaParsed 1)
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const `Corpus.Axler.IsBasis [Lean.Level.param `u_1])
+                                      (Lean.Expr.bvar 8))
+                                    (Lean.Expr.bvar 7))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const
+                                          `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                          [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 7))
+                                      (Lean.Expr.bvar 8))
+                                    (Lean.Expr.bvar 6)))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                                      (Lean.Expr.bvar 7))
+                                    (Lean.Expr.bvar 8))
+                                  (Lean.Expr.bvar 6)))
+                              (Lean.Expr.bvar 4))
+                            (Lean.Expr.bvar 3))
+                          (Lean.Expr.app (Lean.Expr.const `Set.univ [Lean.Level.param `u_1]) (Lean.Expr.bvar 7)))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `And.intro [])
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Corpus.Axler.IsOrthonormal [Lean.Level.param `u_1])
+                                            (Lean.Expr.bvar 9))
+                                          (Lean.Expr.bvar 8))
+                                        (Lean.Expr.bvar 7))
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const
+                                              `Corpus.Axler.InnerProductSpace.scalars
+                                              [Lean.Level.param `u_1])
+                                            (Lean.Expr.bvar 8))
+                                          (Lean.Expr.bvar 9))
+                                        (Lean.Expr.bvar 7)))
+                                    (Lean.Expr.bvar 5))
+                                  (Lean.Expr.bvar 4)))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Corpus.Axler.IsBasis [Lean.Level.param `u_1])
+                                            (Lean.Expr.bvar 9))
+                                          (Lean.Expr.bvar 8))
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const
+                                                `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                                [Lean.Level.param `u_1])
+                                              (Lean.Expr.bvar 8))
+                                            (Lean.Expr.bvar 9))
+                                          (Lean.Expr.bvar 7)))
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const
+                                              `Corpus.Axler.InnerProductSpace.scalars
+                                              [Lean.Level.param `u_1])
+                                            (Lean.Expr.bvar 8))
+                                          (Lean.Expr.bvar 9))
+                                        (Lean.Expr.bvar 7)))
+                                    (Lean.Expr.bvar 5))
+                                  (Lean.Expr.bvar 4))
+                                (Lean.Expr.app (Lean.Expr.const `Set.univ [Lean.Level.param `u_1]) (Lean.Expr.bvar 8))))
+                            (Lean.Expr.bvar 3))
+                          (Lean.Expr.bvar 0))
+                        (Lean.BinderInfo.default)))
+                    (Lean.BinderInfo.default)))
+                (Lean.BinderInfo.default))
+              (Lean.BinderInfo.default))
+            (Lean.BinderInfo.implicit))
+          (Lean.BinderInfo.implicit))
+        (Lean.BinderInfo.default))
+      (Lean.BinderInfo.instImplicit))
+    (Lean.BinderInfo.implicit))
+  (Lean.BinderInfo.implicit)

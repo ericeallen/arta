@@ -1,0 +1,11 @@
+core_path	before_line	source_sentence
+#[]	6	Let a ∈ Fin m → F
+#[0]	7	Suppose ∑ k, a k • e k = 0
+#[0, 0]	8	By 6.24, ∑ k, ‖a k‖ ^ 2 = 0
+#[0, 0, 1]	11	We claim that ∀ k, 0 ≤ ‖a k‖ ^ 2
+#[0, 0, 1, 0]	12	Let k ∈ Fin m
+#[0, 0, 1, 0, 0]	13	Then 0 ≤ ‖a k‖ ^ 2
+#[0, 0, 1, 1]	15	Hence ∀ k, ‖a k‖ ^ 2 = 0
+#[0, 0, 1, 1, 1]	17	Let k ∈ Fin m
+#[0, 0, 1, 1, 1, 0]	18	We have ‖a k‖ = 0
+#[0, 0, 1, 1, 1, 0, 1]	20	Then a k = 0, as desired

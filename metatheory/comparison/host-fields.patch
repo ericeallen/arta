@@ -1,0 +1,72 @@
+diff --git a/Arta/Host.lean b/Arta/Host.lean
+--- a/Arta/Host.lean
++++ b/Arta/Host.lean
+@@ -4 +4,2 @@ import Arta.Term
+-typing, equality and reading contracts. FullHost adds the block and realization contracts. -/
++typing, equality and reading contracts of the metatheory. FullHost adds further
++equality and reading clauses, declaration blocks and realizations. -/
+@@ -118,2 +119,2 @@ def HeadType (Sg : Signature) (U : Nat) (Γ : Telescope) (head T : Term) : Prop
+-/-- X2(c) applies to constants at the declared universe instance and local
+-variables, never to local definitions. J-App's general HeadType is separate. -/
++/-- An eligible head for X2(c) is a constant at the universe instance used or a local
++entry without a definition (a variable or a fact). -/
+@@ -216,3 +216,0 @@ structure Host where
+-  /-- H2. Extending a well-formed signature in declaration order preserves equality. -/
+-  H2_sigEqual : SigWellFormed typing S → SigWellFormed typing Sg → S.Sublist Sg →
+-    equal S U Γ a b → equal Sg U Γ a b
+@@ -242 +240,3 @@ structure Host where
+-  /-- H4. A transparent constant equals its body at the chosen universe instance. -/
++  /-- H4. A transparent constant equals its body at the chosen universe instance. The universe-scope
++  regressions use this clause to unfold a polymorphic constant in a monomorphic item and to
++  check the transparent case of a realization. -/
+@@ -266,4 +265,0 @@ structure Host where
+-  /-- H6. A successful reading requires a well-formed telescope and a well-sorted expected type if
+-  supplied. -/
+-  H6_wf : read Sg U L N Γ s expected = some e → WellFormed typing Sg U Γ ∧
+-    (∀ A, expected = some A → ∃ u, typing Sg U Γ A (.sort u))
+@@ -272,7 +267,0 @@ structure Host where
+-  /-- H6. Identify a proof argument p : P of e outside instance-implicit positions. -/
+-  nonInstanceProofArgument : Term → Term → Term → Prop
+-  /-- H6. Such an argument of a stated reading is a fact of Γ at its exact formula and occurs in
+-  the result. -/
+-  H6_proofArgument : statedTree Sg N Γ s → read Sg U L N Γ s expected = some e →
+-    nonInstanceProofArgument e p P → ∃ h, p = .free h ∧ ∃ entry ∈ Γ,
+-      entry.name = h ∧ entry.type = P ∧ entry.value = none ∧ typing Sg U Γ P .prop ∧ e.occurs h
+@@ -299,3 +287,0 @@ structure Host where
+-  /-- X3. Drop an assumption absent from both sides of an equality and the remaining entries. -/
+-  X3_equal : equal Sg U (Γ.bind x A ++ Δ) e f → ¬ e.occurs x → ¬ f.occurs x →
+-    (∀ d ∈ Δ, ¬ Telescope.mentions d x) → equal Sg U (Γ ++ Δ) e f
+@@ -309 +295,3 @@ structure Host where
+-/-- FullHost adds H7 (declaration blocks) and H8 (realizations). T1⁺ and T2 quantify over Host. -/
++/-- FullHost also requires the appendix's equality clauses for signature weakening and telescope
++strengthening, and its proof-argument clause for stated terms. H7 covers declaration blocks and
++H8 covers realizations. T1⁺ and T2 quantify over Host. -/
+@@ -310,0 +299,14 @@ structure FullHost extends Host where
++  /-- H2. Extending a well-formed signature in declaration order preserves equality. -/
++  H2_sigEqual : SigWellFormed typing S → SigWellFormed typing Sg → S.Sublist Sg →
++    equal S U Γ a b → equal Sg U Γ a b
++  /-- H6. Identify a proof argument p : P of e outside instance-implicit positions. -/
++  nonInstanceProofArgument : Term → Term → Term → Prop
++  /-- H6. Such an argument of a stated reading is a fact of Γ at its exact formula and occurs in
++  the result. -/
++  H6_proofArgument : statedTree Sg N Γ s → read Sg U L N Γ s expected = some e →
++    nonInstanceProofArgument e p P → ∃ h, p = .free h ∧ ∃ entry ∈ Γ,
++      entry.name = h ∧ entry.type = P ∧ entry.value = none ∧ typing Sg U Γ P .prop ∧ e.occurs h
++  /-- X3. Drop an assumption absent from both sides of an equality and the remaining entries. -/
++  X3_equal : equal Sg U (Γ.bind x A ++ Δ) e f → ¬ e.occurs x → ¬ f.occurs x →
++    (∀ d ∈ Δ, ¬ Telescope.mentions d x) → equal Sg U (Γ ++ Δ) e f
++
+@@ -346,0 +349,13 @@ abbrev IsProp (H : Host) (Sg : Signature) (U : Nat) (Γ : Telescope) (A : Term)
++
++/-- A successful read has a well-formed telescope and, when given an expected type, that type
++has a sort. This part of H6 follows by applying validity (X1) to the reader's typing judgment. -/
++theorem H6_wf (self : Host) {Sg U L N Γ s expected e}
++    (success : self.read Sg U L N Γ s expected = some e) :
++    self.WF Sg U Γ ∧ (∀ A, expected = some A → self.IsType Sg U Γ A) := by
++  cases expected with
++  | none =>
++    obtain ⟨_, typed⟩ := self.H6_infer success
++    exact ⟨(self.X1 typed).1, fun A eq => (Option.some_ne_none A eq.symm).elim⟩
++  | some A =>
++    obtain ⟨wf, sorted⟩ := self.X1 (self.H6_expected success)
++    exact ⟨wf, fun _ eq => Option.some.inj eq ▸ sorted⟩

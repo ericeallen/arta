@@ -1,0 +1,9 @@
+core_path	before_line	source_sentence
+#[]	6	We have ⟪u, v⟫ = 0
+#[1]	8	We have ⟪v, u⟫ = 0
+#[1, 1]	10	We have ‖u + v‖ ^ 2 = ⟪u + v, u + v⟫
+#[1, 1, 0]	10	We have ‖u + v‖ ^ 2 = ⟪u + v, u + v⟫
+#[1, 1, 0, 1]	10	We have ‖u + v‖ ^ 2 = ⟪u + v, u + v⟫
+#[1, 1, 0, 1, 1]	10	We have ‖u + v‖ ^ 2 = ⟪u + v, u + v⟫
+#[1, 1, 0, 1, 1, 1]	10	We have ‖u + v‖ ^ 2 = ⟪u + v, u + v⟫
+#[1, 1, 1]	16	Hence ‖u + v‖ ^ 2 = ‖u‖ ^ 2 + ‖v‖ ^ 2, as desired

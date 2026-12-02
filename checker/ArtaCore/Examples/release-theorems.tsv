@@ -1,0 +1,12 @@
+# Qualified theorem, declaring module, reviewed example interface.
+Corpus.Axler.zero_smul	Corpus.Axler.Ch1B	zero_smul
+Corpus.Axler.scalar_neg_smul	Corpus.Axler.Ch2A	scalar_neg_smul
+Corpus.Axler.linear_map_zero	Corpus.Axler.Ch3A	linear_map_zero
+Corpus.Axler.ordered_degrees_independent	Corpus.Axler.Ch4	ordered_degrees_independent
+Corpus.Axler.pythagoras	Corpus.Axler.Ch6A	pythagoras
+Corpus.Axler.norm_basic	Corpus.Axler.Ch6A	norm_basic
+Corpus.Axler.orthogonality_zero	Corpus.Axler.Ch6A	orthogonality_zero
+Corpus.Axler.parallelogram	Corpus.Axler.Ch6A	parallelogram
+Corpus.Axler.orthonormal_linIndep	Corpus.Axler.Ch6B	orthonormal_linIndep
+Corpus.Axler.bessel	Corpus.Axler.Ch6B	bessel_6_26
+Corpus.Axler.orthonormal_length_dim	Corpus.Axler.Ch6B	orthonormal_length_dim

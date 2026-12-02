@@ -1,0 +1,2257 @@
+ACCEPTED
+Arta core derivation.
+Implementation commit: f15b2924fdb42d4de024513773ae0dbc8152c559
+The complete closed term was accepted as a theorem by Lean's kernel.
+The independent checker reconstructed the proof and compared its assembled
+type and value structurally up to bound names with that accepted artifact.
+Both comparisons passed; all 0 leaf records were consumed.
+Kernel calls: 3860; distinct replay environments: 1.
+The complete closed artifact and recorded universe inputs are included below.
+
+
+Goal: (∀ (v : V), IsOrthogonal 0 v) ∧ ∀ (v : V), IsOrthogonal v v ↔ v = 0
+
+Source rule skeleton (AST paths; written arguments only).
+Inferred arguments, leaf terms and typed telescopes belong to the checked record.
+root  Split
+root.part[0]  part  «(a)»
+root.part[0]  Let  v : [computed carrier of V]
+root.part[0].rest  Show  0 is orthogonal to v
+root.part[0].rest.obligation  O-Just  (plain; ⋆; [Corpus.Axler.inner_basic])
+root.part[0].rest.obligation.justification  J-Term  inner_basic.2.1 v
+root.part[1]  part  «(b)»
+root.part[1]  Let  v : [computed carrier of V]
+root.part[1].rest  Show  v is orthogonal to v ↔ v = 0
+root.part[1].rest.obligation  O-Just  (plain; ⋆; [Corpus.Axler.inner_definite])
+root.part[1].rest.obligation.justification  J-Term  inner_definite v
+
+Source origins (original source lines; local listing lines in source-map.tsv):
+SOURCE_NODE #[] LINE 540
+SOURCE_NODE #[0] LINE 541
+SOURCE_NODE #[0, 0] LINE 542
+SOURCE_NODE #[1] LINE 545
+SOURCE_NODE #[1, 0] LINE 546
+
+Successful recomputed judgments (postorder):
+
+#[0, 0, 0]: O-Just
+Signature: 10618 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v]
+Goal: IsOrthogonal 0 v
+
+#[0, 0]: Show
+Signature: 10618 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v]
+Goal: IsOrthogonal 0 v
+
+#[0]: Let
+Signature: 10618 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17]
+Goal: ∀ (v : V), IsOrthogonal 0 v
+
+#[1, 0, 0]: O-Just
+Signature: 10618 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, «(a)», v]
+Goal: IsOrthogonal v v ↔ v = 0
+
+#[1, 0]: Show
+Signature: 10618 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, «(a)», v]
+Goal: IsOrthogonal v v ↔ v = 0
+
+#[1]: Let
+Signature: 10618 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, «(a)»]
+Goal: ∀ (v : V), IsOrthogonal v v ↔ v = 0
+
+#[]: Split
+Signature: 10618 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17]
+Goal: (∀ (v : V), IsOrthogonal 0 v) ∧ ∀ (v : V), IsOrthogonal v v ↔ v = 0
+
+Prop-valued instance arguments inserted by reading (H6):
+
+Source: 0 is orthogonal to v
+Callee: @IsOrthogonal F V standing1✝
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778538)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778537)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778539))
+
+Source: inner_basic.2.1 v
+Callee: @Arta.Standing.numeralScalars V F.carrier
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778538)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778537)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778539))
+
+Source: inner_basic.2.1 v
+Callee: @LinearMap F V standing1✝.toVectorSpace
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778538)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778537)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778539))
+
+Source: inner_basic.2.1 v
+Callee: @LinearMap F V standing1✝.toVectorSpace
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778538)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778537)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778539))
+
+Source: inner_basic.2.1 v
+Callee: @LinearMap.toFun F V standing1✝.toVectorSpace
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778538)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778537)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778539))
+
+Source: inner_basic.2.1 v
+Callee: @Arta.Standing.numeralScalars V F.carrier
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778538)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778537)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778539))
+
+Source: v is orthogonal to v ↔ v = 0
+Callee: @IsOrthogonal F V standing1✝
+Instance type: Arta.Standing.Scalars V F.carrier
+Instance: InnerProductSpace.scalars
+Instance constants: [Corpus.Axler.InnerProductSpace.scalars]
+Instance (Expr): Lean.Expr.app
+  (Lean.Expr.app
+    (Lean.Expr.app
+      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778538)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778537)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1778539))
+
+Recorded universe inputs: 3 rule constant records; 6 written readings.
+Every rule constant record was consumed and every written reading was verified.
+Native reading completed defaults, instances, coercions, and postponed syntax before the checker applied recorded universe vectors.
+Witnesses carry universe vectors in Expr.const nodes; written readings record only vectors in constant-occurrence preorder.
+
+Rule constant universe instances:
+
+RULE_CONSTANT #[]: And.intro, occurrence 0
+Universe vector: []
+
+RULE_CONSTANT #[]: ArtaCore.Rule.note, occurrence 0
+Universe vector: []
+
+RULE_CONSTANT #[]: ArtaCore.Rule.note, occurrence 1
+Universe vector: []
+
+Verified written readings (universe vectors in constant-occurrence preorder):
+
+WRITTEN_READING 0
+Source: "V"
+Constant-occurrence universe vectors: #[]
+
+WRITTEN_READING 1
+Source: "0 is orthogonal to v"
+Constant-occurrence universe vectors: #[[Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1]]
+
+WRITTEN_READING 2
+Source: "inner_basic.2.1 v"
+Constant-occurrence universe vectors: #[[], [Lean.Level.succ (Lean.Level.zero)], [], [Lean.Level.param `u_1], [Lean.Level.param `u_1],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.zero], [], [Lean.Level.zero],
+  [], [Lean.Level.zero], [], [], [], [Lean.Level.succ (Lean.Level.zero)], [], [Lean.Level.param `u_1],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.zero],
+  [], [Lean.Level.zero], [], [Lean.Level.zero], [], [], [], [Lean.Level.succ (Lean.Level.zero)], [],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1, Lean.Level.param `u_1, Lean.Level.param `u_1],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1],
+  [Lean.Level.zero, Lean.Level.zero, Lean.Level.zero], [], [], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1], [], [Lean.Level.succ (Lean.Level.zero)], [],
+  [Lean.Level.param `u_1], [Lean.Level.zero, Lean.Level.param `u_1, Lean.Level.param `u_1], [],
+  [Lean.Level.zero, Lean.Level.param `u_1], [], [Lean.Level.param `u_1], [Lean.Level.param `u_1],
+  [Lean.Level.param `u_1], [Lean.Level.zero, Lean.Level.zero, Lean.Level.zero], [], [], [], [Lean.Level.zero], [],
+  [Lean.Level.zero], [], [Lean.Level.zero], [], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [],
+  [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [],
+  [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [],
+  [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [],
+  [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [], [Lean.Level.zero], [],
+  [], [Lean.Level.param `u_1], [], [Lean.Level.succ (Lean.Level.param `u_1)], [Lean.Level.param `u_1, Lean.Level.zero],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1], [], [], [Lean.Level.param `u_1, Lean.Level.zero],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1], [], [], [Lean.Level.succ (Lean.Level.zero)], [],
+  [Lean.Level.param `u_1, Lean.Level.zero], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [], [],
+  [Lean.Level.param `u_1], [], [Lean.Level.succ (Lean.Level.zero)], [], [Lean.Level.param `u_1],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.zero],
+  [], [Lean.Level.zero], [], [Lean.Level.zero], [], [], [], [Lean.Level.succ (Lean.Level.zero)], [],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1],
+  [Lean.Level.param `u_1], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [], [],
+  [Lean.Level.succ (Lean.Level.zero)], [], [Lean.Level.param `u_1],
+  [Lean.Level.param `u_1, Lean.Level.param `u_1, Lean.Level.param `u_1], [Lean.Level.param `u_1],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.zero, Lean.Level.zero, Lean.Level.zero], [], [], [],
+  [Lean.Level.zero], [], [Lean.Level.zero], [], [], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [],
+  [Lean.Level.succ (Lean.Level.zero)], [], [Lean.Level.param `u_1],
+  [Lean.Level.zero, Lean.Level.param `u_1, Lean.Level.param `u_1], [], [Lean.Level.zero, Lean.Level.param `u_1], [],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1],
+  [Lean.Level.zero, Lean.Level.zero, Lean.Level.zero], [], [], [], [Lean.Level.zero], [], [Lean.Level.zero], [],
+  [Lean.Level.zero], [], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [],
+  [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [],
+  [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [], [Lean.Level.zero], [],
+  [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [],
+  [Lean.Level.zero], [], [Lean.Level.zero], [], [Lean.Level.zero], [], [], [Lean.Level.zero], [], [],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1]]
+
+WRITTEN_READING 3
+Source: "V"
+Constant-occurrence universe vectors: #[]
+
+WRITTEN_READING 4
+Source: "v is orthogonal to v ↔ v = 0"
+Constant-occurrence universe vectors: #[[], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.succ (Lean.Level.param `u_1)],
+  [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1], [Lean.Level.param `u_1]]
+
+WRITTEN_READING 5
+Source: "inner_definite v"
+Constant-occurrence universe vectors: #[[Lean.Level.param `u_1]]
+
+Complete closed artifact (including all witness constant universe vectors):
+Accepted type (Expr): Lean.Expr.forallE
+  `F
+  (Lean.Expr.const `Corpus.Axler.RealOrComplex [])
+  (Lean.Expr.forallE
+    `V
+    (Lean.Expr.sort (Lean.Level.succ (Lean.Level.param `u_1)))
+    (Lean.Expr.forallE
+      `standing1
+      (Lean.Expr.app
+        (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.InnerProductSpace [Lean.Level.param `u_1]) (Lean.Expr.bvar 0))
+        (Lean.Expr.bvar 1))
+      (Lean.Expr.app
+        (Lean.Expr.app
+          (Lean.Expr.const `And [])
+          (Lean.Expr.forallE
+            `v
+            (Lean.Expr.bvar 1)
+            (Lean.Expr.app
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.const `Corpus.Axler.IsOrthogonal [Lean.Level.param `u_1])
+                        (Lean.Expr.bvar 3))
+                      (Lean.Expr.bvar 2))
+                    (Lean.Expr.bvar 1))
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                        (Lean.Expr.bvar 2))
+                      (Lean.Expr.bvar 3))
+                    (Lean.Expr.bvar 1)))
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1]) (Lean.Expr.bvar 2))
+                    (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                  (Lean.Expr.app
+                    (Lean.Expr.app (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1]) (Lean.Expr.bvar 2))
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                          (Lean.Expr.bvar 2))
+                        (Lean.Expr.bvar 3))
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.const `Corpus.Axler.InnerProductSpace.toVectorSpace [Lean.Level.param `u_1])
+                            (Lean.Expr.bvar 2))
+                          (Lean.Expr.bvar 3))
+                        (Lean.Expr.bvar 1))))))
+              (Lean.Expr.bvar 0))
+            (Lean.BinderInfo.default)))
+        (Lean.Expr.forallE
+          `v
+          (Lean.Expr.bvar 1)
+          (Lean.Expr.app
+            (Lean.Expr.app
+              (Lean.Expr.const `Iff [])
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.const `Corpus.Axler.IsOrthogonal [Lean.Level.param `u_1])
+                          (Lean.Expr.bvar 3))
+                        (Lean.Expr.bvar 2))
+                      (Lean.Expr.bvar 1))
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                          (Lean.Expr.bvar 2))
+                        (Lean.Expr.bvar 3))
+                      (Lean.Expr.bvar 1)))
+                  (Lean.Expr.bvar 0))
+                (Lean.Expr.bvar 0)))
+            (Lean.Expr.app
+              (Lean.Expr.app
+                (Lean.Expr.app (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.param `u_1)]) (Lean.Expr.bvar 2))
+                (Lean.Expr.bvar 0))
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.app (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1]) (Lean.Expr.bvar 2))
+                  (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                (Lean.Expr.app
+                  (Lean.Expr.app (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1]) (Lean.Expr.bvar 2))
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                        (Lean.Expr.bvar 2))
+                      (Lean.Expr.bvar 3))
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.const `Corpus.Axler.InnerProductSpace.toVectorSpace [Lean.Level.param `u_1])
+                          (Lean.Expr.bvar 2))
+                        (Lean.Expr.bvar 3))
+                      (Lean.Expr.bvar 1)))))))
+          (Lean.BinderInfo.default)))
+      (Lean.BinderInfo.instImplicit))
+    (Lean.BinderInfo.implicit))
+  (Lean.BinderInfo.implicit)
+Accepted value (Expr): Lean.Expr.lam
+  `F
+  (Lean.Expr.const `Corpus.Axler.RealOrComplex [])
+  (Lean.Expr.lam
+    `V
+    (Lean.Expr.sort (Lean.Level.succ (Lean.Level.param `u_1)))
+    (Lean.Expr.lam
+      `standing1
+      (Lean.Expr.app
+        (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.InnerProductSpace [Lean.Level.param `u_1]) (Lean.Expr.bvar 0))
+        (Lean.Expr.bvar 1))
+      (Lean.Expr.app
+        (Lean.Expr.app
+          (Lean.Expr.app
+            (Lean.Expr.app
+              (Lean.Expr.const `ArtaCore.Rule.note [])
+              (Lean.Expr.forallE
+                `v
+                (Lean.Expr.bvar 1)
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.const `Corpus.Axler.IsOrthogonal [Lean.Level.param `u_1])
+                            (Lean.Expr.bvar 3))
+                          (Lean.Expr.bvar 2))
+                        (Lean.Expr.bvar 1))
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                            (Lean.Expr.bvar 2))
+                          (Lean.Expr.bvar 3))
+                        (Lean.Expr.bvar 1)))
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1]) (Lean.Expr.bvar 2))
+                        (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                      (Lean.Expr.app
+                        (Lean.Expr.app (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1]) (Lean.Expr.bvar 2))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                              (Lean.Expr.bvar 2))
+                            (Lean.Expr.bvar 3))
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.InnerProductSpace.toVectorSpace [Lean.Level.param `u_1])
+                                (Lean.Expr.bvar 2))
+                              (Lean.Expr.bvar 3))
+                            (Lean.Expr.bvar 1))))))
+                  (Lean.Expr.bvar 0))
+                (Lean.BinderInfo.default)))
+            (Lean.Expr.app
+              (Lean.Expr.app
+                (Lean.Expr.const `And [])
+                (Lean.Expr.forallE
+                  `v
+                  (Lean.Expr.bvar 1)
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.const `Corpus.Axler.IsOrthogonal [Lean.Level.param `u_1])
+                              (Lean.Expr.bvar 3))
+                            (Lean.Expr.bvar 2))
+                          (Lean.Expr.bvar 1))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                              (Lean.Expr.bvar 2))
+                            (Lean.Expr.bvar 3))
+                          (Lean.Expr.bvar 1)))
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1]) (Lean.Expr.bvar 2))
+                          (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                        (Lean.Expr.app
+                          (Lean.Expr.app (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1]) (Lean.Expr.bvar 2))
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                                (Lean.Expr.bvar 2))
+                              (Lean.Expr.bvar 3))
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.const
+                                    `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                    [Lean.Level.param `u_1])
+                                  (Lean.Expr.bvar 2))
+                                (Lean.Expr.bvar 3))
+                              (Lean.Expr.bvar 1))))))
+                    (Lean.Expr.bvar 0))
+                  (Lean.BinderInfo.default)))
+              (Lean.Expr.forallE
+                `v
+                (Lean.Expr.bvar 1)
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.const `Iff [])
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.IsOrthogonal [Lean.Level.param `u_1])
+                                (Lean.Expr.bvar 3))
+                              (Lean.Expr.bvar 2))
+                            (Lean.Expr.bvar 1))
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                                (Lean.Expr.bvar 2))
+                              (Lean.Expr.bvar 3))
+                            (Lean.Expr.bvar 1)))
+                        (Lean.Expr.bvar 0))
+                      (Lean.Expr.bvar 0)))
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.param `u_1)]) (Lean.Expr.bvar 2))
+                      (Lean.Expr.bvar 0))
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1]) (Lean.Expr.bvar 2))
+                        (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                      (Lean.Expr.app
+                        (Lean.Expr.app (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1]) (Lean.Expr.bvar 2))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                              (Lean.Expr.bvar 2))
+                            (Lean.Expr.bvar 3))
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.InnerProductSpace.toVectorSpace [Lean.Level.param `u_1])
+                                (Lean.Expr.bvar 2))
+                              (Lean.Expr.bvar 3))
+                            (Lean.Expr.bvar 1)))))))
+                (Lean.BinderInfo.default))))
+          (Lean.Expr.lam
+            `v
+            (Lean.Expr.bvar 1)
+            (Lean.Expr.app
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.const `And.left [])
+                    (Lean.Expr.forallE
+                      `v
+                      (Lean.Expr.bvar 2)
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.zero)])
+                            (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier []) (Lean.Expr.bvar 4)))
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const
+                                      `Corpus.Axler.InnerProductSpace.inner_product
+                                      [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 3))
+                                  (Lean.Expr.bvar 4))
+                                (Lean.Expr.bvar 2))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 3))
+                                  (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 3))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 3))
+                                      (Lean.Expr.bvar 4))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const
+                                            `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                            [Lean.Level.param `u_1])
+                                          (Lean.Expr.bvar 3))
+                                        (Lean.Expr.bvar 4))
+                                      (Lean.Expr.bvar 2))))))
+                            (Lean.Expr.bvar 0)))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.const `OfNat.ofNat [Lean.Level.zero])
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                (Lean.Expr.bvar 4)))
+                            (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.zero])
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                (Lean.Expr.bvar 4)))
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.zero])
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                    (Lean.Expr.bvar 4)))
+                                (Lean.Expr.bvar 4))
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
+                                (Lean.Expr.bvar 4))))))
+                      (Lean.BinderInfo.default)))
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.const `And [])
+                      (Lean.Expr.forallE
+                        `v
+                        (Lean.Expr.bvar 2)
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.zero)])
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                (Lean.Expr.bvar 4)))
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const
+                                        `Corpus.Axler.InnerProductSpace.inner_product
+                                        [Lean.Level.param `u_1])
+                                      (Lean.Expr.bvar 3))
+                                    (Lean.Expr.bvar 4))
+                                  (Lean.Expr.bvar 2))
+                                (Lean.Expr.bvar 0))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 3))
+                                  (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 3))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 3))
+                                      (Lean.Expr.bvar 4))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const
+                                            `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                            [Lean.Level.param `u_1])
+                                          (Lean.Expr.bvar 3))
+                                        (Lean.Expr.bvar 4))
+                                      (Lean.Expr.bvar 2)))))))
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `OfNat.ofNat [Lean.Level.zero])
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                  (Lean.Expr.bvar 4)))
+                              (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.zero])
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                  (Lean.Expr.bvar 4)))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.zero])
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                      (Lean.Expr.bvar 4)))
+                                  (Lean.Expr.bvar 4))
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
+                                  (Lean.Expr.bvar 4))))))
+                        (Lean.BinderInfo.default)))
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.const `And [])
+                        (Lean.Expr.forallE
+                          `u
+                          (Lean.Expr.bvar 2)
+                          (Lean.Expr.forallE
+                            `v
+                            (Lean.Expr.bvar 3)
+                            (Lean.Expr.forallE
+                              `w
+                              (Lean.Expr.bvar 4)
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.zero)])
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                      (Lean.Expr.bvar 6)))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const
+                                              `Corpus.Axler.InnerProductSpace.inner_product
+                                              [Lean.Level.param `u_1])
+                                            (Lean.Expr.bvar 5))
+                                          (Lean.Expr.bvar 6))
+                                        (Lean.Expr.bvar 4))
+                                      (Lean.Expr.bvar 2))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const
+                                                  `HAdd.hAdd
+                                                  [Lean.Level.param `u_1, Lean.Level.param `u_1, Lean.Level.param `u_1])
+                                                (Lean.Expr.bvar 5))
+                                              (Lean.Expr.bvar 5))
+                                            (Lean.Expr.bvar 5))
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const `instHAdd [Lean.Level.param `u_1])
+                                              (Lean.Expr.bvar 5))
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const
+                                                    `Corpus.Axler.VectorSpace.toAdd
+                                                    [Lean.Level.param `u_1])
+                                                  (Lean.Expr.bvar 5))
+                                                (Lean.Expr.bvar 6))
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const
+                                                      `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                                      [Lean.Level.param `u_1])
+                                                    (Lean.Expr.bvar 5))
+                                                  (Lean.Expr.bvar 6))
+                                                (Lean.Expr.bvar 4)))))
+                                        (Lean.Expr.bvar 1))
+                                      (Lean.Expr.bvar 0))))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const
+                                              `HAdd.hAdd
+                                              [Lean.Level.zero, Lean.Level.zero, Lean.Level.zero])
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                              (Lean.Expr.bvar 6)))
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                            (Lean.Expr.bvar 6)))
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                          (Lean.Expr.bvar 6)))
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const `instHAdd [Lean.Level.zero])
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                            (Lean.Expr.bvar 6)))
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const `Corpus.Axler.VectorSpace.toAdd [Lean.Level.zero])
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                (Lean.Expr.bvar 6)))
+                                            (Lean.Expr.bvar 6))
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
+                                            (Lean.Expr.bvar 6)))))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const
+                                                `Corpus.Axler.InnerProductSpace.inner_product
+                                                [Lean.Level.param `u_1])
+                                              (Lean.Expr.bvar 5))
+                                            (Lean.Expr.bvar 6))
+                                          (Lean.Expr.bvar 4))
+                                        (Lean.Expr.bvar 2))
+                                      (Lean.Expr.bvar 1)))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const
+                                              `Corpus.Axler.InnerProductSpace.inner_product
+                                              [Lean.Level.param `u_1])
+                                            (Lean.Expr.bvar 5))
+                                          (Lean.Expr.bvar 6))
+                                        (Lean.Expr.bvar 4))
+                                      (Lean.Expr.bvar 2))
+                                    (Lean.Expr.bvar 0))))
+                              (Lean.BinderInfo.default))
+                            (Lean.BinderInfo.default))
+                          (Lean.BinderInfo.default)))
+                      (Lean.Expr.forallE
+                        `a
+                        (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier []) (Lean.Expr.bvar 3))
+                        (Lean.Expr.forallE
+                          `u
+                          (Lean.Expr.bvar 3)
+                          (Lean.Expr.forallE
+                            `v
+                            (Lean.Expr.bvar 4)
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.zero)])
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                    (Lean.Expr.bvar 6)))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const
+                                            `Corpus.Axler.InnerProductSpace.inner_product
+                                            [Lean.Level.param `u_1])
+                                          (Lean.Expr.bvar 5))
+                                        (Lean.Expr.bvar 6))
+                                      (Lean.Expr.bvar 4))
+                                    (Lean.Expr.bvar 1))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const
+                                                `HSMul.hSMul
+                                                [Lean.Level.zero, Lean.Level.param `u_1, Lean.Level.param `u_1])
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                (Lean.Expr.bvar 6)))
+                                            (Lean.Expr.bvar 5))
+                                          (Lean.Expr.bvar 5))
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const
+                                                  `Arta.Standing.numeralScalars
+                                                  [Lean.Level.zero, Lean.Level.param `u_1])
+                                                (Lean.Expr.bvar 5))
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                (Lean.Expr.bvar 6)))
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const
+                                                    `Corpus.Axler.InnerProductSpace.scalars
+                                                    [Lean.Level.param `u_1])
+                                                  (Lean.Expr.bvar 5))
+                                                (Lean.Expr.bvar 6))
+                                              (Lean.Expr.bvar 4)))
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const
+                                                  `Corpus.Axler.VectorSpace.toSMul
+                                                  [Lean.Level.param `u_1])
+                                                (Lean.Expr.bvar 5))
+                                              (Lean.Expr.bvar 6))
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const
+                                                    `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                                    [Lean.Level.param `u_1])
+                                                  (Lean.Expr.bvar 5))
+                                                (Lean.Expr.bvar 6))
+                                              (Lean.Expr.bvar 4)))))
+                                      (Lean.Expr.bvar 2))
+                                    (Lean.Expr.bvar 0))))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const
+                                            `HMul.hMul
+                                            [Lean.Level.zero, Lean.Level.zero, Lean.Level.zero])
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                            (Lean.Expr.bvar 6)))
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                          (Lean.Expr.bvar 6)))
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                        (Lean.Expr.bvar 6)))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `instHMul [Lean.Level.zero])
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                          (Lean.Expr.bvar 6)))
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const `Arta.Almanac.Field.ScalarField.toMul [Lean.Level.zero])
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                            (Lean.Expr.bvar 6)))
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Arta.Almanac.RealOrComplex.scalar_field [Lean.Level.zero])
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                              (Lean.Expr.bvar 6)))
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Corpus.Axler.RealOrComplex.rclike [])
+                                            (Lean.Expr.bvar 6))))))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `Star.star [Lean.Level.zero])
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                          (Lean.Expr.bvar 6)))
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const `InvolutiveStar.toStar [Lean.Level.zero])
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                            (Lean.Expr.bvar 6)))
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const `StarAddMonoid.toInvolutiveStar [Lean.Level.zero])
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                (Lean.Expr.bvar 6)))
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `AddCommMonoid.toAddMonoid [Lean.Level.zero])
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                  (Lean.Expr.bvar 6)))
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const
+                                                    `NonUnitalNonAssocSemiring.toAddCommMonoid
+                                                    [Lean.Level.zero])
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                    (Lean.Expr.bvar 6)))
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const
+                                                      `NonUnitalNonAssocRing.toNonUnitalNonAssocSemiring
+                                                      [Lean.Level.zero])
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                      (Lean.Expr.bvar 6)))
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.const
+                                                        `NonUnitalNonAssocCommRing.toNonUnitalNonAssocRing
+                                                        [Lean.Level.zero])
+                                                      (Lean.Expr.app
+                                                        (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                        (Lean.Expr.bvar 6)))
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.app
+                                                        (Lean.Expr.const
+                                                          `NonUnitalCommRing.toNonUnitalNonAssocCommRing
+                                                          [Lean.Level.zero])
+                                                        (Lean.Expr.app
+                                                          (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                          (Lean.Expr.bvar 6)))
+                                                      (Lean.Expr.app
+                                                        (Lean.Expr.app
+                                                          (Lean.Expr.const
+                                                            `CommRing.toNonUnitalCommRing
+                                                            [Lean.Level.zero])
+                                                          (Lean.Expr.app
+                                                            (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                            (Lean.Expr.bvar 6)))
+                                                        (Lean.Expr.app
+                                                          (Lean.Expr.app
+                                                            (Lean.Expr.const `Field.toCommRing [Lean.Level.zero])
+                                                            (Lean.Expr.app
+                                                              (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                              (Lean.Expr.bvar 6)))
+                                                          (Lean.Expr.app
+                                                            (Lean.Expr.app
+                                                              (Lean.Expr.const `NormedField.toField [Lean.Level.zero])
+                                                              (Lean.Expr.app
+                                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                                (Lean.Expr.bvar 6)))
+                                                            (Lean.Expr.app
+                                                              (Lean.Expr.app
+                                                                (Lean.Expr.const
+                                                                  `DenselyNormedField.toNormedField
+                                                                  [Lean.Level.zero])
+                                                                (Lean.Expr.app
+                                                                  (Lean.Expr.const
+                                                                    `Corpus.Axler.RealOrComplex.carrier
+                                                                    [])
+                                                                  (Lean.Expr.bvar 6)))
+                                                              (Lean.Expr.app
+                                                                (Lean.Expr.app
+                                                                  (Lean.Expr.const
+                                                                    `RCLike.toDenselyNormedField
+                                                                    [Lean.Level.zero])
+                                                                  (Lean.Expr.app
+                                                                    (Lean.Expr.const
+                                                                      `Corpus.Axler.RealOrComplex.carrier
+                                                                      [])
+                                                                    (Lean.Expr.bvar 6)))
+                                                                (Lean.Expr.app
+                                                                  (Lean.Expr.const
+                                                                    `Corpus.Axler.RealOrComplex.rclike
+                                                                    [])
+                                                                  (Lean.Expr.bvar 6)))))))))))))
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `StarRing.toStarAddMonoid [Lean.Level.zero])
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                  (Lean.Expr.bvar 6)))
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const
+                                                    `NonUnitalNonAssocRing.toNonUnitalNonAssocSemiring
+                                                    [Lean.Level.zero])
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                    (Lean.Expr.bvar 6)))
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const
+                                                      `NonUnitalNonAssocCommRing.toNonUnitalNonAssocRing
+                                                      [Lean.Level.zero])
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                      (Lean.Expr.bvar 6)))
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.const
+                                                        `NonUnitalCommRing.toNonUnitalNonAssocCommRing
+                                                        [Lean.Level.zero])
+                                                      (Lean.Expr.app
+                                                        (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                        (Lean.Expr.bvar 6)))
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.app
+                                                        (Lean.Expr.const
+                                                          `CommRing.toNonUnitalCommRing
+                                                          [Lean.Level.zero])
+                                                        (Lean.Expr.app
+                                                          (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                          (Lean.Expr.bvar 6)))
+                                                      (Lean.Expr.app
+                                                        (Lean.Expr.app
+                                                          (Lean.Expr.const `Field.toCommRing [Lean.Level.zero])
+                                                          (Lean.Expr.app
+                                                            (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                            (Lean.Expr.bvar 6)))
+                                                        (Lean.Expr.app
+                                                          (Lean.Expr.app
+                                                            (Lean.Expr.const `NormedField.toField [Lean.Level.zero])
+                                                            (Lean.Expr.app
+                                                              (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                              (Lean.Expr.bvar 6)))
+                                                          (Lean.Expr.app
+                                                            (Lean.Expr.app
+                                                              (Lean.Expr.const
+                                                                `DenselyNormedField.toNormedField
+                                                                [Lean.Level.zero])
+                                                              (Lean.Expr.app
+                                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                                (Lean.Expr.bvar 6)))
+                                                            (Lean.Expr.app
+                                                              (Lean.Expr.app
+                                                                (Lean.Expr.const
+                                                                  `RCLike.toDenselyNormedField
+                                                                  [Lean.Level.zero])
+                                                                (Lean.Expr.app
+                                                                  (Lean.Expr.const
+                                                                    `Corpus.Axler.RealOrComplex.carrier
+                                                                    [])
+                                                                  (Lean.Expr.bvar 6)))
+                                                              (Lean.Expr.app
+                                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.rclike [])
+                                                                (Lean.Expr.bvar 6)))))))))))
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `RCLike.toStarRing [Lean.Level.zero])
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                  (Lean.Expr.bvar 6)))
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.rclike [])
+                                                (Lean.Expr.bvar 6)))))))
+                                    (Lean.Expr.bvar 2)))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const
+                                            `Corpus.Axler.InnerProductSpace.inner_product
+                                            [Lean.Level.param `u_1])
+                                          (Lean.Expr.bvar 5))
+                                        (Lean.Expr.bvar 6))
+                                      (Lean.Expr.bvar 4))
+                                    (Lean.Expr.bvar 1))
+                                  (Lean.Expr.bvar 0))))
+                            (Lean.BinderInfo.default))
+                          (Lean.BinderInfo.default))
+                        (Lean.BinderInfo.default)))))
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.const `And.right [])
+                      (Lean.Expr.forallE
+                        `v
+                        (Lean.Expr.bvar 2)
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.const `Exists [Lean.Level.succ (Lean.Level.param `u_1)])
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const
+                                          `Corpus.Axler.LinearMap
+                                          [Lean.Level.param `u_1, Lean.Level.zero])
+                                        (Lean.Expr.bvar 4))
+                                      (Lean.Expr.bvar 3))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const
+                                            `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                            [Lean.Level.param `u_1])
+                                          (Lean.Expr.bvar 3))
+                                        (Lean.Expr.bvar 4))
+                                      (Lean.Expr.bvar 2)))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const
+                                          `Corpus.Axler.InnerProductSpace.scalars
+                                          [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 3))
+                                      (Lean.Expr.bvar 4))
+                                    (Lean.Expr.bvar 2)))
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                  (Lean.Expr.bvar 4)))
+                              (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.scalarVectorSpace []) (Lean.Expr.bvar 4))))
+                          (Lean.Expr.lam
+                            `T
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const
+                                          `Corpus.Axler.LinearMap
+                                          [Lean.Level.param `u_1, Lean.Level.zero])
+                                        (Lean.Expr.bvar 4))
+                                      (Lean.Expr.bvar 3))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const
+                                            `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                            [Lean.Level.param `u_1])
+                                          (Lean.Expr.bvar 3))
+                                        (Lean.Expr.bvar 4))
+                                      (Lean.Expr.bvar 2)))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const
+                                          `Corpus.Axler.InnerProductSpace.scalars
+                                          [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 3))
+                                      (Lean.Expr.bvar 4))
+                                    (Lean.Expr.bvar 2)))
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                  (Lean.Expr.bvar 4)))
+                              (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.scalarVectorSpace []) (Lean.Expr.bvar 4)))
+                            (Lean.Expr.forallE
+                              `u
+                              (Lean.Expr.bvar 4)
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.zero)])
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                      (Lean.Expr.bvar 6)))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const
+                                                    `Corpus.Axler.LinearMap.toFun
+                                                    [Lean.Level.param `u_1, Lean.Level.zero])
+                                                  (Lean.Expr.bvar 6))
+                                                (Lean.Expr.bvar 5))
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const
+                                                      `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                                      [Lean.Level.param `u_1])
+                                                    (Lean.Expr.bvar 5))
+                                                  (Lean.Expr.bvar 6))
+                                                (Lean.Expr.bvar 4)))
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const
+                                                    `Corpus.Axler.InnerProductSpace.scalars
+                                                    [Lean.Level.param `u_1])
+                                                  (Lean.Expr.bvar 5))
+                                                (Lean.Expr.bvar 6))
+                                              (Lean.Expr.bvar 4)))
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                            (Lean.Expr.bvar 6)))
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
+                                          (Lean.Expr.bvar 6)))
+                                      (Lean.Expr.bvar 1))
+                                    (Lean.Expr.bvar 0)))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const
+                                            `Corpus.Axler.InnerProductSpace.inner_product
+                                            [Lean.Level.param `u_1])
+                                          (Lean.Expr.bvar 5))
+                                        (Lean.Expr.bvar 6))
+                                      (Lean.Expr.bvar 4))
+                                    (Lean.Expr.bvar 0))
+                                  (Lean.Expr.bvar 2)))
+                              (Lean.BinderInfo.default))
+                            (Lean.BinderInfo.default)))
+                        (Lean.BinderInfo.default)))
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.const `And [])
+                        (Lean.Expr.forallE
+                          `v
+                          (Lean.Expr.bvar 2)
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.zero)])
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                  (Lean.Expr.bvar 4)))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const
+                                          `Corpus.Axler.InnerProductSpace.inner_product
+                                          [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 3))
+                                      (Lean.Expr.bvar 4))
+                                    (Lean.Expr.bvar 2))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 3))
+                                      (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 3))
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                                            (Lean.Expr.bvar 3))
+                                          (Lean.Expr.bvar 4))
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const
+                                                `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                                [Lean.Level.param `u_1])
+                                              (Lean.Expr.bvar 3))
+                                            (Lean.Expr.bvar 4))
+                                          (Lean.Expr.bvar 2))))))
+                                (Lean.Expr.bvar 0)))
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `OfNat.ofNat [Lean.Level.zero])
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                    (Lean.Expr.bvar 4)))
+                                (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.zero])
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                    (Lean.Expr.bvar 4)))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.zero])
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                        (Lean.Expr.bvar 4)))
+                                    (Lean.Expr.bvar 4))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
+                                    (Lean.Expr.bvar 4))))))
+                          (Lean.BinderInfo.default)))
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.const `And [])
+                          (Lean.Expr.forallE
+                            `v
+                            (Lean.Expr.bvar 2)
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.zero)])
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                    (Lean.Expr.bvar 4)))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const
+                                            `Corpus.Axler.InnerProductSpace.inner_product
+                                            [Lean.Level.param `u_1])
+                                          (Lean.Expr.bvar 3))
+                                        (Lean.Expr.bvar 4))
+                                      (Lean.Expr.bvar 2))
+                                    (Lean.Expr.bvar 0))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 3))
+                                      (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 3))
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                                            (Lean.Expr.bvar 3))
+                                          (Lean.Expr.bvar 4))
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const
+                                                `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                                [Lean.Level.param `u_1])
+                                              (Lean.Expr.bvar 3))
+                                            (Lean.Expr.bvar 4))
+                                          (Lean.Expr.bvar 2)))))))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `OfNat.ofNat [Lean.Level.zero])
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                      (Lean.Expr.bvar 4)))
+                                  (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.zero])
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                      (Lean.Expr.bvar 4)))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.zero])
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                          (Lean.Expr.bvar 4)))
+                                      (Lean.Expr.bvar 4))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
+                                      (Lean.Expr.bvar 4))))))
+                            (Lean.BinderInfo.default)))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.const `And [])
+                            (Lean.Expr.forallE
+                              `u
+                              (Lean.Expr.bvar 2)
+                              (Lean.Expr.forallE
+                                `v
+                                (Lean.Expr.bvar 3)
+                                (Lean.Expr.forallE
+                                  `w
+                                  (Lean.Expr.bvar 4)
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.zero)])
+                                        (Lean.Expr.app
+                                          (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                          (Lean.Expr.bvar 6)))
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const
+                                                  `Corpus.Axler.InnerProductSpace.inner_product
+                                                  [Lean.Level.param `u_1])
+                                                (Lean.Expr.bvar 5))
+                                              (Lean.Expr.bvar 6))
+                                            (Lean.Expr.bvar 4))
+                                          (Lean.Expr.bvar 2))
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const
+                                                      `HAdd.hAdd
+                                                      [Lean.Level.param `u_1,
+                                                       Lean.Level.param `u_1,
+                                                       Lean.Level.param `u_1])
+                                                    (Lean.Expr.bvar 5))
+                                                  (Lean.Expr.bvar 5))
+                                                (Lean.Expr.bvar 5))
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const `instHAdd [Lean.Level.param `u_1])
+                                                  (Lean.Expr.bvar 5))
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.const
+                                                        `Corpus.Axler.VectorSpace.toAdd
+                                                        [Lean.Level.param `u_1])
+                                                      (Lean.Expr.bvar 5))
+                                                    (Lean.Expr.bvar 6))
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.app
+                                                        (Lean.Expr.const
+                                                          `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                                          [Lean.Level.param `u_1])
+                                                        (Lean.Expr.bvar 5))
+                                                      (Lean.Expr.bvar 6))
+                                                    (Lean.Expr.bvar 4)))))
+                                            (Lean.Expr.bvar 1))
+                                          (Lean.Expr.bvar 0))))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const
+                                                  `HAdd.hAdd
+                                                  [Lean.Level.zero, Lean.Level.zero, Lean.Level.zero])
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                  (Lean.Expr.bvar 6)))
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                (Lean.Expr.bvar 6)))
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                              (Lean.Expr.bvar 6)))
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const `instHAdd [Lean.Level.zero])
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                (Lean.Expr.bvar 6)))
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const `Corpus.Axler.VectorSpace.toAdd [Lean.Level.zero])
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                    (Lean.Expr.bvar 6)))
+                                                (Lean.Expr.bvar 6))
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
+                                                (Lean.Expr.bvar 6)))))
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const
+                                                    `Corpus.Axler.InnerProductSpace.inner_product
+                                                    [Lean.Level.param `u_1])
+                                                  (Lean.Expr.bvar 5))
+                                                (Lean.Expr.bvar 6))
+                                              (Lean.Expr.bvar 4))
+                                            (Lean.Expr.bvar 2))
+                                          (Lean.Expr.bvar 1)))
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const
+                                                  `Corpus.Axler.InnerProductSpace.inner_product
+                                                  [Lean.Level.param `u_1])
+                                                (Lean.Expr.bvar 5))
+                                              (Lean.Expr.bvar 6))
+                                            (Lean.Expr.bvar 4))
+                                          (Lean.Expr.bvar 2))
+                                        (Lean.Expr.bvar 0))))
+                                  (Lean.BinderInfo.default))
+                                (Lean.BinderInfo.default))
+                              (Lean.BinderInfo.default)))
+                          (Lean.Expr.forallE
+                            `a
+                            (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier []) (Lean.Expr.bvar 3))
+                            (Lean.Expr.forallE
+                              `u
+                              (Lean.Expr.bvar 3)
+                              (Lean.Expr.forallE
+                                `v
+                                (Lean.Expr.bvar 4)
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.zero)])
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                        (Lean.Expr.bvar 6)))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const
+                                                `Corpus.Axler.InnerProductSpace.inner_product
+                                                [Lean.Level.param `u_1])
+                                              (Lean.Expr.bvar 5))
+                                            (Lean.Expr.bvar 6))
+                                          (Lean.Expr.bvar 4))
+                                        (Lean.Expr.bvar 1))
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const
+                                                    `HSMul.hSMul
+                                                    [Lean.Level.zero, Lean.Level.param `u_1, Lean.Level.param `u_1])
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                    (Lean.Expr.bvar 6)))
+                                                (Lean.Expr.bvar 5))
+                                              (Lean.Expr.bvar 5))
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const
+                                                      `Arta.Standing.numeralScalars
+                                                      [Lean.Level.zero, Lean.Level.param `u_1])
+                                                    (Lean.Expr.bvar 5))
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                    (Lean.Expr.bvar 6)))
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.const
+                                                        `Corpus.Axler.InnerProductSpace.scalars
+                                                        [Lean.Level.param `u_1])
+                                                      (Lean.Expr.bvar 5))
+                                                    (Lean.Expr.bvar 6))
+                                                  (Lean.Expr.bvar 4)))
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const
+                                                      `Corpus.Axler.VectorSpace.toSMul
+                                                      [Lean.Level.param `u_1])
+                                                    (Lean.Expr.bvar 5))
+                                                  (Lean.Expr.bvar 6))
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.const
+                                                        `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                                        [Lean.Level.param `u_1])
+                                                      (Lean.Expr.bvar 5))
+                                                    (Lean.Expr.bvar 6))
+                                                  (Lean.Expr.bvar 4)))))
+                                          (Lean.Expr.bvar 2))
+                                        (Lean.Expr.bvar 0))))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const
+                                                `HMul.hMul
+                                                [Lean.Level.zero, Lean.Level.zero, Lean.Level.zero])
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                (Lean.Expr.bvar 6)))
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                              (Lean.Expr.bvar 6)))
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                            (Lean.Expr.bvar 6)))
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `instHMul [Lean.Level.zero])
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                              (Lean.Expr.bvar 6)))
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const `Arta.Almanac.Field.ScalarField.toMul [Lean.Level.zero])
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                (Lean.Expr.bvar 6)))
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const
+                                                  `Arta.Almanac.RealOrComplex.scalar_field
+                                                  [Lean.Level.zero])
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                  (Lean.Expr.bvar 6)))
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.rclike [])
+                                                (Lean.Expr.bvar 6))))))
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.const `Star.star [Lean.Level.zero])
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                              (Lean.Expr.bvar 6)))
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const `InvolutiveStar.toStar [Lean.Level.zero])
+                                              (Lean.Expr.app
+                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                (Lean.Expr.bvar 6)))
+                                            (Lean.Expr.app
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.const `StarAddMonoid.toInvolutiveStar [Lean.Level.zero])
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                    (Lean.Expr.bvar 6)))
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const `AddCommMonoid.toAddMonoid [Lean.Level.zero])
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                      (Lean.Expr.bvar 6)))
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.const
+                                                        `NonUnitalNonAssocSemiring.toAddCommMonoid
+                                                        [Lean.Level.zero])
+                                                      (Lean.Expr.app
+                                                        (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                        (Lean.Expr.bvar 6)))
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.app
+                                                        (Lean.Expr.const
+                                                          `NonUnitalNonAssocRing.toNonUnitalNonAssocSemiring
+                                                          [Lean.Level.zero])
+                                                        (Lean.Expr.app
+                                                          (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                          (Lean.Expr.bvar 6)))
+                                                      (Lean.Expr.app
+                                                        (Lean.Expr.app
+                                                          (Lean.Expr.const
+                                                            `NonUnitalNonAssocCommRing.toNonUnitalNonAssocRing
+                                                            [Lean.Level.zero])
+                                                          (Lean.Expr.app
+                                                            (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                            (Lean.Expr.bvar 6)))
+                                                        (Lean.Expr.app
+                                                          (Lean.Expr.app
+                                                            (Lean.Expr.const
+                                                              `NonUnitalCommRing.toNonUnitalNonAssocCommRing
+                                                              [Lean.Level.zero])
+                                                            (Lean.Expr.app
+                                                              (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                              (Lean.Expr.bvar 6)))
+                                                          (Lean.Expr.app
+                                                            (Lean.Expr.app
+                                                              (Lean.Expr.const
+                                                                `CommRing.toNonUnitalCommRing
+                                                                [Lean.Level.zero])
+                                                              (Lean.Expr.app
+                                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                                (Lean.Expr.bvar 6)))
+                                                            (Lean.Expr.app
+                                                              (Lean.Expr.app
+                                                                (Lean.Expr.const `Field.toCommRing [Lean.Level.zero])
+                                                                (Lean.Expr.app
+                                                                  (Lean.Expr.const
+                                                                    `Corpus.Axler.RealOrComplex.carrier
+                                                                    [])
+                                                                  (Lean.Expr.bvar 6)))
+                                                              (Lean.Expr.app
+                                                                (Lean.Expr.app
+                                                                  (Lean.Expr.const
+                                                                    `NormedField.toField
+                                                                    [Lean.Level.zero])
+                                                                  (Lean.Expr.app
+                                                                    (Lean.Expr.const
+                                                                      `Corpus.Axler.RealOrComplex.carrier
+                                                                      [])
+                                                                    (Lean.Expr.bvar 6)))
+                                                                (Lean.Expr.app
+                                                                  (Lean.Expr.app
+                                                                    (Lean.Expr.const
+                                                                      `DenselyNormedField.toNormedField
+                                                                      [Lean.Level.zero])
+                                                                    (Lean.Expr.app
+                                                                      (Lean.Expr.const
+                                                                        `Corpus.Axler.RealOrComplex.carrier
+                                                                        [])
+                                                                      (Lean.Expr.bvar 6)))
+                                                                  (Lean.Expr.app
+                                                                    (Lean.Expr.app
+                                                                      (Lean.Expr.const
+                                                                        `RCLike.toDenselyNormedField
+                                                                        [Lean.Level.zero])
+                                                                      (Lean.Expr.app
+                                                                        (Lean.Expr.const
+                                                                          `Corpus.Axler.RealOrComplex.carrier
+                                                                          [])
+                                                                        (Lean.Expr.bvar 6)))
+                                                                    (Lean.Expr.app
+                                                                      (Lean.Expr.const
+                                                                        `Corpus.Axler.RealOrComplex.rclike
+                                                                        [])
+                                                                      (Lean.Expr.bvar 6)))))))))))))
+                                              (Lean.Expr.app
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const `StarRing.toStarAddMonoid [Lean.Level.zero])
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                      (Lean.Expr.bvar 6)))
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.const
+                                                        `NonUnitalNonAssocRing.toNonUnitalNonAssocSemiring
+                                                        [Lean.Level.zero])
+                                                      (Lean.Expr.app
+                                                        (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                        (Lean.Expr.bvar 6)))
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.app
+                                                        (Lean.Expr.const
+                                                          `NonUnitalNonAssocCommRing.toNonUnitalNonAssocRing
+                                                          [Lean.Level.zero])
+                                                        (Lean.Expr.app
+                                                          (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                          (Lean.Expr.bvar 6)))
+                                                      (Lean.Expr.app
+                                                        (Lean.Expr.app
+                                                          (Lean.Expr.const
+                                                            `NonUnitalCommRing.toNonUnitalNonAssocCommRing
+                                                            [Lean.Level.zero])
+                                                          (Lean.Expr.app
+                                                            (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                            (Lean.Expr.bvar 6)))
+                                                        (Lean.Expr.app
+                                                          (Lean.Expr.app
+                                                            (Lean.Expr.const
+                                                              `CommRing.toNonUnitalCommRing
+                                                              [Lean.Level.zero])
+                                                            (Lean.Expr.app
+                                                              (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                              (Lean.Expr.bvar 6)))
+                                                          (Lean.Expr.app
+                                                            (Lean.Expr.app
+                                                              (Lean.Expr.const `Field.toCommRing [Lean.Level.zero])
+                                                              (Lean.Expr.app
+                                                                (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                                (Lean.Expr.bvar 6)))
+                                                            (Lean.Expr.app
+                                                              (Lean.Expr.app
+                                                                (Lean.Expr.const `NormedField.toField [Lean.Level.zero])
+                                                                (Lean.Expr.app
+                                                                  (Lean.Expr.const
+                                                                    `Corpus.Axler.RealOrComplex.carrier
+                                                                    [])
+                                                                  (Lean.Expr.bvar 6)))
+                                                              (Lean.Expr.app
+                                                                (Lean.Expr.app
+                                                                  (Lean.Expr.const
+                                                                    `DenselyNormedField.toNormedField
+                                                                    [Lean.Level.zero])
+                                                                  (Lean.Expr.app
+                                                                    (Lean.Expr.const
+                                                                      `Corpus.Axler.RealOrComplex.carrier
+                                                                      [])
+                                                                    (Lean.Expr.bvar 6)))
+                                                                (Lean.Expr.app
+                                                                  (Lean.Expr.app
+                                                                    (Lean.Expr.const
+                                                                      `RCLike.toDenselyNormedField
+                                                                      [Lean.Level.zero])
+                                                                    (Lean.Expr.app
+                                                                      (Lean.Expr.const
+                                                                        `Corpus.Axler.RealOrComplex.carrier
+                                                                        [])
+                                                                      (Lean.Expr.bvar 6)))
+                                                                  (Lean.Expr.app
+                                                                    (Lean.Expr.const
+                                                                      `Corpus.Axler.RealOrComplex.rclike
+                                                                      [])
+                                                                    (Lean.Expr.bvar 6)))))))))))
+                                                (Lean.Expr.app
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const `RCLike.toStarRing [Lean.Level.zero])
+                                                    (Lean.Expr.app
+                                                      (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
+                                                      (Lean.Expr.bvar 6)))
+                                                  (Lean.Expr.app
+                                                    (Lean.Expr.const `Corpus.Axler.RealOrComplex.rclike [])
+                                                    (Lean.Expr.bvar 6)))))))
+                                        (Lean.Expr.bvar 2)))
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.app
+                                          (Lean.Expr.app
+                                            (Lean.Expr.app
+                                              (Lean.Expr.const
+                                                `Corpus.Axler.InnerProductSpace.inner_product
+                                                [Lean.Level.param `u_1])
+                                              (Lean.Expr.bvar 5))
+                                            (Lean.Expr.bvar 6))
+                                          (Lean.Expr.bvar 4))
+                                        (Lean.Expr.bvar 1))
+                                      (Lean.Expr.bvar 0))))
+                                (Lean.BinderInfo.default))
+                              (Lean.BinderInfo.default))
+                            (Lean.BinderInfo.default))))))
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.const `Corpus.Axler.inner_basic [Lean.Level.param `u_1])
+                        (Lean.Expr.bvar 3))
+                      (Lean.Expr.bvar 2))
+                    (Lean.Expr.bvar 1))))
+              (Lean.Expr.bvar 0))
+            (Lean.BinderInfo.default)))
+        (Lean.Expr.lam
+          `«(a)»
+          (Lean.Expr.forallE
+            `v
+            (Lean.Expr.bvar 1)
+            (Lean.Expr.app
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.const `Corpus.Axler.IsOrthogonal [Lean.Level.param `u_1])
+                        (Lean.Expr.bvar 3))
+                      (Lean.Expr.bvar 2))
+                    (Lean.Expr.bvar 1))
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                        (Lean.Expr.bvar 2))
+                      (Lean.Expr.bvar 3))
+                    (Lean.Expr.bvar 1)))
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1]) (Lean.Expr.bvar 2))
+                    (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                  (Lean.Expr.app
+                    (Lean.Expr.app (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1]) (Lean.Expr.bvar 2))
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                          (Lean.Expr.bvar 2))
+                        (Lean.Expr.bvar 3))
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.const `Corpus.Axler.InnerProductSpace.toVectorSpace [Lean.Level.param `u_1])
+                            (Lean.Expr.bvar 2))
+                          (Lean.Expr.bvar 3))
+                        (Lean.Expr.bvar 1))))))
+              (Lean.Expr.bvar 0))
+            (Lean.BinderInfo.default))
+          (Lean.Expr.app
+            (Lean.Expr.app
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.const `ArtaCore.Rule.note [])
+                  (Lean.Expr.forallE
+                    `v
+                    (Lean.Expr.bvar 2)
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.const `Iff [])
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.IsOrthogonal [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 4))
+                                  (Lean.Expr.bvar 3))
+                                (Lean.Expr.bvar 2))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 3))
+                                  (Lean.Expr.bvar 4))
+                                (Lean.Expr.bvar 2)))
+                            (Lean.Expr.bvar 0))
+                          (Lean.Expr.bvar 0)))
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.param `u_1)])
+                            (Lean.Expr.bvar 3))
+                          (Lean.Expr.bvar 0))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1]) (Lean.Expr.bvar 3))
+                            (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                          (Lean.Expr.app
+                            (Lean.Expr.app (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1]) (Lean.Expr.bvar 3))
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                                  (Lean.Expr.bvar 3))
+                                (Lean.Expr.bvar 4))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const
+                                      `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                      [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 3))
+                                  (Lean.Expr.bvar 4))
+                                (Lean.Expr.bvar 2)))))))
+                    (Lean.BinderInfo.default)))
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.const `And [])
+                    (Lean.Expr.forallE
+                      `v
+                      (Lean.Expr.bvar 2)
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Corpus.Axler.IsOrthogonal [Lean.Level.param `u_1])
+                                  (Lean.Expr.bvar 4))
+                                (Lean.Expr.bvar 3))
+                              (Lean.Expr.bvar 2))
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                                  (Lean.Expr.bvar 3))
+                                (Lean.Expr.bvar 4))
+                              (Lean.Expr.bvar 2)))
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1]) (Lean.Expr.bvar 3))
+                              (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1])
+                                (Lean.Expr.bvar 3))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 3))
+                                  (Lean.Expr.bvar 4))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const
+                                        `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                        [Lean.Level.param `u_1])
+                                      (Lean.Expr.bvar 3))
+                                    (Lean.Expr.bvar 4))
+                                  (Lean.Expr.bvar 2))))))
+                        (Lean.Expr.bvar 0))
+                      (Lean.BinderInfo.default)))
+                  (Lean.Expr.forallE
+                    `v
+                    (Lean.Expr.bvar 2)
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.const `Iff [])
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.IsOrthogonal [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 4))
+                                  (Lean.Expr.bvar 3))
+                                (Lean.Expr.bvar 2))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 3))
+                                  (Lean.Expr.bvar 4))
+                                (Lean.Expr.bvar 2)))
+                            (Lean.Expr.bvar 0))
+                          (Lean.Expr.bvar 0)))
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.param `u_1)])
+                            (Lean.Expr.bvar 3))
+                          (Lean.Expr.bvar 0))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1]) (Lean.Expr.bvar 3))
+                            (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                          (Lean.Expr.app
+                            (Lean.Expr.app (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1]) (Lean.Expr.bvar 3))
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                                  (Lean.Expr.bvar 3))
+                                (Lean.Expr.bvar 4))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const
+                                      `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                      [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 3))
+                                  (Lean.Expr.bvar 4))
+                                (Lean.Expr.bvar 2)))))))
+                    (Lean.BinderInfo.default))))
+              (Lean.Expr.lam
+                `v
+                (Lean.Expr.bvar 2)
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.const `Corpus.Axler.inner_definite [Lean.Level.param `u_1])
+                        (Lean.Expr.bvar 4))
+                      (Lean.Expr.bvar 3))
+                    (Lean.Expr.bvar 2))
+                  (Lean.Expr.bvar 0))
+                (Lean.BinderInfo.default)))
+            (Lean.Expr.lam
+              `«(b)»
+              (Lean.Expr.forallE
+                `v
+                (Lean.Expr.bvar 2)
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.const `Iff [])
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.IsOrthogonal [Lean.Level.param `u_1])
+                                (Lean.Expr.bvar 4))
+                              (Lean.Expr.bvar 3))
+                            (Lean.Expr.bvar 2))
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                                (Lean.Expr.bvar 3))
+                              (Lean.Expr.bvar 4))
+                            (Lean.Expr.bvar 2)))
+                        (Lean.Expr.bvar 0))
+                      (Lean.Expr.bvar 0)))
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.app (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.param `u_1)]) (Lean.Expr.bvar 3))
+                      (Lean.Expr.bvar 0))
+                    (Lean.Expr.app
+                      (Lean.Expr.app
+                        (Lean.Expr.app (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1]) (Lean.Expr.bvar 3))
+                        (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                      (Lean.Expr.app
+                        (Lean.Expr.app (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1]) (Lean.Expr.bvar 3))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                              (Lean.Expr.bvar 3))
+                            (Lean.Expr.bvar 4))
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Corpus.Axler.InnerProductSpace.toVectorSpace [Lean.Level.param `u_1])
+                                (Lean.Expr.bvar 3))
+                              (Lean.Expr.bvar 4))
+                            (Lean.Expr.bvar 2)))))))
+                (Lean.BinderInfo.default))
+              (Lean.Expr.app
+                (Lean.Expr.app
+                  (Lean.Expr.app
+                    (Lean.Expr.app
+                      (Lean.Expr.const `And.intro [])
+                      (Lean.Expr.forallE
+                        `v
+                        (Lean.Expr.bvar 3)
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.IsOrthogonal [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 5))
+                                  (Lean.Expr.bvar 4))
+                                (Lean.Expr.bvar 3))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 4))
+                                  (Lean.Expr.bvar 5))
+                                (Lean.Expr.bvar 3)))
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1])
+                                  (Lean.Expr.bvar 4))
+                                (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1])
+                                  (Lean.Expr.bvar 4))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                                      (Lean.Expr.bvar 4))
+                                    (Lean.Expr.bvar 5))
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.app
+                                        (Lean.Expr.const
+                                          `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                          [Lean.Level.param `u_1])
+                                        (Lean.Expr.bvar 4))
+                                      (Lean.Expr.bvar 5))
+                                    (Lean.Expr.bvar 3))))))
+                          (Lean.Expr.bvar 0))
+                        (Lean.BinderInfo.default)))
+                    (Lean.Expr.forallE
+                      `v
+                      (Lean.Expr.bvar 3)
+                      (Lean.Expr.app
+                        (Lean.Expr.app
+                          (Lean.Expr.const `Iff [])
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const `Corpus.Axler.IsOrthogonal [Lean.Level.param `u_1])
+                                      (Lean.Expr.bvar 5))
+                                    (Lean.Expr.bvar 4))
+                                  (Lean.Expr.bvar 3))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
+                                      (Lean.Expr.bvar 4))
+                                    (Lean.Expr.bvar 5))
+                                  (Lean.Expr.bvar 3)))
+                              (Lean.Expr.bvar 0))
+                            (Lean.Expr.bvar 0)))
+                        (Lean.Expr.app
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.const `Eq [Lean.Level.succ (Lean.Level.param `u_1)])
+                              (Lean.Expr.bvar 4))
+                            (Lean.Expr.bvar 0))
+                          (Lean.Expr.app
+                            (Lean.Expr.app
+                              (Lean.Expr.app (Lean.Expr.const `OfNat.ofNat [Lean.Level.param `u_1]) (Lean.Expr.bvar 4))
+                              (Lean.Expr.lit (Lean.Literal.natVal 0)))
+                            (Lean.Expr.app
+                              (Lean.Expr.app
+                                (Lean.Expr.const `Zero.toOfNat0 [Lean.Level.param `u_1])
+                                (Lean.Expr.bvar 4))
+                              (Lean.Expr.app
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.const `Corpus.Axler.VectorSpace.toZero [Lean.Level.param `u_1])
+                                    (Lean.Expr.bvar 4))
+                                  (Lean.Expr.bvar 5))
+                                (Lean.Expr.app
+                                  (Lean.Expr.app
+                                    (Lean.Expr.app
+                                      (Lean.Expr.const
+                                        `Corpus.Axler.InnerProductSpace.toVectorSpace
+                                        [Lean.Level.param `u_1])
+                                      (Lean.Expr.bvar 4))
+                                    (Lean.Expr.bvar 5))
+                                  (Lean.Expr.bvar 3)))))))
+                      (Lean.BinderInfo.default)))
+                  (Lean.Expr.bvar 1))
+                (Lean.Expr.bvar 0))
+              (Lean.BinderInfo.default)))
+          (Lean.BinderInfo.default)))
+      (Lean.BinderInfo.instImplicit))
+    (Lean.BinderInfo.implicit))
+  (Lean.BinderInfo.implicit)

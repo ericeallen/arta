@@ -1,0 +1,4 @@
+core_path	before_line	source_sentence
+#[]	8	By 6.25, e is linearly independent
+#[1]	10	By 2.38, e is a basis of V
+#[1, 1]	13	Then IsOrthonormalBasis V e, as desired

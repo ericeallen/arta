@@ -1,0 +1,10 @@
+{
+  "name": "arta-render-mathml",
+  "private": true,
+  "description": "TeX to MathML for ArtaReader's renderer (scripts/render/mathml.py), by Temml. Install with `npm ci` here.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "temml": "0.14.0"
+  }
+}

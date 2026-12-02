@@ -1,0 +1,17 @@
+core_path	before_line	source_sentence
+#[]	6	Let u = ∑ k, ⟪v, e k⟫ • e k
+#[0]	7	Let w = v - u
+#[0, 0]	8	We have v = u + w
+#[0, 0, 1]	10	We claim that ∀ k, ⟪w, e k⟫ = 0
+#[0, 0, 1, 0]	11	Let k ∈ Fin m
+#[0, 0, 1, 0, 0]	12	Then ⟪w, e k⟫ = ⟪v, e k⟫ - ⟪u, e k⟫
+#[0, 0, 1, 0, 0, 0]	12	Then ⟪w, e k⟫ = ⟪v, e k⟫ - ⟪u, e k⟫
+#[0, 0, 1, 0, 0, 0, 1]	14	= 0, as desired
+#[0, 0, 1, 0, 0, 0, 1, 1]	14	= 0, as desired
+#[0, 0, 1, 1]	16	Hence ⟪w, u⟫ = 0
+#[0, 0, 1, 1, 1]	19	Hence ⟪u, w⟫ = 0
+#[0, 0, 1, 1, 1, 1]	21	By 6.12, ‖v‖ ^ 2 = ‖u‖ ^ 2 + ‖w‖ ^ 2
+#[0, 0, 1, 1, 1, 1, 0]	21	By 6.12, ‖v‖ ^ 2 = ‖u‖ ^ 2 + ‖w‖ ^ 2
+#[0, 0, 1, 1, 1, 1, 0, 1]	23	≥ ‖u‖ ^ 2
+#[0, 0, 1, 1, 1, 1, 0, 1, 1]	25	= ∑ k, ‖⟪v, e k⟫‖ ^ 2, as desired using 6.24
+#[0, 0, 1, 1, 1, 1, 0, 1, 1, 1]	25	= ∑ k, ‖⟪v, e k⟫‖ ^ 2, as desired using 6.24

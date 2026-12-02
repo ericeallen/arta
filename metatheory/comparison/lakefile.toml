@@ -1,0 +1,7 @@
+name = "ArtaBefore"
+defaultTargets = ["Arta"]
+moreLeanArgs = ["-DwarningAsError=true"]
+
+[[lean_lib]]
+name = "Arta"
+globs = ["Arta", "Arta.+"]
