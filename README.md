@@ -4,6 +4,10 @@ Arta is a proof expression language designed for Lean 4 in which the proof is th
 
 Author: Eric Allen.
 
+## Status
+
+This repository holds the prototype: a checker that implements part of Arta's sentence language and checks the eleven example proofs below. The engine that implements Arta in full is being built now and will be published here in stages over the coming weeks, each as a tagged release with a note on what it checks. The prototype keeps working unchanged throughout, and until a release says otherwise, it is the checker to use.
+
 ## A proof in Arta
 
 Theorem 1.30 of Axler's *Linear Algebra Done Right*, fourth edition, as the checker read it. Each sentence's
