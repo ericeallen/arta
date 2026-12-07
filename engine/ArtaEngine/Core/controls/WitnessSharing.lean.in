@@ -1,0 +1,126 @@
+module
+import FixtureView
+import ArtaEngine.Core.Adapter
+
+open ArtaEngine.Core
+
+private def run {α : Type} (act : Work α) : IO α := do
+  match act.run 100000 with
+  | .ok (x, _) => pure x
+  | .refused why => throw (IO.userError why.message)
+  | .unavailable why => throw (IO.userError (reprStr why))
+
+private def check (p : Bool) (message : String) : IO Unit :=
+  unless p do throw (IO.userError message)
+
+private def header := r#"{"meta":{"format":{"version":"3.1.0"}}}"#
+
+private def stream (rows : Array String) : String :=
+  String.intercalate "\n" (header :: rows.toList)
+
+private def sortRow := r#"{"ie":0,"sort":0}"#
+private def varRow := r#"{"bvar":0,"ie":1}"#
+private def binderRow := r#"{"ie":2,"lam":{"binderInfo":"default","body":1,"name":0,"type":0}}"#
+
+private def occurrences (k : Kernel) : IO Unit := do
+  let a ← run (Arena.read .witness 4096 (stream #[sortRow, varRow, binderRow,
+    r#"{"app":{"arg":2,"fn":2},"ie":3}"#, r#"{"app":{"arg":1,"fn":2},"ie":4}"#]))
+  let .app f x ← run ((← run (a.witness k.interface #[] `slot .closer [] 3)).view)
+    | throw (IO.userError "missing shared application")
+  let .bind _ left _ _ _ ← run f.view | throw (IO.userError "missing left binder")
+  let .bind _ right _ _ _ ← run x.view | throw (IO.userError "missing right binder")
+  check (left != right) "a cache hit reused the binder at another occurrence"
+  unless (a.witness k.interface #[] `slot .closer [] 4).run 4096 matches .refused _ do
+    throw (IO.userError "a cached local escaped its binder")
+  let graph ← run (Arena.read .witness 4096 (stream #[sortRow, r#"{"app":{"arg":0,"fn":0},"ie":1}"#,
+    r#"{"app":{"arg":1,"fn":1},"ie":2}"#, r#"{"app":{"arg":2,"fn":2},"ie":3}"#]))
+  let visit := graph.witness k.interface #[] `slot .closer [] 3
+  let .ok (_, left) := visit.run 1000 | throw (IO.userError "diamond did not decode")
+  check (1000 - left == 18) "the shared diamond lost its per-lookup charge"
+  unless (visit.run 17) matches .unavailable .exhausted do throw (IO.userError "an underfunded lookup succeeded")
+  let rows := (Array.range 7).foldl (init := #[sortRow]) fun acc i =>
+    acc.push (Lean.Json.mkObj [("ie", Lean.toJson (i+1)), ("app", Lean.Json.mkObj
+      [("fn", Lean.toJson i), ("arg", Lean.toJson i)])]).compress
+  let shared ← run (Arena.read .witness 4096 (stream rows))
+  let fold := shared.witness k.interface #[] `slot .closer [] 7
+  let .ok (_, rest) := fold.run 1000 | throw (IO.userError "shared witness did not decode")
+  let paid := 1000 - rest
+  unless (fold.run paid) matches .ok (_, 0) do
+    throw (IO.userError "a shared witness could not run on its measured spend")
+  unless (fold.run (paid-1)) matches .unavailable .exhausted do
+    throw (IO.userError "an underfunded witness succeeded")
+  let small ← run (Arena.read .witness 32 (stream rows))
+  unless (small.witness k.interface #[] `slot .closer [] 7).run 1000 matches .unavailable .exhausted do
+    throw (IO.userError "sharing bypassed the independent tree limit")
+  IO.println s!"The deeper shared witness ran on exactly {paid} units and respected its tree limit."
+  IO.println "The shared diamond used 18 units and exhausted at 17."
+  IO.println "Distinct binder occurrences kept their identities and a local stayed inside its scope."
+
+private def checked (k : Kernel) : IO Unit := do
+  let a ← run (Arena.read .witness 16 (stream #[r#"{"bvar":0,"ie":0}"#]))
+  let root : Fin a.termCount ← if h : 0 < a.termCount then pure ⟨0,h⟩ else throw (IO.userError "missing witness root")
+  let localId := BinderId.made `goal `test []
+  let p : Tm k.interface 0 [] ← run (Tm.global `P #[])
+  let h : Hint := {name := `h, visibility := .implicit}
+  let goal ← run (Tm.build (.bind .pi localId h p (← run (p.weaken localId))))
+  let actual ← run <| WitnessTerm.underClaim goal 1 fun {scope} _ =>
+    WitnessTerm.decode a #[] `owner .closer scope root (Rebase.inclusion k.interface k.interface)
+  let variable_ : Tm k.interface 0 [localId] ← run (Tm.build (.var .here))
+  let expected ← run <| Tm.build (.bind .lam localId h p variable_)
+  check (← run (actual.term.same .exact expected)) "the cached native witness changed its binder hint"
+  run (k.checkWitness .submitted goal actual)
+  run (k.checkCandidate .submitted goal expected)
+  let malformed := k.checkWitness .submitted p actual
+  unless malformed.run 100000 matches .refused _ do throw (IO.userError "the kernel lost the expected claim")
+  IO.println "The scoped and native proof of the identity agree at the checked telescope."
+
+/-- A witness cell that names a global meets the origin checks before anything else, with the
+same refusal in rules and closers: a constant, a projection's structure, and a standalone
+auxiliary name outside a slot. -/
+private def witnessNames (realText : String) : IO Unit := do
+  let real ← run (Arena.read .declarations 16 realText)
+  let empty ← run (← FixtureKernel.foundation (stream #[]))
+  let own ← run (← FixtureKernel.foundation realText)
+  let a ← run (Arena.read .witness 16 (stream #[r#"{"in":1,"str":{"pre":0,"str":"P"}}"#,
+    r#"{"const":{"name":1,"us":[]},"ie":0}"#, r#"{"ie":1,"proj":{"idx":0,"struct":0,"typeName":1}}"#]))
+  let foreign := some "axiom outside the admitted three: P"
+  let reserved := some "reserved auxiliary name"
+  -- P has no fields, so a projection that passes the origin checks fails at the structure.
+  let fieldless := some "projection outside the frozen structure"
+  let decodes (I : Frozen) (b : Arena .witness) (cell : Nat) (expected : Option String) : IO Unit := do
+    let root : Fin b.termCount ← if h : cell < b.termCount then pure ⟨cell, h⟩
+      else throw (IO.userError "missing witness cell")
+    for action in [discard <| b.witness I #[] `owner .rule [] root,
+        discard <| WitnessTerm.decode b #[] `owner .closer [] root (Rebase.inclusion I I)] do
+      match action.run 1000, expected with
+      | .ok _, none => pure ()
+      | .refused why, some message =>
+        check (why.message == message) s!"cell {cell} refused with {why.message}, not {message}"
+      | .ok _, some message => throw (IO.userError s!"Core decoded cell {cell}, which must refuse: {message}")
+      | .refused why, none => throw (IO.userError s!"cell {cell} refused: {why.message}")
+      | .unavailable why, _ => throw (IO.userError (reprStr why))
+  for (origin, foundation, asConstant, asProjection) in [
+      (Origin.host, empty, foreign, foreign), (.slot, own, reserved, reserved),
+      (.host, own, none, fieldless), (.book 0 0 0, empty, none, fieldless)] do
+    let I ← run (Frozen.ofArena real foundation (fun _ => origin) (fun _ => false))
+    decodes I a 0 asConstant
+    decodes I a 1 asProjection
+  -- The standalone auxiliary family is reserved whatever the installed origin.
+  let auxText := stream #[r#"{"in":1,"str":{"pre":0,"str":"_arta_aux"}}"#,
+    r#"{"in":2,"str":{"pre":1,"str":"x"}}"#, sortRow,
+    r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":0}}"#]
+  let aux ← run (Arena.read .declarations 16 auxText)
+  let auxFoundation ← run (← FixtureKernel.foundation auxText)
+  let auxWitness ← run (Arena.read .witness 16 (stream #[r#"{"in":1,"str":{"pre":0,"str":"_arta_aux"}}"#,
+    r#"{"in":2,"str":{"pre":1,"str":"x"}}"#, r#"{"const":{"name":2,"us":[]},"ie":0}"#]))
+  for origin in [Origin.host, .book 0 0 0] do
+    decodes (← run (Frozen.ofArena aux auxFoundation (fun _ => origin) (fun _ => false))) auxWitness 0 reserved
+  IO.println "Rule and closer witnesses agree on host, foundation, slot, book and auxiliary references."
+
+public def main : IO Unit := do
+  let real := stream #[r#"{"in":1,"str":{"pre":0,"str":"P"}}"#, sortRow,
+    r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}"#]
+  let k ← run (← FixtureKernel.install run real 16 (fun _ => .host) (fun _ => false))
+  witnessNames real
+  occurrences k
+  checked k

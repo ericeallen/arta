@@ -1,0 +1,119 @@
+module
+import FixtureView
+import ArtaEngine.Core.Compare
+import all ArtaEngine.Core.Codec
+import ArtaEngine.Core.Interface
+
+open ArtaEngine.Core
+
+private def need {α : Type} : Result α → IO α
+  | .ok a => pure a
+  | .refused w => throw (IO.userError (reprStr w))
+  | .unavailable w => throw (IO.userError (reprStr w))
+
+private def wireHeader := r#"{"meta":{"format":{"version":"3.1.0"}}}"#
+
+-- The original input had a 1.5-million-deep spine. These adjacent roots isolate the depth limit from tree weight.
+private def checkDepthLimit (I : Frozen) : IO Unit := do
+  let limit := 1024
+  let mut rows := #[wireHeader, r#"{"ie":0,"natVal":"0"}"#]
+  for i in [:limit] do
+    rows := rows.push s!"\{\"app\":\{\"arg\":0,\"fn\":{i}},\"ie\":{i+1}}"
+  let (arena, fuel) ← need <| (Arena.read .witness (2 * limit + 1) (String.intercalate "\n" rows.toList)).run 10000000
+  let decode := fun root => (arena.witness I #[] `depth .closer [] root).run fuel
+  discard <| need (decode (limit - 1))
+  unless decode limit matches .unavailable .exhausted do
+    throw (IO.userError s!"R1: expected exhaustion at depth {limit + 1}")
+  IO.println s!"R1: decoded depth {limit} and exhausted at {limit + 1}"
+
+private def deepestValue := `LinearEquiv.noConfusion
+
+private def roundTripValue (a : Arena .declarations) (I : Frozen) (treeLimit : Nat) : Work Nat := do
+  let ps := (← a.recordView deepestValue).levelParams
+  let ⟨u, value⟩ ← a.declaration I deepestValue .transparentValue
+  if h : ps.size = u then
+    let encoded ← Codec.encode ⟨ps, h⟩ value
+    let fresh ← Arena.read .witness treeLimit ("\n".intercalate (wireHeader :: encoded.lines.toList))
+    let recovered ← fresh.witness I ps deepestValue .closer [] encoded.root
+    unless ← value.same .exact (h ▸ recovered) do refuse "encoded definition differs on exact comparison"
+    return encoded.lines.size
+  else refuse "declaration arity differs"
+
+public def main (files : List String) : IO Unit := do
+  let [source, foundationFile, pinFile] := files
+    | throw (IO.userError "expected the chapter export, the installation's foundation and its pin")
+  let (foundation, _) ← need (Work.run 100000000 (← FixtureKernel.installedFoundation foundationFile pinFile))
+  IO.println s!"Reading {source}"
+  (← IO.getStdout).flush
+  let treeLimit := 16384
+  let (arena, balance) ← need (Work.run 500000000 (Arena.read .declarations treeLimit (← IO.FS.readFile source)))
+  let name := `Corpus.Axler.cauchy_schwarz
+  let (same, left) ← need (Work.run balance (arena.sameTheoremBody arena name))
+  unless same do throw (IO.userError "assembled theorem differs from itself")
+  IO.println s!"Compared {name} on the arena in {balance-left} units, tree cap {treeLimit}"
+  -- Visit the whole record, type and value, in one memoized worklist.
+  let (whole, after) ← need (Work.run left (arena.sameRecord arena name .exact))
+  unless whole do throw (IO.userError "record differs from itself")
+  IO.println s!"Compared the {name} record exactly on the arena in {left-after} units"
+  let (refs, afterRefs) ← need (Work.run after (arena.references name .value))
+  IO.println s!"The proof of {name} refers to {refs.size} globals, found in {after-afterRefs} units"
+  let mut views := 0
+  for n in arena.declarations do
+    let _ ← need (Work.run 10 (arena.recordView n))
+    views := views + 1
+  IO.println s!"Typed {views} declarations from {arena.declarationCount} declaration records"
+  -- Check every header of the chapter. Its three axioms are admitted because their records
+  -- equal the installation's foundation's, not because the chapter says so.
+  let (I, afterHeaders) ← need (Work.run afterRefs (Frozen.ofArena arena foundation (fun _ => .host)
+    (fun n => n == `id || n == deepestValue)))
+  checkDepthLimit I
+  let (lines, _) ← need (Work.run afterHeaders (roundTripValue arena I treeLimit))
+  IO.println s!"{deepestValue}: encoded {lines} wire rows and recovered the exact definition"
+  let header (n : Lean.Name) : IO Header := do return (← need (Work.run 10 (I.resolve n))).1.header
+  unless (← header `Prod).fields == some 2 && (← header `Prod.mk).constructor == some ⟨`Prod, 2, 2⟩ do
+    throw (IO.userError "Prod's structure headers")
+  unless (← header `Nat.rec).recursor == some ⟨0, 0, 1, 2, #[(`Nat.zero, 0), (`Nat.succ, 1)]⟩ do
+    throw (IO.userError "Nat.rec's shape")
+  unless (← header `Eq).formers == #[true, true, true] && (← header `propext).kind == .postulate true do
+    throw (IO.userError "Eq's formers or propext's admission")
+  unless (← header `id).transparent && (← header `HAdd.hAdd).formers == #[true, true, true, false, false, false] do
+    throw (IO.userError "id's transparency or HAdd.hAdd's formers")
+  IO.println s!"Computed the chapter's {arena.declarations.size} headers in {afterRefs-afterHeaders} units"
+  -- ι takes Nat.rec's rule from the record, and δ opens id, both at the caller's balance.
+  let defs : Reduction I 0 [] := .ofArena arena I
+  let one : Level 0 := .succ .zero
+  let g (n : Lean.Name) (ls : Array (Level 0) := #[]) : Work (Tm I 0 []) := Tm.global n ls
+  let app (f : Tm I 0 []) (xs : List (Tm I 0 [])) : Work (Tm I 0 []) := xs.foldlM (fun f x => Tm.build (.app f x)) f
+  let recursion : Work (Tm I 0 []) := do
+    app (← g `Nat.rec #[one]) [← g `Nat, ← g `Nat.zero, ← g `Nat.add, ← app (← g `Nat.succ) [← g `Nat.zero]]
+  let (stepped, spent) ← need (Work.run 1000000 (do (← recursion).whnf defs))
+  let stuck ← need (Work.run 1000000 (do (← recursion).whnf .opaqueOnly))
+  let expected ← need (Work.run 1000000 (do
+    app (← g `Nat.add) [← g `Nat.zero, ← app (← g `Nat.rec #[one]) [← g `Nat, ← g `Nat.zero, ← g `Nat.add, ← g `Nat.zero]]))
+  let (ok, _) ← need (Work.run 1000000 (stepped.same .exact expected.1))
+  let (unreduced, _) ← need (Work.run 1000000 (do stuck.1.same .exact (← recursion)))
+  unless ok && unreduced do throw (IO.userError "ι on Nat.rec at Nat.succ Nat.zero")
+  let opaqueMajor ← need (Work.run 1000000 (do
+    let t ← app (← g `Nat.rec #[one]) [← g `Nat, ← g `Nat.zero, ← g `Nat.add, ← g `Nat.add]
+    (← t.whnf defs).same .exact t))
+  unless opaqueMajor.1 do throw (IO.userError "ι fired at a major premise that is not a constructor")
+  unless Work.run (1000000 - spent - 1) (do (← recursion).whnf defs) matches .unavailable .exhausted do
+    throw (IO.userError "ι outside the balance")
+  -- A constructor's parameters are not its fields, and an index precedes the major premise:
+  -- `Prod.rec Nat Nat Nat Nat.add (Prod.mk Nat Nat Nat.zero Nat.succ)` steps to
+  -- `Nat.add Nat.zero Nat.succ`, and `Eq.rec Nat Nat.zero Nat Nat.succ Nat.zero (Eq.refl Nat Nat.zero)`
+  -- to `Nat.succ`.
+  let pairs ← need (Work.run 1000000 (do
+    let t ← app (← g `Prod.rec #[one, one, one]) [← g `Nat, ← g `Nat, ← g `Nat, ← g `Nat.add,
+      ← app (← g `Prod.mk #[one, one]) [← g `Nat, ← g `Nat, ← g `Nat.zero, ← g `Nat.succ]]
+    (← t.whnf defs).same .exact (← app (← g `Nat.add) [← g `Nat.zero, ← g `Nat.succ])))
+  unless pairs.1 do throw (IO.userError "ι on Prod.rec at Prod.mk")
+  let equal ← need (Work.run 1000000 (do
+    let t ← app (← g `Eq.rec #[one, one]) [← g `Nat, ← g `Nat.zero, ← g `Nat, ← g `Nat.succ, ← g `Nat.zero,
+      ← app (← g `Eq.refl #[one]) [← g `Nat, ← g `Nat.zero]]
+    (← t.whnf defs).same .exact (← g `Nat.succ)))
+  unless equal.1 do throw (IO.userError "ι on Eq.rec at Eq.refl")
+  let (identity, _) ← need (Work.run 1000000 (do
+    (← (← app (← g `id #[one]) [← g `Nat, ← g `Nat.zero]).whnf defs).same .exact (← g `Nat.zero)))
+  unless identity do throw (IO.userError "δ on id")
+  IO.println s!"Reduced Nat.rec at Nat.succ Nat.zero by its recorded rule in {1000000 - spent} units, Prod.rec past its constructor's parameters and Eq.rec past its index, left an opaque major premise alone, and opened id"

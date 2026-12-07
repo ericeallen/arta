@@ -1,0 +1,505 @@
+module
+import all Lean.Structure
+import Lean.Util.Path
+import Lean.Util.FoldConsts
+import ArtaSealRegistry
+meta import ArtaSealRegistry
+
+/-! Build-only. The public olean supplies the declarations to check. All olean parts
+supply the references to check, including those in private client code. -/
+open Lean
+open ArtaSealRegistry (core friend)
+
+private inductive Access where
+  | publicUse
+  | sealedType
+  | representation (typeName : Name)
+  | only (client : Name) (others : List Name := [])
+  | declaration (client operation : Name) (others : List (Name × Name) := [])
+
+private abbrev Exports := List (Name × Access)
+
+private def grant (ns : List Name) (access := Access.publicUse) : Exports := ns.map (·, access)
+private def members (n : Name) (ns : List Name) := ns.map (n ++ ·)
+
+-- Exact names that the pinned compiler exports for each declaration form. A listed
+-- type or operation never grants its namespace to future definitions.
+private def eliminators := [`rec, `recOn, `casesOn, `ctorIdx, `noConfusion, `noConfusionType]
+private def sized := [`_sizeOf_1, `_sizeOf_inst]
+private def alternatives := [`ctorElim, `ctorElimType, `ctorIdx._impl]
+private def recursion := [`below, `brecOn, `brecOn.go, `brecOn.eq]
+private def recursiveDef := [`_f, `_sunfold, `_unsafe_rec]
+
+private def constructors (ns helpers : List Name) := ns.flatMap fun n => n :: members n helpers
+
+private def dataType (n : Name) (nullary withFields : List Name) (more : List Name := []) :=
+  let ctor := [`elim, `sizeOf_spec]
+  grant (n :: members n (eliminators ++ sized ++ alternatives ++ constructors nullary ctor ++
+    constructors withFields (ctor ++ [`inj, `injEq, `noConfusion]) ++ more))
+
+private def recordType (n : Name) (fields : List Name) :=
+  grant (n :: members n (eliminators ++ sized ++ fields ++ [`mk, `mk._flat_ctor, `mk.sizeOf_spec,
+    `mk.inj, `mk.injEq, `mk.noConfusion]))
+
+private def sealedType (n : Name) (surface : List Name) (generated restricted : List Name := []) : Exports :=
+  [(n, .sealedType)] ++ grant (members n (surface ++ eliminators ++ generated)) ++
+    grant (members n restricted) (.representation (core ++ n))
+
+private def instances (method : Name) (ns : List Name) := grant (constructors ns [method])
+
+/-- The Core API, grouped by defining module. Each entry expands to exact exported
+names and their permitted clients. Compiler support for a sealed type belongs to its
+representation even when Lean exports it in the public olean. -/
+private def declaredApi : List (Name × Exports) := [
+  (`Types,
+    recordType `Refusal [`message] ++ dataType `Limit [`exhausted] [`source, `process, `engine] ++
+    dataType `Result [] [`ok, `refused, `unavailable] [`ofEngine] ++
+    sealedType `Work [`spend, `require, `exhausted, `unavailable, `engineFault, `ofEngine, `parse,
+      `forRange, `forArray, `forWorklist] sized ++ grant [`instForInWorkArray, `instForInWorkRange] ++
+    grant [`Work.run] (.declaration `ArtaEngine.Core.Source `ArtaEngine.Core.Source.drive) ++ grant [`refuse, `instMonadWork, `instInhabitedWork] ++
+    dataType `Path [] [`written, `made] ++ sealedType `BinderId [`owner, `path, `ordinal, `made] sized ++
+    dataType `CandidateSource [`live, `submitted] [] [`judge] ++
+    grant [`Scope] ++ dataType `Role [`dataVar, `fact, `definition, `bound] [] ++
+    recordType `Slot [`id, `role] ++
+    dataType `At [`here] [`there] (recursion ++ [`here.noConfusion, `offset, `lookup] ++
+      members `offset recursiveDef ++ members `lookup recursiveDef) ++
+    dataType `Level [`zero] [`param, `succ, `max, `imax] (recursion ++ [`same] ++ members `same recursiveDef) ++
+    dataType `Kind [`definition, `theorem, `opaque, `quotient, `inductive, `constructor, `recursor]
+      [`postulate, `auxiliary] ++
+    dataType `Origin [`host, `slot] [`book, `equation] ++
+    recordType `Constructor [`owner, `parameters, `fields, `fields._default] ++
+    recordType `RecursorShape [`params, `indices, `motives, `minors, `rules] ++
+    recordType `Header [`name, `arity, `fields, `transparent, `constructor, `kind, `origin, `recursor, `formers,
+      `fields._default, `transparent._default, `constructor._default, `kind._default, `origin._default,
+      `recursor._default, `formers._default] ++
+    sealedType `Frozen [`resolve, `find?, `restrict] ++
+    grant [`Frozen.withViewNames] (.only (core ++ `Codec)) ++
+    grant [`Frozen.withSlotAux] (.declaration `ArtaEngine.Closer.Wire.Rows `ArtaEngine.Closer.Wire.decodeWitness) ++
+    [(`Inclusion, .sealedType)] ++ grant (members `Inclusion [`identity, `rec, `recOn, `casesOn]) ++
+    grant [`Frozen.Fresh, `Frozen.reserve, `Inclusion.adjoin] (.only `ArtaEngine.Core.Adapter [core ++ `Interface]) ++
+    sealedType `Global [`header] sized ++
+    sealedType `Ident [`spelling, `inNamespace] sized ++ instances `beq [`instBEqIdent] ++ instances `hash [`instHashableIdent] ++
+    grant [`Ident.checked] (.declaration `ArtaReader.Lexicon `ArtaReader.Lexicon.check) ++
+    dataType `AuthorNode [] [`node, `binders, `existentialBinders] (recursion ++ [`rec_1, `rec_2,
+      `below_1, `below_2, `brecOn_1, `brecOn_1.go, `brecOn_1.eq, `brecOn_2, `brecOn_2.go, `brecOn_2.eq,
+      `_sizeOf_2, `_sizeOf_2_eq, `_sizeOf_3, `_sizeOf_3_eq]) ++
+    sealedType `FormulaOrigin [`generated] ++
+    grant (members `FormulaOrigin [`resolveTake, `witnessBody, `supplied, `productParts, `product, `choice, `app, `arguments]) (.only (core ++ `Term)) ++ grant [`FormulaOrigin.open, `FormulaOrigin.binder] (.only `ArtaReader.Elaborate) ++
+    instances `beq [`instBEqKind, `instBEqOrigin, `instBEqRecursorShape, `instBEqRefusal, `instBEqLimit, `instBEqPath, `instBEqBinderId, `instBEqRole, `instBEqConstructor, `instBEqHeader] ++
+    instances `repr [`instReprKind, `instReprOrigin, `instReprRefusal, `instReprLimit, `instReprResult] ++ instances `hash [`instHashablePath, `instHashableBinderId] ++
+    instances `decEq [`instDecidableEqPath, `instDecidableEqBinderId] ++
+    instances `default [`instInhabitedLevel]),
+  (`Term,
+    dataType `Visibility [`explicit, `implicit, `strictImplicit, `instImplicit] [] ++
+    recordType `Hint [`name, `visibility, `name._default, `visibility._default] ++
+    dataType `Binding [`pi, `lam] [] ++ dataType `Literal [] [`nat, `str] ++
+    dataType `Layer [] [`var, `const, `sort, `lit, `app, `proj, `bind, `letE] ++
+    sealedType `Tm [`build, `view, `fold, `rewrite, `spine, `stripHints, `global, `thin, `weaken, `subst, `instantiate, `instantiateLevels, `rebase, `rebaseSpines, `references, `sameKernel, `whnf]
+      (alternatives ++ recursion ++ [`ofVar.elim, `ofConst.elim, `ofSort.elim, `ofLit.elim, `ofApp.elim,
+        `ofProj.elim, `ofBind.elim, `ofLetE.elim])
+      [`fold._unsafe_rec, `same, `same._unsafe_rec, `whnf._unsafe_rec, `foldHints._unsafe_rec] ++
+    grant [`Tm.foldHints, `Reduction.installRule] (.only `ArtaEngine.Core.Adapter) ++
+    -- Interface reads a declared type's binder hints for `Tm.convention`.
+    grant [`Tm.installLayer] (.only `ArtaEngine.Core.Adapter [`ArtaEngine.Core.Interface]) ++
+    grant (`Level.instantiate :: members `Level.instantiate recursiveDef) ++
+    grant [`Inclusion.term, `Inclusion.context, `Renaming, `Substitution] ++ recordType `Rebase [`const, `owner] ++ grant [`Rebase.inclusion] ++
+    recordType `References [`locals, `globals] ++ recordType `Dependency [`role, `type, `value] ++ dataType `Equality [`kernel, `exact] [] ++
+    sealedType `Reduction [`opaqueOnly, `definition, `rule] sized ++ sealedType `Goal [`claim, `origin, `generated, `supplied, `weaken, `subst, `instantiate, `openAs, `product?,
+      `implies, `spine, `constructorFields, `specialize] [] [`specialize._unsafe_rec] ++
+    grant [`Goal.existsOf] (.only `ArtaEngine.Rules.Derivation) ++
+    recordType `TakeView [`levels, `domain, `predicate, `binder, `body] ++ grant [`checkTake.expose] ++
+    grant [`Goal.written] (.only `ArtaReader.Elaborate) ++
+    sealedType `Ctx [`restrict, `abstractClaim, `empty, `assume, `define, `lookup, `close, `openBinder, `dependencies] ++ sealedType `Formation [] sized ++
+    dataType `Class [`proposition] [`data] [`role] ++
+    dataType `Local [] [`assumption, `definition] [`slot, `classification] ++ dataType `Close [`type, `value] [] ++
+    instances `beq [`instBEqReferences, `instBEqVisibility, `instBEqHint, `instBEqBinding, `instBEqLiteral, `instBEqEquality] ++
+    instances `hash [`instHashableVisibility, `instHashableHint, `instHashableBinding, `instHashableLiteral] ++
+    instances `default [`instInhabitedVisibility, `instInhabitedHint] ++ instances `repr [`instReprReferences]),
+  (`Credit, dataType `CreditMode [] [`brackets, `evident] ++
+    recordType `CreditAux [`ordinal, `levels, `value] ++ grant [`Tm.missingCredit]),
+  (`Digest, sealedType `Digest [`hex, `compute] sized ++ instances `beq [`instBEqDigest] ++
+    instances `repr [`instReprDigest]),
+  (`Source, sealedType `Source [`bytes, `digest, `slice, `fileOffset, `fileSpan] sized ++
+    grant [`Source.drive] (.only `ArtaReader.Stream [`Main]) ++ grant [`Source.load] (.only (core ++ `Source)) ++
+    grant [`Source.receive] (.only `ArtaReader.Stream) ++
+    sealedType `Artifact [`bytes, `digest, `matches] sized ++
+    grant [`Artifact.load, `Artifact.receive] (.only `Main) ++
+    sealedType `Pin [] sized ++ grant [`Pin.ofRecord] (.only `Main) ++
+    recordType `Slice [`source, `start, `stop, `ordered, `inBounds] ++ grant [`Slice.bytes]),
+  (`Arena, dataType `StreamKind [`declarations, `witness] [] ++ instances `beq [`instBEqStreamKind] ++
+    grant [`readJson, `SizedName] ++ grant (members `SizedName [`name, `anonymous, `append]) ++
+    grant [`checkParameters] (.only (core ++ `Codec) [core ++ `Adapter]) ++
+    dataType `Hints [`opaque, `abbrev] [`regular] ++ dataType `Safety [`safe, `unsafeCode, `partial] [] ++
+    dataType `QuotKind [`type, `ctor, `lift, `ind] [] ++
+    dataType `RecordKind [] [`postulate, `definition, `theorem, `opaque, `quotient, `inductive, `constructor, `recursor] ++
+    recordType `RecordView [`name, `levelParams, `kind] ++
+    instances `beq [`instBEqHints, `instBEqSafety, `instBEqQuotKind, `instBEqRecordKind, `instBEqRecordView] ++
+    instances `repr [`instReprHints, `instReprSafety, `instReprQuotKind, `instReprRecordKind, `instReprRecordView] ++
+    sealedType `Arena [`read, `lineCount, `termCount, `declarationCount, `declarations, `findRecord?, `recordView,
+      `writeLine]),
+  (`Codec, dataType `DeclPart [`type, `transparentValue] [] ++ dataType `WitnessKind [`rule, `closer] [] ++
+    sealedType `Codec.Encoded [] ++ sealedType `Codec.ViewEntries [`empty, `select] ++
+    grant [`Codec.ViewEntries.contains] (.declaration `ArtaEngine.Closer.Prepare `ArtaEngine.Closer.PreparedRows.withReply) ++
+    grant [`Codec.ViewEntries.extend, `Codec.ViewEntries.selectSlot] (.only (core ++ `Adapter)) ++ grant [`Arena.declaration, `Arena.witness, `Codec.depthLimit, `Codec.interfaceHash] ++
+    grant [`Codec.viewEntryArena, `Arena.foldWitness] (.only `ArtaEngine.Core.Adapter) ++
+    grant [`Arena.witnessCalls] (.declaration `ArtaEngine.Closer.Wire.Rows `ArtaEngine.Closer.Wire.decodeWitness) ++
+    grant [`Codec.encodeRequest] (.declaration `ArtaEngine.Closer.Wire.Rows `ArtaEngine.Closer.Wire.request) ++
+    recordType `Constant [`name, `u, `levels, `type] ++ recordType `Ctor [`constant, `fields] ++
+    recordType `InductiveType [`constant, `params, `indices, `ctors, `isRec, `isReflexive, `nested, `nested._default] ++
+    recordType `RecursorRule [`ctor, `fields, `rhs] ++
+    recordType `Recursor [`constant, `params, `indices, `motives, `minors, `k, `rules] ++
+    dataType `Record [] [`postulate, `theorem, `inductive] ++ grant [`Reduction.ofArena] ++
+    grant [`Reduction.ofDeclarations, `Reduction.ofView] (.only `ArtaEngine.Core.Adapter)),
+  (`Compare, grant [`Arena.sameTheoremBody, `Arena.sameRecord, `Arena.references, `Arena.cellReferences] ++
+    dataType `RecordMode [`exact, `openProof, `openProofHole] [] ++ instances `beq [`instBEqRecordMode] ++
+    dataType `RecordPart [`whole, `signature, `value] []), (`Take, grant [`checkTake, `TakeView.assemble]), (`Interface, grant [`Frozen.ofArena, `Arena.units] ++
+    sealedType `Foundation [`read, `declares] sized ++ sealedType `HostExport [`read, `records] sized ++
+    -- Stage 2 compares an export's records with the pinned foundation's through these two alone.
+    grant [`Foundation.declarations, `Foundation.admits] (.only `ArtaEngine.Kernel.Comparator) ++
+    grant [`Tm.formers, `Frozen.forInstallation, `Frozen.viewEntryHeaders, `Inclusion.adjoinUnit, `Frozen.familyScope] (.only `ArtaEngine.Core.Adapter) ++
+    dataType `Position [`explicit, `inferred, `former] [] ++ instances `beq [`instBEqPosition] ++
+    grant [`Tm.convention] (.only `ArtaEngine.Rules.Reason)),
+  (`KernelQuery, grant [`Kernel.heartbeatLimit, `Kernel.recursionLimit, `Kernel.query, `Kernel.observeType, `Kernel.reopenType] (.only (core ++ `Adapter)) ++
+    grant [`Kernel.infer, `Kernel.functionType, `Kernel.typeSort, `Kernel.equalTypes] (.only (core ++ `Adapter))),
+  (`Extension,
+    sealedType `GeneratedSite [`owner, `named, `book, `chapter, `declaration, `ordinal, `positive, `source, `name] sized ++
+    grant [`GeneratedSite.forRange] (.only `ArtaReader.RangeObligations) ++
+    sealedType `HeadingSite [`name, `book, `chapter, `declaration, `source] sized ++
+    grant [`HeadingSite.fromToken] (.declaration `ArtaReader.Parser `ArtaReader.parseHeadingName) ++
+    dataType `HeadingKind [`theoremHeader, `definition] [] ++
+    dataType `ExtensionPurpose [`reading, `heading, `candidate, `projection, `closerResult] [] ++
+    ((dataType `MemberSite [] [`range, `heading, `auxiliary, `equation, `closerResult] [`name, `form, `form.match_1]).map fun
+      | (`MemberSite.auxiliary, _) => (`MemberSite.auxiliary, .only `ArtaEngine.Closer.Verify.Auxiliaries [core ++ `Adapter])
+      | (`MemberSite.closerResult, _) => (`MemberSite.closerResult, .only (core ++ `Adapter))
+      | (`MemberSite.equation, _) => (`MemberSite.equation, .only `ArtaEngine.HelperProjection [core ++ `Adapter])
+      | entry => entry) ++
+    dataType `DeclarationForm [`domain, `theoremHeader, `definition, `theoremBody] [`equation] ++
+    dataType `GeneratedTerms [] [`domain, `theoremHeader, `definition, `theoremBody, `equation] ++
+    recordType `GeneratedDeclaration [`site, `levels, `build] ++
+    sealedType `Extension [] sized ++
+    grant [`Extension.apply] (.only `ArtaReader.RangeObligations [`ArtaEngine.Modules.SourceShape])),
+  (`Adapter, dataType `Adapter.Proposer [`live, `submitted, `engine] [] ++
+    instances `beq [`Adapter.instBEqProposer] ++ instances `repr [`Adapter.instReprProposer] ++
+    sealedType `ExtensionBatch [`ofDeclarations] (sized ++ alternatives ++
+      [`declarations.elim, `result.elim, `viewEntry.elim]) ++
+    grant [`extensionMembers] ++
+    grant [`ExtensionBatch.checkedParent, `ExtensionBatch.checkedContradiction]
+      (.declaration `ArtaEngine.Closer.Verify.Records `ArtaEngine.Closer.Verify.installResult []) ++
+    sealedType `WitnessTerm [`term, `ofTerm, `decode, `underClaim, `specialize, `closeLet] ++
+    sealedType `ForwardClaim [`original, `type, `recover?, `unchanged] sized ++
+    sealedType `Kernel [`interface, `install, `formation, `formationProposals, `checkCandidate, `checkWitness, `declaration, `reduction, `declarationSource, `baseRecord, `levelParameters, `unitReferences] sized ++
+    grant [`Kernel.extension] (.only `ArtaReader.RangeObligations) ++
+    grant [`Kernel.headingExtension] (.only `ArtaEngine.Modules.SourceShape) ++
+    grant [`Kernel.extend] (.declaration `ArtaEngine.Closer.Verify.Auxiliaries `ArtaEngine.Closer.Verify.withCheckedAuxiliaries
+      [(`ArtaEngine.HelperProjection, mkPrivateNameCore `ArtaEngine.HelperProjection
+        `ArtaEngine.HelperProjection.Projection.definition),
+       (`ArtaEngine.Closer.Verify.Records, `ArtaEngine.Closer.Verify.installResult)]) ++
+    sealedType `ViewPrefix [`start, `installChapter, `entries, `add, `addFamily, `interface, `select, `form, `forwardClaim, `forwardOperand, `reduction, `checkCandidate, `checkWitness] sized ++
+    sealedType `Proposal [] sized ++ grant [`Adapter.insert] (.only `ArtaEngine.Core.Adapter) ++
+    grant [`Adapter.maxHeartbeats, `Adapter.maxRecDepth, `Adapter.limitCause, `Adapter.accepts])]
+
+private abbrev Api := NameMap (Name × Access)
+private abbrev Registry := NameMap ArtaSealRegistry.Entry
+private abbrev Guards := NameMap NameSet
+
+-- These generated declarations compute from a representation. SizeOf and propositional
+-- support (noConfusion, injEq and sizeOf_spec) remain available to clients.
+private def computationalNames (d : InductiveVal) : List Name :=
+  -- Each mutual recursor visits the whole group. Lean places the nested
+  -- recursors of that group under its first inductive, indexed from one.
+  let first := d.all.headD d.name
+  let nested := (List.range' 1 d.numNested).flatMap fun i =>
+    let brec := (first ++ `brecOn).appendIndexAfter i
+    [(mkRecName first).appendIndexAfter i, (first ++ `below).appendIndexAfter i, brec, brec ++ `go]
+  let mutualRecursors := d.all.flatMap fun t => members t [`rec, `recOn, `below, `brecOn, `brecOn.go]
+  nested ++ mutualRecursors ++ members d.name ([`casesOn, `ctorIdx] ++ alternatives) ++
+    d.ctors.flatMap fun c => [c, c ++ `_flat_ctor, (privateToUserName c) ++ `elim]
+
+private def matcherName (n : Name) : Bool :=
+  match n.eraseMacroScopes with
+  | .str _ s => s.startsWith "match_"
+  | _ => false
+
+-- An owner or friend may put a representation operation behind either kind of helper.
+private def representationHelper (n : Name) : Bool := isPrivateName n || matcherName n
+
+private def enclosingSeal (types : Registry) : Name → Option ArtaSealRegistry.Entry
+  | .anonymous => none
+  | n@(.str p _) | n@(.num p _) => types.find? n <|> enclosingSeal types p
+
+private def projectionName? (env : Environment) (t : Name) (i : Nat) : Option Name :=
+  (getStructureInfo? env t).bind (·.getProjFn? i)
+
+private def privateFieldOf (env : Environment) (typeName : Name) : Expr → Bool
+  | .proj t i _ => t == typeName && (projectionName? env t i).all isPrivateName
+  | _ => false
+
+-- Compiler names and field indices come from the pinned inductive and structure records.
+-- A helper can depend on several sealed types, including through other helpers.
+private def representationGuards (types : Registry) (env : Environment) : Guards := Id.run do
+  let mut guards : Guards := {}
+  let mut helpers := #[]
+  for (n, decl) in env.constants do
+    if let .inductInfo d := decl then
+      if let some entry := (types.find? (privateToUserName n)).filter (fun e =>
+          (env.getModuleIdxFor? n).any (fun i => env.header.moduleNames[i]! == e.owner)) then
+        if let some info := getStructureInfo? env n then
+          for field in info.fieldInfo do
+            if isPrivateName field.projFn then
+              guards := guards.insert field.projFn (((guards.find? field.projFn).getD {}).insert entry.typeName)
+        for ref in computationalNames d do
+          if (env.getModuleIdxFor? ref).any (fun i => env.header.moduleNames[i]! == entry.owner) then
+            guards := guards.insert ref (((guards.find? ref).getD {}).insert entry.typeName)
+    if representationHelper n then
+      if let some body := decl.value? (allowOpaque := true) then
+        let mut refs := body.getUsedConstants
+        for ref in refs do
+          if let some e := types.find? (privateToUserName ref) then
+            if let some (.proj _ i _) := body.find? (privateFieldOf env ref) then
+              -- A raw projection has the same seal as the compiler's named projection.
+              -- If there is no field record, require the enclosing type's seal directly.
+              if let some proj := projectionName? env ref i then
+                refs := refs.push proj
+              else
+                guards := guards.insert n (((guards.find? n).getD {}).insert e.typeName)
+        helpers := helpers.push (n, refs)
+  repeat
+    let mut changed := false
+    for (n, refs) in helpers do
+      let mut seals := (guards.find? n).getD {}
+      for ref in refs do
+        for t in (guards.find? ref).getD {} do
+          unless seals.contains t do
+            seals := seals.insert t
+            changed := true
+      if !seals.isEmpty then guards := guards.insert n seals
+    unless changed do break
+  return guards
+
+-- Core modules own their public declarations in every namespace. The Core namespace
+-- is also reserved across the build. Lean mangles a private name with its owning module.
+private def requiresApiEntry (owner decl : Name) : Bool :=
+  core.isPrefixOf decl ||
+    (core.isPrefixOf owner && !(mkPrivateNameCore owner .anonymous).isPrefixOf decl)
+
+private def accessible (types : Registry) (api : Api) (client caller owner ref : Name) : Bool :=
+  if requiresApiEntry owner ref then
+    match api.find? ref with
+    | some (_, .publicUse) | some (_, .sealedType) => true
+    | some (_, .representation t) => (types.find? t).any (·.allows client)
+    | some (_, .only m others) => client == owner || client == m || others.contains client
+    | some (_, .declaration m op others) =>
+      client == owner || (client == m && caller == op) || others.contains (client, caller)
+    | none => false
+  else if isPrivateName ref then
+    match (enclosingSeal types (privateToUserName ref)).filter (·.owner == owner) with
+    | some e => e.allows client
+    | none => !core.isPrefixOf owner || friend client owner
+  else !core.isPrefixOf owner || friend client owner
+
+private def forbiddenProjection (types : Registry) (api : Api) (env : Environment) (client : Name) : Expr → Bool
+  | .proj t i _ => Id.run do
+    let some idx := env.getModuleIdxFor? t | return false
+    let owner := env.header.moduleNames[idx]!
+    if let some e := (types.find? (privateToUserName t)).filter (·.owner == owner) then
+      if e.allows client then return false
+    else if !core.isPrefixOf owner || friend client owner then return false
+    let some proj := projectionName? env t i | return true
+    return !accessible types api client .anonymous owner proj
+  | _ => false
+
+-- The callback consumes compiler data while its regions are mapped. Only Unit crosses
+-- this boundary. Each dependent part is released before the part it refers to.
+private def withParts (files : List System.FilePath) (regions : Array CompactedRegion)
+    (data : Array ModuleData) (use : Array ModuleData → IO Unit) : IO Unit := do
+  match files with
+  | [] => use data
+  | file :: rest =>
+    let (part, region) ← unsafe CompactedRegion.read (α := ModuleData) file regions
+    try withParts rest (regions.push region) (data.push part) use
+    finally unsafe region.free
+
+private def withOLean (file : System.FilePath) (use : Array ModuleData → IO Unit) : IO Unit := do
+  let (pub, region) ← readModuleData file
+  try
+    let rest := if pub.isModule then [file.addExtension "server", file.addExtension "private"] else []
+    withParts rest #[region] #[pub] use
+  finally unsafe region.free
+
+private def checkExports (api : Api) (name : Name) (pub : ModuleData) : IO Unit := do
+  let exports := pub.constNames.filter (requiresApiEntry name)
+  for decl in exports do
+    unless (api.find? decl).any (·.1 == name) do
+      throw (IO.userError s!"{name}: public declaration outside the Core API: {decl}")
+  if core.isPrefixOf name then
+    let seen := NameSet.ofList exports.toList
+    for (n, (owner, _)) in api do
+      if owner == name && !seen.contains n then
+        throw (IO.userError s!"Core API declaration was not exported: {n}")
+
+-- Keep the complete local import graph, with Lean's original modifiers and levels.
+-- The pinned toolchain cannot import this build. Its edges need no representation.
+private def localImports (modules : NameSet) (imports : Array Import) : IO (Array Import) := do
+  for i in imports do
+    if (i.module.getRoot == `ArtaEngine || i.module.getRoot == `ArtaReader) && !modules.contains i.module then
+      throw (IO.userError s!"missing compiled dependency: {i.module}")
+  return imports.filter (modules.contains ·.module)
+
+private def ownershipData (modules : NameSet) (owner : Name) (names : NameSet)
+    (participant : Bool) (data : ModuleData) : IO ModuleData := do
+  let owned := core.isPrefixOf owner
+  let keep := fun n => owned || core.isPrefixOf n || names.contains n ||
+    names.contains (privateToUserName n) || (participant && representationHelper n)
+  return { data with
+    imports := ← localImports modules data.imports
+    constNames := data.constNames.filter keep
+    constants := data.constants.filter (keep ·.name)
+    extraConstNames := data.extraConstNames.filter keep
+    entries := data.entries.filter fun (n, _) => (owned || !names.isEmpty) && n == structureExt.name }
+
+-- The importer needs kernel names, IR auxiliary names and Core field metadata.
+-- Client types and bodies are checked in the original files.
+private def writeInterface (api : Api) (modules : NameSet) (name : Name)
+    (file dest : System.FilePath) : IO ImportArtifacts := do
+  IO.FS.createDirAll dest.parent.get!
+  let paths := #[dest, dest.addExtension "server", dest.addExtension "private"]
+  let sig := file.withExtension "ir.sig"
+  let irPaths := if ← sig.pathExists then #[dest.withExtension "ir.sig", dest.withExtension "ir"] else #[]
+  let participant := ArtaSealRegistry.entries.any (·.allows name)
+  withOLean file fun data => do
+    checkExports api name data[0]!
+    let mut names : NameSet := {}
+    for entry in ArtaSealRegistry.entries.filter (·.owner == name) do
+      let some d := data.findSome? (fun p => p.constants.findSome? fun
+        | .inductInfo d => if privateToUserName d.name == entry.typeName then some d else none
+        | _ => none) | throw (IO.userError s!"{name}: missing registered inductive {entry.typeName}")
+      names := (computationalNames d).foldl (·.insert ·) (names.insert d.name)
+    let reduce := ownershipData modules name names participant
+    saveModuleDataParts name (paths.zip (← data.mapM reduce))
+    if !irPaths.isEmpty then
+      withParts [sig, file.withExtension "ir"] #[] #[] fun ir => do
+        saveModuleDataParts (name ++ `ir) (irPaths.zip (← ir.mapM reduce))
+  return .ofArrays #[← paths.filterM (·.pathExists), irPaths]
+
+/-- These resolved references render host terms, including through string
+interpolation or a collection's element instance. The reader and rules may
+render source intervals and declaration identities. -/
+private def termPrinters : NameSet := NameSet.ofList [
+  `Lean.Expr.dbgToString, `Lean.Expr.instToString, `Lean.ExprStructEq.instToString,
+  `Lean.instReprExpr, `Lean.instToMessageDataExpr, `Lean.MessageData.ofExpr,
+  `Lean.Meta.ppExpr, `Lean.PrettyPrinter.ppExpr, `Lean.PrettyPrinter.ppExprWithInfos,
+  `Lean.PrettyPrinter.ppExprLegacy]
+
+-- The adapter owns every native insertion and observation.
+private def kernelInsertionCallers : NameMap (List Name) := [
+  (`Lean.Kernel.Environment.addDeclWithoutChecking, []),
+  (`Lean.Kernel.Environment.addDeclCore, []),
+  (`Lean.Kernel.check, []), (`Lean.Kernel.whnf, []), (`Lean.Kernel.isDefEq, []),
+  (`Lean.Kernel.isDefEqGuarded, []),
+  (`Lean.Environment.addDeclCore, [core ++ `Kernel.query]),
+  (core ++ `Adapter.addDecl, members core [`Adapter.insert, `Adapter.accepts, `Adapter.insertGenerated, `Kernel.checkNativeCandidate]),
+  (core ++ `Kernel.checkNativeCandidate, members core [`Kernel.checkCandidate, `Kernel.checkWitness]),
+  (core ++ `Adapter.insert, members core [`Adapter.checkedInsert]),
+  (core ++ `Adapter.checkedInsert, members core [`Adapter.installUnit, `Kernel.formation]),
+  (core ++ `Adapter.installUnit, members core [`Kernel.install, `Kernel.extend.entry]),
+  (core ++ `Adapter.insertGenerated, members core [`Adapter.prepareGenerated, `Kernel.extend.advance])
+  ].foldl (fun table (op, callers) => table.insert op callers) {}
+
+/-- The four chapter modules still consume Structural. The remaining client/function
+pairs listed here are permitted until those chapters have been ported. -/
+private def chapterStructuralUse (client target : Name) : Bool :=
+  if client == `ArtaEngine.Structural || !(`ArtaEngine.Structural).isPrefixOf target then true
+  else match client, target with
+    | `ArtaEngine.Modules.SourceShape, `ArtaEngine.Structural.constants
+    | `ArtaEngine.Modules.ChapterShape, `ArtaEngine.Structural.transform
+    | `ArtaEngine.Modules.SourceShape, `ArtaEngine.Structural.termBudget
+    | `ArtaEngine.Modules.ChapterShape, `ArtaEngine.Structural.termBudget
+    | `ArtaEngine.Modules.Levels, `ArtaEngine.Structural.termBudget
+    | `ArtaEngine.Modules.Interface, `ArtaEngine.Structural.termBudget => true
+    | _, _ => false
+
+private def checkReferences (types : Registry) (guards : Guards) (api : Api) (imports : Environment) (name : Name)
+    (parts : Array ModuleData) : IO Unit := do
+  for imp in imports.header.modules do
+    if imp.importAll && ArtaSealRegistry.forbidsPrivateImport name imp.module then
+      throw (IO.userError s!"{name}: private import of {imp.module}")
+  for data in parts do
+    for decl in data.constants do
+      if name == `ArtaEngine.Core.Source then
+        if let some body := decl.value? (allowOpaque := true) then
+          -- A text and a record each have one edge, and only that edge builds its value.
+          for type in [`ArtaEngine.Core.Source, `ArtaEngine.Core.Artifact] do
+            let ctor := type ++ `mk
+            if body.getUsedConstants.any (fun r => [ctor, ctor ++ `_flat_ctor].contains (privateToUserName r)) then
+              let allowed := members type [`receive, `recOn, `casesOn] ++
+                [`_flat_ctor, `inj, `injEq, `noConfusion].map (ctor ++ ·)
+              unless allowed.contains (privateToUserName decl.name) do
+                throw (IO.userError s!"{decl.name}: {type.getString!} construction outside the loading edge")
+      for e in #[some decl.type, decl.value? (allowOpaque := true)] do
+        if let some (.proj target _ _) := e.bind (·.find? (forbiddenProjection types api imports name)) then
+          throw (IO.userError s!"{decl.name}: private projection from {target}")
+      for ref in decl.getUsedConstantsAsSet do
+        unless chapterStructuralUse name (privateToUserName ref) do
+          throw (IO.userError s!"{decl.name}: unapproved Structural dependency {ref} from {name}")
+        if let some callers := kernelInsertionCallers.find? (privateToUserName ref) then
+          unless callers.contains (privateToUserName decl.name) do
+            throw (IO.userError s!"{decl.name}: kernel call outside its checked operation: {privateToUserName ref}")
+        if (name.getRoot == `ArtaReader || (`ArtaEngine.Rules).isPrefixOf name) &&
+            termPrinters.contains (privateToUserName ref) then
+          throw (IO.userError s!"{decl.name}: reader or rule renders a term through {ref}")
+        for t in (guards.find? ref).getD {} do
+          let some e := types.find? t | throw (IO.userError s!"missing seal for {t}")
+          unless e.allows name do throw (IO.userError s!"{decl.name}: sealed reference {ref} from {e.owner}")
+        let some idx := imports.getModuleIdxFor? ref | continue
+        let owner := imports.header.moduleNames[idx]!
+        unless accessible types api name decl.name owner ref do
+          throw (IO.userError s!"{decl.name}: sealed reference {ref} from {owner}")
+
+private def checkModule (types : Registry) (guards : Guards) (api : Api) (modules : NameSet) (interfaces : NameMap ImportArtifacts)
+    (name : Name) (file : System.FilePath) : IO Unit :=
+  withOLean file fun parts => do
+    let pub := parts[0]!
+    let level := if pub.isModule then OLeanLevel.exported else .private
+    -- Supplying every local artifact also keeps region-backed names out of findOLean's path cache.
+    let env ← importModules (← localImports modules pub.imports) {} (level := level) (arts := interfaces)
+    try checkReferences types guards api env name parts
+    finally unsafe env.freeRegions
+
+public def main (modules : List String) : IO Unit := do
+  initSearchPath (← findSysroot)
+  if modules.isEmpty then throw (IO.userError "missing compiled modules for ownership check")
+  let modules := modules.map String.toName
+  let moduleSet := NameSet.ofList modules
+  let mut types : Registry := {}
+  for e in ArtaSealRegistry.entries do
+    unless moduleSet.contains e.owner do throw (IO.userError s!"sealed type owner was not built: {e.owner}")
+    if types.contains e.typeName then throw (IO.userError s!"duplicate sealed type: {e.typeName}")
+    types := types.insert e.typeName e
+  let mut owners : NameSet := {}
+  let mut api : Api := {}
+  for (m, entries) in declaredApi do
+    let owner := core ++ m
+    unless moduleSet.contains owner do throw (IO.userError s!"Core API module was not built: {owner}")
+    owners := owners.insert owner
+    for (n, access) in entries do
+      if let .sealedType := access then
+        let t := core ++ n
+        unless (types.find? t).any (·.owner == owner) do throw (IO.userError s!"missing Core seal: {t} in {owner}")
+      let ref := core ++ n
+      if api.contains ref then throw (IO.userError s!"duplicate Core API entry: {ref}")
+      api := api.insert ref (owner, access)
+  let compiled ← modules.mapM fun m => do
+    if core.isPrefixOf m && !owners.contains m then
+      throw (IO.userError s!"Core module outside the declared API: {m}")
+    return (m, ← findOLean m)
+  IO.FS.withTempDir fun dir => do
+    let mut interfaces : NameMap ImportArtifacts := {}
+    for (m, file) in compiled do
+      interfaces := interfaces.insert m (← writeInterface api moduleSet m file (modToFilePath dir m "olean"))
+    let all ← importModules ((modules.map fun m => { module := m, importAll := true }).toArray)
+      {} (level := .private) (arts := interfaces)
+    try
+      let guards := representationGuards types all
+      for (m, file) in compiled do checkModule types guards api moduleSet interfaces m file
+    finally unsafe all.freeRegions
+  IO.println s!"Ownership checked {api.size} Core API declarations, effective imports and resolved references in {modules.length} compiled modules."

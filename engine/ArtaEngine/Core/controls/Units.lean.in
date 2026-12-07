@@ -1,0 +1,24 @@
+module
+import FixtureView
+import ArtaEngine.Core.Interface
+
+open ArtaEngine.Core
+
+public def main (_ : List String) : IO Unit := do
+  let rows := #[
+    r#"{"in":1,"str":{"pre":0,"str":"P"}}"#, r#"{"in":2,"str":{"pre":1,"str":"rec"}}"#,
+    r#"{"in":3,"str":{"pre":0,"str":"d"}}"#, r#"{"ie":0,"sort":0}"#,
+    r#"{"inductive":{"ctors":[],"recs":[{"all":[1],"isUnsafe":false,"k":false,"levelParams":[],"name":2,"numIndices":0,"numMinors":0,"numMotives":1,"numParams":0,"rules":[],"type":0}],"types":[{"all":[1],"ctors":[],"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[],"name":1,"numIndices":0,"numNested":0,"numParams":0,"type":0}]}}"#,
+    r#"{"def":{"all":[3],"hints":"opaque","levelParams":[],"name":3,"safety":"safe","type":0,"value":0}}"#]
+  let header := r#"{"meta":{"format":{"version":"3.1.0"}}}"#
+  let text := String.intercalate "\n" (header :: rows.toList)
+  let .ok (foundation, _) := Work.run 100000 (← FixtureKernel.foundation text)
+    | throw (IO.userError "the fixture's own foundation")
+  let result := Work.run 10000 do
+    let a ← Arena.read .declarations 20 text
+    let I ← Frozen.ofArena a foundation (fun _ => .host) (fun _ => false)
+    let J ← I.forInstallation
+    return (← a.units) == #[#[`P,`P.rec], #[`d]] && !(← I.resolve `d).header.transparent &&
+      (← J.resolve `d).header.transparent && !(← J.resolve `P).header.transparent
+  unless result matches .ok (true, _) do throw (IO.userError "typed install units or definition visibility")
+  IO.println "A4 preserved the inductive unit and export order, and reserved definition bodies for installation"

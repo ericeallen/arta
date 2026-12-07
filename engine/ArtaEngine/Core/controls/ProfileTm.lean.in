@@ -1,0 +1,87 @@
+module
+import all ArtaEngine.Core.Codec
+import all ArtaEngine.Core.Adapter
+import all ArtaEngine.Core.Types
+import all ArtaEngine.Core.Arena
+import Lean.Expr
+
+open ArtaEngine.Core
+
+private def I : Frozen := ⟨.ofList [(`S, {name := `S, arity := 0, fields := some 1})], none⟩
+
+private def need (x : Work α) : IO α := do
+  match x.run 1000000000 with
+  | .ok (v, _) => return v
+  | .unavailable l => throw (IO.userError s!"unavailable: {repr l}")
+  | .refused r => throw (IO.userError s!"refused: {r.message}")
+
+private def exercise (op : String) (e : Tm I 0 []) : IO Unit := do
+  match op with
+  | "decode" => pure ()
+  | "fold" => discard <| need <| e.fold (C := fun _ => Nat) (fun _ => pure 1)
+  | "foldHints" => discard <| need <| e.rewrite (fun x => pure x)
+  | "thin" => discard <| need <| e.thin (fun x => pure x)
+  | "weaken" => discard <| need <| e.weaken (BinderId.made `profile `weaken [])
+  | "subst" => discard <| need <| e.subst (fun x => Tm.build (.var x))
+  | "levels" => discard <| need <| e.instantiateLevels (v := 0) #v[]
+  | "rebase" => discard <| need <| e.rebase (Rebase.inclusion I I) (fun x => pure x)
+  | "references" => discard <| need e.references
+  | "same" => unless ← need (e.sameKernel e) do throw (IO.userError "different terms")
+  | "sameExact" => unless ← need (e.same .exact e) do throw (IO.userError "different terms")
+  | "hash" => discard <| need <| Codec.interfaceHash e
+  | "spine" => discard <| need e.spine
+  | "whnf" => discard <| need e.whnf
+  | "encode" => discard <| need <| Codec.encode #v[] e
+  | "native" => discard <| need <| Adapter.nativeTerm #v[] e
+  | "matches" =>
+    let expr ← need <| Adapter.nativeTerm #v[] e
+    unless ← need (Adapter.matchesNative #v[] e expr) do throw (IO.userError "different native term")
+  | "family" => discard <| need <| Adapter.applyFamily e (.const `F []) 0 []
+  | _ => throw (IO.userError s!"unknown operation {op}")
+
+private def decode (text : String) (scope : Scope) (i depth : Nat) : IO (Tm I 0 scope) := do
+  let arena ← need <| Arena.read .witness 10000000 text
+  let some root := arena.terms[i]? | throw (IO.userError "missing root")
+  unless root.size.depth == depth do throw (IO.userError s!"expected depth {depth}, read {root.size.depth}")
+  need <| arena.witness I #[] `example .closer scope i
+
+-- Each operand has depth L, including its leaf. The closed replacement refers to its
+-- outermost binder, so weakening it traverses both the term and the variable's position.
+private def tower (depth : Nat) (scope : Scope) (leaf : String) : IO (Tm I 0 scope) := do
+  let mut rows := #[r#"{"meta":{"format":{"version":"3.1.0"}}}"#,
+    r#"{"in":1,"str":{"pre":0,"str":"S"}}"#, r#"{"ie":0,"natVal":"0"}"#, leaf]
+  for i in [2:depth + 1] do
+    rows := rows.push s!"\{\"ie\":{i},\"lam\":\{\"binderInfo\":\"default\",\"body\":{i-1},\"name\":0,\"type\":0}}"
+  decode ("\n".intercalate rows.toList) scope depth depth
+
+private def profileReplacement (op : String) (depth : Nat) : IO Unit := do
+  let arg ← tower depth [] s!"\{\"bvar\":{depth-2},\"ie\":1}"
+  let result ← match op with
+    | "open-beta" => do
+      let x := BinderId.made `example `beta []
+      let body ← tower depth [x] s!"\{\"bvar\":{depth-1},\"ie\":1}"
+      need (do
+        let fn ← Tm.build (.bind .lam x {} (← Tm.build (.sort .zero)) body)
+        (← Tm.build (.app fn arg)).whnf)
+    | "rebase-replacement" => do
+      let body ← tower depth [] r#"{"const":{"name":1,"us":[]},"ie":1}"#
+      let r : Rebase I I 0 [] := {const := fun _ _ => pure arg, owner := fun g => pure ⟨g, rfl⟩}
+      need (body.rebase r (fun p => pure p))
+    | _ => throw (IO.userError s!"unknown replacement operation {op}")
+  unless (← need result.view) matches .bind .lam .. do throw (IO.userError s!"{op}: expected a lambda")
+  IO.println s!"{op}: decoded both operands at depth {depth} and completed the traversal"
+
+public def main (args : List String) : IO Unit := do
+  match args with
+  | [op] => profileReplacement op Codec.depthLimit
+  | [op, "half"] => profileReplacement op (Codec.depthLimit / 2)
+  | [op, file, index, expectedDepth] =>
+    let some i := index.toNat? | throw (IO.userError "bad root")
+    let some depth := expectedDepth.toNat? | throw (IO.userError "bad depth")
+    let raw ← IO.FS.readFile file
+    if op == "decode" then discard <| decode raw [] i depth
+    else
+      -- Keep operand decoding off the measured stack so it cannot mask a cheaper traversal.
+      let prepared ← IO.asTask (decode raw [] i depth) .dedicated
+      exercise op (← IO.ofExcept prepared.get)
+  | _ => throw (IO.userError "expected a replacement operation, or an operation, file, root and depth")

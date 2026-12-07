@@ -1,0 +1,84 @@
+module
+import all ArtaEngine.Core.Types
+import ArtaEngine.Core.Take
+
+open ArtaEngine.Core
+
+private def I : Frozen := ⟨.ofList (([{name := `Exists, arity := 1}, {name := `Arta.Rule.take, arity := 1}] : List Header).map fun h => (h.name, h)), none⟩
+private def x := Ident.checked "x"
+private def y := Ident.checked "y"
+private def tree := AuthorNode.existentialBinders #[x,y] #[]
+
+private def takeAt (claimOrdinal : Nat) (token : Ident) : Work Unit := do
+  let origin := FormulaOrigin.open `T tree
+  let bound ← origin.binder [] claimOrdinal
+  let d : Tm I 0 [] ← Tm.build (.sort .zero)
+  let ex ← Tm.global `Exists #[.zero]
+  let p ← Tm.build (.bind .lam bound {} d (← Tm.build (.sort .zero)))
+  let claim ← Tm.build (.app (← Tm.build (.app ex d)) p)
+  let goal ← Goal.written origin claim
+  discard <| checkTake goal (some token) pure (pure ·.claim)
+
+private def existential {s} (id : BinderId) (body : Tm I 0 (id :: s)) : Work (Tm I 0 s) := do
+  let domain ← Tm.build (.sort .zero)
+  let head ← Tm.global `Exists #[.zero]
+  let predicate ← Tm.build (.bind .lam id {} domain body)
+  Tm.build (.app (← Tm.build (.app head domain)) predicate)
+
+-- The last two names occupy different ordinals of one group or the body of a nested
+-- group. The binder with the same spelling in the domain has its own identity.
+private def chain (grouped : Bool) (second third : Option Ident) (useDomain := false) : Work Unit := do
+  let w := Ident.checked "w"
+  let inner := AuthorNode.existentialBinders #[x,y] #[]
+  let root := if grouped then .existentialBinders #[w,x,y] #[] else .existentialBinders #[w] #[inner, inner]
+  let origin := FormulaOrigin.open `chain root
+  let a ← origin.binder [] 0
+  let b ← if grouped then origin.binder [] 1 else origin.binder [if useDomain then 0 else 1] 0
+  let c ← if grouped then origin.binder [] 2 else origin.binder [1] 1
+  let target ← existential a (← existential b (← existential c (← Tm.build (.sort .zero))))
+  let goal ← Goal.written origin target
+  let read := fun (_ : Tm I 0 []) => Tm.build (.sort .zero)
+  discard <| checkTake goal (some w) read fun next =>
+    checkTake next second read fun last => checkTake last third read (pure ·.claim)
+
+private def takeInProductChild (arity : Nat) (made : Bool) (body : Bool) : Work Unit := do
+  let origin := FormulaOrigin.open `arrow (.node (Array.replicate arity tree))
+  let root ← if made then pure (BinderId.made `arrow `implication []) else origin.binder [0] 0
+  let (domain, conclusion) := origin.productParts root
+  let child := if body then conclusion else domain
+  child.resolveTake (some x) (origin.binder [if body then 1 else 0] 0)
+
+public def main (_ : List String) : IO Unit := do
+  for body in [false, true] do
+    unless (takeInProductChild 2 true body).run 100 matches .ok _ do
+      throw (IO.userError "a two-operand arrow lost its child's written witness")
+    for (arity, made) in [(1, true), (3, true), (2, false)] do
+      unless (takeInProductChild arity made body).run 100 matches
+          .refused ⟨"Take names a binder absent from the written goal"⟩ do
+        throw (IO.userError s!"product child retained a written witness at arity {arity}, made binder {made}")
+  unless (takeAt 0 x).run 1000 matches .ok _ do throw (IO.userError "root witness failed")
+  unless (takeAt 0 y).run 1000 matches .refused _ do throw (IO.userError "Take y accepted at root binder x")
+  unless (takeAt 1 x).run 1000 matches .refused _ do throw (IO.userError "Take x accepted a claim binding y")
+  for grouped in [true, false] do
+    for (second, third) in [(some x, some y), (none, some y), (some x, none), (none, none)] do
+      unless (chain grouped second third).run 4096 matches .ok _ do
+        throw (IO.userError "lost a surviving written binder")
+    for (second, third, written) in [(some y, none, "x"), (none, some x, "y")] do
+      let expected := s!"Take name differs from the written witness binder {written}"
+      unless (match (chain grouped second third).run 4096 with | .refused r => r.message == expected | _ => false) do
+        throw (IO.userError "accepted a later binder at the wrong ordinal")
+  unless (chain false (some x) (some y) true).run 4096 matches .refused ⟨"written witness differs from the claim's root binder"⟩ do
+    throw (IO.userError "accepted the same spelling from a sibling subtree")
+  IO.println "TAKE-WITNESS-ORDER Core checked every named Take in grouped and nested existentials"
+  let quantified := FormulaOrigin.open `T (.existentialBinders #[x] #[.binders #[y] #[tree]])
+  unless (quantified.binder [0,0] 1).run 100 matches .ok _ do throw (IO.userError "lost nested group under the root binder")
+  let nested := FormulaOrigin.open `T (.node #[.binders #[x,y] #[], tree])
+  let result := Work.run 100 do
+    let a ← nested.binder [0] 0
+    let b ← nested.binder [0] 1
+    let c ← nested.binder [1] 0
+    return a != b && a != c && b != c
+  unless result matches .ok (true, _) do throw (IO.userError "binder identities collided")
+  for (path, ord) in [([0],2), ([2],0), ([],0)] do
+    unless (nested.binder path ord).run 100 matches .refused _ do throw (IO.userError "absent written binder")
+  IO.println "A2 checked every path and ordinal; named Take agreed with the claim's root binder"

@@ -1,0 +1,238 @@
+module
+import FixtureView
+import all ArtaEngine.Core.Adapter
+import Lean.Environment
+
+/-! Exercise the presentation boundary with a bodyless type A, its equation A = Nat,
+and an opaque family over types. Every record goes through the public prefix operation. -/
+open ArtaEngine.Core
+open Lean (Expr Name mkAppN mkApp2 mkApp3 mkApp4 mkConst)
+
+private def need {α : Type} (act : Work α) : IO α := do
+  match act.run 10000000 with
+  | .ok (x, _) => return x
+  | .refused r => throw (IO.userError s!"refused: {r.message}")
+  | .unavailable l => throw (IO.userError s!"no verdict: {repr l}")
+
+private def noVerdict {α : Type} (label : String) (act : Work α) : IO Unit := do
+  unless act.run 10000000 matches .unavailable (.engine _) do
+    throw (IO.userError s!"{label}: expected an engine error")
+
+private def readTerm (p : ViewPrefix) (e : Expr) :=
+  Adapter.scopedTerm p.interface #v[] `test e
+
+private def symbol (p : ViewPrefix) (n : Name) (type : Expr) : IO ViewPrefix := do
+  let t ← need (readTerm p type)
+  need (p.add (.postulate ⟨n, 0, #v[], t⟩) 0 2 3 10000)
+
+private def checkFormAt {u : Nat} (p : ViewPrefix) (ps : Vector Name u)
+    (rules : Array (Global p.interface × Global p.interface))
+    (input expected : Expr) : IO Unit := do
+  let t ← need (Adapter.scopedTerm p.interface ps `test input)
+  let act := p.form rules `test t
+  let .ok (v, left) := act.run 1000000 | throw (IO.userError "presentation failed")
+  let cost := 1000000 - left
+  unless cost > 0 && (act.run cost matches .ok (_, 0)) &&
+      (act.run (cost - 1) matches .unavailable .exhausted) do
+    throw (IO.userError "presentation did not use the caller's balance")
+  let actual ← need (Adapter.nativeTerm ps v)
+  unless actual.equal expected do throw (IO.userError s!"expected {expected}, got {actual}")
+  unless (Lean.Kernel.check p.kernel.env {} actual).isOk do throw (IO.userError "ill-typed presentation")
+
+private def checkForm (p : ViewPrefix) := checkFormAt p #v[]
+
+private def checkUniverse (p : ViewPrefix) : IO Unit := do
+  let ps := #v[`v]
+  let u := Lean.Level.param `v
+  let sort := Expr.sort u
+  let type := Expr.sort u.succ
+  let a := mkConst `Alias [u]
+  let q := mkConst `eqAlias [u]
+  let add (v : ViewPrefix) (n : Name) (e : Expr) := do
+    let t ← need (Adapter.scopedTerm v.interface ps n e)
+    need (v.add (.postulate ⟨n, 1, ps, t⟩) 0 0 0 10000)
+  let p ← add p `Alias type
+  let p ← add p `eqAlias (mkApp3 (mkConst ``Eq [u.succ.succ]) type a sort)
+  let p ← add p `consume (.forallE `x sort (mkConst `Nat) .default)
+  let f := mkConst `consume [u]
+  let rules := #[(← need (p.interface.resolve `Alias), ← need (p.interface.resolve `eqAlias))]
+  checkFormAt p ps rules (.lam `x a (.app f (.bvar 0)) .default)
+    (.lam `x a (.app f (mkApp4 (mkConst ``Eq.mp [u.succ]) a sort q (.bvar 0))) .default)
+
+private def familyName (n : Name) := n.replacePrefix `Nat `Book.N
+
+/-- Rename the real Nat unit, including both computation rules, using the scope supplied
+by the public operation. No member of Book.N exists in the preceding prefix. -/
+private def family (host : Kernel) (J : Frozen) (corrupt : Bool) :
+    Work (Array (InductiveType J) × Array (Recursor J)) := do
+  let some (.inductInfo d) := host.env.find? `Nat | Work.engineFault "missing test family"
+  let some (.recInfo r) := host.env.find? `Nat.rec | Work.engineFault "missing test recursor"
+  let move {u : Nat} (ps : Vector Name u) (owner : Name) (e : Expr) : Work (Tm J u []) := do
+    let t ← Adapter.scopedTerm host.interface ps owner e
+    let ren : Rebase host.interface J u [] := {
+      const := fun g us => Tm.global (familyName g.header.name) us.toArray
+      owner := fun g => do
+        let h ← J.resolve (familyName g.header.name)
+        if same : h.header.fields.getD 0 = g.header.fields.getD 0 then return ⟨h, same⟩
+        else Work.engineFault "wrong field count" }
+    t.rebase ren (fun i => pure i)
+  let header (c : Lean.ConstantVal) : Work (Constant J) := do
+    let ps := c.levelParams.toArray.toVector
+    return ⟨familyName c.name, ps.size, ps, ← move ps c.name c.type⟩
+  let cs ← d.ctors.toArray.mapM fun n => do
+    let some (.ctorInfo c) := host.env.find? n | Work.engineFault "missing test constructor"
+    return {constant := ← header c.toConstantVal, fields := c.numFields : Ctor J}
+  let ind := ⟨← header d.toConstantVal, d.numParams, d.numIndices, cs, d.isRec, d.isReflexive, d.numNested⟩
+  let h ← header r.toConstantVal
+  let rules ← r.rules.toArray.mapM fun rule => do
+    return ⟨familyName rule.ctor, rule.nfields, ← move h.levels r.name rule.rhs⟩
+  return (#[ind], #[⟨h, r.numParams, r.numIndices, r.numMotives + (if corrupt then 1 else 0),
+    r.numMinors, r.k, rules⟩])
+
+private def checkFamily (host : Kernel) (p : ViewPrefix) : IO Unit := do
+  let members ← #[`Nat, `Nat.zero, `Nat.succ, `Nat.rec].mapM fun n => do
+    return (← need (host.interface.resolve n), familyName n)
+  let add := fun corrupt => p.addFamily members (fun J => family host J corrupt) 1 2 3 10000
+  noVerdict "wrong generated recursor" (add true)
+  let extra := members.push (← need (host.interface.resolve `Eq.refl), `Book.stray)
+  noVerdict "unfilled family name" (p.addFamily extra (fun J => family host J false) 1 2 3 10000)
+  let extended ← need (add false)
+  let g ← need (extended.interface.resolve `Book.N.rec)
+  let some shape := g.header.recursor | throw (IO.userError "missing generated recursor shape")
+  unless shape.rules == #[(`Book.N.zero, 0), (`Book.N.succ, 1)] && g.header.origin == .book 1 2 3 &&
+      (extended.kernel.env.find? `Book.N.succ matches some (.ctorInfo _)) && !host.env.contains `Book.N do
+    throw (IO.userError "renamed family did not publish its checked members together")
+
+private def checkConversions (p : ViewPrefix) : IO Unit := do
+  let ps := #v[`v, `u]
+  let sort := Expr.sort (.imax (.param `u) (.max (.param `v) (.succ .zero)))
+  let term := Expr.forallE `x sort (.lam `x sort (.bvar 1) .strictImplicit) .implicit
+  let t ← need (Adapter.scopedTerm p.interface ps `scope term)
+  unless (← need (Adapter.nativeTerm ps t)).equal term do throw (IO.userError "lost scope or binder hints")
+  let nat := mkConst `Nat
+  let pair := mkAppN (mkConst `Prod.mk [.zero, .zero]) #[nat, nat, .lit (.natVal 5), .lit (.natVal 7)]
+  let field := Expr.proj `Prod 1 pair
+  checkForm p #[] field field
+  let text := Expr.lit (.strVal "λ")
+  unless (← need (Adapter.nativeTerm #v[] (← need (readTerm p text)))).equal text do
+    throw (IO.userError "changed string literal")
+  for (label, e) in [("loose index", Expr.bvar 0), ("unknown universe", .sort (.param `w)),
+      ("wrong arity", mkConst `Eq), ("missing global", mkConst `missing), ("unknown field", .proj `Nat 0 (.bvar 0)),
+      ("escaped local", .fvar ⟨`x⟩), ("metadata", .mdata {} sort)] do
+    noVerdict label (Work.ofEngine (Adapter.scopedTerm p.interface ps `scope e))
+  let shared := (List.range 25).foldl (fun e _ => Expr.app e e) (mkConst `Nat)
+  unless (Adapter.exprWeight shared).run 1000 matches .unavailable .exhausted do
+    throw (IO.userError "shared query operands did not pay per occurrence")
+  let deep := (List.range Codec.depthLimit).foldl (fun l _ => Lean.Level.succ l) .zero
+  unless (readTerm p (.sort deep)).run 100000 matches .unavailable .exhausted do
+    throw (IO.userError "combined term and universe depth went unbounded")
+  let level := (List.range Codec.depthLimit).foldl (fun l _ => Level.succ l) (Level.zero (u := 0))
+  let deepType ← need (Tm.build (I := p.interface) (s := []) (.sort level))
+  let entry := Record.postulate ⟨`deep, 0, #v[], deepType⟩
+  unless (Codec.viewEntryArena entry 10000).run 100000 matches .unavailable .exhausted do
+    throw (IO.userError "entry writer descended past the materializer's depth bound")
+
+private def checkQueryLimits (k : Kernel) (p : ViewPrefix) : IO Unit := do
+  -- The ordinary fold succ^[8192] 0 is 8192. Its syntax is small and its
+  -- conversion exceeds the native recursion limit. With no bound it checks.
+  let nat := mkConst `Nat
+  let u := Lean.Level.succ .zero
+  let count := Expr.lit (.natVal 8192)
+  let motive := Expr.lam `i nat nat .default
+  let succ := Expr.lam `i nat (mkConst `Nat.succ) .default
+  let fold := mkApp4 (mkConst `Nat.rec [u]) motive (mkConst `Nat.zero) succ count
+  let eqn := mkApp3 (mkConst `Eq [u]) nat fold count
+  let refl := mkApp2 (mkConst `Eq.refl [u]) nat count
+  let conversion := Expr.app (.lam `h eqn (.bvar 0) .default) refl
+  let t ← need (readTerm p conversion)
+  unless (p.form #[] `depth t).run 100000 matches .unavailable .exhausted do
+    throw (IO.userError "natural number fold missed the native limit")
+  let prop := Expr.sort .zero
+  let idType := Expr.forallE `P prop (.forallE `h (.bvar 0) (.bvar 1) .default) .default
+  let idProof := Expr.lam `P prop (.lam `h (.bvar 0) (.bvar 0) .default) .default
+  let claim ← need (readTerm p idType)
+  let proof ← need (readTerm p idProof)
+  need (p.checkCandidate .submitted claim proof)
+  let wrong ← need (readTerm p (mkConst `Nat.zero))
+  unless (p.checkCandidate .submitted claim wrong).run 100000 matches .refused _ do
+    throw (IO.userError "submitted type mismatch did not refuse")
+  noVerdict "live candidate type mismatch" (p.checkCandidate .live claim wrong)
+  let realClaim ← need (Adapter.scopedTerm k.interface #v[] `test idType)
+  let realProof ← need (Adapter.scopedTerm k.interface #v[] `test idProof)
+  need (k.checkCandidate .engine realClaim realProof)
+  unless (p.checkCandidate .submitted claim t).run 100000 matches .unavailable .exhausted do
+    throw (IO.userError "submitted candidate converted a resource limit to a refusal")
+
+public def main (args : List String) : IO Unit := do
+  let [path] := args | throw (IO.userError "expected the exported host")
+  let kernel ← need (← FixtureKernel.install need (← IO.FS.readFile path) 100000 (fun _ => .host) (fun _ => false))
+  let start := ViewPrefix.start kernel
+  checkQueryLimits kernel start
+  checkConversions start
+  checkFamily kernel start
+  checkUniverse start
+  let type := Expr.sort (.succ .zero)
+  let nat := mkConst `Nat
+  let a := mkConst `A
+  let x := mkConst `x
+  let q := mkConst `q
+  let box := mkConst `Box
+  let zero := mkConst `Nat.zero
+  let u := Lean.Level.succ .zero
+  let p ← symbol start `A type
+  let p ← symbol p `x a
+  let p ← symbol p `q (mkApp3 (mkConst ``Eq [u.succ]) type a nat)
+  let p ← symbol p `Box (.forallE `T type type .default)
+  let p ← symbol p `y (.app box a)
+  let p ← symbol p `useBox (.forallE `b (.app box nat) nat .default)
+  let piBox := fun z => Expr.forallE `n nat (.app box z) .default
+  let p ← symbol p `ys (piBox a)
+  let p ← symbol p `usePi (.forallE `f (piBox nat) nat .default)
+  let b := mkConst `B
+  let r := mkConst `r
+  let p ← symbol p `B type
+  let p ← symbol p `r (mkApp3 (mkConst ``Eq [u.succ]) type b a)
+  let owner ← need (p.interface.resolve `A)
+  let rules := #[(owner, ← need (p.interface.resolve `q))]
+  let header := (← need (p.interface.resolve `A)).header
+  unless header.origin == .book 0 2 3 && header.kind == .postulate false do
+    throw (IO.userError "projected symbol has the wrong header")
+  unless ((start.interface.resolve `A).run 100 matches .refused _) && !kernel.env.contains `A do
+    throw (IO.userError "a projected name escaped to the host")
+  let aTerm ← need (readTerm p a)
+  let longName := (List.range 8192).foldl (fun n _ => Name.str n "") .anonymous
+  unless (p.add (.postulate ⟨longName, 0, #v[], aTerm⟩) 0 2 3 10000).run 100000
+      matches .unavailable .exhausted do throw (IO.userError "overlong proposed name")
+  noVerdict "shadowing" (p.add (.postulate ⟨`A, 0, #v[], aTerm⟩) 0 2 3 10000)
+  -- The duplicate header is refused where the name is reserved, before the kernel sees the entry.
+  unless (p.add (.postulate ⟨`A, 0, #v[], aTerm⟩) 0 2 3 10000).run 10000000
+      matches .unavailable (.engine "view entry already declared: A") do
+    throw (IO.userError "a duplicate view header was not refused at its reservation")
+  let xTerm ← need (readTerm p x)
+  noVerdict "ill-typed symbol" (p.add (.postulate ⟨`bad, 0, #v[], xTerm⟩) 0 2 3 10000)
+  noVerdict "theorem body in the worker prefix" (p.add (.theorem ⟨`bad, 0, #v[], aTerm⟩ xTerm) 0 2 3 10000)
+  let mp := mkConst ``Eq.mp [u]
+  let mpr := mkConst ``Eq.mpr [u]
+  checkForm p rules (.lam `x a (.bvar 0) .instImplicit) (.lam `x a (.bvar 0) .instImplicit)
+  checkForm p rules (.letE `z a zero (.bvar 0) false) (.letE `z a (mkApp4 mpr a nat q zero) (.bvar 0) false)
+  checkForm p rules (.letE `z a zero nat true) (.letE `z a (mkApp4 mpr a nat q zero) nat true)
+  let call := mkConst `Nat.succ
+  checkForm p rules (.lam `z a (.app call (.bvar 0)) .implicit)
+    (.lam `z a (.app call (mkApp4 mp a nat q (.bvar 0))) .implicit)
+  let family := Expr.lam `symbol type (.app box (.bvar 0)) .default
+  let congr := mkAppN (mkConst ``congrArg [u.succ, u.succ]) #[type, type, a, nat, family, q]
+  let arg := mkApp4 mp (.app box a) (.app box nat) congr (mkConst `y)
+  checkForm p rules (.app (mkConst `useBox) (mkConst `y)) (.app (mkConst `useBox) arg)
+  let under := Expr.lam `symbol type (piBox (.bvar 1)) .default
+  let congr := mkAppN (mkConst ``congrArg [u.succ, u.succ]) #[type, type, a, nat, under, q]
+  checkForm p rules (.app (mkConst `usePi) (mkConst `ys))
+    (.app (mkConst `usePi) (mkApp4 mp (piBox a) (piBox nat) congr (mkConst `ys)))
+  let eqn ← need (p.interface.resolve `r)
+  let chain := #[(← need (p.interface.resolve `B), eqn)] ++ rules
+  checkForm p chain (.letE `z b zero (.bvar 0) false)
+    (.letE `z b (mkApp4 mpr b a r (mkApp4 mpr a nat q zero)) (.bvar 0) false)
+  let bad ← need (readTerm p (.app call x))
+  noVerdict "missing equation" (p.form #[] `test bad)
+  noVerdict "not an equation" (p.form #[(owner, ← need (p.interface.resolve `x))] `test bad)
+  noVerdict "wrong equation owner" (p.form #[(owner, eqn)] `test bad)
+  IO.println "B4 checked renamed families, both cast directions, nested congruence, scopes and fuel."

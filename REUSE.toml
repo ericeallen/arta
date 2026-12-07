@@ -1,7 +1,9 @@
 version = 1
 
 [[annotations]]
-path = ["metatheory/**", "semantics/check_quotes.py", "examples/**"]
+path = ["metatheory/**", "semantics/check_quotes.py", "examples/**", "ROADMAP.md", "engine/README.md",
+        "STATUS.md", "CHANGELOG.md", "engine/publication/inventory.tsv",
+        "engine/publication/prototype-replay.tsv", "engine/publication/results.tsv"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Eric Allen"
 SPDX-License-Identifier = "Apache-2.0"
@@ -58,3 +60,110 @@ path = ["examples/scalar_neg_smul/rendered.html", "examples/ordered_degrees_inde
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Eric Allen", "2020 Ron Kok"]
 SPDX-License-Identifier = "Apache-2.0 AND MIT"
+
+# The exported packages, tools and snapshot revision. The entries below identify
+# individual files that include material from the engine's dependencies.
+[[annotations]]
+path = [
+    "engine/.*-revision", "engine/lake-manifest.json", "engine/lakefile.lean", "engine/lean-toolchain",
+    "engine/ArtaEngine/**", "engine/ArtaHelper/**", "engine/ArtaOffline/**",
+    "engine/engine/almanac/*", "engine/engine/closer/**", "engine/engine/definition/*",
+    "engine/engine/gate.py", "engine/engine/kernel/*", "engine/engine/keys/**",
+    "engine/engine/modules/**", "engine/engine/reader/**", "engine/engine/row-check/*",
+    "engine/engine/runtime/*", "engine/engine/slot_identity.c",
+    "engine/scripts/public-features.tsv", "engine/scripts/public_status.py",
+    "engine/semantics/lakefile.lean", "engine/validation/arta-engine/regression/status_data.py",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Eric Allen"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Encoding detection can mistake a UTF-8 bracket in this file for a copyright sign.
+[[annotations]]
+path = "engine/ArtaEngine/Core/Term.lean"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Eric Allen"
+SPDX-License-Identifier = "Apache-2.0"
+
+# The binder decoder shares clauses with LeanExport/Parse.lean.
+[[annotations]]
+path = "engine/ArtaEngine/Core/Arena.lean"
+precedence = "override"
+SPDX-FileCopyrightText = ["2025 Lean FRO, LLC", "2026 Eric Allen"]
+SPDX-License-Identifier = "Apache-2.0"
+
+# The worker adapts the initialization sequence from Lean's runtime/init_module.cpp.
+[[annotations]]
+path = "engine/engine/closer/worker/runtime.c"
+precedence = "override"
+SPDX-FileCopyrightText = ["2018 Microsoft Corporation", "2026 Eric Allen"]
+SPDX-License-Identifier = "Apache-2.0"
+
+# The patch includes source lines from Lean/Environment.lean.
+[[annotations]]
+path = "engine/engine/closer/worker/lean-replayconsts-sync.patch"
+precedence = "override"
+SPDX-FileCopyrightText = ["2019 Microsoft Corporation", "2026 Eric Allen"]
+SPDX-License-Identifier = "Apache-2.0"
+
+# The reason table and its callers quote the checkers' diagnostic messages.
+[[annotations]]
+path = ["engine/engine/kernel/checker-reasons.tsv", "engine/engine/kernel/Main.lean",
+        "engine/engine/keys/ArtaKeys/Replay.lean"]
+precedence = "override"
+SPDX-FileCopyrightText = ["con-agua contributors", "2026 Eric Allen"]
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "engine/engine/kernel/Verdict.lean"
+precedence = "override"
+SPDX-FileCopyrightText = ["con-agua contributors", "con-ron contributors", "con-leche contributors", "2026 Eric Allen"]
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "engine/engine/modules/ArtaModules/Probe.lean"
+precedence = "override"
+SPDX-FileCopyrightText = ["con-leche contributors", "2026 Eric Allen"]
+SPDX-License-Identifier = "Apache-2.0"
+
+# The calling-convention table encodes declaration types from Lean and Mathlib.
+# Credits come from the source modules named in its rows.
+[[annotations]]
+path = "engine/engine/almanac/ch6a.names.jsonl"
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "2026 Eric Allen",
+    "2024, 2025 Amazon.com, Inc. or its affiliates",
+    "2018 Chris Hughes",
+    "2021, 2022 Eric Rodriguez",
+    "2020 Eric Wieser",
+    "2023 F. G. Dorais. No rights reserved.",
+    "2014, 2019, 2021 Floris van Doorn",
+    "2023, 2024 François G. Dorais",
+    "2020 Frédéric Dupuis",
+    "2021 Gabriel Ebner",
+    "2026 George Rennie",
+    "2014, 2016 Jeremy Avigad",
+    "2017 Johannes Hölzl",
+    "2018 Kenny Lau",
+    "2017 Kevin Buzzard",
+    "2024 Kim Morrison",
+    "2022 Kyle Miller",
+    "2023, 2024, 2026 Lean FRO",
+    "2024, 2025, 2026 Lean FRO, LLC",
+    "2017, 2018, 2020, 2022, 2023 Mario Carneiro",
+    "2014–2022 Microsoft Corporation",
+    "2014 Parikshit Khanna",
+    "2018 Patrick Massot",
+    "2025 Quang Dao",
+    "2020 Sébastien Gouëzel",
+    "2020 Yury Kudryashov, Anne Baanen",
+]
+SPDX-License-Identifier = "Apache-2.0"
+
+# The generated character table includes mappings from the Unicode 16.0.0 database.
+[[annotations]]
+path = "engine/engine/reader/ArtaReader/Unicode.lean"
+precedence = "override"
+SPDX-FileCopyrightText = ["2024 Unicode, Inc.", "2026 Eric Allen"]
+SPDX-License-Identifier = "Apache-2.0 AND Unicode-3.0"

@@ -1,0 +1,19 @@
+module
+import ArtaEngine.Core.Arena
+
+open ArtaEngine.Core
+
+-- K4 checks every wire row of the chapter, including declaration metadata and theorem bodies.
+public def main (args : List String) : IO Unit := do
+  let [source, dest] := args | throw (IO.userError "expected input and output export paths")
+  let raw ← IO.FS.readFile source
+  let .ok (arena, fuel) := (Arena.read .declarations 0 raw).run 500000000
+    | throw (IO.userError "could not read the Ch6A export")
+  IO.FS.withFile dest .write fun output => do
+    let mut remaining := fuel
+    for i in [:arena.lineCount] do
+      let .ok (line, left) := (arena.writeLine i).run remaining | throw (IO.userError s!"could not replay row {i}")
+      output.putStrLn line
+      remaining := left
+    output.flush
+  IO.println s!"Replayed {arena.lineCount} rows from {arena.termCount} expression cells"

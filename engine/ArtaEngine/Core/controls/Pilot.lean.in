@@ -1,0 +1,304 @@
+module
+import ArtaEngine.Core.Take
+import all ArtaEngine.Core.Types
+import all ArtaEngine.Core.Term
+import all ArtaEngine.Core.Codec
+import ArtaEngine.Core.Compare
+import ArtaEngine.Core.Source
+
+open ArtaEngine.Core
+private def header := "{\"meta\":{\"format\":{\"version\":\"3.1.0\"}}}"
+
+private def readRows (k : StreamKind) (cap : Nat) (rows : Array String) :=
+  Arena.read k cap (String.intercalate "\n" (header :: rows.toList))
+
+private def I : Frozen := ⟨.ofList (([
+    {name := `Exists, arity := 1}, {name := `Arta.Rule.take, arity := 1},
+    {name := `Nat, arity := 0}, {name := `Nat.add, arity := 0, transparent := true},
+    {name := `Eq, arity := 1}, {name := `Eq.refl, arity := 1}, {name := `Prod, arity := 2, fields := some 2},
+    {name := `Prod.mk, arity := 2, constructor := some ⟨`Prod,2,2⟩}, {name := `id, arity := 1, transparent := true},
+    {name := `True, arity := 0}, {name := `True.intro, arity := 0}] : List Header).map (fun h => (h.name, h))), none⟩
+private abbrev Term (s : Scope) := Tm I 0 s
+-- Lean's generic instance for an opaque type performs no traversal.
+example {s : Scope} (e : Term s) : sizeOf e = 0 := rfl
+private def b := BinderId.made `example `take [0]
+private def one : Level 0 := .succ .zero
+private def app {s : Scope} (f a : Term s) := Tm.build (.app f a)
+private def applyAll {s : Scope} (f : Term s) (args : List (Term s)) := args.foldlM app f
+private def eqn {s : Scope} (d x y : Term s) : Work (Term s) := do
+  applyAll (← Tm.global `Eq #[one]) [d,x,y]
+private def assertSame {s t : Scope} (mode : Equality) (a : Term s) (e : Term t) : Work Unit := do
+  unless ← a.same mode e do refuse "term differs from the expected fixture"
+
+private def need {α : Type} : Result (α × Nat) → IO (α × Nat)
+  | .ok a => pure a
+  | .refused w => throw (IO.userError (reprStr w))
+  | .unavailable w => throw (IO.userError (reprStr w))
+
+private def ok {α : Type} (op : Work α) := Prod.fst <$> need (Work.run 1000000 op)
+
+private def refused {α : Type} (msg : String) (op : Work α) : IO Unit := do
+  match Work.run 1000000 op with
+  | .refused ⟨why⟩ => unless why.contains msg do throw (IO.userError why)
+  | _ => throw (IO.userError s!"expected refusal: {msg}")
+
+private def exhausted {α : Type} (label : String) (n : Nat) (op : Work α) : IO Unit := do
+  unless Work.run n op matches .unavailable .exhausted do
+    throw (IO.userError s!"expected exhaustion at {label}, fuel {n}")
+
+/-- Determine the exact cost independently of the operation's implementation, then
+run again on both sides of that boundary. A wrong verdict or a reset fails the control. -/
+private def boundary {α : Type} (label : String) (op : Work α) : IO α := do
+  let n := 1000000
+  let (_, left) ← need (Work.run n op)
+  let cost := n-left
+  if cost == 0 then throw (IO.userError s!"unmetered {label}")
+  let (value, rest) ← need (Work.run cost op)
+  if rest != 0 then throw (IO.userError s!"inconsistent budget in {label}")
+  exhausted label (cost-1) op
+  return value
+
+private inductive Reading where | existential | unique | generated | appliedLambda
+
+private def fixture (spelling : String) (reading : Reading) (named : Option String) :
+    Work (Term [b]) := do
+  let a : Term [b] ← Tm.build (.var .here)
+  let nat ← Tm.global `Nat #[]
+  let x := BinderId.made `example `expandExists [2]
+  -- Convertible to Nat but syntactically distinct: Take must preserve the lambda domain.
+  let privateDomain : Term [b] ← Tm.build (.letE x {} false
+    (← Tm.build (.sort one)) nat (← Tm.build (.var .here)))
+  let predicateAt (id : BinderId) : Work (Term [b]) := do
+    let under : Term (id :: [b]) ← eqn (← nat.weaken id) (← Tm.build (.var .here)) (← a.weaken id)
+    Tm.build (.bind .lam id {name := `x, visibility := .implicit} privateDomain under)
+  let predicate ← predicateAt x
+  let ex ← Tm.global `Exists #[one]
+  let read (original : BinderId) : Work (Term [b]) := do
+    match reading with
+    | .unique =>
+      -- An expansion has an unrelated name and must expose its actual lambda.
+      let predTy ← Tm.build (.bind .pi x {} nat (← Tm.build (.sort .zero)))
+      let redex ← Tm.build (.letE x {} false predTy (← predicateAt original) (← Tm.build (.var .here)))
+      applyAll ex [nat,redex]
+    | .appliedLambda =>
+      let body ← (← applyAll ex [nat,predicate]).weaken original
+      app (← Tm.build (.bind .lam original {name := .mkSimple spelling} nat body)) a
+    | _ => applyAll ex [nat,← predicateAt original]
+  let token := Ident.checked spelling
+  let written (tree : AuthorNode) (path : List Nat) : Work (Goal I 0 [b]) := do
+    let origin := FormulaOrigin.open `example tree
+    Goal.written origin (← read (← origin.binder path 0))
+  let goal ← match reading with
+    | .generated => Goal.generated x (← read x)
+    | .appliedLambda => written (.node #[.binders #[token] #[], .existentialBinders #[Ident.checked "z"] #[]]) [0]
+    | .existential | .unique => written (.existentialBinders #[token] #[]) []
+  let expected ← eqn nat a a
+  let proof ← applyAll (← Tm.global `Eq.refl #[one]) [nat,a]
+  let result ← checkTake goal (named.map Ident.checked)
+    (fun domain => do assertSame .exact domain nat; pure a)
+    (fun claim => do assertSame .kernel claim.claim expected; pure proof)
+  let assembly ← applyAll (← Tm.global `Arta.Rule.take #[one]) [nat,predicate,a,proof]
+  assertSame .exact result assembly
+  return result
+
+private def count {s : Scope} (e : Term s) : Work Nat :=
+  e.fold (C := fun _ => Nat) fun layer => pure <| match layer with
+    | .var _ | .const .. | .sort _ | .lit _ => 1
+    | .app f a | .bind _ _ _ f a => 1 + f + a
+    | .letE _ _ _ t v b => 1 + t + v + b
+    | .proj _ _ e => 1 + e
+
+-- This fixture stands in for the native declaration adapter inside Core, the sole
+-- production builder of Formation. Take is an ordinary client of the term.
+private def formation {s : Scope} (ctx : Ctx I 0 s) : Formation ctx := ⟨fun d cls value => do
+  match cls with
+  | .proposition => assertSame .kernel d (← Tm.global (s := s) `True #[])
+  | .data (.succ .zero) => assertSame .kernel d (← Tm.global (s := s) `Nat #[])
+  | _ => refuse "fixture needs a known domain"
+  if let some v := value then
+    if ← d.same .kernel (← Tm.global (s := s) `Nat #[]) then
+      if (← v.view) matches .lit (.nat _) then return ()
+    refuse "value failed formation"⟩
+
+private def reductions : Reduction I 0 [] := ⟨fun g levels => do
+  if g.header.name != `id then return none
+  let some l := levels.toArray[0]? | refuse "missing universe of id"
+  let arg := BinderId.made `id `value [1]
+  let carrier ← Tm.build (.sort l)
+  let variableType ← Tm.build (.var (.here (x := b) (s := [])))
+  return some (← Tm.build (.bind .lam b {} carrier (← Tm.build (.bind .lam arg {} variableType
+    (← Tm.build (.var .here)))))), fun _ _ _ => pure none⟩
+
+private def terms : IO Unit := do
+  let dom : Term [] ← boundary "global" (Tm.global `Nat #[])
+  let n : Term [] ← boundary "build" (Tm.build (.lit (.nat 7)))
+  let x : Term [b] ← ok (Tm.build (.var .here))
+  let id ← ok (Tm.build (.bind .lam b {name := `«λ», visibility := .instImplicit} dom x))
+  let renamed ← ok (Tm.build (.bind .lam (BinderId.made `other `read []) {name := `y} dom
+    (← ok (Tm.build (.var .here)))))
+  let _ ← boundary "one layer" id.view
+  let nodes ← boundary "fold" (count id)
+  unless nodes == 3 do throw (IO.userError "a lambda with two leaves has three nodes")
+  let _ ← boundary "thin" (id.weaken b)
+  let _ ← boundary "substitute" (x.instantiate n)
+  let inner := BinderId.made `example `inner []
+  let nested : Term [b] ← ok (Tm.build (.bind .lam inner {} (← ok (dom.weaken b))
+    (← ok (Tm.build (.var (.there .here))))))
+  let actual ← ok (nested.instantiate n)
+  let expected ← ok (Tm.build (.bind .lam inner {} dom (← ok (n.weaken inner))))
+  let _ ← ok (assertSame .exact actual expected)
+  let application ← ok (app id n)
+  let red ← boundary "reducer" application.whnf
+  let _ ← ok (assertSame .exact red n)
+  let polymorphicId : Term [] ← ok (Tm.global `id #[one])
+  let redex ← ok (applyAll polymorphicId [dom,n])
+  let reduced ← boundary "permitted delta" (redex.whnf reductions)
+  let _ ← ok (assertSame .exact reduced n)
+  let cycle : Reduction I 0 [] := ⟨fun g us => some <$> Tm.build (.const g us), fun _ _ _ => pure none⟩
+  exhausted "cyclic delta" 64 (polymorphicId.whnf cycle)
+  let owner ← ok (I.resolve `Prod)
+  let pair : Term [] ← ok (applyAll (← ok (Tm.global `Prod.mk #[.zero,.zero])) [dom,dom,n,n])
+  if h : 1 < owner.header.fields.getD 0 then
+    let snd ← ok (Tm.build (.proj owner ⟨1,h⟩ pair))
+    let reduced ← boundary "primitive projection" snd.whnf
+    let _ ← ok (assertSame .exact reduced n)
+  else throw (IO.userError "missing projection")
+  let same ← boundary "kernel equality" (id.sameKernel renamed)
+  let exact ← boundary "exact equality" (id.same .exact renamed)
+  unless same && !exact do throw (IO.userError "binder equality")
+  let stripped ← boundary "stripHints" id.stripHints
+  let _ ← ok (assertSame .exact stripped (← ok renamed.stripHints))
+  let ctx : Ctx I 0 [] ← boundary "empty context" Ctx.empty
+  let dataCtx ← boundary "extend" (ctx.assume (formation ctx) b {} dom (.data one))
+  let localEntry ← boundary "lookup" (dataCtx.lookup .here)
+  unless localEntry.slot.role == .dataVar && localEntry.slot.id == b do throw (IO.userError "lost data slot")
+  let _ ← boundary "close" (dataCtx.close .value x)
+  let reclosed ← boundary "open" (ctx.openBinder (formation ctx) id (.data one)
+    fun _ extended body => extended.close .value body)
+  let _ ← ok (assertSame .exact reclosed id)
+  -- Constant-cost close: body size cannot cause a retagging traversal.
+  let big ← ok (app x x)
+  let (_, a) ← need (Work.run 100 (dataCtx.close .value x))
+  let (_, c) ← need (Work.run 100 (dataCtx.close .value big))
+  unless a == c do throw (IO.userError "closing traversed the body")
+  let defined ← ok (ctx.define (formation ctx) b `z true dom n (.data one))
+  let .definition _ _ _ ← ok (defined.lookup .here) | throw (IO.userError "lost definition role")
+  let truth : Term [] ← ok (Tm.global `True #[])
+  let facts ← ok (ctx.assume (formation ctx) b {} truth .proposition)
+  unless (← ok (facts.lookup .here)).slot.role == .fact do throw (IO.userError "lost fact role")
+  refused "value failed formation" (ctx.define (formation ctx) b `z false truth n .proposition)
+  let closed ← ok (defined.close .type x)
+  let .letE _ _ true _ _ _ ← ok closed.view | throw (IO.userError "lost let dependency flag")
+  refused "duplicate binder" (dataCtx.assume (formation dataCtx) b {} (← ok (dom.weaken b)) (.data one))
+  refused "universe arguments" (Tm.global (I := I) (s := ([] : Scope)) (u := 0) `Nat #[one])
+  refused "outside frozen" (I.resolve `NoSuchGlobal)
+  let _ ← boundary "slot auxiliary" (I.withSlotAux b #[2] fun J => do
+    let g ← J.resolve (.num `_arta_aux 0)
+    unless g.header.arity == 2 do refuse "wrong auxiliary arity")
+  refused "outside frozen" (I.resolve (.num `_arta_aux 0))
+  let encoded ← boundary "term encoder" (Codec.encode #v[] id)
+  let _ ← boundary "arena header" (readRows .witness 100 #[])
+  let decoded ← ok do
+    let a ← readRows .witness 100 encoded.lines
+    a.witness I #[] `test .closer [] encoded.root
+  let _ ← ok (assertSame .exact id decoded)
+  let rerender ← ok (Codec.encode #v[] decoded)
+  unless rerender.lines == encoded.lines && encoded.lines.any (·.contains "λ") do
+    throw (IO.userError "Greek spelling lost on the wire")
+  let digest ← boundary "interface hash" (Codec.interfaceHash id)
+  unless digest == (← ok (Codec.interfaceHash renamed)) do throw (IO.userError "wire hints entered interface hash")
+  let convention := fun n v => some #[{ name := n, visibility := v : Hint }]
+  let baseline ← ok (Codec.interfaceHash id (convention `«λ» .instImplicit))
+  unless baseline == (← ok (Codec.interfaceHash renamed (convention `«λ» .instImplicit))) &&
+      baseline != (← ok (Codec.interfaceHash id (convention `«λ» .explicit))) &&
+      baseline != (← ok (Codec.interfaceHash id (convention `y .instImplicit))) do
+    throw (IO.userError "source convention changed or lost")
+  IO.println "Scoped operations, exact budgets, close, Greek wire round trip and convention hashes passed."
+
+/-- The local type is Eq Nat x x, where the two arguments to each Nat.add
+are the very same arena cell. This is the submitted graph in export-format numbering. -/
+private def sharedSumType (depth cap : Nat) (leaf : Nat := 0) : Work (Arena .declarations × Nat) := do
+  let mut rows := #[r#"{"in":1,"str":{"pre":0,"str":"Nat"}}"#, r#"{"in":2,"str":{"pre":1,"str":"add"}}"#,
+      r#"{"in":3,"str":{"pre":0,"str":"Eq"}}"#, r#"{"in":4,"str":{"pre":0,"str":"h"}}"#,
+      r#"{"il":1,"succ":0}"#, r#"{"const":{"name":1,"us":[]},"ie":0}"#,
+      r#"{"const":{"name":2,"us":[]},"ie":1}"#]
+  rows := rows.push (Lean.Json.mkObj [("ie",2),("natVal",toString leaf)]).compress
+  let edge := fun (i f x : Nat) => (Lean.Json.mkObj [("ie",i),("app",Lean.Json.mkObj [("fn",f),("arg",x)])]).compress
+  let mut x := 2
+  for _ in [:depth] do
+    rows := rows.push (edge (x+1) 1 x)
+    rows := rows.push (edge (x+2) (x+1) x)
+    x := x+2
+  rows := rows.push (Lean.Json.mkObj [("ie",(x+1 : Nat)),("const",Lean.Json.mkObj [("name",3),("us",.arr #[1])])]).compress
+  rows := rows.push (edge (x+2) (x+1) 0)
+  rows := rows.push (edge (x+3) (x+2) x)
+  rows := rows.push (edge (x+4) (x+3) x)
+  let root := x+4
+  rows := rows.push (Lean.Json.mkObj [("thm",Lean.Json.mkObj [("name",4),("levelParams",.arr #[]),
+    ("type",root),("value",root),("all",.arr #[4])])]).compress
+  return (← readRows .declarations cap rows, root)
+
+private def arenaControls : IO Unit := do
+  for depth in [24,28] do
+    let (a,_) ← ok (sharedSumType depth 1048576)
+    exhausted s!"shared sum at depth {depth}" 1000000 (a.declaration I `h .type)
+    let changed ← ok (sharedSumType depth 1048576 1)
+    unless ← boundary "assembled theorem comparison" (a.sameTheoremBody a `h) do
+      throw (IO.userError "shared body differs from itself")
+    if ← ok (a.sameTheoremBody changed.1 `h) then throw (IO.userError "different shared theorem bodies agree")
+    refused "transparent definition" (a.declaration I `h .transparentValue)
+  let literal := r#"{"ie":0,"natVal":"9"}"#
+  let appRow := r#"{"app":{"arg":0,"fn":0},"ie":1}"#
+  let child ← boundary "arena row" (readRows .witness 2 #[literal])
+  let polymorphicSort : Tm I 2 [] ← ok (Tm.build (.sort (.param ⟨1, by decide⟩)))
+  refused "duplicate universe" (Codec.encode #v[`u,`u] polymorphicSort)
+  refused "duplicate universe" (child.witness I #[`u,`u] `one .rule [] 0)
+  let _ ← boundary "arena emission" (child.writeLine 1)
+  let _ ← boundary "decode" (child.witness I #[] `one .rule [] 0)
+  let over ← ok (readRows .witness 2 #[literal, appRow])
+  exhausted "three nodes at cap two" 10000 (over.witness I #[] `one .rule [] 1)
+  let t ← ok do
+    let y ← readRows .witness 3 #[literal, appRow]
+    y.witness I #[] `one .rule [] 1
+  unless (← ok (count t)) == 3 do throw (IO.userError "exact arena bound")
+  -- A post-hoc counter would reach the loose variable and refuse. Preflight
+  -- must return unavailable before decoding even the first child.
+  let poison ← ok (readRows .witness 2 #[r#"{"bvar":99,"ie":0}"#, appRow])
+  exhausted "preflight before first child" 10000 (poison.witness I #[] `one .rule [] 1)
+  let defn ← ok (readRows .declarations 16 #[r#"{"in":1,"str":{"pre":0,"str":"Nat"}}"#, r#"{"in":2,"str":{"pre":1,"str":"add"}}"#,
+      r#"{"const":{"name":1,"us":[]},"ie":0}"#, r#"{"ie":1,"natVal":"0"}"#,
+      r#"{"def":{"all":[2],"hints":"abbrev","levelParams":[],"name":2,"safety":"safe","type":0,"value":1}}"#])
+  let _ ← boundary "declaration type" (defn.declaration I `Nat.add .type)
+  let _ ← boundary "transparent body" (defn.declaration I `Nat.add .transparentValue)
+  refused "invalid backward reference" (readRows .witness 2 #[r#"{"app":{"arg":0,"fn":0},"ie":0}"#])
+  refused "cannot contain declaration" (readRows .witness 2 #[r#"{"thm":{}}"#])
+  IO.println "Shared sums at depths 24 and 28 exhausted before expansion. Arena comparisons detected a changed shared leaf."
+
+public def main (args : List String) : IO Unit := do
+  let [file] := args | throw (IO.userError "expected fixture source")
+  let (src, left) ← need (← Source.load file 400)
+  let some text := String.fromUTF8? src.bytes | throw (IO.userError "invalid fixture")
+  let ["∃", name, ":", "ℕ,", _, "=", _, "Take", use, "=", "a"] :=
+      text.splitOn |>.flatMap (fun word => (word.splitOn "\n").filter (!·.isEmpty))
+    | throw (IO.userError "unexpected Take fixture")
+  let _ ← boundary "written Take" (fixture name .existential (some use))
+  refused "absent from the written goal" (fixture name .generated (some use))
+  refused "differs from the written" (fixture "z" .unique (some use))
+  let _ ← ok (fixture name .generated none)
+  let _ ← ok (fixture "z" .unique (some "z"))
+  let _ ← ok (fixture "y" .appliedLambda none)
+  refused "absent from the written goal" (fixture "y" .appliedLambda (some "y"))
+  let plain (tree : AuthorNode) : Work (Goal I 0 []) := do
+    Goal.written (.open `example tree) (← Tm.global (I := I) (u := 0) (s := []) `True #[])
+  let binderless ← ok (plain (.node #[]))
+  refused "Take requires an existential" (checkTake binderless none pure (pure ·.claim))
+  for tree in [AuthorNode.binders #[Ident.checked "y"] #[], .node #[.existentialBinders #[Ident.checked "y"] #[]]] do
+    let other ← ok (plain tree)
+    refused "absent from the written goal" (checkTake other (some (Ident.checked "y")) pure (pure ·.claim))
+  unless left == 399-src.bytes.size do throw (IO.userError "source budget")
+  unless (← Source.load file src.bytes.size) matches .unavailable .exhausted do
+    throw (IO.userError "source limit")
+  IO.println "Take accepted the written witness and bare hidden existential, and refused generated, reduced-away and nested names."
+  IO.println s!"Both expected premises and the exact assembled spine passed. Source SHA-256 {src.digest.hex}"
+  terms
+  arenaControls

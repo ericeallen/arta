@@ -1,0 +1,76 @@
+module
+import FixtureView
+import all ArtaEngine.Core.Adapter
+import Lean.Environment
+
+/-! The kernel's limits belong to one query.
+
+The toolchain kernel counts its steps per thread and compares the thread's running total with
+the limit it is given. Before `Kernel.query` ran each query as its own task, the checks of one
+thread shared one allowance: the third check of the candidate below got no verdict, and after it
+nothing on that thread got one.
+
+The candidate is that report's. Its claim is `A → B` for two propositions that are binary trees
+of arrows, built by `Nat.rec` to depth 16, whose 65,536 leaves agree only after a 60-step
+conversion each. Checking `fun h => h` takes about 82 million kernel steps of the 200 million one
+query may take, and the term is a few dozen cells. The host is `leanexport Init -- Nat Eq.refl
+True.intro`. -/
+open ArtaEngine.Core
+open Lean
+
+private def fuel : Nat := 500000000
+
+private def need {α : Type} (act : Work α) : IO α := do
+  match act.run fuel with
+  | .ok (a, _) => return a
+  | .refused r => throw (IO.userError s!"refused: {r.message}")
+  | .unavailable r => throw (IO.userError s!"no verdict: {repr r}")
+
+/-- The claim `A → B` and the proof `fun h => h`. Each leaf is `fold e = fold e`, where the two
+trees add `foldSteps` to `e` by different routes, and each leaf has its own `e`, so the kernel
+shares no conversion between leaves. -/
+private def treeCandidate (depth foldSteps : Nat) : Expr × Expr :=
+  let nat := mkConst `Nat
+  let one : Lean.Level := .succ .zero
+  let natToProp := Expr.forallE `e nat (.sort .zero) .default
+  let succ (e : Expr) := mkApp (mkConst `Nat.succ) e
+  let step := Expr.lam `i nat (.lam `ih nat (succ (.bvar 0)) .default) .default
+  let fold (base : Expr) (count : Nat) :=
+    mkApp4 (mkConst `Nat.rec [one]) (.lam `i nat nat .default) base step (.lit (.natVal count))
+  let leaf (add : Expr → Expr) :=
+    Expr.lam `e nat (mkApp3 (mkConst `Eq [one]) nat (add (.bvar 0)) (add (.bvar 0))) .default
+  -- fun n ih e => ih (succ e) → ih (fold e 1): the two children receive different expressions.
+  let node := Expr.lam `n nat (.lam `ih natToProp (.lam `e nat
+    (.forallE `h (mkApp (.bvar 1) (succ (.bvar 0))) (mkApp (.bvar 2) (fold (.bvar 1) 1)) .default)
+    .default) .default) .default
+  let tree (add : Expr → Expr) :=
+    mkApp (mkApp4 (mkConst `Nat.rec [one]) (.lam `i nat natToProp .default) (leaf add) node
+      (.lit (.natVal depth))) (.lit (.natVal 0))
+  let left := tree fun e => fold e foldSteps
+  let right := tree fun e => fold (succ e) (foldSteps - 1)
+  (.forallE `h left right .default, .lam `h left (.bvar 0) .default)
+
+public def main (args : List String) : IO Unit := do
+  let [hostPath] := args | throw (IO.userError "expected the exported host")
+  let k ← need (← FixtureKernel.install need (← IO.FS.readFile hostPath) 1048576 (fun _ => .host) (fun _ => false))
+  let (claim, value) := treeCandidate 16 60
+  let submissions := 4
+  for i in [:submissions] do
+    let submission : Work Unit := do
+      let ps : Vector Name 0 := #v[]
+      let claimTerm ← Adapter.scopedTerm k.interface ps `budget claim
+      let valueTerm ← Adapter.scopedTerm k.interface ps `budget value
+      -- Each submission is a different computation: the compiler could share equal ones.
+      Work.spend i
+      k.checkCandidate .submitted claimTerm valueTerm
+    match submission.run fuel with
+    | .ok _ => pure ()
+    | .refused r => throw (IO.userError s!"submission {i + 1} of the same candidate was refused: {r.message}")
+    | .unavailable r => throw (IO.userError s!"submission {i + 1} of the same candidate got no verdict: {repr r}")
+    IO.println s!"KernelBudget: submission {i + 1} of {submissions} accepted"
+    (← IO.getStdout).flush
+  -- A later, small candidate has its own allowance too.
+  need (do
+    Work.spend submissions
+    k.checkCandidate .submitted (← Tm.global (u := 0) `True #[]) (← Tm.global `True.intro #[]))
+  IO.println s!"KernelBudget: {submissions} checks of one candidate, about 82 million kernel steps each, gave the same verdict, and so did the candidate after them."

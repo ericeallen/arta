@@ -1,0 +1,197 @@
+# Con-agua fa516c1d5fa4cddb01c9e8e2e56d88a1461864bb, scripts/reasons.tsv (Apache-2.0).
+# Clean verdict classes from the pinned diagnostic protocol. Resource limits are handled separately.
+resource	an input of … bytes or more
+decline	definition with safety …
+decline	direct structure: binder domain mismatch
+decline	direct sum: constructor field telescope
+decline	direct sum: constructor telescope
+decline	direct sum: field domain after the block
+decline	direct sum: opened constructor residual
+decline	direct sum: type former telescope
+decline	inductive block : shape not recognised
+decline	inductive block whose type records disagree on numParams
+decline	inferType beyond the supported fragment
+resource	nested positivity: fuel
+decline	non-standard axiom (…), apparently added by the `…` tactic; con-leche does not support such axioms at the moment
+decline	non-standard axiom (…); con-leche does not support such axioms at the moment
+decline	nonstandard structural Nat operation
+decline	nonstandard structural Nat operation environment
+decline	projection on an indexed structure-like type
+decline	projection without a native entry
+decline	quotient basis requires the pinned Eq basis
+decline	quotient declaration mismatch
+decline	quotient soundness axiom mismatch
+resource	resource limit: fuel exhausted: …
+decline	standard axiom shape mismatch
+decline	string literals before the String support declarations
+decline	unsafe axiom
+decline	unsafe inductive declaration
+decline	unsafe opaque declaration
+decline	unsupported Lean.trustCompiler shape
+decline	unsupported Nat.div/mod environment
+decline	unsupported Nat.div/mod spelling (no pin variant matched — …)
+decline	unsupported compiler-trust axiom environment
+decline	unsupported compiler-trust opaque declaration
+decline	unsupported compiler-trust opaque spelling
+decline	unsupported compiler-trust opaque spelling (pin ground constants absent)
+decline	use of the sorryAx axiom
+decline	use of the sorryAx axiom in …
+decline	whnf beyond the supported fragment
+reject	Nat literal without the Nat basis declarations
+reject	No such constructor …
+reject	`And` must be the standard `And`
+reject	application type mismatch
+reject	constructor … declares cidx …; it is constructor … of …
+reject	constructor … declares induct …; it is a constructor of …
+reject	constructor … declares … fields at … parameters; its type has … binders
+reject	direct rec: duplicate constructor
+reject	direct sum: field universe too large
+reject	direct sum: index expression mentions the block
+reject	direct sum: invalid constructor return type
+reject	direct sum: large eliminator with a non-propositional field outside the indices
+reject	direct sum: type former does not reduce to a sort
+reject	direct sum: type former does not reduce to a telescope
+reject	duplicate constructor name in an inductive type's ctors
+reject	duplicate declaration
+reject	duplicate universe parameters
+reject	duplicate universe parameters in
+reject	expected a sort
+reject	free variable out of scope
+reject	function expected
+reject	generated recursor: a recorded normal form of is too short
+reject	generated recursor: field of does not end in its inductive hypothesis's class (official: invalid recursor)
+reject	generated recursor: field of does not land at its inductive hypothesis's class at every node of the positivity check (official: invalid recursor)
+reject	generated recursor: large eliminator on a block whose sort may be Prop (official: elim_only_at_universe_zero)
+reject	generated recursor: the block declares no family
+reject	generated recursor: the inductive hypotheses of 's minor premise are not its recursive fields (official: invalid recursor)
+reject	generated recursor: the recursor family does not have exactly one class per member (official: invalid recursor)
+reject	generated recursor: the recursor family is not of the generated shape (official: invalid recursor)
+reject	generated recursor: the recursor record's member is not its class's
+reject	generated recursor: the recursor record's rule prefix or major index is not the generated one
+reject	generated recursor: the recursors' prefix does not have exactly one minor premise for (official: invalid recursor)
+reject	generated recursor: the recursors' prefix has a minor premise for no constructor of a class (official: invalid recursor)
+reject	generated recursor: the rule of calls a class whose recursor the stream omits (official: unknown constant)
+reject	generated recursor: the type of is not the generated one (official: invalid recursor)
+reject	incorrect number of universe levels
+reject	invalid occurrence of a datatype being declared in the type of : it must be applied to the parameters and universe levels of the mutual declaration
+reject	invalid projection: not a structure-like type, or no such field
+reject	invalid projection: the node names another structure
+reject	let value type mismatch
+reject	loose bound variable in type
+reject	loose bound variable in value
+reject	mutually inductive types must live in the same universe
+reject	nested positivity: a container's index telescope mentions the block (official: unknown constant)
+reject	nested positivity: incorrect number of universe levels for a nested inductive datatype (official: incorrect number of universe levels)
+reject	nested positivity: invalid nested inductive datatype, its constructor has a duplicate universe level parameter (official: duplicate universe level parameter)
+reject	nested positivity: invalid nested inductive datatype, its constructor type does not bind its fields (official: ill-formed constructor)
+reject	nested positivity: invalid nested inductive datatype, its constructor type does not bind the parameters (official: ill-formed constructor)
+reject	nested positivity: invalid nested inductive datatype, its type does not bind its parameters (official: ill-formed inductive type)
+reject	nested positivity: invalid nested inductive datatype, its type is not a telescope ending in a sort (official: type expected)
+reject	nested positivity: invalid return type — a constructor's result index mentions the block
+reject	nested positivity: mutually inductive types must live in the same universe
+reject	nested positivity: nested inductive datatypes parameters cannot contain local variables
+reject	nested positivity: non positive occurrence of the datatypes being declared
+reject	nested positivity: non valid occurrence of the datatypes being declared
+reject	nested positivity: non valid occurrence of the datatypes being declared (a later field or the result depends on a recursive or nested field)
+reject	nested positivity: non valid occurrence of the datatypes being declared (an instantiation in progress, reached through reduction)
+reject	nested positivity: number of parameters mismatch in inductive datatype declaration (a container's group)
+reject	nested positivity: type expected (a container instance that is not fully applied)
+reject	number of parameters mismatch
+reject	parameters of all inductive datatypes must match
+reject	projection from a propositional structure must be a proposition
+reject	projection index out of range
+reject	projection parameter mismatch
+reject	projection table taken
+reject	recursor … declares k := …; the generated recursor of this block is… K-like
+reject	recursor … declares … indices; … has … at … parameters
+reject	recursor … declares … minor premises; the block has … constructors
+reject	recursor … declares … motives; the block has … inductive types
+reject	recursor … declares … parameters; the block declares …
+reject	reserved basis name
+reject	target rec: a recursor is named for a pinned basis constant, a literal guard's slot or a certified Nat operation
+reject	target rec: the block does not split
+reject	target rec: the block's auxiliary recursor names are not the generated ones (T.rec_1 … T.rec_n)
+reject	target rec: the block's recursor names are not the generated ones (one T.rec per member)
+reject	target rec: the major's parameters mention more than the recursor's parameters
+reject	target rec: the major's type former does not bind its parameters (official: ill-formed inductive type)
+reject	target rec: the major's type former is not a telescope ending in a sort (official: type expected)
+reject	target rec: the recursor record is not the generated recursor (constructor grouping)
+reject	target rec: the recursor's level parameters are not the generated ones
+reject	target rec: the recursor's major is Quot, which is no inductive
+reject	target rec: the recursor's major is an outside inductive at an instantiation that is no auxiliary type of the block (official generates no such auxiliary recursor: `elim_nested_inductive`, `is_nested`)
+reject	target rec: the recursor's major is not a stored inductive
+reject	target rec: the recursor's major lives in another universe than the block (Q1)
+reject	target rec: the recursor's major premise is not an inductive's application
+reject	target rec: the recursor's major premise is not the member at its parameters and its index binders
+reject	target rec: two recursors of the block share a name
+reject	the inductive block lists … constructors and carries … constructor records
+reject	type mismatch in definition
+reject	type mismatch in opaque
+reject	type mismatch in theorem
+reject	type mismatch in …
+reject	type of theorem is not a proposition
+reject	undeclared universe parameter in type
+reject	undeclared universe parameter in type of
+reject	undeclared universe parameter in value
+reject	unexpected free variable in type
+reject	unexpected free variable in value
+reject	unknown constant
+reject	unknown constant in …
+reject	unknown constant in type
+reject	unknown constant in value
+reject	unknown constant in type of
+reject	unknown constant in generated rule of
+reject	unknown constant in the domains of a generated rule of
+decline	use of the sorryAx axiom in type
+decline	use of the sorryAx axiom in value
+decline	use of the sorryAx axiom in type of
+decline	use of the sorryAx axiom in generated rule of
+decline	use of the sorryAx axiom in the domains of a generated rule of
+decline	a declaration at a literal's name with another shape
+decline	a declaration at a literal's name with another shape ()
+decline	quotient declaration before what it needs
+decline	this family stored at a definition
+reject	a certified Nat operation's name, not a definition: …
+reject	a family's key is no stored family
+reject	application type mismatch at a family's parameters
+reject	direct rec: a family at a `Bool` constructor's name
+reject	direct sum: a type former's declared type and its reduct differ
+reject	function expected at a family's parameters
+reject	incorrect number of universe levels at a family's key
+reject	projection from a structure whose type reaches no sort
+reject	recursor declares k := ; the generated recursor of this block is K-like
+reject	reserved basis name: the block is not the pinned one
+reject	the recursor 's rule for has a right-hand side that is not closed
+reject	the recursor 's rule for has a right-hand side that is not definitionally equal to the generated one
+reject	the recursor 's rule for has a right-hand side whose type is not the generated one's
+reject	the recursor 's rule for has an undeclared universe parameter
+reject	the recursor 's rule for is not the generated one's (constructor , fields)
+reject	the recursor 's stored type does not apply its major's container at the generated firing data
+reject	the recursor carries more or fewer rules than the generated one ( unmatched)
+reject	the type of the recursor is not closed
+reject	the type of the recursor is not the generated one: it has fewer than binders
+reject	the type of the recursor is not the generated one: its body after the major differs
+reject	the type of the recursor is not the generated one: the domain of binder differs
+reject	two modules store different constants named …
+reject	undeclared universe parameter in the type of the recursor
+decline	use of the sorryAx axiom in the type of the recursor
+decline	use of the sorryAx axiom in the recursor's rule
+reject	unknown constant in the type of the recursor
+reject	unknown constant in the recursor's rule
+reject	constructor declares another parameter count than the block
+reject	constructor declares other universe parameters than its type
+reject	constructor declares other universe parameters than the block's inductive types
+reject	inductive block carries no recursor records; the input must carry the recursors of every inductive block
+reject	inductive block declares no inductive type
+reject	inductive block: its records are not the inductive types, then the constructors, then the recursors
+reject	inductive type declares more parameters than its type has binders
+reject	inductive type declares other universe parameters than the block's first type
+reject	no recursor of the block eliminates the inductive type
+reject	reserved basis name in the block of
+reject	target rec: a recursor is named for a literal guard's slot or a certified Nat operation
+reject	the argument counts of a recursor do not fit the block
+resource	the kernel refused a `Nat` numeral because its size exceeds the maximum; raise it with --max-nat-size
+resource	the kernel refused to evaluate `Nat.pow` because its second argument does not fit in a 32-bit unsigned integer
+resource	the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size; raise it with --max-nat-size
+resource	the kernel refused to evaluate `Nat.shiftLeft` because its second argument does not fit in a 32-bit unsigned integer
+reject	the recursor 's rule for is not written as a function of the recursor's leading arguments and the constructor's fields

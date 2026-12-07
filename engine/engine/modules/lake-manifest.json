@@ -1,0 +1,16 @@
+{"version": "1.3.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"url": "https://github.com/leanprover/con-leche",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "62ca1fd2dc083d446ba06c981b82ad0f469ff6bd",
+   "name": "«con-leche»",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "62ca1fd2dc083d446ba06c981b82ad0f469ff6bd",
+   "inherited": false,
+   "configFile": "lakefile.lean"}],
+ "name": "artaModules",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}

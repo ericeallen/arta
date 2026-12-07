@@ -1,0 +1,11 @@
+--- a/Lean/Environment.lean
++++ b/Lean/Environment.lean
+@@ -2926,7 +2926,7 @@
+     }
+     checked := dest.checked.bind (sync := true) fun kenv =>
+       oldEnv.checked.bind (sync := true) fun oldKEnv =>
+-        newEnv.checked.map fun newKEnv =>
++        newEnv.checked.map (sync := true) fun newKEnv =>
+           replayKernel oldKEnv newKEnv exts newPrivateConsts kenv |>.toOption.getD kenv
+     allRealizations := dest.allRealizations.map (sync := true) fun allRealizations =>
+       newPrivateConsts.foldl (init := allRealizations) fun allRealizations c =>

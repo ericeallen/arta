@@ -1,0 +1,218 @@
+module
+import ArtaEngine.Core.Source
+
+/-! The two edges bytes enter by. An author's text is one source however it was saved, and a
+record is exactly its bytes.
+
+The first argument is a UTF-8 text with LF line endings and no byte-order mark. The second is a
+directory for the saved form that `check.sh` hashes with openssl. -/
+open ArtaEngine.Core
+
+private def mark : ByteArray := ⟨#[0xef, 0xbb, 0xbf]⟩
+
+/-- The rule for an author's text, stated over the whole list and not as a scan. After one mark
+at byte 0, the first byte that starts another mark, or that is a carriage return with no newline
+after it, is refused at its offset in the received bytes. With no such byte, every carriage
+return precedes a newline, and the text is the rest without them. -/
+private def expected (raw : List UInt8) : Except String (List UInt8) :=
+  let body := if raw.take 3 == mark.toList then raw.drop 3 else raw
+  let first := raw.length - body.length
+  let defect (i : Nat) : Option String :=
+    if (body.drop i).take 3 == mark.toList then some s!"byte {first + i}: misplaced byte-order mark"
+    else if body[i]? == some 0x0d && body[i + 1]? != some 0x0a then some s!"byte {first + i}: bare carriage return"
+    else none
+  match (List.range body.length).findSome? defect with
+  | some why => .error why
+  | none => .ok (body.filter (· != 0x0d))
+
+private def text (s : String) : ByteArray := s.toUTF8
+
+/-- Where each kept byte is in the received bytes, by walking them: after one mark at byte 0,
+every byte but a carriage return that a newline follows is kept. For a text the edge receives. -/
+private def filePositions (raw : List UInt8) : List Nat :=
+  let first := if raw.take 3 == mark.toList then 3 else 0
+  (List.range raw.length).filter fun i =>
+    first ≤ i && !(raw[i]? == some 0x0d && raw[i + 1]? == some 0x0a)
+
+/-- Where an editor shows each byte of a text, and its end: the line, and how many bytes of that
+line's text come before it. A mark at the start of the file and a carriage return that a newline
+follows are not text of a line. Read from the bytes alone, in one pass. -/
+private def places (file : ByteArray) : Array (Nat × Nat) := Id.run do
+  let first := if file.extract 0 3 == mark then 3 else 0
+  let mut line := 1
+  let mut column := 0
+  let mut all := #[]
+  for i in [0:file.size] do
+    all := all.push (line, column)
+    let byte := file[i]!
+    if byte == 0x0a then
+      line := line + 1
+      column := 0
+    else if first ≤ i && !(byte == 0x0d && i + 1 < file.size && file[i + 1]! == 0x0a) then
+      column := column + 1
+  return all.push (line, column)
+
+/-- Every kept offset of this source names its own byte of the received bytes, and the end of the
+text names their end. An editor shows that byte at the line and column the text has it at, however
+the file was saved. -/
+private def namesItsBytes (label : String) (source : Source) (raw : ByteArray) : IO Unit := do
+  let positions := filePositions raw.toList
+  unless positions.length == source.bytes.size do throw (IO.userError s!"{label}: the walk kept another text")
+  let inFile := places raw
+  let inText := places source.bytes
+  for (kept, position) in (List.range (positions.length + 1)).zip (positions ++ [raw.size]) do
+    let place := inText.getD kept (0, 0)
+    let named := inFile[source.fileOffset kept]?
+    unless named == some place do
+      let found := named.elim "no byte" fun p => s!"line and column {p}"
+      throw (IO.userError s!"{label}: kept byte {kept} is at line and column {place} of the text, and the file has {found} at the offset it names")
+    unless source.fileOffset kept == position do
+      throw (IO.userError s!"{label}: kept byte {kept} is byte {position} of the file, not {source.fileOffset kept}")
+
+public def main (args : List String) : IO Unit := do
+  let [path, scratch] := args | throw (IO.userError "expected a UTF-8 fixture path and a scratch directory")
+  let original ← IO.FS.readBinFile path
+  let n := original.size
+  let .ok (file, 0) ← Source.load path (n + 1) | throw (IO.userError "file source at exact cost")
+  let receive ← Source.receive original
+  let .ok (stream, 0) ← Source.drive (n + 1) receive | throw (IO.userError "stream source at exact cost")
+  unless file.bytes == stream.bytes && stream.bytes == original && file.digest == stream.digest do
+    throw (IO.userError "file and stream provenance differ")
+  unless (← Source.drive n receive) matches .unavailable .exhausted do throw (IO.userError "unmetered input")
+  let act := do
+    let s ← receive
+    let first ← s.slice 0 3
+    first.bytes
+  -- The first character of the fixture, ∃, occupies three bytes.
+  let .ok (first, 0) ← Source.drive (n + 6) act | throw (IO.userError "shared balance for bytes, span and copy")
+  unless first == "∃".toUTF8 do throw (IO.userError "incorrect UTF-8 byte offsets")
+  unless (← Source.drive (n + 5) act) matches .unavailable .exhausted do throw (IO.userError "slice reset the balance")
+  for (a,b) in [(n,0), (0,n+1)] do
+    unless (← Source.drive 100 (file.slice a b)) matches .refused _ do throw (IO.userError "invalid span")
+  let .ok (empty, 0) ← Source.drive 2 (do (← file.slice n n).bytes) | throw (IO.userError "empty final span")
+  unless empty.isEmpty do throw (IO.userError "expected an empty slice")
+  IO.println "A5 file and stream share their bytes and digest; byte spans use the driver's remaining allowance"
+  -- How a text was saved is not what it says: a leading byte-order mark and CR LF line endings
+  -- give the same source, at the same offsets, for one unit per received byte.
+  let returned := original.foldl (fun out b => if b == 0x0a then (out.push 0x0d).push 0x0a else out.push b) ByteArray.empty
+  unless returned.size > original.size do throw (IO.userError "the fixture has no line ending")
+  let savedForms := [("a byte-order mark", mark ++ original), ("CR LF line endings", returned),
+    ("a mark and CR LF line endings", mark ++ returned)]
+  for (label, saved) in savedForms do
+    let receive ← Source.receive saved
+    let .ok (source, 0) ← Source.drive (saved.size + 1) receive
+      | throw (IO.userError s!"{label}: one unit for each received byte")
+    unless (← Source.drive saved.size receive) matches .unavailable .exhausted do
+      throw (IO.userError s!"{label}: unmetered input")
+    unless source.bytes == original && source.digest == file.digest do
+      throw (IO.userError s!"{label} changed the source")
+    namesItsBytes label source saved
+  namesItsBytes "the text as it is" file original
+  let saved := mark ++ returned
+  let savedFile := System.FilePath.mk scratch / "saved.arta"
+  IO.FS.writeBinFile savedFile saved
+  let .ok (loaded, 0) ← Source.load savedFile (saved.size + 1)
+    | throw (IO.userError "a saved file at the cost of its bytes")
+  unless loaded.bytes == original && loaded.digest == file.digest do
+    throw (IO.userError "a file's byte-order mark or line endings changed the source")
+  -- A span is named by the bytes of the file that hold it. The first line of the saved file starts
+  -- after the mark and ends before its carriage return; an empty span is one place.
+  let some lineEnd := (List.range original.size).find? (original[·]! == 0x0a)
+    | throw (IO.userError "the fixture has no line ending")
+  unless loaded.fileSpan 0 lineEnd == (3, 3 + lineEnd) && loaded.fileSpan lineEnd lineEnd == (3 + lineEnd + 1, 3 + lineEnd + 1) do
+    throw (IO.userError s!"the first line of the saved file is bytes {loaded.fileSpan 0 lineEnd}")
+  unless file.fileSpan 0 lineEnd == (0, lineEnd) do throw (IO.userError "a plain text's span moved")
+  IO.println s!"A5 a byte-order mark and CR LF line endings do not change a source, its offsets or its cost, and every kept byte names its own byte of the file, at the line and column the text has it at. Source SHA-256 {loaded.digest.hex}"
+  -- Any other mark or carriage return is the author's defect, refused at its byte of the received
+  -- text. The balance must cover a source before a byte is read, so one unit fewer is no verdict
+  -- and not a refusal: without that check the scan would run unpaid and refuse.
+  for (label, received, defect) in [
+      ("a second mark", mark ++ mark ++ text "a", "byte 3: misplaced byte-order mark"),
+      ("an interior mark", text "a" ++ mark, "byte 1: misplaced byte-order mark"),
+      ("a mark after a mark and text", mark ++ text "a" ++ mark, "byte 4: misplaced byte-order mark"),
+      ("a bare return", text "a\rb", "byte 1: bare carriage return"),
+      ("a final return", text "a\r", "byte 1: bare carriage return"),
+      ("two returns before a newline", text "a\r\r\nb", "byte 1: bare carriage return"),
+      ("a mark, then a bare return", mark ++ text "a\rb", "byte 4: bare carriage return"),
+      ("a line ending, then a bare return", text "a\r\nb\rc", "byte 4: bare carriage return")] do
+    let receive ← Source.receive received
+    match ← Source.drive (received.size + 1) receive with
+    | .refused why =>
+      unless why.message == defect do throw (IO.userError s!"{label}: refused with '{why.message}', not '{defect}'")
+    | .ok _ => throw (IO.userError s!"{label}: received a text with a stray mark or return")
+    | .unavailable why => throw (IO.userError s!"{label}: no verdict ({repr why}) at the cost of a source")
+    unless (← Source.drive received.size receive) matches .unavailable .exhausted do
+      throw (IO.userError s!"{label}: refused without the allowance for its bytes")
+  -- A mark is three bytes: fewer are not a mark, and stay for the reader's UTF-8 check.
+  for (label, received, kept) in [
+      ("a mark alone", mark, ByteArray.empty),
+      ("a truncated mark", ⟨#[0xef, 0xbb]⟩, ⟨#[0xef, 0xbb]⟩),
+      ("a line ending alone", text "\r\n", text "\n")] do
+    let .ok (source, 0) ← Source.drive (received.size + 1) (← Source.receive received)
+      | throw (IO.userError s!"{label}: one unit for each received byte")
+    unless source.bytes == kept do throw (IO.userError s!"{label}: wrong bytes kept")
+  -- Nothing read from the bytes reaches the answer of a short allowance. Sixteen megabytes whose
+  -- last byte is a stray carriage return are refused at that byte when the balance covers them,
+  -- and give no verdict at one unit, as any sixteen megabytes do.
+  let mut long := text "a"
+  while long.size < 16 * 1024 * 1024 do long := long ++ long
+  long := long.push 0x0d
+  let receiveLong ← Source.receive long
+  unless (← Source.drive 1 receiveLong) matches .unavailable .exhausted do
+    throw (IO.userError "sixteen megabytes were scanned on an allowance of one unit")
+  unless (← Source.drive long.size receiveLong) matches .unavailable .exhausted do
+    throw (IO.userError "sixteen megabytes were scanned one unit short of their cost")
+  match ← Source.drive (long.size + 1) receiveLong with
+  | .refused why =>
+    unless why.message == s!"byte {long.size - 1}: bare carriage return" do
+      throw (IO.userError s!"sixteen megabytes: refused with '{why.message}'")
+  | _ => throw (IO.userError "sixteen megabytes with a final stray return were not refused at their cost")
+  IO.println "A5 any other byte-order mark or carriage return is refused at its byte, and only on a balance that covers the source"
+  -- A record is its bytes. Its edge keeps the mark and the returns that the text's edge drops,
+  -- and the stray ones that the text's edge refuses, and hashes all of them.
+  let .ok (record, 0) ← Artifact.load savedFile (saved.size + 1)
+    | throw (IO.userError "a record file at the cost of its bytes")
+  unless record.bytes == saved do throw (IO.userError "a record file lost bytes")
+  unless (← Artifact.load savedFile saved.size) matches .unavailable .exhausted do
+    throw (IO.userError "unmetered record")
+  for (label, received) in savedForms ++ [("the text itself", original), ("two marks", mark ++ mark ++ text "a"),
+      ("a bare return", text "a\rb"), ("no bytes", ByteArray.empty)] do
+    let .ok (exact, 0) ← Source.drive (received.size + 1) (← Artifact.receive received)
+      | throw (IO.userError s!"a record with {label}: one unit for each byte")
+    unless exact.bytes == received do throw (IO.userError s!"a record with {label} lost bytes")
+    unless (exact.digest == file.digest) == (received == original) do
+      throw (IO.userError s!"a record with {label}: its digest is not of its own bytes")
+    if received == saved then
+      unless exact.digest == record.digest do throw (IO.userError "a record's file and stream digests differ")
+  IO.println s!"A5 a record keeps and hashes every byte, whatever a text's edge would drop or refuse. Artifact SHA-256 {record.digest.hex}"
+  -- The text rule on every byte string of at most six bytes, drawn from the five bytes it reads
+  -- and one it does not. The source agrees with the rule stated over the list, a refusal names
+  -- the rule's byte, and receiving a received text again gives it back: the same bytes and digest.
+  let alphabet : Array UInt8 := #[0x61, 0x0d, 0x0a, 0xef, 0xbb, 0xbf]
+  let mut received := 0
+  let mut refused := 0
+  for length in [0:7] do
+    for code in [0:alphabet.size ^ length] do
+      let mut raw := ByteArray.empty
+      let mut rest := code
+      for _ in [0:length] do
+        raw := raw.push (alphabet.getD (rest % alphabet.size) 0)
+        rest := rest / alphabet.size
+      match expected raw.toList, ← Source.drive (raw.size + 1) (← Source.receive raw) with
+      | .ok kept, .ok (source, 0) =>
+        unless source.bytes.toList == kept do throw (IO.userError s!"{raw.toList}: kept {source.bytes.toList}")
+        if kept.contains 0x0d || (List.range kept.length).any (fun i => (kept.drop i).take 3 == mark.toList) then
+          throw (IO.userError s!"{raw.toList}: a mark or a return was kept")
+        let .ok (again, 0) ← Source.drive (source.bytes.size + 1) (← Source.receive source.bytes)
+          | throw (IO.userError s!"{raw.toList}: its text was not received again")
+        unless again.bytes == source.bytes && again.digest == source.digest do
+          throw (IO.userError s!"{raw.toList}: received again, {source.bytes.toList} became {again.bytes.toList}")
+        namesItsBytes s!"{raw.toList}" source raw
+        received := received + 1
+      | .error defect, .refused why =>
+        unless why.message == defect do throw (IO.userError s!"{raw.toList}: refused with '{why.message}', not '{defect}'")
+        refused := refused + 1
+      | .ok _, _ => throw (IO.userError s!"{raw.toList}: a text was not received at the cost of its bytes")
+      | .error defect, _ => throw (IO.userError s!"{raw.toList}: not refused with '{defect}'")
+  unless received + refused == 55987 && refused > 0 do throw (IO.userError s!"swept {received + refused} byte strings, {refused} refused")
+  IO.println s!"A5 on all {received + refused} byte strings of at most six bytes over the mark, return and newline, the source agreed with the rule: {received} received, and unchanged when received again; {refused} refused at the rule's byte"

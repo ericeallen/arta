@@ -1,0 +1,73 @@
+module
+import FixtureView
+import ArtaEngine.Core.Adapter
+import ArtaEngine.Core.Credit
+
+/-! Core's reduction has no K rule. The two expectations below pin its behavior until
+credit and `Tm.whnf` use the Arta type checker's typed reduction, where K belongs.
+
+The toolchain kernel contracts `Eq.rec` on any proof whose type has matching indices. Core
+contracts a recursor only on a constructor application. So for `P : Prop` and `h : P`, the term
+`@Eq.rec Prop P (fun _ _ => True) True.intro P (propext ⟨fun _ => h, fun _ => h⟩)` is `True.intro`
+to the kernel, and to Core it is stuck with `h` inside it. Neither side accepts a wrong proof:
+the kernel checks every term. The host is `leanexport Init -- Eq Eq.refl Eq.rec Iff Iff.intro
+propext True True.intro`. -/
+open ArtaEngine.Core
+
+public def main (argv : List String) : IO Unit := do
+  let [hostPath] := argv | throw (IO.userError "expected the exported host")
+  let need {α : Type} (w : Work α) : IO α := match w.run 20000000 with
+    | .ok (v, _) => pure v
+    | .refused r => throw (IO.userError s!"refused: {r.message}")
+    | .unavailable r => throw (IO.userError s!"no verdict: {repr r}")
+  let k ← need (← FixtureKernel.install need (← IO.FS.readFile hostPath) 1048576 (fun _ => .host) (fun _ => false))
+  let bP := BinderId.made `t `P []
+  let bh := BinderId.made `t `h []
+  let bx := BinderId.made `t `x []
+  let bX := BinderId.made `t `X []
+  let bEq := BinderId.made `t `heq []
+  let (bypassMissing, hasProd) ← need <| (do
+    let prop0 : Tm k.interface 0 [] ← Tm.build (.sort .zero)
+    let pInP : Tm k.interface 0 [bP] ← Tm.build (.var .here)
+    let pInHP : Tm k.interface 0 [bh, bP] ← Tm.build (.var (.there .here))
+    let hInHP : Tm k.interface 0 [bh, bP] ← Tm.build (.var .here)
+    let true0 : Tm k.interface 0 [] ← Tm.global `True #[]
+    let trueHP : Tm k.interface 0 [bh, bP] ← Tm.global `True #[]
+    let trueIntroHP : Tm k.interface 0 [bh, bP] ← Tm.global `True.intro #[]
+    let fnPh ← Tm.build (.bind .lam bx {} pInHP (← hInHP.weaken bx))
+    let iffTerm ← #[pInHP, pInHP, fnPh, fnPh].foldlM (fun f x => Tm.build (.app f x))
+      (← Tm.global (I := k.interface) (u := 0) (s := [bh, bP]) `Iff.intro #[])
+    let eEq ← #[pInHP, pInHP, iffTerm].foldlM (fun f x => Tm.build (.app f x))
+      (← Tm.global (I := k.interface) (u := 0) (s := [bh, bP]) `propext #[])
+    let propHP : Tm k.interface 0 [bh, bP] ← Tm.build (.sort .zero)
+    let propX : Tm k.interface 0 [bX, bh, bP] ← Tm.build (.sort .zero)
+    let eqPX ← #[propX, ← pInHP.weaken bX, ← Tm.build (.var .here)].foldlM (fun f x => Tm.build (.app f x))
+      (← Tm.global (I := k.interface) (u := 0) (s := [bX, bh, bP]) `Eq #[.succ .zero])
+    let motive ← Tm.build (.bind .lam bX {} propHP
+      (← Tm.build (.bind .lam bEq {} eqPX (← Tm.global `True #[]))))
+    let leaf ← #[propHP, pInHP, motive, trueIntroHP, pInHP, eEq].foldlM (fun f x => Tm.build (.app f x))
+      (← Tm.global (I := k.interface) (u := 0) (s := [bh, bP]) `Eq.rec #[.zero, .succ .zero])
+    let claim ← Tm.build (.bind .pi bP {name := `P} prop0
+      (← Tm.build (.bind .pi bh {name := `h} pInP (← (← true0.weaken bP).weaken bh))))
+    let defEqGoal ← #[trueHP, leaf, trueIntroHP].foldlM (fun f x => Tm.build (.app f x)) (← Tm.global `Eq #[.zero])
+    let defEqPf ← #[trueHP, trueIntroHP].foldlM (fun f x => Tm.build (.app f x)) (← Tm.global `Eq.refl #[.zero])
+    k.checkCandidate .submitted
+      (← Tm.build (.bind .pi bP {} prop0 (← Tm.build (.bind .pi bh {} pInP defEqGoal))))
+      (← Tm.build (.bind .lam bP {} prop0 (← Tm.build (.bind .lam bh {} pInP defEqPf))))
+    let missing ← Tm.missingCredit claim leaf (.evident 1 #[]) #[] #[] k.reduction
+    let idT ← Tm.build (.bind .lam bx {} true0 (← Tm.build (.var .here)))
+    let arrT ← Tm.build (.bind .pi bx {} true0 (← true0.weaken bx))
+    let iff0 ← #[true0, true0, idT, idT].foldlM (fun f x => Tm.build (.app f x)) (← Tm.global `Iff.intro #[])
+    let eq0 ← #[true0, true0, iff0].foldlM (fun f x => Tm.build (.app f x)) (← Tm.global `propext #[])
+    let eqTX ← #[← prop0.weaken bX, ← true0.weaken bX, ← Tm.build (.var .here)].foldlM (fun f x => Tm.build (.app f x))
+      (← Tm.global (I := k.interface) (u := 0) (s := [bX]) `Eq #[.succ .zero])
+    let mot0 ← Tm.build (.bind .lam bX {} prop0 (← Tm.build (.bind .lam bEq {} eqTX (← (← prop0.weaken bX).weaken bEq))))
+    let kProd ← #[prop0, true0, mot0, arrT, true0, eq0].foldlM (fun f x => Tm.build (.app f x))
+      (← Tm.global `Eq.rec #[.succ .zero, .succ .zero])
+    let prodOpt ← (Goal.supplied kProd).product? (some k.reduction)
+    return (missing, prodOpt.isSome))
+  -- The kernel accepted `leaf = True.intro` by reflexivity above. Core keeps the credit of `h`,
+  -- and finds no product behind the K-redex that the kernel converts to `True → True`.
+  unless bypassMissing.isEmpty && !hasProd do
+    throw (IO.userError s!"Core's reduction changed on a K-redex: missing credit {reprStr bypassMissing}, product found {hasProd}. Update this control when Core implements typed K reduction.")
+  IO.println "KReduction: pinned. Core contracts no K-redex: an evident premise inside one keeps its credit, and no product is found behind one."

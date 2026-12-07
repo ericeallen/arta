@@ -1,0 +1,24 @@
+name = "artaModules"
+defaultTargets = ["arta-module-worker", "ArtaEngineSoundness"]
+version = "0.1.0"
+
+[[require]]
+name = "con-leche"
+git = "https://github.com/leanprover/con-leche"
+rev = "62ca1fd2dc083d446ba06c981b82ad0f469ff6bd"
+
+[[lean_lib]]
+name = "Verdict"
+srcDir = "../kernel"
+
+[[lean_lib]]
+name = "ArtaModules"
+globs = ["ArtaModules.+"]
+
+[[lean_lib]]
+name = "ArtaEngineSoundness"
+globs = ["ArtaEngineSoundness.+"]
+
+[[lean_exe]]
+name = "arta-module-worker"
+root = "Worker"

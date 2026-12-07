@@ -1,0 +1,42 @@
+module
+import ArtaEngine.Core.KernelQuery
+
+open Lean ArtaEngine.Core
+
+public def main : IO Unit := do
+  let env ← mkEmptyEnvironment 0
+  -- A kernel observation may return only locals from its caller.
+  let a := Expr.fvar ⟨`A⟩
+  let x := Expr.fvar ⟨`x⟩
+  let ctx := ({} : LocalContext).mkLocalDecl a.fvarId! `A (.sort (.succ .zero))
+  let ctx := ctx.mkLocalDecl x.fvarId! `x a
+  let idFn := Expr.lam `y a (.bvar 0) .default
+  let idType := Expr.forallE `y a a .default
+  for (name, observe) in [("infer", ArtaEngine.Core.Kernel.infer),
+      ("function type", ArtaEngine.Core.Kernel.functionType)] do
+    for operand in [Expr.bvar 0, .bvar 1, .lam `z (.bvar 0) (.bvar 0) .default] do
+      if (observe env {} operand).isOk then throw (IO.userError s!"{name} captured a loose variable")
+    let .ok result := observe env ctx idFn | throw (IO.userError s!"{name} lost a caller local")
+    unless result.equal idType do throw (IO.userError s!"{name} returned a foreign local")
+  let .ok ty := ArtaEngine.Core.Kernel.infer env ctx x | throw (IO.userError "local inference failed")
+  unless ty == a do throw (IO.userError "wrong local identity")
+  let y := Expr.fvar ⟨`y⟩
+  let badDomain := ctx.mkLocalDecl y.fvarId! `y (.bvar 1)
+  let duplicate := ctx.mkLocalDecl x.fvarId! `again a
+  for malformed in [badDomain, duplicate, ctx.mkLetDecl y.fvarId! `y a (.bvar 0),
+      ctx.mkLetDecl y.fvarId! `y a (.bvar 0) (nondep := true)] do
+    if (ArtaEngine.Core.Kernel.infer env malformed x).isOk ||
+        (ArtaEngine.Core.Kernel.functionType env malformed idFn).isOk ||
+        (ArtaEngine.Core.Kernel.equalTypes env malformed a a).isOk then
+      throw (IO.userError "kernel observation closed an invalid caller context")
+  for nondep in [false, true] do
+    let sparse := ((ctx.mkLocalDecl ⟨`unused⟩ `unused a).mkLetDecl y.fvarId! `y a x nondep).erase ⟨`unused⟩
+    let .ok result := ArtaEngine.Core.Kernel.infer env sparse y | throw (IO.userError "lost a valid let")
+    unless result == a do throw (IO.userError "wrong type under a sparse let context")
+  let u := Level.param (.num `Arta.KernelQuery 0)
+  let other := ({} : LocalContext).mkLocalDecl a.fvarId! `A (.sort u)
+  let .ok result := ArtaEngine.Core.Kernel.infer env other a | throw (IO.userError "universe collision")
+  unless result == .sort u do throw (IO.userError "wrong caller universe")
+  if (ArtaEngine.Core.Kernel.equalTypes env {} (.sort .zero) (.bvar 0)).isOk then
+    throw (IO.userError "conversion captured a loose variable")
+  IO.println "Kernel observations preserve the caller's locals and reject loose indices."

@@ -1,0 +1,44 @@
+module
+import ArtaEngine.Core.Interface
+import ArtaEngine.Kernel.Comparator
+
+open ArtaEngine.Core ArtaEngine.Kernel.Comparator
+
+/-- The comparison takes the chapter's export as its own foundation, read as a fixture reads one:
+under a pin on the export's own digest. The host export alone does not contain the installation's
+foundation, which a reader's challenge adds. The headers are frozen against the installation's. -/
+private def chapter (foundation own : Foundation) (raw : String) : Work Unit := do
+  let arena ← readExport raw
+  let n := `Corpus.Axler.inner_definite
+  let heads ← readHeadings (← readJson "[{\"theorem\":[\"Corpus\",\"Axler\",\"inner_definite\"]}]".toSlice "")
+  let ref ← prepare heads [] own arena none none
+  let report ← ArtaEngine.Kernel.Comparator.run ref arena .proofExport
+  match report.comparison with
+  | .error why => refuse why
+  | .ok () => pure ()
+  let frozen ← Frozen.ofArena arena foundation (fun _ => .host) (fun _ => false)
+  unless report.count == 14695 && arena.declarations.size == 15926 &&
+      (← frozen.resolve n).header.kind == .theorem &&
+      (← frozen.resolve `propext).header.kind == .postulate true do refuse "unexpected Ch6A records or header"
+
+public def main (args : List String) : IO Unit := do
+  let [file, foundationFile, pinFile] := args
+    | throw (IO.userError "expected the pinned Ch6A export, the installation's foundation and its pin")
+  -- The installation's foundation enters as the startup would bring it: its bytes and the build's pin.
+  let receive ← Artifact.receive (← IO.FS.readBinFile foundationFile)
+  let pin ← IO.ofExcept (Pin.ofRecord (← IO.FS.readFile pinFile))
+  let foundation ← match (do Foundation.read (← receive) pin).run 100000000 with
+    | .ok (f, _) => pure f
+    | .refused r => throw (IO.userError r.message)
+    | .unavailable l => throw (IO.userError (reprStr l))
+  let receiveChapter ← Artifact.receive (← IO.FS.readBinFile file)
+  let own ← match (do
+      let record ← receiveChapter
+      Foundation.read record (← Work.parse (Pin.ofRecord record.digest.hex))).run 1000000000 with
+    | .ok (f, _) => pure f
+    | .refused r => throw (IO.userError r.message)
+    | .unavailable l => throw (IO.userError (reprStr l))
+  match (chapter foundation own (← IO.FS.readFile file)).run 1000000000 with
+  | .ok (_, left) => IO.println s!"Read and compared 14,695 Ch6A records and froze 15,926 headers in {1000000000 - left} units"
+  | .refused r => throw (IO.userError r.message)
+  | .unavailable l => throw (IO.userError (reprStr l))

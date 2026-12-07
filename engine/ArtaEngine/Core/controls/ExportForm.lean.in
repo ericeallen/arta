@@ -1,0 +1,95 @@
+module
+import FixtureView
+import ArtaEngine.Core.Arena
+
+/-! An export row is admitted only in the exporter's form.
+
+A row is a record, so its bytes are its identity: it must equal `Json.compress` of its own parse.
+Three noncanonical rows were read here and failed in an external checker's own
+parser, so a submitted solution got no verdict where it should have been refused. With one form,
+a second reader of the same bytes cannot read a different row.
+
+The argument is `rewritten-rows.jsonl`: every hand-written row that was rewritten for the rule, as
+it was and as it is. Each pair says the same thing, the new row is in the exporter's form, and
+the old one is refused for its form. An interpolated row has its holes filled with markers. -/
+open ArtaEngine.Core
+open Lean (Json)
+
+private def header := r#"{"meta":{"format":{"version":"3.1.0"}}}"#
+
+private def refusal := "row is not in the exporter's form"
+
+private def read (rows : String) : Result (Arena .witness × Nat) :=
+  (Arena.read .witness 4096 (header ++ "\n" ++ rows)).run 1000000
+
+private def refusedForItsForm (label row : String) : IO Unit := do
+  match read row with
+  | .refused why => unless why.message == refusal do throw (IO.userError s!"{label}: refused with '{why.message}'")
+  | .ok _ => throw (IO.userError s!"{label}: read a row that is not in the exporter's form")
+  | .unavailable why => throw (IO.userError s!"{label}: no verdict ({repr why})")
+
+public def main (args : List String) : IO Unit := do
+  let [pairsFile] := args | throw (IO.userError "expected rewritten-rows.jsonl")
+  -- The rule on the forms a JSON reader takes for one row. Each says a variable at index 0, or
+  -- a lambda whose binder is default.
+  let plain := r#"{"bvar":0,"ie":0}"#
+  let .ok _ := read plain | throw (IO.userError "the exporter's own row was not read")
+  for (label, row) in [
+      ("unsorted keys", r#"{"ie":0,"bvar":0}"#),
+      ("a space after a comma", r#"{"bvar":0, "ie":0}"#),
+      ("a space after a colon", r#"{"bvar": 0,"ie":0}"#),
+      ("a space after the row", plain ++ " "),
+      ("a carriage return before the newline", plain ++ "\r"),
+      ("a tab before the row", "\t" ++ plain),
+      ("an escaped letter in a key", r#"{"bvar":0,"\u0069e":0}"#),
+      ("a negative zero", r#"{"bvar":-0,"ie":0}"#),
+      ("an exponent", r#"{"bvar":0e0,"ie":0}"#),
+      ("a fraction", r#"{"bvar":0.0,"ie":0}"#),
+      ("an uppercase exponent", r#"{"bvar":0,"ie":0E1}"#),
+      ("an escaped solidus", r#"{"ie":0,"strVal":"a\/b"}"#),
+      ("an escaped letter in a string", r#"{"ie":0,"strVal":"\u0061"}"#)] do
+    refusedForItsForm label row
+  -- Noncanonical rows: an escaped letter in a binder's visibility, and in a key.
+  let sort := r#"{"ie":0,"sort":0}"#
+  let .ok _ := read (sort ++ "\n" ++ r#"{"ie":1,"lam":{"binderInfo":"default","body":0,"name":0,"type":0}}"#)
+    | throw (IO.userError "the exporter's own lambda was not read")
+  refusedForItsForm "an escaped letter in a visibility"
+    (sort ++ "\n" ++ r#"{"ie":1,"lam":{"binderInfo":"\u0064efault","body":0,"name":0,"type":0}}"#)
+  refusedForItsForm "an exponent on an index" (sort ++ "\n" ++ r#"{"bvar":0,"ie":1e0}"#)
+  -- A string says its characters one way: the exporter escapes a quote, a backslash and a control,
+  -- and writes every other character as itself.
+  for text in ["α → β", "a\"b", "a\\b", "a\nb", "a\tb", "\u0001", "é\u007f"] do
+    let row := (Json.mkObj [("ie", (0 : Nat)), ("strVal", text)]).compress
+    let .ok _ := read row | throw (IO.userError s!"the exporter's own string row was not read: {row}")
+  -- The header is a row too, and a stream saved with CR LF line endings has none in that form.
+  match (Arena.read .witness 4096 (header ++ "\r\n" ++ plain ++ "\r\n")).run 1000000 with
+  | .refused why =>
+    unless why.message == "export header: " ++ refusal do throw (IO.userError s!"CR LF: refused with '{why.message}'")
+  | _ => throw (IO.userError "a stream with CR LF line endings was read")
+  match (Arena.read .witness 4096 (header ++ "\n" ++ plain ++ "\r\n")).run 1000000 with
+  | .refused why => unless why.message == refusal do throw (IO.userError s!"one CR LF: refused with '{why.message}'")
+  | _ => throw (IO.userError "a row that ends in CR LF was read")
+  -- Whose record it is decides the answer. In a host export, which the engine's own exporter
+  -- wrote, the same defect is no verdict.
+  let host ← FixtureKernel.host (header ++ "\n" ++ r#"{"ie":0,"sort": 0}"# ++ "\n") 4096
+  unless host.run 1000000 matches .unavailable (.engine "row is not in the exporter's form") do
+    throw (IO.userError "a host export with a row out of form was not an engine fault")
+  IO.println "ExportForm: a row is read only in the exporter's form. Unsorted keys, white space, a carriage return, an escaped letter and a second spelling of a number are refused in a submitted stream, and are no verdict in a host export."
+  -- Every row that was rewritten for the rule: the same value, now in the exporter's form.
+  let mut pairs := 0
+  for line in ((← IO.FS.readFile pairsFile).splitOn "\n").filter (!·.isEmpty) do
+    let pair ← IO.ofExcept (Json.parse line)
+    let file ← IO.ofExcept (pair.getObjValAs? String "file")
+    let old ← IO.ofExcept (pair.getObjValAs? String "old")
+    let new ← IO.ofExcept (pair.getObjValAs? String "new")
+    let oldValue ← IO.ofExcept (Json.parse old)
+    let newValue ← IO.ofExcept (Json.parse new)
+    unless oldValue == newValue do throw (IO.userError s!"{file}: a rewritten row says something else: {old}")
+    unless newValue.compress == new do throw (IO.userError s!"{file}: a rewritten row is not in the exporter's form: {new}")
+    if old == new then throw (IO.userError s!"{file}: a row was listed and not rewritten: {old}")
+    refusedForItsForm s!"{file}: the row as it was, {old}" old
+    if let .refused why := read new then
+      if why.message == refusal then throw (IO.userError s!"{file}: the rewritten row is refused for its form: {new}")
+    pairs := pairs + 1
+  unless pairs == 109 do throw (IO.userError s!"expected the 109 rewritten rows, read {pairs}")
+  IO.println s!"ExportForm: all {pairs} rewritten rows say what they said and are in the exporter's form; each is refused as it was"

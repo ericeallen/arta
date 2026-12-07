@@ -1,0 +1,111 @@
+module
+import FixtureView
+import all ArtaEngine.Core.Codec
+import all ArtaEngine.Core.Adapter
+import all ArtaEngine.Closer.Wire.Rows
+import ArtaEngine.HelperNames
+
+/-! Compare the chapter cache against the independent tree writer from 3a-1. The
+request's work allowance changes. Its header and every byte seen by the worker agree. -/
+namespace RequestEncoding
+open ArtaEngine ArtaEngine.Core ArtaEngine.Closer
+open Lean (Name)
+
+private abbrev Write := StateT (Array String) Work
+
+private def append (lines : Array String) : Write Unit := do
+  liftM (Work.spend lines.size)
+  modify fun rows => lines.foldl (·.push ·) rows
+
+private def term {V : Frozen} {u : Nat} (ps : Vector Name u) (t : Tm V u []) : Write Frame.Root := do
+  let e ← liftM (Codec.encode ps t)
+  append e.lines
+  return ⟨e.lines.size, e.root⟩
+
+private def unitHeader {V : Frozen} : Record V → Work Restriction.UnitHeader
+  | .postulate c => do
+    let mut deps := (← c.type.references).globals
+    if let some (origin, idx) := HelperInterface.Origin.fromWorkerName? `Arta.Book c.name then
+      deps := deps.push (origin.equationSymbol idx)
+    return ⟨#[c.name], deps⟩
+  | .inductive types recs => do
+    let mut names := #[]
+    let mut deps := #[]
+    for t in types do
+      names := names.push t.constant.name
+      deps := deps ++ (← t.constant.type.references).globals
+      for c in t.ctors do
+        names := names.push c.constant.name
+        deps := deps ++ (← c.constant.type.references).globals
+    for r in recs do
+      names := names.push r.constant.name
+      deps := deps ++ (← r.constant.type.references).globals
+      for rule in r.rules do
+        deps := (deps.push rule.ctor) ++ (← rule.rhs.references).globals
+    return ⟨names, deps⟩
+  | .theorem .. => refuse "a helper interface may not contain a theorem body"
+
+/-- Write the projected interface and the closed claim and premises; their roots always come
+from the very codec operation that wrote the block. -/
+private def request {α : Type} (wrap : ByteArray → α) {V : Frozen} {u : Nat} (ps : Vector Name u) (locals : Array Frame.Local)
+    (goal : References) (units : Array (Record V))
+    (claim : Tm V u []) (call : Wire.Premises V u) (dictionaries : Array (Tm V u [])) : Work (Frame.Request × α) := Work.ofEngine do
+  let write : Write Frame.Request := do
+    let blocks ← units.mapM fun record => do
+      let info ← liftM (unitHeader record)
+      let lines ← liftM (Codec.encodeRecord record)
+      append lines
+      return ⟨info, lines.size⟩
+    let g ← term ps claim
+    let call ← match call with
+      | .brackets tag ts => Frame.Call.brackets tag <$> ts.mapM (term ps)
+      | .evident h phi => pure (.evident h phi)
+    let roots ← dictionaries.mapM (term ps)
+    return ⟨ps.toArray, locals, goal.locals, goal.globals, blocks, g, call, roots⟩
+  let (header, rows) ← write.run #[]
+  let line := header.encode
+  let size := rows.foldl (fun n r => n + r.utf8ByteSize + 1) (line.utf8ByteSize + 1)
+  if size > Frame.requestLimit then Work.unavailable (.engine "oversized closer request")
+  Work.spend size
+  return (header, wrap (Frame.join line rows))
+
+private def need {α : Type} (work : Work α) : IO α := do
+  match work.run 10000000 with
+  | .ok (a, _) => return a
+  | .refused r => throw (IO.userError r.message)
+  | .unavailable l => throw (IO.userError (reprStr l))
+
+private def compare {V : Frozen} (entries : Codec.ViewEntries V) (records : Array (Record V))
+    (t : Tm V 0 []) (call : Wire.Premises V 0) (dictionaries : Array (Tm V 0 []) := #[]) : IO Unit := do
+  let deps ← need t.references
+  let (want, bytes) ← need (request id #v[] #[] deps records t call dictionaries)
+  let (got, encoded) ← need (Wire.request #v[] #[] deps entries t call dictionaries)
+  unless got == want && encoded.chunks.foldl (· ++ ·) ByteArray.empty == bytes do
+    throw (IO.userError "cached request differs from the tree writer")
+
+public def main : IO Unit := do
+  let host ← need (← FixtureKernel.install need (Frame.exportText #[]) 1000 (fun _ => .host) (fun _ => false))
+  let pName := `P
+  let qName := `q
+  let install (p : ViewPrefix) (n : Name) : Work ViewPrefix := do
+    let type : Tm p.interface 0 [] ← if n == pName then Tm.build (.sort .zero) else Tm.global pName #[]
+    p.add (.postulate ⟨n, 0, #v[], type⟩) 0 0 0 1000
+  let chapter := ViewPrefix.installChapter host #[pName, qName] install
+  let .ok (p, left) := chapter.run 100000 | throw (IO.userError "chapter installation")
+  unless chapter.run (100000 - left - 1) matches .unavailable .exhausted do
+    throw (IO.userError "partial chapter escaped its install allowance")
+  let prop ← need (Tm.build (I := p.interface) (u := 0) (s := []) (.sort .zero))
+  let claim : Tm p.interface 0 [] ← need (Tm.global pName #[])
+  let proof : Tm p.interface 0 [] ← need (Tm.global qName #[])
+  let records := #[Record.postulate ⟨pName, 0, #v[], prop⟩, .postulate ⟨qName, 0, #v[], claim⟩]
+  compare (← need (p.entries.select #[qName])) records claim (.brackets ⟨.rw, by decide⟩ #[proof, proof])
+  compare (← need (p.entries.select #[pName])) records.pop claim (.evident 0 #[1])
+  compare (← need (p.entries.select #[qName])) records claim (.evident 0 #[1]) #[claim, proof]
+  compare (.empty p.interface) #[] claim (.brackets ⟨.omega, by decide⟩ #[])
+  unless (p.entries.select #[`absent]).run 10000 matches .unavailable (.engine _) do
+    throw (IO.userError "unknown chapter selection")
+  IO.println "Cached selections preserve the old wire bytes and charge installation to the chapter."
+
+end RequestEncoding
+
+public def main := RequestEncoding.main

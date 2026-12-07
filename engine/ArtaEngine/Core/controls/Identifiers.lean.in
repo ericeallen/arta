@@ -1,0 +1,11 @@
+module
+import ArtaEngine.Core.Types
+
+open ArtaEngine.Core
+
+public def main (_ : List String) : IO Unit := do
+  let x := Ident.checked "x′"
+  let y := Ident.checked "y"
+  unless x.spelling == "x′" && x == Ident.checked "x′" && x != y do
+    throw (IO.userError "identifier spelling or equality")
+  IO.println "A1 binder tokens keep their canonical spelling"

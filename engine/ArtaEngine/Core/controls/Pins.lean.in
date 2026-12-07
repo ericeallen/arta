@@ -1,0 +1,291 @@
+module
+import FixtureView
+import all ArtaEngine.Core.Adapter
+import ArtaEngine.Core.Interface
+
+/-! A kernel's base is the build's pinned bytes.
+
+`Kernel.install` takes a host export and a foundation that were read under the build's pins.
+The controls check these cases:
+- an export with a forged `Iff` under the genuine `propext`, or with an ill-typed opaque `False`,
+  is not the pinned export, and is refused at the digest before a row is parsed;
+- the pinned export saved another way, with a byte-order mark or with CR LF line endings, is not
+  the pinned bytes either: a record's digest is of every byte of its file;
+- a host cannot be its own foundation, so its axioms are admitted only where their records equal
+  the installation's;
+- a heading cannot take a name that the toolchain kernel finds by name, even over a host that
+  lacks it, and neither can an entry of a worker view: both enter by `Kernel.extend`.
+
+The first argument is the installation's foundation and the second the build's pin record for it,
+engine/kernel/foundation.sha256. The third is `leanexport Init -- Eq Eq.mp True True.intro False`. -/
+open ArtaEngine.Core
+open Lean (Name)
+
+private def fuel := 100000000
+
+private def need {α : Type} (act : Work α) : IO α := do
+  match act.run fuel with
+  | .ok (a, _) => return a
+  | .refused r => throw (IO.userError s!"refused: {r.message}")
+  | .unavailable r => throw (IO.userError s!"no verdict: {repr r}")
+
+private def header := r#"{"meta":{"format":{"version":"3.1.0"}}}"#
+
+private def export_ (rows : Array String) : String := "\n".intercalate (header :: rows.toList) ++ "\n"
+
+/-- The line of a file that holds a byte, and how many bytes of that line's text come before it,
+as an editor counts them: a mark at the start of the file and a carriage return that a newline
+follows are not text of a line. -/
+private def place (file : ByteArray) (offset : Nat) : Nat × Nat := Id.run do
+  let first := if file.extract 0 3 == ⟨#[0xef, 0xbb, 0xbf]⟩ then 3 else 0
+  let mut line := 1
+  let mut column := 0
+  for i in [0:min offset file.size] do
+    let byte := file[i]!
+    if byte == 0x0a then
+      line := line + 1
+      column := 0
+    else if first ≤ i && !(byte == 0x0d && i + 1 < file.size && file[i + 1]! == 0x0a) then
+      column := column + 1
+  return (line, column)
+
+/-- The span that a refusal names, read from its text as its author reads it. -/
+private def namedSpan (message : String) : Option (Nat × Nat) := do
+  let [_, span] := message.splitOn " at bytes [" | none
+  let [start, rest] := span.splitOn "," | none
+  let [stop, ""] := rest.splitOn ")" | none
+  return (← start.toNat?, ← stop.toNat?)
+
+/-- The export is not the pinned one, and nothing after the digest is reached: the allowance
+covers receiving the bytes and the comparison, and no row of it. -/
+private def refusedAtThePin (label : String) (pin : Pin) (bytes : ByteArray) : IO Unit := do
+  let receive ← Artifact.receive bytes
+  let read : Work Unit := do
+    let record ← receive
+    discard <| HostExport.read record pin 1048576
+  unless read.run (bytes.size + 2) matches .unavailable (.engine "host export SHA-256 differs from the build's pin") do
+    throw (IO.userError s!"{label}: expected no verdict at the pin")
+
+private def notTheFoundation (label : String) (pin : Pin) (record : Artifact) : IO Unit := do
+  unless (Foundation.read record pin).run fuel matches .unavailable (.engine "foundation SHA-256 differs from the build's pin") do
+    throw (IO.userError s!"{label} was read as the foundation under the build's pin")
+
+/-- An opaque constant `magic : False` whose value is `Prop`, and a theorem
+whose statement is `Type`. -/
+private def illTypedOpaque : String := export_ #[
+  r#"{"in":1,"str":{"pre":0,"str":"False"}}"#, r#"{"in":2,"str":{"pre":0,"str":"magic"}}"#,
+  r#"{"in":3,"str":{"pre":0,"str":"badThm"}}"#, r#"{"ie":0,"sort":0}"#, r#"{"il":1,"succ":0}"#,
+  r#"{"ie":1,"sort":1}"#, r#"{"bvar":0,"ie":2}"#,
+  r#"{"forallE":{"binderInfo":"default","body":2,"name":0,"type":0},"ie":3}"#,
+  r#"{"const":{"name":1,"us":[]},"ie":4}"#,
+  r#"{"def":{"all":[1],"hints":"abbrev","levelParams":[],"name":1,"safety":"safe","type":0,"value":3}}"#,
+  r#"{"opaque":{"all":[2],"isUnsafe":false,"levelParams":[],"name":2,"type":4,"value":0}}"#,
+  r#"{"thm":{"all":[3],"levelParams":[],"name":3,"type":1,"value":0}}"#]
+
+/-- On a genuine export of `Eq` and `True`, `Iff a b` is defined as
+`True`, and `propext : ∀ {a b : Prop}, Iff a b → a = b` has the genuine axiom's record. The new
+rows take the indices after the genuine ones. -/
+private def forgedIff (genuine : String) : IO String := do
+  let mut next : Std.HashMap String Nat := {}
+  for line in (genuine.splitOn "\n").filter (!·.isEmpty) do
+    let row ← IO.ofExcept (Lean.Json.parse line)
+    for table in ["in", "ie", "il"] do
+      if let .ok i := row.getObjValAs? Nat table then
+        next := next.insert table (max (next.getD table 0) (i + 1))
+  let n := next.getD "in" 1
+  let e := next.getD "ie" 0
+  let l := max (next.getD "il" 1) 1
+  let prop := e
+  let rows := #[
+    s!"\{\"in\":{n},\"str\":\{\"pre\":0,\"str\":\"Iff\"}}", s!"\{\"in\":{n+1},\"str\":\{\"pre\":0,\"str\":\"propext\"}}",
+    s!"\{\"in\":{n+2},\"str\":\{\"pre\":0,\"str\":\"Eq\"}}", s!"\{\"in\":{n+3},\"str\":\{\"pre\":0,\"str\":\"True\"}}",
+    s!"\{\"il\":{l},\"succ\":0}",
+    s!"\{\"ie\":{e},\"sort\":0}", s!"\{\"const\":\{\"name\":{n+3},\"us\":[]},\"ie\":{e+1}}",
+    -- fun a b : Prop => True, at Prop → Prop → Prop
+    s!"\{\"ie\":{e+2},\"lam\":\{\"binderInfo\":\"default\",\"body\":{e+1},\"name\":0,\"type\":{prop}}}",
+    s!"\{\"ie\":{e+3},\"lam\":\{\"binderInfo\":\"default\",\"body\":{e+2},\"name\":0,\"type\":{prop}}}",
+    s!"\{\"forallE\":\{\"binderInfo\":\"default\",\"body\":{prop},\"name\":0,\"type\":{prop}},\"ie\":{e+4}}",
+    s!"\{\"forallE\":\{\"binderInfo\":\"default\",\"body\":{e+4},\"name\":0,\"type\":{prop}},\"ie\":{e+5}}",
+    s!"\{\"def\":\{\"all\":[{n}],\"hints\":\"abbrev\",\"levelParams\":[],\"name\":{n},\"safety\":\"safe\",\"type\":{e+5},\"value\":{e+3}}}",
+    -- ∀ {a b : Prop}, Iff a b → @Eq Prop a b
+    s!"\{\"const\":\{\"name\":{n},\"us\":[]},\"ie\":{e+6}}",
+    s!"\{\"bvar\":1,\"ie\":{e+7}}", s!"\{\"bvar\":0,\"ie\":{e+8}}", s!"\{\"bvar\":2,\"ie\":{e+9}}",
+    s!"\{\"app\":\{\"arg\":{e+7},\"fn\":{e+6}},\"ie\":{e+10}}", s!"\{\"app\":\{\"arg\":{e+8},\"fn\":{e+10}},\"ie\":{e+11}}",
+    s!"\{\"const\":\{\"name\":{n+2},\"us\":[{l}]},\"ie\":{e+12}}",
+    s!"\{\"app\":\{\"arg\":{prop},\"fn\":{e+12}},\"ie\":{e+13}}", s!"\{\"app\":\{\"arg\":{e+9},\"fn\":{e+13}},\"ie\":{e+14}}",
+    s!"\{\"app\":\{\"arg\":{e+7},\"fn\":{e+14}},\"ie\":{e+15}}",
+    s!"\{\"forallE\":\{\"binderInfo\":\"default\",\"body\":{e+15},\"name\":0,\"type\":{e+11}},\"ie\":{e+16}}",
+    s!"\{\"forallE\":\{\"binderInfo\":\"implicit\",\"body\":{e+16},\"name\":0,\"type\":{prop}},\"ie\":{e+17}}",
+    s!"\{\"forallE\":\{\"binderInfo\":\"implicit\",\"body\":{e+17},\"name\":0,\"type\":{prop}},\"ie\":{e+18}}",
+    s!"\{\"axiom\":\{\"isUnsafe\":false,\"levelParams\":[],\"name\":{n+1},\"type\":{e+18}}}"]
+  return genuine.trimAsciiEnd.toString ++ "\n" ++ "\n".intercalate rows.toList ++ "\n"
+
+private def kindOf (I : Frozen) (n : Name) : IO Kind := do
+  return (← need (I.resolve n)).header.kind
+
+/-- `Eq.mp (propext trivial) trivial : False`, when `Iff True False` unfolds to `True`. -/
+private def provesFalse (k : Kernel) : Work Unit := do
+  let global (n : Name) (levels : Array (Level 0) := #[]) : Work (Tm k.interface 0 []) := Tm.global n levels
+  let app (f : Tm k.interface 0 []) (xs : List (Tm k.interface 0 [])) := xs.foldlM (fun g x => Tm.build (.app g x)) f
+  let truth ← global `True
+  let falsehood ← global `False
+  let trivial ← global `True.intro
+  let equal ← app (← global `propext) [truth, falsehood, trivial]
+  k.checkCandidate .submitted falsehood (← app (← global `Eq.mp #[.zero]) [truth, falsehood, equal, trivial])
+
+public def main (args : List String) : IO Unit := do
+  let [foundationFile, pinFile, genuineFile] := args
+    | throw (IO.userError "expected the installation's foundation, its pin and a genuine export of Eq and True")
+  let foundationBytes ← IO.FS.readBinFile foundationFile
+  let pin ← IO.ofExcept (Pin.ofRecord (← IO.FS.readFile pinFile))
+  let foundation ← need (← FixtureKernel.installedFoundation foundationFile pinFile)
+  -- The valid export installs under the build's own pin, and admits exactly its three axioms.
+  let receive ← Artifact.receive foundationBytes
+  let host ← need (do HostExport.read (← receive) pin 1048576)
+  let k ← need (← Kernel.install foundation host (fun _ => .host) (fun _ => false))
+  let admitted ← host.records.declarations.filterM fun n => return (← kindOf k.interface n) == .postulate true
+  unless admitted.size == 3 && [`propext, `Classical.choice, `Quot.sound].all admitted.contains do
+    throw (IO.userError s!"the installation admits {admitted}, not its three axioms")
+  -- A one-byte edit is refused at the digest, whether or not the edited export still parses.
+  -- The first one renames a declaration: the character after the first `"str":"`.
+  let marker := "\"str\":\"".toUTF8
+  let some at_ := (List.range (foundationBytes.size - marker.size)).find? fun i =>
+      foundationBytes.extract i (i + marker.size) == marker
+    | throw (IO.userError "the foundation has no name to edit")
+  let letter := at_ + marker.size
+  let other : UInt8 := if foundationBytes.get! letter == 'A'.toUInt8 then 'B'.toUInt8 else 'A'.toUInt8
+  refusedAtThePin "an edit that still parses" pin (foundationBytes.set! letter other)
+  refusedAtThePin "an edit that no longer parses" pin (foundationBytes.set! 0 '['.toUInt8)
+  notTheFoundation "an edited foundation" pin (← need (← Artifact.receive (foundationBytes.set! 0 '['.toUInt8)))
+  -- The pin admits one byte string. The pinned export saved with a byte-order mark, with CR LF
+  -- line endings or with both is another file. It says the same rows, and is refused at the
+  -- digest all the same, from a stream and from a file.
+  let mark : ByteArray := ⟨#[0xef, 0xbb, 0xbf]⟩
+  let returned := foundationBytes.foldl (fun out b => if b == 0x0a then (out.push 0x0d).push 0x0a else out.push b) ByteArray.empty
+  unless returned.size > foundationBytes.size do throw (IO.userError "the foundation has no line ending")
+  IO.FS.withTempDir fun dir => do
+    let saved := dir / "foundation.ndjson"
+    for (label, bytes) in [("a byte-order mark", mark ++ foundationBytes), ("CR LF line endings", returned),
+        ("a mark and CR LF line endings", mark ++ returned)] do
+      refusedAtThePin s!"the pinned export saved with {label}" pin bytes
+      notTheFoundation s!"the foundation saved with {label}, from a stream," pin (← need (← Artifact.receive bytes))
+      IO.FS.writeBinFile saved bytes
+      let .ok (record, _) ← Artifact.load saved (bytes.size + 2)
+        | throw (IO.userError s!"the foundation saved with {label} did not load")
+      unless record.bytes == bytes do throw (IO.userError s!"the foundation saved with {label} lost bytes when loaded")
+      notTheFoundation s!"the foundation saved with {label}, from a file," pin record
+    -- The file edge is the same edge: the exported bytes load and are the foundation.
+    IO.FS.writeBinFile saved foundationBytes
+    let .ok (record, _) ← Artifact.load saved (foundationBytes.size + 2)
+      | throw (IO.userError "the exported foundation did not load")
+    discard <| need (Foundation.read record pin)
+  -- The two crafted exports are not the pinned bytes either.
+  let forged ← forgedIff (← IO.FS.readFile genuineFile)
+  refusedAtThePin "the forged Iff" pin forged.toUTF8
+  refusedAtThePin "the ill-typed opaque False" pin illTypedOpaque.toUTF8
+  -- The pin is the whole warrant for a host. Pinned by a fixture to their own digests, the same
+  -- two exports install, and each proves False: theorem and opaque bodies are not rechecked, and
+  -- only the axioms' own records are compared with the foundation. So no export the build did
+  -- not write may ever be given a pin.
+  let forgedKernel ← need (← Kernel.install foundation (← need (← FixtureKernel.host forged 1048576))
+    (fun _ => .host) (fun _ => false))
+  unless (← kindOf forgedKernel.interface `propext) == .postulate true do
+    throw (IO.userError "the forged export's propext differs from the foundation's record")
+  need (provesFalse forgedKernel)
+  let opaqueKernel ← need (← Kernel.install foundation (← need (← FixtureKernel.host illTypedOpaque 1048576))
+    (fun _ => .host) (fun _ => false))
+  need (do opaqueKernel.checkCandidate .submitted (← Tm.global (u := 0) `False #[]) (← Tm.global `magic #[]))
+  -- A host is not its own foundation: an axiom of its own, or a counterfeit of an admitted
+  -- name, is not admitted against the installation's records.
+  let counterfeit := export_ #[
+    r#"{"in":1,"str":{"pre":0,"str":"propext"}}"#, r#"{"in":2,"str":{"pre":0,"str":"Bad"}}"#,
+    r#"{"ie":0,"sort":0}"#,
+    r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}"#,
+    r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":0}}"#]
+  let counterfeitKernel ← need (← Kernel.install foundation (← need (← FixtureKernel.host counterfeit 4096))
+    (fun _ => .host) (fun _ => false))
+  for axiomName in [`propext, `Bad] do
+    unless (← kindOf counterfeitKernel.interface axiomName) == .postulate false do
+      throw (IO.userError s!"a host's own {axiomName} was admitted")
+  -- C1. Over a host that declares neither, a heading cannot become the type of string literals
+  -- or the proposition `False`: the foundation's names are not available to members.
+  let empty ← need (← Kernel.install foundation (← need (← FixtureKernel.host (export_ #[]) 4096))
+    (fun _ => .host) (fun _ => false))
+  let written := "Definition False\nDefinition String\nDefinition Thing".toUTF8
+  let src ← need (← Source.receive written)
+  let headingIn (text : Source) (name : String) (ordinal start stop : Nat) :
+      IO (GeneratedDeclaration empty.interface .heading) := do
+    let site := HeadingSite.fromToken .anonymous (Ident.checked name) 0 0 ordinal (← need (text.slice start stop))
+    return ⟨.heading site .definition, #[], fun J _ => do
+      let prop : Tm J 0 [] ← Tm.build (.sort .zero)
+      let id := BinderId.made `Pins `P []
+      return .definition prop (← Tm.build (.bind .pi id {name := `P} prop (← Tm.build (.var .here))))⟩
+  let heading := headingIn src
+  let mut asWritten := #[]
+  for (name, ordinal, start, stop) in [("False", 0, 0, 16), ("String", 1, 17, 34)] do
+    let attempt := Kernel.headingExtension.apply empty [← heading name ordinal start stop]
+    let .refused why := attempt.run fuel
+      | throw (IO.userError s!"a heading took the foundation's name {name}")
+    unless why.message == s!"heading already declared: {name} at bytes [{start},{stop})" do
+      throw (IO.userError s!"unexpected refusal of {name}: {why.message}")
+    asWritten := asWritten.push why.message
+  discard <| need (Kernel.headingExtension.apply empty [← heading "Thing" 2 35 51])
+  -- A message names a span by its bytes in the file as its author saved it.
+  -- The same text saved with a byte-order mark and CR LF line endings is the
+  -- same source at the same kept offsets, and its headings collide at their bytes of that file:
+  -- three later for the mark, and one more for each carriage return before them. An author who
+  -- opens either copy at the bytes its message names is at the same line and column.
+  let savedFile := (⟨#[0xef, 0xbb, 0xbf]⟩ : ByteArray) ++ "Definition False\r\nDefinition String\r\nDefinition Thing".toUTF8
+  let saved ← need (← Source.receive savedFile)
+  unless saved.bytes == src.bytes && saved.digest == src.digest do
+    throw (IO.userError "a saved form of the headings is another source")
+  for ((name, ordinal, start, stop, fileStart, fileStop), plain) in
+      [("False", 0, 0, 16, 3, 19), ("String", 1, 17, 34, 21, 38)].zip asWritten.toList do
+    let attempt := Kernel.headingExtension.apply empty [← headingIn saved name ordinal start stop]
+    let .refused why := attempt.run fuel
+      | throw (IO.userError s!"a heading in a saved form took the foundation's name {name}")
+    let some (plainStart, plainStop) := namedSpan plain | throw (IO.userError s!"no span in: {plain}")
+    let some (savedStart, savedStop) := namedSpan why.message | throw (IO.userError s!"no span in: {why.message}")
+    let asWrittenAt := (place written plainStart, place written plainStop)
+    let asSavedAt := (place savedFile savedStart, place savedFile savedStop)
+    unless asSavedAt == asWrittenAt do
+      throw (IO.userError s!"the heading of {name} runs between lines and columns {asWrittenAt} of the text as written, and the saved copy's message names {asSavedAt}: {why.message}")
+    unless why.message == s!"heading already declared: {name} at bytes [{fileStart},{fileStop})" do
+      throw (IO.userError s!"a span was not named in the file as saved: {why.message}")
+  -- Over a host with `False` and without `String`, the view cannot take that name: not as a bodyless symbol, and not as the
+  -- empty family whose recursor would prove `False` from a string literal. Its entries are
+  -- reserved where a heading's name is.
+  let genuine ← need (← Kernel.install foundation (← need (← FixtureKernel.host (← IO.FS.readFile genuineFile) 1048576))
+    (fun _ => .host) (fun _ => false))
+  let view := ViewPrefix.start genuine
+  let notInTheView (label : String) (attempt : Work ViewPrefix) : IO Unit := do
+    unless attempt.run fuel matches .unavailable (.engine "view entry already declared: String") do
+      throw (IO.userError s!"a worker view took the foundation's name String as {label}")
+  let symbol (name : Name) : Work ViewPrefix := do
+    let sort : Tm view.interface 0 [] ← Tm.build (.sort (.succ .zero))
+    view.add (.postulate ⟨name, 0, #v[], sort⟩) 0 0 0 4096
+  notInTheView "a bodyless symbol" (symbol `String)
+  let falsehood ← need (genuine.interface.resolve `False)
+  let eliminator ← need (genuine.interface.resolve `False.rec)
+  let levels ← need (genuine.levelParameters `False.rec)
+  let ⟨arity, falseType⟩ ← need (genuine.declaration `False .type)
+  let ⟨eliminatorArity, eliminatorType⟩ ← need (genuine.declaration `False.rec .type)
+  let ⟨closed⟩ : PLift (arity = 0) ← if h : arity = 0 then pure ⟨h⟩ else throw (IO.userError "False has universe parameters")
+  let ⟨sameArity⟩ : PLift (eliminatorArity = levels.size) ←
+    if h : eliminatorArity = levels.size then pure ⟨h⟩ else throw (IO.userError "False.rec's arity")
+  let renamed (n : Name) : Name := if n == `False then `String else if n == `False.rec then `String.rec else n
+  notInTheView "an empty family" <| view.addFamily #[(falsehood, `String), (eliminator, `String.rec)] (fun J => do
+    let move {u : Nat} (t : Tm genuine.interface u []) : Work (Tm J u []) := do
+      let rename : Rebase genuine.interface J u [] := {
+        const := fun g us => Tm.global (renamed g.header.name) us.toArray
+        owner := fun g => do
+          let h ← J.resolve (renamed g.header.name)
+          if same : h.header.fields.getD 0 = g.header.fields.getD 0 then return ⟨h, same⟩
+          else Work.engineFault "field count mismatch" }
+      t.rebase rename (fun i => pure i)
+    let family : InductiveType J := ⟨⟨`String, 0, #v[], ← move (closed ▸ falseType)⟩, 0, 0, #[], false, false, 0⟩
+    let recursor : Recursor J := ⟨⟨`String.rec, levels.size, levels.toVector, ← move (sameArity ▸ eliminatorType)⟩, 0, 0, 1, 0, false, #[]⟩
+    return (#[family], #[recursor])) 0 0 0 10000
+  -- The view's door is open to a name that neither the host nor the foundation declares.
+  discard <| need (symbol `Thing)
+  IO.println "Pins: the installation's foundation installs under the build's pin with its three axioms admitted. An edited byte, a forged Iff, an ill-typed opaque False, and the pinned export saved with a byte-order mark or CR LF line endings stop at the digest. A host's own axioms are not admitted, and neither a heading nor a worker view's entry takes a foundation name. A refused heading is named at the same line and column in a copy saved with a mark and CR LF line endings, at its bytes of that file."

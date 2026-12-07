@@ -1,0 +1,57 @@
+module
+import all ArtaEngine.Core.Types
+import ArtaEngine.Core.Term
+
+open ArtaEngine.Core
+
+private def I : Frozen := ⟨{}, none⟩
+private def idX := BinderId.made `T `lambda [0]
+private def idY := BinderId.made `T `letE [0]
+private def numeral {s : Scope} {u : Nat} (n : Nat) : Work (Tm I u s) := Tm.build (.lit (.nat n))
+
+private def fixture {u : Nat} (level : Level u) (body : Tm I u [idY, idX]) : Work (Tm I u []) := do
+  let d ← Tm.build (.sort level)
+  let v ← Tm.build (.letE idY {name := `nameY} true (← Tm.build (.sort level)) (← numeral 3) body)
+  Tm.build (.bind .lam idX {name := `nameX, visibility := .instImplicit} d v)
+
+-- A parent recognizes its child's rewritten result, so a top-down pass cannot succeed.
+private def step {u : Nat} {s : Scope} (e : Tm I u s) : Work (Tm I u s) := do
+  match ← e.view with
+  | .lit (.nat 1) => numeral 2
+  | .app f a =>
+    if (← f.view) matches .lit (.nat 2) then
+      if (← a.view) matches .lit (.nat 2) then return ← numeral 4
+    return e
+  | _ => return e
+
+private def exactCost {α : Type} (label : String) (cost : Nat) (act : Work α) : IO α := do
+  unless act.run (cost - 1) matches .unavailable .exhausted do
+    throw (IO.userError s!"{label}: did not exhaust one short")
+  let .ok (result, 0) := act.run cost | throw (IO.userError s!"{label}: wrong charge at {cost}")
+  return result
+
+public def main (_ : List String) : IO Unit := do
+  let pair : Work (Tm I 2 [] × Tm I 2 []) := do
+    let n ← numeral 1
+    let l : Level 2 := .imax (.param 1) (.max (.param 0) (.succ .zero))
+    return (← fixture l (← Tm.build (.app n n)), ← fixture l (← numeral 4))
+  let .ok ((original, expected), _) := pair.run 100 | throw (IO.userError "bad fixture")
+  -- Eight nodes, three units per input node (unpack, build, client view), plus five client operations.
+  let rewritten ← exactCost "bottom-up rewrite" 29 (original.rewrite step)
+  unless (rewritten.same .exact expected).run 100 matches .ok (true, _) do throw (IO.userError "rewrite lost a hint or skipped a child")
+  let σ : Vector (Level 0) 2 := #v[.succ .zero, .zero]
+  -- Six terms and the six level nodes at each of the two written sorts.
+  let instantiated ← exactCost "level substitution" 18 (expected.instantiateLevels σ)
+  let result := Work.run 100 do
+    let final ← fixture (.imax .zero (.max (.succ .zero) (.succ .zero)) : Level 0) (← numeral 4)
+    instantiated.same .exact final
+  unless result matches .ok (true, _) do throw (IO.userError "wrong level argument or binder hint")
+  let spineFixture : Work (Tm I 0 []) := do
+    Tm.build (.app (← Tm.build (.app (← numeral 1) (← numeral 2))) (← numeral 3))
+  let .ok (apps, _) := spineFixture.run 10 | throw (IO.userError "bad spine")
+  let (head, args) ← exactCost "spine" 3 apps.spine
+  let argsOK := Work.run 100 do
+    let [a,b] := args | return false
+    return (← head.same .exact (← numeral (s := []) 1)) && (← a.same .exact (← numeral (s := []) 2)) && (← b.same .exact (← numeral (s := []) 3))
+  unless argsOK matches .ok (true, _) do throw (IO.userError "spine did not preserve argument order")
+  IO.println "A3 spine, hint-preserving bottom-up rewrite and universe instantiation passed at each exact budget"

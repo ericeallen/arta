@@ -1,0 +1,114 @@
+module
+import FixtureView
+import all ArtaEngine.Core.Adapter
+import Lean.Environment
+
+open ArtaEngine.Core
+
+private def need {α : Type} (x : Work α) : IO α := do
+  match x.run 1000000 with
+  | .ok (a, _) => return a
+  | .refused r => throw (IO.userError s!"refused: {r.message}")
+  | .unavailable r => throw (IO.userError s!"no verdict: {repr r}")
+
+private def mismatch {α : Type} (label : String) (x : Work α) : IO Unit := do
+  unless x.run 1000000 matches .unavailable (.engine _) do throw (IO.userError s!"{label}: expected no verdict")
+
+private def text (rows : Array String) : String :=
+  String.intercalate "\n" (r#"{"meta":{"format":{"version":"3.1.0"}}}"# :: rows.toList)
+
+private def load (rows : Array String) : Work (Arena .declarations) :=
+  Arena.read .declarations 4096 (text rows)
+
+/-- Each synthetic signature is its own host and foundation. -/
+private def install (rows : Array String) (origin : Lean.Name → Origin := fun _ => .host) : IO (Work Kernel) :=
+  FixtureKernel.install need (text rows) 4096 origin (fun _ => false)
+
+private def signature := #[
+  r#"{"in":1,"str":{"pre":0,"str":"P"}}"#, r#"{"in":2,"str":{"pre":0,"str":"p"}}"#,
+  r#"{"in":3,"str":{"pre":0,"str":"N"}}"#, r#"{"in":4,"str":{"pre":0,"str":"n"}}"#,
+  r#"{"il":1,"succ":0}"#, r#"{"ie":0,"sort":0}"#, r#"{"ie":1,"sort":1}"#,
+  r#"{"const":{"name":1,"us":[]},"ie":2}"#, r#"{"const":{"name":3,"us":[]},"ie":3}"#,
+  r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}"#,
+  r#"{"thm":{"all":[2],"levelParams":[],"name":2,"type":2,"value":1}}"#,
+  r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":3,"type":1}}"#,
+  r#"{"opaque":{"all":[4],"isUnsafe":false,"levelParams":[],"name":4,"type":3,"value":1}}"#]
+
+public def main (_ : List String) : IO Unit := do
+  let k ← need (← install signature)
+  unless (k.env.find? `p matches some (.axiomInfo _)) && (k.env.find? `n matches some (.axiomInfo _)) do
+    throw (IO.userError "theorem and opaque headers must enter without bodies")
+  -- Where the interface is minted, a book position names one declaration unit, whatever origins
+  -- the installer supplies, and a record binds only named universes.
+  let shared ← install signature (fun n => if n == `p || n == `n then .book 0 0 1 else .host)
+  let anonymous := load #[r#"{"in":1,"str":{"pre":0,"str":"A"}}"#, r#"{"ie":0,"sort":0}"#,
+    r#"{"axiom":{"isUnsafe":false,"levelParams":[0],"name":1,"type":0}}"#]
+  let wrong := (if shared.run 1000000 matches .unavailable (.engine "book position 0.0.1 names both p and n") then []
+      else ["two declarations installed at one book position"]) ++
+    (if anonymous.run 1000000 matches .refused ⟨"anonymous universe parameter"⟩ then []
+      else ["a record bound an anonymous universe"])
+  unless wrong.isEmpty do throw (IO.userError s!"{wrong}")
+  discard <| need (← install signature
+    (fun n => if n == `p then .book 0 0 1 else if n == `n then .book 0 0 2 else .host))
+  -- An equation has a checked value in the real signature, even when another
+  -- theorem in the same export supplies only its header during shaping.
+  let names := signature ++ #[
+    r#"{"in":5,"str":{"pre":0,"str":"Arta"}}"#, r#"{"in":6,"str":{"pre":5,"str":"Equation"}}"#,
+    r#"{"in":7,"num":{"i":1,"pre":6}}"#, r#"{"in":8,"num":{"i":2,"pre":7}}"#,
+    r#"{"in":9,"num":{"i":3,"pre":8}}"#, r#"{"in":10,"num":{"i":0,"pre":9}}"#,
+    r#"{"const":{"name":2,"us":[]},"ie":4}"#]
+  for row in #[r#"{"thm":{"all":[10],"levelParams":[],"name":10,"type":2,"value":4}}"#,
+      r#"{"opaque":{"all":[10],"isUnsafe":false,"levelParams":[],"name":10,"type":2,"value":4}}"#,
+      r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":10,"type":2}}"#] do
+    let attempt ← install (names.push row)
+    unless attempt.run 1000000 matches .unavailable (.engine "real equation Arta.Equation.1.2.3.0 requires its checked definition") do
+      throw (IO.userError "shaping a real equation as an axiom")
+  discard <| need (← install (names ++ #[r#"{"in":11,"str":{"pre":9,"str":"0"}}"#,
+    r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":11,"type":2}}"#]))
+  mismatch "ill-typed definition on install" (← install (signature.push r#"{"in":5,"str":{"pre":0,"str":"bad"}}"# |>.push
+    r#"{"def":{"all":[5],"hints":"opaque","levelParams":[],"name":5,"safety":"safe","type":2,"value":1}}"#))
+  let ctx ← need (Ctx.empty (I := k.interface) (u := 0))
+  let p ← need (Tm.global (I := k.interface) (u := 0) (s := []) `P #[])
+  let n ← need (Tm.global (I := k.interface) (u := 0) (s := []) `N #[])
+  let proof ← need (Tm.global (I := k.interface) (u := 0) (s := []) `p #[])
+  let id := BinderId.made `test `x []
+  let form := k.formation ctx
+  mismatch "proposition as data" (ctx.assume form id {} p (.data (.succ .zero)))
+  mismatch "data as proposition" (ctx.assume form id {} n .proposition)
+  mismatch "zero data sort" (ctx.assume form id {} p (.data .zero))
+  mismatch "incorrect successor hint" (ctx.assume form id {} n (.data (.succ (.succ .zero))))
+  mismatch "ill-typed local definition" (ctx.define form id `x false n proof (.data (.succ .zero)))
+  mismatch "wrong class on a well-typed local definition" (ctx.define form id `x false p proof (.data (.succ .zero)))
+  let f ← need (ctx.assume form id {} p .proposition)
+  let d ← need (ctx.assume form id {} n (.data (.succ .zero)))
+  let z ← need (ctx.define form id `x false p proof .proposition)
+  let dataEntry ← need (d.lookup .here)
+  let defEntry ← need (z.lookup .here)
+  unless (← need (f.lookup .here)).slot.role == .fact && dataEntry.slot.role == .dataVar &&
+      (dataEntry.classification matches .data (.succ .zero)) && defEntry.slot.role == .definition &&
+      (defEntry.classification matches .proposition) do throw (IO.userError "confirmed local roles or classes")
+  -- A : Sort u, x : A, y : A := x. The symbolic probe of A under this prefix specializes the
+  -- whole telescope, applies the previously inserted family to A and x, and skips y.
+  let empty ← need (Ctx.empty (I := k.interface) (u := 1))
+  let u : Level 1 := .param 0
+  let aId := BinderId.made `test `A []
+  let xId := BinderId.made `test `x []
+  let yId := BinderId.made `test `y []
+  let a ← need (empty.assume (k.formation empty) aId {} (← need (Tm.build (.sort u))) (.data (.succ u)))
+  let varA ← need (Tm.build (I := k.interface) (u := 1) (s := [aId]) (.var .here))
+  let x ← need (a.assume (k.formation a) xId {} varA (.data u))
+  let aAtX ← need (varA.weaken xId)
+  let y ← need (x.define (k.formation x) yId `y false aAtX (← need (Tm.build (.var .here))) (.data u))
+  let aAtY ← need (aAtX.weaken yId)
+  let proposals ← need (k.formationProposals y aAtY (.data u) none)
+  let #[sort, data] := proposals | throw (IO.userError "expected two symbolic probes")
+  let .defnDecl sort := sort.decl | throw (IO.userError "expected sort definition")
+  let .defnDecl data := data.decl | throw (IO.userError "expected data definition")
+  let .lam _ (.sort (.succ .zero)) (.lam _ (.bvar 0) (.letE _ (.bvar 1) (.bvar 0) body false) _) _ := data.value
+    | throw (IO.userError "specialized prefix")
+  let .app (.app (.const family [.succ .zero]) (.bvar 2)) (.bvar 1) := body
+    | throw (IO.userError "family arguments")
+  unless family == sort.name && sort.levelParams.length == 1 && data.levelParams.isEmpty do
+    throw (IO.userError "the specialized probe must apply the same family")
+  let _ ← need (y.assume (k.formation y) (BinderId.made `test `z []) {} aAtY (.data u))
+  IO.println "Formation checks confirmed both classes, including a proof-valued definition and a symbolic sort under a let. Wrong classes and ill-typed definitions gave no verdict."

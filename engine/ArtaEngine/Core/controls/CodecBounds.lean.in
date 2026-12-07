@@ -1,0 +1,118 @@
+module
+import ArtaEngine.Core.Codec
+import all ArtaEngine.Core.Arena
+import ArtaEngine.Kernel.Comparator
+
+open ArtaEngine.Core
+
+private def header := r#"{"meta":{"format":{"version":"3.1.0"}}}"#
+
+private def readRow (row : String) : Work (Arena .witness) :=
+  Arena.read .witness 4096 (header ++ "\n" ++ row)
+
+private def checkLimit {α : Type} (label : String) (op : Work α) (limited : Bool) : IO Unit := do
+  match op.run 2000000 with
+  | .ok _ => if limited then throw (IO.userError s!"{label} exceeded the limit and succeeded")
+  | .unavailable .exhausted => unless limited do throw (IO.userError s!"{label} unexpectedly exhausted")
+  | .refused r => throw (IO.userError s!"{label} refused: {r.message}")
+  | .unavailable reason => throw (IO.userError s!"{label} unavailable: {repr reason}")
+
+private def readArenaName (parts : Array Lean.Json) : Work (Arena .witness) := do
+  let mut rows := #[header]
+  for h : i in [:parts.size] do
+    let part := parts[i]
+    let (tag, key) := if part matches .str _ then ("str", "str") else ("num", "i")
+    let cell := Lean.Json.mkObj [("pre", i), (key, part)]
+    rows := rows.push (Lean.Json.mkObj [("in", Lean.toJson (i + 1)), (tag, cell)]).compress
+  Arena.read .witness 0 ("\n".intercalate rows.toList)
+
+private def readHeadingName (parts : Array Lean.Json) : Work ArtaEngine.Kernel.Comparator.Headings :=
+  ArtaEngine.Kernel.Comparator.readHeadings (.arr #[Lean.Json.mkObj [("theorem", .arr parts)]])
+
+/-- From 20k to 40k components, `names-eq` took
+1,844 to 7,309 ms and `aux-prefix` took 1,495 to 6,528 ms. The largest measurements in Ch6A were 24 components
+and 154 UTF-8 bytes. Both readers bound the sum at 2,048, even for a two-component name. -/
+private def nameSizes {α : Type} (boundary : String) (read : Array Lean.Json → Work α) : IO Unit := do
+  let check := fun label parts limited => checkLimit s!"{boundary} {label}" (read parts) limited
+  let empty := Array.replicate 2048 (Lean.Json.str "")
+  check "empty components, 2048" empty false
+  check "empty components, 2049" (empty.push (.str "")) true
+  let ascii := Array.replicate 1024 (Lean.Json.str "a")
+  check "one-byte strings, 2048" ascii false
+  check "one-byte strings and an empty component, 2049" (ascii.push (.str "")) true
+  check "2048 one-byte strings, 4096" (ascii ++ ascii) true
+  -- 1 + 2,044 UTF-8 bytes, followed by 1 + 2 decimal digits.
+  let text := String.ofList (List.replicate 1022 'é')
+  check "two components, 2048" #[.str text, 10] false
+  check "one extra UTF-8 byte, 2049" #[.str (text ++ "x"), 10] true
+  check "one extra decimal digit, 2049" #[.str text, 100] true
+  IO.println s!"{boundary} accepted size 2048 and exhausted at 2049 for both name shapes"
+
+/-- Large inputs included a million-digit natural and a two-million-digit index. Here 256 and 257 straddle the
+reader's digit limit. The same boundary applies to exponent magnitude. -/
+private def numerals : IO Unit := do
+  for size in [256, 257] do
+    let digits := String.ofList (List.replicate size '7')
+    checkLimit "natural literal" (readRow ("{\"ie\":0,\"natVal\":\"" ++ digits ++ "\"}")) (size > 256)
+    checkLimit "numeric field" (readRow ("{\"bvar\":" ++ digits ++ ",\"ie\":0}")) (size > 256)
+    checkLimit "digit string" (readRow ("{\"ie\":0,\"strVal\":\"" ++ digits ++ "\"}")) false
+    -- The exporter writes no exponent, so a row with one is never in its form.
+    -- The limit on its magnitude still comes first, before the number is converted.
+    let exponent := readRow ("{\"bvar\":1e" ++ toString size ++ ",\"ie\":0}")
+    if size > 256 then checkLimit "exponent" exponent true
+    else unless exponent.run 2000000 matches .refused ⟨"row is not in the exporter's form"⟩ do
+      throw (IO.userError "an exponent within the limit was not refused for its form")
+  let escaped := String.join (List.replicate 257 "\\u0037")
+  checkLimit "unescaped natural literal" (readRow ("{\"ie\":0,\"natVal\":\"" ++ escaped ++ "\"}")) true
+  IO.println "Checked the digit limit at 256 and 257 digits for natural literals, JSON numbers and ordinary strings"
+
+/-- A 32 MB row of 16 million nested arrays exceeded both limits. Here the row crosses 65,536 bytes while
+shallow, and a short JSON value crosses 16 containers while within the byte limit. -/
+private def jsonBounds : IO Unit := do
+  -- The row grows inside its string: white space after it would not be the exporter's form.
+  let row := r#"{"ie":0,"strVal":"a } and a [ inside a string"#
+  for n in [65536, 65537] do
+    checkLimit "row bytes" (readRow (row ++ String.ofList (List.replicate (n - row.utf8ByteSize - 2) 'x') ++ "\"}")) (n > 65536)
+  let nested (arrays : Nat) := r#"{"meta":{"format":{"version":"3.1.0"}},"extension":"# ++
+    String.ofList (List.replicate arrays '[') ++ "0" ++ String.ofList (List.replicate arrays ']') ++ "}"
+  -- The outer object is the first container. Only the JSON reader admits arbitrary extensions.
+  let above := nested 16
+  checkLimit "16 JSON containers" (readJson (nested 15).toSlice "") false
+  checkLimit "17 JSON containers" (readJson above.toSlice "") true
+  checkLimit "17 JSON containers in an export header" (Arena.read .witness 4096 above) true
+  IO.println "R1 checked the row byte and nesting limits before reading the JSON value"
+
+private def getArena {k : StreamKind} (op : Work (Arena k)) : IO (Arena k) := do
+  match op.run 100000 with
+  | .ok (a, _) => return a
+  | .refused r => throw (IO.userError r.message)
+  | .unavailable reason => throw (IO.userError (reprStr reason))
+
+/-- Inspect the native allocation without retaining the table across the next insertion. -/
+@[noinline] private unsafe def buckets (a : @& Arena .declarations) : USize × Nat :=
+  let table := a.decls.inner.inner.buckets
+  (ptrAddrUnsafe table, table.size)
+
+/-- The timing measurement used 200,000 declaration insertions. These 40 insertions span multiple table growths.
+Every insertion between growths must reuse the bucket array. -/
+private unsafe def declarationStorage : IO Unit := do
+  let mut a ← getArena (Arena.start .declarations 4096 header.toSlice)
+  a ← getArena (a.readLine r#"{"ie":0,"sort":0}"#.toSlice)
+  for i in [1:41] do
+    let n := toString i
+    a ← getArena (a.readLine ("{\"in\":" ++ n ++ ",\"num\":{\"i\":" ++ n ++ ",\"pre\":0}}").toSlice)
+    let (old, size) := buckets a
+    a ← getArena (a.readLine ("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":" ++ n ++
+      ",\"type\":0}}").toSlice)
+    let (current, newSize) := buckets a
+    if i > 1 && size == newSize && old != current then
+      throw (IO.userError s!"W2 copied a {size}-bucket declaration table at insert {i}")
+  unless a.declarationCount == 40 do throw (IO.userError "lost a declaration")
+  IO.println "W2 reused the declaration table at every insertion between table growths"
+
+public unsafe def main : IO Unit := do
+  numerals
+  declarationStorage
+  jsonBounds
+  nameSizes "arena" readArenaName
+  nameSizes "heading" readHeadingName

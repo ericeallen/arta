@@ -4,9 +4,22 @@ Arta is a proof expression language designed for Lean 4 in which the proof is th
 
 Author: Eric Allen.
 
-## Status
+## The prototype and the engine
 
-This repository holds the prototype: a checker that implements part of Arta's sentence language and checks the eleven example proofs below. The engine that implements Arta in full is being built now and will be published here in stages over the coming weeks, each as a tagged release with a note on what it checks. The prototype keeps working unchanged throughout, and until a release says otherwise, it is the checker to use.
+<!-- BEGIN ARTA STATUS -->
+**v0.2.0** · The measured engine has no `arta check` yet. [Engine status](STATUS.md)
+<!-- END ARTA STATUS -->
+
+This repository holds two implementations of Arta. The prototype, in `checker/`, reads written proofs: it checks the eleven examples below and new proofs of the same theorems, written in the sentence forms it implements and against the fixed context it gives each theorem, as [its README](checker/README.md#check-a-manuscript) describes. Until a release says otherwise, it is the checker to use. The engine, in `engine/`, will implement Arta in full. Its source is published here as work on it lands, and its milestones are tagged releases on the dates in the [roadmap](ROADMAP.md). It does not yet read written proofs. The [status page](STATUS.md), generated from the engine's regression results at the published commit, says which promised features the engine checks.
+
+| | Prototype | Engine |
+| --- | --- | --- |
+| Where it lives | [`checker/`](checker/README.md), with `examples/`, `semantics/` and `metatheory/` | [`engine/`](engine/README.md) |
+| What it checks | A written proof of one of the eleven theorems, in the sentence forms it implements: that its heading states the theorem, that Lean's kernel accepts the assembled term, and that the sentences, with their reasons, reconstruct it | No written proof yet. The [status page](STATUS.md) lists each promised feature and the release planned for it. |
+| How to run it | [Build it and check a proof](checker/README.md) | [Build it](engine/README.md#build) |
+| What it trusts | Lean 4.33.0 and its kernel, nine libraries pinned by revision, and its own reader library and correspondence package, as [How the examples were checked](#how-the-examples-were-checked) states | Lean's kernel at the release that `engine/lean-toolchain` pins, the inputs its build pins by digest, and its trusted runtime, as [its README](engine/README.md#what-the-engine-trusts) states |
+
+The prototype stays as v0.1.0 published it unless a release says otherwise, and the status page says when it was last replayed.
 
 ## A proof in Arta
 
@@ -49,13 +62,19 @@ Bessel's inequality among them, and two auxiliary results that the transcription
   hypotheses, the host assumptions in the appendix of the semantics document. Some of those assumptions are still
   open, and [the metatheory's README](metatheory/README.md#host-assumptions-still-open) lists them. A paper with the
   exposition of the theorems follows.
+- [`engine/`](engine/README.md): the source of the engine that will implement Arta in full, updated at each
+  publication. Its README says how to build it and what it trusts.
+- [`STATUS.md`](STATUS.md), [`ROADMAP.md`](ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md): what the engine checks
+  today, generated from its regression results; the planned releases, with their dates and criteria; and what each
+  publication changed.
 
 ## Coming next: textbook notation
 
 The prototype in this repository reads formulas in the notation of Lean and Mathlib. The engine that will
 implement Arta in full reads them with a fixed reader of its own, and its notation follows the textbook more
 closely. The forms below are adopted for the engine. The prototype does not read them, and none of them has been
-checked.
+checked. The [roadmap](ROADMAP.md) gives the release planned for each, and the [status page](STATUS.md) says which the
+engine checks.
 
 **Products by juxtaposition.** A book can declare that writing two things side by side means scalar
 multiplication, multiplication of scalars, or the product of linear maps, as Axler writes λv, 2x and ST:
@@ -113,11 +132,12 @@ scalar takes single bars, and a case split is written as a brace:
 
 ## How the examples were checked
 
-The examples were checked by that prototype, at commit `f15b2924` of the checker, which implements the rules that the semantics document prints. It is the audited checker with its names changed: its proof records match the audited checker's once names, commit and core-revision identifiers, and measured times are mapped, and a replay of 256,968 altered proofs changed no verdict and no diagnostic. It reads Arta with a fixed reader: a book cannot add syntax, macros or elaborators of its own, and the prototype refuses any proof that relies on them. It checks proofs of the eleven indexed theorems against fixed, hash-verified chapters and per-theorem reviewed interfaces, and it refuses headings from anywhere else before reading anything. What it trusts is stated exactly: the Lean 4.33.0 toolchain and its kernel, the nine libraries pinned by revision in its manifest (Mathlib among them), and its own reader library and correspondence package (`artaSemantics` in `checker/correspondence/`) at that commit. A bug in any of these is outside what the checker can detect. Each published `proof.arta.lean` was read as bytes and checked, and Lean's kernel accepted the complete term. An independent check reconstructs the term from the parsed tree and compares it with that declaration, and for each proof a copy with a changed heading and a copy with a changed body were refused. Adversarial testing by two adversaries and a separate audit, run on models from three developers, found no proof that the prototype accepts and the rules refuse. The prototype implements only part of the full sentence language, and it has known limits, each of which only refuses: a heading must divide the theorem's parameters between its opening sentences and its conclusion as the published heading does; `Take x = a` requires the nearest written statement of the goal to bind `x` in the author's text (otherwise write `Take a`); a contradiction cites a local definition as `x_def`, not as "the definition of x"; a completion after a sentence that already ends the proof is refused; and sentence forms outside the prototype are refused with a message naming the form. To check a proof of your own, see [`checker/README.md`](checker/README.md). Each example identifies the implementation revision and includes the original listing, the checked manuscript and both checker records. [Index of the eleven examples](examples/README.md)
+The examples were checked by that prototype, at commit `f15b2924` of the checker, which implements the rules that the semantics document prints. It is the audited checker with its names changed: its proof records match the audited checker's once names, commit and core-revision identifiers, and measured times are mapped, and a replay of 256,968 altered proofs changed no verdict and no diagnostic. It reads Arta with a fixed reader: a book cannot add syntax, macros or elaborators of its own, and the prototype refuses any proof that relies on them. Check only books whose Lean code you would build, since that code runs during checking as it does under `lake build` and a hostile book can use it to defeat the checks meant to catch mistakes in an honest book. It checks proofs of the eleven indexed theorems against fixed, hash-verified chapters and per-theorem reviewed interfaces, and it refuses headings from anywhere else before reading anything. What it trusts is stated exactly: the Lean 4.33.0 toolchain and its kernel, the nine libraries pinned by revision in its manifest (Mathlib among them), and its own reader library and correspondence package (`artaSemantics` in `checker/correspondence/`) at that commit. A bug in any of these is outside what the checker can detect. Each published `proof.arta.lean` was read as bytes and checked, and Lean's kernel accepted the complete term. An independent check reconstructs the term from the parsed tree and compares it with that declaration, and for each proof a copy with a changed heading and a copy with a changed body were refused. Adversarial testing by two adversaries and a separate audit, run on models from three developers, found no proof that the prototype accepts and the rules refuse. The prototype implements only part of the full sentence language, and it has known limits, each of which only refuses: a heading must divide the theorem's parameters between its opening sentences and its conclusion as the published heading does; `Take x = a` requires the nearest written statement of the goal to bind `x` in the author's text (otherwise write `Take a`); a contradiction cites a local definition as `x_def`, not as "the definition of x"; a completion after a sentence that already ends the proof is refused; and sentence forms outside the prototype are refused with a message naming the form. To check a proof of your own, see [`checker/README.md`](checker/README.md). Each example identifies the implementation revision and includes the original listing, the checked manuscript and both checker records. [Index of the eleven examples](examples/README.md)
 
 ## License
 
-Arta is licensed under the [Apache License 2.0](LICENSE), the license Lean itself uses. Two kinds of third-party material keep their own licenses:
+Arta is licensed under the [Apache License 2.0](LICENSE), the license Lean itself uses. The prototype and engine include the following third-party material.
 
 - **Axler's proofs.** The examples transcribe proofs from Sheldon Axler, *Linear Algebra Done Right*, fourth edition (Springer, 2024; open-access edition at https://linear.axler.net/), copyright Sheldon Axler, licensed [CC BY-NC 4.0](LICENSES/CC-BY-NC-4.0.txt). Nine examples are proofs from the book, translated sentence by sentence into Arta, with Lean justifications in place of tactic scripts; two (`scalar_neg_smul`, `ordered_degrees_independent`) are auxiliary proofs written for the transcription in the book's setting. Axler's text, wherever it appears (in this README, `examples/`, the checker’s corpus and manuscripts, and the Bessel example quoted in `semantics/README.md`), is under CC BY-NC 4.0, so it may not be used commercially; the Lean justifications and the records are under Apache 2.0. No endorsement by Sheldon Axler is implied.
 - **Temml.** Each `examples/*/rendered.html` embeds the stylesheet of [Temml](https://temml.org) 0.14.0, copyright (c) 2020 Ron Kok, licensed [MIT](LICENSES/MIT.txt).
+- **Engine.** The engine includes excerpts from Lean, Mathlib and the con-agua, con-ron and con-leche checkers under Apache 2.0. The reader's character table includes mappings from the Unicode 16.0.0 database, copyright 2024 Unicode, Inc. [File attributions](REUSE.toml) · [Unicode License v3](LICENSES/Unicode-3.0.txt)

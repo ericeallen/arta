@@ -1,0 +1,14 @@
+feature	milestone	witnesses
+Check mathematical exports for the eleven published theorems	v0.3.0	AXLER-ELEVEN-EXPORTS
+Check the written proofs of the eleven published theorems	v0.4.0	AXLER-ELEVEN-WRITTEN
+Read lists indexed from 1 and bounded product headers	v0.4.0	AXLER-LIST-INDICES AXLER-PRODUCT-HEADER
+Read bracketed lists and matrices by rows	v0.4.0	AXLER-BRACKET-FORMS
+Read textbook names with inferred field and space arguments	v0.4.0	AXLER-INFERRED-ARGUMENTS
+Read scalar, vector and map products by juxtaposition	v0.5.0	AXLER-JUXTAPOSITION
+Print parentheses around a function application raised to a power	v0.5.0	AXLER-APPLICATION-PAGE
+Check reasons given by recall, restatement, inspection and definition	v0.5.0	PROSE-REASONS
+Check inline links, aims and proof endings	v0.5.0	PROSE-LINKS
+Read word quantifiers, set equality, absolute values and cases	v0.6.0	AXLER-TEXTBOOK-FORMULAS
+Check grouped binders, choices and witnesses	v0.6.0	PROSE-BINDERS
+Check cases, arithmetic and substitution	v0.6.0	PROSE-CASES
+Check definitions by action or property, stated motives and proof replay	v0.6.0	PROSE-STRUCTURES

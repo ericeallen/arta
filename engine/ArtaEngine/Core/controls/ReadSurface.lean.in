@@ -1,0 +1,105 @@
+module
+import ArtaEngine.Core.Arena
+import ArtaEngine.Core.Adapter
+
+-- A client previously held an alias to the growing arena through a 100,000-deep read. These two absent
+-- operations rule out that client loop at any depth.
+/-- error: Unknown constant `ArtaEngine.Core.Arena.start` -/
+#guard_msgs in
+#check @ArtaEngine.Core.Arena.start
+
+/-- error: Unknown constant `ArtaEngine.Core.Arena.readLine` -/
+#guard_msgs in
+#check @ArtaEngine.Core.Arena.readLine
+
+-- Only the adapter can construct the batch that Kernel.extend checks.
+/-- error: Unknown constant `ArtaEngine.Core.ExtensionBatch.declarations` -/
+#guard_msgs in
+#check @ArtaEngine.Core.ExtensionBatch.declarations
+
+/-- error: Unknown constant `ArtaEngine.Core.ExtensionBatch.result` -/
+#guard_msgs in
+#check @ArtaEngine.Core.ExtensionBatch.result
+
+-- A worker view has no insertion of its own. Its entry is a batch of `Kernel.extend` that only
+-- the adapter builds, and no operation extends an interface with an entry's headers unreserved.
+/-- error: Unknown constant `ArtaEngine.Core.ExtensionBatch.viewEntry` -/
+#guard_msgs in
+#check @ArtaEngine.Core.ExtensionBatch.viewEntry
+
+/-- error: Unknown constant `ArtaEngine.Core.Frozen.withViewEntry` -/
+#guard_msgs in
+#check @ArtaEngine.Core.Frozen.withViewEntry
+
+-- A pin, a foundation and a host export come only from their checked readers, so a
+-- kernel's base is never an arena that a caller built.
+/-- error: Unknown constant `ArtaEngine.Core.Pin.mk` -/
+#guard_msgs in
+#check @ArtaEngine.Core.Pin.mk
+
+/-- error: Unknown constant `ArtaEngine.Core.Foundation.mk` -/
+#guard_msgs in
+#check @ArtaEngine.Core.Foundation.mk
+
+/-- error: Unknown constant `ArtaEngine.Core.HostExport.mk` -/
+#guard_msgs in
+#check @ArtaEngine.Core.HostExport.mk
+
+-- A record comes only from its edge, which keeps every byte. A pin is compared with a record
+-- and with nothing else: an author's text has no such operation.
+/-- error: Unknown constant `ArtaEngine.Core.Artifact.mk` -/
+#guard_msgs in
+#check @ArtaEngine.Core.Artifact.mk
+
+/-- error: Unknown constant `ArtaEngine.Core.Source.matches` -/
+#guard_msgs in
+#check @ArtaEngine.Core.Source.matches
+
+section
+open ArtaEngine.Core
+-- A refused elaboration records no use of the variables it mentions.
+set_option linter.unusedVariables false
+
+-- A host cannot be installed as its own foundation, nor from an arena at all.
+example (foundation : Foundation) (host : HostExport) : IO (Work Kernel) :=
+  Kernel.install foundation host (fun _ => .host) (fun _ => false)
+
+example (a : Arena .declarations) : True := by
+  fail_if_success exact (fun (_ : IO (Work Kernel)) => True.intro) (Kernel.install a a (fun _ => .host) (fun _ => false))
+  trivial
+
+example (a : Arena .declarations) (host : HostExport) : True := by
+  fail_if_success exact (fun (_ : IO (Work Kernel)) => True.intro) (Kernel.install a host (fun _ => .host) (fun _ => false))
+  trivial
+
+example (a : Arena .declarations) : True := by
+  fail_if_success exact (fun (_ : Work Frozen) => True.intro) (Frozen.ofArena a a (fun _ => .host) (fun _ => false))
+  trivial
+
+-- An author's text is not a record. Its edge drops a byte-order mark and CR LF's carriage
+-- returns, so no pinned reader takes it: under a pin, a text would stand for every file that
+-- saves it.
+example (record : Artifact) (pin : Pin) : Work Foundation := Foundation.read record pin
+
+example (record : Artifact) (pin : Pin) : Work HostExport := HostExport.read record pin 0
+
+example (text : Source) (pin : Pin) : True := by
+  fail_if_success exact (fun (_ : Work Foundation) => True.intro) (Foundation.read text pin)
+  trivial
+
+example (text : Source) (pin : Pin) : True := by
+  fail_if_success exact (fun (_ : Work HostExport) => True.intro) (HostExport.read text pin 0)
+  trivial
+
+example (text : Source) : True := by
+  fail_if_success exact (fun (_ : Artifact) => True.intro) text
+  trivial
+
+-- The cells of an open term do not say how many binders surround it, so only a
+-- closed term has an interface hash.
+example {I : Frozen} (e : Tm I 0 []) : Work Digest := Codec.interfaceHash e
+
+example {I : Frozen} (x : BinderId) (e : Tm I 0 [x]) : True := by
+  fail_if_success exact (fun (_ : Work Digest) => True.intro) (Codec.interfaceHash e)
+  trivial
+end

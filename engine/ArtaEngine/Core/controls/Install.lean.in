@@ -1,0 +1,32 @@
+module
+import FixtureView
+import all ArtaEngine.Core.Adapter
+import ArtaEngine.Core.Interface
+
+open ArtaEngine.Core
+
+private def need {α : Type} : Result α → IO α
+  | .ok x => pure x
+  | .refused r => throw (IO.userError s!"refused: {r.message}")
+  | .unavailable r => throw (IO.userError s!"no verdict: {repr r}")
+
+public def main (args : List String) : IO Unit := do
+  let [path, foundationFile, pinFile] := args
+    | throw (IO.userError "expected the pinned Ch6A export, the installation's foundation and its pin")
+  IO.println s!"Reading {path}"
+  (← IO.getStdout).flush
+  -- Reading the foundation and the host, and checking their pins, are outside the timed installation.
+  let (foundation, _) ← need (Work.run 100000000 (← FixtureKernel.installedFoundation foundationFile pinFile))
+  let (host, remaining) ← need (Work.run 500000000 (← FixtureKernel.host (← IO.FS.readFile path) 1048576))
+  let arena := host.records
+  let start ← IO.monoMsNow
+  let install ← Kernel.install foundation host (fun _ => .host) (· == `id)
+  let (k, left) ← need (Work.run remaining install)
+  let ms := (← IO.monoMsNow) - start
+  unless arena.declarationCount == 14695 && arena.declarations.size == 15926 do
+    throw (IO.userError "wrong Ch6A export")
+  for n in arena.declarations do
+    unless k.env.toKernelEnv.find? n |>.isSome do throw (IO.userError s!"missing checked declaration {n}")
+  unless k.env.constants.toList.length == arena.declarations.size do
+    throw (IO.userError "the shaping environment and export have different sizes")
+  IO.println s!"Installed {arena.declarationCount} records, {arena.declarations.size} constants, in {ms} ms and {remaining-left} work units"

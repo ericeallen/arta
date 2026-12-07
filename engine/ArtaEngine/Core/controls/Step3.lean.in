@@ -1,0 +1,732 @@
+module
+import FixtureView
+import all ArtaEngine.Core.Types
+import all ArtaEngine.Core.Term
+import all ArtaEngine.Core.Codec
+import ArtaEngine.Core.Credit
+import ArtaEngine.Core.Compare
+import ArtaEngine.Core.Interface
+import all ArtaEngine.Core.Adapter
+import ArtaEngine.Closer.View
+import ArtaEngine.Closer.Prepare
+import Lean.Environment
+import Lean.Util.Path
+
+/-! Controls for the Core operations shared by the kernel and closer.
+Each section reports its result. -/
+
+open ArtaEngine.Core
+
+private def fail {α : Type} (why : String) : IO α := throw (IO.userError why)
+
+private def describe {α : Type} : Result α → String
+  | .ok _ => "ok"
+  | .refused r => s!"refused {r.message}"
+  | .unavailable .exhausted => "unavailable exhausted"
+  | .unavailable (.source m) => s!"unavailable source {m}"
+  | .unavailable (.process m) => s!"unavailable process {m}"
+  | .unavailable (.engine m) => s!"unavailable engine {m}"
+
+private def expect {α : Type} (label want : String) (r : Result α) : IO Unit := do
+  let got := describe r
+  unless got == want do fail s!"{label}: expected {want}, got {got}"
+
+/-- Run every check, then fail naming each that failed. -/
+private def every (checks : List (IO Unit)) : IO Unit := do
+  let mut failures : Array String := #[]
+  for check in checks do
+    try check catch e => failures := failures.push (toString e)
+  unless failures.isEmpty do fail ("; ".intercalate failures.toList)
+
+/-- `ofEngine` turns a refusal into no verdict with the same reason and leaves every other
+result alone. `Work.unavailable` ends a computation with no verdict without spending. -/
+private def resultSplit : IO Unit := do
+  let refusing : Work Nat := do Work.spend 3; refuse "malformed engine row"
+  expect "ofEngine on a refusal" "unavailable engine malformed engine row" (Result.ofEngine (refusing.run 10))
+  expect "a refusal as such" "refused malformed engine row" (refusing.run 10)
+  expect "ofEngine on exhaustion" "unavailable exhausted" (Result.ofEngine (refusing.run 2))
+  expect "ofEngine on a source limit" "unavailable source gone"
+    (Result.ofEngine (.unavailable (.source "gone") : Result Nat))
+  match (Work.ofEngine (do Work.spend 4; return 7 : Work Nat)).run 10 with
+  | .ok (7, 6) => pure ()
+  | r => fail s!"Work.ofEngine changed a success: {describe r}"
+  expect "Work.ofEngine on a refusal" "unavailable engine malformed engine row" ((Work.ofEngine refusing).run 10)
+  expect "Work.ofEngine on exhaustion" "unavailable exhausted" ((Work.ofEngine refusing).run 2)
+  let stop : Work Nat := do let _ ← (Work.unavailable (.process "helper died") : Work Unit); Work.spend; return 1
+  expect "Work.unavailable" "unavailable process helper died" (stop.run 0)
+  IO.println "ofEngine moved the refusal of the engine's own input to no verdict with its reason, and left success, exhaustion and source limits alone."
+
+private def frozen (headers : List Header) : Frozen := ⟨.ofList (headers.map fun h => (h.name, h)), none⟩
+
+private def need {α : Type} (label : String) : Result (α × Nat) → IO (α × Nat)
+  | .ok a => pure a
+  | r => fail s!"{label}: {describe r}"
+
+private def run {α : Type} (label : String) (op : Work α) : IO α := Prod.fst <$> need label (op.run 1000000)
+
+/-- The exact cost of `op`, then exhaustion at one unit less. -/
+private def boundary {α : Type} (label : String) (op : Work α) : IO (α × Nat) := do
+  let n := 1000000
+  let (_, left) ← need label (op.run n)
+  let cost := n - left
+  let (value, rest) ← need label (op.run cost)
+  unless rest == 0 do fail s!"{label}: inconsistent budget"
+  unless op.run (cost - 1) matches .unavailable .exhausted do fail s!"{label}: no exhaustion at {cost - 1}"
+  return (value, cost)
+
+private def sameAs {I : Frozen} {u : Nat} {s : Scope} (label : String) (a b : Tm I u s) : IO Unit := do
+  unless ← run label (a.same .exact b) do fail s!"{label}: the result differs from the expected term"
+
+private def source : Frozen := frozen [{name := `Nat, arity := 0}, {name := `Prod, arity := 2, fields := some 2}]
+private def target : Frozen := frozen [{name := `Book.N, arity := 0}, {name := `Book.Pair, arity := 0, fields := some 2}]
+
+private def xId := BinderId.made `rebase `control [0]
+private def pId := BinderId.made `rebase `control [1]
+private def aId := BinderId.made `rebase `control [2]
+
+private def app {I : Frozen} {s : Scope} (f a : Tm I 0 s) : Work (Tm I 0 s) := Tm.build (.app f a)
+
+/-- `fun (x : N) {p : P N N} => p.1` over either interface. -/
+private def projection (I : Frozen) (nat pair owner : Lean.Name) (levels : Array (Level 0)) : Work (Tm I 0 []) := do
+  let g ← I.resolve owner
+  if h : 0 < g.header.fields.getD 0 then
+    let pairType ← app (← app (← Tm.global pair levels) (← Tm.global nat #[])) (← Tm.global nat #[])
+    let body ← Tm.build (s := [pId, xId]) (.proj g ⟨0, h⟩ (← Tm.build (.var .here)))
+    let inner ← Tm.build (.bind .lam pId ⟨`p, .implicit⟩ pairType body)
+    Tm.build (.bind .lam xId ⟨`x, .explicit⟩ (← Tm.global nat #[]) inner)
+  else refuse "fixture owner without fields"
+
+private def toTarget : Rebase source target 0 [] where
+  const g _ := Tm.global (if g.header.name == `Nat then `Book.N else `Book.Pair) #[]
+  owner g := do
+    let h ← target.resolve `Book.Pair
+    if same : h.header.fields.getD 0 = g.header.fields.getD 0 then return ⟨h, same⟩
+    else refuse "owner field counts differ"
+
+/-- A term moves between interfaces with its hints, each node at one unit; a constant may
+become a variable of the target scope, weakened under the binders above it. -/
+private def rebaseControls : IO Unit := do
+  let one : Level 0 := .succ .zero
+  let written ← run "source fixture" (projection source `Nat `Prod `Prod #[one, one])
+  let expected ← run "target fixture" (projection target `Book.N `Book.Pair `Book.Pair #[])
+  let (moved, _) ← boundary "rebase" (written.rebase toTarget (fun i => pure i))
+  sameAs "rebase with hints" moved expected
+  -- Five nodes at the empty scope with images built beforehand: five units.
+  let pairOf (I : Frozen) (pair nat : Lean.Name) (ls : Array (Level 0)) : Work (Tm I 0 []) := do
+    app (← app (← Tm.global pair ls) (← Tm.global nat #[])) (← Tm.global nat #[])
+  let n ← run "N" (Tm.global (I := target) (u := 0) (s := []) `Book.N #[])
+  let pairImage ← run "Pair" (Tm.global (I := target) (u := 0) (s := []) `Book.Pair #[])
+  let fixed : Rebase source target 0 [] :=
+    { const := fun g _ => pure (if g.header.name == `Nat then n else pairImage), owner := toTarget.owner }
+  let five ← run "five nodes" (pairOf source `Prod `Nat #[one, one])
+  let (_, cost) ← boundary "rebase of five nodes" (five.rebase fixed (fun i => pure i))
+  unless cost == 5 do fail s!"rebase cost {cost} units for five nodes"
+  -- `fun (x : Nat) => Nat`, with Nat sent to the target scope's variable a.
+  let toVar : Rebase source target 0 [aId] :=
+    { const := fun _ _ => Tm.build (.var .here), owner := fun _ => refuse "no projection" }
+  let nat ← run "Nat" (Tm.global (I := source) (u := 0) (s := [xId]) `Nat #[])
+  let lam ← run "lambda" (do Tm.build (.bind .lam xId {} (← Tm.global `Nat #[]) nat))
+  let placed ← run "rebase into a scope" (lam.rebase toVar (fun i => by cases i))
+  let a : Tm target 0 [aId] ← run "a" (Tm.build (.var .here))
+  let aUnder : Tm target 0 [xId, aId] ← run "a under x" (Tm.build (.var (.there .here)))
+  let wanted ← run "expected" (Tm.build (.bind .lam xId {} a aUnder))
+  sameAs "constant to a weakened variable" placed wanted
+  IO.println s!"rebase carried a projection term into another interface with its hints at one unit a node ({cost} units), and placed a constant as a variable weakened under its binder."
+
+private def deps : Frozen := frozen [{name := `Nat, arity := 0}, {name := `Pos, arity := 0},
+  {name := `Nat.add, arity := 0}]
+
+/-- A stand-in for the adapter: `Nat` is data, an application of `Pos` is a fact, and every
+definition forms. -/
+private def depFormation {s : Scope} (ctx : Ctx deps 0 s) : Formation ctx := ⟨fun d cls _ => do
+  match cls with
+  | .data (.succ .zero) => if ← d.same .kernel (← Tm.global (s := s) `Nat #[]) then return ()
+  | .proposition =>
+    if let .app f _ ← d.view then
+      if ← f.same .kernel (← Tm.global (s := s) `Pos #[]) then return ()
+  | _ => pure ()
+  refuse "fixture needs a known domain"⟩
+
+private def yId := BinderId.made `deps `control [3]
+private def hId := BinderId.made `deps `control [4]
+private def dId := BinderId.made `deps `control [5]
+
+/-- A term's free variables and globals, and each context entry's role and references, as
+plain data. -/
+private def dependencyControls : IO Unit := do
+  let ctx0 ← run "empty" (Ctx.empty (I := deps) (u := 0))
+  let natT ← run "Nat" (Tm.global (I := deps) (u := 0) (s := []) `Nat #[])
+  let ctx1 ← run "x" (ctx0.assume (depFormation ctx0) xId ⟨`x, .explicit⟩ natT (.data (.succ .zero)))
+  let posX ← run "Pos x" (do Tm.build (.app (← Tm.global (s := [xId]) `Pos #[]) (← Tm.build (.var .here))))
+  let ctx2 ← run "h" (ctx1.assume (depFormation ctx1) hId ⟨`h, .explicit⟩ posX .proposition)
+  let natAt ← run "Nat at h" (Tm.global (I := deps) (u := 0) (s := [hId, xId]) `Nat #[])
+  let sum ← run "x + x" (do
+    let x : Tm deps 0 [hId, xId] ← Tm.build (.var (.there .here))
+    Tm.build (.app (← Tm.build (.app (← Tm.global `Nat.add #[]) x)) x))
+  let ctx3 ← run "d" (ctx2.define (depFormation ctx2) dId `d false natAt sum (.data (.succ .zero)))
+  let got ← run "dependencies" ctx3.dependencies
+  let shown := got.toList.map fun d =>
+    (d.role == .dataVar, d.role == .fact, d.role == .definition, d.type, d.value)
+  let want : List (Bool × Bool × Bool × References × Option References) := [
+    (true, false, false, ⟨#[], #[`Nat]⟩, none),
+    (false, true, false, ⟨#[0], #[`Pos]⟩, none),
+    (false, false, true, ⟨#[], #[`Nat]⟩, some ⟨#[0], #[`Nat.add]⟩)]
+  unless shown == want do fail s!"dependencies: {repr (got.map (·.type))}"
+  -- `fun (y : Nat) => Nat.add (Nat.add d (Pos x)) d` at [d, h, x]: d is offset 0 and x offset 2
+  -- outside y. `Nat.add` and d occur twice and are named once.
+  let term ← run "term" (do
+    let d : Tm deps 0 [yId, dId, hId, xId] ← Tm.build (.var (.there .here))
+    let inner : Tm deps 0 [yId, dId, hId, xId] ← Tm.build (.app
+      (← Tm.build (.app (← Tm.global `Nat.add #[]) d))
+      (← Tm.build (.app (← Tm.global `Pos #[]) (← Tm.build (.var (.there (.there (.there .here))))))))
+    let body ← Tm.build (.app (← Tm.build (.app (← Tm.global `Nat.add #[]) inner)) d)
+    Tm.build (.bind .lam yId {} (← Tm.global `Nat #[]) body))
+  let (refs, _) ← boundary "references" term.references
+  unless refs == ⟨#[0, 2], #[`Nat, `Nat.add, `Pos]⟩ do fail s!"references: {repr refs}"
+  -- `p.1` at [p]: the owner `Prod` occurs only as the projection's.
+  let first : Tm source 0 [pId] ← run "p.1" (do
+    let g ← source.resolve `Prod
+    if h : 0 < g.header.fields.getD 0 then
+      Tm.build (.proj g ⟨0, h⟩ (← Tm.build (I := source) (u := 0) (s := [pId]) (.var .here)))
+    else refuse "fixture owner without fields")
+  let owner ← run "owner references" first.references
+  unless owner == ⟨#[0], #[`Prod]⟩ do fail s!"a projection's references: {repr owner}"
+  IO.println "References named a term's free variables and globals once each, a projection's owner among them, and dependencies gave each entry's role and references by position."
+
+/-- A term's universe parameters are instantiated under its binders, whose hints are kept.
+RoundTrip checks reduction on the chapter records. -/
+private def levelControls : IO Unit := do
+  let I := frozen [{name := `Nat, arity := 0}]
+  let one : Level 0 := .succ .zero
+  -- `fun {x : Sort u} => x`, at u := 1.
+  let poly ← run "polymorphic" (do
+    Tm.build (I := I) (u := 1) (s := []) (.bind .lam xId ⟨`x, .implicit⟩ (← Tm.build (.sort (.param 0)))
+      (← Tm.build (s := [xId]) (.var .here))))
+  let got ← run "instantiate" (poly.instantiateLevels #v[one])
+  let want ← run "expected" (do
+    Tm.build (I := I) (u := 0) (s := []) (.bind .lam xId ⟨`x, .implicit⟩ (← Tm.build (.sort one))
+      (← Tm.build (s := [xId]) (.var .here))))
+  sameAs "instantiated with its hints" got want
+  IO.println "instantiateLevels put Sort 1 for Sort u under an implicit binder and kept the binder's hint."
+
+private def header := r#"{"meta":{"format":{"version":"3.1.0"}}}"#
+
+private def load (lines : Array String) : Work (Arena .declarations) := do
+  Arena.read .declarations 4096 (String.intercalate "\n" (header :: lines.toList))
+
+/-- A fixture's foundation is the export it writes, pinned to its own digest. -/
+private def foundationOf (label : String) (lines : Array String) : IO Foundation := do
+  run label (← FixtureKernel.foundation (String.intercalate "\n" (header :: lines.toList)))
+
+open ArtaEngine.Closer in
+private def creditControls : IO Unit := do
+  let I := frozen [
+    {name := `Pair, arity := 0, fields := some 2},
+    {name := `mkPair, arity := 0, constructor := some ⟨`Pair, 0, 2⟩},
+    {name := `Former, arity := 0, formers := #[true]},
+    {name := `R, arity := 0}, {name := `D, arity := 0, kind := .definition, transparent := true},
+    {name := `rec, arity := 0, recursor := some ⟨0, 0, 0, 0, #[(`mkPair, 2)]⟩}]
+  let sort {s : Scope} : Work (Tm I 0 s) := Tm.build (.sort .zero)
+  let name {s : Scope} (n : Lean.Name) : Work (Tm I 0 s) := Tm.global n #[]
+  let scope := [pId, hId]
+  let claim ← run "closed credit claim" (do
+    Tm.build (.bind .pi hId {} (← sort) (← Tm.build (.bind .pi pId {} (← sort) (← sort)))))
+  let h ← run "h" (Tm.build (I := I) (u := 0) (s := scope) (.var (.there .here)))
+  let q ← run "q" (Tm.build (I := I) (u := 0) (s := scope) (.var .here))
+  let pair ← run "pair" (do app (← app (← name `mkPair) h) q)
+  let proj ← run "projection" (do
+    let g ← I.resolve `Pair
+    if hj : 1 < g.header.fields.getD 0 then Tm.build (.proj g ⟨1, hj⟩ pair)
+    else refuse "fixture pair lacks a second field")
+  let snd ← run "second of two" (do
+    Tm.build (I := I) (u := 0) (s := []) (.bind .lam xId {} (← sort)
+      (← Tm.build (.bind .lam yId {} (← sort) (← Tm.build (.var .here)))) ))
+  let defs : Reduction I 0 [] := ⟨
+    fun _ _ => some <$> name `R,
+    fun _ _ _ => pure (some snd)⟩
+  let check (label : String) (leaf : Tm I 0 scope) (mode : CreditMode) (rs : Array (Global I))
+      (want : Array (Nat ⊕ Lean.Name)) := do
+    let (got, cost) ← boundary label (claim.missingCredit leaf mode rs #[] defs)
+    unless got == want do fail s!"{label}: wrong missing occurrences {repr got}"
+    IO.println s!"credit {label}: {cost} units"
+  let both := CreditMode.brackets #[0, 1]
+  let inspect := CreditMode.evident 0 #[1]
+  check "fixed projection" proj both #[] #[]
+  check "contracted projection" proj inspect #[] #[.inl 0]
+  let recTerm ← run "rec" (do app (← name `rec) pair)
+  check "contracted recursor" recTerm inspect #[] #[.inl 0]
+  check "former" (← run "former" (do app (← name `Former) h)) both #[] #[.inl 0, .inl 1]
+  let result ← run "result" (I.resolve `R)
+  let d ← run "D" (name `D)
+  check "transparent body" d inspect #[result] #[.inl 0, .inl 1]
+  let drop ← run "unused binder" (do
+    app (← Tm.build (.bind .lam xId {} (← sort) (← q.weaken xId))) h)
+  check "unused beta argument" drop both #[] #[.inl 0]
+  let aliasClaim ← run "local definition" (do
+    Tm.build (.bind .pi hId {} (← sort)
+      (← Tm.build (.letE pId {} false (← sort) (← Tm.build (.var .here)) (← sort)))))
+  let (missing, _) ← boundary "local zeta" (aliasClaim.missingCredit q (.evident 0 #[]) #[] #[] defs)
+  unless missing == #[.inl 0] do fail "raw occurrence in a local definition credited its use"
+  -- If h occurs raw in a discarded argument, a global's bit in a shared auxiliary must
+  -- disappear on the h-only pass.
+  let auxCheck := I.withSlotAux xId #[0] fun J => do
+    let liftTerm {s : Scope} (e : Tm I 0 s) :=
+      e.rebase (Rebase.inclusion I J) (fun i => pure i)
+    let wrapper ← Tm.build (.bind .lam xId {} (← Tm.build (.sort .zero))
+      (← Tm.global (I := J) (s := xId :: scope) (.num `_arta_aux 0) #[]))
+    let leaf ← app wrapper (← liftTerm h)
+    let result ← J.resolve `R
+    (← liftTerm claim).missingCredit leaf (.evident 0 #[]) #[result]
+      #[⟨0, #[], ← Tm.global `R #[]⟩] .opaqueOnly
+  let (missing, _) ← boundary "h-only auxiliary" auxCheck
+  unless missing == #[.inl 0] do fail "an auxiliary's global bit credited h"
+
+  -- The host declares `opaque R : Type := Prop` and `def D : Type := R`. Only D occurs in the reply.
+  let host ← run "host declaration rows" <| load #[
+    r#"{"in":1,"str":{"pre":0,"str":"R"}}"#, r#"{"in":2,"str":{"pre":0,"str":"D"}}"#,
+    r#"{"il":1,"succ":0}"#, r#"{"ie":0,"sort":0}"#, r#"{"ie":1,"sort":1}"#,
+    r#"{"opaque":{"all":[1],"isUnsafe":false,"levelParams":[],"name":1,"type":1,"value":0}}"#,
+    r#"{"const":{"name":1,"us":[]},"ie":2}"#,
+    r#"{"def":{"all":[2],"hints":"abbrev","levelParams":[],"name":2,"safety":"safe","type":1,"value":2}}"#]
+  let full ← run "host credit with R in scope" (claim.missingCredit d (.evident 0 #[]) #[result] #[] (Reduction.ofArena host I))
+  unless full == #[.inl 0] do fail "the full host interface did not credit R through D"
+  let restricted := do
+    let block ← Codec.encode #v[] d
+    let bytes := Frame.join (Frame.Reply.evident #[] #[] ⟨block.lines.size, block.root⟩).encode block.lines
+    let .evident _ aux leaf ← Wire.reply bytes 1024 | refuse "fixture expected an inspection witness"
+    let allowed ← Wire.witnessInterface I (fun _ => false) aux leaf
+    Wire.withWitness allowed #[] xId scope aux leaf fun J _ w => do
+      let claimJ ← claim.rebase (Rebase.inclusion I J) (fun i => pure i)
+      claimJ.missingCredit w (.evident 0 #[]) #[] #[] (Reduction.ofArena host J)
+  let unspecialized := I.withSlotAux xId #[0] fun J => do
+    let claimJ ← claim.rebase (Rebase.inclusion I J) (fun i => pure i)
+    let leaf ← Tm.global (s := scope) (.num `_arta_aux 0) #[]
+    claimJ.missingCredit leaf both #[] #[] .opaqueOnly
+  let badRule : Reduction I 0 [] := ⟨fun _ _ => pure none, fun _ _ _ => refuse "cannot read host recursor rule"⟩
+  every [expect "out-of-range required fact" "unavailable engine required fact outside the context"
+      ((claim.missingCredit h (.brackets #[scope.length]) #[] #[] defs).run 10000),
+    expect "absent auxiliary specialization" "unavailable engine auxiliary 0 has no earlier specialization at these levels"
+      (unspecialized.run 10000),
+    expect "unfolding D in the reply interface" "unavailable engine global outside frozen interface: R" (restricted.run 10000),
+    expect "host recursor rule" "unavailable engine cannot read host recursor rule"
+      ((claim.missingCredit recTerm inspect #[] #[] badRule).run 10000)]
+
+private def recs : Frozen := frozen [{name := `Nat, arity := 0}, {name := `Nat.succ, arity := 0},
+  {name := `Prod, arity := 2, fields := some 2}, {name := `B, arity := 0}, {name := `B.mk, arity := 0}]
+
+private def atConst {s : Scope} (n : Lean.Name) : Work (Tm recs 0 s) := Tm.global n #[]
+
+/-- `theorem T : Nat → Nat := value`, written by the codec. -/
+private def theoremRecord (value : Work (Tm recs 0 [])) : Work (Array String) := do
+  let type ← Tm.build (.bind .pi xId ⟨`x, .explicit⟩ (← atConst `Nat) (← atConst `Nat))
+  Codec.encodeRecord (.theorem ⟨`T, 0, #v[], type⟩ (← value))
+
+private def identity : Work (Tm recs 0 []) := do
+  Tm.build (.bind .lam xId ⟨`x, .explicit⟩ (← atConst `Nat) (← Tm.build (.var .here)))
+
+private def successor : Work (Tm recs 0 []) := do
+  Tm.build (.bind .lam xId ⟨`x, .explicit⟩ (← atConst `Nat) (← Tm.build (.app (← atConst `Nat.succ) (← Tm.build (.var .here)))))
+
+private def same (label : String) (want : Bool) (a b : Arena .declarations) (n : Lean.Name) (mode : RecordMode) : IO Unit := do
+  let got ← run label (a.sameRecord b n mode)
+  unless got == want do fail s!"{label}: sameRecord gave {got}"
+
+private def refusedWith {α : Type} (label msg : String) (op : Work α) : IO Unit := do
+  match op.run 1000000 with
+  | .refused r => unless r.message.contains msg do fail s!"{label}: refused with {r.message}"
+  | r => fail s!"{label}: expected a refusal, got {describe r}"
+
+/-- Typed records on the arena: three comparison modes, references visited once per cell,
+and records written by the codec and read back. -/
+private def recordControls : IO Unit := do
+  let one ← run "identity" (load (← run "write T" (theoremRecord identity)))
+  let other ← run "successor" (load (← run "write T'" (theoremRecord successor)))
+  let view ← run "view" (one.recordView `T)
+  unless view == ⟨`T, #[], .theorem #[`T]⟩ do fail s!"theorem view: {repr view}"
+  same "a record with itself" true one one `T .exact
+  same "theorems with different proofs, exactly" false one other `T .exact
+  same "theorems with different proofs, open" true one other `T .openProof
+  -- An axiom in the reference may be proved by a theorem only when its proof is open.
+  let posit ← run "postulate" (do
+    let type ← Tm.build (.bind .pi xId ⟨`x, .explicit⟩ (← atConst `Nat) (← atConst `Nat))
+    load (← Codec.encodeRecord (.postulate ⟨`T, 0, #v[], type⟩)))
+  same "an axiom against a theorem, exactly" false posit one `T .exact
+  same "an axiom proved by a theorem" true posit one `T .openProof
+  same "an axiom carried as a hole" true posit posit `T .openProofHole
+  same "an axiom left open without a hole" false posit posit `T .openProof
+  same "an axiom against itself, exactly" true posit posit `T .exact
+  -- Heights order reduction and are not compared; the kind of hint is.
+  let defn (hints : String) (us : String) := #[r#"{"in":1,"str":{"pre":0,"str":"D"}}"#,
+    r#"{"in":2,"str":{"pre":0,"str":"u"}}"#, r#"{"il":1,"param":2}"#, r#"{"ie":0,"sort":1}"#,
+    s!"\{\"ie\":1,\"sort\":{us}}",
+    s!"\{\"def\":\{\"all\":[1],\"hints\":{hints},\"levelParams\":[2],\"name\":1,\"safety\":\"safe\",\"type\":0,\"value\":1}}"]
+  let tall ← run "height 3" (load (defn r#"{"regular":3}"# "1"))
+  let short ← run "height 9" (load (defn r#"{"regular":9}"# "1"))
+  let abbr ← run "abbrev" (load (defn r#""abbrev""# "1"))
+  same "regular heights differ" true tall short `D .exact
+  same "regular against abbrev" false tall abbr `D .exact
+  -- An unbound universe parameter is the same refusal on either side.
+  let free := #[r#"{"in":1,"str":{"pre":0,"str":"D"}}"#, r#"{"in":2,"str":{"pre":0,"str":"u"}}"#,
+    r#"{"in":3,"str":{"pre":0,"str":"v"}}"#, r#"{"il":1,"param":2}"#, r#"{"il":2,"param":3}"#,
+    r#"{"ie":0,"sort":1}"#, r#"{"ie":1,"sort":2}"#,
+    r#"{"def":{"all":[1],"hints":"abbrev","levelParams":[2],"name":1,"safety":"safe","type":0,"value":1}}"#]
+  let stray ← run "stray universe" (load free)
+  refusedWith "unbound on the right" "unbound universe parameter" (abbr.sameRecord stray `D .exact)
+  refusedWith "unbound on the left" "unbound universe parameter" (stray.sameRecord abbr `D .exact)
+  let ground ← run "Sort 0" (load (defn r#""abbrev""# "0"))
+  let unsafeAxiom ← run "unsafe axiom" (load #[r#"{"in":1,"str":{"pre":0,"str":"T"}}"#, r#"{"ie":0,"sort":0}"#,
+    r#"{"axiom":{"isUnsafe":true,"levelParams":[],"name":1,"type":0}}"#])
+  every [
+    -- Against a level that is not a parameter, too: `Sort 0` against `Sort v`.
+    refusedWith "zero against an unbound parameter" "unbound universe parameter" (ground.sameRecord stray `D .exact),
+    refusedWith "an unbound parameter against zero" "unbound universe parameter" (stray.sameRecord ground `D .exact),
+    -- Only an unsafe-free axiom is carried forward as a hole.
+    same "an unsafe axiom carried as a hole" false unsafeAxiom unsafeAxiom `T .openProofHole,
+    -- The codec writes only what the arena reads back: no repeated universe parameter.
+    refusedWith "a record with a repeated universe parameter" "duplicate universe parameter" (do
+      let type ← Tm.build (I := recs) (u := 2) (s := []) (.sort (.param 0))
+      Codec.encodeRecord (.postulate ⟨`T, 2, #v[`u, `u], type⟩))]
+  -- A shared subterm: `Prod (succ x) (succ x)` with one cell for `succ x`, visited once.
+  let shared := #[r#"{"in":1,"str":{"pre":0,"str":"S"}}"#, r#"{"in":2,"str":{"pre":0,"str":"Nat"}}"#,
+    r#"{"in":3,"str":{"pre":2,"str":"succ"}}"#, r#"{"in":4,"str":{"pre":0,"str":"Prod"}}"#,
+    r#"{"const":{"name":2,"us":[]},"ie":0}"#, r#"{"const":{"name":3,"us":[]},"ie":1}"#,
+    r#"{"bvar":0,"ie":2}"#, r#"{"app":{"arg":2,"fn":1},"ie":3}"#, r#"{"const":{"name":4,"us":[]},"ie":4}"#,
+    r#"{"app":{"arg":3,"fn":4},"ie":5}"#, r#"{"app":{"arg":3,"fn":5},"ie":6}"#,
+    r#"{"ie":7,"proj":{"idx":0,"struct":6,"typeName":4}}"#,
+    r#"{"ie":8,"lam":{"binderInfo":"default","body":7,"name":0,"type":0}}"#,
+    r#"{"thm":{"all":[1],"levelParams":[],"name":1,"type":0,"value":8}}"#]
+  let dag ← run "shared" (load shared)
+  let (refs, cost) ← boundary "references" (dag.references `S .value)
+  unless refs == #[`Nat, `Prod, `Nat.succ] do fail s!"references: {refs}"
+  -- A value whose tree doubles at each of 40 levels: each cell is visited once.
+  let mut deep := #[r#"{"in":1,"str":{"pre":0,"str":"S"}}"#, r#"{"in":2,"str":{"pre":0,"str":"Nat"}}"#,
+    r#"{"const":{"name":2,"us":[]},"ie":0}"#]
+  for i in [1:41] do deep := deep.push s!"\{\"app\":\{\"arg\":{i-1},\"fn\":{i-1}},\"ie\":{i}}"
+  deep := deep.push r#"{"thm":{"all":[1],"levelParams":[],"name":1,"type":0,"value":40}}"#
+  let doubling ← run "doubling" (load deep)
+  let (deepRefs, deepCost) ← boundary "references on a doubling tree" (doubling.references `S .value)
+  unless deepRefs == #[`Nat] && deepCost < 41 * 4 do fail s!"doubling references cost {deepCost} units"
+  same "a doubling tree with itself" true doubling doubling `S .exact
+  let all ← run "cell references" dag.cellReferences
+  unless all.size == 3 do fail s!"cell references: {all}"
+  unless dag.declarationCount == 1 do fail "declaration count"
+  -- An inductive unit written by the codec and read back.
+  let unit ← run "inductive" (do
+    let ty ← Tm.build (s := []) (.sort (.succ .zero))
+    let b ← atConst (s := []) `B
+    let motive : Tm recs 0 [] ← Tm.build (.sort .zero)
+    load (← Codec.encodeRecord (.inductive
+      #[{constant := ⟨`B, 0, #v[], ty⟩, params := 0, indices := 0, ctors := #[⟨⟨`B.mk, 0, #v[], b⟩, 0⟩],
+         isRec := false, isReflexive := false}]
+      #[{constant := ⟨`B.rec, 0, #v[], motive⟩, params := 0, indices := 0, motives := 1, minors := 1, k := false,
+         rules := #[⟨`B.mk, 0, motive⟩]}])))
+  let views ← unit.declarations.mapM fun n => run "member" (unit.recordView n)
+  let kinds := views.toList.map (·.kind)
+  unless kinds == [.inductive 0 0 0 #[`B] #[`B.mk] false false false, .constructor `B 0 0 0 false,
+      .recursor #[`B] 0 0 1 1 false false #[(`B.mk, 0)]] do fail s!"inductive views: {repr kinds}"
+  same "an inductive unit with itself" true unit unit `B.rec .exact
+  unless unit.declarationCount == 1 do fail "an inductive unit counts once"
+  IO.println s!"Records compared on the arena in three modes, heights ignored and hints kept, an unbound universe refused on either side, references found once per cell ({cost} units for a shared value, {deepCost} for 41 cells of a 2^40-node tree), and codec-written theorem, axiom and inductive records read back."
+
+private def chapterRows : Array String := #[
+  r#"{"in":1,"str":{"pre":0,"str":"propext"}}"#, r#"{"in":2,"str":{"pre":0,"str":"Fake"}}"#,
+  r#"{"in":3,"str":{"pre":0,"str":"P"}}"#, r#"{"in":4,"str":{"pre":3,"str":"mk"}}"#,
+  r#"{"in":5,"str":{"pre":3,"str":"rec"}}"#, r#"{"in":6,"str":{"pre":0,"str":"idd"}}"#,
+  r#"{"in":7,"str":{"pre":0,"str":"outParam"}}"#,
+  r#"{"ie":0,"sort":0}"#, r#"{"il":1,"succ":0}"#, r#"{"ie":1,"sort":1}"#,
+  r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}"#,
+  r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":0}}"#,
+  r#"{"const":{"name":3,"us":[]},"ie":2}"#,
+  r#"{"forallE":{"binderInfo":"default","body":2,"name":0,"type":1},"ie":3}"#,
+  r#"{"inductive":{"ctors":[{"cidx":0,"induct":3,"isUnsafe":false,"levelParams":[],"name":4,"numFields":1,"numParams":0,"type":3}],"recs":[{"all":[3],"isUnsafe":false,"k":false,"levelParams":[],"name":5,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":0,"rules":[{"ctor":4,"nfields":1,"rhs":0}],"type":0}],"types":[{"all":[3],"ctors":[4],"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[],"name":3,"numIndices":0,"numNested":0,"numParams":0,"type":1}]}}"#,
+  r#"{"const":{"name":7,"us":[]},"ie":4}"#, r#"{"app":{"arg":1,"fn":4},"ie":5}"#,
+  r#"{"bvar":0,"ie":6}"#, r#"{"bvar":1,"ie":7}"#,
+  r#"{"forallE":{"binderInfo":"default","body":7,"name":0,"type":6},"ie":8}"#,
+  r#"{"forallE":{"binderInfo":"implicit","body":8,"name":0,"type":5},"ie":9}"#,
+  r#"{"def":{"all":[6],"hints":"abbrev","levelParams":[],"name":6,"safety":"safe","type":9,"value":0}}"#]
+
+private def foundationRows (sort : Nat) : Array String := #[
+  r#"{"in":1,"str":{"pre":0,"str":"propext"}}"#, r#"{"il":1,"succ":0}"#, s!"\{\"ie\":0,\"sort\":{sort}}",
+  r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}"#]
+
+private def headerOf (I : Frozen) (n : Lean.Name) : IO Header := (·.header) <$> run s!"resolve {n}" (I.resolve n)
+
+private def checkHeader (label : String) (h : Header) (ok : Header → Bool) : IO Unit := do
+  unless ok h do fail s!"{label}: unexpected header for {h.name}"
+
+/-- Every header computed once from the arena: kind, origin, field count, constructor,
+recursor shape, former flags; postulates admitted against the foundation; a restriction that
+rebases back into the whole; auxiliary ordinals. -/
+private def interfaceControls : IO Unit := do
+  let chapter ← run "chapter" (load chapterRows)
+  let pinned ← foundationOf "foundation" (foundationRows 0)
+  let forged ← foundationOf "forged foundation" (foundationRows 1)
+  let origin := fun (n : Lean.Name) => if n == `idd then Origin.book 0 1 7 else .host
+  let I ← run "interface" (Frozen.ofArena chapter pinned origin (· == `idd))
+  checkHeader "admitted" (← headerOf I `propext) (·.kind == .postulate true)
+  checkHeader "not in the foundation" (← headerOf I `Fake) (·.kind == .postulate false)
+  checkHeader "structure" (← headerOf I `P) fun h => h.kind == .inductive && h.fields == some 1 && h.formers == #[]
+  checkHeader "constructor" (← headerOf I `P.mk) fun h =>
+    h.kind == .constructor && h.constructor == some ⟨`P, 0, 1⟩ && h.formers == #[true]
+  checkHeader "recursor" (← headerOf I `P.rec) fun h =>
+    h.kind == .recursor && h.recursor == some ⟨0, 0, 1, 1, #[(`P.mk, 1)]⟩ && h.formers == #[]
+  checkHeader "definition" (← headerOf I `idd) fun h =>
+    h.kind == .definition && h.transparent && h.origin == .book 0 1 7 && h.formers == #[true, false]
+  let J ← run "forged interface" (Frozen.ofArena chapter forged origin (fun _ => false))
+  checkHeader "forged foundation" (← headerOf J `propext) (·.kind == .postulate false)
+  refusedWith "transparent inductive" "not a definition" (Frozen.ofArena chapter pinned origin (· == `P))
+  -- A transparent name must be a safe definition: `idd`, made unsafe or partial, is refused.
+  for safety in ["unsafe", "partial"] do
+    let rows := chapterRows.map (·.replace r#""safety":"safe""# s!"\"safety\":\"{safety}\"")
+    let altered ← run s!"{safety} chapter" (load rows)
+    refusedWith s!"transparent {safety} definition" "a transparent definition is not safe"
+      (Frozen.ofArena altered pinned origin (· == `idd))
+  -- A restriction is a sub-interface, and a term over it rebases into the whole.
+  let sub ← run "restrict" (I.restrict #[`P, `P.mk])
+  refusedWith "outside the restriction" "outside frozen interface" (sub.resolve `idd)
+  refusedWith "restriction outside the interface" "outside the interface" (I.restrict #[`Q])
+  let small ← run "P over the restriction" (Tm.global (I := sub) (u := 0) (s := []) `P.mk #[])
+  let whole ← run "P over the whole" (Tm.global (I := I) (u := 0) (s := []) `P.mk #[])
+  let back ← run "inclusion" (small.rebase (Rebase.inclusion sub I) (fun i => pure i))
+  sameAs "inclusion" back whole
+  let other := frozen [{name := `P.mk, arity := 1}]
+  let wrong ← run "differing header" (Tm.global (I := other) (u := 0) (s := []) `P.mk #[.zero])
+  refusedWith "inclusion with a differing header" "differs in the containing interface"
+    (wrong.rebase (Rebase.inclusion other I) (fun i => pure i))
+  -- An auxiliary's ordinal is its position.
+  let aux ← run "auxiliaries" (I.withSlotAux xId #[0, 2] fun K => do return (← K.resolve (.num `_arta_aux 1)).header)
+  checkHeader "auxiliary" aux fun h => h.kind == .auxiliary 1 && h.origin == .slot && h.arity == 2
+  IO.println "Headers carried kind, origin, field count, constructor, recursor shape and former flags from the records; propext was admitted only against an equal foundation record; a restriction rebased into the whole; an auxiliary reported its ordinal."
+
+/-! One insertion under fixed limits, and one table from a kernel exception to a result. -/
+section adapterControls
+open Lean
+
+private def natE : Expr := mkConst ``Nat
+
+/-- A term that type-checks cheaply and reduces to 0 in 2^k recursor steps. -/
+private def bomb (k : Nat) : Expr :=
+  let motive := mkLambda `_ .default natE (mkForall `_ .default natE natE)
+  let zero := mkLambda `a .default natE (mkBVar 0)
+  let succ := mkLambda `_ .default natE (mkLambda `ih .default (mkForall `_ .default natE natE)
+    (mkLambda `a .default natE (mkApp (mkBVar 1) (mkApp (mkBVar 1) (mkBVar 0)))))
+  mkAppN (mkConst ``Nat.rec [1]) #[motive, zero, succ, mkRawNatLit k, mkRawNatLit 0]
+
+private def bookDef (n : Name) (k : Nat) : Proposal :=
+  .mk <| .defnDecl { name := n, levelParams := [], type := natE, value := bomb k, hints := .abbrev, safety := .safe }
+
+private def isZero (n : Name) : Expr := mkApp3 (mkConst ``Eq [1]) natE (mkConst n) (mkRawNatLit 0)
+private def zeroRefl : Expr := mkApp2 (mkConst ``Eq.refl [1]) natE (mkRawNatLit 0)
+
+/-- The candidate `Eq.refl 0 : n = 0`, whose check reduces `n`. -/
+private def reflAt (n : Name) : Proposal :=
+  .mk <| .thmDecl { name := `_arta_slot, levelParams := [], type := isZero n, value := zeroRefl }
+
+private def illTyped : Proposal :=
+  .mk <| .thmDecl { name := `_arta_slot, levelParams := [], type := mkConst ``True, value := mkConst ``Nat.zero }
+
+private def probeAt (value : Expr) : Proposal :=
+  .mk <| .defnDecl { name := `_arta_probe, levelParams := [], type := .sort .zero, value, hints := .opaque, safety := .safe }
+
+private def adapterControls : IO Unit := do
+  initSearchPath (← findSysroot)
+  let host ← importModules #[{ module := `Init }] {} (loadExts := false)
+  let I := frozen [{name := `Nat, arity := 0}, {name := `bomb64, arity := 0}, {name := `Eq, arity := 1},
+    {name := `Eq.refl, arity := 1}]
+  let base ← run "adapter fixture arena" (load #[])
+  let book ← match Adapter.addDecl (Kernel.ofBase host I base (← foundationOf "adapter fixture foundation" #[])) (bookDef `cheap 4) >>= (Adapter.addDecl · (bookDef `bomb20 20)) >>=
+      (Adapter.addDecl · (bookDef `bomb64 64)) with
+    | .ok env => pure env
+    | .error e => fail s!"book definitions: {Adapter.kernelCause e}"
+  -- A typing error refuses a submitted candidate and is no verdict for anyone else.
+  let mismatch := match Adapter.insert .submitted book illTyped with
+    | .refused r => r.message | _ => ""
+  unless mismatch.startsWith "declaration type mismatch" do fail s!"submitted ill-typed: {mismatch}"
+  for p in [Adapter.Proposer.live, .engine] do
+    match Adapter.insert p book illTyped with
+    | .unavailable (.engine m) => unless m == mismatch do fail s!"{repr p} ill-typed: {m}"
+    | r => fail s!"{repr p} ill-typed: {describe r}"
+  -- A cheap candidate is accepted for every proposer.
+  for p in [Adapter.Proposer.live, .submitted, .engine] do
+    expect s!"{repr p} cheap" "ok" (Adapter.insert p book (reflAt `cheap))
+  -- Both reductions reach a limit, which is no verdict even for a submitted candidate, and
+  -- the limit stops them quickly (no limit runs them to the stack guard, about 5.5 s).
+  for n in [`bomb20, `bomb64] do
+    let t0 ← IO.monoMsNow
+    for p in [Adapter.Proposer.live, .submitted, .engine] do
+      expect s!"{n} {repr p}" "unavailable exhausted" (Adapter.insert p book (reflAt n))
+    let spent := (← IO.monoMsNow) - t0
+    unless spent < 3000 do fail s!"{n}: three limited checks took {spent} ms"
+  -- A probe's typing error answers no; a limit is no verdict, never a no.
+  unless Adapter.accepts book (probeAt (mkConst ``True)) matches .ok true do fail "Prop probe of True"
+  unless Adapter.accepts book (probeAt natE) matches .ok false do fail "Prop probe of Nat"
+  let bombProbe : DefinitionVal :=
+    { name := `_arta_probe, levelParams := [], type := isZero `bomb64, value := zeroRefl, hints := .opaque, safety := .safe }
+  unless Adapter.accepts book (.mk (.defnDecl bombProbe)) matches .error .exhausted do fail "a limited probe answered"
+  -- The same resource-limited conversion through the real Formation producer.
+  let formation : Work Unit := do
+    let ctx ← Ctx.empty (I := book.interface) (u := 0)
+    let nat ← Tm.global `Nat #[]
+    let zero ← Tm.build (.lit (.nat 0))
+    let app (f x : Tm book.interface 0 []) := Tm.build (.app f x)
+    let eq ← app (← Tm.global `Eq #[.succ .zero]) nat
+    let domain ← app (← app eq (← Tm.global `bomb64 #[])) zero
+    let value ← app (← app (← Tm.global `Eq.refl #[.succ .zero]) nat) zero
+    discard <| ctx.define (book.formation ctx) xId `h false domain value .proposition
+  expect "resource-limited local definition" "unavailable exhausted" (formation.run 100000)
+  IO.println "The kernel resource limit on a local definition gave no verdict."
+  IO.println s!"Under {Adapter.maxHeartbeats} heartbeats and recursion depth {Adapter.maxRecDepth}, a submitted ill-typed candidate was refused and a live or engine one gave no verdict; a cheap candidate passed; the 2^20- and 2^64-step reductions gave no verdict for every proposer within the bound; a probe's typing error answered no and its limit no verdict."
+
+end adapterControls
+
+/-! These controls use an identity implementation of `View`. -/
+section seamControls
+open ArtaEngine.Closer
+
+private def seamControls : IO Unit := do
+  let I := frozen [{name := `Nat, arity := 0}]
+  let view := FixtureView.identity I
+  let nat ← run "Nat" (Tm.global (I := I) (u := 0) (s := []) `Nat #[])
+  let shown ← run "present" (view.present nat)
+  let back ← run "candidate" (view.candidate nat shown)
+  let same ← run "same" (back.same .exact nat)
+  let refs ← run "dependencies" shown.references
+  let (header, _) ← run "identity request" <|
+    Wire.request #v[] #[] refs view.entries shown (.brackets ⟨.omega, by decide⟩ #[])
+  unless same && header.units.isEmpty do fail "the identity view changed its term or its empty interface"
+  let refusing : ArtaEngine.Closer.View I := { view with checkProof := fun _ _ _ _ => refuse "not the claim" }
+  match (refusing.candidate nat shown).run 1000 with
+  | .refused r => unless r.message == "not the claim" do fail s!"candidate: {r.message}"
+  | _ => fail "a candidate that failed its check came back"
+  IO.println "Seam: an identity View presented a closed term and gave it back as a candidate unchanged, and a candidate that fails its check does not come back; the view has no other way back to the real interface."
+
+private def variableReply (choices : Array Nat) (index : Nat) : ByteArray :=
+  Frame.join (Frame.Reply.evident choices #[] ⟨1, 0⟩).encode
+    #[(Lean.Json.mkObj [("ie", Lean.toJson 0), ("bvar", Lean.toJson index)]).compress]
+
+/-- Answer 10 applies to all five J6 candidate defects. Each pair reads identical bytes. -/
+private def j6Controls {α : Type} (read : Provenance → ByteArray → Work α) : IO Unit := do
+  let pair (label why : String) (bytes : ByteArray) := every [
+    expect (label ++ " (live)") ("unavailable engine " ++ why) ((read .live bytes).run 10000),
+    expect (label ++ " (submitted)") ("refused " ++ why) ((read .submitted bytes).run 10000)]
+  let constant (n : Lean.Name) := run s!"encode {n}" do
+    let t ← Tm.global (I := frozen [{name := n, arity := 0}]) (s := []) n #[]
+    Codec.encode #v[] t
+  let root (b : TermRows) : Frame.Root := ⟨b.lines.size, b.root⟩
+  let frame (b : TermRows) := Frame.join (Frame.Reply.evident #[] #[] (root b)).encode b.lines
+  let sort : TermRows := ⟨0, #[r#"{"ie":0,"sort":0}"#]⟩
+  let a₀ ← constant (.num `_arta_aux 0)
+  let a₁ ← constant (.num `_arta_aux 1)
+  let aux := #[⟨#[], root sort, root a₁⟩, ⟨#[], root sort, root sort⟩]
+  let forward := Frame.join (Frame.Reply.evident #[] aux (root a₀)).encode
+    (sort.lines ++ a₁.lines ++ sort.lines ++ sort.lines ++ a₀.lines)
+  let localAux := Frame.join (Frame.Reply.evident #[] #[⟨#[], root sort, root sort⟩] (root a₀)).encode
+    (sort.lines ++ sort.lines ++ a₀.lines)
+  every [pair "leaf reaches outside restricted scope" "loose variable" (variableReply #[] 1),
+    pair "book name outside inspection scope" "global outside frozen interface: Outside" (frame (← constant `Outside)),
+    pair "forbidden host axiom" "axiom outside the admitted three: BadAxiom" (frame (← constant `BadAxiom)),
+    pair "forward auxiliary reference" "auxiliary reference is not to an earlier ordinal" forward,
+    pair "wrong universe arity" "wrong number of universe arguments" (frame (← constant `Poly)),
+    pair "rebasing an unbound slot auxiliary" "global outside frozen interface: _arta_aux.0" localAux]
+  for i in [2^20 - 1, 2^64, 2^500] do
+    pair s!"large free index {i}" "loose variable" (variableReply #[] i)
+  let noWitness := Frame.join (Frame.Reply.noWitness (κ := Array Nat) .searchFailed).encode #[]
+  let inspect := (Frame.Reply.evident #[] #[] ⟨1, 0⟩).encode
+  for source in [Provenance.live, .submitted] do
+    every [expect "well-formed noWitness" "refused no witness" ((read source noWitness).run 10000),
+      expect "second frame after noWitness" "unavailable engine extra closer rows" ((read source (noWitness ++ noWitness)).run 10000),
+      expect "truncated row block" "unavailable engine truncated closer row block" ((read source (Frame.join inspect #[])).run 10000),
+      expect "metadata row" "unavailable engine unknown export record meta" ((read source (Frame.join inspect #[header])).run 10000),
+      expect "exhaustion before decoding" "unavailable exhausted" ((read source noWitness).run 1)]
+  IO.println "J6: all five candidate defects and the large free indices gave no verdict live and refusal when submitted."
+
+private def viewFaultControls : IO Unit := do
+  let sortRow := r#"{"ie":0,"sort":0}"#
+  let sort : Frame.Root := ⟨1, 0⟩
+  let nested := Frame.join (Frame.Reply.witness (κ := Array Nat) #[] sort).encode #[sortRow]
+  let shadowed := Frame.join (Frame.Reply.witness (κ := Array Nat) #[⟨#[], sort, sort⟩] sort).encode
+    #[sortRow, sortRow, sortRow]
+  let read (source : Provenance) (I : Frozen) (bytes : ByteArray) : Work Unit := do
+    let ctx ← Ctx.empty (I := I) (u := 0)
+    let goal ← Tm.build (.sort .zero)
+    let p ← (FixtureView.identity I).prepareRows #[] {ctx, goal, call := .brackets ⟨.rw, by decide⟩ (.empty ctx)}
+    discard <| p.withTerms source xId bytes 1024 fun _ _ _ _ _ _ _ => pure (goal, ())
+  for (label, source) in [("live", Provenance.live), ("submitted", .submitted)] do
+    every [expect (label ++ " reply in a nested slot") "unavailable engine nested auxiliary table"
+        (((frozen []).withSlotAux xId #[] (read source · nested)).run 10000),
+      expect (label ++ " auxiliary shadows a view entry") "unavailable engine auxiliary shadows an interface entry"
+        ((read source (frozen [{name := .num `_arta_aux 0, arity := 0}]) shadowed).run 10000)]
+
+private def preparedControls : IO Unit := do
+  let I := frozen [{name := `False, arity := 0, kind := .inductive}, {name := `Outside, arity := 0, origin := .book 0 0 0},
+    {name := `BadAxiom, arity := 0, kind := .postulate false}, {name := `Poly, arity := 1}]
+  let v := FixtureView.identity I
+  let ps : Array Lean.Name := #[]
+  let ctx ← run "empty" (Ctx.empty (I := I) (u := ps.size))
+  let makeFact {s : Scope} (c : Ctx I ps.size s) : Formation c := ⟨fun domain cls value => do
+    unless (cls matches .proposition) && value.isNone && (← domain.same .kernel (← Tm.global (s := s) `False #[])) do
+      refuse "fixture requires an assumption of False"⟩
+  let first := BinderId.made `call `fixture [0]
+  let second := BinderId.made `call `fixture [1]
+  let c ← run "first fact" (ctx.assume (makeFact ctx) first ⟨`h, .implicit⟩
+    (← run "False" (Tm.global `False #[])) .proposition)
+  let c ← run "second fact" (c.assume (makeFact c) second ⟨`unused, .explicit⟩
+    (← run "False" (Tm.global `False #[])) .proposition)
+  let goal ← run "False" (Tm.global `False #[])
+  let latest ← run "inspection fact" (Fact.atPosition c 0)
+  let eligible ← run "inspection catalog" (Catalog.eligible latest (fun _ => pure true))
+  let p ← run "prepared inspection" (v.prepareRows ps {ctx := c, goal, call := .evident latest eligible})
+  let sortRow := r#"{"ie":0,"sort":0}"#
+  let rootError (label : String) (aux : Array Frame.Auxiliary)
+      (leaf : Frame.Root) (rows : Array String) (index size : Nat) := do
+    let bytes := Frame.join (Frame.Reply.evident #[] aux leaf).encode rows
+    let want := s!"unavailable engine root index {index} outside term block of size {size}"
+    expect (label ++ " at frame decode") want ((Wire.reply bytes 1024).run 10000)
+    for source in [Provenance.live, .submitted] do
+      expect label want ((p.withTerms source first bytes 1024 fun _ _ _ _ _ _ _ => pure (p.claim, ())).run 10000)
+  every [rootError "empty leaf block" #[] ⟨0, 0⟩ #[] 0 0,
+    rootError "leaf root beyond last row" #[] ⟨1, 5⟩ #[sortRow] 5 1,
+    rootError "empty auxiliary type" #[⟨#[], ⟨0, 0⟩, ⟨1, 0⟩⟩] ⟨1, 0⟩ #[sortRow, sortRow] 0 0,
+    rootError "auxiliary value at term count" #[⟨#[], ⟨1, 0⟩, ⟨1, 1⟩⟩] ⟨1, 0⟩ #[sortRow, sortRow, sortRow] 1 1]
+  let read (source : Provenance) (bytes : ByteArray) :=
+    p.withTerms source first bytes 1024 fun _ embed mode results J _ w => do
+      let .evident h chosen := mode | refuse "inspection lost its credit mode"
+      unless results.isEmpty do refuse "unexpected written result on inspection"
+      let body ← w.rebase (Rebase.inclusion J I) (fun x => embed x)
+      let refs ← body.references
+      unless refs.locals == #[1] do refuse "leaf mapped to the wrong binder in the author's context"
+      return (← c.close .value body, #[h] ++ chosen)
+  let (checked, selected) ← run "prepared reply in its owner" (read .live (variableReply #[] 0))
+  unless selected == #[0] do fail "inspection returned the wrong selected facts"
+  let h : Tm I ps.size [second,first] ← run "h" (Tm.build (.var (.there .here)))
+  unless ← run "same proof" (checked.same .kernel (← run "trusted close" (c.close .value h))) do
+    fail "the view did not check the proof over the original telescope"
+  expect "submitted choice" "refused choice 1 is outside Φ" ((read .submitted (variableReply #[1] 0)).run 10000)
+  expect "live choice" "unavailable engine choice 1 is outside Φ" ((read .live (variableReply #[1] 0)).run 10000)
+  every [j6Controls read, viewFaultControls]
+  let rejecting := {v with checkProof := fun _ _ _ _ => refuse "ill-typed candidate"}
+  let p ← run "fixture at refusing view" (rejecting.prepareRows ps {ctx := c, goal, call := .brackets ⟨.rw, by decide⟩ (.empty c)})
+  let bytes := Frame.join (Frame.Reply.witness (κ := Array Nat) #[] ⟨1, 0⟩).encode #[r#"{"bvar":1,"ie":0}"#]
+  let kernel (source : Provenance) := p.withTerms source first bytes 1024 fun _ embed _ _ J _ w => do
+    let body ← w.rebase (Rebase.inclusion J I) (fun x => embed x)
+    return (← c.close .value body, ())
+  expect "live kernel" "unavailable engine ill-typed candidate" ((kernel .live).run 10000)
+  expect "submitted kernel" "refused ill-typed candidate" ((kernel .submitted).run 10000)
+  IO.println "Prepared replies preserved binder identity and classified failures through rebase and the final view check."
+
+end seamControls
+
+/-- Every section runs, so one build shows each control that fails. -/
+public def main (_ : List String) : IO UInt32 := do
+  let sections : List (String × IO Unit) := [("result classification", resultSplit), ("term rebasing", rebaseControls),
+    ("universe instantiation", levelControls), ("context dependencies", dependencyControls),
+    ("typed records", recordControls), ("interface headers", interfaceControls),
+    ("kernel adapter", adapterControls), ("seam", seamControls), ("A3 credit", creditControls),
+    ("prepared closer", preparedControls)]
+  let mut failed : List String := []
+  for (label, control) in sections do
+    try control catch e =>
+      IO.eprintln s!"{label} FAILED: {e}"
+      failed := failed ++ [label]
+  unless failed.isEmpty do IO.eprintln s!"Step 3 controls failed: {failed}"
+  return if failed.isEmpty then 0 else 1

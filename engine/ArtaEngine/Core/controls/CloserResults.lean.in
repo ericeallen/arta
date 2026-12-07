@@ -1,0 +1,115 @@
+module
+import FixtureView
+import all ArtaEngine.Core.Adapter
+import ArtaEngine.Closer.Verify.Records
+import Lean.Environment
+
+open ArtaEngine.Core ArtaEngine.Closer
+open Lean (Name Expr)
+
+private def need {α : Type} (action : Work α) : IO α := do
+  match action.run 1000000 with
+  | .ok (v, _) => return v
+  | .refused why => throw (IO.userError why.message)
+  | .unavailable why => throw (IO.userError (reprStr why))
+
+private def proof (k : Kernel) : Work (Verify.ResultProofs k.interface 0) := do
+  let id := BinderId.made `fixture `binder []
+  let ctx ← Ctx.empty
+  let ctx ← ctx.assume (k.formation ctx) id {name := `h} (← Tm.global ``False #[]) .proposition
+  return .contradiction ctx (← Tm.global ``True #[]) (← WitnessTerm.ofTerm (← ctx.close .value (← Tm.build (.var .here))))
+
+private def expectTheorem (k : Kernel) (name : Name) (type value : Expr) : IO Unit := do
+  let some (.thmInfo t) := k.env.toKernelEnv.find? name | throw (IO.userError s!"missing theorem {name}")
+  unless t.name == name && t.levelParams.isEmpty && t.type.equal type && t.value.equal value do
+    throw (IO.userError s!"wrong kernel record at {name}")
+  let g ← need (k.interface.resolve name)
+  unless g.header.kind == .theorem && g.header.origin == .slot do throw (IO.userError s!"bad header {name}")
+
+private def sharedRecords (k : Kernel) : IO Unit := do
+  let site := RecordSite.standalone
+  let wire := #[`workerU]
+  let chapter := #[`chapterU]
+  let f := Lean.mkConst ``False
+  let fn := Expr.forallE `a f (.forallE `b f f .default) .default
+  let id (n : Name) := BinderId.made site.root n []
+  let ctx : Ctx k.interface wire.size [] ← need Ctx.empty
+  let domain ← need (Adapter.scopedTerm k.interface wire.toVector `fn fn)
+  let ctx ← need (ctx.assume (k.formation ctx) (id `f) {name := `f} domain .proposition)
+  let ctx ← need (do ctx.assume (k.formation ctx) (id `h) {name := `h} (← Tm.global ``False #[]) .proposition)
+  let claim ← need (do ctx.close .type (← Tm.global ``False #[]))
+  let goal ← need (Tm.global (I := k.interface) (u := wire.size) (s := [id `h, id `f]) ``True #[])
+  -- h, f h h, f (f h h) (f h h), ... as two new cells per level.
+  let mut rows := #[r#"{"bvar":1,"ie":0}"#, r#"{"bvar":0,"ie":1}"#]
+  let appRow (index head arg : Nat) := (Lean.Json.mkObj [("ie", Lean.toJson index),
+    ("app", Lean.Json.mkObj [("fn", Lean.toJson head), ("arg", Lean.toJson arg)])]).compress
+  let mut expected := Expr.bvar 0
+  for _ in [:16] do
+    let n := rows.size
+    rows := (rows.push (appRow n 0 (n-1))).push (appRow (n+1) n (n-1))
+    expected := Lean.mkApp2 (.bvar 1) expected expected
+  let arena ← need (Arena.read .witness 1000000 (Frame.exportText rows))
+  let root : Fin arena.termCount ← if h : rows.size - 1 < arena.termCount then pure ⟨_, h⟩
+    else throw (IO.userError "missing shared root")
+  let witness ← need (WitnessTerm.underClaim claim 2 fun {s} _ =>
+    WitnessTerm.decode arena wire site.root .closer s root (Rebase.inclusion k.interface k.interface))
+  let spend (label : String) (batch : ExtensionBatch k) : IO Kernel := do
+    match (k.extend batch).run 262144 with
+    | .ok (next, left) => IO.println s!"{label}: {262144-left} units"; return next.val
+    | .refused why => throw (IO.userError why.message)
+    | .unavailable why => throw (IO.userError s!"{label}: {repr why}")
+  let direct ← spend "shared parent, renamed frame" (.checkedParent site chapter claim witness)
+  let paired ← spend "shared refutation and parent, renamed frame" (.checkedContradiction site chapter ctx goal witness)
+  let close (v : Expr) := Expr.lam `f fn (.lam `h f v .default) .default
+  let statement (v : Expr) := Expr.forallE `f fn (.forallE `h f v .default) .default
+  let name := site.resultName .falseWitness
+  let truth := Lean.mkConst ``True
+  let call := Lean.mkApp2 (.const name [.param `chapterU]) (.bvar 1) (.bvar 0)
+  let parent := Lean.mkApp2 (.const ``False.elim [.zero]) truth call
+  for (chapterK, n, type, value) in [(direct, site.root, f, expected), (paired, name, f, expected),
+      (paired, site.root, truth, parent)] do
+    let some (.thmInfo t) := chapterK.env.toKernelEnv.find? n | throw (IO.userError s!"missing theorem {n}")
+    unless t.levelParams == chapter.toList && t.type.equal (statement type) && t.value.equal (close value) do
+      throw (IO.userError s!"wrong shared theorem record at {n}")
+
+public def main (argv : List String) : IO Unit := do
+  let [source] := argv | throw (IO.userError "expected fixture declarations")
+  let k ← need (← FixtureKernel.install need (← IO.FS.readFile source) 1000000 (fun _ => .host) (fun _ => false))
+  sharedRecords k
+  -- Every generated declaration binds named universes: the wire is not the only way in. The refusal
+  -- names the declaration, as a written one's cites its span (the range declarations step).
+  let anonymous := #[Name.anonymous]
+  let claim : Tm k.interface anonymous.size [] ← need (Tm.global ``True #[])
+  let truth ← need (do WitnessTerm.ofTerm (← Tm.global (I := k.interface) (u := anonymous.size) (s := []) ``True.intro #[]))
+  let expected := "anonymous universe parameter in checked closer result _arta_slot"
+  match (k.extend (.checkedParent RecordSite.standalone anonymous claim truth)).run 1000000 with
+  | .unavailable (.engine why) => unless why == expected do throw (IO.userError why)
+  | .refused why => unless why.message == expected do throw (IO.userError why.message)
+  | .ok _ => throw (IO.userError "a generated declaration bound an anonymous universe")
+  | .unavailable why => throw (IO.userError (reprStr why))
+  for site in [RecordSite.standalone, ← IO.ofExcept (RecordSite.inChapter `Book 2 `Book.second.sentence5 1)] do
+    let root := site.root
+    let witness := site.resultName .falseWitness
+    let ⟨next, _⟩ ← need (Verify.installResult k site #[] (← need (proof k)))
+    let target := Lean.mkConst ``True
+    let domain := Lean.mkConst ``False
+    let statement := fun (v : Expr) => Expr.forallE `h domain v .default
+    let proof := fun (v : Expr) => Expr.lam `h domain v .default
+    expectTheorem next witness (statement domain) (proof (.bvar 0))
+    let call := Lean.mkApp (Lean.mkConst witness) (.bvar 0)
+    expectTheorem next root (statement target) (proof (Lean.mkApp2 (Lean.mkConst ``False.elim [.zero]) target call))
+    for (part, name) in [(CloserResultPart.parent, root), (.falseWitness, witness)] do
+      let duplicate : GeneratedDeclaration next.interface .closerResult :=
+        ⟨.closerResult site part, #[], fun _ _ => Work.engineFault "builder ran before reservation"⟩
+      match (next.extend [duplicate]).run 1000000 with
+      | .unavailable (.engine why) =>
+        unless why == s!"reserved closer result already declared: {name}" do throw (IO.userError why)
+      | _ => throw (IO.userError s!"duplicate {name} escaped the reservation")
+    let direct ← need (Verify.installResult k site #[] (.direct (← need (Tm.global ``True #[]))
+      (← need (WitnessTerm.ofTerm (← need (Tm.global ``True.intro #[]))))))
+    expectTheorem direct.val root target (Lean.mkConst ``True.intro)
+    unless (direct.val.interface.resolve witness).run 1000 matches .refused _ do
+      throw (IO.userError "bracketed proof installed an extra contradiction witness")
+    unless (k.interface.resolve root).run 1000 matches .refused _ do
+      throw (IO.userError "installation changed the input prefix")
+  IO.println "Both result names are fresh at install; both exact theorem records and their parent calls checked."
