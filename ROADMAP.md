@@ -9,7 +9,7 @@ changed.
 | Tag | Date | Release | Shipped |
 | --- | --- | --- | --- |
 | v0.1.0 | 2026-12-04 | The prototype | yes |
-| v0.2.0 | 2026-12-09 | The engine in the open | no |
+| v0.2.0 | 2026-12-09 | The engine in the open | yes |
 | v0.3.0 | 2026-12-18 | Engine preview: `arta check` on exported proofs | no |
 | v0.4.0 | 2026-12-30 | Written proofs and book notation, part 1 | no |
 | v0.5.0 | 2027-01-12 | Book notation, part 2: products by juxtaposition | no |
