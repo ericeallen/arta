@@ -75,6 +75,6 @@ the details.
 
 ## License
 
-Apache 2.0, the license Lean uses. Axler's text, in the examples and the checker's corpus, is
-[CC BY-NC 4.0](LICENSES/CC-BY-NC-4.0.txt), so it may not be used commercially, and no endorsement by Sheldon Axler is
-implied. [`REUSE.toml`](REUSE.toml) records which files carry which license.
+Apache 2.0, the license Lean uses. Axler's text, wherever it appears (in this README, the examples, the checker's corpus
+and the semantics document), is [CC BY-NC 4.0](LICENSES/CC-BY-NC-4.0.txt), so it may not be used commercially, and no
+endorsement by Sheldon Axler is implied. [`REUSE.toml`](REUSE.toml) records which files carry which license.

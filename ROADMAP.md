@@ -69,7 +69,7 @@ meant. Formulas take the book's notation in four ways, and the transcribed books
 | `Let m ∈ ℕ and v : Fin m → V.` | `Let v₁, …, vₘ be vectors in V.` (2.19; lists are indexed from 1, as the book does) |
 | `(![U, W] is a direct sum) ↔ …` | `([U, W] is a direct sum) ↔ …` (1.46) |
 | `![![1, 3], ![2, 5], ![7, 9]]` | the matrix of Example 3.32, written by rows, as below |
-| `polynomials (F := K)`, `LinearMap (F := F) W V`, `T - μ • I (V := V)` | `𝒫(K)`, `ℒ(W, V)`, `T - μ I` |
+| `polynomials (F := K)`, `LinearMap (F := F) W V`, `T - μ • I (V := V)` | `𝒫(K)`, `ℒ(W, V)`, `T - μ • I` |
 
 ```
 ℳ(T) = [1 3
@@ -79,14 +79,14 @@ meant. Formulas take the book's notation in four ways, and the transcribed books
 
 Headings may also use bounded products (`∏`).
 
-**Tagged when** `arta check` accepts each of the eleven published proofs as written, and refuses the proof of
-Bessel's inequality with its last citation changed from 6.24 to 6.12. The forms of 2.19, 1.46 and Example 3.32 above are
-checked as written. Every rewritten statement and proof elaborates to exactly the term it had before the rewrite, the books
-build, and the author has approved a comparison of Chapter 6A before and after the rewrite. From a fresh clone,
-`arta check` accepts a written proof of a theorem no book contains, stated in Axler's vocabulary; its statement page
-prints the reading and the definitions it rests on, and reading that page back gives the same statement. It refuses a
-proof of a different statement, and a heading whose reading needs a definition outside the books. The regression
-cases for these features pass.
+**Tagged when** `arta check` accepts each of the eleven published proofs as written, and refuses the proof of Bessel's
+inequality with its last citation changed from 6.24 to 6.12. The forms of 2.19, 1.46 and Example 3.32 above are checked
+as written. Every rewritten statement and proof elaborates to exactly the term it had before the rewrite, the books
+build, and the author has approved a comparison of Chapter 6A before and after the rewrite. From a fresh clone, `arta
+check` accepts a written proof of a theorem no book contains, stated in Axler's vocabulary; its statement page prints
+the reading and the definitions it rests on, and reading that page back gives the same statement. It refuses a proof of
+a different statement, and a heading whose reading needs a definition outside the books. The regression cases for these
+features pass.
 
 ## v0.5.0: book notation, part 2
 
