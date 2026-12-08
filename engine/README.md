@@ -32,6 +32,8 @@ checked, set `ARTA_RUNTIME_OBJECTS=off`; Lake's own build outputs and Mathlib's 
 
 ## What is here
 
+To read the source, start with the [reading guide](ArtaEngine/README.md): what each part does, and the order to read it in.
+
 Paths are relative to this directory; it has an `engine/` directory of its own.
 
 | Path | Contents |
