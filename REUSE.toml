@@ -8,11 +8,13 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Eric Allen"
 SPDX-License-Identifier = "Apache-2.0"
 
-# The root README, the semantics document and nine examples contain Axler's transcribed text.
+# The root README, the architecture document, the semantics document and nine examples contain
+# Axler's transcribed text.
 # Code, generated records and authored mathematical justifications retain their license.
 [[annotations]]
 path = [
     "README.md",
+    "ARCHITECTURE.md",
     "semantics/README.md",
     "examples/bessel_6_26/*.lean", "examples/bessel_6_26/README.md",
     "examples/bessel_6_26/source-map.tsv",

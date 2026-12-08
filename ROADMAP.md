@@ -49,7 +49,7 @@ the README's status line and the Shipped column) are regenerated at the tagged c
 heading to state the registered theorem, and replays an exported proof of that theorem through a kernel checker. It
 does not read proof text, so its record says that Arta's rules were not checked. The engine's README says how to
 install and run it. The release also publishes the engine's controls, the tests that show each check refusing what it
-must refuse, and *The Definition of Arta*, the language's specification, as Markdown in this repository.
+must refuse.
 
 **Tagged when**, from a fresh clone of the tag with no credentials, with the trusted runtime compiled from source and
 its store of compiled modules off, `arta check` accepts an exported proof of each of the eleven theorems. It refuses
@@ -79,6 +79,10 @@ meant. Formulas take the book's notation in four ways, and the transcribed books
 
 Headings may also use bounded products (`∏`).
 
+The release also publishes *The Definition of Arta*, the language's specification, as Markdown in this repository. It is
+normative: its rules are printed from the mechanized metatheory, and where the engine and the Definition disagree, the
+engine is wrong.
+
 **Tagged when** `arta check` accepts each of the eleven published proofs as written, and refuses the proof of Bessel's
 inequality with its last citation changed from 6.24 to 6.12. The forms of 2.19, 1.46 and Example 3.32 above are checked
 as written. Every rewritten statement and proof elaborates to exactly the term it had before the rewrite, the books
@@ -86,7 +90,7 @@ build, and the author has approved a comparison of Chapter 6A before and after t
 check` accepts a written proof of a theorem no book contains, stated in Axler's vocabulary; its statement page prints
 the reading and the definitions it rests on, and reading that page back gives the same statement. It refuses a proof of
 a different statement, and a heading whose reading needs a definition outside the books. The regression cases for these
-features pass.
+features pass. *The Definition of Arta* is published, with its rules printed from the metatheory.
 
 ## v0.5.0: book notation, part 2
 
@@ -104,9 +108,14 @@ An application still takes its arguments first, so `Re z ^ 2` means (Re z)², an
 parentheses. If they are ready, two groups of sentence forms come too: reasons given by recall, restatement,
 inspection and definition; and inline links, aims and proof endings. Otherwise they move to v0.6.0.
 
+Books become data. A book defines its own notions, in its own formulation, and the engine has no notion of any
+particular book or library built in: what it still knows about Axler's book moves into that book's pinned data.
+
 **Tagged when** each row of the table above is checked as written, the rendered page shows the parentheses for
 `Re z ^ 2`, and a juxtaposition that two of a book's declarations would read differently is refused, with a control
-that shows it. The regression cases for these features pass.
+that shows it. Three books read with changes to their data only, none to the engine: Axler's, the statement of the
+Riemann hypothesis in a Lean project built on Mathlib, and a small book with primitive notions of its own. The
+regression cases for these features pass.
 
 ## v0.6.0: complete
 

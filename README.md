@@ -37,7 +37,8 @@ This repository holds two implementations of Arta.
   source is published as it lands, and it checks no proofs yet. `arta check` arrives in v0.3.0 on December 18, for
   exported proofs of the same eleven theorems; written proofs follow in v0.4.0.
 
-The [roadmap](ROADMAP.md) gives each release's date and what must hold before it is tagged. The
+[The architecture of Arta](ARCHITECTURE.md) shows in five diagrams how the engine is built and what it trusts. The
+[roadmap](ROADMAP.md) gives each release's date and what must hold before it is tagged. The
 [status page](STATUS.md) says what the engine checks at the published commit, and the [changelog](CHANGELOG.md) what
 each release changed.
 
