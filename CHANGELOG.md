@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.0
+
+- Check exported proofs of the eleven theorems with `arta check`, and publish the engine's controls
+
 ## v0.2.0
 
 - Publish the engine's source and the roadmap of its releases
