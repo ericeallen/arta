@@ -1,0 +1,162 @@
+[
+  {
+    "name": "parallelogram",
+    "chapter": "Ch6A",
+    "title": "parallelogram equality",
+    "printed": "023faba055cc030eb1866ace3364ec21bab21e081d7e2617887c795f10ae445b",
+    "visible": [
+      "Corpus.Axler.InnerProductSpace",
+      "Corpus.Axler.innerSpaceNorm"
+    ],
+    "signatures": "3a1e9a97e85b955ef057c6fb0e161bc5c60e93142baad3e8b89e3aec01c0d754",
+    "interface": "de783afa4ea08a4b96a563d6c9876b52a6c598fd8660239db9d346e41393c448",
+    "headings": "e9b368adb237209a09c0a6dc13392070413f03b8dd44ef8305a2ced32adc05e4",
+    "challenge": "0e891c08c5fb0ef2af477b803209a6bd2b3f34f4901cbb84aa1d2dc52b322015"
+  },
+  {
+    "name": "scalar_neg_smul",
+    "chapter": "Ch2A",
+    "title": null,
+    "printed": "00ef11ba39d008eb6a6b6484fa5f1821316a608ef37826f31579161e74d4c2c7",
+    "visible": [],
+    "signatures": "2fe8ca3def3ad7ca6bfacfc114839764866de7c5a44d37c1cfd6f8a90a178410",
+    "interface": "4c3e241982fef078ed31f5a916c9d50754ead44c6a68d38b72c15f153938281e",
+    "headings": "bc14950ac853ead4f26cc49d2747071df41feb4bc806475dd96bb01380ce2060",
+    "challenge": "b3833ea025640fa5137e1808b560debcd605f0a7adea6759c76aad4ff3fd8f9c"
+  },
+  {
+    "name": "pythagoras",
+    "chapter": "Ch6A",
+    "title": "Pythagorean theorem",
+    "printed": "82c3aeb50d1fa262dde2c988bf26ab26a6a9e72caa4c3436a9653e6d5887d75e",
+    "visible": [
+      "Corpus.Axler.InnerProductSpace",
+      "Corpus.Axler.innerSpaceNorm",
+      "Corpus.Axler.IsOrthogonal"
+    ],
+    "rows": "302cf4109b007646aee8bf169ab96a0d8ff063613cfc5ab2baf23e6c0fc0d971",
+    "signatures": "c4ebee3d64ef282a0e0c2fa4e83e503e7ed0a3b4246b841d3a56e654729af4cc",
+    "interface": "a8505fbab3c6edf4edef935c4ec5d02d9925e993384ffcfb2a8d42c2eea99f9f",
+    "headings": "d19827add0ec6d36168293a421d8fa0ca0ac2e922aeeba982cf410ee43008d65",
+    "challenge": "760938fe6786014f8d3f9d8d4a0add48a27a2184f47eb8807c4fc86f2e5b7abf"
+  },
+  {
+    "name": "orthonormal_linIndep",
+    "chapter": "Ch6B",
+    "title": "orthonormal lists are linearly independent",
+    "printed": "63a17860319591dcc595927a397ef4c8392326eea43f36d106fff5610f966ed5",
+    "visible": [
+      "Corpus.Axler.InnerProductSpace",
+      "Corpus.Axler.IsOrthonormal",
+      "Corpus.Axler.LinIndep"
+    ],
+    "rows": "4c2798ccc7b2f69008fb4ad2a922a0076b38b29fbd479962fae906fb64af6253",
+    "signatures": "59134170a1bbb7513e80645ac0e77ef72b41e47b6a961fed2549e039ff458cac",
+    "interface": "5fee53c796e7ad2e3f5cb826df1b12a833813ad392f550a850963f160a41e661",
+    "headings": "1b8cdef4c8dbad61841e8418c8531b18a1a397ecaf20dce6161e9717357b6656",
+    "challenge": "d8cf84eef32da0f844e9882da8710362b8003f269eb74cdafdd8811e18dc48ec"
+  },
+  {
+    "name": "bessel",
+    "chapter": "Ch6B",
+    "title": "Bessel’s inequality",
+    "printed": "7d4cf2add7e367e808e3e95bd3eee45b6d443fd8e0acc2c8983d5ef7f41bf338",
+    "visible": [
+      "Corpus.Axler.InnerProductSpace",
+      "Corpus.Axler.innerSpaceNorm",
+      "Corpus.Axler.InnerProductSpace.inner_product",
+      "Corpus.Axler.IsOrthonormal"
+    ],
+    "rows": "060319fa69050d170127feaf41baf6806ba3d41f0d131366b9d4fc2aa22167c0",
+    "signatures": "cfd788b87bd9833228be0a27c449ee66df1264d5917ad5b8610886ef91e4fcb8",
+    "interface": "6008f93128c9d20735bbd071422661b624898e55c67610369f6ceafd253086c6",
+    "headings": "3ec061ec982ce6c314fb1841c2853da74dcb0acc73050268d8f7209860f6c00a",
+    "challenge": "9d654aa804abd47bdebddd6cff58e5680f33ca771fe4965877ee713dbd81e0a7"
+  },
+  {
+    "name": "ordered_degrees_independent",
+    "chapter": "Ch4",
+    "title": null,
+    "printed": "0939cdd453c00e9baabb4e4b35ce51e9a42aac1827457fbf3594670b48b552f0",
+    "visible": [
+      "Corpus.Axler.HasDegree",
+      "Corpus.Axler.LinIndep"
+    ],
+    "rows": "95f4f58e91bd80cb2e1d6e987d08c98a956ea4ae19398bdbe7794de42ec81627",
+    "signatures": "0573e496c107c2392c3694f93014522df2d5d2f4ce24fdeca3d43f518f6245fc",
+    "interface": "ddeec8a510158c59ffb79ac2034595e4f1273f2c3b146b092713bcc2064ba671",
+    "headings": "3d5a71a576b851d73841a04b963d85aabefb53fa85faaaa4cf2ee71edf88a956",
+    "challenge": "7d23c722edfeef5c0ad6d50e18de68709b7cab7e487760c2c3aa737877cdf505"
+  },
+  {
+    "name": "orthonormal_length_dim",
+    "chapter": "Ch6B",
+    "title": "orthonormal lists of the right length are orthonormal bases",
+    "printed": "740f02ee27562e59b19427bb2934f6fd07e82525df6be8b6541edd997a97f0a9",
+    "visible": [
+      "Corpus.Axler.InnerProductSpace",
+      "Corpus.Axler.dim",
+      "Corpus.Axler.IsOrthonormalBasis",
+      "Corpus.Axler.IsFiniteDimensional",
+      "Corpus.Axler.IsOrthonormal"
+    ],
+    "rows": "7fbd6210909e8408eb70cff5064508a746601a92f9d3c689cafe4e9391e7bcbe",
+    "signatures": "6cba3f629fe41cab6cf770f4d822683f11acd8a62e60d65ea14c7d40c4118c5c",
+    "interface": "263bb61fd56bcf295ab5f3a3efa07eb8d2f0e71338a6a25db8a8305bc6f2d96a",
+    "headings": "22a6b1e872468396351826711af7806007ea62625323eefc3e9980a28cc6bcf1",
+    "challenge": "06acf20adff7414c1b6b15293e3d8a0c51fb6bd03bfef2fcde832b484a545ea1"
+  },
+  {
+    "name": "norm_basic",
+    "chapter": "Ch6A",
+    "title": "basic properties of the norm",
+    "printed": "1de8bb5f2e24b202822f68cc37ee0afad4207b737f97973d8064746cef925cb7",
+    "visible": [
+      "Corpus.Axler.InnerProductSpace",
+      "Corpus.Axler.innerSpaceNorm"
+    ],
+    "signatures": "a699f73ddf0915331b378f28155c91ccfac0c3aebe2082ec6ef5359bbbb7aad6",
+    "interface": "3ca36a6a14725c152abc0edf4efbf50d4f63e84577f3183012d5d98fc738db44",
+    "headings": "d6ef92b810d3d27b096672bb88818743bd508a09560d7860bb56edc7f1127bf4",
+    "challenge": "aa2ff5c214a3f710dea488382ac9a740ef56b878be310a9f6a882983ec8f7c81"
+  },
+  {
+    "name": "zero_smul",
+    "chapter": "Ch1B",
+    "title": "the number 0 times a vector",
+    "printed": "dda5f5076b5a4d7d7f0051edc71a9e8f7a28c397d2a39a976e4219348d3fa5d2",
+    "visible": [],
+    "signatures": "a7bad209111211134fd605415d7e0679c31a91d952f30d27301e60715c3b00b8",
+    "interface": "ac6ab44bb84e65ada1a0948087810ea31d58deb93b01265c66abe8d059290279",
+    "headings": "1cff33dfa6fdbb29db08bab7d218f5d3cb9951383568ceada7fcb9cf7213fd7e",
+    "challenge": "c289433a73b3fc18b58ae39e9544c9dce571fcf64e9b0714152d8e2b449cb314"
+  },
+  {
+    "name": "orthogonality_zero",
+    "chapter": "Ch6A",
+    "title": "orthogonality and zero",
+    "printed": "ad2e39d1865d1ba3dcd32d353cd11b52180771496b797f45203f15bf09f86254",
+    "visible": [
+      "Corpus.Axler.InnerProductSpace",
+      "Corpus.Axler.IsOrthogonal"
+    ],
+    "rows": "302cf4109b007646aee8bf169ab96a0d8ff063613cfc5ab2baf23e6c0fc0d971",
+    "signatures": "2977cb0e080b8f875ca53771207c3f83266b7757ec410614a5e8abb4154d474c",
+    "interface": "4ce801697cc5a579727c6d02f344e3cd82a01111dbb0cb235f35e4482c716a65",
+    "headings": "1b8642920f13a5604c74dbf435709ccf7951c0ae3df0faecb4562f3a81064f8b",
+    "challenge": "96ddbf45c5645f8855ccf30e0bef7e63d69d61cd1c7a5bd69a0918ba5e550826"
+  },
+  {
+    "name": "linear_map_zero",
+    "chapter": "Ch3A",
+    "title": "linear maps take 0 to 0",
+    "printed": "0db26573053976335ec7066ac8ce570cf18d9182fed93437a6e4566c8cf935cf",
+    "visible": [
+      "Corpus.Axler.LinearMap"
+    ],
+    "signatures": "116032204f93ba7875f6220757151064396dc863919dfa063acbe6a9c1aae319",
+    "interface": "5f1f45d3584a70cfefad32ae220f8526bffc215336eea332abda9e7ce015422e",
+    "headings": "fb2350e41cc4269588464221ab294cf4af36299c342fbd516ca3a66ba5745bcb",
+    "challenge": "9a3f2f1d8ea30ae39108cbfd7fae31229d8a93da97c463214745c6602801cca0"
+  }
+]

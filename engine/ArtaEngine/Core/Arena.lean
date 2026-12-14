@@ -5,20 +5,78 @@ import ArtaEngine.InputLimits
 public import Lean.Data.Json.FromToJson
 import Lean.Data.Json.Parser
 
+/-!
+# Export arenas
+
+This file reads and writes Lean's NDJSON export format (version `3.1.0`) as an in-memory directed
+acyclic graph (DAG) of shared names, universe levels, expression cells and declaration records.
+`Codec.lean` materializes typed `Tm` terms from an `Arena`, and `Compare.lean` compares records
+directly on arena cells without expanding shared subterms.
+
+## Design decisions
+
+**DAG sharing with precomputed tree sizes.** Export streams share repeated subexpressions by
+referring to earlier table indices (`in` for names, `il` for levels, `ie` for expressions).
+Indices must appear in ascending order and every reference must point backward, so cycles cannot
+form. Because a small DAG can still unfold into an exponentially large tree, `insertCell` records
+each cell's expanded `weight` (clamped at `cap + 1`) and `depth` as rows arrive; `Codec.lean`
+checks those bounds before materializing any term.
+
+**Canonical JSON and pre-parse resource bounds.** `parseLine` enforces the line byte ceiling
+(`InputLimits.lineBytes`), runs `readJson` to bound container nesting (16), decimal digits (256)
+and exponent magnitude (256) before `Json.parse` builds any numbers, and rejects any row whose
+bytes differ from `j.compress` of its parse. That rejects ambiguous JSON formatting and stops
+bignum or deep-nesting inputs before the parser allocates.
+
+**Unit-checked declarations.** `addHeader` requires exact JSON keys and valid backward references
+for each declaration kind. For an `inductive` unit, `checkUnit` verifies that the unit's types,
+constructors and recursors agree before the record closes, preventing a later record from
+supplying a missing member.
+
+**Sealed cell tables.** `Arena`'s constructor and cell arrays are private. Outside callers read
+counts, `RecordView` summaries and re-encoded lines (`writeLine`); friend modules in Core decode
+and compare the internal cells.
+
+## The parts of this file
+
+1. Public record metadata: `StreamKind`, `Hints`, `Safety`, `QuotKind`, `RecordKind` and
+   `RecordView`.
+2. Wire cells and canonical JSON parsing: `NameCell`, `UCell`, `Cell`, `Row`, `readJson` and
+   `parseLine`.
+3. Arena construction and validation: `TreeSize`, `SizedName`, `Arena`, `checkParameters`,
+   `addHeader`, `checkUnit`, `Arena.read` and query/export helpers.
+
+## Lean notation used here
+
+See `Term.lean` and `Types.lean` for earlier notation.
+- `·` builds a short anonymous function: `(·.view)` means `fun x => x.view`.
+- `A ⊕ B` is a disjoint union with constructors `.inl` and `.inr`.
+- `s!"… {x} …"` is an interpolated string; `«partial»` escapes a Lean keyword used as a name.
+-/
+
 public section
 namespace ArtaEngine.Core
 open Lean (Json Name toJson)
+
+/-! ## Public record metadata
+
+These types expose the non-term metadata of each exported declaration (reducibility hints, safety,
+quotient kind and inductive/recursor shapes) while its type and value terms remain indexed inside
+the arena. -/
 
 /-- An export keeps theorem values on the arena. A witness stream has no declarations. -/
 inductive StreamKind where | declarations | witness
   deriving BEq
 
+/-- Lean's unfolding preference for a definition: never unfold, unfold eagerly or by height. -/
 inductive Hints where | opaque | abbrev | regular (height : Nat)
   deriving BEq, Repr
 
+/-- Lean's safety classification for a definition. -/
 inductive Safety where | safe | unsafeCode | «partial»
   deriving BEq, Repr
 
+/-- Which of the four built-in quotient primitives a quotient declaration names. -/
 inductive QuotKind where | type | ctor | lift | ind
   deriving BEq, Repr
 
@@ -42,6 +100,12 @@ structure RecordView where
   levelParams : Array Name
   kind : RecordKind
   deriving BEq, Repr
+
+/-! ## Wire cells and canonical JSON parsing
+
+Each NDJSON line encodes either a table cell (`in` name, `il` level, `ie` expression) referencing
+earlier table indices or a declaration record. For example, `{"ie":2,"app":{"arg":1,"fn":0}}`
+defines expression cell 2 as the application of cell 0 to cell 1. -/
 
 private inductive NameCell where
   | str (parent : Nat) (text : String)
@@ -120,6 +184,7 @@ private def Cell.read (tag : String) (j : Json) : Parse Cell := do
   | "natVal" =>
     let text ← j.getStr?
     let some n := text.toNat? | throw "invalid natural literal"
+    -- Reject leading zeros or alternate spellings so natural literals round-trip byte-for-byte.
     unless toString n == text do throw "noncanonical natural literal"
     return .lit (.nat n)
   | "strVal" => return .lit (.str (← j.getStr?))
@@ -171,6 +236,7 @@ def readJson (line : String.Slice) (context : String) : Work Json := do
       digits := 0
       exponent := none
       quoted := c == '"'
+      -- Wait until a non-number delimiter before updating nesting, so digits stay grouped.
       if c == '[' || c == '{' then
         nesting := nesting + 1
         if nesting > 16 then return ← Work.exhausted
@@ -240,6 +306,11 @@ private def Row.json : Row → Json
         (Json.mkObj [("name",n),("nondep",toJson flag),("type",t),("value",v),("body",b)])
   | .decl d => Json.mkObj [(d.kind.wire,d.fields)]
 
+/-! ## Arena construction and queries
+
+As rows stream in, the arena validates sequential indices, backward references, name sizes and
+inductive unit consistency, recording each cell's expanded `TreeSize` (`weight` and `depth`). -/
+
 private structure TreeSize where
   weight : Nat := 1
   depth : Nat := 1
@@ -256,9 +327,12 @@ set_option genSizeOf false in
 /-- Arena readers propagate the shared wire-name bound as resource exhaustion. -/
 abbrev SizedName := InputName
 
+/-- The root anonymous name of size zero. -/
 abbrev SizedName.anonymous : SizedName := InputName.empty
+/-- Extract the underlying `Lean.Name` from a size-bounded name. -/
 abbrev SizedName.name (n : SizedName) := InputName.name n
 
+/-- Append a string or numeric component, exhausting fuel if the wire-name bound is exceeded. -/
 def SizedName.append (parent : SizedName) (part : String ⊕ Nat) : Work SizedName :=
   match parent.append? part with
   | some next => pure next
@@ -274,10 +348,12 @@ private structure Roots where
   rules : Array Nat := #[]
 
 set_option genSizeOf false in
+/-- A validated NDJSON export stream held as indexed DAG tables and declaration headers. -/
 structure Arena (kind : StreamKind) where
   private mk ::
   private metadata : Json
   private cap : Nat
+  -- Index 0 in the name and level tables is implicitly anonymous / level zero.
   private names : Array SizedName := #[.anonymous]
   private levels : Array (Sized UCell) := #[⟨.zero,{}⟩]
   private terms : Array (Sized Cell) := #[]
@@ -500,7 +576,9 @@ def Arena.read (k : StreamKind) (treeLimit : Nat) (input : String) : Work (Arena
     a ← a.readLine ((row.dropSuffix? '\n').getD row)
   return a
 
+/-- Total lines in the stream, including the leading metadata header line. -/
 def Arena.lineCount (a : Arena k) := a.rows.size + 1
+/-- Number of expression cells in the arena. -/
 def Arena.termCount (a : Arena k) := a.terms.size
 
 /-- Visit each referenced cell once, in first-occurrence order. A projection
@@ -524,10 +602,12 @@ def Arena.declarationCount (a : Arena k) := a.records
 /-- Declaration names, in stream order. -/
 def Arena.declarations (a : Arena k) : Array Name := a.order
 
+/-- Look up a declaration's `RecordView` by name, returning `none` if absent. -/
 def Arena.findRecord? (a : Arena k) (n : Name) : Work (Option RecordView) := do
   Work.spend
   return a.decls[n]?.map (·.view)
 
+/-- Look up a declaration's `RecordView` by name, refusing if absent. -/
 def Arena.recordView (a : Arena k) (n : Name) : Work RecordView := do
   let some d ← a.findRecord? n | refuse s!"unknown declaration {n}"
   return d

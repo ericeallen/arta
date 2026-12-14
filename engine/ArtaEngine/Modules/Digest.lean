@@ -1,14 +1,21 @@
 module
 
 public section
-/-! SHA-256 of immutable Arta inputs (FIPS 180-4). -/
+/-! # Module digests
+
+Self-contained FIPS 180-4 SHA-256 digests for `ArtaEngine.Modules`. Unlike `Core.Digest` (which runs
+inside the fuel-metered `Core.Work` monad), this module has no `Core` import or step budget and also
+provides `Digest.parse` to validate externally supplied 64-character lowercase hex digests behind a
+`private mk ::` constructor. -/
 namespace ArtaEngine.Modules
 
+/-- A validated 64-character lowercase hexadecimal SHA-256 digest. -/
 structure Digest where
   private mk ::
   hex : String
   deriving BEq, Repr
 
+/-- Validate an externally supplied 64-character lowercase hex SHA-256 digest. -/
 def Digest.parse (hex : String) : Except String Digest := do
   unless hex.length == 64 && hex.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do
     throw "expected a lowercase SHA-256 digest"
@@ -61,7 +68,9 @@ private def State.compress (initial : State) (byte : Fin 64 → UInt8) : State :
   return ⟨initial.a + s.a, initial.b + s.b, initial.c + s.c, initial.d + s.d,
           initial.e + s.e, initial.f + s.f, initial.g + s.g, initial.h + s.h⟩
 
+/-- Compute the SHA-256 digest of `bytes` and format it as 64 lowercase hex characters. -/
 def Digest.ofBytes (bytes : ByteArray) : Digest := Id.run do
+  -- Append 0x80, zero padding, and the 64-bit big-endian bit length to fill 64-byte blocks.
   let blocks := (bytes.size + 72) / 64
   let paddedByte (i : Nat) : UInt8 :=
     if h : i < bytes.size then bytes[i]

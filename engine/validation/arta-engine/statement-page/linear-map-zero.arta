@@ -1,0 +1,13 @@
+namespace Corpus.Axler
+compass_book source Axler2024
+open Arta.Almanac.RealOrComplex hiding RCLike
+open Arta.Almanac.Field Arta.Almanac.FiniteSums
+open scoped BigOperators Classical
+open scoped Corpus.Axler
+Throughout, let F be ℝ or ℂ.
+Throughout, let V be a vector space over F.
+Throughout, let W be a vector space over F.
+Theorem 3.10 linear_map_zero (linear maps take 0 to 0)
+  Let T be a linear map from V to W.
+  Then T 0 = 0.
+end Corpus.Axler

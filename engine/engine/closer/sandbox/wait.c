@@ -66,6 +66,7 @@ static int parse_u64(const char *s, unsigned long long *out) {
     return 0;
 }
 
+/* Confirm fds 3..5 exist and close every higher descriptor before dropping privileges. */
 static void close_all_except_protocol(void) {
     for (int fd = ARTA_REQUEST_FD; fd <= ARTA_RECORD_FD; fd++)
         if (fcntl(fd, F_GETFD) == -1) fail("arta-wait: protocol descriptor missing");
@@ -74,6 +75,8 @@ static void close_all_except_protocol(void) {
 
 static int in_bounding_set(int cap) { return prctl(PR_CAPBSET_READ, (long)cap, 0L, 0L, 0L) == 1; }
 
+/* Ensure `/scratch` is mounted noexec,nosuid,nodev (remounting outside `--container`), then
+ * clear ambient, bounding, effective, permitted, and inheritable capability sets and re-check. */
 static void seal_scratch_and_drop_capabilities(int container) {
     if (!container && mount(NULL, SCRATCH, NULL, MS_REMOUNT | MS_BIND | MS_NOEXEC | MS_NOSUID | MS_NODEV, NULL) != 0)
         fail("arta-wait: cannot remount scratch noexec,nosuid,nodev");
@@ -104,6 +107,8 @@ static void set_limit(int resource, unsigned long long value) {
     if (setrlimit(resource, &r) != 0) _exit(SETUP_FAILED);
 }
 
+/* Child setup before `execve`: tie lifetime to supervisor via `PR_SET_PDEATHSIG`, close the
+ * record pipe and stdio, enforce core/CPU/AS limits, and exec the worker with an empty envp. */
 static void start_worker(const struct limits *l, char *const argv[]) {
     if (prctl(PR_SET_PDEATHSIG, SIGKILL, 0L, 0L, 0L) != 0) _exit(SETUP_FAILED);
     if (getppid() == 1) _exit(SETUP_FAILED); /* the supervisor is already gone */

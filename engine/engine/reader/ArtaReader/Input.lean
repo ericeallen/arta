@@ -1,11 +1,30 @@
 module
 public import ArtaReader.Export
 
+/-!
+# Reader Request Wire Decoder
+
+Decodes JSON formula requests sent to `arta-reader`: expression node DAGs (`DecodedNodes`), local
+captured contexts, lexical `Scope` tables, optional expected types, and raw book-row payloads.
+
+**Design choices:**
+- **Two-phase decoding separates engine faults from author refusals.** Phase 1 (`decodeNodes`,
+  `decodeRequest`) checks the wire format of every node, active instance, and local entry first,
+  throwing `Search` (machine) errors on malformed protocol data while merely recording any
+  unresolved term or universe metavariable inside `DecodedNodes.unresolved`. Phase 2
+  (`RequestWire.judge`) runs only after phase 1 passes, reporting author defects (first unresolved
+  metavariable in node order, then anonymous visible locals) as `Refusal`.
+- **Fuel-bounded DAG decoding.** `levelAt` bounds universe nesting by `fuel` (throwing on deeper
+  inputs), and `decodeNodesUnder` charges `Search.step` once per JSON node so oversized graphs
+  exhaust the request's allowance while malformed nodes throw machine-input errors.
+-/
+
 public section
 
 namespace ArtaReader
 open Lean
 
+/-- Decodes a JSON array of string and natural components into a `Lean.Name`. -/
 def nameFrom (j : Json) : Read Name := do
   (← j.getArr?).foldlM (init := Name.anonymous) fun n k =>
     if let .str s := k then pure (.str n s) else return .num n (← k.getNat?)
@@ -110,9 +129,13 @@ def readNodes (sigs : Signatures) (nodes : Array Json) (fuel : Nat) (universes :
   let term ← liftM (m := Read) ((← d.judge.run).mapError (·.message))
   return (Array.finRange d.size).map term
 
+/-- A scope names its names by exactly one of a module, whose declarations it reads, and captured
+bindings. -/
 private def scopeBindings (j : Json) : Read NameBindings := do
-  let some raw := (field j "bindings").toOption
-    | return .declarations ((← (field j "module").toOption.mapM nameFrom).getD .anonymous)
+  let raw ← match (field j "bindings").toOption, (field j "module").toOption with
+    | some raw, none => pure raw
+    | none, some module => return .declarations (← nameFrom module)
+    | _, _ => throw "scope needs exactly one of bindings and module"
   let mut bindings : Std.HashMap Name (List Name) := {}
   for group in ← raw.getArr? do
     let #[parent, entries] ← group.getArr? | throw "invalid scope binding group"
@@ -133,6 +156,11 @@ private def scopeBindings (j : Json) : Read NameBindings := do
   return .captured bindings
 
 private def scopeFrom (j : Json) : Read Scope := do
+  -- scopeBindings checks the exclusive choice separately so it can name both alternatives.
+  let keys := (← j.getObj?).toList.map Prod.fst
+  unless keys.filter (fun k => k != "module" && k != "bindings") ==
+      ["moduleConstants", "namespace", "opens", "scoped"] do
+    throw "unexpected reader input fields"
   let opens ← (← (← field j "opens").getArr?).toList.mapM fun op => do
     match ← op.getArr? with
     | #[.str "open", ns, ex] => return OpenName.simple (← nameFrom ns) (← (← ex.getArr?).toList.mapM nameFrom)
@@ -147,6 +175,8 @@ private def scopeFrom (j : Json) : Read Scope := do
     bindings := ← scopeBindings j
   }
 
+/-- Validated formula request ready for parsing and elaboration: source text, scoped binders and
+`Context`, and optional expected type. -/
 structure Request where
   text : String
   binders : Binders
@@ -173,7 +203,7 @@ private def DecodedNodes.raw (d : DecodedNodes) (i : Fin d.size) : Expr := d.exp
 projected inputs of an E-A observation enter this decoder. -/
 def decodeRequest (sigs : Signatures) (j : Json) (fuel : Nat) : Search RequestWire := do
   let keys := (← j.getObj?).toList.map Prod.fst
-  unless keys.filter (fun k => k != "quotation" && k != "bookRows") == ["expected","generalize","instances","nodes","scope","source","start","telescope","version"] do
+  unless keys == ["bookRows","expected","generalize","instances","nodes","quotation","scope","source","start","telescope","version"] do
     throw "unexpected reader input fields"
   unless (← (← field j "version").getNat?) == 1 do throw "unsupported context format"
   let nodes ← decodeNodes sigs (← (← field j "nodes").getArr?) fuel []
@@ -203,11 +233,11 @@ def decodeRequest (sigs : Signatures) (j : Json) (fuel : Nat) : Search RequestWi
   let scope ← scopeFrom (← field j "scope")
   let pos ← (← field j "start").getNat?
   let heading ← (← field j "generalize").getBool?
-  let quotation ← ((field j "quotation").toOption.mapM Json.getBool?).map (·.getD false)
+  let quotation ← (← field j "quotation").getBool?
   if heading && quotation then throw "inconsistent formula site"
   let site := if quotation then FormulaSite.quotation else if heading then .heading else .ordinary
   let expected ← optTerm (← field j "expected")
-  let rows ← liftM (m := Read) <| (field j "bookRows").toOption.mapM Json.getArr?
+  let rows ← (← field j "bookRows").getArr?
   let text ← (← field j "source").getStr?
   let scope := {scope with site}
   let telescope ← Context.checkSnapshot sigs scope (.num (`_artaFresh) pos) locals
@@ -219,7 +249,7 @@ def decodeRequest (sigs : Signatures) (j : Json) (fuel : Nat) : Search RequestWi
         else pure (some ⟨context, some (← Term.fromWire context.binders e)⟩)
     | none, some e => Search.within "expected" do Term.checkWire locals.length e; pure none
     | none, none => pure none
-  return ⟨nodes, locals, typed, scope, text, rows.getD #[]⟩
+  return ⟨nodes, locals, typed, scope, text, rows⟩
 
 /-- Phase 2 of a request: the author's defects, in their old order. The first unresolved
 metavariable in node order comes first, then an anonymous visible local. -/

@@ -1,13 +1,28 @@
 module
 public import ArtaReader.Canonical
 
-/-! The term-mode and descent judgments of R1.3, after level determination,
-scope checking and key normalization. An output can bind a whole variable.
-The variables of the row telescope stay distinct from indices opened under Π. -/
+/-!
+# Typeclass Row Mode and Termination Checking
+
+Checks static admission conditions on typeclass instance rows before they enter the canonical
+resolution table:
+- **Mode correctness (`ModeCheck`).** Every input to every guard premise, every conclusion output,
+  and the emitted template must be determined by the head's inputs, earlier guard outputs, or
+  guard witnesses, and no input pattern may be higher-order except a coordinate family applied to
+  its rigid `Π` index (`inputShape`).
+- **Well-founded descent (`ModeCheck.premise`).** Cross-class premises must strictly decrease in
+  the declared class rank vector (`classes`); same-class recursive premises must strictly decrease
+  in input node size without increasing any variable's multiplicity, or strictly decrease a closed
+  natural offset (`literalDescent`, `belowOffset`) when `needsLiteralMeasure` is enabled.
+- **Captured-structure agreement (`Capture`) and typing probes (`templateTyping`).** Ensures a
+  structure captured in an input pattern is checked against its elected guard via `Agreement` and
+  emits a reflexivity typing probe certifying that the template has the declared result type.
+-/
 public section
 namespace ArtaReader.RowAdmission
 open Lean
 
+/-- Mode classification of one argument slot in a typeclass application. -/
 inductive Slot (Γ : Binders) where
   | input (value : Term Γ)
   | semiOutput (value : Term Γ)
@@ -118,6 +133,7 @@ private def inputShape (depth : Nat) (coordinate : Bool) : Term Γ → Bool
 private def rank (classes : List Name) (n : Name) : Read Nat :=
   (classes.idxOf? n).elim (throw s!"unranked class {n}") pure
 
+/-- Running mode-and-descent state threaded left to right across a row's guard premises. -/
 structure ModeCheck (Γ : Binders) where
   private mk ::
   source : Name

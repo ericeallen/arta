@@ -22,12 +22,15 @@ structure ShapingRows where
   declarations : Array Json
   owners : Array Name
   inputLength : Nat
+  digest : Option Digest := none
 
-def ShapingRows.empty : ShapingRows := ⟨#[], #[], 0⟩
+def ShapingRows.empty : ShapingRows := ⟨#[], #[], 0, none⟩
 
 def ShapingRows.read (source : String) : ArtaReader.Read ShapingRows := do
   let rows ← (← Json.parse source).getArr?
-  return ⟨rows, ← rows.mapM ArtaReader.bookRowOwner, source.length⟩
+  let owners ← rows.mapM ArtaReader.bookRowOwner
+  let digest := if rows.isEmpty then none else some (Digest.ofBytes (Json.arr rows).compress.toUTF8)
+  return ⟨rows, owners, source.length, digest⟩
 
 structure ShapingBase where
   chapter : ChapterId
@@ -165,7 +168,7 @@ private inductive BinderPurpose where
 lexicon's checked `Ident`; only an instance or a hypothesis, which the author did not name, has none. -/
 private def addBinder {Γ : ArtaReader.Binders} (ctx : ArtaReader.Context Γ)
     (standing : Array StandingBinder) (explicit : Bindings) (written : Option ArtaReader.Ident)
-    (domain : ArtaReader.Term Γ) (visibility : BinderInfo) (purpose : BinderPurpose) : Except String Bindings := do
+    (domain : ArtaReader.Term Γ) (visibility : BinderInfo) (purpose : BinderPurpose) : ArtaReader.Search Bindings := do
   let name : Name := written.elim .anonymous ArtaReader.Ident.name
   if let some token := written then
     if (standing ++ explicit.binders).any (·.name == name) then throw s!"binder already in scope: {token}"
@@ -176,7 +179,8 @@ private def addBinder {Γ : ArtaReader.Binders} (ctx : ArtaReader.Context Γ)
   | .fact, .data => throw "Suppose requires a proposition"
   | _, _ => pure ()
   let count := if checked matches .sort (.succ (.param _)) then 1 else 0
-  return ⟨explicit.binders.push ⟨name,checked.toWireExpr,visibility,none⟩, explicit.universeCount + count⟩
+  let erased ← liftM checked.toWireExpr
+  return ⟨explicit.binders.push ⟨name,erased,visibility,none⟩, explicit.universeCount + count⟩
 
 private def addBindings (base : ShapingBase) (scope : ChapterScope) (atByte : Nat)
     (explicit : Bindings) (text : String) (standing : Bool) : ArtaReader.FormulaRead Bindings := do
@@ -211,11 +215,11 @@ private def addBindings (base : ShapingBase) (scope : ChapterScope) (atByte : Na
               out ← addBinder ctx scope.standing out (some n) carrier visibility .data
               let ⟨binders, current, _⟩ ← atSite base scope groupSite out.binders
               let carrier ← readTerm base current subject none
-              let parameter ← ArtaReader.Term.fromWire binders arg.toWireExpr
+              let parameter ← ArtaReader.Term.fromWire binders (← liftM arg.toWireExpr)
               let inst ← current.call className [u] #[carrier,parameter]
               out ← addBinder current scope.standing out none inst .instImplicit .synthesized
               resolved := true
-      unless resolved do throw (.refused s!"unavailable standing noun: {phrase}")
+      unless resolved do throw (.noVerdict s!"unavailable standing noun: {phrase}")
     else
       let (names, domain) ← ordinaryBinding atByte group
       let ⟨_, tree⟩ ← base.parseAtSite ctx domain
@@ -290,16 +294,20 @@ private def heading (base : ShapingBase) (scope : ReadingScope) (command : Sourc
         liftM (addBinder ctx scope.standing arguments none prop .default .fact)
     else throw (.unavailable s!"unsupported heading clause: {clause}")
   unless conclusion.startsWith "Then " do throw (.unavailable "heading requires a supported conclusion")
-  let closedClaim ← formulaReading do
-    let ⟨_, ctx, _⟩ ← atSite base scope conclusionSite arguments.binders
-    return ctx.close (← readTerm base ctx (conclusion.drop 5).toString (some (.sort .zero)))
   let origins := List.replicate scope.standing.size true ++ List.replicate arguments.binders.size false
-  let (parameterCount, closed) ← (closeClaim origins closedClaim).mapError .unavailable
-  let target := closed.toWireExpr
+  let (parameterCount, closed, target) ← formulaReading do
+    let ⟨_, ctx, _⟩ ← atSite base scope conclusionSite arguments.binders
+    let closedClaim := ctx.close (← readTerm base ctx (conclusion.drop 5).toString (some (.sort .zero)))
+    -- closeClaim's error is no verdict, which formulaReading reports as unavailable.
+    let (parameterCount, closed) ← match closeClaim origins closedClaim with
+      | .ok closing => pure closing
+      | .error why => throw (.noVerdict why)
+    return (parameterCount, closed, ← liftM closed.toWireExpr)
   let levels ← headingUniverses closed
   return {record := .theoremHeader ⟨n, levels, target⟩ [n], kind, parameterCount, origin := .written command.span,
           item := parsed.item.map (fun (k, part) => .item base.publishedSource
-            (if kind == .conjecture then `Conjecture else `Theorem) k part)}
+            (if kind == .conjecture then `Conjecture else `Theorem) k part),
+          title := parsed.title}
 
 private def opening (tokens : List String) : Except String (Array Opening) := do
   match tokens with

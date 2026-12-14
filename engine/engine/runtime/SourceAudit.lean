@@ -3,15 +3,23 @@ import Lean.Elab.Import
 import Lean.Util.Path
 import ArtaSealRegistry
 
-/-! Build-time token audit. Parse with the pinned toolchain's grammar without elaborating
-any command in the inspected files. The auditor is not linked into the trusted runtime. -/
+/-! # Build-time declarative source audit
+
+Parse trusted source files with Lean's pure installed grammar (without elaborating commands or
+loading imports) before compilation and caching in `engine/runtime/objects.py`. `checkSource`
+rejects the metaprogramming, FFI, initialization, dynamic-loading, and axiom tokens/stems listed in
+`forbidden` and all `#` commands and `run_` atoms, enforces optional `--forbid-import=<Prefix>` flags,
+and checks `ArtaSealRegistry`
+(`import all` restricted to friends, legacy non-`module` seal checks, and no `open private` outside
+`ArtaEngine.Core`). -/
 
 open Lean
 
+/-- True for any reserved escape-hatch, metaprogramming, FFI, or dynamic-loading token/stem. -/
 private def forbidden (word : String) : Bool :=
   ["implemented_by", "extern", "unsafe", "withPtrEq", "sorry", "admit", "initialize",
    "builtin_initialize", "csimp", "macro", "macro_rules", "elab", "elab_rules", "syntax",
-   "declare_syntax_cat", "include_str", "run_cmd", "enableInitializersExecution", "#eval",
+   "declare_syntax_cat", "include_str", "enableInitializersExecution",
    "axiom", "notation", "infix", "infixl", "infixr", "prefix", "postfix", "init",
    "builtin_init"].contains word ||
   ["importModules", "readModuleData", "loadModuleData", "evalConst", "loadDynlib",
@@ -22,24 +30,35 @@ private def forbiddenPart : Name → Option String
   | .num p _ => forbiddenPart p
   | .str p s => if forbidden s then some s else forbiddenPart p
 
-private partial def firstForbidden : Syntax → Option String
+/-- Recursively scan parsed `Syntax` for any `forbidden` atom or identifier component, skipping
+string/char literals and doc comments, and checking only the value inside `(init := e)`. -/
+private partial def firstForbidden (commands : Parser.SyntaxNodeKindSet) (parent : SyntaxNodeKind) :
+    Syntax → Option String
   | .missing => none
-  | .atom _ s => if forbidden s then some s else none
+  | .atom _ s =>
+    -- run_tac is a tactic. Only # needs a command parent to distinguish it from #[…] and #v[…].
+    if forbidden s || s.startsWith "run_" || (s.startsWith "#" && commands.contains parent) then
+      some s
+    else none
   | .ident _ _ n _ => forbiddenPart n
   | .node _ kind children =>
     if [strLitKind, interpolatedStrLitKind, charLitKind, ``Parser.Command.moduleDoc,
         ``Parser.Command.docComment].contains kind then none
     else if kind == ``Parser.Term.namedArgument && children[1]?.any (·.getId == `init) then
       -- In (init := e) the label names a fold argument. Its value is still code.
-      firstForbidden children[3]!
-    else children.findSome? firstForbidden
+      firstForbidden commands kind children[3]!
+    else children.findSome? (firstForbidden commands kind)
 
+/-- Parse and audit one source file's header, imports, seal rules, and every top-level command. -/
 private def checkSource (env : Environment) (forbiddenImports : List Name) (client : Name)
     (source : System.FilePath) : IO Unit := do
   let ctx := Parser.mkInputContext (← IO.FS.readFile source) source.toString
   let (header, start, messages) ← Parser.parseHeader ctx
   let failSeal := fun (reason : String) => throw (IO.userError s!"{source.withExtension ""}: {reason}")
-  if let some word := firstForbidden header then
+  let some commands := Parser.getParserCategory? env `command
+    | throw (IO.userError "missing Lean command grammar")
+  let scan := firstForbidden commands.kinds .anonymous
+  if let some word := scan header then
     throw (IO.userError s!"{source.withExtension ""}: forbidden source token {word}")
   let moduleHeader := Elab.HeaderSyntax.toModuleHeader header
   for imp in moduleHeader.imports do
@@ -63,15 +82,17 @@ private def checkSource (env : Environment) (forbiddenImports : List Name) (clie
     let (cmd, next, msgs) := Parser.parseCommand ctx {env, options := {}} state messages
     state := next
     messages := msgs
-    if let some word := firstForbidden cmd then
+    if let some word := scan cmd then
       throw (IO.userError s!"{source.withExtension ""}: forbidden source token {word}")
     if Parser.isTerminalCommand cmd then break
   if messages.hasUnreported then
     for msg in messages.toList do IO.eprintln (← msg.toString)
     throw (IO.userError s!"failed to parse {source}")
 
+/-- CLI entry point: accept either `--forbid-import=P … FILE …` or alternating `MODULE FILE …`. -/
 def main (sources : List String) : IO Unit := do
   let (options, sources) := sources.span (·.startsWith "--forbid-import=")
+  if sources.isEmpty then throw (IO.userError "expected at least one source file")
   let forbiddenImports := options.map fun opt => (opt.dropPrefix "--forbid-import=").toString.toName
   initSearchPath (← findSysroot)
   -- Load only the installed Lean grammar. Never process the input module's imports.

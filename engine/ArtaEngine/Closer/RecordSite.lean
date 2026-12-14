@@ -2,6 +2,11 @@ module
 public import ArtaEngine.GeneratedName
 
 public section
+/-! # Closer record-site naming
+
+Pre-allocate the private declaration names for one closer invocation (main result theorem, optional
+contradiction witness, and numbered auxiliary theorems) from `(chapter, ordinal, sentence, site)`
+through `GeneratedName` before any worker runs, keeping naming caller-owned. -/
 namespace ArtaEngine.Closer
 open Lean
 
@@ -12,6 +17,7 @@ structure RecordSite where
   root : Name
   owner : AuxiliaryOwner
 
+/-- Default site used for standalone closer checks outside a chapter (`_arta_slot`, `_arta_aux`). -/
 def RecordSite.standalone : RecordSite := ⟨`_arta_slot, .standalone⟩
 
 /-- The root is the generated name of the sentence's `site`-th closer, so a book
@@ -27,12 +33,15 @@ def RecordSite.inChapter (chapter : Name) (ordinal : Nat) (sentence : Name) (sit
 source slot and are fixed before any candidate arrives. -/
 inductive CloserResultPart where | parent | falseWitness
 
+/-- Name of the main theorem (`site.root`) or its paired `_false` contradiction witness. -/
 def RecordSite.resultName (site : RecordSite) : CloserResultPart → Name
   | .parent => site.root
   | .falseWitness => (GeneratedName.falseWitness site.root).spelling
 
+/-- Prefix shared by all auxiliary theorem names allocated for this site. -/
 def RecordSite.auxiliaryPrefix (s : RecordSite) : Name := s.owner.prefixName
 
+/-- Name of the `ordinal`-th auxiliary theorem emitted for this site. -/
 def RecordSite.auxiliary (s : RecordSite) (ordinal : Nat) : Name :=
   (GeneratedName.auxiliary s.owner ordinal).spelling
 

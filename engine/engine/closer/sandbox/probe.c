@@ -41,10 +41,12 @@ static long raw_mmap(unsigned long addr, unsigned long len, unsigned long prot, 
 
 static const unsigned long FD_MINUS_ONE = 0xffffffffffffffffUL;
 
+/* Fault in one byte per 4 KiB page so backing physical memory is actually committed. */
 static void touch(volatile unsigned char *p, size_t n) {
     for (size_t i = 0; i < n; i += 4096) p[i] = (unsigned char)i;
 }
 
+/* Exercise the three allowed memory syscalls (`brk`, anonymous RW `mmap`, `munmap`) after seal. */
 static int grow_private_heap(void) {
     unsigned char *heap = brk_alloc(64 * MiB);
     if (!heap) return -1;

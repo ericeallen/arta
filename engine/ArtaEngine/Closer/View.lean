@@ -1,18 +1,24 @@
 module
 public import ArtaEngine.Core.Adapter
 
-/-! The closer uses `View` to work with the helper's projection without importing it.
-A view is applied to closed terms and to leaves only, so no context is built over `V` and no formation is needed there: roles are decided
-once, in the real signature, and carried by position. -/
+/-! # Closer view abstraction and witness compilation
+
+Define the `View I` boundary between the closer pipeline and `HelperProjection`, together with
+`CandidateBody` (`.assembled`, `.lets`, or `.leaf`) and `CandidateBody.compile` for compiling
+closer witnesses uniformly into either the worker view or the real chapter. `View I` exposes no raw
+`V → I` translation: callers recover a real-signature term only through `checkProof`, which verifies
+the witness in both `V` and `I`. -/
 public section
 namespace ArtaEngine.Closer
 open ArtaEngine.Core
 
+/-- A decoded wire witness arena paired with a bounds-checked root term index. -/
 structure WitnessBlock where
   private mk ::
   arena : Arena .witness
   root : Fin arena.termCount
 
+/-- Validate `index < arena.termCount` and package a `WitnessBlock`. -/
 def WitnessBlock.atIndex (arena : Arena .witness) (index : Nat) : Work WitnessBlock := do
   if h : index < arena.termCount then return ⟨arena, ⟨index, h⟩⟩
   else refuse s!"root index {index} outside term block of size {arena.termCount}"
@@ -24,6 +30,7 @@ structure AuxiliaryCall (u : Nat) where
   ordinal : Nat
   suffix : Array (Level u)
 
+/-- Check whether two auxiliary calls name the same ordinal and identical universe suffixes. -/
 def AuxiliaryCall.same {u : Nat} (a b : AuxiliaryCall u) : Work Bool := do
   if a.ordinal != b.ordinal || a.suffix.size != b.suffix.size then return false
   for h : i in [:a.suffix.size] do
@@ -44,21 +51,26 @@ structure WitnessBinding (u : Nat) where
   type : WitnessBlock
   value : WitnessBlock
 
+/-- Telescopic list of compiled auxiliary `let`-bindings closed around the witness body. -/
 private inductive WitnessLets (I : Frozen) (u : Nat) : Scope → Type where
   | nil : WitnessLets I u []
   | cons {s : Scope} (prior : WitnessLets I u s) (id : BinderId) (name : Lean.Name)
       (type value : WitnessTerm I u s) : WitnessLets I u (id :: s)
 
+/-- Wrap `term` inside every pending `let`-binding in `WitnessLets`, outermost last. -/
 private def WitnessLets.close {I : Frozen} {u : Nat} : {s : Scope} →
     WitnessLets I u s → WitnessTerm I u s → Work (WitnessTerm I u [])
   | _, .nil, term => pure term
   | _, .cons prior id name t v, term => do prior.close (← WitnessTerm.closeLet id name t v term)
 
+/-- Prefix of already-compiled auxiliary specializations paired with the calls they satisfy. -/
 private structure BindingPrefix (I : Frozen) (u : Nat) where
   scope : Scope
   lets : WitnessLets I u scope
   calls : Array (Verify.AuxiliaryCall u)
 
+/-- Rebase that redirects each `.auxiliary j` constant at a matching universe suffix to the local
+`let`-bound variable introduced in `p`, forwarding all other constants through `base`. -/
 private def BindingPrefix.names {I J : Frozen} {u : Nat} (p : BindingPrefix J u)
     (base : Rebase I J u []) : Rebase I J u p.scope where
   owner := base.owner
@@ -74,6 +86,8 @@ private def BindingPrefix.names {I J : Frozen} {u : Nat} (p : BindingPrefix J u)
       let c ← base.const g levels
       c.thin (fun {_} (i : At _ []) => nomatch i)
 
+/-- Specialize every `WitnessBinding` in order into nested `let`-bindings and rebase `body` so its
+auxiliary references point to those `let` variables. -/
 private def compileBindings {I J : Frozen} {u : Nat} (allowed : Frozen)
     (bindings : Array (WitnessBinding u)) (body : Tm I u [])
     (names : ∀ {W : Frozen}, Rebase W J u []) : Work (WitnessTerm J u []) := do

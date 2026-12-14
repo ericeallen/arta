@@ -1,7 +1,11 @@
 import Lean
 
-/-! Check the compiled trusted modules, including private definitions. Lean may
-compile a match on a single constructor to either a recursor or a projection. -/
+/-! # Evident-choice encapsulation audit
+
+Build-time audit importing every trusted module at `OLeanLevel.private` and scanning every
+declaration's type and value (allowing opaque bodies) for any `.proj` on `WireChoices` or reference
+to a `WireChoices.*` eliminator/support symbol outside `WireChoices.decode` and compiler-generated
+`inductiveSupport`. -/
 open Lean
 
 private def raw := `ArtaEngine.Closer.WireChoices
@@ -13,11 +17,14 @@ private def inductiveSupport : List Name :=
   [`casesOn, `recOn, `noConfusion, `noConfusionType, `_sizeOf_1, `_sizeOf_inst,
    `indices.inj, `indices.injEq, `indices.noConfusion, `indices.sizeOf_spec].map (raw ++ ·)
 
+/-- True when `term` projects `WireChoices` or references any `WireChoices.*` symbol other than
+the type name, constructor `.indices`, or `WireChoices.decode`. -/
 private def inspects (term : Expr) : Bool := Option.isSome <| term.find? fun
   | .proj owner _ _ => owner == raw
   | .const name _ => raw.isPrefixOf name && name != raw && name != raw.str "indices" && name != decoder
   | _ => false
 
+/-- Load `names` at `OLeanLevel.private` and fail if any declaration opens `WireChoices`. -/
 def main (names : List String) : IO Unit := do
   initSearchPath (← findSysroot)
   let modules := names.map String.toName

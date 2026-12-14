@@ -2,6 +2,40 @@ module
 public import ArtaEngine.Rules.Brackets
 public import ArtaEngine.Closer.Restriction
 
+/-!
+# Rule Signatures, Closer Frames, and Tuple Views
+
+Shared runtime data structures and certified helpers used across the proof rules: prepared
+application spines, eliminator metadata, closer restriction frames `(Γ″, Σ″)`, and verified views
+of single-constructor types (`TupleView`).
+
+**Design choices:**
+- **Shared restriction boundary (`CloserFrame`).** Only `CloserFrame.build` constructs a frame,
+  computing the restricted context `Γ″` via `Closer.Restriction.positions` (the same function used
+  by the closer helper) and the restricted signature `Σ″` via dependency reachability. Because a
+  closer's returned `leaf` is typed at `Tm I u frame.scope`, Lean's scope index enforces that the
+  leaf can only refer to binders inside `Γ″`, and `CloserFrame.accept` verifies that every constant
+  it mentions belongs to `Σ″` before weakening it back to the ambient scope.
+- **One constructor check for `J-Tuple` and `Split`.** `TupleView` has a `private` constructor and
+  is built exclusively by `tupleAt`, which validates the constructor's declared parameter and field
+  telescope in an empty context once before instantiating the goal's parameters.
+- **Sealed `RuleData`.** Like `Reader` and `Language`, `RuleData` hides its constructor so rules
+  can query signature structure, eliminators, and closer outputs without letting outside callers
+  forge rule inputs.
+
+**Map:**
+- `Binder`, `HaveMode`, `Head`, `Application`, `Eliminator`, `RuleData`, `Profile`: rule inputs
+  and environment capabilities.
+- `Head.term`, `prepareApplication`: validation of reader-prepared application spines.
+- `applyTerms`, `applyRule`, `openAtBinder`, `positions`, `selectScope`: scope and term utilities.
+- `CloserFrame` (`build`, `accept`, `usesFacts`, `usesResults`): closer bounds and acceptance.
+- `TupleView`, `declaredTelescope`, `tupleAt`: single-constructor type inspection.
+
+Lean notation: `for h : i in [:n] do` iterates `i` from `0` to `n - 1` with proof `h : i < n` for
+bounds-checked indexing `arr[i]`; `fun {_} i => nomatch i` is the vacuous function out of an empty
+scope (`At _ []`).
+-/
+
 public section
 set_option genSizeOf false
 namespace ArtaEngine.Rules
@@ -9,19 +43,29 @@ open Core
 
 variable {I : Frozen} {u : Nat} {s : Scope}
 
+/-- A fresh binder introduced by a proof step, pairing its unique `BinderId` with an optional
+surface identifier. -/
 structure Binder where
   id : BinderId
   name : Option Ident
 
+/-- Whether a `have` step acts as an `argument` (whose claim must be used later in the proof) or a
+`remark`. -/
 inductive HaveMode where | argument | remark
 
+/-- Valid head of a `J-App` proof application: either an undefined local fact or a non-eliminator
+global result instantiated at universe levels. -/
 inductive Head (I : Frozen) (u : Nat) (s : Scope) where
   | fact (ref : LocalRef s)
   | result (global : Global I) (levels : Vector (Level u) global.header.arity)
 
+/-- One explicit argument slot in a prepared application: a user-written term, a data hole filled
+by elaboration, or a closer site. -/
 inductive ArgumentForm (I : Frozen) (u : Nat) (s : Scope) where
   | term (fixed : Tm I u s) | hole (fixed : Tm I u s) | closer (site : BinderId)
 
+/-- One positional slot in a prepared application spine: either an inferred implicit/instance
+argument or an explicit written slot paired with its expected domain type. -/
 inductive AppSlot (I : Frozen) (u : Nat) (s : Scope) where
   | implicitArg (value : Tm I u s)
   | written (form : ArgumentForm I u s) (domain : Tm I u s)
@@ -33,13 +77,17 @@ structure Application (I : Frozen) (u : Nat) (s : Scope) where
   head : Head I u s
   slots : Array (AppSlot I u s)
 
+/-- Role of each parameter position in a registered case-analysis eliminator. -/
 inductive CaseRole where | parameter | motive | minor (index : Nat) | target (index : Nat) | side
   deriving BEq
 
+/-- Name and introduced-binder count of one branch (minor premise) of an eliminator. -/
 structure ArmHeader where
   name : Lean.Name
   binders : Nat
 
+/-- Signature metadata for a registered eliminator: the role of every parameter slot and the
+expected branch headers. -/
 structure Eliminator where
   roles : Array CaseRole
   arms : Array ArmHeader
@@ -87,14 +135,19 @@ structure RuleData (I : Frozen) (u : Nat) where
   returned : {w : Scope} → {ctx : Ctx I u w} → {goal : Tm I u w} → {site : BinderId} →
     (frame : CloserFrame I u ctx goal site) → Work (Tm I u frame.scope)
 
+/-- Bundles the three capabilities (`reader`, `language`, and `data`) threaded through every
+proof-rule checker. -/
 structure Profile (I : Frozen) (u : Nat) where
   reader : Reader I u
   language : Language I u
   data : RuleData I u
 
+/-- Shorthand for a `Sealed` reading produced from a user-written surface tree. -/
 abbrev Written (profile : Profile I u) (ctx : Ctx I u s) {m : Mode}
     (tree : profile.reader.Tree s m) (expected : Option (Tm I u s)) :=
   Sealed (ReadOperands.written (ctx := ctx) tree expected)
+
+/-! ## Application Preparation and Scope Helpers -/
 
 /-- Headers come from the signature. Types are taken at their actual universe
 instance by the same typing judgment as a local application head. -/
@@ -107,11 +160,16 @@ def Head.term (ctx : Ctx I u s) (profile : Profile I u) : Head I u s → Work (T
     if (← profile.data.eliminator g).isSome then refuse "an eliminator cannot be an application head"
     Tm.build (.const g levels)
 
+/-- Validated application spine ready for `J-App` argument checking: the prepared slots, the
+checked head term, and the head's certified type. -/
 structure AppFrame (p : Profile I u) (_ctx : Ctx I u s) where
   prepared : Application I u s
   head : Tm I u s
   type : Tm I u s
 
+/-- Fetches the reader-prepared application at `site`, checks its head, verifies every slot's
+written/implicit form against the head's declared parameter visibilities, and checks that the
+number of explicit slots matches `writtenCount`. -/
 def prepareApplication (p : Profile I u) (ctx : Ctx I u s) (goal : Tm I u s) (site : BinderId)
     (writtenCount : Nat) : Work (AppFrame p ctx) := do
   let app ← p.data.application ctx goal site
@@ -129,12 +187,16 @@ def prepareApplication (p : Profile I u) (ctx : Ctx I u s) (goal : Tm I u s) (si
   unless count == writtenCount do refuse "wrong number of written arguments"
   return ⟨app, head, ← p.reader.typeOf ctx head⟩
 
+/-- Left-associatively applies `head` to each term in `args`. -/
 def applyTerms (head : Tm I u s) (args : Array (Tm I u s)) : Work (Tm I u s) :=
   args.foldlM (fun f a => Tm.build (.app f a)) head
 
+/-- Builds a global constant `name` at universe levels `levels` and applies it to `args`. -/
 def applyRule (name : Lean.Name) (levels : Array (Level u)) (args : Array (Tm I u s)) : Work (Tm I u s) := do
   applyTerms (← Tm.global name levels) args
 
+/-- Rebinds the innermost binder of `body` from `old` to `x` without changing any outer variable
+positions. -/
 def openAtBinder {old : BinderId} (x : BinderId) (body : Tm I u (old :: s)) : Work (Tm I u (x :: s)) :=
   body.subst replace
 where
@@ -147,9 +209,12 @@ def positions (s : Scope) : Work (Array (LocalRef s)) := do
   let mut refs := #[]
   let count ← s.foldlM (fun n _ => do Work.spend; return n + 1) 0
   for i in [:count] do
+    -- `At.lookup` indexes innermost-first (0 = newest), so `count - 1 - i` walks oldest-first.
     let ⟨id, pos⟩ ← At.lookup s (count - 1 - i)
     refs := refs.push ⟨id, pos⟩
   return refs
+
+/-! ## Closer Bounds and Acceptance -/
 
 /-- A retained subsequence of a scope with its embedding. -/
 structure Selected (s : Scope) where
@@ -169,6 +234,8 @@ def selectScope : (s : Scope) → List (Option Nat) → Work (Selected s)
     else return ⟨scope, fun i => do Work.spend; return .there (← embed i)⟩
   | _, _ => Work.engineFault "restriction differs from the prepared scope"
 
+/-- Depth-first traversal over `p.data.dependencies` computing the transitive closure of reachable
+global declarations from `queue`. -/
 private partial def reachable (p : Profile I u) (queue : List (Global I)) (seen : Lean.NameSet) :
     Work Lean.NameSet := do
   match queue with
@@ -180,6 +247,8 @@ private partial def reachable (p : Profile I u) (queue : List (Global I)) (seen 
     Work.spend deps.size
     reachable p (deps.foldl (fun todo d => d :: todo) rest) (seen.insert g.header.name)
 
+/-- Projects a Core `Dependency` record into the lighter `Closer.Restriction.Local` header shared
+with the closer helper. -/
 private def localHeader (entry : Dependency) : Closer.Restriction.Local :=
   ⟨entry.role == .fact, entry.type.locals ++ (entry.value.map (·.locals)).getD #[]⟩
 
@@ -202,11 +271,13 @@ def CloserFrame.build (p : Profile I u) (ctx : Ctx I u s) (goal : Tm I u s) (sit
   let entries ← ctx.dependencies
   let goalRefs ← goal.references
   let headers := entries.map localHeader
+  -- Convert innermost-first de Bruijn indices to oldest-first indices for `Restriction.positions`.
   let goalLocals := goalRefs.locals.map (entries.size - 1 - ·)
   Work.spend (Closer.Restriction.localWork headers goalLocals facts)
   let mask ← match Closer.Restriction.positions headers goalLocals facts with
     | .ok mask => pure mask
     | .error why => Work.engineFault why
+  -- Reverse the oldest-first mask back to innermost-first to match `s`.
   let ⟨scope, embed⟩ ← selectScope s mask.toList.reverse
   let (inner, target) ← ctx.restrict scope goal
   let mut names := goalRefs.globals
@@ -222,6 +293,7 @@ def CloserFrame.build (p : Profile I u) (ctx : Ctx I u s) (goal : Tm I u s) (sit
     Work.spend
     if ← p.language.isBase g then seeds := seeds.push g
   let reached ← reachable p seeds.toList {}
+  -- Filter `signature` into `globals` and `members` to preserve ambient declaration order in Σ″.
   let mut globals := #[]
   let mut members : Lean.NameSet := {}
   for g in signature do
@@ -285,6 +357,8 @@ def CloserFrame.usesResults {ctx : Ctx I u s} {goal : Tm I u s} {site : BinderId
     Work.spend
     unless used.contains g.header.name do
       refuse s!"bracketed result {g.header.name} is absent from the proof"
+
+/-! ## Single-Constructor Tuple Views -/
 
 /-- A registered single-constructor type exposed at a goal, with the classes of its declared
 fields and of the constructed type. Only `tupleAt` makes one, after checking the declared

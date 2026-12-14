@@ -1,11 +1,18 @@
 module
 public import ArtaEngine.Core.Types
 
-/-! SHA-256 of an in-memory byte sequence (FIPS 180-4), on the caller's allowance. -/
+/-!
+# Cryptographic digests
+
+Pure-Lean SHA-256 (FIPS 180-4) over in-memory byte arrays, avoiding foreign C crypto dependencies
+in the trusted runtime. `Digest`'s private constructor forces callers through `Digest.compute`,
+which charges `1 + bytes.size` fuel up front and computes message padding virtually via `paddedByte`
+without copying the input. (`Id.run do` runs a pure `do` block with local mutable state.) -/
 
 public section
 namespace ArtaEngine.Core
 
+/-- A 64-character lowercase hexadecimal SHA-256 digest. Only `Digest.compute` constructs one. -/
 structure Digest where
   private mk ::
   hex : String
@@ -33,6 +40,7 @@ private structure State where
   g : UInt32
   h : UInt32
 
+/-- Run one 64-byte FIPS 180-4 compression block, expanding the 16 input words to 64 on the fly. -/
 private def State.compress (initial : State) (byte : Fin 64 → UInt8) : State := Id.run do
   let mut words : Vector UInt32 64 := .replicate 64 0
   let mut s := initial
@@ -59,6 +67,7 @@ private def State.compress (initial : State) (byte : Fin 64 → UInt8) : State :
           initial.e + s.e, initial.f + s.f, initial.g + s.g, initial.h + s.h⟩
 
 private def hashBytes (bytes : ByteArray) : Digest := Id.run do
+  -- Reserve 1 byte for 0x80 and 8 for the 64-bit bit length, rounded up to 64-byte blocks.
   let blocks := (bytes.size + 72) / 64
   let paddedByte (i : Nat) : UInt8 :=
     if h : i < bytes.size then bytes[i]
@@ -75,6 +84,7 @@ private def hashBytes (bytes : ByteArray) : Digest := Id.run do
       hex := hex.push (Char.ofNat (if digit < 10 then 48 + digit else 87 + digit))
   return ⟨hex⟩
 
+/-- Compute the SHA-256 digest of `bytes`, charging `1 + bytes.size` units of fuel up front. -/
 def Digest.compute (bytes : ByteArray) : Work Digest := do
   Work.spend (1 + bytes.size)
   return hashBytes bytes

@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 import contextlib
 from dataclasses import replace
+import errno
+import fcntl
 import io
+import json
 import os
 from pathlib import Path
 import random
 import shutil
+import string
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -19,7 +23,8 @@ import unittest.mock
 
 from engine.gate import SELECTED, SLOT, gated_environment
 from engine.runtime import objects
-from engine.runtime.build import REUSE_RECORD, compiler_environment, report_module, reuse_record
+from engine.runtime.build import (REUSE_RECORD, census_gaps, compiler_environment, import_closure,
+                                  modified_sources, report_module, reuse_record)
 
 # Writes the olean and object a compilation must leave, from the source and the stored outputs of
 # its imports, so a dependent's output changes when an import's does. Like lean.h's assertions, which
@@ -186,17 +191,35 @@ class StoreTests(unittest.TestCase):
         fresh = self.fixture.store(fresh=True)
         self.assertFalse(fresh.compile(self.fixture.job(fresh, "A", "def a := 1\n")).reused)
 
-    def test_corrupt_entry_fails_loudly(self) -> None:
-        first = self.fixture.store()
-        job = self.fixture.job(first, "A", "def a := 1\n")
-        first.compile(job)
-        key = first.key(job)
-        olean = self.fixture.objects / key[:2] / key / "olean"
-        olean.chmod(0o644)
-        olean.write_bytes(b"tampered")
-        second = self.fixture.store()
-        with self.assertRaisesRegex(ValueError, "do not match their manifest"):
-            second.compile(self.fixture.job(second, "A", "def a := 1\n"))
+    def stored_a(self) -> Path:
+        """The entry of A, `def a := 1`, which a build stored."""
+        store = self.fixture.store()
+        job = self.fixture.job(store, "A", "def a := 1\n")
+        store.compile(job)
+        return self.fixture.entry(store, job)
+
+    def recovered(self, fresh: bool = False) -> str:
+        """What a build of A printed, which must compile A rather than use its damaged entry and
+        store it whole, so that the next build reuses it."""
+        store = self.fixture.store(fresh=fresh)
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            self.assertFalse(store.compile(self.fixture.job(store, "A", "def a := 1\n")).reused)
+        self.assertEqual(outputs(store, "A")["A.olean"], b"olean:def a := 1\n")
+        later = self.fixture.store()
+        self.assertTrue(later.compile(self.fixture.job(later, "A", "def a := 1\n")).reused)
+        return printed.getvalue()
+
+    def test_a_tampered_entry_is_compiled_again_and_replaced(self) -> None:
+        """An entry whose file differs from its manifest is never used: it is removed and its module
+        compiled again, and that build stores the module whole. The fresh build finds it too, since
+        it reads the stored files, not only their manifest."""
+        for fresh in (False, True):
+            with self.subTest(fresh=fresh):
+                olean = self.stored_a() / "olean"
+                olean.chmod(0o644)
+                olean.write_bytes(b"tampered")
+                self.assertIn("removed stored objects", self.recovered(fresh))
 
     def test_failure_is_not_stored(self) -> None:
         store = self.fixture.store()
@@ -233,6 +256,108 @@ class StoreTests(unittest.TestCase):
             thread.join()
         self.assertEqual(len({r.digest for r in results}), 1)
         self.assertEqual(len(list((self.fixture.objects / objects.INCOMING).iterdir())), 0)
+
+    def test_an_entry_is_on_the_drive_before_it_appears(self) -> None:
+        """A rename that survives a power loss must not expose files that did not: each file of an
+        entry, and after them its directory, is flushed before the rename that makes the entry
+        appear. On Darwin, whose fsync leaves data in the drive's cache, the directory's flush is
+        F_FULLFSYNC, which empties that cache."""
+        events: list[tuple[str, tuple[int, int]]] = []
+        fsync, fcntl_call, rename = os.fsync, fcntl.fcntl, os.rename
+
+        def identity(status: os.stat_result) -> tuple[int, int]:
+            return status.st_dev, status.st_ino
+
+        def recorded_fsync(fd: int) -> None:
+            events.append(("fsync", identity(os.fstat(fd))))
+            fsync(fd)
+
+        def recorded_fcntl(fd: int, command: int, argument: int = 0) -> int:
+            if command == getattr(fcntl, "F_FULLFSYNC", None):
+                events.append(("full", identity(os.fstat(fd))))
+            return fcntl_call(fd, command, argument)
+
+        def recorded_rename(source: str | Path, target: str | Path) -> None:
+            rename(source, target)
+            events.append(("rename", identity(os.lstat(target))))
+
+        store = self.fixture.store()
+        job = self.fixture.job(store, "A", "def a := 1\n")
+        with contextlib.ExitStack() as patches:
+            for module, name, replacement in ((os, "fsync", recorded_fsync), (fcntl, "fcntl", recorded_fcntl),
+                                              (os, "rename", recorded_rename)):
+                patches.enter_context(unittest.mock.patch.object(module, name, replacement))
+            store.compile(job)
+        entry = self.fixture.entry(store, job)
+        appeared = events.index(("rename", identity(os.lstat(entry))))
+        flushed = events[:appeared]
+        files = [identity(path.lstat()) for path in entry.iterdir()]
+        self.assertEqual(sorted(path.name for path in entry.iterdir()), ["manifest.json", "messages", "o", "olean"])
+        last_file = max((flushed.index(("fsync", file)) for file in files if ("fsync", file) in flushed), default=-1)
+        self.assertEqual([file for file in files if ("fsync", file) not in flushed], [], "a file not flushed")
+        directory = ("full" if sys.platform == "darwin" else "fsync", identity(os.lstat(entry)))
+        self.assertIn(directory, flushed[last_file + 1:], "the directory not flushed after its files")
+
+    def test_a_full_disk_fails_no_compile(self) -> None:
+        """Storing is an optimization. Where the disk is full or the quota spent while the store
+        makes the entry's shard, makes its temporary or renames it into place, the module's result
+        stands, the build says so, and the store keeps no entry and no temporary of the attempt."""
+        make, rename = Path.mkdir, Path.rename
+        for number, (site, code) in enumerate((site, code) for site in ("shard", "temporary", "rename")
+                                              for code in (errno.ENOSPC, errno.EDQUOT)):
+            with self.subTest(site=site, error=errno.errorcode[code]):
+                store = self.fixture.store()
+                job = self.fixture.job(store, "A", f"def a := {number}\n")
+                entry = self.fixture.entry(store, job)
+
+                def mkdir(path: Path, mode: int = 0o777, parents: bool = False, exist_ok: bool = False) -> None:
+                    if (site, path) == ("shard", entry.parent) or (site == "temporary"
+                                                                    and path.name.startswith("entry-")):
+                        raise OSError(code, os.strerror(code), str(path))
+                    make(path, mode, parents, exist_ok)
+
+                def renamed(path: Path, target: Path) -> Path:
+                    if site == "rename" and path.name.startswith("entry-"):
+                        raise OSError(code, os.strerror(code), str(path))
+                    return rename(path, target)
+
+                printed = io.StringIO()
+                with (unittest.mock.patch.object(Path, "mkdir", mkdir),
+                      unittest.mock.patch.object(Path, "rename", renamed), contextlib.redirect_stdout(printed)):
+                    compiled = store.compile(job)
+                self.assertFalse(compiled.reused)
+                self.assertEqual(outputs(store, "A")["A.olean"], f"olean:def a := {number}\n".encode())
+                self.assertIn(f"A: objects not stored ([Errno {code}]", printed.getvalue())
+                self.assertFalse(entry.exists())
+                self.assertEqual(list((self.fixture.objects / objects.INCOMING).iterdir()), [])
+
+    def test_a_write_that_fails_fails_no_compile(self) -> None:
+        """A failure while writing one of an entry's files leaves the module compiled, and no entry and
+        no temporary. A child process with a file size limit, which the compiler's outputs are within
+        and the manifest is not, makes the manifest's write fail with EFBIG."""
+        script = """if True:
+            import json, resource, signal, sys
+            from pathlib import Path
+            from engine.runtime.test_objects import Fixture
+            fixture = Fixture(Path(sys.argv[1]))
+            store = fixture.store()
+            job = fixture.job(store, "A", "def a := 1\\n")
+            signal.signal(signal.SIGXFSZ, signal.SIG_IGN)  # so the write fails rather than the process
+            # The manifest holds five SHA-256 digests, 320 bytes of hex; every other file is shorter.
+            resource.setrlimit(resource.RLIMIT_FSIZE, (256, 256))
+            compiled = store.compile(job)
+            print(json.dumps({"reused": compiled.reused, "entry": fixture.entry(store, job).exists(),
+                              "outputs": sorted(p.stat().st_size for p in store.work.glob("A.*")),
+                              "incoming": [p.name for p in (fixture.objects / ".incoming").iterdir()]}))
+            """
+        child = subprocess.run([sys.executable, "-B", "-c", script, str(self.fixture.root / "child")],
+                               cwd=Path(__file__).resolve().parents[2], capture_output=True, text=True, timeout=60)
+        self.assertEqual(child.returncode, 0, child.stderr)
+        *printed, result = child.stdout.splitlines()
+        found = json.loads(result)
+        self.assertLess(max(found["outputs"]), 256)
+        self.assertEqual([found["reused"], found["entry"], found["incoming"]], [False, False, []])
+        self.assertIn(f"A: objects not stored ([Errno {errno.EFBIG}]", "\n".join(printed))
 
     def test_prune_keeps_this_build_and_removes_the_oldest(self) -> None:
         store = self.fixture.store()
@@ -277,34 +402,28 @@ class StoreTests(unittest.TestCase):
             fresh = self.fixture.store(fresh=True)
             fresh.compile(self.fixture.job(fresh, "A", source))  # nothing stored to differ from
 
-    def test_fresh_build_reads_the_stored_files(self) -> None:
-        """The fresh build compares the objects the store holds, not only
-        their manifest."""
-        first = self.fixture.store()
-        job = self.fixture.job(first, "A", "def a := 1\n")
-        first.compile(job)
-        olean = self.fixture.entry(first, job) / "olean"
-        olean.chmod(0o644)
-        olean.write_bytes(b"tampered")
-        fresh = self.fixture.store(fresh=True)
-        with self.assertRaisesRegex(ValueError, "do not match their manifest"):
-            fresh.compile(self.fixture.job(fresh, "A", "def a := 1\n"))
-
-    def test_entry_missing_a_file_fails_loudly(self) -> None:
-        """An entry appears whole, so one that lacks a file is corrupt. No
-        build may take it for absent, which would compile the module every time and never store it."""
-        first = self.fixture.store()
-        job = self.fixture.job(first, "A", "def a := 1\n")
-        first.compile(job)
-        (self.fixture.entry(first, job) / "o").unlink()
+    def test_an_entry_missing_a_file_is_compiled_again_and_replaced(self) -> None:
+        """An entry appears whole, so one that lacks a file is damaged. The build that finds it
+        compiles the module and stores it whole: no build takes it for absent, which would compile
+        the module every time and never store it."""
         for fresh in (False, True):
-            store = self.fixture.store(fresh=fresh)
-            with self.assertRaisesRegex(ValueError, "do not match their manifest"):
-                store.compile(self.fixture.job(store, "A", "def a := 1\n"))
+            with self.subTest(fresh=fresh):
+                (self.stored_a() / "o").unlink()
+                self.assertIn("removed stored objects", self.recovered(fresh))
 
-    def test_entry_under_another_key_fails_loudly(self) -> None:
-        """A read checks the entry against the key it is read under, so an
-        entry of the same module moved under another key is refused, not restored."""
+    def test_a_torn_entry_is_compiled_again_and_replaced(self) -> None:
+        """What a crash leaves on a drive that broke the write order: a file of no length, the
+        manifest among them."""
+        for name in ("olean", "o", "messages", "manifest.json"):
+            with self.subTest(file=name):
+                path = self.stored_a() / name
+                path.chmod(0o644)
+                path.write_bytes(b"")
+                self.assertIn("removed stored objects", self.recovered())
+
+    def test_an_entry_under_another_key_is_never_restored(self) -> None:
+        """A read checks the entry against the key it is read under, so an entry of the same module
+        moved under another key is not restored: the module compiles, and its entry replaces it."""
         first = self.fixture.store()
         old = self.fixture.job(first, "A", "def a := 1\n")
         first.compile(old)
@@ -313,8 +432,70 @@ class StoreTests(unittest.TestCase):
         moved = self.fixture.entry(second, new)
         moved.parent.mkdir(exist_ok=True)
         shutil.copytree(self.fixture.entry(first, old), moved)
-        with self.assertRaisesRegex(ValueError, "do not match their manifest"):
-            second.compile(new)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(second.compile(new).reused)
+        self.assertEqual(outputs(second, "A")["A.olean"], b"olean:def a := 2\n")
+        third = self.fixture.store()
+        self.assertTrue(third.compile(self.fixture.job(third, "A", "def a := 2\n")).reused)
+
+    def test_an_unusable_entry_another_build_reads_is_left(self) -> None:
+        """While another build holds an unusable entry's lock, a build compiles the module and leaves
+        the entry, and a later build removes it."""
+        entry = self.stored_a()
+        (entry / "o").unlink()
+        reader = os.open(entry, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(reader, fcntl.LOCK_SH)
+            store = self.fixture.store()
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                self.assertFalse(store.compile(self.fixture.job(store, "A", "def a := 1\n")).reused)
+            self.assertIn("left stored objects", printed.getvalue())
+            self.assertEqual(sorted(path.name for path in entry.iterdir()), ["manifest.json", "messages", "olean"])
+        finally:
+            os.close(reader)
+        self.assertIn("removed stored objects", self.recovered())
+
+    def test_an_unusable_entry_on_a_full_disk_fails_no_build(self) -> None:
+        """Removing an unusable entry needs a directory in the store's scratch; on a full disk the
+        entry stays for a later build, and the module compiles."""
+        entry = self.stored_a()
+        (entry / "o").unlink()
+        store = self.fixture.store()
+        make = Path.mkdir
+
+        def full(path: Path, mode: int = 0o777, parents: bool = False, exist_ok: bool = False) -> None:
+            if path.name.startswith("pruned-"):
+                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), str(path))
+            make(path, mode, parents, exist_ok)
+
+        printed = io.StringIO()
+        with unittest.mock.patch.object(Path, "mkdir", full), contextlib.redirect_stdout(printed):
+            self.assertFalse(store.compile(self.fixture.job(store, "A", "def a := 1\n")).reused)
+        self.assertIn("could not remove stored objects", printed.getvalue())
+        self.assertEqual(sorted(path.name for path in entry.iterdir()), ["manifest.json", "messages", "olean"])
+        self.assertIn("removed stored objects", self.recovered())
+
+    def test_an_entry_that_cannot_be_moved_out_leaves_no_temporary(self) -> None:
+        """Where moving an unusable entry out of the store fails, as on a full disk, the entry stays
+        for a later build, and the store's scratch keeps nothing of the attempt."""
+        entry = self.stored_a()
+        (entry / "o").unlink()
+        store = self.fixture.store()
+        rename = Path.rename
+
+        def full(path: Path, target: Path) -> Path:
+            if Path(target).parent.name.startswith("pruned-"):
+                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), str(path))
+            return rename(path, target)
+
+        printed = io.StringIO()
+        with unittest.mock.patch.object(Path, "rename", full), contextlib.redirect_stdout(printed):
+            self.assertFalse(store.compile(self.fixture.job(store, "A", "def a := 1\n")).reused)
+        self.assertIn("could not remove stored objects", printed.getvalue())
+        self.assertEqual(sorted(path.name for path in entry.iterdir()), ["manifest.json", "messages", "olean"])
+        self.assertEqual(list((self.fixture.objects / objects.INCOMING).iterdir()), [])
+        self.assertIn("removed stored objects", self.recovered())
 
     def test_fresh_build_marks_its_entries_used(self) -> None:
         """Pruning keeps an entry the fresh build compared, as it keeps one
@@ -581,6 +762,24 @@ class OpenStoreTests(unittest.TestCase):
                 with unittest.mock.patch.dict(os.environ, variables), self.assertRaisesRegex(ValueError, message):
                     objects.open_store(compiler, Path(temp), {}, {})
 
+    def test_a_store_that_cannot_be_written_is_unavailable(self) -> None:
+        """A store whose disk is full when the build starts is unavailable, as one this user may not
+        write is: every module compiles."""
+        compiler = objects.Compiler("githash", "System", "machine", Path("/toolchain"))
+        make = Path.mkdir
+
+        def full(path: Path, mode: int = 0o777, parents: bool = False, exist_ok: bool = False) -> None:
+            if path.name.startswith("probe-"):
+                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), str(path))
+            make(path, mode, parents, exist_ok)
+
+        printed = io.StringIO()
+        with (TemporaryDirectory() as temp, unittest.mock.patch.dict(os.environ, {objects.LOCATION: temp}),
+              unittest.mock.patch.object(Path, "mkdir", full), contextlib.redirect_stdout(printed)):
+            store = objects.open_store(compiler, Path(temp), {}, {})
+        self.assertIsNone(store.root)
+        self.assertIn("Object store unavailable", printed.getvalue())
+
 
 Report = list[tuple[str, bool]]
 
@@ -664,7 +863,7 @@ class OrderTests(unittest.TestCase):
         def compile_one(module: str, done: Mapping[str, objects.Compiled]) -> objects.Compiled:
             if module == "B":
                 refused.set()
-                raise ValueError("B: stored objects do not match their manifest")
+                raise ValueError("B: a fresh compilation differs from the objects stored")
             refused.wait(10)
             raise subprocess.CalledProcessError(1, ["compile"], output=b"A")
 
@@ -723,6 +922,197 @@ class ReuseRecordTests(unittest.TestCase):
         self.assertEqual(printed.getvalue().splitlines(),
                          ["Checking ArtaEngine/Core/A (stored objects)", "Checking ArtaEngine/Core/B",
                           "Checking ArtaEngine/Core/C (stored objects)", "Checking ArtaEngine/Core/D"])
+
+
+# What would send the stamp tests' git to another repository or configuration than the scratch
+# checkout and HOME they give it: a git hook, for one, sets GIT_DIR and GIT_INDEX_FILE.
+GIT_LOCATORS = frozenset({"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+                          "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CEILING_DIRECTORIES", "GIT_NAMESPACE",
+                          "GIT_CONFIG", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_COUNT",
+                          "GIT_CONFIG_PARAMETERS", "GIT_TEMPLATE_DIR", "XDG_CONFIG_HOME"})
+
+
+class StampTests(unittest.TestCase):
+    def test_a_new_input_marks_the_stamp_whatever_the_users_git_shows(self) -> None:
+        """An untracked file in a declared input tree marks the stamp even where the user's git
+        configuration hides untracked files, as status.showUntrackedFiles=no in HOME's gitconfig does.
+        A file outside the declared inputs never marks it."""
+        with TemporaryDirectory() as temp:
+            root, home = Path(temp) / "checkout", Path(temp) / "home"
+            (root / "ArtaEngine").mkdir(parents=True)
+            home.mkdir()
+            env = {**{k: v for k, v in os.environ.items() if k not in GIT_LOCATORS},
+                   **gated_environment(HOME=str(home), GIT_CONFIG_NOSYSTEM="1")}
+            git = ["git", "-C", str(root), "-c", "init.defaultBranch=main", "-c", "user.name=Test",
+                   "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+            (root / "ArtaEngine/Main.lean").write_text("def main : IO Unit := pure ()\n")
+            for command in (["init", "-q"], ["add", "--all"], ["commit", "-q", "-m", "inputs"]):
+                subprocess.run([*git, *command], env=env, check=True, capture_output=True, timeout=30)
+            for shown in ("", "[status]\n\tshowUntrackedFiles = no\n"):
+                with self.subTest(gitconfig=shown):
+                    # Removed whatever happens, so that one subtest's failure cannot fail the next.
+                    try:
+                        (home / ".gitconfig").write_text(shown)
+                        self.assertFalse(modified_sources(root, env))
+                        (root / "notes.md").write_text("not an input\n")
+                        self.assertFalse(modified_sources(root, env))
+                        (root / "ArtaEngine/Extra.lean").write_text("def extra := 1\n")
+                        self.assertTrue(modified_sources(root, env))
+                    finally:
+                        (root / "notes.md").unlink(missing_ok=True)
+                        (root / "ArtaEngine/Extra.lean").unlink(missing_ok=True)
+
+
+    def test_no_ignore_rule_hides_a_new_input(self) -> None:
+        """An ignored file in a declared input tree marks the stamp, whichever ignore rule matches it: the
+        global excludes file under HOME, a core.excludesFile named in HOME's gitconfig, the checkout's
+        .git/info/exclude, or a committed .gitignore. Each rule is shown to hide the file from git status."""
+        with TemporaryDirectory() as temp:
+            root, home = Path(temp) / "checkout", Path(temp) / "home"
+            (root / "ArtaEngine").mkdir(parents=True)
+            home.mkdir()
+            env = {**{k: v for k, v in os.environ.items() if k not in GIT_LOCATORS},
+                   **gated_environment(HOME=str(home), GIT_CONFIG_NOSYSTEM="1")}
+            git = ["git", "-C", str(root), "-c", "init.defaultBranch=main", "-c", "user.name=Test",
+                   "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+            (root / "ArtaEngine/Main.lean").write_text("def main : IO Unit := pure ()\n")
+            (root / ".gitignore").write_text("/notes.md\n")
+            for command in (["init", "-q"], ["add", "--all"], ["commit", "-q", "-m", "inputs"]):
+                subprocess.run([*git, *command], env=env, check=True, capture_output=True, timeout=30)
+            excludes = home / "excludes"
+            rules = {  # where each rule lives, and what it holds
+                "HOME/.config/git/ignore": {home / ".config/git/ignore": "Extra.lean\n"},
+                "core.excludesFile": {home / ".gitconfig": f"[core]\n\texcludesFile = {excludes}\n",
+                                      excludes: "Extra.lean\n"},
+                ".git/info/exclude": {root / ".git/info/exclude": "Extra.lean\n"},
+                ".gitignore": {root / ".gitignore": "/notes.md\nExtra.lean\n"},
+            }
+            extra = root / "ArtaEngine/Extra.lean"
+            for rule, files in rules.items():
+                with self.subTest(rule=rule):
+                    saved = {path: path.read_bytes() if path.exists() else None for path in files}
+                    try:
+                        for path, text in files.items():
+                            path.parent.mkdir(parents=True, exist_ok=True)
+                            path.write_text(text)
+                        extra.write_text("def extra := 1\n")
+                        status = subprocess.run([*git, "status", "--porcelain", "--untracked-files=all", "--",
+                                                 "ArtaEngine"], env=env, check=True, capture_output=True,
+                                                text=True, timeout=30)
+                        self.assertEqual(status.stdout, "", f"{rule} does not hide the file")
+                        self.assertTrue(modified_sources(root, env))
+                    finally:
+                        extra.unlink(missing_ok=True)
+                        for path, content in saved.items():
+                            if content is None:
+                                path.unlink(missing_ok=True)
+                            else:
+                                path.write_bytes(content)
+
+
+class CountedGraph(Mapping[Path, frozenset[Path]]):
+    """A module graph that refuses a second lookup of any module, so a closure that revisits one,
+    as it would around a cycle, fails at once instead of running on."""
+
+    def __init__(self, edges: Mapping[str, str]) -> None:
+        self.edges = {Path(m): frozenset(map(Path, imports)) for m, imports in edges.items()}
+        self.looked_up: set[Path] = set()
+
+    def __getitem__(self, module: Path) -> frozenset[Path]:
+        if module in self.looked_up:
+            raise AssertionError(f"{module} looked up twice")
+        self.looked_up.add(module)
+        return self.edges[module]
+
+    def __contains__(self, module: object) -> bool:
+        """A membership test is not a lookup: Mapping's own would call __getitem__ and count one."""
+        return module in self.edges
+
+    def __iter__(self) -> Iterator[Path]:
+        return iter(self.edges)
+
+    def __len__(self) -> int:
+        return len(self.edges)
+
+
+class ImportClosureTests(unittest.TestCase):
+    """The modules the public command links: its root and everything the root imports, directly or not."""
+
+    def closure(self, edges: Mapping[str, str], root: str) -> set[str]:
+        return {str(path) for path in import_closure(Path(root), CountedGraph(edges))}
+
+    def test_a_chain_is_followed_to_its_end(self) -> None:
+        chain = {"A": "B", "B": "C", "C": ""}
+        self.assertEqual(self.closure(chain, "A"), {"A", "B", "C"})
+        self.assertEqual(self.closure(chain, "B"), {"B", "C"})
+        self.assertEqual(self.closure(chain, "C"), {"C"})
+
+    def test_a_diamond_is_reached_once(self) -> None:
+        self.assertEqual(self.closure({"A": "BC", "B": "D", "C": "D", "D": ""}, "A"), {"A", "B", "C", "D"})
+
+    def test_a_module_the_root_does_not_import_is_left_out(self) -> None:
+        # E imports the root, and F is on its own: neither is linked.
+        self.assertEqual(self.closure({"A": "B", "B": "", "E": "A", "F": ""}, "A"), {"A", "B"})
+
+    def test_a_cycle_ends(self) -> None:
+        self.assertEqual(self.closure({"A": "B", "B": "CA", "C": "C"}, "A"), {"A", "B", "C"})
+
+    def test_a_missing_root_fails(self) -> None:
+        with self.assertRaises(KeyError):
+            import_closure(Path("Missing"), CountedGraph({"A": ""}))
+
+    def test_a_membership_test_is_not_a_lookup(self) -> None:
+        """A correct closure that asks whether the root is a module before it looks the root up passes."""
+        graph = CountedGraph({"A": "B", "B": ""})
+        self.assertIn(Path("A"), graph)
+        self.assertEqual(graph[Path("A")], frozenset({Path("B")}))
+        self.assertIn(Path("A"), graph)
+
+    def test_it_agrees_with_a_fixed_point_on_random_graphs(self) -> None:
+        """A slow reference: add every import of what is reached until nothing changes. Half the graphs
+        are small and dense. The other half are deep: a chain of 10 to 52 modules from the root, each of
+        which may also import modules before it, so a closure that stops at any depth short of the
+        chain's end fails."""
+        rng = random.Random(20261211)
+        for trial in range(300):
+            if trial % 2:
+                names = "ABCDEFGH"[:rng.randint(1, 8)]
+                edges = {m: "".join(sorted(rng.sample(names, rng.randint(0, len(names))))) for m in names}
+                root = rng.choice(names)
+            else:
+                names = "".join(rng.sample(string.ascii_letters, rng.randint(10, len(string.ascii_letters))))
+                edges = {m: names[i + 1:i + 2] + "".join(rng.sample(names[:i + 1], rng.randint(0, min(2, i + 1))))
+                         for i, m in enumerate(names)}
+                root = names[0]
+            reached = {root}
+            while (grown := reached | {i for m in reached for i in edges[m]}) != reached:
+                reached = grown
+            with self.subTest(edges=edges, root=root):
+                self.assertEqual(self.closure(edges, root), reached)
+
+
+class CensusScopeTests(unittest.TestCase):
+    """The build refuses to link a module the traversal census does not read."""
+
+    def test_a_linked_reader_module_outside_an_engine_only_census_is_named(self) -> None:
+        linked = [Path("ArtaEngine/Main"), Path("ArtaReader/Term"), Path("ArtaReader/Scoped")]
+        engine_only = ["ArtaEngine.Main", "ArtaEngine.Core.Adapter"]  # the census when it read only the engine
+        self.assertEqual(census_gaps(linked, engine_only), ["ArtaReader.Scoped", "ArtaReader.Term"])
+        self.assertEqual(census_gaps(linked, [*engine_only, "ArtaReader.Term", "ArtaReader.Scoped"]), [])
+
+    def test_a_census_of_every_compiled_module_covers_what_any_root_links(self) -> None:
+        """On random graphs: the full module list leaves no gap from any root, and removing one module
+        the root reaches from the census leaves exactly that module as the gap."""
+        rng = random.Random(419)
+        for _ in range(200):
+            names = "".join(rng.sample(string.ascii_uppercase, rng.randint(1, 12)))
+            edges = {m: "".join(rng.sample(names, rng.randint(0, min(3, len(names))))) for m in names}
+            root = rng.choice(names)
+            linked = import_closure(Path(root), CountedGraph(edges))
+            with self.subTest(edges=edges, root=root):
+                self.assertEqual(census_gaps(linked, list(names)), [])
+                dropped = rng.choice(sorted(str(path) for path in linked))
+                self.assertEqual(census_gaps(linked, [m for m in names if m != dropped]), [dropped])
 
 
 if __name__ == "__main__":

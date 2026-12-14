@@ -2,6 +2,12 @@ module
 public import ArtaEngine.Core.Term
 
 public section
+/-! # Book defining equations for helper projection
+
+Construct a book definition `d`'s whole-value defining equation `∀ H, d H = b` and its reflexivity
+proof `fun H => Eq.refl (d H)` in `ArtaEngine.Core` terms (`definingEquation`), preserving source
+binder names and visibility so opaque worker symbols (`Arta.Book.*`) can still be rewritten
+explicitly. -/
 namespace ArtaEngine.HelperProjection
 open Core
 
@@ -10,6 +16,7 @@ structure DefiningEquation (I : Frozen) (u : Nat) where
   statement : Tm I u []
   proof : Tm I u []
 
+/-- Intermediate telescope state while opening `holes` from the definition's type and value. -/
 private structure OpenEquation (I : Frozen) (u : Nat) where
   scope : Scope
   ctx : Ctx I u scope
@@ -17,6 +24,7 @@ private structure OpenEquation (I : Frozen) (u : Nat) where
   lhs : Tm I u scope
   rhs : Tm I u scope
 
+/-- Build `@Eq.refl.{sort} type lhs` in the current open scope. -/
 private def reflexivity {I : Frozen} {u : Nat} {s : Scope} (sort : Level u)
     (type lhs : Tm I u s) : Work (Tm I u s) := do
   Tm.build (.app (← Tm.build (.app (← Tm.global `Eq.refl #[sort]) type)) lhs)

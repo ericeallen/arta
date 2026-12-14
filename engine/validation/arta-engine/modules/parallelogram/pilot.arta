@@ -1,0 +1,8 @@
+namespace Corpus.Axler
+compass_book source Axler2024
+Throughout, let F be ℝ or ℂ.
+Throughout, let V be an inner product space over F.
+Theorem 6.21 parallelogram (parallelogram equality)
+  Let u, v ∈ V.
+  Then ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 = 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2).
+end Corpus.Axler

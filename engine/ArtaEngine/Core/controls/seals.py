@@ -7,8 +7,9 @@ import sys
 
 if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from engine.gate import run_supervised
 from engine.runtime.build import INPUTS, ROOT
-from validation.gated_controls import run_groups
+from validation.gated_controls import BUILD_SECONDS, run_groups
 
 PROBE = Path("ArtaEngine/SealProbe.lean")
 SOURCE = Path("ArtaEngine/Core/Source.lean")
@@ -71,8 +72,9 @@ def fixture(work: Path) -> None:
 
 
 def build(work: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["lake", "-d", "engine/runtime", "build", "--wfail", "trustedRuntime"],
-                          cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return run_supervised(["lake", "-d", "engine/runtime", "build", "--wfail", "trustedRuntime"],
+                          timeout=BUILD_SECONDS, cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True)
 
 
 def rejected(work: Path, code: str, reason: str, source: Path = PROBE) -> None:
@@ -140,18 +142,18 @@ def registry_rows(work: Path, widened: bool = False) -> None:
 
 def site_grants(work: Path) -> None:
     """Check naming and insertion rights in the actual heading consumer and its neighbor."""
-    for module, operation, private in (
+    for module, operation, unavailable in (
         ("SourceShape", "GeneratedSite.mk", True),
-        ("SourceShape", "GeneratedSite.forRange", False),
+        ("SourceShape", "GeneratedSite.forRange", True),
         ("SourceShape", "MemberSite.auxiliary", False),
-        ("SourceShape", "Kernel.extension", False),
+        ("SourceShape", "Kernel.extension", True),
         ("ChapterShape", "Kernel.headingExtension", False),
     ):
         path = Path(f"ArtaEngine/Modules/{module}.lean")
         original = (work / path).read_text()
         with_adapter = original.replace("module\n", "module\nimport ArtaEngine.Core.Adapter\n", 1)
         name = f"ArtaEngine.Core.{operation}"
-        reason = f"Unknown constant `{name}`" if private else f"sealed reference {name} from"
+        reason = f"Unknown constant `{name}`" if unavailable else f"sealed reference {name} from"
         rejected(work, with_adapter + f"\nprivate def otherSiteProducer := @{name}\n",
                  reason, path)
 
@@ -243,7 +245,7 @@ private def installed {id : BinderId} {ps : Array Lean.Name} {s : Scope}
         reader = Path("engine/reader/ArtaReader") / f"{module}.lean"
         source = (work / reader).read_text().replace("module\n", "module\nimport ArtaEngine.Core.Extension\n", 1)
         rejected(work, source + "\nprivate def readerEquation := ArtaEngine.Core.MemberSite.equation\n",
-                 "sealed reference ArtaEngine.Core.MemberSite.equation", reader)
+                 f"ArtaReader.{module}: unapproved import ArtaEngine.Core.Extension", reader)
 
 
 def public_api_controls(work: Path) -> None:

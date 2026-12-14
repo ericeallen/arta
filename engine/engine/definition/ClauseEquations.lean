@@ -1,6 +1,18 @@
 import RuleCorrespondence
 import SourceBlocks
 
+/-! # Extracting interpreter clause equations from source
+
+Parse the match alternatives of the fixed `ReadInterpreter` and `RuleInterpreter` implementations
+directly from their Lean source files so Definition Section 4 can quote each executable operation
+and verify one-to-one coverage against `RuleCorrespondence.checkedClauses`.
+
+**Exact match-arm coverage.** `clauseEquations` locates the interpreter constant wrapped inside
+`ReadInterpreter.fixed` or `RuleInterpreter.fixed`, re-parses its source command from
+`selectionRange.pos.line`, and extracts each `(operation, optional row, source body)`.
+`checkEquationCoverage` rejects any dead/unreachable arm, and `operationBlocks` requires every
+`(row, op)` step (including `assemble`) to match a unique arm.
+-/
 namespace DefinitionPrint
 open Lean Meta ArtaEngine.Rules
 
@@ -52,16 +64,19 @@ def clauseEquations (reading : Bool) : MetaM (Array ClauseEquation) := do
     let some body := alt.getSubstring? false false | throwError "{n}: no source for {op}"
     return ⟨Name.mkSimple op.getString!, row.map (fun r => Name.mkSimple r.getString!), body.toString, n⟩
 
+/-- Anchor ID (`sentences/op/<label>/<op>`) for one printed interpreter operation block. -/
 def operationId (label : String) (op : Name) := "sentences/op/" ++ label ++ "/" ++ op.toString
 
 private def applies (eq : ClauseEquation) (row : CheckedClause) (op : Name) : Bool :=
   eq.operation == op && eq.row.all (· == Name.mkSimple row.row.getString!)
 
+/-- Fail if an extracted interpreter equation is never executed by any `CheckedClause` in `rows`. -/
 def checkEquationCoverage (eqs : Array ClauseEquation) (rows : List CheckedClause) : MetaM Unit := do
   for eq in eqs do
     unless rows.any (fun row => (row.operations ++ [`assemble]).any (applies eq row)) do
       throwError "{eq.interpreter}: unreachable printed equation for {eq.operation}"
 
+/-- Emit one `Block` per step in `row.operations ++ [assemble]`, requiring a unique matching arm. -/
 def operationBlocks (eqs : Array ClauseEquation) (label : String) (row : CheckedClause) : MetaM (List Block) :=
   (row.operations ++ [`assemble]).mapM fun op => do
     let candidates := eqs.filter (applies · row op)

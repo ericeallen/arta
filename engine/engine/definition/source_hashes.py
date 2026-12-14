@@ -1,4 +1,11 @@
-"""Hash half-open declaration spans in the original blobs. Columns count UTF-8 bytes."""
+"""Hash half-open declaration spans in the original blobs. Columns count UTF-8 bytes.
+
+Used by `engine/definition/generate.py` and `sections.py` to write and verify
+`<page>.sources.jsonl` files alongside generated Definition `.tex` pages. Each
+JSONL row pins `[repo, path, name, first_line, first_col, last_line, last_col,
+sha256]` against the raw source bytes so staleness checks detect edits without
+invoking Lean or parsing TeX.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +19,7 @@ from typing import NamedTuple, Protocol
 
 
 class Sources(Protocol):
+    """Minimal read-only source interface returning exact raw bytes for a relative repo path."""
     def blob(self, path: str) -> bytes: ...
 
 
@@ -28,6 +36,7 @@ class Span(NamedTuple):
 
     @classmethod
     def parse(cls, row: object) -> Span:
+        """Validate a JSON span array (relative `.lean` path and ordered line/column bounds)."""
         match row:
             case [str(repo), str(path), str(name), int(line), int(column), int(end), int(stop)]:
                 relative = PurePosixPath(path)
@@ -40,6 +49,7 @@ class Span(NamedTuple):
         raise ValueError(f"invalid Definition source span: {row!r}")
 
     def excerpt(self, lines: list[bytes]) -> bytes:
+        """Slice the half-open byte span `[first_line:first_col, last_line:last_col)`."""
         first, last = self.first_line - 1, self.last_line - 1
         if (last >= len(lines) or self.first_column > len(lines[first])
                 or self.last_column > len(lines[last])):
@@ -50,6 +60,7 @@ class Span(NamedTuple):
 
 
 def span_hasher(trees: Mapping[str, Sources]) -> Callable[[Span], str]:
+    """Return a cached function hashing each `Span`'s raw UTF-8 slice across `trees`."""
     @cache
     def lines(repo: str, path: str) -> list[bytes]:
         return trees[repo].blob(path).split(b"\n")
@@ -63,6 +74,7 @@ def span_hasher(trees: Mapping[str, Sources]) -> Callable[[Span], str]:
 
 
 def source_hashes(spans: tuple[Span, ...], trees: Mapping[str, Sources]) -> bytes:
+    """Serialize sorted, deduplicated `[span..., sha256]` JSONL rows; reject conflicting spans."""
     digest = span_hasher(trees)
     rows = []
     seen: dict[tuple[str, str], Span] = {}
@@ -79,6 +91,7 @@ def source_hashes(spans: tuple[Span, ...], trees: Mapping[str, Sources]) -> byte
 
 @dataclass(frozen=True)
 class PrintedPage:
+    """Rendered LaTeX bytes paired with the parsed `Span` records emitted in `source-spans.json`."""
     tex: bytes
     spans: tuple[Span, ...] = ()
 

@@ -10,10 +10,12 @@ def main() -> None:
         local = Path(temp) / "build"
         prefix = Path(temp) / "toolchain"
         public = {"ArtaEngine.GeneratedName", "ArtaEngine.InputLimits", "ArtaEngine.Core.Types", "ArtaEngine.Core.Term",
-                  "ArtaEngine.Core.Source", "ArtaEngine.Core.Extension"}
+                  "ArtaEngine.Core.Source"}
+        restricted = {"ArtaEngine.Core.Adapter", "ArtaEngine.Core.Arena", "ArtaEngine.Core.Codec",
+                      "ArtaEngine.Core.Extension"}
         for module in trust.MODULES:
             allowed = trust.allowed_dependencies(module, prefix, local)
-            for target in sorted(public | {"ArtaEngine.Core.Adapter", "ArtaEngine.Core.Arena", "ArtaEngine.Core.Codec"}):
+            for target in sorted(public | restricted):
                 expected = target in public or (target == "ArtaEngine.Core.Arena" and module == "ArtaReader.Stream")
                 try:
                     trust.check_source(module, f"module\npublic import {target}\n")

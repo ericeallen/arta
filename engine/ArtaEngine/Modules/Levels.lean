@@ -1,25 +1,35 @@
 import ArtaEngine.Modules.ChapterReading
 import ArtaEngine.Structural
 
-/-! First-order matching of provider universes. Both sides are already scoped,
-and only a variable of the provider telescope may acquire a value. -/
+/-! # Scoped universe levels and provider matching
+
+Convert raw `Lean.Level` terms into metavariable-free `ScopedLevel params` (indexing parameters in
+`Fin params`) and solve syntactic first-order matching from provider universe parameters to
+requester arguments (`matchProviderLevels`, with no algebraic simplification and no defaulting of
+unused parameters). `ScopedLevel.read` uses tail-recursive `go`/`finishLevel` over an explicit
+`LevelFrame` stack, charging one fuel unit per visited raw constructor while unwinding pushed
+frames without extra fuel decrements. -/
 namespace ArtaEngine.Modules
 open Lean
 
+/-- A closed universe level whose parameters are indices in `Fin params` (no metavariables). -/
 inductive ScopedLevel (params : Nat) where
   | zero | succ (u : ScopedLevel params)
   | max (u v : ScopedLevel params) | imax (u v : ScopedLevel params)
   | var (position : Fin params)
   deriving BEq, DecidableEq, Repr
 
+/-- Pending continuation frame for the explicit-stack traversal in `ScopedLevel.read`. -/
 private inductive LevelFrame (p : Nat) where
   | unary (apply : ScopedLevel p → ScopedLevel p)
   | binary (join : ScopedLevel p → ScopedLevel p → ScopedLevel p) (right : Level)
 
+/-- Next step of `ScopedLevel.read`: either descend into `u` or finish with a built level. -/
 private inductive LevelStep (p : Nat) where
   | visit (u : Level) (parents : List (LevelFrame p))
   | done (value : ScopedLevel p)
 
+/-- Unwind finished unary frames and pivot to the right operand of the nearest binary frame. -/
 private def finishLevel {p : Nat} (value : ScopedLevel p) : List (LevelFrame p) → LevelStep p
   | [] => .done value
   | .unary f :: rest => finishLevel (f value) rest
@@ -44,6 +54,7 @@ where
         go fuel (finishLevel (.var i) parents)
       | .mvar _ => throw (.refused "undetermined universe at a citation")
 
+/-- Substitute every parameter `i : Fin p` in a `ScopedLevel p` with `σ[i] : ScopedLevel r`. -/
 def ScopedLevel.instantiate {p r : Nat} (σ : Vector (ScopedLevel r) p) : ScopedLevel p → ScopedLevel r
   | .zero => .zero
   | .succ u => .succ (instantiate σ u)
@@ -51,8 +62,11 @@ def ScopedLevel.instantiate {p r : Nat} (σ : Vector (ScopedLevel r) p) : Scoped
   | .imax u v => .imax (instantiate σ u) (instantiate σ v)
   | .var i => σ[i]
 
+/-- Partial substitution assigning a requester level to each provider parameter found so far. -/
 private abbrev PartialLevels (p r : Nat) := Vector (Option (ScopedLevel r)) p
 
+/-- Match a provider pattern level against a concrete requester level, extending `values` or failing
+on a structural clash or inconsistent re-binding of a provider variable. -/
 private def constrain {p r : Nat} (values : PartialLevels p r) :
     ScopedLevel p → ScopedLevel r → Option (PartialLevels p r)
   | .var i, target => do

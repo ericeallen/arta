@@ -14,6 +14,7 @@ from typing import List, Tuple
 
 
 def members(path: str) -> List[Tuple[str, bytes]]:
+    """Parse a GNU `ar` archive into `(name, body)` pairs, skipping symbol and long-name tables."""
     data = open(path, "rb").read()
     if data[:8] != b"!<arch>\n":
         raise SystemExit(f"{path}: not an ar archive")
@@ -41,6 +42,7 @@ def members(path: str) -> List[Tuple[str, bytes]]:
 
 
 def main(argv: List[str]) -> int:
+    """Exit 0 iff `PINNED` and `PATCHED` differ exclusively in the single member `MEMBER`."""
     if len(argv) != 4:
         sys.stderr.write(__doc__ or "")
         return 64

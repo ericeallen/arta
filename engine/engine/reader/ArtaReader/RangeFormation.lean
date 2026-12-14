@@ -2,6 +2,15 @@ module
 public import ArtaReader.World
 public import ArtaReader.Canonical
 
+/-!
+# Range Endpoints and Closed Interval Bounds
+
+Defines the closed coordinate-arithmetic AST (`Endpoint Γ`: variables, natural numerals, `+`, `-`,
+`*`) used in range expressions (`{a, …, b}`) and list binders, together with constant folding over
+`ℤ` (`Endpoint.closed`) and closed-interval domain construction (`Range.ClosedBounds`). Open
+endpoints with symbolic variables are handled by the full range layer in `Ranges.lean`.
+-/
+
 public section
 namespace ArtaReader
 open Lean
@@ -32,6 +41,8 @@ def mul (x y : Reading Γ) : Reading Γ := ⟨.mul x.tree y.tree, (· * ·) <$> 
 
 end Endpoint.Reading
 
+/-- Evaluates a variable-free `Endpoint` in any ring-like carrier (`Nat` for truncated arithmetic,
+`Int` for exact signed arithmetic); returns `none` if any `.coordinate` variable occurs. -/
 def Endpoint.closedOver [Add α] [Sub α] [Mul α] (literal : Nat → α) : Endpoint Γ → Option α
   | .coordinate _ => none
   | .numeral n => some (literal n)
@@ -60,14 +71,16 @@ def Range.closedBounds (lower upper : Endpoint.Reading Γ) : Canonical.Check Clo
 def Range.bounds (lower upper : Endpoint Γ) : Canonical.Check ClosedBounds :=
   closedBounds lower.reading upper.reading
 
-def Context.intLiteral (c : Context Γ) : Int → Read (Term Γ)
+def Context.intLiteral (c : Context Γ) : Int → Search (Term Γ)
   | .ofNat n => do c.call `Int.ofNat [] #[← c.natNumeral n]
   | .negSucc n => do c.call `Int.negSucc [] #[← c.natNumeral n]
 
-def Range.ClosedBounds.domain (c : Context Γ) (bounds : ClosedBounds) : Read (Term Γ) := do
+/-- Emits the `Index origin len` range type for closed bounds `[origin, upper]` (with `len = 0`
+when `upper < origin` via `Int.toNat`). -/
+def Range.ClosedBounds.domain (c : Context Γ) (bounds : ClosedBounds) : Search (Term Γ) := do
   c.call rangeIndexName [] #[← c.natNumeral bounds.origin, ← c.natNumeral (bounds.upper + 1 - bounds.origin).toNat]
 
-def Range.ClosedBounds.arguments (c : Context Γ) (bounds : ClosedBounds) : Read (Term Γ × (Fin 2 → Term Γ)) := do
+def Range.ClosedBounds.arguments (c : Context Γ) (bounds : ClosedBounds) : Search (Term Γ × (Fin 2 → Term Γ)) := do
   let domain ← bounds.domain c
   let lower ← c.intLiteral bounds.origin
   let upper ← c.intLiteral bounds.upper

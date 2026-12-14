@@ -2,9 +2,22 @@ module
 public import ArtaReader.RowShape
 public import Lean.Data.Json.Parser
 
-/-! Read a manifest attachment at its owning declaration. Binder annotations
-are read before extending the telescope. The caller supplies the names and
-ordinary templates actually admitted at this cut. -/
+/-!
+# Manifest Attachment Parser
+
+Parses the declarative manifest-attachment text format (`at [chapter] [decl] { ... }`) used to
+attach typeclass `instance` rows, `canonical ... displacing ...` selection rules, `derivation`
+path aliases, `relation` class declarations, and `on binder ... { ... }` formal structure recipes
+to their owning chapter declarations.
+
+**Map:**
+- `Names`, `mentioned`: caller-supplied name resolution hooks and pre-scan for referenced JSON
+  identities.
+- `Anchor`, `Attachment`, `attachments`: line-oriented grouping of top-level attachment blocks and
+  nested `on binder` groups.
+- `Formals`, `Item`, `BinderGroup`, `Relation`, `binderGroup`, `relation`, `readItem`: recursive-
+  descent parser for individual attachment declarations.
+-/
 public section
 namespace ArtaReader.Canonical.RowSource
 open Lean RowAdmission
@@ -92,10 +105,11 @@ private def sequence (finish : String) (p : Parser α) : Parser (List α) := do
   expect finish
   return values.reverse
 
+/-- Owning `(chapter, declaration)` anchor for a manifest attachment block. -/
 structure Anchor where
   chapter : Name
   declaration : Name
-  deriving BEq, Repr
+  deriving BEq, Hashable, Repr
 
 structure Attachment where
   anchor : Anchor
@@ -106,6 +120,7 @@ structure Attachment where
 one explicit brace level, independent of whitespace. -/
 def attachments (source : String) : Read (List Attachment) := do
   let mut groups := []
+  let mut seen : Std.HashSet Anchor := {}
   let mut anchor : Option Anchor := none
   let mut items : List String := []
   let mut inBinder := false
@@ -120,7 +135,9 @@ def attachments (source : String) : Read (List Attachment) := do
         expect "{"
         return a
       let (a, []) ← parse.run (← tokens line) | throw "unexpected token after anchor"
-      if groups.any (fun g : Attachment => g.anchor == a) then throw s!"duplicate anchor {a.declaration}"
+      let (duplicate, next) := seen.containsThenInsert a
+      if duplicate then throw s!"duplicate anchor {a.declaration}"
+      seen := next
       anchor := some a
     else
       let some a := anchor | throw "item outside its declaration group"
@@ -227,6 +244,8 @@ private def binder (names : Names) (levels : List Name) (fuel : Nat) (scope : Fo
   return ⟨b :: scope.binders, ctx,
     if guard then witnesses ++ [0] else witnesses⟩
 
+/-- Parsed body of one `instance`, `canonical` selection, or `derivation` line inside an
+attachment. -/
 inductive Item where
   | ordinary (name : String) (row : Ordinary)
   | selection (row : Selection)

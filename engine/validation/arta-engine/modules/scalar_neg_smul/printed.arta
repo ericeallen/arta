@@ -1,0 +1,3 @@
+Theorem scalar_neg_smul
+  Let a ∈ F and x ∈ V.
+  Then (-a) • x = -(a • x).

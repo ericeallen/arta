@@ -3,12 +3,18 @@ public import ArtaEngine.Modules.Manifest
 public import ArtaReader.Elaborate
 
 public section
-/-! A written equality chain has one list of operands. Adjacent claims share
-the same checked middle term, even when a numeral or an operation needs the
-carrier determined at another position. -/
+/-! # Written equality chains
+
+Elaborate a written equality chain (`e₀ = e₁ = … = eₙ`) into a `Vector` of `links + 1` operands at
+one shared `carrier` type so adjacent links reuse the same middle term. `readEqualities` elaborates
+every operand freely first, elects one carrier from all non-numeral operands (falling back to the
+first operand when all are numerals), and re-elaborates any operand whose type differs.
+`EqualityChain.previous` checks a replay report's type (modulo `scalarRepresentative` spelling) and,
+when a value is supplied, checks that value exactly. -/
 namespace ArtaEngine.Modules
 open Lean ArtaReader
 
+/-- A non-empty equality chain of `links` steps (`links + 1` operands) at one `carrier` type. -/
 structure EqualityChain {Γ : Binders} (context : Context Γ) (source : SourceSnapshot) where
   private mk ::
   links : Nat
@@ -16,12 +22,14 @@ structure EqualityChain {Γ : Binders} (context : Context Γ) (source : SourceSn
   operands : Vector (Term Γ) (links + 1)
   carrier : Term Γ
 
+/-- Return the `(left, right)` operands of link `i` (`operands[i]` and `operands[i+1]`). -/
 def EqualityChain.endpoints {Γ : Binders} {c : Context Γ} {s : SourceSnapshot}
     (chain : EqualityChain c s) (i : Fin chain.links) : Term Γ × Term Γ :=
   (chain.operands[i.castSucc], chain.operands[i.succ])
 
+/-- Construct the equality proposition `@Eq.{u} carrier left right` for link `i`. -/
 def EqualityChain.claim {Γ : Binders} {c : Context Γ} {s : SourceSnapshot}
-    (chain : EqualityChain c s) (i : Fin chain.links) : Read (Term Γ) := do
+    (chain : EqualityChain c s) (i : Fin chain.links) : Search (Term Γ) := do
   let (left, right) := chain.endpoints i
   c.call `Eq [← c.sortOf chain.carrier] #[chain.carrier, left, right]
 
@@ -29,14 +37,14 @@ def EqualityChain.claim {Γ : Binders} {c : Context Γ} {s : SourceSnapshot}
 context. Compare a reported annotation and any supplied value at that position. -/
 def EqualityChain.previous {Γ : Binders} {c : Context Γ} {s : SourceSnapshot}
     (chain : EqualityChain c s) (i : Fin chain.links) (reportedType : Term Γ)
-    (reportedValue : Option (Term Γ)) : Except AdmissionError (Term Γ) := do
+    (reportedValue : Option (Term Γ)) : Except AdmissionError (Term Γ) := formulaReading do
   let prior := (chain.endpoints i).1
-  let actual ← (c.typeOf prior).mapError .refused
+  let actual ← c.typeOf prior
   -- The two spellings of a closed scalar name one carrier. The value below stays exact.
-  unless actual.scalarRepresentative.toWireExpr.equal reportedType.scalarRepresentative.toWireExpr do
+  unless ← actual.scalarRepresentative.sameErasure reportedType.scalarRepresentative do
     throw (.refused "preceding chain operand has a different type")
   if let some v := reportedValue then
-    unless prior.toWireExpr.equal v.toWireExpr do throw (.refused "preceding chain operand has a different value")
+    unless ← prior.sameErasure v do throw (.refused "preceding chain operand has a different value")
   return prior
 
 /-- The parser supplies the spans of the initial equality and each following
@@ -64,13 +72,14 @@ def readEqualities {Γ : Binders} (c : Context Γ) (source : SourceSnapshot) (he
     if tree.formula matches .numeral _ then none else some (ty, tree.operands.map OperandTree.span)
   let some (_,_,firstType) := inferred[0]? | throw (.noVerdict "missing initial operand")
   let carrier ← if determined.isEmpty then pure firstType else
-    match electCarrier (offerCarriers #[] (determined.map Prod.fst)) with
+    match ← c.electCarrier (← offerCarriers #[] (determined.map Prod.fst)) with
     | some carrier => pure carrier
-    | none => throw (.refused (incompatibleCarriers determined))
+    | none => throw (.refused (← c.incompatibleCarriers determined))
   -- A coercion's refusal points at the first operand written at the elected carrier.
-  let witness := (determined.find? fun (ty, _) => ty.convertsTo carrier && carrier.convertsTo ty).bind Prod.snd
+  let witness := (← determined.findM? fun (ty, _) => do
+    if ← c.convertsTo ty carrier then c.convertsTo carrier ty else pure false).bind Prod.snd
   let values ← inferred.mapM fun (tree, term, ty) => do
-    if ty.toWireExpr.equal carrier.toWireExpr then return term
+    if ← ty.sameErasure carrier then return term
     elaborateFormula c tree (some carrier) witness
   if h : 2 ≤ values.size then
     return ⟨values.size - 1, by omega, ⟨values, by omega⟩, carrier⟩

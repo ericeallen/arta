@@ -1,0 +1,10 @@
+module
+import ArtaEngine.SealSample
+open SealSample
+
+#check @Mark.seen.injEq
+#check @Mark.seen.inj
+#check @Mark.seen.sizeOf_spec
+#check_failure (@Mark.seen.injEq : Nat → Nat → Nat)
+#check_failure (fun {x y : Nat} (h : Mark.seen x = Mark.seen y) => (Mark.seen.inj h : Nat))
+#check_failure ((fun (m : Mark) => Mark.noConfusion (P := Nat) (rfl : m = m)) : Mark → Nat)

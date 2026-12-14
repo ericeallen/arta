@@ -3,12 +3,30 @@ public import ArtaEngine.Closer.Wire.Premises
 public import ArtaEngine.Closer.View
 import ArtaEngine.Core.Compare
 
-/-! The closer's export-row protocol. Each term or declaration is one complete codec unit.
-The reply reader consumes the whole frame before any term can be decoded in the slot's scope. -/
+/-! # Export-row reply decoding and auxiliary reachability
+
+Encode closer requests (`request`), parse framed `ARTA-R2` export-row replies (`reply`), restrict
+the allowed signature (`witnessInterface`), and decode auxiliaries and the leaf into a sealed
+`DecodedWitness` (`decodeWitness`) with full reachability and universe-suffix checks.
+
+**Strict auxiliary discipline (`decodeWitness` / `checkInstances`).** Every auxiliary theorem in a
+reply is decoded at `owner ++ a.levels`, may reference only strictly earlier ordinals (`< i`,
+enforced by `witnessCalls`), and must be reachable from `leaf` via `reachedCalls`. In addition,
+`Level.ownerParameter?` semantically detects when a suffix universe argument equals a fixed owner
+parameter regardless of spelling (`max v v`, `imax 1 v`, etc.), refusing any auxiliary that keeps a
+constant owner universe parameter in its extra suffix across all call sites.
+
+**Parts.** `request`, `TermBlock`, `Auxiliary`, `Reply`, and `reply` handle wire framing and arena
+parsing; `witnessInterface` filters book constants; `DecodedAux`, `reachedCalls`, `Level.value`,
+and `checkInstances` check auxiliary DAGs and universe suffixes; `DecodedWitness`, `decodeWitness`,
+and `withWitness` expose the verified packet.
+-/
 public section
 namespace ArtaEngine.Closer.Wire
 open ArtaEngine.Core
 open Lean (Name)
+
+/-! ## Request encoding and reply block decoding -/
 
 /-- Serialize the projected request on its slot's work allowance. -/
 def request {V : Frozen} {u : Nat} (ps : Vector Name u) (locals : Array Frame.Local)
@@ -21,10 +39,12 @@ def request {V : Frozen} {u : Nat} (ps : Vector Name u) (locals : Array Frame.Lo
 at the slot's universes, interface and scope is a separate candidate check. -/
 abbrev TermBlock := WitnessBlock
 
+/-- Decode the root term of `b` in interface `I`, universe parameters `ps`, and local scope `s`. -/
 def TermBlock.decode (b : TermBlock) (I : Frozen) (ps : Array Name) (owner : Name) (s : Scope) :
     Work (Tm I ps.size s) :=
   b.arena.witness I ps owner .closer s b.root
 
+/-- One wire-decoded auxiliary theorem: extra universe levels plus its `type` and `value` blocks. -/
 structure Auxiliary where
   levels : Array Name
   type : TermBlock
@@ -42,6 +62,7 @@ def Auxiliary.compile {I J : Frozen} (a : Auxiliary) (owner : Array Name) (ordin
     ← WitnessTerm.decode a.value.arena ps n .closer [] a.value.root names)
 
 set_option genSizeOf false in
+/-- Decoded `ARTA-R2` reply carrying parsed `TermBlock` arenas rather than raw row counts. -/
 inductive Reply (κ : Type := WireChoices) where
   | witness (aux : Array Auxiliary) (leaf : TermBlock)
   | evident (choices : κ) (aux : Array Auxiliary) (leaf : TermBlock)
@@ -74,6 +95,8 @@ def reply (bytes : ByteArray) (treeLimit : Nat) : Work (Reply WireChoices) := Wo
   Work.parse cursor.finish
   return result
 
+/-! ## Witness interface restriction and auxiliary reachability -/
+
 /-- Restrict chapter units to the request. Core judges witness eligibility for
 the referenced host and private declarations; current auxiliaries enter by ordinal. -/
 def witnessInterface (V : Frozen) (book : Name → Bool) (aux : Array Auxiliary) (leaf : TermBlock) :
@@ -102,6 +125,7 @@ structure DecodedAux (I : Frozen) (owner : Array Name) where
   value : Tm I (owner ++ block.levels).size []
   calls : Array (Verify.AuxiliaryCall (owner ++ block.levels).size)
 
+/-- Concatenate the slot's `owner` levels with an auxiliary call's `suffix`, checking arity. -/
 def DecodedAux.levelsAt {I : Frozen} {ps : Array Name} {u : Nat} (a : DecodedAux I ps)
     (owner : Vector (Level u) ps.size) (suffix : Array (Level u)) :
     Work (Vector (Level u) (ps ++ a.block.levels).size) := do
@@ -214,6 +238,7 @@ structure DecodedWitness (slot : BinderId) (owner : Array Name) (s : Scope) wher
   instances : Array (Verify.AuxiliaryCall owner.size)
   private leafBlock : TermBlock
 
+/-- Decode the leaf term of `w` in `w.interface` at open scope `s`. -/
 def DecodedWitness.leaf {slot : BinderId} {ps : Array Name} {s : Scope} (w : DecodedWitness slot ps s) :
     Work (Tm w.interface ps.size s) :=
   w.leafBlock.decode w.interface ps slot.owner s
@@ -226,6 +251,7 @@ def DecodedWitness.closeAt {slot : BinderId} {ps : Array Name} {s : Scope} {J : 
   WitnessTerm.underClaim claim s.length fun {scope} _ =>
     WitnessTerm.decode w.leafBlock.arena ps slot.owner .closer scope w.leafBlock.root names
 
+/-- Package `w`'s leaf as a `.leaf` `CandidateBody` for direct compilation (no auxiliaries). -/
 def DecodedWitness.direct {slot : BinderId} {ps : Array Name} {s : Scope} {V : Frozen}
     (w : DecodedWitness slot ps s) : CandidateBody V ps.size :=
   .leaf ps.toVector slot.owner s.length w.interface w.leafBlock.arena w.leafBlock.root

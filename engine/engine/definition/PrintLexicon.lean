@@ -1,11 +1,27 @@
 module
 public import DefinitionPrint
 import all ArtaReader.Parser
+meta import all ArtaReader.Parser
 import all ArtaReader.Tokens
 import all ArtaReader.SourceText
 import all ArtaReader.Lexicon
 import all ArtaReader.Unicode
 
+/-! # Definition printer for the lexicon and formula scanner
+
+Generate the LaTeX blocks documenting Arta's lexical layer (`ArtaReader.SourceText`, `Unicode`,
+`Lexicon`, `Tokens`, and their boundary into `Parser`), while mechanically checking completeness.
+
+**Boundary and completeness guards.** Three definitional `example ... := rfl` lemmas pin the exact
+implementations of `Tokens.readFormula`, `completeReadings`, and `ArtaReader.parse`. `checkScanner`
+walks every lexical definition reachable from `Tokens.readFormula`, `SourceText.decode`, and
+`ident`, failing if any reachable helper is absent from the printed blocks or if `Tokens.scanOne`
+stops consulting the active symbol table and character-class guards.
+
+**Parts.** Boundary `rfl` examples; `probe` (live tokenization table of edge-case spellings);
+`guardConditions`, `lexicalDefinition`, and `checkScanner` (completeness audit); Unicode range and
+correspondence formatters; `blocks` (entry point returning all 19 lexicon blocks).
+-/
 namespace DefinitionPrint.Lexicon
 open Lean Meta ArtaReader
 
@@ -16,19 +32,18 @@ example (text : String) (symbols generators compounds : List String) :
       let raw ← Tokens.scanSource (fixedSymbols ++ symbols ++ generators) (← SourceText.fragment text)
       return (← Tokens.screenFormula raw {}, ← Tokens.assignments raw generators compounds)) := rfl
 
-example (scope : Scope) (Γ : Binders) (text : String) (table : BookTable) :
-    completeReadings scope Γ text table = (do
+example (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) (text : String) (table : BookTable) :
+    completeReadings scope Γ idx text table = (do
       let (wordQuantifierEnds, assignments) ← Tokens.readFormula text table.operators table.generators table.compounds
-      let trials ← liftM <| assignments.flatMapM (m := SearchWork) fun tokens => do
+      let trials ← liftM <| assignments.zipIdx.flatMapM (m := SearchWork) fun (tokens, assignment) => do
         Search.step
-        let whole : Parse (Reading (Library.atScope scope) table Γ) := do
-          let (tree, _) ← parseAt table scope Γ (6 * tokens.length + 6) .full []
+        let whole : Parse (CompleteTrial (Library.atScope scope) table Γ) := do
+          let (tree, _) ← parseAt table scope Γ idx (6 * tokens.length + 6) .full []
           let st ← get
           if let tok :: _ := st.rest then throw s!"byte {tok.startByte}: unconsumed token '{tok.text}'"
-          return ⟨tree, tokens, st.nodes.reverse⟩
+          return ⟨tree, assignment, tokens, st.nodes⟩
         Parse.trials whole {rest := tokens, wordQuantifierEnds}
-      let readings := trials.filterMap fun (r, _) => r.toOption
-      let distinct := readings.eraseDupsBy fun a b => a.tokens == b.tokens && a.nodes == b.nodes
+      let distinct ← liftM <| distinctReadings (trials.filterMap fun (r, _) => r.toOption)
       if distinct.isEmpty then
         let best := trials.foldl (init := none) fun best (result, cursor) =>
           match result with
@@ -43,11 +58,38 @@ example (scope : Scope) (Γ : Binders) (text : String) (table : BookTable) :
         throw why
       return distinct) := rfl
 
+private def readingNote : String :=
+  code "distinctReadings" ++ " keeps the first of each group of complete readings with equal tokens " ++
+    "and equal written nodes, in order, using hashes only to index comparisons and charging each " ++
+    "comparison to the search allowance."
+
+-- Exercise every list of up to four trials over two tokens and two node logs.
+-- Each position gets a fresh assignment and a numeral marking which occurrence survived.
+private def keepsFirstReadings (keys : List (String × Nat)) : Bool :=
+  let trials : List (CompleteTrial (Library.atScope {}) .empty []) :=
+    keys.zipIdx.map fun ((text, node), i) =>
+      ⟨.numeral i, i, [⟨text, .word, 0, 1, 1, 0, false, false, []⟩],
+        [⟨⟨0, 1⟩, some (.numeral node)⟩, ⟨⟨0, 1⟩, none⟩]⟩
+  let expected := (trials.eraseDupsBy fun a b => a.tokens == b.tokens && a.nodes == b.nodes).map (·.reading)
+  match (distinctReadings trials).run' Search.defaultFuel with
+  | none => false
+  | some actual => actual.isEqv expected fun a b =>
+    match a.formula, b.formula with
+    | .numeral i, .numeral j => i == j && a.tokens == b.tokens && a.nodes == b.nodes
+    | _, _ => false
+
+#guard (List.range 5).all fun n =>
+  let keys := [("x", 0), ("x", 1), ("y", 0), ("y", 1)]
+  let inputs := (List.range n).foldr (fun _ lists =>
+    keys.flatMap fun key => lists.map (key :: ·)) [[]]
+  inputs.all keepsFirstReadings
+
 example (scope : Scope) (Γ : Binders) (text : String) (table : BookTable) :
     parse scope Γ text table = (do
-      let reading ← parseReading scope Γ text table
+      let idx := BinderIndex.ofBinders Γ
+      let reading ← parseReadingWith scope Γ idx text table
       unless Insertion.separated table reading.tokens do
-        checkInsertions (uncheckedIntervals reading.nodes) scope Γ text table reading
+        checkInsertions (uncheckedIntervals reading.nodes) scope Γ idx text table reading
       reading.formula.checkCompounds false
       return ⟨reading.formula, ← operandTree reading.tokens reading.nodes⟩) := rfl
 
@@ -79,12 +121,15 @@ private def lexicalDefinition (n : Name) : MetaM Bool := do
   return (env.find? n).any (·.isDefinition) && !isMatcherCore env n && !isAuxRecursor env n &&
     (env.getProjectionFnInfo? n).isNone && !isInstanceCore env n && !isStructure env n
 
+/-- Verify `parseReadingWith`, which `parseReading` and `parse` call, binds `completeReadings`, every
+lexical definition reachable from `readFormula`/`decode`/`ident` is in `sources`, and `scanOne`
+branches on its symbol table. -/
 private def checkScanner (sources : List Name) : MetaM Unit := do
-  for eq in ← equations ``parseReading do
+  for eq in ← equations ``parseReadingWith do
     forallTelescope eq fun _ t => do
-      let some (_, _, rhs) := t.eq? | throwError "parseReading: expected a defining equation"
+      let some (_, _, rhs) := t.eq? | throwError "parseReadingWith: expected a defining equation"
       unless rhs.isAppOfArity ``Bind.bind 6 && rhs.getAppArgs[4]!.isAppOf ``completeReadings do
-        throwError "parseReading: expected the complete readings of the supplied tokens"
+        throwError "parseReadingWith: expected the complete readings of the supplied tokens"
   let mut guards : NameSet := {}
   let mut seen : NameSet := {}
   let mut pending := [[``Tokens.readFormula], [``SourceText.decode], [``ident]]
@@ -133,8 +178,13 @@ private def correspondences (pairs : List (Char × String)) : String :=
     "\\mbox{" ++ code (scalar c ++ " = " ++ scalars s) ++ "}") ++ "\n\\end{flushleft}"
 
 private def rules (id title : String) (ns : List Name) : MetaM Block := do
-  return ⟨"lexicon/" ++ id, title, ns, "\n\n".intercalate (← ns.mapM equationText)⟩
+  let equations ← ns.mapM fun n => do
+    let text ← equationText n
+    return if n == ``completeReadings then text ++ "\n\n" ++ readingNote else text
+  return ⟨"lexicon/" ++ id, title, ns, "\n\n".intercalate equations⟩
 
+/-- Build all 19 lexicon Definition blocks (tables, Unicode ranges, equations, and tokenization
+probes) and run `checkScanner` to verify complete coverage. -/
 public def blocks : MetaM (List Block) := do
   let samples := [" ", "\t", "\n", "\r", "′", "″", "‴", "⟪", "₀", "⋯", "…", "x′", "x″", "x′′",
     "x‴", "x′′′", "x″′", "x₀", "xₖ", "a₁v₁", "!", "![x]", "x.y", "Type*", "fun", "x y"]
@@ -169,7 +219,8 @@ public def blocks : MetaM (List Block) := do
       ``Tokens.comment, ``Tokens.block],
     ← rules "indices" "List subscripts and compact products" [``Tokens.indexSpans, ``subscriptLetters, ``subscriptDigit,
       ``isListSubscript, ``isInvalidSubscript, ``splitSubscript, ``parseSubscript, ``compoundParts, ``compactProduct?],
-    ← rules "roles" "Token roles" [``Tokens.assignments, ``Tokens.classify, ``Tokens.relativeRole, ``Tokens.leftOfNext],
+    ← rules "roles" "Token roles" [``Tokens.assignments, ``Tokens.classify, ``Tokens.inHoldList, ``Tokens.markHoldList,
+      ``Tokens.relativeRole, ``Tokens.leftOfNext],
     ← rules "delimiters" "Delimiter matching" [``Tokens.matchDelimiter, ``Tokens.closerOf, ``Tokens.compoundOpeners, ``Tokens.advanceFrame,
       ``Tokens.Header.step],
     ← rules "phrases" "Compound phrase words" [``Tokens.activeWords, ``Tokens.compoundTail, ``Tokens.joined],

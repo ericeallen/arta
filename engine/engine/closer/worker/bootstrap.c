@@ -50,6 +50,7 @@ static void *xmalloc(size_t n) {
     return p;
 }
 
+/* Read /arta/data/MODULES (capped at 64 MiB) using raw syscalls before sealing. */
 static char *read_manifest(size_t *len) {
     int fd = __real_open(ARTA_DATA_DIR "MODULES", O_RDONLY | O_CLOEXEC);
     if (fd < 0) setup_failed();
@@ -129,6 +130,7 @@ static size_t parse_count(const char **p) {
     return v;
 }
 
+/* Parse /arta/data/MODULES and privately mmap every listed olean/IR file before sealing. */
 static void map_data(void) {
     size_t len;
     char *text = read_manifest(&len);
@@ -204,6 +206,7 @@ LEAN_EXPORT lean_object *arta_worker_modules(lean_object *unit) {
     return a;
 }
 
+/* Return the fixed root module names parsed from /arta/data/MODULES as a Lean Array String. */
 LEAN_EXPORT lean_object *arta_worker_roots(lean_object *unit) {
     (void)unit;
     return string_array(arta_roots, arta_root_count);
@@ -213,6 +216,7 @@ static lean_object *io_error(const char *msg) {
     return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string(msg)));
 }
 
+/* FFI wrappers exposing the post-seal framed pipe protocol (`seal.c`) to `ArtaWorker.Main`. */
 LEAN_EXPORT lean_object *arta_worker_send_ready(lean_object *unit, lean_object *world) {
     (void)unit; (void)world;
     return arta_send_ready() == 0 ? lean_io_result_mk_ok(lean_box(0)) : io_error("readiness not delivered");

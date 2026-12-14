@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Builds the confined closer worker in the pinned Linux guest with the pinned toolchain.
 #   build.sh SRC OUT [CONTROL_MAIN]
-# SRC is a checkout (or archive extract) of this repository; OUT receives arta-worker and its
-# intermediate files. The link
+#   build.sh --archive-paths
+# SRC is a checkout or archive extract. OUT receives arta-worker and its intermediate files.
+# OUT must be absent or an empty directory. --archive-paths prints the
+# repository paths a build reads, from which the guest's source archive is made. The link
 #   - wraps the stack-size query, SIGPIPE installation, the processor count, the random-byte
 #     source and the olean reader's file calls (runtime.c), so the runtime starts without a syscall outside the filter;
 #     check_link.py declares the required calls for both the flags and the final link check,
@@ -18,8 +20,40 @@
 #     reference and each wrapper's callers. arta-worker is the link with them removed, the same
 #     loaded image.
 set -euo pipefail
+# Only frame metadata, names, choices and the restriction are shared with the reader.
+modules=(ArtaEngine/GeneratedName ArtaEngine/InputName ArtaEngine/Closer/Choices
+         ArtaEngine/Closer/Restriction ArtaEngine/Closer/FrameLimits ArtaEngine/Closer/Frame ArtaHelper/View
+         ArtaWorker/Request ArtaWorker/Auxiliaries ArtaWorker/Rows ArtaWorker/Responder ArtaWorker/Main)
+# The modules' sources and engine/closer: the C sources and headers, the frame-limit table and its
+# check, patch-lean.sh with its patch, and the link checks.
+if [[ $# == 1 && $1 == --archive-paths ]]; then
+  printf '%s.lean\n' "${modules[@]}"
+  echo engine/closer
+  exit 0
+fi
 src=$(cd "$1" && pwd)
 out=$2
+# The link includes every object in OUT/o. Check the directory before the build writes anything.
+[[ -n $out ]] || { echo "build.sh: OUT path is empty" >&2; exit 1; }
+# Trailing slashes and dot components make -L follow the final link.
+while [[ $out != / && ( $out == */ || $out == */. ) ]]; do
+  out=${out%/}
+  out=${out%/.}
+  [[ -n $out ]] || out=/
+done
+# Require the prefix through the last .. to resolve before mkdir -p. Otherwise creating
+# a missing component can turn an apparently absent OUT into a populated directory.
+if [[ $out =~ ^(.*/)?\.\.(/|$) && ! -d ${BASH_REMATCH[0]} ]]; then
+  echo "build.sh: OUT has an unresolved parent: $out" >&2
+  exit 1
+fi
+if [[ -e $out || -L $out ]]; then
+  if [[ -L $out || ! -d $out ]] ||
+     ! first=$(CDPATH= cd -P -- "$out" && find . -mindepth 1 -print -quit) || [[ -n $first ]]; then
+    echo "build.sh: OUT exists and is not empty: $out" >&2
+    exit 1
+  fi
+fi
 lean_root=/opt/lean-4.36.0-rc1
 export PATH="$lean_root/bin:$PATH"
 case $(uname -m) in
@@ -38,10 +72,6 @@ if [[ $# == 3 ]]; then
   mkdir -p "$out/src/ArtaWorker"
   cp "$3" "$out/src/ArtaWorker/Main.lean"
 fi
-# Only frame metadata, names, choices and the restriction are shared with the reader.
-modules=(ArtaEngine/GeneratedName ArtaEngine/InputName ArtaEngine/Closer/Choices
-         ArtaEngine/Closer/Restriction ArtaEngine/Closer/FrameLimits ArtaEngine/Closer/Frame ArtaHelper/View
-         ArtaWorker/Request ArtaWorker/Auxiliaries ArtaWorker/Rows ArtaWorker/Responder ArtaWorker/Main)
 for module in "${modules[@]}"; do
   stem=${module##*/}
   echo "Building $module"

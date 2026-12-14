@@ -5,11 +5,69 @@ import Lean.Util.FoldConsts
 import ArtaSealRegistry
 meta import ArtaSealRegistry
 
-/-! Build-only. The public olean supplies the declarations to check. All olean parts
-supply the references to check, including those in private client code. -/
+/-!
+# Build-time Core API and ownership audit
+
+This build-only script (`engine/runtime/build.py` runs it with `lean --run`, never linking it into
+the runtime) inspects the compiled `.olean` parts (public, server and private) of every trusted
+module in `ArtaEngine` and `ArtaReader`. It enforces that sealed Core types stay opaque to clients,
+that Core modules export only their declared API, and that direct kernel calls and term printers
+stay inside their approved wrappers.
+
+## Design decisions
+
+**Exact declaration allowlist (`declaredApi`).** Every public declaration exported by a module
+under `ArtaEngine.Core` (or placed in the `ArtaEngine.Core` namespace), including compiler-generated
+recursors, field accessors and default helpers, must appear in `declaredApi` under its owning
+module with an explicit `Access` policy (`publicUse`, `sealedType`, `representation`, `only` or
+`declaration`). Exporting an unlisted declaration or omitting a listed one fails the build.
+
+**Transitive representation guards.** Lean generates computational eliminators (`rec`, `casesOn`,
+`ctorIdx`), private field projections and `match_` helpers that inspect a sealed type's
+representation. `representationGuards` computes a fixed point over private and matcher helpers so
+an unauthorized client cannot reach a sealed representation indirectly through a helper.
+
+**Filtered temporary interfaces for memory-bounded loading.** Loading all full `.olean` files with
+every client declaration would exceed the build's 1 GiB RSS audit budget. `writeInterface` calls
+`ownershipData` to drop unneeded client declarations and environment entries, writing reduced local
+`.olean` and `.ir` files into a temp directory that retain Core declarations, registered sealed
+types, and participant representation helpers while `checkReferences` still inspects every original
+module's full `.olean` parts directly.
+
+**Additional boundary checks.** Beyond API visibility, `checkReferences` enforces that only
+`Source.receive` and `Artifact.receive` construct `Source`/`Artifact`, that `ArtaReader` and
+`ArtaEngine.Rules` never call `Lean.Expr` printers (`termPrinters`), that direct Lean kernel calls
+stay in `kernelInsertionCallers`, and that only four legacy chapter modules call `Structural`.
+
+## The parts of this file
+
+1. Core API allowlist: `Access`, builder helpers (`dataType`, `recordType`, `sealedType`) and
+   `declaredApi`.
+2. Transitive representation guards and access predicates: `computationalNames`,
+   `representationGuards`, `accessible` and `forbiddenProjection`.
+3. Compacted `.olean` reading and filtered interface writer: `withParts`, `withOLean`,
+   `checkExports` and `writeInterface`.
+4. Reference audit and entry point: `termPrinters`, `kernelInsertionCallers`,
+   `chapterStructuralUse`, `checkReferences`, `checkModule` and `main`.
+
+## Lean notation used here
+
+- `meta import` imports a module for compile-time/metaprogramming use alongside `import`.
+- `unsafe` marks FFI memory operations (`CompactedRegion.read`, `free`, `freeRegions`) outside
+  Lean's safe fragment; this file is a build-only tool and is never part of the trusted runtime.
+-/
 open Lean
 open ArtaSealRegistry (core friend)
 
+/-! ## Core API allowlist
+
+Each `Access` variant specifies who may cite an exported Core declaration. Builder helpers expand
+each type name to the exact set of compiler-generated declarations Lean emits for that kind of
+inductive or structure. -/
+
+/-- Visibility policy for one exported Core declaration: open to all (`publicUse` / `sealedType`),
+restricted to friends of a sealed type (`representation`), restricted to listed modules (`only`),
+or restricted to named `(module, declaration)` callers (`declaration`). -/
 private inductive Access where
   | publicUse
   | sealedType
@@ -150,9 +208,10 @@ private def declaredApi : List (Name × Exports) := [
     recordType `Recursor [`constant, `params, `indices, `motives, `minors, `k, `rules] ++
     dataType `Record [] [`postulate, `theorem, `inductive] ++ grant [`Reduction.ofArena] ++
     grant [`Reduction.ofDeclarations, `Reduction.ofView] (.only `ArtaEngine.Core.Adapter)),
-  (`Compare, grant [`Arena.sameTheoremBody, `Arena.sameRecord, `Arena.references, `Arena.cellReferences] ++
+  (`Compare, grant [`Arena.sameTheoremBody, `Arena.sameRecord, `Arena.references, `Arena.cellReferences,
+      `Arena.isAgreementRecord] ++
     dataType `RecordMode [`exact, `openProof, `openProofHole] [] ++ instances `beq [`instBEqRecordMode] ++
-    dataType `RecordPart [`whole, `signature, `value] []), (`Take, grant [`checkTake, `TakeView.assemble]), (`Interface, grant [`Frozen.ofArena, `Arena.units] ++
+    dataType `RecordPart [`whole, `signature, `value] []), (`Take, grant [`checkTake, `TakeView.assemble]), (`Interface, grant [`Frozen.ofArena, `Arena.units, `Arena.declHash] ++
     sealedType `Foundation [`read, `declares] sized ++ sealedType `HostExport [`read, `records] sized ++
     -- Stage 2 compares an export's records with the pinned foundation's through these two alone.
     grant [`Foundation.declarations, `Foundation.admits] (.only `ArtaEngine.Kernel.Comparator) ++
@@ -163,7 +222,6 @@ private def declaredApi : List (Name × Exports) := [
     grant [`Kernel.infer, `Kernel.functionType, `Kernel.typeSort, `Kernel.equalTypes] (.only (core ++ `Adapter))),
   (`Extension,
     sealedType `GeneratedSite [`owner, `named, `book, `chapter, `declaration, `ordinal, `positive, `source, `name] sized ++
-    grant [`GeneratedSite.forRange] (.only `ArtaReader.RangeObligations) ++
     sealedType `HeadingSite [`name, `book, `chapter, `declaration, `source] sized ++
     grant [`HeadingSite.fromToken] (.declaration `ArtaReader.Parser `ArtaReader.parseHeadingName) ++
     dataType `HeadingKind [`theoremHeader, `definition] [] ++
@@ -177,7 +235,7 @@ private def declaredApi : List (Name × Exports) := [
     dataType `GeneratedTerms [] [`domain, `theoremHeader, `definition, `theoremBody, `equation] ++
     recordType `GeneratedDeclaration [`site, `levels, `build] ++
     sealedType `Extension [] sized ++
-    grant [`Extension.apply] (.only `ArtaReader.RangeObligations [`ArtaEngine.Modules.SourceShape])),
+    grant [`Extension.apply] (.only `ArtaEngine.Modules.SourceShape)),
   (`Adapter, dataType `Adapter.Proposer [`live, `submitted, `engine] [] ++
     instances `beq [`Adapter.instBEqProposer] ++ instances `repr [`Adapter.instReprProposer] ++
     sealedType `ExtensionBatch [`ofDeclarations] (sized ++ alternatives ++
@@ -188,7 +246,6 @@ private def declaredApi : List (Name × Exports) := [
     sealedType `WitnessTerm [`term, `ofTerm, `decode, `underClaim, `specialize, `closeLet] ++
     sealedType `ForwardClaim [`original, `type, `recover?, `unchanged] sized ++
     sealedType `Kernel [`interface, `install, `formation, `formationProposals, `checkCandidate, `checkWitness, `declaration, `reduction, `declarationSource, `baseRecord, `levelParameters, `unitReferences] sized ++
-    grant [`Kernel.extension] (.only `ArtaReader.RangeObligations) ++
     grant [`Kernel.headingExtension] (.only `ArtaEngine.Modules.SourceShape) ++
     grant [`Kernel.extend] (.declaration `ArtaEngine.Closer.Verify.Auxiliaries `ArtaEngine.Closer.Verify.withCheckedAuxiliaries
       [(`ArtaEngine.HelperProjection, mkPrivateNameCore `ArtaEngine.HelperProjection
@@ -197,6 +254,11 @@ private def declaredApi : List (Name × Exports) := [
     sealedType `ViewPrefix [`start, `installChapter, `entries, `add, `addFamily, `interface, `select, `form, `forwardClaim, `forwardOperand, `reduction, `checkCandidate, `checkWitness] sized ++
     sealedType `Proposal [] sized ++ grant [`Adapter.insert] (.only `ArtaEngine.Core.Adapter) ++
     grant [`Adapter.maxHeartbeats, `Adapter.maxRecDepth, `Adapter.limitCause, `Adapter.accepts])]
+
+/-! ## Transitive representation guards and access predicates
+
+`representationGuards` builds the set of sealed types each generated eliminator, private field
+projection or private/matcher helper exposes, iterating to a fixed point over helper call edges. -/
 
 private abbrev Api := NameMap (Name × Access)
 private abbrev Registry := NameMap ArtaSealRegistry.Entry
@@ -282,6 +344,8 @@ private def requiresApiEntry (owner decl : Name) : Bool :=
   core.isPrefixOf decl ||
     (core.isPrefixOf owner && !(mkPrivateNameCore owner .anonymous).isPrefixOf decl)
 
+/-- True when `client` (in declaration `caller`) may reference `ref` defined in `owner`, checking
+`declaredApi` for Core exports and `ArtaSealRegistry` for private names and sealed types. -/
 private def accessible (types : Registry) (api : Api) (client caller owner ref : Name) : Bool :=
   if requiresApiEntry owner ref then
     match api.find? ref with
@@ -297,6 +361,7 @@ private def accessible (types : Registry) (api : Api) (client caller owner ref :
     | none => !core.isPrefixOf owner || friend client owner
   else !core.isPrefixOf owner || friend client owner
 
+/-- True when `e` is a raw `.proj` on a structure whose field is inaccessible to `client`. -/
 private def forbiddenProjection (types : Registry) (api : Api) (env : Environment) (client : Name) : Expr → Bool
   | .proj t i _ => Id.run do
     let some idx := env.getModuleIdxFor? t | return false
@@ -307,6 +372,12 @@ private def forbiddenProjection (types : Registry) (api : Api) (env : Environmen
     let some proj := projectionName? env t i | return true
     return !accessible types api client .anonymous owner proj
   | _ => false
+
+/-! ## Compacted `.olean` reading and stripped interfaces
+
+Lean splits module binaries into public (`.olean`), `.server` and `.private` compacted regions.
+`writeInterface` checks each module's public exports against `declaredApi` and writes a stripped
+local interface so `importModules` can build the global `guards` table within the RSS budget. -/
 
 -- The callback consumes compiler data while its regions are mapped. Only Unit crosses
 -- this boundary. Each dependent part is released before the part it refers to.
@@ -380,6 +451,11 @@ private def writeInterface (api : Api) (modules : NameSet) (name : Name)
       withParts [sig, file.withExtension "ir"] #[] #[] fun ir => do
         saveModuleDataParts (name ++ `ir) (irPaths.zip (← ir.mapM reduce))
   return .ofArrays #[← paths.filterM (·.pathExists), irPaths]
+
+/-! ## Reference audit and entry point
+
+`checkReferences` scans every constant's type and value across all `.olean` parts of each module
+for sealed-type leaks, private projections, forbidden kernel calls and reader/rule term printers. -/
 
 /-- These resolved references render host terms, including through string
 interpolation or a collection's element instance. The reader and rules may
@@ -465,6 +541,8 @@ private def checkModule (types : Registry) (guards : Guards) (api : Api) (module
     try checkReferences types guards api env name parts
     finally unsafe env.freeRegions
 
+/-- Run the ownership audit over the listed compiled module names, exiting nonzero on the first
+policy violation and printing a summary line on success. -/
 public def main (modules : List String) : IO Unit := do
   initSearchPath (← findSysroot)
   if modules.isEmpty then throw (IO.userError "missing compiled modules for ownership check")

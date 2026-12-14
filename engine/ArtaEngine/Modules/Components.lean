@@ -2,15 +2,20 @@ module
 public import ArtaEngine.Modules.Manifest
 
 public section
-/-! Group the original readings of a citation or world key in one specialization.
-The caller supplies direct agreement in that context. Earlier representatives
-never stand in for their members. -/
+/-! # Pairwise agreement components
+
+Partition readings of a citation or world key into mutually agreeing `AgreementComponent`s sorted by
+the caller's `before` order (so the earliest reading becomes each component's `representative`).
+`agreementComponents` compares each candidate directly with every existing member rather than only
+the representative, refusing non-transitive partial matches or bridges between separate groups. -/
 namespace ArtaEngine.Modules
 
+/-- One equivalence class of mutually agreeing indices into an array of `size` readings. -/
 structure AgreementComponent (size : Nat) where
   representative : Fin size
   others : Array (Fin size)
 
+/-- All indices belonging to `c`, starting with its `representative`. -/
 def AgreementComponent.members {size : Nat} (c : AgreementComponent size) : Array (Fin size) :=
   #[c.representative] ++ c.others
 

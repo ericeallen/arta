@@ -1,5 +1,7 @@
 module
 public import ArtaReader.Input
+import ArtaReader.Stream
+import ArtaEngine.Check.Verdict
 
 public section
 namespace ArtaReader
@@ -34,7 +36,13 @@ def ReaderInput.check (headings challenge solution : FilePath) (inventory host :
     let (targets, headingsBytes) ← copy headings "headings.json"
     let (reference, referenceBytes) ← copy challenge "challenge.ndjson"
     let some text := String.fromUTF8? headingsBytes | throw (IO.userError "headings are not valid UTF-8")
-    let rows ← IO.ofExcept <| Json.parse text >>= Json.getArr?
+    let rows ← match ← readJsonText text with
+      | .ok (value, _) => IO.ofExcept value.getArr?
+      | .unavailable .exhausted =>
+        throw (IO.userError "headings exceed the input limits: nesting over 16, a numeral over 256 digits, or an exponent magnitude over 256")
+      | .unavailable (.source why) | .unavailable (.process why) | .unavailable (.engine why) =>
+        throw (IO.userError why)
+      | .refused why => throw (IO.userError why.message)
     let mut names := {}
     for row in rows do
       if let .ok j := field row "definition" then
@@ -44,9 +52,9 @@ def ReaderInput.check (headings challenge solution : FilePath) (inventory host :
     let hostArgs := host.toList.flatMap fun h => ["--host", h.toString]
     let args := ["--export"] ++ hostArgs ++ [targets.toString, reference.toString, solution.toString] ++ inventory.toList.map FilePath.toString
     let reply ← IO.Process.output {cmd := kernel.toString, args := args.toArray}
-    match reply.exitCode, reply.stdout with
-    | 0, "accepted\n" => return .checked ⟨← IO.ofExcept (readSignatures referenceBytes), names⟩
-    | 1, "refused\n" => return .refused reply.stderr
-    | _, _ => return .noVerdict reply.stderr
+    match ArtaEngine.Check.Verdict.ofReport reply.exitCode reply.stdout with
+    | some .accepted => return .checked ⟨← IO.ofExcept (readSignatures referenceBytes), names⟩
+    | some .refused => return .refused reply.stderr
+    | some .noVerdict | none => return .noVerdict reply.stderr
 
 end ArtaReader

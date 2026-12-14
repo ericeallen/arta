@@ -2,6 +2,14 @@ module
 public import ArtaEngine.Rules.Reason
 public import ArtaEngine.Closer.Choices
 
+/-!
+# Bracket Citations and Evident Premises
+
+Collects and seals the local facts and non-base global results named in a closer's bracket premises
+(`by [p₁, …, pₙ]`) or evident fallback, indexed by `language` and `ctx` so citation sets from
+different telescopes cannot mix. `Citations.occurring` reuses `Language.occurrencesIn` so bracket
+extraction follows the same calling-convention filter as credit checking. -/
+
 public section
 set_option genSizeOf false
 namespace ArtaEngine.Rules
@@ -31,14 +39,19 @@ structure Citations (language : Language I u) (ctx : Ctx I u s) where
   private locals : Std.HashSet BinderId
   private globals : Lean.NameSet
 
+/-- Empty citation set for the current language and context. -/
 def Citations.empty {language : Language I u} {ctx : Ctx I u s} : Citations language ctx := ⟨{}, {}⟩
 
+/-- Returns `true` if the local binder `id` (witnessed to be in scope `s`) is in `cited`. -/
 def Citations.containsLocal {language : Language I u} {ctx : Ctx I u s} {id : BinderId}
     (cited : Citations language ctx) (_ : At id s) := cited.locals.contains id
 
+/-- Returns `true` if global declaration `g` is in `cited`. -/
 def Citations.containsGlobal {language : Language I u} {ctx : Ctx I u s}
     (cited : Citations language ctx) (g : Global I) := cited.globals.contains g.header.name
 
+/-- Inserts a local binder at `pos` into `cited`, refusing if it is not an undefined proposition
+assumption in `ctx`. -/
 def Citations.addFact {language : Language I u} {ctx : Ctx I u s} {id : BinderId}
     (cited : Citations language ctx) (pos : At id s) : Work (Citations language ctx) := do
   let .assumption .proposition _ ← ctx.lookup pos | refuse "a supplied bracket requires a fact"
@@ -79,6 +92,7 @@ def Citations.required {language : Language I u} {ctx : Ctx I u s}
   let mut facts := #[]
   let mut i := 0
   Work.spend s.length
+  -- `Scope` puts the newest binder at the head, so `s.reverse` walks binders in introduction order.
   for id in s.reverse do
     if cited.locals.contains id then facts := facts.push i
     i := i + 1

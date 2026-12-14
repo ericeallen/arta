@@ -3,12 +3,30 @@ import Lean.Data.Json.Parser
 import Lean.Data.NameMap
 import Lean.Declaration
 
-/-! Inert Almanac name declarations. A checked entry carries the annotated type the
-reader should use after name resolution. Only the Almanac supplies binder names and
-visibility. The kernel supplies the complete type against which the entry is checked. -/
+/-! # Offline Almanac calling-convention codec
+
+Encode and check reviewed Almanac name declarations (`format: "arta.almanac.names"`, version 1),
+pairing each host declaration's kernel type with reviewed binder names and `BinderInfo` visibility.
+
+**Kernel owns types; Almanac owns binder conventions.** `checkedType` traverses a real kernel
+`Expr` alongside a declared JSON tree, verifying every constant, level, literal, and projection
+against the kernel while substituting only the reviewed binder names and `BinderInfo` (preserving
+kernel `letE` `nondep` flags). A single missing target, unsafe/partial declaration, or structural
+type mismatch in `check` refuses the entire Almanac table.
+
+**Compact bottom-up term pool (`Signature`).** Because expanded Mathlib type-class arguments repeat
+heavily, `Signature.ofType` keeps the outer `forallE` telescope readable in `binders` and interns
+all domain/result subterms bottom-up in `terms : Array Json` (`Signature.expand` reverses this).
+
+**Parts.** `nameData`, `readName`, `typeData`, and `checkedType` handle JSON encoding and checking;
+`Parameter`, `Signature`, `Signature.ofType`, and `Signature.expand` handle pooled signatures;
+`NameDecl`, `Entry`, `Table`, `check`, and `readDeclarations` load and verify the JSONL table.
+-/
 
 namespace ArtaEngine.CallingConvention
 open Lean
+
+/-! ## Name, visibility, and term JSON codecs -/
 
 /-- Most names have a reversible dotted spelling. Arrays preserve individual string
 and numeric components where that spelling would lose information. -/
@@ -21,6 +39,7 @@ where
     | .str parent s => (parts parent).push (.str s)
     | .num parent i => (parts parent).push (toJson i)
 
+/-- Decode a `Lean.Name` from either a round-trippable dotted string or a component array. -/
 def readName : Json → Except String Name
   | .str s => do
     let n := s.toName
@@ -79,6 +98,7 @@ where
     | .proj n i b => do store (.arr #["proj", nameData n, toJson i, ref (← visit b)])
     | e => do store (← liftM (atom params e))
 
+/-- Serialize `type` into an unpooled nested JSON tree for auditing. -/
 def typeData (params : List Name) (type : Expr) : Except String Json :=
   encodeType params id pure type
 
@@ -111,6 +131,9 @@ def checkedType (params : List Name) (kernel : Expr) (declared : Json) : Except 
     return e
 termination_by structural kernel
 
+/-! ## Pooled signatures and Almanac table checking -/
+
+/-- One outer telescope binder in a pooled `Signature`: visibility, name, and domain pool index. -/
 structure Parameter where
   visibility : String
   name : Json
@@ -145,6 +168,8 @@ private def intern (node : Json) : StateT Pool (Except String) Nat := do
   set { pool with indices := pool.indices.insert node i, terms := pool.terms.push node }
   return i
 
+/-- Compress `type` into a `Signature` by splitting off leading `forallE` binders and interning all
+domain and result subterms in a bottom-up `Pool`. -/
 def Signature.ofType (params : List Name) (type : Expr) : Except String Signature := do
   let (sig, pool) ← (telescope type #[]).run {}
   return { sig with terms := pool.terms }
@@ -157,6 +182,7 @@ where
       telescope b (binders.push ⟨visibility bi, nameData n, domain⟩)
     | body => return ⟨binders, ← encodeType params toJson intern body, #[]⟩
 
+/-- Reconstruct the full nested JSON type tree from a pooled `Signature`. -/
 def Signature.expand (sig : Signature) : Except String Json := do
   let mut terms := #[]
   for node in sig.terms do
@@ -179,17 +205,21 @@ structure NameDecl where
   type : Signature
   deriving FromJson, ToJson
 
+/-- Validated Almanac row pairing a target constant with its convention-annotated kernel `type`. -/
 structure Entry where
   «module» : Name
   target : Name
   type : Expr
   levelParams : List Name
 
+/-- Map from Almanac spelling to its validated `Entry`. -/
 abbrev Table := NameMap Entry
 
+/-- Look up `name` in `table`, returning an error when absent. -/
 def Table.require (table : Table) (name : Name) : Except String Entry :=
   (table.find? name).elim (.error s!"no Almanac declaration for {name}") .ok
 
+/-- Required first-line JSON header of an Almanac name-declarations file. -/
 def formatHeader : Json := Json.mkObj [("format", "arta.almanac.names"), ("version", 1)]
 
 /-- A missing target or a stale signature refuses the entire table. The lookup is
@@ -209,6 +239,7 @@ def check (lookup : Name → Option ConstantInfo) (rows : Array NameDecl) : Exce
     table := table.insert name ⟨mod, target, type, ci.levelParams⟩
   return table
 
+/-- Parse a JSONL Almanac declarations file, verifying line 1 matches `formatHeader`. -/
 def readDeclarations (path : System.FilePath) : IO (Array NameDecl) := do
   let lines ← IO.FS.lines path
   unless (lines[0]?.bind fun line => (Json.parse line).toOption) == some formatHeader do

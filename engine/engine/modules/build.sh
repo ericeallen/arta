@@ -23,6 +23,12 @@ unset LEAN LAKE LEAN_PATH LEAN_SRC_PATH ELAN_TOOLCHAIN LEAN_SYSROOT LD_LIBRARY_P
 export LEAN_SYSROOT="$compiler"
 gate=$(engine/gate.py --path) || exit $?
 module_lake=("$gate" "$compiler/bin/lake" -d engine/modules)
+python3 -m engine.modules.pins locked
+pkg="$root/engine/modules/.lake/packages/con-leche"
+# Loading Lake can reset an existing checkout. Inspect it as found, and ask Lake
+# to materialize the locked commit only when the checkout is absent.
+if [[ ! -d "$pkg" ]]; then "${module_lake[@]}" env true; fi
+python3 -m engine.modules.pins checkout
 audit_lib="$install_root/source-audit"
 mkdir -p "$audit_lib"
 "$gate" "$compiler/bin/lean" -R engine/runtime -DwarningAsError=true \
@@ -30,10 +36,6 @@ mkdir -p "$audit_lib"
 LEAN_PATH="$audit_lib" find engine/modules/Worker.lean engine/modules/ArtaModules -type f -name '*.lean' \
   -exec "$gate" "$compiler/bin/lean" -DwarningAsError=true --run engine/runtime/SourceAudit.lean \
     --forbid-import=ArtaEngineSoundness --forbid-import=ConLeche.Verify --forbid-import=ConLeche.MainTheorem {} +
-pkg="$root/engine/modules/.lake/packages/con-leche"
-if [[ ! -d "$pkg" ]]; then "${module_lake[@]}" update con-leche; fi
-test "$(git -C "$pkg" rev-parse HEAD)" = 62ca1fd2dc083d446ba06c981b82ad0f469ff6bd
-test -z "$(git -C "$pkg" status --porcelain --untracked-files=no)"
 "${module_lake[@]}" build --wfail
 python3 -m engine.modules.check_link engine/modules/.lake/build/bin/arta-module-worker
 
@@ -41,6 +43,7 @@ if [[ $mode == --controls ]]; then
   "${module_lake[@]}" build --wfail +ConLeche.Driver.Worker:olean
   "${module_lake[@]}" env "$compiler/bin/lean" -DwarningAsError=true --run \
     validation/arta-engine/modules/AdapterControls.lean "$install_root/early-foundation.ndjson"
+  "${module_lake[@]}" env "$compiler/bin/lean" -DwarningAsError=true validation/arta-engine/modules/AxiomControls.lean
   python3 validation/arta-engine/modules/worker_controls.py
   python3 validation/arta-engine/modules/probe_controls.py
 fi

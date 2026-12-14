@@ -2,8 +2,12 @@ module
 public import ArtaEngine.Modules.Requirements
 
 public section
-/-! The subject and mathematical assumptions supplied to the command's final
-record. Both kernel tiers consume the same conditional evidence. -/
+/-! # Subject completeness and assumptions
+
+Pin a caller's `RequestedBook` interpretation against the checked manifest closure and selected
+linkage, producing a proof-carrying `SubjectAssumptions` certificate. Indexing `BookCompleteness`
+by the requested `BookKind` ensures an `.ordinary` book with unfilled internal obligations is
+certified `.incomplete` and can never be reported as a `.statementBook`. -/
 namespace ArtaEngine.Modules
 open Lean
 
@@ -19,6 +23,8 @@ inductive BookCompleteness {n : Nat} (declared : BookKind) (holes : BookRequirem
   | incomplete (openHoles : holes.internal ≠ []) : BookCompleteness declared holes .ordinary
   | statementBook (designated : declared = .statementBook) : BookCompleteness declared holes .statementBook
 
+/-- Verified identity, completeness classification, and per-declaration requirements for a
+checked book and linkage under a caller's `RequestedBook` request. -/
 structure SubjectAssumptions {n : Nat} (book : CheckedInterfaces) (links : DependencyReport n)
     (request : RequestedBook) where
   private mk ::
@@ -30,6 +36,7 @@ structure SubjectAssumptions {n : Nat} (book : CheckedInterfaces) (links : Depen
   transitive residual and conjecture indices from the selected graph. -/
   byDeclaration : Array (Name × Requirements n)
 
+/-- Classify `holes` under `requested`, refusing `.statementBook` unless `declared` matches. -/
 private def interpret {n : Nat} (holes : BookRequirements n) :
     (declared requested : BookKind) → Except AdmissionError (BookCompleteness declared holes requested)
   | _, .ordinary =>

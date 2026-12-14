@@ -2,12 +2,39 @@ module
 public import ArtaEngine.Modules.ChapterShape
 
 public section
-/-! The canonical kernel and source fields of an interface. The byte offsets of a reading
-and a theorem's checked proof are independent of its public identity. -/
+/-! # Canonical chapter interfaces
+
+Serialize the public content of a `ChapterShape` into canonical bytes and hash it into a
+`ChapterInterface` digest used to pin chapter imports and detect interface changes.
+
+**Semantic identity over source layout.** Two revisions of a chapter produce the same interface
+hash if they expose the same declarations, dependencies, and pins, even when proofs, comments,
+byte offsets, or declaration order change. Theorem proof bodies and source byte spans are omitted;
+universe parameters are encoded by positional index rather than name; imports and declarations are
+sorted (already unique in `ChapterShape`), and citation holes and conjecture dependencies are
+sorted and deduplicated before hashing.
+
+**Selective binder preservation.** In a declaration header, `InterfaceTerm.foldHeader` passes
+`keep = true` for the leading `parameterCount` source parameters so their binder names and
+`BinderInfo` (implicit, strict-implicit, instance-implicit) enter the hash. Everywhere else
+(`conventions = false`, including bodies, recursor rules, and citation premises), binder names and
+`BinderInfo` are stripped, and `.regular _` hints erase their numeric reducibility height.
+
+**Not yet covered by this format.** Version 3 (`"Arta chapter interface"`, tag `3`) refuses any
+scope with notation rows (`!scope.rows.isEmpty`) as `.unavailable`, because notation tables require
+checked row and world records from their owner.
+
+**Parts.** `Encoding` defines the binary writer (`Write`), primitive codecs, bounded expression and
+record encoders, and `Encoding.interface`; `ChapterInterface` and `ChapterInterface.extract` pair a
+`ChapterShape` with its canonical bytes and SHA-256 `Digest`.
+-/
 namespace ArtaEngine.Modules
 open Lean
 
+/-! ## Canonical binary encoding -/
+
 namespace Encoding
+/-- Append-only byte-buffer writer carrying `AdmissionError` failures. -/
 abbrev Write := StateT ByteArray (Except AdmissionError)
 
 private def tag (n : UInt8) : Write Unit := modify (·.push n)
@@ -31,17 +58,18 @@ private def name : Name → Write Unit
   | .str p s => do tag 1; name p; text s
   | .num p i => do tag 2; name p; nat i
 
-private def levelNode (params : List Name) : Level → Write Unit
+/-- Encode a universe level, mapping bound `.param` names to their positional index in `params`. -/
+private def levelNode (params : UniverseParams) : Level → Write Unit
   | .zero => tag 0
   | .succ _ => tag 1
   | .max .. => tag 2
   | .imax .. => tag 3
   | .param p => do
-    let some i := params.idxOf? p | throw (.refused "undefined interface universe")
+    let some i := params.position? p | throw (.refused "undefined interface universe")
     tag 4; nat i
   | .mvar _ => throw (.refused "unresolved interface universe")
 
-private def writeLevel (params : List Name) (out : ByteArray) (u : Level) : Except AdmissionError ByteArray :=
+private def writeLevel (params : UniverseParams) (out : ByteArray) (u : Level) : Except AdmissionError ByteArray :=
   Prod.snd <$> (levelNode params u).run out
 
 private def binder : BinderInfo → Write Unit
@@ -50,6 +78,8 @@ private def binder : BinderInfo → Write Unit
   | .strictImplicit => tag 2
   | .instImplicit => tag 3
 
+/-- Encode one expression node. When `conventions` is true (source header parameters), include
+binder names and `BinderInfo`; otherwise erase them. Reject `.mdata`, `.mvar`, and `.fvar`. -/
 private def exprNode (conventions : Bool) : Expr → Write Unit
   | .bvar n => do tag 0; nat n
   | .sort _ => tag 1
@@ -71,19 +101,27 @@ private def writeNode (keepBinder : Bool) (out : ByteArray) (e : Expr) : Except 
   Prod.snd <$> (exprNode keepBinder e).run out
 
 /-- Write the canonical prefix encoding. An exhausted traversal returns no bytes. -/
-def expr (params : List Name) (conventions : Bool) (term : Expr)
+private def exprIn (params : UniverseParams) (conventions : Bool) (term : Expr)
     (budget : Nat := Structural.termBudget) : Write Unit := fun out => do
   let bytes ← InterfaceTerm.fold budget term out (fun acc _ => writeNode conventions acc) (writeLevel params)
   return ((), bytes)
 
+/-- Encode a term under the given universe parameters, preserving their listed positions. -/
+def expr (params : List Name) (conventions : Bool) (term : Expr)
+    (budget : Nat := Structural.termBudget) : Write Unit :=
+  exprIn (.ofList params) conventions term budget
+
+/-- Encode an exported kernel constant: name, universe arity, parameter-aware header type, and
+kind-specific payload (omitting theorem proof terms and numeric `.regular` hint heights). -/
 private def record (r : KernelExport) (parameterCount : Nat) : Write Unit := do
   let cv := r.header
+  let params := UniverseParams.ofList cv.levelParams
   name cv.name
   nat cv.levelParams.length
-  let emit := fun term => expr cv.levelParams false term
+  let emit := fun term => exprIn params false term
   nat parameterCount
   let header ← liftM <| InterfaceTerm.foldHeader parameterCount Structural.termBudget cv.type (← get)
-    (fun acc _ keep => writeNode keep acc) (writeLevel cv.levelParams)
+    (fun acc _ keep => writeNode keep acc) (writeLevel params)
   set header
   match r with
   | .theoremHeader _ all => tag 0; seq name all
@@ -109,20 +147,21 @@ private def key : Arta.CiteKey → Write Unit
   | .item s k n p => do tag 0; name s; name k; name n; opt name p
   | .obligation s n => do tag 1; name s; name n
 
-private def premise (params : List Name) (p : CitationPremise) : Write Unit := do
+private def premise (params : UniverseParams) (p : CitationPremise) : Write Unit := do
   key p.key
   nat p.levels.length
   let (_, bytes) ← liftM <| InterfaceTerm.foldLevels (writeLevel params) Structural.termBudget p.levels (← get)
   set bytes
-  let emit := fun term => expr params false term
+  let emit := fun term => exprIn params false term
   match p.signature with
   | .result prop => tag 0; emit prop
   | .notion w predicate => tag 1; emit w; emit predicate
 
 private def citation (c : CitationUse) : Write Unit := do
+  let params := UniverseParams.ofList c.levelParams
   nat c.levelParams.length
-  seq (premise c.levelParams) c.prerequisites.toList
-  premise c.levelParams ⟨c.key,c.levels,c.signature⟩
+  seq (premise params) c.prerequisites.toList
+  premise params ⟨c.key,c.levels,c.signature⟩
 
 private def kind : DeclarationKind → Write Unit
   | .theoremHeading => tag 0
@@ -139,29 +178,33 @@ private def kind : DeclarationKind → Write Unit
   | .domain => tag 11
   | .discharge => tag 12
 
+/-- Lexicographic order on `ChapterId` used to sort import pins canonically. -/
 def chapterBefore (a b : ChapterId) : Bool :=
   if a.book == b.book then Name.lt a.chapter b.chapter else Name.lt a.book b.book
 
 private def pin (p : ImportPin) : Write Unit := do name p.id.book; name p.id.chapter; text p.interfaceHash.hex
 
-private def declaration (d : DeclarationReading) : Write Unit := do
+/-- Encode one declaration without its source span; sort and deduplicate its citation holes and
+conjecture dependencies so presentation order does not perturb the hash. -/
+private def declaration (d : DeclarationReading) (scopeRows : Array Name) : Write Unit := do
   record d.record d.parameterCount
   kind d.kind
   match d.origin with
   | .written _ => tag 0
   | .generated owner _ => tag 1; name owner
   opt key d.item
+  opt text d.title
+  seq name scopeRows.toList
   let uses ← d.dependencies.holes.toList.mapM fun c => do
     let (_, bytes) ← liftM ((citation c).run ByteArray.empty)
     pure bytes
   seq (fun (b : ByteArray) => do nat b.size; modify (· ++ b))
     (uses.mergeSort fun a b => a.data.toList < b.data.toList).eraseReps
-  seq name ((d.dependencies.conjectures.toList.eraseDups).mergeSort Name.lt)
+  seq name ((d.dependencies.conjectures.toList.mergeSort Name.lt).eraseReps)
 
-/-- The current source reader supplies declaration records and direct pins. A scope
-containing a notation table needs the checked row and world records from its owner. -/
+/-- The current source reader supplies declaration records, heading titles, direct pins, and
+the installation's pinned book rows. -/
 def interface (s : ChapterShape) : Except AdmissionError ByteArray := do
-  if s.scopes.any (fun scope => !scope.rows.isEmpty) then throw (.unavailable "interface requires the checked row table")
   let emit : Write Unit := do
     text "Arta chapter interface"; nat 3
     name s.id.book; name s.id.chapter; name s.namespaceRoot; name s.publishedSource
@@ -169,17 +212,23 @@ def interface (s : ChapterShape) : Except AdmissionError ByteArray := do
     | .ordinary => tag 0
     | .statementBook => tag 1
     seq pin (s.imports.toList.mergeSort fun a b => chapterBefore a.id b.id)
-    seq (fun d => declaration d.toDeclarationReading)
+    opt (fun d => text d.hex) s.rowsDigest
+    seq name (((s.scopes.toList.flatMap (·.rows.toList)).mergeSort Name.lt).eraseReps)
+    seq (fun d => declaration d.toDeclarationReading s.scopes[d.scope].rows)
       (s.declarations.toList.mergeSort fun a b => Name.lt a.name b.name)
   return (← emit.run ByteArray.empty).2
 end Encoding
 
+/-! ## Frozen chapter interface -/
+
+/-- A validated `ChapterShape` paired with its canonical v3 interface bytes and SHA-256 digest. -/
 structure ChapterInterface where
   private mk ::
   shape : ChapterShape
   canonicalBytes : ByteArray
   hash : Digest
 
+/-- Compute the canonical encoding and SHA-256 digest of a validated `ChapterShape`. -/
 def ChapterInterface.extract (shape : ChapterShape) : Except AdmissionError ChapterInterface := do
   let bytes ← Encoding.interface shape
   return ⟨shape, bytes, Digest.ofBytes bytes⟩

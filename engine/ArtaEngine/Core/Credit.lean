@@ -1,13 +1,54 @@
 module
 public import ArtaEngine.Core.Term
 
-/-! Citation credit for a closer witness. Evaluated arguments and specialized auxiliary
-values are shared. Fixed brackets count occurrences after β and ζ. Inspection also opens
-permitted definitions, selects constructor fields and contracts recursors. -/
+/-!
+# Citation credit evaluator
+
+This file checks whether a closer witness actually uses every local fact and global constant the
+author cited (`Tm.missingCredit`). It evaluates the witness in a semantic domain (normalization by
+evaluation) that tracks a bitmask of required citations as terms reduce.
+
+## Design decisions
+
+**Abstract normalization by evaluation (NbE).** Rather than normalizing syntax with repeated
+substitutions, `eval` maps each `Tm` into a `Value`, either a delayed `.closure` or a `.neutral`
+application storing its arguments in reverse order and a `Nat` bitmask of required citations seen
+so far. Evaluating a specialized auxiliary once and storing its `Value` lets every call share the
+evaluated result.
+
+**Two credit regimes (`CreditMode`).** Fixed brackets (`.brackets`) evaluate β, in-term ζ (`.letE`
+nodes inside terms), and auxiliary calls only, leaving definitions, projections, recursors, and
+claim-context `let` bindings (opened by `openContext`) opaque. Evident inspection (`.evident h ks`)
+enables contraction (`δ`, constructor projection, `ι`-recursor reduction, and unfolding of
+claim-context `let` bindings): every cited local must occur free in `leaf`, every cited global must
+survive contraction, and the inspected hypothesis `h` must still survive in a fresh pass that marks
+only `h`.
+
+**Type-former arguments carry no credit.** `applyValue` consults `g.header.formers[arity]` and
+zeroes out credit from arguments at type-forming positions, so mentioning a fact only inside a
+type index does not credit it.
+
+**Metering notes.** `Tm.missingCredit` computes `s.length` and constructs its bitmask tables
+before or outside node-by-node fuel charges, and `Nat` bitmask operations (`1 <<< j`, `|||`) pay
+a flat step regardless of the number of required citations.
+
+## The parts of this file
+
+1. Public inputs: `CreditMode` and `CreditAux`.
+2. Semantic domain and evaluator: `Value`, `Env`, `eval`, `applyValue`, `readBits` and
+   `openContext`.
+3. Top-level entry point: `Tm.missingCredit`.
+
+## Lean notation used here
+
+- `mutual … end` declares mutually recursive types or functions that refer to each other.
+-/
 public section
 namespace ArtaEngine.Core
 open Lean (Name NameMap)
 
+/-- Whether to check fixed bracket citations (no δ/ι/projection contraction) or an `evident`
+inspection of local `fact` alongside `chosen` locals (with contraction enabled). -/
 inductive CreditMode where
   | brackets (facts : Array Nat)
   | evident (fact : Nat) (chosen : Array Nat)
@@ -17,6 +58,12 @@ structure CreditAux (I : Frozen) (u : Nat) where
   ordinal : Nat
   levels : Array (Level u)
   value : Tm I u []
+
+/-! ## Semantic domain and evaluator
+
+`eval` and `applyValue` reduce a term to a `Value` carrying the bitwise OR of required citation
+bits. For example, evaluating `(fun x => f x) h` binds `x` to `h`'s neutral value in the closure's
+`Env`, so `h`'s bit survives in `f h` unless `x` is discarded or passed to a type-former slot. -/
 
 namespace Credit
 variable {I : Frozen} {u : Nat}
@@ -71,6 +118,7 @@ mutual
     | .const g us =>
       if let .auxiliary j := g.header.kind then return ← auxiliary values j us.toArray
       let bits := (tr.globals.find? g.header.name).getD 0
+      -- Do not unfold a required global (`bits != 0`), so its citation bit stays visible.
       if tr.contract && bits == 0 then
         if let some body ← Work.ofEngine (tr.reductions.definition g us) then return ← eval tr values .nil body
       return .neutral (.global g us) [] 0 bits
@@ -81,6 +129,7 @@ mutual
         if let .neutral (.global ctor _) args arity _ := v then
           if let some c := ctor.header.constructor then
             if c.owner == g.header.name && arity == c.parameters + c.fields && field.val < c.fields then
+              -- `args` is newest-first, so field `field.val` is at `c.fields - 1 - field.val`.
               let offset := c.fields - 1 - field.val
               Work.spend (offset + 1)
               if let some x := args[offset]? then return x
@@ -123,6 +172,11 @@ mutual
     | .neutral _ _ _ bits => return bits
     | .closure env body => readBits tr values (← eval tr values (.cons opaqueValue env) body)
 end
+
+/-! ## Top-level credit check
+
+`openContext` builds the initial `Env` from the claim's outer binders (unfolding local `let`s only
+when `tr.contract` is true), and `Tm.missingCredit` runs the required pass or passes. -/
 
 /-- The presented telescope and the independently decoded leaf use the same positions.
 Rebuilding just the environment spine preserves its shared values. -/
@@ -185,9 +239,11 @@ def Tm.missingCredit {I : Frozen} {u : Nat} {s : Scope} (claim : Tm I u []) (lea
     let raw := (← leaf.references).locals
     Work.spend raw.size
     let used : Std.HashSet Nat := .ofList raw.toList
+    -- Convert introduction-order index `i` to de Bruijn offset `n - 1 - i`.
     for i in facts do
       unless used.contains (n - 1 - i) do missing := missing.push (.inl i)
     let normalized ← Credit.normalized ⟨true, defs, {}⟩ aux (positions.set! h 1) claim leaf
+    -- Avoid reporting `h` twice when it was already absent from `leaf.references`.
     if !normalized.testBit 0 && used.contains (n - 1 - h) then missing := missing.push (.inl h)
   return missing
 

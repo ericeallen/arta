@@ -3,6 +3,14 @@ public import ArtaEngine.Closer.Prepare
 public import ArtaEngine.Closer.Verify.Instances
 
 public section
+/-! # Witness assembly, auxiliary checking, and credit bounds
+
+Verify auxiliary theorems polymorphically (`checkPolymorphic`), check both credit bounds
+(`creditBounds`), and package `CandidateBody` plus `Evidence` for `Dispatch.Slot.check` via
+`directCredit` (zero-auxiliary bracket replies) and `assemble` (`evident` calls and replies with
+auxiliaries). For bracket calls, `creditBounds` queries `Core.Credit.missingCredit` once for
+`facts ++ uncited` so `missing` and `outside` share one reduction pass and β/ζ-erased or type-only
+occurrences count for neither bound. -/
 namespace ArtaEngine.Closer.Verify
 open Core
 open Lean (Name)
@@ -38,6 +46,8 @@ private def creditBounds {V : Frozen} {u : Nat} {s : Scope} (uncited : Array Nat
     | .inr _ => true
   return (missing, uncited.filter (!unused.contains ·))
 
+/-- Check each auxiliary theorem polymorphically in `v.checkAuxiliary`, let-binding its reached
+earlier auxiliary calls in `v.V` when `a.calls` is non-empty. -/
 private def checkPolymorphic {I : Frozen} (v : View I) (site : RecordSite) {slot : BinderId} {ps : Array Name} {s : Scope}
     (w : Wire.DecodedWitness slot ps s) (aux : Array (Wire.DecodedAux w.presented ps)) : Work Unit := do
   for h : i in [:aux.size] do
@@ -53,6 +63,8 @@ private def checkPolymorphic {I : Frozen} (v : View I) (site : RecordSite) {slot
       let lets ← letBindings v.V slot keys
       v.checkAuxiliary (site.auxiliary i) (← lets.close a.type) (← WitnessTerm.ofTerm (← lets.close a.value))
 
+/-- Run `creditBounds` on `leaf`, then close `leaf` under `claim`'s telescope (wrapping `.evident`
+refutations in `False.elim goal leaf`). -/
 private def closeCredited {I V : Frozen} {u : Nat} {s : Scope} (ctx : Ctx I u s) (uncited : Array Nat)
     (claim : Tm V u []) (leaf : Tm V u s) (mode : CreditMode) (results : Array (Global V))
     (aux : Array (CreditAux V u)) (reduction : Reduction V u []) :

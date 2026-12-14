@@ -44,7 +44,7 @@ procedure-free theories, and the fixed host names for pilot formulas and
 notation. Aliases keep their own spelling and point to the declared target.
 Changes to this inventory produce a draft for review. The reader takes its
 authority from the checked-in declarations. [Fixed host names](ch6a-host-names.txt) ·
-[Source inventory and audit](../../validation/arta-engine/calling-conventions/Table.lean)
+Source inventory and audit (`validation/arta-engine/calling-conventions/Table.lean`)
 
 ### Verification
 
@@ -52,13 +52,13 @@ On Lean 4.36.0-rc1, all 11,862 spellings (11,813 targets and 49 aliases)
 matched their native declarations. They covered all 15,637 mathematical name
 uses in the compiler's source indices for the 20 Axler books. The ordinary
 scope check accepted 624 declarations. The chapter-only export reproduced the
-62,696,630 bytes from the native port. [Port evidence](../../validation/arta-engine/step0b/evidence.txt)
+62,696,630 bytes from the native port. Port evidence (`validation/arta-engine/step0b/evidence.txt`)
 
 The export rooted at all table targets contained 50,665 constants. Con-agua
 accepted it, and verified con-ron accepted 48,787 declarations. The raw
 outer binder visibility differed from the declared visibility for 127 spellings.
 The two export orders in the regression fixture both recovered the original
-conventions. [Regression controls](../../validation/arta-engine/calling-conventions/Controls.lean)
+conventions. Regression controls (`validation/arta-engine/calling-conventions/Controls.lean`)
 
 From the repository root, with the pinned Lean toolchain on `PATH`, run
 
@@ -74,7 +74,7 @@ With `--with-export` it also exports every table target, runs con-agua and
 verified con-ron, and compares every row with that inert export. Set
 `CON_AGUA` to the step 0 checker if it is outside the default location.
 The native chapter-only export and its heading checks have their own
-reproduction command. [Native chapter checks](../../validation/arta-engine/step0b/README.md)
+reproduction command. Native chapter checks (`validation/arta-engine/step0b/README.md`)
 
 To review a source change, generate a separate draft and compare it with the
 checked-in table.

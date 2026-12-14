@@ -113,6 +113,7 @@ void *__real_mmap(void *addr, size_t len, int prot, int flags, int fd, off_t off
 int __real_munmap(void *addr, size_t len);
 int __real_close(int fd);
 
+/* Virtual file descriptors start at 2^24, disjoint from OS pipe descriptors 3 and 4. */
 #define VFD_BASE (1 << 24)
 static size_t *g_sorted; /* file indices sorted by path */
 
@@ -120,6 +121,7 @@ static int compare_paths(const void *a, const void *b) {
     return strcmp(arta_files[*(const size_t *)a].path, arta_files[*(const size_t *)b].path);
 }
 
+/* Build the sorted path index over `arta_files`, exiting 125 on duplicate manifest paths. */
 void arta_index_files(void) {
     g_sorted = malloc(sizeof(size_t) * (arta_file_count ? arta_file_count : 1));
     if (!g_sorted) _exit(125);
@@ -140,6 +142,7 @@ static long find_file(const char *path) {
     return -1;
 }
 
+/* Resolve an open virtual descriptor back to its pre-mapped `arta_mapped_file`, or NULL. */
 static struct arta_mapped_file *virtual_file(int fd) {
     if (fd < VFD_BASE || (size_t)(fd - VFD_BASE) >= arta_file_count) return NULL;
     struct arta_mapped_file *f = &arta_files[fd - VFD_BASE];

@@ -1,6 +1,16 @@
 module
 public import ArtaReader.Lexicon
 
+/-!
+# Source Text Screening
+
+First gate on raw source text before lexing. Rejects invalid UTF-8, bidirectional-override controls
+(Trojan Source), Unicode line separators (`U+2028`, `U+2029`), bare carriage returns, C0/C1 control
+characters outside tab/LF/CR, misplaced byte-order marks, and all 4,174 Unicode 16.0.0
+`Default_Ignorable_Code_Point` scalars so visually hidden characters cannot alter how a source
+file is parsed.
+-/
+
 public section
 namespace ArtaReader
 
@@ -47,8 +57,12 @@ where
       throw s!"byte {pos}: default-ignorable Unicode character"
     check rest (pos + c.utf8Size)
 
+/-- Screens an already-decoded formula slice, rejecting any BOM (only whole files allow an
+initial BOM). -/
 def fragment (text : String) : Read SourceText := screen text false
 
+/-- Decodes raw UTF-8 `bytes` of a whole source file and screens them, permitting and stripping a
+single leading UTF-8 BOM while recording its 3-byte offset in `firstByte`. -/
 def decode (bytes : ByteArray) : Read SourceText := do
   let some text := String.fromUTF8? bytes | throw "invalid UTF-8 in book source"
   screen text true

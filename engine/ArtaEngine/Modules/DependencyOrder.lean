@@ -2,8 +2,13 @@ module
 public import ArtaEngine.Modules.Manifest
 
 public section
-/-! A declaration, obligation or discharge has one original site. Instantiating a
-provider again does not introduce another graph vertex. -/
+/-! # Proof-carrying dependency order
+
+Topologically rank a finite `SiteGraph` of original sites (declarations, obligations, discharges)
+and return an `OrderedSites` carrying a proof that every dependency edge strictly decreases rank.
+`numberSites` assigns longest-path heights by fuel-bounded DFS (`fuel := n`, reporting any cycle
+path), and `SiteGraph.order` validates the decidable rank-decrease property at the end rather than
+proving the DFS invariant. -/
 namespace ArtaEngine.Modules
 
 /-- Endpoints are positions in the one finite list of original sites. -/
@@ -18,6 +23,8 @@ structure OrderedSites {n : Nat} (graph : SiteGraph n) where
   ranks : Vector Nat n
   earlier : ∀ i : Fin n, ∀ j ∈ graph.needs[i], ranks[j] < ranks[i]
 
+/-- Fuel-bounded DFS assigning each vertex `1 + max` of its dependencies' ranks, throwing a refused
+error with the exact cycle trace if a vertex on the active `path` is revisited. -/
 private def numberSites {n : Nat} (graph : SiteGraph n) :
     Nat → List (Fin n) → Fin n → Vector (Option Nat) n → Except AdmissionError (Vector (Option Nat) n)
   | fuel, path, i, ranks => do
@@ -36,12 +43,14 @@ private def numberSites {n : Nat} (graph : SiteGraph n) :
         rank := max rank (r + 1)
       return ranks.set i (some rank)
 
+/-- Rank every vertex of `g` and verify the strict-decrease proof required by `OrderedSites`. -/
 def SiteGraph.order {n : Nat} (g : SiteGraph n) : Except AdmissionError (OrderedSites g) := do
   let mut assigned := Vector.replicate n none
   for i in Array.finRange n do assigned ← numberSites g n [] i assigned
   let ranks ← assigned.mapM fun
     | some r => pure r
     | none => throw (.unavailable "unranked original site")
+  -- Decide the finite universal quantification directly to construct the proof field `earlier`.
   if h : ∀ i : Fin n, ∀ j ∈ g.needs[i], ranks[j] < ranks[i] then return ⟨ranks,h⟩
   else throw (.unavailable "invalid link order")
 

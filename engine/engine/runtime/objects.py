@@ -40,12 +40,15 @@ published example, the conformance record) is confirmed by a cold build with the
 ARTA_RUNTIME_OBJECTS=off.
 
 The store holds an entry `<the key's first two digits>/<key>` for each key it has stored. An entry
-appears whole, by one rename, and is read, in either mode, by one function that checks every file
-against the entry's manifest while it holds a shared lock on the entry, which a prune must take
-alone, so no prune removes an entry being read. Entries are written and removed in `.incoming`,
-and the store's one deletion removes only a directory it made there, following no link. A prune
-examines only the 256 shard names and `.incoming`, so it never lists or reads anything else in the
-store's directory.
+appears whole, by one rename made after its files and then its directory are flushed to the drive,
+so a rename that survives a crash or a power loss exposes no file that did not. It is read, in
+either mode, by one function that checks every file against the entry's manifest while it holds a
+shared lock on the entry, which a prune must take alone, so no prune removes an entry being read.
+An entry that fails the check, as one torn by a crash on a drive that broke the write order would,
+is never used: the build removes it, compiles the module and stores the module whole.
+Entries are written and removed in `.incoming`, and the store's one deletion removes only a
+directory it made there, following no link. A prune examines only the 256 shard names and
+`.incoming`, so it never lists or reads anything else in the store's directory.
 """
 
 from __future__ import annotations
@@ -66,8 +69,11 @@ import secrets
 import shutil
 import stat
 import subprocess
+import sys
 import time
 from typing import Final, Literal, TypeVar, get_args
+
+from engine.gate import ProcessesLeftRunning, run_supervised
 
 KEY_VERSION: Final = "arta-runtime-objects-2"
 # Every file a compilation leaves beside its destination. The C file is read only by the same
@@ -94,15 +100,17 @@ TEMPORARY: Final = re.compile(rf"(?:{'|'.join(get_args(Temporary))})-[0-9a-f]{{1
 STALE_SECONDS: Final = 86400
 
 Command = tuple[str | Path, ...]
+# One Lean or leanc invocation, including native optimization of a large generated C file.
+COMPILE_SECONDS: Final = 30 * 60
 K = TypeVar("K")
-# What compiling one module can raise: its compiler's failure, or the store's refusal of an entry or
-# of a fresh result that differs from it. compile_in_order reports either in order.
-Failure = subprocess.CalledProcessError | ValueError | OSError
+# Compiler exits, timeouts and surviving children are reported in module order like store failures.
+Failure = subprocess.CalledProcessError | subprocess.TimeoutExpired | ProcessesLeftRunning | ValueError | OSError
 FAILURES: Final[tuple[type[Failure], ...]] = get_args(Failure)
 
 
 @dataclass(frozen=True)
 class Compiler:
+    """Identity of the pinned Lean compiler and host platform included in every object key."""
     githash: str
     system: str
     machine: str
@@ -122,6 +130,7 @@ class Compilation:
 
 @dataclass(frozen=True)
 class Compiled:
+    """Result of compiling or reusing one module: output digest, compiler messages, reuse flag."""
     digest: str
     messages: bytes
     reused: bool
@@ -137,6 +146,7 @@ def outputs_digest(files: Mapping[str, str]) -> str:
 
 @dataclass(frozen=True)
 class Manifest:
+    """JSON manifest written beside a cached entry's outputs to verify integrity on every read."""
     key: str  # the key the entry was stored under
     files: Mapping[str, str]  # suffix to SHA-256
     messages: str
@@ -171,21 +181,32 @@ def hashes(contents: Mapping[str, bytes]) -> dict[str, str]:
     return {suffix: sha256(data) for suffix, data in contents.items()}
 
 
-def verified(entry: Path, name: str) -> Stored:
-    """An entry's contents, which must match its manifest, stored under the key the entry is read
-    under. An entry appears whole, by one rename, so one that lacks a file is as corrupt as one
-    whose file differs."""
-    corrupt = ValueError(f"{name}: stored objects in {entry} do not match their manifest")
+@dataclass(frozen=True)
+class Unusable:
+    """An entry that cannot be used: a file it needs is missing, or what it holds differs from its
+    manifest or from the key it is read under."""
+
+    reason: str
+
+
+def verified(entry: Path) -> Stored | Unusable:
+    """An entry's contents, each file matching its manifest, stored under the key the entry is read
+    under; or why the entry cannot be used. An entry appears whole, by one rename, so one that lacks
+    a file is as damaged as one whose file differs. Any other failure to read it, such as a refused
+    permission or an I/O error, says nothing about the entry and is raised."""
     try:
-        manifest = Manifest.decode((entry / "manifest.json").read_bytes(), entry)
+        data = (entry / "manifest.json").read_bytes()
+        manifest = Manifest.decode(data, entry)
         contents = {suffix: (entry / suffix[1:]).read_bytes() for suffix in manifest.files}
         messages = (entry / "messages").read_bytes()
-    except FileNotFoundError:
-        raise corrupt from None
+    except FileNotFoundError as error:
+        return Unusable(f"{error.filename} is missing")
+    except ValueError:  # what decode raises for a manifest that is no JSON or not one of ours
+        return Unusable("its manifest does not parse")
     actual = hashes(contents)
     if (actual != manifest.files or sha256(messages) != manifest.messages
             or outputs_digest(actual) != manifest.digest or manifest.key != entry.name):
-        raise corrupt
+        return Unusable("its files do not match their manifest")
     return Stored(manifest.digest, messages, contents)
 
 
@@ -213,6 +234,39 @@ def holds(entry: Path, directory: int, operation: int) -> bool:
         return os.path.samestat(os.lstat(entry), os.fstat(directory))
     except (BlockingIOError, FileNotFoundError):
         return False
+
+
+def write_durably(path: Path, data: bytes, mode: int) -> None:
+    """Create `path` holding `data`, flushed from the system's cache to the drive. It is never an
+    existing file or a link."""
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode), "wb") as file:
+        file.write(data)
+        file.flush()
+        os.fsync(file.fileno())
+
+
+def renamed(source: Path, target: Path) -> bool:
+    """Rename the directory `source` to `target`; False where `target` is already there."""
+    try:
+        source.rename(target)
+    except OSError as error:
+        if error.errno not in (errno.ENOTEMPTY, errno.EEXIST):
+            raise
+        return False
+    return True
+
+
+def flush_directory(directory: Path) -> None:
+    """Flush a directory's entries to the drive, and on Darwin, whose fsync leaves what it wrote in
+    the drive's own cache, empty that cache too, which holds the files flushed before it."""
+    descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        if sys.platform == "darwin":
+            fcntl.fcntl(descriptor, fcntl.F_FULLFSYNC)
+        else:
+            os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 @dataclass(frozen=True)
@@ -251,6 +305,7 @@ class Store:
         return sha256(json.dumps(record, sort_keys=True).encode())
 
     def compile(self, job: Compilation) -> Compiled:
+        """Reuse a verified cached entry when enabled and audited; else compile and store/verify."""
         source = sha256(job.source.read_bytes())
         if self.root is None or self.audited.get(job.source) != source:
             return compile_now(job, self.env)[0]
@@ -269,35 +324,61 @@ class Store:
         return compiled
 
     def _read(self, entry: Path, job: Compilation) -> Stored | None:
-        """The entry, each of its files checked against its manifest, or None if there is none. No
-        prune removes it while this holds its lock, and this marks it used, so that the prunes of
-        builds running now keep it."""
+        """The entry, each of its files checked against its manifest, or None if there is none or it
+        cannot be used, when it is removed. No prune removes an entry while this holds its lock, and
+        this marks a usable one used, so that the prunes of builds running now keep it."""
         with locked(entry, fcntl.LOCK_SH) as present:
-            if not present:
-                return None
-            stored = verified(entry, job.name)
-            os.utime(entry)
-            return stored
+            found = verified(entry) if present else None
+            if isinstance(found, Stored):
+                os.utime(entry)
+        if isinstance(found, Unusable):
+            self._discard(entry, job.name, found)
+            return None
+        return found
+
+    def _discard(self, entry: Path, name: str, unusable: Unusable) -> None:
+        """Remove an entry that cannot be used, if it still cannot and no other build holds it, so
+        that this build's compilation of the module replaces it. Removing it is maintenance: where
+        it fails, the entry stays for a later build, and the module compiles either way."""
+        try:
+            removed = self._remove_entry(entry, lambda: isinstance(verified(entry), Unusable))
+        except OSError as error:
+            print(f"{name}: could not remove stored objects {entry} ({unusable.reason}): {error}; "
+                  "compiling the module", flush=True)
+            return
+        if removed:
+            print(f"{name}: removed stored objects {entry} ({unusable.reason}); compiling the module", flush=True)
+        else:
+            print(f"{name}: left stored objects {entry} ({unusable.reason}), which another build holds "
+                  "or has replaced; compiling the module", flush=True)
 
     def _keep(self, entry: Path, job: Compilation, contents: Mapping[str, bytes], compiled: Compiled) -> None:
         """Store a compilation under its key, unless its result names the private build directory,
-        which the key leaves out, or another build stored the key first."""
+        which the key leaves out, or another build stored the key first. Storing is an optimization:
+        where the disk is full or writing fails otherwise, the module stays compiled and the build
+        says so."""
         work = os.fsencode(self.work)
         if work in compiled.messages or any(work in data for data in contents.values()):
             return
-        incoming = self._temporary("entry")
-        for suffix, data in contents.items():
-            (incoming / suffix[1:]).write_bytes(data)
-            (incoming / suffix[1:]).chmod(0o444)
-        (incoming / "messages").write_bytes(compiled.messages)
-        manifest = Manifest(entry.name, hashes(contents), sha256(compiled.messages), compiled.digest)
-        (incoming / "manifest.json").write_bytes(manifest.encode())
-        entry.parent.mkdir(exist_ok=True)
         try:
-            incoming.rename(entry)  # the single atomic step: a reader sees all of an entry or none
+            self._publish(entry, contents, compiled)
         except OSError as error:
-            if error.errno not in (errno.ENOTEMPTY, errno.EEXIST):
-                raise
+            print(f"{job.name}: objects not stored ({error}); the build goes on", flush=True)
+
+    def _publish(self, entry: Path, contents: Mapping[str, bytes], compiled: Compiled) -> None:
+        """Write an entry in a temporary of its own, each file and then the directory flushed to the
+        drive, and rename it into place, unless another build stored the key first. A failure
+        removes the temporary, as far as it can, before it is raised."""
+        with self._attempt("entry") as incoming:
+            for suffix, data in contents.items():
+                write_durably(incoming / suffix[1:], data, 0o444)
+            write_durably(incoming / "messages", compiled.messages, 0o666)
+            manifest = Manifest(entry.name, hashes(contents), sha256(compiled.messages), compiled.digest)
+            write_durably(incoming / "manifest.json", manifest.encode(), 0o666)
+            flush_directory(incoming)
+            entry.parent.mkdir(exist_ok=True)
+            stored = renamed(incoming, entry)  # the single atomic step: a reader sees all of an entry or none
+        if not stored:
             self._remove(incoming)  # another build stored the same key first
 
     def prune(self, since: float, limit: int = LIMIT_BYTES) -> None:
@@ -342,11 +423,16 @@ class Store:
 
     def _evict(self, entry: Path, since: float) -> bool:
         """Remove an entry, unless a build is reading it or has used it since `since`."""
+        return self._remove_entry(entry, lambda: entry.lstat().st_mtime < since)
+
+    def _remove_entry(self, entry: Path, removable: Callable[[], bool]) -> bool:
+        """Remove an entry if no build is reading it and `removable()` holds while it is locked;
+        whether it was removed."""
         with locked(entry, fcntl.LOCK_EX | fcntl.LOCK_NB) as present:
-            if not present or entry.lstat().st_mtime >= since:
+            if not present or not removable():
                 return False
-            holder = self._temporary("pruned")
-            entry.rename(holder / "entry")
+            with self._attempt("pruned") as holder:
+                entry.rename(holder / "entry")
         self._remove(holder)
         return True
 
@@ -363,6 +449,18 @@ class Store:
         temporary = self._scratch() / f"{kind}-{secrets.token_hex(8)}"
         temporary.mkdir()
         return temporary
+
+    @contextlib.contextmanager
+    def _attempt(self, kind: Temporary) -> Iterator[Path]:
+        """A new temporary for the block. Where the block fails with an OSError, the temporary is
+        removed, as far as it can be, before the error is raised."""
+        temporary = self._temporary(kind)
+        try:
+            yield temporary
+        except OSError:
+            with contextlib.suppress(OSError):  # what stays, the prunes' day-old sweep removes
+                self._remove(temporary)
+            raise
 
     def _remove(self, temporary: Path) -> None:
         """The store's one deletion. It removes only a temporary of its own: a directory, not a link,
@@ -388,7 +486,7 @@ def open_store(compiler: Compiler, work: Path, env: Mapping[str, str], audited: 
     store = Store(Path(location), fresh == "1", compiler, work, env, audited)
     try:
         store._remove(store._temporary("probe"))
-    except PermissionError as error:
+    except OSError as error:  # a refused permission, a full disk, a spent quota
         print(f"Object store unavailable ({error}): compiling every module", flush=True)
         return replace(store, root=None)
     return store
@@ -402,9 +500,11 @@ def compile_now(job: Compilation, env: Mapping[str, str]) -> tuple[Compiled, dic
 
 
 def run(job: Compilation, env: Mapping[str, str]) -> bytes:
+    """Run each command in `job.commands`, concatenating stdout/stderr and raising on failure."""
     messages = b""
     for command in job.commands:
-        done = subprocess.run(command, env=dict(env), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        done = run_supervised(command, env=env, timeout=COMPILE_SECONDS,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         messages += done.stdout
         if done.returncode:
             raise subprocess.CalledProcessError(done.returncode, command, output=messages)
@@ -412,6 +512,7 @@ def run(job: Compilation, env: Mapping[str, str]) -> bytes:
 
 
 def produced(job: Compilation) -> dict[str, Path]:
+    """Collect kept compiler outputs beside `job.stem`, rejecting unexpected or missing suffixes."""
     prefix = job.stem.name + "."
     files: dict[str, Path] = {}
     for path in job.stem.parent.iterdir():

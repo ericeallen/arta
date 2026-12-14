@@ -3,6 +3,42 @@ public import ArtaReader.RangeReading
 public import ArtaReader.Patterns
 public import ArtaReader.RowShape
 
+/-!
+# Bidirectional Formula Elaborator
+
+Elaborates a uniquely parsed `ParsedFormula` into an intrinsically scoped Lean `Term Γ`, plus a
+`Range.WrittenNodes` subtree map.
+
+**Design choices:**
+- **Bidirectional elaboration with deferred carrier election (`Operand`).** Arithmetic subtrees
+  (`+`, `-`, `⋅`, `/`, `^`, unary `-`, numerals) return an `Operand` carrying the set of offered
+  types from non-numeral leaves (`offered`) and a completion closure (`complete : Context Γ →
+  Term Γ → m (Term Γ)`). `readBinary` joins all offered types with `combineCarriers` once at the
+  enclosing operation or relation so numerals and casts resolve identically regardless of grouping.
+- **One AST walk, two interpretations (`elaborateAt`).** The walk reaches range sites only
+  through `Range.RangeSites`. At `Range.ReadingM`, the oracle used by the standalone `arta-reader`
+  binary, it discharges range checks locally. Registered mode, outside the trusted build, reads
+  through `readFormula` at its own instance and emits mandatory domain/formation/leading/partial
+  obligations for the chapter checker.
+- **Dynamic row lookup or fixed host synthesis (`FormulaRows`).** Passing `some rows` routes
+  typeclass lookups through `Canonical.Resolution`; passing `none` falls back to `World.lean`'s
+  fixed host projection paths.
+- **Pre-pass formation check (`checkFormation`).** Rejects `Type*` in non-type fields before
+  elaboration starts, and `Cursor.denoting` enforces V8 (no hidden truth values through notations).
+
+**Map:**
+- `domainHints`, `inferredDomain`, `FormulaRows`, `Cursor`: binder-domain inference, dynamic row
+  adapter, and source-span cursor.
+- `applyName`, `applyLocal`, `spine`: fixed host calling conventions and curried application.
+- `Operand`, `operand`, `scalarAction`, `readBinary`, `readPrefix`, `readBigOp`, `readList`:
+  carrier-polymorphic arithmetic, operators, sums/products, and explicit range lists.
+- `bindGroup`, `coordinateReading`, `readPattern`, `readSegments`: quantifiers, range endpoints,
+  ellipses, and multi-segment lists.
+- `elaborateAt`: main structural elaborator over all `Formula` constructors.
+- `elaborateWithNodes`, `elaborate`, `readFormula`, `checkFormula`, `ListBinder.familyDomain`:
+  public entry points. Registered mode's are outside the trusted build.
+-/
+
 public section
 namespace ArtaReader
 open Lean
@@ -32,18 +68,18 @@ private def inferredDomain (c : Context Γ) (body : Formula lib table Δ) : Sear
   | _ => throw "conflicting binder domains"
 
 private def closeBinder (k : Binding) (c : Context Γ) (n : Name) (t : Term Γ)
-    (body : Term ({name := n} :: Γ)) : Read (Term Γ) := do
+    (body : Term ({name := n} :: Γ)) : Search (Term Γ) := do
   match k with
   | .lambda => return .lam {name := n} t body .default
   | .all => return .forallE {name := n} t body .default
-  | .exists_ => c.call `Exists [← c.sortOf t] #[t, .lam {name := n} t body .default]
+  | .exists_ => c.call `Exists [← c.sortOf t] #[t, Term.lam {name := n} t body .default]
 
 /-- Formula requests keep the class's structural inputs separate from
 the outputs to be checked. A resource failure survives to the caller. -/
 structure FormulaRows (m : Type → Type := Canonical.Check) where
   outputLevels : Name → List Nat
   resolve : {Γ : Binders} → Context Γ → Name → List Level → List (Term Γ) →
-    List (Canonical.ExpectedOutput Γ) → m (Term Γ)
+    List (Canonical.ExpectedOutput Γ) → m (Dictionary Γ)
 
 def FormulaRows.fromWorld (world : Canonical.Resolution) (fuel : Nat) : FormulaRows where
   outputLevels := world.outputLevels
@@ -51,7 +87,7 @@ def FormulaRows.fromWorld (world : Canonical.Resolution) (fuel : Nat) : FormulaR
     let key ← world.key ctx cls us inputs fuel
     let some answer ← world.lookup fuel ctx key outputs
       | throw (.refused s!"no registered instance of {cls} on {PathLocator.inputs inputs ctx.operandSpan}")
-    return answer.result.representative.value
+    return Dictionary.elected cls answer.result.representative.value
 
 /-- A node of the author's tree. Its path keys its typed node, and its operands give
 its source interval. A step to a child extends both, so no node is found again from
@@ -98,19 +134,15 @@ private def Cursor.denoting [Monad m] [MonadExceptOf String m] (p : Cursor) (rea
       | none => "a truth value is written through a notation")
   return value
 
-private def Cursor.record (p : Cursor) (c : Context Γ) (t : Term Γ) : ReadingM (Term Γ) := do
-  unless p.saveRoot do return t
-  let some path := p.path? | return t
-  Range.recordWritten path c t
-
 section
 variable {m : Type → Type} [Monad m] [MonadExceptOf String m]
   [MonadLiftT Read m] [MonadLiftT Search m] [MonadLiftT SearchWork m]
-  [MonadLiftT ReadingM m] [MonadControlT ReadingM m]
+  [MonadLiftT Canonical.Check m] [MonadLiftT FormulaRead m] [Range.RangeSites m]
 
-/-- Keep the written guard active while its body reads operands and resolves rows. -/
-private def underGuard (kind : Range.GuardKind) (pos : Position) (left : Term Γ) (body : m α) : m α :=
-  controlAt ReadingM fun run => Range.underGuard kind pos left (run body)
+private def Cursor.record (p : Cursor) (c : Context Γ) (t : Term Γ) : m (Term Γ) := do
+  unless p.saveRoot do return t
+  let some path := p.path? | return t
+  Range.recordWritten path c t
 
 private def inferBinders (k : Binding) (body : Formula lib table Δ)
     (readBody : Context Δ → Option (Term Δ) → m (Term Δ)) :
@@ -143,32 +175,34 @@ private def FormulaRows.template (rows : FormulaRows m) (ctx : Context Γ) : Tem
 
 private def dictionary (rows : Option (FormulaRows m)) (c : Context Γ) (cls : Name)
     (levels : List Level) (inputs : List (Term Γ)) (outputs : List (Canonical.ExpectedOutput Γ))
-    (fixed : Unit → Read (Term Γ)) : m (Term Γ) := do
+    (fixed : Unit → Search (Dictionary Γ)) : m (Dictionary Γ) := do
   match rows with
   | some table => table.resolve c cls levels inputs outputs
   | none => liftM (fixed ())
 
-private def innerSpace (rows : Option (FormulaRows m)) (c : Context Γ) (v : Term Γ) : m (Term Γ) := do
+private def innerSpace (rows : Option (FormulaRows m)) (c : Context Γ) (v : Term Γ) : m (Dictionary Γ) := do
   dictionary rows c innerClass [← c.universe v] [v] [.bind] fun _ => c.innerSpace v
 
 /-- Unlike an inner space, VectorSpace has two inputs. ScalarTag supplies
 the field in the direction checked at the formal binder's declaration. -/
-private def vectorSpace (rows : Option (FormulaRows m)) (c : Context Γ) (v : Term Γ) : m (Term Γ) := do
+private def vectorSpace (rows : Option (FormulaRows m)) (c : Context Γ) (v : Term Γ) : m (Dictionary Γ) := do
   let some rows := rows | return ← c.vectorSpace v
   let u ← c.universe v
   let tag ← rows.resolve c `Corpus.Axler.ScalarTag [u] [v] [.bind]
-  let f ← (← c.typeOf tag).lastArg c.operandSpan
+  let f ← (← c.typeOf tag.term).lastArg c.operandSpan
   rows.resolve c vectorClass [u] [v,f] []
 
-private def scalars (rows : Option (FormulaRows m)) (c : Context Γ) (space : Term Γ) : m (Term Γ) := do
-  let #[v,f] := (← c.typeOf space).getAppArgs | throw "expected a space and its scalar field"
+private def scalars (rows : Option (FormulaRows m)) (c : Context Γ) (space : Dictionary Γ) : m (Dictionary Γ) := do
+  let #[v,f] := (← c.typeOf space.term).getAppArgs | throw "expected a space and its scalar field"
   dictionary rows c `Arta.Standing.Scalars [← c.sortOf v] [v] [.check (← c.carrier f)] fun _ => c.scalars space
 
-private def scalarField (rows : Option (FormulaRows m)) (c : Context Γ) (t : Term Γ) : m (Term Γ) := do
+private def scalarField (rows : Option (FormulaRows m)) (c : Context Γ) (t : Term Γ) : m (Dictionary Γ) := do
   dictionary rows c `RCLike [← c.universe t] [t] [] fun _ => c.rc t
 
 private def cast (rows : Option (FormulaRows m)) (c : Context Γ) (x t : Term Γ) : m (Term Γ) :=
   c.castWith (scalarField rows c) x t
+
+/-! ## Host Calling Conventions and Local Application -/
 
 /-- Each written argument extends the application past any dictionaries it
 determines. Its preceding function is the reading of the corresponding call head. -/
@@ -176,9 +210,9 @@ private structure HostApplication (Γ : Binders) where
   term : Term Γ
   prefixes : Array (Term Γ) := #[]
 
-private def HostApplication.argument (call : HostApplication Γ) (value : Term Γ)
-    (instances : Array (Term Γ) := #[]) : HostApplication Γ :=
-  ⟨(call.term.app value).apps instances, call.prefixes.push call.term⟩
+private def HostApplication.argument (c : Context Γ) (call : HostApplication Γ) (value : Term Γ)
+    (instances : Array (Argument Γ) := #[]) : Search (HostApplication Γ) := do
+  return ⟨← c.apply call.term (#[Argument.term value] ++ instances), call.prefixes.push call.term⟩
 
 private def realPartFunction (rows : Option (FormulaRows m)) (c : Context Γ) (n : Name) (t : Term Γ) : m (Term Γ) := do
   let u ← c.universe t
@@ -191,20 +225,21 @@ private def realPartFunction (rows : Option (FormulaRows m)) (c : Context Γ) (n
   let arg : Binder := {name := `x}
   let family := Term.lam arg a (b.weaken arg) .default
   let hLevel ← c.sortOf h
-  let inst ← dictionary rows c `DFunLike [hLevel] [h] [.check a,.check family] fun _ =>
-    c.call `AddMonoidHom.instFunLike [u,v] args
+  let inst ← dictionary rows c `DFunLike [hLevel] [h] [.check a,.check family] fun _ => do
+    let path : FixedPath := ⟨`AddMonoidHom.instFunLike, `DFunLike⟩
+    c.fixedCall path [u,v] (← c.parameters path h)
   c.call `DFunLike.coe [hLevel, .succ u, .succ v] #[h,a,family,inst,hom]
 
 private def linearMapType (rows : Option (FormulaRows m)) (c : Context Γ) (t x : Term Γ) : m (HostApplication Γ) := do
   let v ← vectorSpace rows c t
-  let f ← (← c.typeOf v).lastArg c.operandSpan
+  let f ← (← c.typeOf v.term).lastArg c.operandSpan
   let w ← c.asType x
   let vw ← vectorSpace rows c w
-  unless (← (← c.typeOf vw).lastArg c.operandSpan) == f do throw "linear map has different scalar fields"
+  unless (← (← c.typeOf vw.term).lastArg c.operandSpan) == f do throw "linear map has different scalar fields"
   let levels := [← c.universe t, ← c.universe w]
   let scalar ← scalars rows c v
   let head : HostApplication Γ := ⟨← c.call `Corpus.Axler.LinearMap levels #[f], #[]⟩
-  return (head.argument t #[v,scalar]).argument w #[vw]
+  return ← (← head.argument c t #[v,scalar]).argument c w #[vw]
 
 private def readNumeral (rows : Option (FormulaRows m)) (c : Context Γ) (n : Nat)
     (carrier : Term Γ) : m (Term Γ) := do
@@ -213,6 +248,11 @@ private def readNumeral (rows : Option (FormulaRows m)) (c : Context Γ) (n : Na
   let index := Term.lit (.natVal n)
   let inst ← rows.resolve c `OfNat [u] [carrier,index] []
   c.call `OfNat.ofNat [u] #[carrier,index,inst]
+
+private def asSet (c : Context Γ) (x : Term Γ) : Search (Term Γ) := do
+  if (unwrapType (← c.typeOf x)).isAppOfArity `Set 1 then return x
+  let some univ ← c.universalSet? x | throw s!"expected a set or space, found {c.operand x}"
+  return univ
 
 /-- Dispatch once on the manifest identity. Source never selects implicit
 arguments by inspecting binder annotations in the inert export. -/
@@ -231,59 +271,86 @@ private def applyName (rows : Option (FormulaRows m)) (c : Context Γ) (h : Host
     let nat ← c.constant `Nat
     let lo ← cast rows (arg 0) lo nat
     let len ← cast rows (arg 1) len nat
-    return ((start (← c.call n [] #[])).argument lo).argument len
+    return ← (← (start (← c.call n [] #[])).argument c lo).argument c len
   | .fin =>
     let [x] := args | return ← arityError
     let value ← cast rows (arg 0) x (← c.constant `Nat)
-    return (start (← c.call n [] #[])).argument value
+    return ← (start (← c.call n [] #[])).argument c value
   | .finset | .set | .list | .withBot | .norm =>
     let [x] := args | return ← arityError
     let t ← (arg 0).asType x
-    return (start (← c.call n [← c.universe t] #[])).argument t
+    return ← (start (← c.call n [← c.universe t] #[])).argument c t
   | .outParam =>
     let [x] := args | return ← arityError
     let t ← (arg 0).asType x
-    return (start (← c.call n [← c.sortOf t] #[])).argument t
+    return ← (start (← c.call n [← c.sortOf t] #[])).argument c t
   | .innerSpace =>
     let [x,f] := args | return ← arityError
     let t ← (arg 0).asType x
     let u ← c.universe t
     let field ← cast rows (arg 1) f (← c.constant scalarChoice)
-    return ((start (← c.call n [u] #[])).argument t).argument field
+    return ← (← (start (← c.call n [u] #[])).argument c t).argument c field
   | .scalars =>
     let [x,y] := args | return ← arityError
     let v ← (arg 0).asType x
     let f ← (arg 1).asType y
-    return ((start (← c.call n [← c.sortOf f, ← c.sortOf v] #[])).argument v).argument f
+    return ← (← (start (← c.call n [← c.sortOf f, ← c.sortOf v] #[])).argument c v).argument c f
   | .linearMap =>
     let [x,y] := args | return ← arityError
     linearMapType rows (arg 1) (← (arg 0).asType x) y
   | .realPart | .imagPart =>
     let [x] := args | return ← arityError
-    return (start (← realPartFunction rows (arg 0) n (← (arg 0).typeOf x))).argument x
+    return ← (start (← realPartFunction rows (arg 0) n (← (arg 0).typeOf x))).argument c x
   | .star =>
     let [x] := args | return ← arityError
     let t ← c.typeOf x
     let u ← c.universe t
     let inst ← dictionary rows (arg 0) `Star [u] [t] [] fun _ => (arg 0).operation `Star t
-    return (start (← c.call n [u] #[t,inst])).argument x
+    return ← (start (← c.call n [u] #[t,inst])).argument c x
   | .sqrt =>
     let [x] := args | return ← arityError
     let value ← cast rows (arg 0) x (← c.constant `Real)
-    return (start (← c.call n [] #[])).argument value
+    return ← (start (← c.call n [] #[])).argument c value
   | .orthogonal =>
     let [x,y] := args | return ← arityError
     let t ← c.typeOf x
     let i ← innerSpace rows (arg 0) t
     let u ← c.universe t
-    let inputs := #[← (← c.typeOf i).lastArg c.operandSpan, t, i, ← scalars rows c (← vectorSpace rows c t)]
+    let f ← (← c.typeOf i.term).lastArg c.operandSpan
+    let inputs : Array (Argument Γ) := #[f, t, i, ← scalars rows c i]
     let y ← cast rows (arg 1) y t
-    return ((start (← c.call n [u] inputs)).argument x).argument y
+    return ← (← (start (← c.call n [u] inputs)).argument c x).argument c y
   | .vectorNorm =>
     unless args.isEmpty do return ← arityError
     let some (.forallE _ t _ _) := want | throw "vectorNorm needs its function domain"
     let i ← innerSpace rows c t
-    return start (← c.call n [← c.universe t] #[← (← c.typeOf i).lastArg c.operandSpan,t,i,← scalars rows c (← vectorSpace rows c t)])
+    let f ← (← c.typeOf i.term).lastArg c.operandSpan
+    return start (← c.call n [← c.universe t] #[f, t, i, ← scalars rows c i])
+  | .dim =>
+    let [uArg] := args | return ← arityError
+    let set ← asSet (arg 0) uArg
+    let st ← (arg 0).typeOf set
+    let some carrier := st.getAppArgs[0]? | throw "dim expects a set or space"
+    let v ← vectorSpace rows (arg 0) carrier
+    let f ← (← c.typeOf v.term).lastArg c.operandSpan
+    let u ← c.universe carrier
+    return ← (start (← c.call n [u] #[f, carrier, v, ← scalars rows c v])).argument c set
+  | .orthonormalBasis =>
+    let [uArg, eArg] := args | return ← arityError
+    let set ← asSet (arg 0) uArg
+    let st ← (arg 0).typeOf set
+    let some carrier := st.getAppArgs[0]? | throw "IsOrthonormalBasis expects a set or space"
+    let et := unwrapType (← (arg 1).typeOf eArg)
+    let .forallE _ dom cod _ := et | throw "IsOrthonormalBasis expects a finite list of vectors"
+    let some codCarrier := cod.dropNewest | throw "IsOrthonormalBasis expects a non-dependent list of vectors"
+    let sameSpace ← if dom.isAppOfArity `Fin 1 then (unwrapType codCarrier).sameType (unwrapType carrier) else pure false
+    unless sameSpace do throw "IsOrthonormalBasis expects a Fin-indexed list in the same space"
+    let m ← dom.lastArg (arg 1).operandSpan
+    let i ← innerSpace rows (arg 0) carrier
+    let f ← (← c.typeOf i.term).lastArg c.operandSpan
+    let u ← c.universe carrier
+    let s ← scalars rows c i
+    return ← (← (start (← c.call n [u] #[f, carrier, i, s])).argument c set #[m]).argument c eArg
 
 /-- Read the explicit argument domain from the export. A name whose implicit arguments are
 not yet determined is handled by its existing call convention. -/
@@ -302,14 +369,19 @@ private def applyLocal (rows : Option (FormulaRows m)) (pos : Cursor) (c : Conte
   let c := (← currentContext c).atOperand functionSpan
   let arg := c.atOperand argumentSpan
   let t ← c.typeOf f
-  if let .forallE _ dom _ _ := unwrapType t then
-    let index ← if dom.isAppOfArity rangeIndexName 2 then liftM (Range.readIndex pos.site arg dom x) else cast rows arg x dom
-    return .app f index
-  if t.isAppOfArity `Corpus.Axler.LinearMap 6 then
-    let .const _ us := t.getAppFn | throw "invalid linear map"
-    let args := t.getAppArgs
+  let unwrapped := unwrapType t
+  if let .forallE _ dom _ _ := unwrapped then
+    let index ← if dom.isAppOfArity rangeIndexName 2 then Range.readIndex pos.site arg dom x else cast rows arg x dom
+    -- Reading a registered index declares it, so its type is in the signatures after the read.
+    return ← (← currentContext c).apply f #[index]
+  if unwrapped.isAppOfArity `Corpus.Axler.LinearMap 6 then
+    let .const _ us := unwrapped.getAppFn | throw "invalid linear map"
+    let args := unwrapped.getAppArgs
     let some d := args[1]? | throw "missing linear map domain"
-    return ← c.call `Corpus.Axler.LinearMap.toFun us (args ++ #[f,← cast rows arg x d])
+    -- `toFun` passes on the map's own instance parameters, read off its type. It
+    -- makes no class, so its label states the structure they belong to.
+    let params ← c.parameters ⟨`Corpus.Axler.LinearMap.toFun, `Corpus.Axler.LinearMap⟩ unwrapped
+    return ← c.call `Corpus.Axler.LinearMap.toFun us (params ++ #[Argument.term f, ← cast rows arg x d])
   throw s!"no function row for {c.operand f}"
 
 /-- Keep the actual source path of each argument while retaining the legacy
@@ -340,31 +412,41 @@ private abbrev ReadOperand (m : Type → Type) (lib : Library) (table : BookTabl
 private abbrev ReadAt (m : Type → Type) (lib : Library) (table : BookTable) (Γ : Binders) :=
   Cursor → Formula lib table Γ → Option (Term Γ) → m (Term Γ)
 
+/-! ## Carrier-Polymorphic Arithmetic and Unary/Big Operators -/
+
 /-- Arithmetic and numerals take their carrier from the enclosing operation.
 All other leaves already have their scoped reading, including any range sites. -/
 private structure Operand (m : Type → Type) (Γ : Binders) where
   /-- The types of the determined operands beneath this one, as a set. A numeral offers none. -/
   offered : Array (Term Γ)
   complete : Context Γ → Term Γ → m (Term Γ)
-  direct : Bool := false
+  /-- A leaf can record its value unchanged when its offer is already the chosen carrier. -/
+  direct : Option (Context Γ → m (Term Γ)) := none
   span : Option OperandSpan := none
 
+private def Operand.context (o : Operand m Γ) (c : Context Γ) : Context Γ :=
+  c.atOperand (o.span <|> c.operandSpan) c.expectedSpan
+
 private def Operand.atCarrier (o : Operand m Γ) (c : Context Γ) (t : Term Γ) : m (Term Γ) :=
-  o.complete (c.atOperand (o.span <|> c.operandSpan) c.expectedSpan) t
+  o.complete (o.context c) t
 
 /-- The carrier elected from everything offered. Ranges that share none fall to the numeric
 default, as `numericCarrier` gives it. -/
-private def offeredCarrier (offered : Array (Term Γ)) : Option (Term Γ) :=
-  if offered.isEmpty then none else some ((electCarrier offered).getD (.const `Nat []))
+private def offeredCarrier (c : Context Γ) (offered : Array (Term Γ)) : SearchWork (Option (Term Γ)) := do
+  if offered.isEmpty then return none
+  return some ((← c.electCarrier offered).getD (.const `Nat []))
 
-private def Operand.carrier? (o : Operand m Γ) : Option (Term Γ) := offeredCarrier o.offered
+private def Operand.carrier? (o : Operand m Γ) (c : Context Γ) : SearchWork (Option (Term Γ)) :=
+  offeredCarrier c o.offered
 
 /-- Join what two sides offer. The carrier is elected from the whole set, so it does not depend on
 which side, or which grouping, met an operand first. Ranges alone are left to the numeric default. -/
-private def combineCarriers (left right : Option OperandSpan) (a b : Array (Term Γ)) : Read (Array (Term Γ)) := do
-  let offered := offerCarriers a b
-  if offered.all (·.isAppOfArity rangeIndexName 2) || (electCarrier offered).isSome then return offered
-  let (some x, some y) := (offeredCarrier a, offeredCarrier b) | throw "no common carrier"
+private def combineCarriers (c : Context Γ) (left right : Option OperandSpan) (a b : Array (Term Γ)) :
+    Search (Array (Term Γ)) := do
+  let offered ← offerCarriers a b
+  if offered.all (·.isAppOfArity rangeIndexName 2) then return offered
+  if (← c.electCarrier offered).isSome then return offered
+  let (some x, some y) := (← offeredCarrier c a, ← offeredCarrier c b) | throw "no common carrier"
   throw s!"no common carrier for {PathLocator.ofOperand {} x left} and {PathLocator.ofOperand {} y right}"
 
 private def numericCarrier (hint : Option (Term Γ)) : Term Γ :=
@@ -386,53 +468,66 @@ private def powerAt (rows : Option (FormulaRows m)) (c : Context Γ) (t x y : Te
   let nat ← c.constant `Nat
   let inst ← dictionary rows c `HPow [u,.zero] [t,nat] [.check t] fun _ => do
     let pow ← c.path (← c.operation `Monoid t) [`Monoid.toNPow,`NPow.toPow]
-    c.call `instHPow [u,.zero] #[t,nat,pow]
+    c.fixedCall ⟨`instHPow, `HPow⟩ [u,.zero] #[t,nat,pow]
   c.call `HPow.hPow [u,.zero,u] #[t,nat,t,inst,x,y]
 
 /-- Resolve each written operand once, left to right. The arithmetic constructors
 can then choose the common carrier without visiting a written selection again. -/
 private def operand (rows : Option (FormulaRows m)) (c : Context Γ) (read : ReadAt m lib table Γ) (pos : Cursor) (f : Formula lib table Γ) : m (Operand m Γ) := do
-  let finish := fun (ctx : Context Γ) (t : Term Γ) => liftM (m := ReadingM) (pos.record ctx t)
+  let finish := fun (ctx : Context Γ) (t : Term Γ) => (pos.record ctx t : m (Term Γ))
   match f with
-  | .numeral n => return ⟨#[], fun ctx t => do finish ctx (← readNumeral rows ctx n t), false, pos.span?⟩
+  | .numeral n => return ⟨#[], fun ctx t => do finish ctx (← readNumeral rows ctx n t), none, pos.span?⟩
   | .binary op a b =>
     if let some ring := op.ring? then
       let x ← operand rows c read (pos.child 0) a
       let y ← operand rows c read (pos.child 1) b
-      return ⟨← combineCarriers (pos.child 0).span? (pos.child 1).span? x.offered y.offered, fun ctx t => do
+      return ⟨← combineCarriers c (pos.child 0).span? (pos.child 1).span? x.offered y.offered, fun ctx t => do
         let result ← ringAt rows ctx ring t (← x.atCarrier ctx t) (← y.atCarrier ctx t)
-        finish ctx (← Range.recordOperation pos.site ctx result), false, pos.span?⟩
+        finish ctx (← Range.recordOperation pos.site ctx result), none, pos.span?⟩
     if op == .pow then
       let x ← operand rows c read (pos.child 0) a
       let y ← read (pos.child 1) b (some (← c.constant `Nat))
-      return ⟨x.offered, fun ctx t => do finish ctx (← powerAt rows ctx t (← x.atCarrier ctx t) y), false, pos.span?⟩
+      return ⟨x.offered, fun ctx t => do finish ctx (← powerAt rows ctx t (← x.atCarrier ctx t) y), none, pos.span?⟩
   | .unary .negative a =>
     let x ← operand rows c read (pos.child 0) a
     return ⟨x.offered, fun ctx t => do
       let u ← ctx.universe t
       let inst ← dictionary rows ctx `Neg [u] [t] [] fun _ => ctx.operation `Neg t
-      finish ctx (← ctx.call `Neg.neg [u] #[t,inst,← x.atCarrier ctx t]), false, pos.span?⟩
+      finish ctx (← ctx.call `Neg.neg [u] #[t,inst,← x.atCarrier ctx t]), none, pos.span?⟩
   | _ => pure ()
   let value ← read {pos with saveRoot := false} f none
   let type ← (← currentContext c).typeOf value
-  return ⟨#[type], fun ctx t => do finish ctx (← if t == type then pure value else cast rows ctx value t), true, pos.span?⟩
+  let direct := fun ctx => finish ctx value
+  return ⟨#[type], fun ctx t => do
+    if ← t.sameInterface type then direct ctx else finish ctx (← cast rows ctx value t),
+    some direct, pos.span?⟩
 
 private def scalarAction (rows : Option (FormulaRows m)) (c : Context Γ) (t : Term Γ) (a v : Operand m Γ) (compact := false) : m (Term Γ) := do
   let space ← vectorSpace rows c t
-  let scalar ← c.carrier (← (← c.typeOf space).lastArg c.operandSpan)
-  if compact && !a.carrier?.any (fun s => s.scalarRepresentative == scalar.scalarRepresentative) then
+  let scalar ← c.carrier (← (← c.typeOf space.term).lastArg c.operandSpan)
+  let carrier? ← a.carrier? c
+  if compact && !carrier?.any (fun s => s.scalarRepresentative == scalar.scalarRepresentative) then
     throw "compact product has incompatible scalar and vector carriers"
-  if let some carrier := a.carrier? then
-    let source := unwrapType carrier
-    let target := unwrapType scalar
-    unless source.scalarRepresentative.sameType target.scalarRepresentative || c.sameRange source target do
+  if let some carrier := carrier? then
+    unless ← c.identifies (unwrapType carrier) (unwrapType scalar) do
       throw "scalar operand requires an explicit cast to the field of the vector"
   let s ← c.universe scalar
   let u ← c.universe t
   let inst ← dictionary rows c `HSMul [s,u] [scalar,t] [.check t] fun _ => do
-    c.call `Arta.Standing.numeralScalars [s,u] #[t,scalar,← c.scalars space,
+    c.fixedCall ⟨`Arta.Standing.numeralScalars, `HSMul⟩ [s,u] #[t,scalar,← c.scalars space,
       ← c.project `Corpus.Axler.VectorSpace.toSMul space]
   c.call `HSMul.hSMul [s,u,u] #[scalar,t,t,inst,← a.atCarrier c scalar,← v.atCarrier c t]
+
+private def readConjunctionList (c : Context Γ) (pos : Cursor) (first : Formula lib table Γ)
+    (rest : List (Formula lib table Γ)) (read : ReadAt m lib table Γ) : m (Term Γ) :=
+  go 0 first rest
+where
+  go (i : Nat) (x : Formula lib table Γ) : List (Formula lib table Γ) → m (Term Γ)
+    | [] => read (pos.child i) x (some (.sort .zero))
+    | y :: ys => do
+      let left ← read (pos.child i) x (some (.sort .zero))
+      let right ← Range.underGuard .conjunction (pos.site.child i) left (go (i + 1) y ys)
+      c.call `And [] #[left, right]
 
 private def readBinary (rows : Option (FormulaRows m)) (c : Context Γ) (pos : Cursor) (op : InfixOp) (a b : Formula lib table Γ)
     (want : Option (Term Γ)) (read : ReadAt m lib table Γ) : m (Term Γ) := do
@@ -440,7 +535,7 @@ private def readBinary (rows : Option (FormulaRows m)) (c : Context Γ) (pos : C
     let left ← read (pos.child 0) a (some (.sort .zero))
     let right := read (pos.child 1) b (some (.sort .zero))
     let right ← match kind with
-      | some k => underGuard k (pos.site.child 0) left right
+      | some k => Range.underGuard k (pos.site.child 0) left right
       | none => right
     c.call n [] #[left,right]
   match op with
@@ -449,23 +544,37 @@ private def readBinary (rows : Option (FormulaRows m)) (c : Context Γ) (pos : C
   | .or => logical `Or (some .disjunction)
   | .add | .sub | .mul | .div | .pow =>
     let x ← operand rows c read {pos with saveRoot := false} (.binary op a b)
-    let hint := offeredCarrier (← combineCarriers pos.span? pos.expectedSpan x.offered (want.filter fun e => !e.isSort).toArray)
+    let hint ← offeredCarrier c (← combineCarriers c pos.span? pos.expectedSpan x.offered (want.filter fun e => !e.isSort).toArray)
     x.atCarrier (← currentContext c) (numericCarrier hint)
   | .smul =>
     let x ← operand rows c read (pos.child 0) a
     let y ← operand rows c read (pos.child 1) b
-    scalarAction rows (← currentContext c) (numericCarrier y.carrier?) x y
+    let c ← currentContext c
+    scalarAction rows c (numericCarrier (← y.carrier? c)) x y
   | .eq | .ne | .le | .lt =>
     let x ← operand rows c read (pos.child 0) a
     let y ← operand rows c read (pos.child 1) b
     let c ← currentContext c
-    let hint := offeredCarrier (← combineCarriers (pos.child 0).span? (pos.child 1).span? x.offered y.offered)
-    let t := match x.carrier?, y.carrier? with
-      | some p, some q => if x.direct && y.direct && c.sameRange p q then c.rangeRepresentative p q else numericCarrier hint
-      | _, _ => numericCarrier hint
-    let left ← x.atCarrier c t
-    let right ← y.atCarrier c t
-    if op == .eq || op == .ne then
+    let offers ← combineCarriers c (pos.child 0).span? (pos.child 1).span? x.offered y.offered
+    let hint ← offeredCarrier c offers
+    let t ← match ← x.carrier? c, ← y.carrier? c with
+      | some p, some q =>
+        if ← pure (x.direct.isSome && y.direct.isSome) <&&> c.sameRange p q then
+          liftM (c.rangeRepresentative p q) else pure (numericCarrier hint)
+      | _, _ => pure (numericCarrier hint)
+    let equality := op == .eq || op == .ne
+    -- Two direct operands each offered exactly one type. A single surviving offer
+    -- records their charged sameOffer comparison, stronger than sameInterface.
+    -- Outside ranges that very offer is t. Reuse the result only for this pair,
+    -- leaving Context.apply to check both actual domains with identifies.
+    let operands : m (Term Γ × Term Γ) := do
+      if let (some l, some r, #[one]) := (x.direct, y.direct, offers) then
+        if equality && !one.isAppOfArity rangeIndexName 2 then
+          return (← l (x.context c), ← r (y.context c))
+      return (← x.atCarrier c t, ← y.atCarrier c t)
+    let (left, right) ← operands
+    if equality then
+      if ← c.isProposition t then throw "equality requires data operands"
       c.call (if op == .eq then `Eq else `Ne) [← c.sortOf t] #[t,left,right]
     else
       let (cls, fn) := if op == .le then (`LE, `LE.le) else (`LT, `LT.lt)
@@ -533,6 +642,8 @@ private def readList (c : Context Γ) (xs : Entries lib table Γ) (expected : Op
     return (n+1, next)
   return value
 
+/-! ## Quantifiers, Range Endpoints, Ellipses, and Main Elaborator -/
+
 private abbrev ReadChild (m : Type → Type) (lib : Library) (table : BookTable) := {Δ : Binders} → Context Δ → Cursor → Formula lib table Δ →
   Option (Term Δ) → m (Term Δ)
 
@@ -554,14 +665,17 @@ private def GroupDomain.carrier : GroupDomain Γ family → Term Γ
 
 /-- The collection is a single written child of the group. All introduced names
 reuse its typed membership function, weakened into their actual prefixes. -/
-private def membershipDomain (c : Context Γ) (s : Term Γ) : Read (GroupDomain Γ false) := do
-  let st ← c.typeOf s
+private def membershipDomain (c : Context Γ) (s : Term Γ) : Search (GroupDomain Γ false) := do
+  let st := unwrapType (← c.typeOf s)
+  if st matches .sort (.succ _) then return .typed s
+  if st.isConstOf scalarChoice then return .typed (← c.carrier s)
   let some α := st.getAppArgs[0]? | throw "membership requires a collection"
   let u ← c.universe α
-  let inst ← if st.isAppOfArity `Set 1 then c.call `Set.instMembership [u] #[α]
-    else if st.isAppOfArity `List 1 then c.call `List.instMembership [u] #[α]
+  let inst ← if st.isAppOfArity `Set 1 then c.fixedCall ⟨`Set.instMembership, `Membership⟩ [u] #[α]
+    else if st.isAppOfArity `List 1 then c.fixedCall ⟨`List.instMembership, `Membership⟩ [u] #[α]
     else if st.isAppOfArity `Finset 1 then
-      c.call `SetLike.instMembership [u,u] #[st,α,← c.call `Finset.instSetLike [u] #[α]]
+      c.fixedCall ⟨`SetLike.instMembership, `Membership⟩ [u,u]
+        #[st,α,← c.fixedCall ⟨`Finset.instSetLike, `SetLike⟩ [u] #[α]]
     else throw "membership requires a set or list"
   return .members α (← c.call `Membership.mem [u,← c.universe st] #[α,st,inst,s]) rfl
 
@@ -584,10 +698,10 @@ private def bindGroup (k : Binding) (read : ReadChild m lib table) (pos : Cursor
       match k with
       | .lambda => return .lam b t e .default
       | .all => return .forallE b t e .default
-      | .exists_ => c.call `Exists [← c.sortOf t] #[t,.lam b t e .default]
+      | .exists_ => c.call `Exists [← c.sortOf t] #[t, Term.lam b t e .default]
     | .members _ member ordinary =>
       let member' := member.weaken b
-      let premise := member'.app (.var 0)
+      let premise ← inner.apply member' #[Argument.term (.var 0)]
       match k with
       | .lambda => throw "a membership quantifier must be universal or existential"
       | .all =>
@@ -595,14 +709,14 @@ private def bindGroup (k : Binding) (read : ReadChild m lib table) (pos : Cursor
           ns (← body.weakenGroup (family := family) ns implicationBinder)
         return .forallE b t (.forallE implicationBinder premise e .default) .default
       | .exists_ =>
-        let e ← underGuard .conjunction (pos.site.child 0) premise
+        let e ← Range.underGuard .conjunction (pos.site.child 0) premise
           (bindGroup k read pos inner (.members t' member' ordinary) ns body)
-        c.call `Exists [← c.sortOf t] #[t,.lam b t (← inner.call `And [] #[premise,e]) .default]
+        c.call `Exists [← c.sortOf t] #[t, Term.lam b t (← inner.call `And [] #[premise,e]) .default]
 
 /-- A range operand is read in the outer telescope. Its signed value belongs
 to the written row even when the host term uses only natural parameters. -/
 private def coordinateReading (c : Context Γ) (path : Option Position) :
-    Formula lib table Δ → ReadingM (Endpoint.Reading Γ)
+    Formula lib table Δ → m (Endpoint.Reading Γ)
   | .var i => do
     let some (.coordinate j) := (Endpoint.coordinate i).inPrefix c
       | throw "an endpoint must be a natural or a range coordinate"
@@ -623,11 +737,11 @@ private def coordinateReading (c : Context Γ) (path : Option Position) :
     record value
   | _ => throw "expected coordinate arithmetic at range endpoint"
 where
-  record (value : Endpoint.Reading Γ) : ReadingM (Endpoint.Reading Γ) := do
+  record (value : Endpoint.Reading Γ) : m (Endpoint.Reading Γ) := do
     if let some p := path then Range.insertWritten p (.ofEndpoint c value)
     return value
 
-private def writtenRange (pos : Cursor) (c : Context Γ) (lo hi : Formula lib table Γ) : ReadingM (Term Γ) := do
+private def writtenRange (pos : Cursor) (c : Context Γ) (lo hi : Formula lib table Γ) : m (Term Γ) := do
   let a ← coordinateReading c (pos.child 0).path? lo
   let b ← coordinateReading c (pos.child 1).path? hi
   Range.readFormation pos.site ((pos.child 0).context c) (← Range.formationWith c a b)
@@ -639,7 +753,7 @@ private def naturalAscription? : Formula lib table Γ → Option (Formula lib ta
 /-- An ellipsis endpoint denotes the abstracted body under its index. At a
 varying coordinate, retain the actual written bound in the outer telescope. -/
 private def recordPattern (c : Context Γ) (rows : Range.WrittenNodes) :
-    Nat → Formula.Child lib table → Formula.Child lib table → Position → Position → ReadingM Unit
+    Nat → Formula.Child lib table → Formula.Child lib table → Position → Position → m Unit
   | 0, _, _, _, _ => liftM Search.exhausted
   | fuel+1, ⟨_, body⟩, ⟨_, source⟩, bodyPath, path => do
     if let .var i := body then
@@ -696,7 +810,7 @@ where
   piece (i start : Nat) (leading : Entries lib table Γ) (first last : Formula lib table Γ) : m (Term Γ) := do
     let (domain, body) ← readPattern {pos with site := pos.site.child i} start c leading first last none read
     return .lam {name := ellipsisIndex} domain body .default
-  appendTo (c : Context Γ) (previous : Option (Term Γ)) (v : Term Γ) : Read (Term Γ) := do
+  appendTo (c : Context Γ) (previous : Option (Term Γ)) (v : Term Γ) : Search (Term Γ) := do
     let some u := previous | return v
     let .forallE _ dr elem _ ← c.typeOf u | throw "first segment needs a range"
     let .forallE _ ds next _ ← c.typeOf v | throw "next segment needs a range"
@@ -757,7 +871,7 @@ private def generatorSource (pos : Cursor) (c : Context Γ) (read : ReadOperand 
   | .interval, sources => do
     let lower ← coordinateReading c (pos.child 0).path? (sources 0)
     let upper ← coordinateReading c (pos.child 1).path? (sources 1)
-    let bounds ← liftM (m := ReadingM) (liftM (Range.closedBounds lower upper))
+    let bounds ← liftM (Range.closedBounds lower upper)
     bounds.arguments c
 
 private def elaborateAt (rows : Option (FormulaRows m)) (lib : Library) (table : BookTable) : Nat → {Γ : Binders} → Context Γ → Cursor → Formula lib table Γ → Option (Term Γ) → m (Term Γ)
@@ -777,6 +891,13 @@ private def elaborateAt (rows : Option (FormulaRows m)) (lib : Library) (table :
           unless c.scope.site == .heading do throw "free universe outside a heading"
           pure (.sort (.succ (.param (.num c.freshLevel occurrence))))
       | .var i => pure (.var i.val)
+      | .finVal i => do
+        let x := Term.var i.val
+        let t := unwrapType (← c.typeOf x)
+        unless t.isAppOfArity `Fin 1 do
+          throw s!"expected a Fin local for {c.operand x}.val"
+        let bound ← t.lastArg c.operandSpan
+        c.call `Fin.val [] #[bound, x]
       | .arrow a b => do
         let dom ← ((pos.child 0).context c).asType (← read 0 a none)
         let inner := c.underArrow dom
@@ -787,13 +908,13 @@ private def elaborateAt (rows : Option (FormulaRows m)) (lib : Library) (table :
         let x ← operand rows c readAt (pos.child 0) a
         let y ← operand rows c readAt (pos.child 1) b
         let c ← currentContext c
-        let ta := numericCarrier x.carrier?
-        let tb := numericCarrier y.carrier?
+        let ta := numericCarrier (← x.carrier? c)
+        let tb := numericCarrier (← y.carrier? c)
         unless ta.isConstOf `Real || ta.isConstOf `Complex || ta.isAppOfArity scalarCarrier 1 do
           throw "a compact product needs a scalar on the left"
         if ta.scalarRepresentative == tb.scalarRepresentative then
-          let offers := offerCarriers x.offered y.offered
-          let t := numericCarrier (offeredCarrier (← combineCarriers (pos.child 0).span? pos.expectedSpan offers
+          let offers ← offerCarriers x.offered y.offered
+          let t := numericCarrier (← offeredCarrier c (← combineCarriers c (pos.child 0).span? pos.expectedSpan offers
             (want.filter fun e => !e.isSort).toArray))
           ringAt rows c .mul t (← x.atCarrier c t) (← y.atCarrier c t)
         else
@@ -801,6 +922,7 @@ private def elaborateAt (rows : Option (FormulaRows m)) (lib : Library) (table :
       | .range lo hi => writtenRange pos c lo hi
       | .explicitList xs => readList c xs want read
       | .segmentList pieces => readSegments pos c pieces (elaborateAt rows lib table fuel)
+      | .conjunctionList first rest => readConjunctionList c pos first rest.toList (elaborateAt rows lib table fuel c)
       | .pair a b => do
         let types := want.filter (·.isAppOfArity `Prod 2) |>.map Term.getAppArgs
         let left ← read 0 a (types.bind (·[0]?))
@@ -846,7 +968,9 @@ private def elaborateAt (rows : Option (FormulaRows m)) (lib : Library) (table :
             let type ← (← currentContext c).typeOf f
             let expected := match unwrapType type with
               | .forallE _ d _ _ => if d.isAppOfArity rangeIndexName 2 then none else some d
-              | _ => none
+              | unwrapped =>
+                if unwrapped.isAppOfArity `Corpus.Axler.LinearMap 6 then unwrapped.getAppArgs[1]?
+                else none
             key := .app key (arg.formula.keyIn _)
             let argPos : Cursor := {site := step.site.child 0, written := arg.path}
             let x ← elaborateAt rows lib table fuel c argPos arg.formula expected
@@ -874,7 +998,7 @@ private def elaborateAt (rows : Option (FormulaRows m)) (lib : Library) (table :
             return a
           let codomain ← expected.mapM fun ty => do
             let .forallE b dom cod _ := unwrapType ty | throw "generator body parameter must be a function"
-            unless dom.sameType domain do throw "generator index differs from the template's domain"
+            unless ← dom.sameType domain do throw "generator index differs from the template's domain"
             return Term.rename (Γ := b :: _) (Δ := binder :: _) (fun p => ⟨p.val, p.isLt⟩) cod
           return .lam binder domain (← elaborateAt rows lib table fuel (← c.bind name domain) (pos.child k.count) body codomain) .default)
           (fun j => j.val == k.count && needsExpected body) (rows.map FormulaRows.template)
@@ -922,12 +1046,23 @@ private def elaborateAt (rows : Option (FormulaRows m)) (lib : Library) (table :
       | some t => cast rows (← currentContext c) term t
     pos.record c value
 
+/-- Read a parsed formula in any interpretation of the range sites. This does not run the
+formation pre-check: a reading of a whole formula runs `checkFormula` first. -/
+def readFormula (c : Context Γ) (tree : ParsedFormula lib table Γ) (expected : Option (Term Γ)) : m (Term Γ) :=
+  elaborateAt none lib table tree.formula.depth c (.root tree.operands) tree.formula expected
+
 end
+
+/-- The formation pre-check that a reading of a whole formula runs before its walk. -/
+def checkFormula (tree : ParsedFormula lib table Γ) : Canonical.Check Unit :=
+  checkFormation .type tree.formula.depth ⟨_, tree.formula⟩
+
+/-! ## Public Elaboration Entry Points -/
 
 /-- Keep each row lookup's verdict and reason through the shared range traversal. -/
 def elaborateWithNodes (rows : Option FormulaRows) (c : Context Γ) (tree : ParsedFormula (Library.atScope c.scope) table Γ)
     (expected : Option (Term Γ)) (expectedSpan : Option OperandSpan := none) : FormulaRead (Range.TypedFormula Γ) := do
-  liftM (checkFormation .type tree.formula.depth ⟨_,tree.formula⟩)
+  liftM (checkFormula tree)
   let checked : Option (FormulaRows ReadingM) := rows.map fun r => {
     outputLevels := r.outputLevels
     resolve ctx cls us inputs outputs := liftM (r.resolve ctx cls us inputs outputs) }
@@ -942,27 +1077,11 @@ def elaborateFormula (c : Context Γ) (tree : ParsedFormula (Library.atScope c.s
     (expected : Option (Term Γ)) (expectedSpan : Option OperandSpan := none) : FormulaRead (Term Γ) :=
   elaborateWith none c tree expected expectedSpan
 
+/-- Standalone oracle entry point: elaborates `tree` against fixed host instances without
+returning the written-node map. -/
 def elaborate (c : Context Γ) (tree : ParsedFormula (Library.atScope c.scope) table Γ)
     (expected : Option (Term Γ)) : SearchWork (Canonical.Check (Term Γ)) :=
   (elaborateFormula c tree expected).run
-
-/-- Read an entire written formula with one mandatory domain declaration per
-surviving dependent site. The owner's preceding slots supply the initial offset. -/
-def elaborateRegistered (reg : Range.Inventory) (owner : Name) (offset : Nat) (c : Context Γ)
-    (tree : ParsedFormula (Library.atScope c.scope) table Γ) (expected : Option (Term Γ)) : FormulaRead (Range.Reading Γ) := do
-  ExceptT.mk (pure (checkFormation .type tree.formula.depth ⟨_,tree.formula⟩))
-  liftM <| Range.readRegistered reg owner offset (elaborateAt none _ table tree.formula.depth c (.root tree.operands) tree.formula expected)
-
-/-- The written-slot ordinal and the preceding domain count are separate inventories. -/
-def elaborateRegisteredSlot (reg : Range.Inventory) (slot : Range.Site) (offset : Nat) (c : Context Γ)
-    (tree : ParsedFormula (Library.atScope c.scope) table Γ) (expected : Option (Term Γ)) : FormulaRead (Range.WrittenSlot Γ) := do
-  let reading ← elaborateRegistered reg slot.owner offset c tree expected
-  reading.writtenSlot slot c
-
-structure FamilyIntroduction (Γ : Binders) (stem : Name) where
-  domain : Range.Reading Γ
-  context : Context ({name := stem, rangeFamily := true} :: Γ)
-  condition? : Option (Range.Reading ({name := stem, rangeFamily := true} :: Γ))
 
 /-- The list contributes one function domain. Both readers use the same endpoints,
 element carrier and written operand spans. -/
@@ -973,16 +1092,5 @@ def ListBinder.familyDomain (b : ListBinder lib Γ) : Read (ParsedFormula lib .e
   let operands := b.carrier.operands.map fun carrier =>
     .node ⟨b.lowerSpan.startByte, carrier.span.endByte⟩ [ranges, carrier]
   return ⟨family, operands⟩
-
-/-- Supply the ordinary Let or Suppose rule with its checked family domain and
-the optional proposition in its precisely extended context. -/
-def ListBinder.introduce (c : Context Γ) (b : ListBinder (Library.atScope c.scope) Γ)
-    (reg : Range.Inventory) (owner : Name) (offset : Nat) : FormulaRead (FamilyIntroduction Γ b.stem) := do
-  let d ← elaborateRegistered reg owner offset c (← b.familyDomain) none
-  let inner ← (c.withSignatures d.inventory.signatures).bind b.stem d.term true
-  let condition ← b.condition?.mapM fun p =>
-    Range.readRegistered d.inventory owner (offset + d.occurrences.size)
-      (elaborateAt none _ .empty p.formula.depth inner (.root p.operands) p.formula (some (.sort .zero)))
-  return ⟨d, inner, condition⟩
 
 end ArtaReader

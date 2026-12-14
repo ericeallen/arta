@@ -148,6 +148,7 @@ structure DeclarationReading where
   firstProofOrdinal : Nat := 1
   dependencies : Dependencies := {}
   item : Option Arta.CiteKey := none
+  title : Option String := none
 
 def DeclarationReading.name (d : DeclarationReading) : Name := d.record.header.name
 def DeclarationReading.type (d : DeclarationReading) : Expr := d.record.header.type
@@ -155,7 +156,7 @@ def DeclarationReading.type (d : DeclarationReading) : Expr := d.record.header.t
 inductive AdmissionError where
   | refused (reason : String)
   | unavailable (reason : String)
-  deriving Repr
+  deriving BEq, Repr
 
 def AdmissionError.message : AdmissionError → String
   | .refused reason | .unavailable reason => reason

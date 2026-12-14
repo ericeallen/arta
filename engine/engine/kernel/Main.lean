@@ -1,4 +1,5 @@
 import Verdict
+import ArtaEngine.Check.Verdict
 import ArtaEngine.Core.Source
 import ArtaEngine.Kernel.Comparator
 import Init.System.Platform
@@ -17,6 +18,7 @@ structure Runtime where
   inputs : FilePath
   timeoutMs : Nat
   interrupted : BaseIO Bool
+  groupDir : Option String
 
 private def copyTo (interrupted : BaseIO Bool) (src : FilePath) (output : IO.FS.Handle) : IO Unit := do
   unless (← src.metadata).type == .file do throw (IO.userError s!"not a regular file: {src}")
@@ -41,6 +43,13 @@ private def spawnArgs (rt : Runtime) (cmd : FilePath) (args : Array String) :
   let env := #[("PATH", (leanRoot / "bin").toString ++ ":/usr/bin:/bin"),
     ("LEAN_SYSROOT", leanRoot.toString),
     ("LEAN_NUM_THREADS", "2"), ("LEAN_ABORT_ON_PANIC", "1")]
+  -- arta-exec registers its own identity before exec, so a driver crash cannot leave
+  -- a running checker on the far side of an unpublished record.
+  let launch (cmd : FilePath) (args : Array String) (vars : Array (String × String)) :=
+    { cmd := (rt.bin / "arta-exec").toString
+      args := (rt.groupDir.map (fun d => #["--record-group=" ++ d])).getD #[] ++
+        vars.foldl (fun a (k, v) => a ++ #[k, v]) #[] ++ #["--", cmd.toString] ++ args
+      inheritEnv := false : IO.Process.SpawnArgs }
   if Platform.isLinux then
     let mounts := #["--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
       "--ro-bind", "/usr", "/usr", "--ro-bind-try", "/bin", "/bin",
@@ -50,20 +59,15 @@ private def spawnArgs (rt : Runtime) (cmd : FilePath) (args : Array String) :
       "--ro-bind", rt.leanRoot.toString, "/lean", "--ro-bind", rt.bin.toString, "/engine",
       "--ro-bind", rt.inputs.toString, "/inputs", "--chdir", "/tmp", "--setenv", "HOME", "/tmp/home"]
     let vars := env.foldl (fun a (k, v) => a ++ #["--setenv", k, v]) #[]
-    return {
-      cmd := "/usr/bin/bwrap"
-      args := mounts ++ vars ++ #["--", cmd.toString] ++ args
-      inheritEnv := false }
+    let args := mounts ++ vars ++ #["--", cmd.toString] ++ args
+    if rt.groupDir.isSome then return launch "/usr/bin/bwrap" args #[]
+    return { cmd := "/usr/bin/bwrap", args, inheritEnv := false }
   -- On Darwin, Lean 4.36 cannot give a child an environment of its own. The child starts from this
   -- process's, from which `unsetenv` cannot remove an entry without `=`, or from none, where Lean's
   -- own setenv in the child faults. So the checker runs through arta-exec (exec.c), started with
   -- no environment, which execs it with these pairs as its whole environment.
   let vars := env.push ("HOME", rt.inputs.toString)
-  return {
-    cmd := (rt.bin / "arta-exec").toString
-    args := vars.foldl (fun a (k, v) => a ++ #[k, v]) #[] ++ #["--", cmd.toString] ++ args
-    cwd := some rt.inputs
-    inheritEnv := false }
+  return { launch cmd args vars with cwd := some rt.inputs }
 
 /-- Drain both pipes even after the diagnostic limit, so the child cannot block writing a verdict. -/
 private def readOutput (handle : IO.FS.Handle) : IO String := do
@@ -81,15 +85,15 @@ private def runChild (rt : Runtime) (label : String) (cmd : FilePath) (args : Ar
     IO IO.Process.Output := do
   IO.eprintln s!"Checking {label}"
   let started ← IO.monoMsNow
+  -- Child.kill signals the whole checker group on timeout or interruption.
   let child ← IO.Process.spawn { spawnArgs rt cmd args with
-    setsid := true, stdin := .null, stdout := .piped, stderr := .piped }
+    stdin := .null, stdout := .piped, stderr := .piped, setsid := true }
   let stdout ← IO.asTask (readOutput child.stdout) .dedicated
   let stderr ← IO.asTask (readOutput child.stderr) .dedicated
   let deadline := started + rt.timeoutMs
   repeat
     let interrupted ← rt.interrupted
     if interrupted || (← IO.monoMsNow) ≥ deadline then
-      -- The stage owns its process group.
       child.kill
       discard <| child.wait
       throw (IO.userError (label ++ (if interrupted then " interrupted" else " timed out")))
@@ -109,9 +113,10 @@ private def runAgua (rt : Runtime) (file : FilePath) : IO IO.Process.Output := d
   runChild rt "con-agua" (if emulated then "/usr/bin/qemu-x86_64" else agua)
     ((if emulated then #[agua.toString] else #[]) ++ #[file.toString])
 
-private def checkKernels (rt : Runtime) (useLeche : Bool) (report : Report) : IO Verdict := do
+private def checkKernels (rt : Runtime) (useLeche : Bool) (report : Report)
+    (fileName : String := "solution.ndjson") : IO Verdict := do
   let (bin, _, inputs) := paths rt
-  let proof := (inputs / "solution.ndjson").toString
+  let proof := (inputs / fileName).toString
   let primary ← runAgua rt proof
   let first := checkerVerdict .agua primary
   if first matches .noVerdict _ then return first
@@ -119,11 +124,12 @@ private def checkKernels (rt : Runtime) (useLeche : Bool) (report : Report) : IO
   let crossOut ← try
     runChild rt cross.label (bin / cross.label) #["--verified", "--jobs=1", proof]
   catch e => return crossCheck first (.noVerdict s!"{cross.label}: {e}")
-  let second := checkerVerdict cross crossOut
+  let reply := decodeReply cross crossOut
+  let second := reply.verdict cross
   if second == .accepted then IO.eprint crossOut.stdout
   let kernels := crossCheck first second
   unless kernels == .accepted do return kernels
-  let some reported := verifiedDeclarationCount cross crossOut | return .noVerdict "missing verified count"
+  let .accepted (some reported) := reply | return .noVerdict "missing verified count"
 
   unless reported == report.count do
     return .noVerdict s!"verified declaration count differs: checker {reported}, export {report.count}"
@@ -181,6 +187,13 @@ private def readFoundation (path : FilePath) : Read Foundation := do
   unless src.matches pin do throw (differs "installed foundation")
   trusted (Foundation.read src pin)
 
+/-- The installation's reference registry, under the compiled-in pin. -/
+private def readPinnedRegistry (path : FilePath) : Read ReferenceRegistry := do
+  let pin ← IO.ofExcept (Pin.ofRecord (include_str "registry.sha256"))
+  let src ← load path
+  unless src.matches pin do throw (differs "installed registry")
+  trusted do readRegistry (← readJson (← text src).toSlice "")
+
 /-- The host export that the manifest names by its digest. The manifest is an input, so its
 digest identifies a file and is not a `Pin`: it warrants nothing about what the file says. -/
 private def readHost (path : FilePath) (digest : String) : Read Export := do
@@ -214,11 +227,15 @@ private def judge (rt : Runtime) (useLeche : Bool) (mode : Submission) (manifest
 private inductive Inputs where
   | solution (mode : Submission) (host : Option String) (headings challenge proof : String) (inventory : Option String)
   | negative (formed tail inventory : String)
+  | agreement (headings challenge agreement refExport : String)
 
 private def Inputs.parse (args : List String) : Except String Inputs := do
   if let "--negative-probe" :: rest := args then
     let [formed, tail, inventory] := rest | throw "expected the verified prefix, appended cells and comparison inventory"
     return .negative formed tail inventory
+  if let "--agreement" :: rest := args then
+    let [h, c, a, r] := rest | throw "usage: arta-kernel [--timeout-ms N] --agreement HEADINGS.json CHALLENGE.ndjson AGREEMENT.ndjson REFERENCE.ndjson"
+    return .agreement h c a r
   let (mode, args) := match args with
     | "--helper" :: rest => (Submission.helper, rest)
     | "--export" :: rest => (Submission.proofExport, rest)
@@ -271,13 +288,40 @@ private def runInput (rt : Runtime) : Inputs → IO Verdict
       trusted (checkProbeRecords pins prefixArena (← readArena extended) (← readArena inventoryFile))
     let formed ← runAgua rt (inputs / before)
     unless checkerVerdict .agua formed == .accepted do return .noVerdict s!"probe prefix did not check: {formed.stdout}{formed.stderr}"
-    let tested ← runAgua rt (inputs / after)
-    match checkerVerdict .agua tested with
-    | .accepted => return .refused "the proposed negative comparison succeeded"
-    | .refused _ =>
-      if tested.exitCode == 1 && tested.stdout == "rejected: type mismatch in theorem\n" then return .accepted
-      return .noVerdict s!"unlocated negative probe rejection: {tested.stdout}"
-    | .noVerdict why => return .noVerdict why
+    return negativeProbeVerdict (← runAgua rt (inputs / after))
+  | .agreement heads challenge agreement refExport => do
+    let useLeche ← match ← IO.FS.readFile (rt.bin / ".." / "cross-check") with
+      | "con-ron\n" => pure false
+      | "con-leche\n" => pure true
+      | _ => throw (IO.userError "unknown installed cross-check")
+    let save (src dst : String) : IO FilePath := do
+      let path := rt.inputs / dst
+      snapshot rt.interrupted src path
+      return path
+    let headsFile ← save heads "headings.json"
+    let challengeFile ← save challenge "challenge.ndjson"
+    let agreementFile ← save agreement "agreement.ndjson"
+    let refFile ← save refExport "reference.ndjson"
+    IO.eprintln "Checking agreement records"
+    let pin := rt.bin / "foundation.ndjson"
+    let regFile := rt.bin / "registry.json"
+    let result ← withAllowance [pin, regFile, headsFile, challengeFile, refFile, agreementFile] do
+      let pins ← readFoundation pin
+      let registry ← readPinnedRegistry regFile
+      let headsSrc ← load headsFile
+      let heads ← trusted do readHeadings (← readJson (← text headsSrc).toSlice "")
+      let challengeSrc ← load challengeFile
+      let refSrc ← load refFile
+      let agreementSrc ← load agreementFile
+      Source.drive (← get) do
+        let challengeArena ← decode challengeSrc
+        let refArena ← decode refSrc
+        let agreementArena ← decode agreementSrc
+        checkAgreement foundation pins heads registry challengeArena refArena agreementArena refSrc.digest.hex
+    match result with
+    | .unavailable why => return .noVerdict (limitMessage why)
+    | .refused why => return .refused s!"agreement check refused: {why.message}"
+    | .ok (report, _) => checkKernels rt useLeche report "agreement.ndjson"
 
 private def invoke (args : List String) : IO (String × Verdict) := do
   -- A panic while comparing submitted bytes must terminate before a verdict can be printed.
@@ -291,8 +335,9 @@ private def invoke (args : List String) : IO (String × Verdict) := do
     | rest => pure (300000, rest)
   let job ← IO.ofExcept (Inputs.parse args)
   let success := match job with
-    | .solution .. => "accepted"
+    | .solution .. => ArtaEngine.Check.Verdict.accepted.word
     | .negative .. => "verified negative probe"
+    | .agreement .. => "agreement verified"
   let bin ← IO.appDir
   let leanRoot ← IO.FS.realPath (bin / ".." / "toolchain")
   let int ← Std.Async.Signal.Waiter.mk .sigint false
@@ -306,24 +351,29 @@ private def invoke (args : List String) : IO (String × Verdict) := do
       -- The directory is under an inherited TMPDIR, which may be relative, and the checkers run
       -- in it: every path they are given, their working directory and their HOME are absolute.
       let inputs ← IO.FS.realPath dir
-      runInput ⟨bin,leanRoot,inputs,timeoutMs,interrupted⟩ job
+      runInput ⟨bin,leanRoot,inputs,timeoutMs,interrupted, ← IO.getEnv "ARTA_CHECKER_GROUP_DIR"⟩ job
     return (success, if ← interrupted then .noVerdict "interrupted" else result)
   finally
     int.stop
     term.stop
 
+/-- A kernel answer's public verdict, and the reason a refusal or no verdict carries. -/
+private def Verdict.classify : Verdict → ArtaEngine.Check.Verdict × Option String
+  | .accepted => (.accepted, none)
+  | .refused why => (.refused, some why)
+  | .noVerdict why => (.noVerdict, some why)
+
 def run (args : List String) : IO UInt32 := do
   let (success, result) ← try invoke args catch e => pure ("", .noVerdict (toString e))
+  let (verdict, why) := result.classify
   try
-    let (line, code) ← match result with
-      | .accepted => pure (success, 0)
-      | .refused why => do IO.eprintln why; pure ("refused", 1)
-      | .noVerdict why => do IO.eprintln why; pure ("no verdict", 2)
+    if let some why := why then IO.eprintln why
     let stdout ← IO.getStdout
-    stdout.putStrLn line
+    -- An accepted negative probe prints its own line, which is not a verdict word.
+    stdout.putStrLn (if verdict == .accepted then success else verdict.word)
     stdout.flush
-    return code
-  catch _ => return 2
+    return verdict.exit
+  catch _ => return ArtaEngine.Check.Verdict.noVerdict.exit
 
 end Arta.Kernel
 

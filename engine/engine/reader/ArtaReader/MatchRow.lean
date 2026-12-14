@@ -1,12 +1,30 @@
 module
 public import ArtaReader.RowAdmission
 
-/-! Match a row in its own telescope to the inputs of a query. A captured
-coordinate family is one lambda. A variable of the query stays rigid. -/
+/-!
+# Typeclass Row Pattern Matching and Level Instantiation
+
+Matches an admitted row's head patterns and independent universe levels against a concrete
+typeclass query (`matchCheckedRowInputs`), yielding a partial `Substitution Δ Γ` ready to drive
+guard resolution in `Resolve.lean`.
+
+**Design choices:**
+- **First-order matching plus rigid coordinate families.** `matchTerm` handles structural matching
+  over scoped `Term`s, capturing a coordinate family `F i` under a `Π` as a lambda over the rigid
+  coordinate (`PatternScope.under`), treating proof-valued slots with proof irrelevance (marking
+  `checkProofSlots := true` for post-guard rechecking), and inverting top-level `n + c` offsets
+  against closed natural literals `k` (recording `naturalLimit := min k` for literal descent).
+- **Type-directed universe recovery (`matchTypeLevels`, `applyDeclaration`).** After matching input
+  terms, `matchCheckedRowInputs` inspects each captured argument's actual type against its formal
+  type to recover universe parameters hidden inside `max`/`imax` expressions without ever solving
+  data variables from annotations.
+-/
 public section
 namespace ArtaReader.RowAdmission
 open Lean
 
+/-- Partial instantiation from a row's formal binders `Δ` and universe `parameters` into a query
+context `Γ`, plus literal-descent bounds and proof-slot recheck flags. -/
 structure Substitution (Δ Γ : Binders) where
   arguments : Var Δ → Option (Term Γ) := fun _ => none
   parameters : List Name := []
@@ -34,7 +52,8 @@ def Substitution.apply (s : Substitution Δ Γ) (t : Term Δ) : Read (Term Γ) :
   t.substM ops fun v =>
     (s.arguments v).elim (throw s!"undetermined row parameter {v.val}") pure
 
-private abbrev Match (Δ Γ : Binders) := StateT (Substitution Δ Γ) Option
+-- A failed match can try another row. Exhausting the level walk must stop the lookup.
+private abbrev Match (Δ Γ : Binders) := StateT (Substitution Δ Γ) (OptionT FormulaRead)
 
 /-- Repeated occurrences must have the same scoped spelling. -/
 def Substitution.capture (s : Substitution Δ Γ) (i : Var Δ) (value : Term Γ) :
@@ -52,7 +71,7 @@ private def matchLevel (params : List Name) : Level → Level → Match Δ Γ Un
       else set {s with levels := (n,v) :: s.levels}
     else guard ((Level.param n).isEquiv v)
   | .succ u, actual => do
-    let some v := actual.normalize.dec | failure
+    let some v ← Term.typeUniverse? actual | failure
     matchLevel params u v
   | .max u₁ u₂, .max v₁ v₂ | .imax u₁ u₂, .imax v₁ v₂ => do
     matchLevel params u₁ v₁
@@ -78,26 +97,29 @@ private def matchTypeLevels (params : List Name) : Term Θ → Term Ξ → Match
 
 /-- Determine a constant's level arguments from its dependent telescope and
 the supplied terms. Data variables are never solved from a domain annotation. -/
-def applyDeclaration (ctx : Context Γ) (n : Name) (args : List (Term Γ)) : Read (Term Γ) := do
-  let some sig := ctx.sigs[n]? | throw s!"absent declaration {n}"
-  -- The declaration's levels and the caller's levels have separate scopes.
-  let params := sig.levels.zipIdx.map fun (_,i) => Name.num `Arta.RowUniverse i
-  let mut s : Substitution [] Γ := {parameters := params}
-  let mut ty : Term Γ := sig.type.atLevels (sig.levels.zip (params.map .param))
-  for a in args do
-    let .forallE _ dom body _ := unwrapType ty | throw s!"excess argument to {n}"
-    let some (_,next) := (matchTypeLevels params (unwrapType dom) (unwrapType (← ctx.typeOf a))).run s
-      | throw s!"incompatible universe for {n} at {ctx.operand a}"
-    s := next
-    ty := body.instantiate a
-  let levels ← params.mapM fun p => s.level (.param p)
-  return (Term.const n levels).apps args.toArray
+def applyDeclaration (ctx : Context Γ) (n : Name) (args : List (Term Γ)) : Read (Term Γ) :=
+  (FormulaRead.result inferLevels).mapError fun | .refused why | .noVerdict why => why
+where
+  inferLevels : FormulaRead (Term Γ) := do
+    let some sig := ctx.sigs[n]? | throw (.refused s!"absent declaration {n}")
+    -- The declaration's levels and the caller's levels have separate scopes.
+    let params := sig.levels.zipIdx.map fun (_,i) => Name.num `Arta.RowUniverse i
+    let mut s : Substitution [] Γ := {parameters := params}
+    let mut ty : Term Γ := sig.type.atLevels (sig.levels.zip (params.map .param))
+    for a in args do
+      let .forallE _ dom body _ := unwrapType ty | throw (.refused s!"excess argument to {n}")
+      let some (_,next) ← ((matchTypeLevels params (unwrapType dom) (unwrapType (← ctx.typeOf a))).run s).run
+        | throw (.refused s!"incompatible universe for {n} at {ctx.operand a}")
+      s := next
+      ty := body.instantiate a
+    let levels ← params.mapM fun p => s.level (.param p)
+    return (Term.const n levels).apps args.toArray
 
 private abbrev VariableMatcher (m : Type → Type) (Θ Γ : Binders) := Var Θ → Term Γ → m Unit
 
 private def beneath [Monad m] [Alternative m] (capture : VariableMatcher m Θ Γ)
     (p q : Binder) : VariableMatcher m (p :: Θ) (q :: Γ) :=
-  Fin.cases (fun t => guard (t == .var 0)) fun i t => do
+  Var.split (fun t => guard (t == .var 0)) fun i t => do
     let some outer := t.dropNewest | failure
     capture i outer
 
@@ -115,13 +137,13 @@ private def PatternScope.under [Monad m] [Alternative m] (s : PatternScope m Θ 
     (p q : Binder) (domain : Term Γ) (coordinate : Bool) (bi : BinderInfo)
     (value : Option (Term Γ × Bool) := none) : PatternScope m (p :: Θ) (q :: Γ) where
   variableAt := beneath s.variableAt p q
-  proofVariableAt := Fin.cases (fun _ => pure ()) fun i t => do
+  proofVariableAt := Var.split (fun _ => pure ()) fun i t => do
     let some outer := t.dropNewest | failure
     s.proofVariableAt i outer
   query := s.query.map (·.underBinder q domain bi value)
   proofMatched := s.proofMatched
-  rowVar := Fin.cases false s.rowVar
-  familyAt := Fin.cases none fun i =>
+  rowVar := Var.split false s.rowVar
+  familyAt := Var.split none fun i =>
     if coordinate && s.rowVar i then some fun body => s.variableAt i (.lam q domain body .default)
     else none
 
@@ -180,13 +202,13 @@ def matchCheckedRowInputs (params : List Name) (patterns : List (Term Δ)) (inpu
     (patternLevels actualLevels : List Level := [])
     (types : Option (Context Δ × Context Γ) := none) (wholeInputs : List (Term Γ) := inputs)
     (rigidSuffix : Nat := 0) (sameInput : Term Γ → Term Γ → Canonical.Check Bool := fun a b => pure (a == b)) :
-    Canonical.Check (Option (Substitution Δ Γ)) := do
+    Canonical.Check (Option (Substitution Δ Γ)) := FormulaRead.result do
   unless patterns.length == inputs.length && patternLevels.length == actualLevels.length do
     throw (.refused "row and class key have different arities")
   let closed := wholeInputs.all fun t => (t.renameM (m := Option) (Δ := []) (fun _ => none)).isSome
-  let solve : StateT (Substitution Δ Γ) (OptionT Canonical.Check) Unit := do
+  let solve : Match Δ Γ Unit := do
     for (p,t) in patterns.zip inputs do
-      let scope : PatternScope (StateT (Substitution Δ Γ) (OptionT Canonical.Check)) Δ Γ := {
+      let scope : PatternScope (Match Δ Γ) Δ Γ := {
         rowVar := fun i => i.rev.val ≥ rigidSuffix
         query := types.map Prod.snd
         proofMatched := modify fun s => {s with checkProofSlots := true}
@@ -217,21 +239,21 @@ def matchCheckedRowInputs (params : List Name) (patterns : List (Term Δ)) (inpu
           continue
       if scope.query.any (fun c => (c.typeOf t).toOption.any (Canonical.proofDomain c)) then
         scope.proof p t
-      else matchTerm (fun u v s => OptionT.mk (pure ((matchLevel params u v).run s))) scope p t
+      else matchTerm (matchLevel params) scope p t
   let some (_,matched) ← (solve.run {parameters := params}).run | return none
   let mut known := matched
   if let some (formals, ctx) := types then
     for i in List.finRange Δ.length do
       if let some value := known.arguments i then
         let t ← liftM (ctx.typeOf value)
-        let some (_,next) := (matchTypeLevels params (formals.lookup i).type t).run known | return none
+        let some (_,next) ← ((matchTypeLevels params (formals.lookup i).type t).run known).run | return none
         known := next
   let fixLevels : Match Δ Γ Unit := (patternLevels.zip actualLevels).forM fun (u,v) => do
     let s ← get
     match s.level u with
     | .ok determined => guard (determined.isEquiv v)
     | .error _ => matchLevel params u v
-  return (fixLevels.run known).map Prod.snd
+  return (← (fixLevels.run known).run).map Prod.snd
 
 /-- Match scoped spellings without consulting a world. -/
 def matchRowInputs (params : List Name) (patterns : List (Term Δ)) (inputs : List (Term Γ))

@@ -8,6 +8,29 @@ public import ArtaEngine.Closer.Call
 public import ArtaEngine.HelperReadback
 
 public section
+/-! # Chapter-to-worker helper projection
+
+Build the bodyless worker signature shared across a chapter's closer requests (`Projection`), slice
+it down to the dependency-closed subset needed for one request (`Projection.viewFor`), and
+double-check returned proofs in both the worker view and the real chapter kernel.
+
+**Opaque book definitions with explicit equations.** Rather than exposing book definition bodies to
+closer workers, `Projection.install` first adds one checked defining equation `E(d)` per book
+definition in `real` (`Projection.definition`), then projects every theorem as a postulate, every
+definition as an opaque postulate plus its equation postulate (`Projection.symbol`), and every
+inductive as an atomic family (`FamilyPlan`). Any type whose restored kernel form differs from
+`type` after `worker.form` receives a checked `EquationReadback.bridge` realizer so readback
+remains kernel-sound.
+
+**Two-kernel witness check (`checkProof`).** A proof returned by a closer worker is first compiled
+and checked inside the worker `ViewPrefix`, optionally recovered through `target.recover?`,
+translated back to `real` via `p.names.inverse` (with `bridge.backward` if equation repair changed
+the presented goal), and finally checked by `p.real.checkWitness` against the real `claim`.
+
+**Parts.** `Selection` and `Projection` hold chapter-wide projection state; `Projection.definition`,
+`symbol`, `includeUnit`, and `install` populate the shared prefix; `view`, `viewFor`, and
+`withRecords` serve individual closer requests and install returned auxiliaries.
+-/
 namespace ArtaEngine.HelperProjection
 open Core
 open Lean (Name NameMap NameSet)
@@ -69,11 +92,14 @@ private def typeAt (k : Kernel) (name : Name) (u : Nat) : Work (Tm k.interface u
   if h : v = u then return h ▸ t
   else Work.engineFault s!"wrong arity at {name}"
 
+/-- Resolve `(symbol, equation)` pairs into `Global` handles in `p.interface`. -/
 private def resolveRules (p : ViewPrefix) (rules : List (Name × Name)) :
     Work (Array (Global p.interface × Global p.interface)) :=
   Work.forWorklist rules #[] fun (symbol, equation) rest found => do
     return (rest, found.push (← p.interface.resolve symbol, ← p.interface.resolve equation))
 
+/-- Register `b` in `names` after verifying `b.source` does not collide with the host signature and
+`b.symbol` does not already exist in the real chapter signature. -/
 private def Projection.bind {I : Frozen} (p : Projection I) (names : Names p.real.interface)
     (b : Binding p.real.interface) := do
   if (← p.worker.interface.find? b.source).isSome then
@@ -82,6 +108,9 @@ private def Projection.bind {I : Frozen} (p : Projection I) (names : Names p.rea
     Work.engineFault s!"generated identity already belongs to the real signature: {b.symbol}"
   names.bind b
 
+/-- Project one declaration or equation `source` (specialized with `s.arguments` dictionaries) as a
+postulate `symbol` in `p.worker`, recording any `EquationReadback.bridge` realizer and returning
+its worker-side dependency names. -/
 private def Projection.symbol {I : Frozen} (p : Projection I) (s : Selection I)
     (source symbol : Name) (sort : Level s.levels.size) (treeLimit : Nat) : Work (Projection I × Array Name) := do
   let mut type ← typeAt p.real source s.levels.size
@@ -109,6 +138,8 @@ private def Projection.symbol {I : Frozen} (p : Projection I) (s : Selection I)
     else pure #[]
   return ({p with names, worker := next}, deps)
 
+/-- Project one selected book theorem, definition (+ defining equation), or inductive family into
+`p.worker` and register its unit in `p.order`. -/
 private def Projection.includeUnit {I : Frozen} (p : Projection I) (s : Selection I) (treeLimit : Nat) :
     Work (Projection I) := do
   let d ← p.real.interface.resolve s.source

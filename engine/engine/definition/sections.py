@@ -1,4 +1,15 @@
-"""Elaborate the sentence and module printers against their own pinned sources."""
+"""Elaborate the `sentences` and `modules` Definition printers against pinned sources.
+
+`Build` recursively resolves Lean imports across the engine, metatheory, and
+`con-leche` trees (using comment masking to scan `import` lines and copying any
+`include_str` assets for `ConLeche.*`), checks `lean --githash` against the
+pinned compiler revision, and runs each printer through `engine/gate.py`.
+
+Because `ArtaEngine.Modules` compiles under Lean 4.36 while `ArtaModules`
+compiles under Lean 4.35.0, `build_sections` elaborates `PrintModules` and
+`PrintModuleJobs` in separate temporary directories under their respective
+compilers and merges the two outputs with `combine`.
+"""
 
 from __future__ import annotations
 
@@ -10,12 +21,12 @@ import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-import tomllib
 
 from engine.definition.generate import (LEAN_REVISION, PILOT_METATHEORY, ROOT, PinnedTree, Sources,
                                         WorkingTree, check_page, checked_sources)
 from engine.gate import gate_command, gated_environment
 from engine.definition.source_hashes import PrintedPage
+from engine.modules.pins import con_leche_revision
 from engine.modules.toolchain import REVISION as MODULAR_LEAN, MissingCompiler, configured_compiler
 
 # The repository installs its rendering modules under the scripts import root.
@@ -29,6 +40,7 @@ PRINTERS = {"sentences": "PrintSentences", "modules": "PrintModules"}
 
 @dataclass(frozen=True)
 class Build:
+    """Isolated single-toolchain elaboration workspace inside `.cache/definition/`."""
     directory: Path
     engine: Sources
     dependencies: Mapping[str, PinnedTree]
@@ -65,6 +77,7 @@ class Build:
         raise ValueError(f"no edition source for import {module}")
 
     def compile(self, roots: tuple[str, ...]) -> None:
+        """Verify `lean --githash`, then materialize and elaborate `roots` and their imports."""
         if self.run("--githash", capture=True).decode().strip() != self.revision:
             raise ValueError(f"documentation build requires Lean {self.revision}")
         finished: set[str] = set()
@@ -100,6 +113,7 @@ class Build:
             visit(root)
 
     def print_page(self, printer: str, pins: str, with_spans: bool) -> PrintedPage:
+        """Elaborate a driver calling `DefinitionPrint.page` for `printer` and capture TeX."""
         entry = self.directory / "Generate.lean"
         notation = "open Arta\nopen scoped Arta\n" if printer == "PrintSentences" else ""
         span_arg = " true" if with_spans else ""
@@ -133,6 +147,7 @@ def combine(first: bytes, second: bytes) -> bytes:
 
 def build_sections(engine: Sources, revision: str, dependencies: Mapping[str, PinnedTree],
                    pages: tuple[str, ...], *, with_spans: bool) -> dict[str, PrintedPage]:
+    """Build `pages` (`sentences`, `modules`), combining Lean 4.36 and 4.35.0 for `modules`."""
     if not re.fullmatch("[0-9a-f]{40}", revision):
         raise ValueError("expected a full engine revision for declaration links")
     meta = dependencies.get("metatheory")
@@ -177,14 +192,12 @@ def available(tree: PinnedTree | Path) -> set[str]:
 
 
 def module_revision(engine: Sources) -> str:
-    package = tomllib.loads(engine.blob("engine/modules/lakefile.toml").decode())
-    revisions = [row.get("rev") for row in package["require"] if row.get("name") == "con-leche"]
-    if len(revisions) != 1 or not isinstance(revisions[0], str):
-        raise ValueError("the modular worker must pin one con-leche revision")
-    return revisions[0]
+    """Read the unique pinned `con-leche` commit hash from `engine/modules/lakefile.toml`."""
+    return con_leche_revision(engine.blob("engine/modules/lakefile.toml").decode())
 
 
 def source_pins(engine: Sources, stores: Mapping[str, Path], pages: tuple[str, ...]) -> dict[str, PinnedTree]:
+    """Open pinned Git stores for `metatheory` (`sentences`) and `con-leche` (`modules`)."""
     pins: dict[str, PinnedTree] = {}
     if "sentences" in pages:
         path = stores.get("metatheory", ROOT.parent / "arta-engine-definition-gen")
@@ -197,6 +210,7 @@ def source_pins(engine: Sources, stores: Mapping[str, Path], pages: tuple[str, .
 
 def check_sections(directory: Path, edition: PinnedTree, current: PinnedTree | WorkingTree,
                    pages: tuple[str, ...], pins: Mapping[str, object], stores: Mapping[str, Path]) -> None:
+    """Verify `edition.pins` commits, declaration hashes, and regenerated TeX for `pages`."""
     if not pages:
         return
     if pins.get("lean") != LEAN_REVISION:

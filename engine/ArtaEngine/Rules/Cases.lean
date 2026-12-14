@@ -1,16 +1,54 @@
 module
 public import ArtaEngine.Rules.Parts
 
+/-!
+# Case Analysis and Induction Planning (`Cases`)
+
+Plans and assembles the `Cases` proof step for any registered eliminator (such as structural
+induction, disjunction elimination, or a principle carrying a side condition). The module
+implements dependent motive synthesis with automatic generalization of context entries that depend
+on the scrutinee targets.
+
+**Design choices:**
+- **Two-phase plan and assemble.** `casesAt` validates the eliminator's signature, reads its
+  parameters, synthesizes the generalized motive, checks any side condition, and plans every arm's
+  context and subgoal. It encodes the eliminator's argument order in `CasesPlan.spine` using
+  dependent indices (`Fin input.arms.size` for minors and `condition = some q` for the optional
+  side condition), so `CasesPlan.assemble` applies the finished arm and side proofs with no
+  remaining runtime lookups or error branches.
+- **Role-agnostic eliminators via canonical display.** Registered eliminators may order their
+  parameters, motive, minors, targets, and side premise differently. `display` validates the
+  inter-role dependency constraints and constructs a canonical reordered wrapper (`canonical`) to
+  check the eliminator's conclusion and specialize its parameters uniformly.
+- **Automatic dependency generalization (`dependentLocals`).** Any local declaration whose type or
+  value transitively references a target (or an explicitly generalized variable) is swept into
+  `delta`, folded into the motive as a Pi/`let` prefix, copied into each branch under fresh binder
+  IDs, and re-applied (`deltaArguments`, skipping `let`-definitions) after the eliminator call.
+
+**Map:**
+- `CaseArm`, `CasesInput`: surface inputs to a `Cases` step.
+- `openFormals`, `display`, `declaredFrame`, `dependentLocals`, `copyDelta`, `exposeArm`:
+  eliminator inspection, motive generalization, and branch planning.
+- `PlannedArgument`, `SideTerm`, `CasesPlan`: typed assembly plan.
+- `casesAt`, `CasesPlan.assemble`: entry points for planning and final term construction.
+
+Lean notation: `Fin n` is a natural number paired with a proof that it is `< n`; `(q : A) ×' P q`
+is a type-and-proof pair (`PSigma`); `List.finRange n` lists all `Fin n` indices `0, …, n - 1`.
+-/
+
 public section
 set_option genSizeOf false
 namespace ArtaEngine.Rules
 open Core
 variable {I : Frozen} {u : Nat} {s : Scope}
 
+/-- One user-written case arm: the declared arm name and the binders introduced in that branch. -/
 structure CaseArm where
   name : Lean.Name
   binders : Array Binder
 
+/-- Resolved surface inputs to a `Cases` step: source site, eliminator constant and universe
+levels, written parameter trees, target and generalized local variables, and written case arms. -/
 structure CasesInput (p : Profile I u) (s : Scope) where
   site : BinderId
   principle : Global I
@@ -20,21 +58,30 @@ structure CasesInput (p : Profile I u) (s : Scope) where
   generalize : Array (LocalRef s)
   arms : Array CaseArm
 
+/-- Derives a deterministic synthetic `BinderId` scoped to `site`, tagged with `kind` and `index`,
+so internal formals and copied context entries cannot collide with written or sibling binders. -/
 private def freshAt (site : BinderId) (kind : Lean.Name) (index : Nat) : BinderId :=
   match site.path with
   | .written steps => BinderId.made site.owner (`Arta.cases.written ++ kind) (index :: site.ordinal :: steps)
   | .made maker steps => BinderId.made site.owner (`Arta.cases.made ++ kind ++ maker) (index :: site.ordinal :: steps)
 
+/-! ## Eliminator Inspection and Dependency Generalization -/
+
+/-- One formal parameter of the eliminator opened into a symbolic context with its declared role. -/
 private structure Formal where
   id : BinderId
   role : CaseRole
 
+/-- The eliminator's Pi telescope opened one binder per registered `CaseRole`, together with its
+remaining conclusion `result`. -/
 private structure OpenDeclaration (I : Frozen) (u : Nat) where
   scope : Scope
   ctx : Ctx I u scope
   formals : Array Formal
   result : Tm I u scope
 
+/-- Peels one Pi binder per entry in `roles` off the eliminator's type, assigning each formal a
+fresh `BinderId` and assuming it in `ctx`. -/
 private def openFormals (p : Profile I u) (site : BinderId) {w : Scope} (ctx : Ctx I u w)
     (type : Tm I u w) (roles : List CaseRole) (opened : Array Formal) : Work (OpenDeclaration I u) := do
   match roles with
@@ -60,6 +107,9 @@ private structure Display where
   targets : Array Formal
   side : Option Formal
 
+/-- Groups opened formals by role after checking dependency hygiene: no formal may depend on a
+minor premise, parameters may depend only on earlier parameters, and neither the motive nor any
+minor may depend on targets or the side premise. -/
 private def display (p : Profile I u) (d : OpenDeclaration I u) (reg : Eliminator)
     (targetCount : Nat) : Work Display := do
   let mut declared : Std.HashMap BinderId CaseRole := {}
@@ -111,6 +161,9 @@ private def actualVariable (ctx : Ctx I u s) (ref : LocalRef s) : Work (Tm I u s
   let .assumption (.data _) _ ← ctx.lookup ref.pos | refuse "Cases requires an undefined data variable"
   Tm.build (.var ref.pos)
 
+/-- Computes the ordered list `delta` of non-target locals in `ctx` that must be generalized into
+the motive: every explicitly generalized variable plus any local whose type or value transitively
+depends on a target or on an already-generalized local. -/
 private def dependentLocals (p : Profile I u) (ctx : Ctx I u s) (targets generalized : Array (LocalRef s)) :
     Work (Array (LocalRef s)) := do
   if targets.isEmpty && !generalized.isEmpty then refuse "Cases without targets cannot generalize variables"
@@ -122,6 +175,7 @@ private def dependentLocals (p : Profile I u) (ctx : Ctx I u s) (targets general
     seeds := seeds.insert ref.id
   let targetIds := targets.foldl (fun (set : Std.HashSet BinderId) r => set.insert r.id) {}
   let mut delta := #[]
+  -- Walk oldest-first so a single forward sweep computes the transitive dependency closure.
   for ref in ← positions s do
     if targetIds.contains ref.id then continue
     let terms := match ← ctx.lookup ref.pos with
@@ -150,6 +204,10 @@ structure ArmPlan (I : Frozen) (u : Nat) (s : Scope) (sources : Nat) where
   branch : Branch I u s
   goal : Goal I u branch.scope
 
+/-- Peels `binders` off one minor premise's type in parallel across a symbolic context (where
+`motive` stays abstract so WHNF cannot unfold it) and the actual branch (where `motive` maps to
+the concrete synthesized motive), then verifies the minor ends in `motive t₁ … tₖ`, updates
+`assign` with those target terms, copies `delta`, and specializes the branch goal. -/
 private def exposeArm (p : Profile I u) (ctx : Ctx I u s) (goal : Goal I u s) (site motive : BinderId)
     (targets delta : Array (LocalRef s)) {sources : Nat} (index : Fin sources) (actual : Branch I u s) {w : Scope}
     (symbolic : Ctx I u w) (type : Tm I u w) (binders : List Binder) : Work (ArmPlan I u s sources) := do
@@ -176,6 +234,9 @@ private def exposeArm (p : Profile I u) (ctx : Ctx I u s) (goal : Goal I u s) (s
     let branch ← copyDelta p ctx {actual with assign} site delta (index.val + 1)
     return ⟨index, branch, ← goal.subst (fun {id} _ => branch.assign id)⟩
 
+/-! ## Plan Construction and Assembly -/
+
+/-- One user-written eliminator parameter paired with its expected type and sealed reading. -/
 structure ParameterRead (p : Profile I u) (ctx : Ctx I u s) where
   tree : p.reader.Tree s .stated
   expected : Tm I u s
@@ -207,6 +268,9 @@ private def stated (condition : Option (Goal I u s)) : Option ((q : Goal I u s) 
   | some q => some ⟨q, rfl⟩
   | none => none
 
+/-- Complete validated plan for a `Cases` step, holding the read parameters, canonical wrapper,
+synthesized motive, optional side condition, per-arm branch plans, and pre-resolved argument
+spine. -/
 structure CasesPlan (p : Profile I u) (ctx : Ctx I u s) where
   input : CasesInput p s
   parameters : Array (ParameterRead p ctx)
@@ -220,6 +284,8 @@ structure CasesPlan (p : Profile I u) (ctx : Ctx I u s) where
   spine : Array (PlannedArgument I u s input.arms.size side)
   deltaArguments : Array (Tm I u s)
 
+/-- Validates the eliminator in `input`, elaborates its parameters, synthesizes the generalized
+motive, checks any side condition, and produces an `ArmPlan` for each case arm. -/
 def casesAt (p : Profile I u) (ctx : Ctx I u s) (goal : Goal I u s) (input : CasesInput p s) :
     Work (CasesPlan p ctx) := do
   let some reg ← p.data.eliminator input.principle | refuse "unregistered eliminator"
@@ -227,6 +293,8 @@ def casesAt (p : Profile I u) (ctx : Ctx I u s) (goal : Goal I u s) (input : Cas
   let d ← openFormals p input.site ctx (← p.reader.typeOf ctx head) reg.roles.toList #[]
   Work.spend (reg.arms.size + input.targets.size)
   let order ← display p d reg input.targets.size
+  -- Build a canonical wrapper `parameters → motive → minors → targets → side` to verify the
+  -- eliminator concludes with `motive targets…` regardless of its raw formal order.
   let formals := order.parameters ++ #[order.motive] ++ order.minors ++ order.targets ++ order.side.toArray
   let displayed ← declaredFrame p d (.root ctx) formals
   let applied ← applyTerms (← Tm.build (.const input.principle input.levels))
@@ -309,6 +377,8 @@ def casesAt (p : Profile I u) (ctx : Ctx I u s) (goal : Goal I u s) (input : Cas
       (← transport symbolicAssign (← d.domain minor)) arm.binders.toList)
   let mut deltaArgs := #[]
   for ref in delta do
+    -- Local `let`-definitions in `delta` were closed as `let` binders inside the motive, so only
+    -- assumptions (not definitions) take explicit arguments after applying the eliminator.
     if (← ctx.lookup ref.pos).slot.role != .definition then deltaArgs := deltaArgs.push (← Tm.build (.var ref.pos))
   -- The registered roles were checked against the written parameters, targets and arms above. Fix
   -- each declared argument here, once, so that assembly has nothing left to ask.

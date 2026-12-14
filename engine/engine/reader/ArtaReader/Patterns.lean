@@ -1,6 +1,27 @@
 module
 public import ArtaReader.Ranges
 
+/-!
+# Ellipsis Pattern Abstraction and Scope Embeddings
+
+Expands informal ellipsis sums (`a₁ + ⋯ + aₙ`, `1 + x + ⋯ + xⁿ`) and segment lists into an
+explicit `EllipsisPattern` consisting of a lower endpoint, an upper endpoint, a body parameterized
+by the synthetic index `_rangeIndex`, and any displayed leading terms that require guarded equality
+obligations.
+
+**Design choices:**
+- **Type-preserving scope embeddings (`Embedding`).** Weakening formulas across binders (both for
+  `Formula.weaken`/`weakenGroup` and for inserting `_rangeIndex`) carries a proof `same` that every
+  mapped binder keeps its exact `Binder` record, preserving `DataRef` and `ListRef` invariants.
+- **Anti-unification restricted to coordinate positions (`pattern`).** `pattern` walks the first
+  and last terms in lockstep and permits variation only at coordinate positions (subscripts,
+  exponents, and natural-indexed function arguments), requiring all varying sites to yield a single
+  `(lower, upper)` pair.
+- **Abbreviated-ellipsis fallback (`abbreviated`).** When the first and last terms have different
+  outer shapes (for example `1 + x + ⋯ + xⁿ`, where `1` hides `x⁰`), `abbreviated` extracts the
+  unique maximal varying natural coordinate from the final term and anchors the range at `0`.
+-/
+
 public section
 namespace ArtaReader
 open Lean
@@ -14,7 +35,8 @@ private structure Embedding (Γ Δ : Binders) where
 private def Embedding.skip (b : Binder) : Embedding Γ (b :: Γ) := ⟨Fin.succ, fun _ => rfl, none⟩
 
 private def Embedding.under (e : Embedding Γ Δ) (b : Binder) : Embedding (b :: Γ) (b :: Δ) :=
-  ⟨Fin.cases 0 (fun i => (e.atVar i).succ), fun i => Fin.cases rfl (fun j => e.same j) i,
+  ⟨Var.split 0 (fun i => (e.atVar i).succ),
+   fun | ⟨0, _⟩ => rfl | ⟨j + 1, h⟩ => e.same ⟨j, Nat.lt_of_succ_lt_succ h⟩,
    e.hole.map fun v => ⟨v.val.succ,v.property⟩⟩
 
 private def Embedding.group (e : Embedding Γ Δ) (family : Bool) (ns : List Ident) :
@@ -58,6 +80,7 @@ private def Formula.mapCoordinates [Monad m] [MonadExceptOf String m] (policy : 
     if let some changed ← policy.visit e t then return changed
   match t with
   | .var i => return .var (e.data i)
+  | .finVal i => return .finVal (e.data i)
   | .global h spelling => return .global h spelling
   | .numeral n => return .numeral n
   | .typeStar n => return .typeStar n
@@ -65,6 +88,7 @@ private def Formula.mapCoordinates [Monad m] [MonadExceptOf String m] (policy : 
   | .select v a => return .select (e.listRef v) (← a.mapCoordinates policy e true)
   | .explicitList xs => return .explicitList (← xs.mapCoordinates policy e coordinate)
   | .segmentList xs => return .segmentList (← xs.mapCoordinates policy e)
+  | .conjunctionList a rest => return .conjunctionList (← a.mapCoordinates policy e false) (← rest.mapCoordinates policy e false)
   | .pair a b => return .pair (← a.mapCoordinates policy e coordinate) (← b.mapCoordinates policy e coordinate)
   | .compound s a b => return .compound s (← a.mapCoordinates policy e false) (← b.mapCoordinates policy e false)
   | .ellipsis pre a b =>
@@ -193,6 +217,9 @@ private def pattern (c : Context Γ) : Nat → Formula lib table Γ → Formula 
     | .var x =>
       let .var y := right | throw .shape
       if x == y then return (← (right.rename e).mapError .invalid, []) else throw .shape
+    | .finVal x =>
+      let .finVal y := right | throw .shape
+      if x == y then return (← (right.rename e).mapError .invalid, []) else throw .shape
     | .global x _ =>
       let .global y _ := right | throw .shape
       if x.val == y.val then return (← (right.rename e).mapError .invalid, []) else throw .shape
@@ -266,7 +293,7 @@ private def pattern (c : Context Γ) : Nat → Formula lib table Γ → Formula 
       let pairs ← (as_.toList.zip bs.toList).mapM fun (a,b) => recurse a b coordinate
       return (.explicitList (pairs.foldr (fun (x,_) xs => .cons x xs) .nil), (pairs.map Prod.snd).flatten)
     | .generator .. | .range .. | .arrow .. | .bind .. | .bindInferred .. | .bounded .. | .big .. | .bigOver .. |
-      .ellipsis .. | .segmentList .. => throw .shape
+      .ellipsis .. | .segmentList .. | .conjunctionList .. => throw .shape
 
 /-- A child keeps its actual telescope, including binders inside an endpoint. -/
 abbrev Formula.Child (lib : Library) (table : BookTable) := (Δ : Binders) × Formula lib table Δ
@@ -277,7 +304,7 @@ private def Segments.nodes : Segments lib table Γ → List (Formula.Child lib t
 
 def Formula.children (f : Formula lib table Γ) : List (Formula.Child lib table) :=
   match f with
-  | .var _ | .global .. | .numeral _ | .typeStar _ => []
+  | .var _ | .finVal _ | .global .. | .numeral _ | .typeStar _ => []
   | .range a b => [⟨_,a⟩,⟨_,b⟩]
   | .bounded _ _ a b body => [⟨_,a⟩,⟨_,b⟩,⟨_,body⟩]
   | .select _ a | .unary _ a => [⟨_,a⟩]
@@ -287,6 +314,7 @@ def Formula.children (f : Formula lib table Γ) : List (Formula.Child lib table)
   | .ellipsis pre a b => (pre.toList ++ [a,b]).map (fun t => ⟨_,t⟩)
   | .explicitList xs => xs.toList.map (fun t => ⟨_,t⟩)
   | .segmentList xs => xs.nodes
+  | .conjunctionList a rest => (a :: rest.toList).map (fun t => ⟨_,t⟩)
   | .call fn a n args => [⟨_,fn⟩, ⟨_,a⟩] ++ (List.finRange n).map (fun j => ⟨_,args j⟩)
   | .book i _ _ fields => (List.finRange (table.rows.get i).pattern.arity).map (fun j => ⟨_,fields j⟩)
   | .generator _ _ _ k _ fields _ b => (List.finRange k.count).map (fun j => ⟨_,fields j⟩) ++ [⟨_,b⟩]
@@ -305,7 +333,7 @@ private def inspectPattern (c : Context Γ) : Nat → Formula.Child lib table �
   | 0, _ => throw "ellipsis inspection exceeds its source depth"
   | fuel+1, ⟨_, f⟩ => do
     let own ← match f with
-      | .var i => pure [i.val.rev.val]
+      | .var i | .finVal i => pure [i.val.rev.val]
       | .app fn arg | .call fn arg .. => do
         if let .numeral n := arg then
           if let some d := fn.applicationDomain? c then
@@ -319,7 +347,7 @@ private def inspectPattern (c : Context Γ) : Nat → Formula.Child lib table �
         pure [v.val.val.rev.val]
       | .range .. | .bounded .. => pure []
       | .book .. | .generator .. | .global .. | .typeStar _ | .numeral _ | .ellipsis .. | .explicitList _ | .segmentList _ |
-        .pair .. | .arrow .. | .compound .. | .binary .. | .unary .. | .ascribe .. |
+        .conjunctionList .. | .pair .. | .arrow .. | .compound .. | .binary .. | .unary .. | .ascribe .. |
         .bind .. | .bindInferred .. | .big .. | .bigOver .. => pure []
     return own ++ (← f.children.mapM (inspectPattern c fuel)).flatten
 
@@ -348,6 +376,8 @@ private def abbreviated (c : Context Γ) (displayedNames : List Nat) (last : For
   }
   return (← last.mapCoordinates replace e false,bound)
 
+/-- Result of expanding an ellipsis into a range `[lower, upper]`, an abstracted `body` bound over
+`ellipsisIndex`, and any displayed prefix terms requiring guarded equality obligations. -/
 structure EllipsisPattern (lib : Library) (table : BookTable) (Γ : Binders) where
   lower : Endpoint Γ
   upper : Endpoint Γ

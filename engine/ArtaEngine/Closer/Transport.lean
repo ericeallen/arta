@@ -3,7 +3,31 @@ module
 import ArtaEngine.Closer.Frame
 
 public section
+/-! # Launcher subprocess transport and limits
+
+Run one isolated closer launcher subprocess (`Dispatch.launchWithin`) under hard wall-clock and
+pipe-byte limits, classify its stderr report and exit status (`Transport.ofCall`), and kill the
+child's process group (bounded by `stopGraceMs`) on timeout or output overrun.
+
+**Dedicated I/O threads and bounded pipe drains.** Each pipe (`stdin`, `stdout`, `stderr`) gets a
+dedicated `asTask (prio := .dedicated)` thread so busy thread-pool callers never deadlock on a full
+pipe. `drain` reads at most `limit + 1` bytes so a single excess byte aborts immediately while
+keeping the first `limit` bytes of report diagnostics.
+
+**Process-group kill on stop.** The child is spawned with `setsid := true` and not reaped until
+pipes finish or a limit trips, ensuring its PID remains a valid process-group ID for `/bin/kill -s
+KILL -- -<pid>` (working around `Child.takeStdin` dropping `setsid` in Lean 4.36). The launcher runs
+under `relay`, so the dispatcher's pipes are held only by processes of that group: the kill ends
+every reader and the writer, whatever the launcher's descendants do, and a stopped call leaves no
+thread behind.
+
+**Parts.** `Transport`, `Deadline`, `Launch.Limits`, `Stop`, `Ending`, `ReportOutcome`, and
+`Transport.ofCall` define the pure verdict protocol; `drain`, `waitForCall`, `exchange`, and
+`Dispatch.launchWithin` implement the bounded subprocess I/O.
+-/
 namespace ArtaEngine.Closer
+
+/-! ## Limits, report parsing, and verdict classification -/
 
 /-- What the launcher established about one call. -/
 inductive Transport where
@@ -32,11 +56,12 @@ structure Launch.Limits where
 
 /-- Measured time and output limits for each kind of call.
 
-The deadline is four times the real maximum, the slower launcher's own bound: the macOS launcher
-makes three Docker calls of at most 60 s each before the request, runs its guest under a default
-deadline of 600 s with 120 s of grace, and makes two more calls of at most 60 s to remove the
-container, 1,020 s in all; arta-launch stops at its default deadline of 120 s. A caller that gives
-its launcher a longer `--deadline-ms` needs a kind of its own.
+The deadline is at least four times the real maximum, the slower launcher's own bound: the macOS
+launcher's default deadline of 600 s covers its Docker checks, the request and its guest, which
+may take 120 s of grace more; a stop then costs two removal calls of at most 60 s each, and the
+report 10 s, 850 s in all (a completed run instead has 10 s for its reply and 10 s for its report).
+arta-launch stops by its default deadline of 120 s and 20 s of grace. A caller that gives its
+launcher a longer `--deadline-ms` needs a kind of its own.
 
 The reply bound is the payload bound that both launchers enforce and `Frame.replyLimit` states.
 It has no margin, since the dispatcher refuses any longer reply as an oversized frame.
@@ -117,6 +142,8 @@ def Transport.ofCall (report : String) (ending : Ending) : Transport :=
     | .ok (0, _), .ok .noVerdict => .noVerdict ["launcher did not report completion"]
     | .ok _, .ok _ => .noVerdict ["no reply file"]
 
+/-! ## Bounded subprocess I/O and process-group teardown -/
+
 /-- How long the dispatcher sleeps between looks at a call in flight: the resolution of its
 deadline, and the longest a finished call waits to be noticed. -/
 private def pollMs : UInt32 := 10
@@ -124,11 +151,10 @@ private def pollMs : UInt32 := 10
 /-- The largest read the dispatcher requests from a pipe. -/
 private def chunkBytes : Nat := 65536
 
-/-- How long a stop may take. The dispatcher kills the launcher's group and waits for the report
-written before the stop. A writer outside the group can hold the pipe open within its byte limit,
-so the wait for EOF is bounded. The grace period is about four times the longest stop measured on
-a loaded machine, including launchers forking as they are killed
-(validation/arta-engine/closer-launcher/stop-path). -/
+/-- How long a stop may take. The dispatcher kills the launcher's group, then waits for the call's
+threads to end and for the launcher's reap. It keeps the report bytes the relay delivered before
+the stop. The grace is about four times the longest stop measured on a loaded machine, including
+launchers forking as they are killed (validation/arta-engine/closer-launcher/stop-path). -/
 private def stopGraceMs : Nat := 500
 
 /-- One of the launcher's pipes, read to its end within its limit. -/
@@ -181,20 +207,33 @@ private def waitForCall (stop : Nat) (limits : Launch.Limits) (report reply : Ta
     IO.sleep pollMs
   return .error .deadline
 
+/-- Give the launcher fresh pipes. Only the three `cat` processes in its group hold the
+dispatcher's ends, so a group kill closes those ends even if a descendant still holds the
+launcher's stdio in another session. `exec` preserves the launcher's pid and exit status.
+
+Bash's privileged mode skips startup files and imported functions. Disable POSIX mode on its
+own line before Bash parses the process substitutions. Bash can update PWD, SHLVL and its POSIX
+environment on startup. The launcher's arguments pass through unchanged. -/
+private def relay : String :=
+  "set +o posix\n" ++
+  "exec < <(exec /bin/cat 2>/dev/null) > >(exec /bin/cat 2>/dev/null) " ++
+  "2> >(exec /bin/cat >&2 2>/dev/null) || exit 125; exec -- \"$@\""
+
 /-- One launcher call within its limits: the report's bytes and how the rest of its I/O ended,
 each step's result kept as a value, so that a failed step neither hides the report nor leaves the
 launcher unwaited. The launcher runs in a session and process group of its own, and is reaped only
 once the request is written and both pipes have closed. Until then its pid, and its group's, name
 no process of anyone else's, so at a limit the group can be killed whether or not the launcher
-itself has exited. The call then ends as soon as the report's pipe has closed, keeping the report,
-or after `stopGraceMs`; its threads are left to finish when the pipes close. The kill is SIGKILL,
-so a launcher cannot tear down there. Each launcher stops itself cleanly well inside the deadline;
-the kill is for one that has hung or overrun a pipe. -/
+itself has exited. The call then ends once its threads have ended and the launcher is reaped, or
+after `stopGraceMs`. It keeps the report bytes the relay delivered before the stop. The kill is
+SIGKILL, so a launcher cannot tear down there. Each launcher stops itself cleanly well inside the
+deadline; the kill is for one that has hung or overrun a pipe. -/
 private def exchange (limits : Launch.Limits) (cmd : String) (args : Array String)
     (writeRequest : IO.FS.Handle → IO Unit) : IO (ByteArray × Ending) := do
   let stop := (← IO.monoMsNow) + limits.deadline.ms.toNat
   let child ← IO.Process.spawn
-    { cmd, args, stdin := .piped, stdout := .piped, stderr := .piped, setsid := true }
+    { cmd := "/bin/bash", args := #["-p", "-c", relay, "arta-relay", cmd] ++ args, stdin := .piped,
+      stdout := .piped, stderr := .piped, setsid := true }
   -- Each pipe has a thread of its own, not a task of the shared pool. A reader that waits for a
   -- free pool worker leaves the launcher blocked on a full pipe, so a call from a busy pool waits
   -- for the pool, and calls that occupy every worker never return (DET-L01b).
@@ -227,18 +266,21 @@ private def exchange (limits : Launch.Limits) (cmd : String) (args : Array Strin
         if (← IO.monoMsNow) ≥ graceEnd then break
         IO.sleep pollMs
     discard child.kill.toBaseIO
-    discard <| IO.asTask (prio := .dedicated) child.wait
-    -- The report written before the stop is kept: its reader ends once the kill has closed every
-    -- writer's end of the pipe. A process outside the group may hold it open, so the wait is bounded.
-    let mut kept := ByteArray.empty
+    -- The kill has closed every end of the pipes but the dispatcher's (`relay`), so the threads end
+    -- and the launcher can be reaped. Bound the wait for both. Only report bytes the relay
+    -- delivered before the kill can be kept.
+    let mut reaped := false
     repeat
-      if let some drained ← peek report then
-        kept := match drained with
-          | .whole (.ok bytes) | .over bytes => bytes
-          | .whole (.error _) => .empty
-        break
-      if (← IO.monoMsNow) ≥ graceEnd then break
+      unless reaped do
+        reaped := match ← child.tryWait.toBaseIO with
+          | .ok (some _) | .error _ => true
+          | .ok none => false
+      let ended := (← IO.hasFinished report) && (← IO.hasFinished reply) && (← IO.hasFinished written)
+      if (ended && reaped) || (← IO.monoMsNow) ≥ graceEnd then break
       IO.sleep pollMs
+    let kept := match ← peek report with
+      | some (.whole (.ok bytes)) | some (.over bytes) => bytes
+      | some (.whole (.error _)) | none => .empty
     return (kept, .stopped why)
 
 /-- Run the launcher once, within the limits. No failure of its I/O, the request write's included,

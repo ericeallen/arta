@@ -2,6 +2,24 @@ module
 public import ArtaReader.Input
 public import ArtaReader.Grouped
 
+/-!
+# Two-Phase Book-Row Decoding and Admission
+
+Decodes JSON `bookRows` carried on a formula request and admits them in prefix order into a
+`BookTable` before parsing the formula text.
+
+**Design choices:**
+- **Strict two-phase ordering (`decodeBookRequest`, `BookRows.declare`).** Phase 1 (`decodeRequest`
+  + `decodeBookRows`) checks the JSON wire format, node references, and declared head/template
+  signatures for the entire request and every book row first, giving `noVerdict` on any malformed
+  engine input regardless of row position. Phase 2 (`RequestWire.judge` + `BookRows.declare`) then
+  validates author-supplied notation patterns, field permutations, templates, grammar admission
+  (`BookTable.declare`) and R4 grouped-row round-trips (`checkGroupedRows`), locating refusals at
+  the offending row's UTF-8 span.
+- **No executable book code.** Every row reduces purely to a `Pattern`, `Group`, and `Meaning`
+  (`priorField`, checked `_template`, or inert declaration head).
+-/
+
 public section
 namespace ArtaReader
 open Lean
@@ -13,6 +31,14 @@ private def authored {m : Type → Type} [MonadLiftT m Search] (r : m α) : Inpu
   match ← liftM (m := SearchWork) action.run with
   | .ok value => return value
   | .error why => throw ⟨why⟩
+
+/-- Runs a judgment of the book table inside a row's: its refusal is the author's to fix, and its no
+verdict stays the engine's. -/
+private def tableJudgment (x : FormulaRead α) : InputRead α := do
+  match ← liftM (m := SearchWork) x.run with
+  | .ok value => return value
+  | .error (.refused why) => throw ⟨why⟩
+  | .error (.noVerdict why) => throwThe String why
 
 private def requireKeys (j : Json) (keys : List String) : Read Unit := do
   unless (← j.getObj?).toList.map Prod.fst == keys.mergeSort do throw "unexpected notation declaration fields"
@@ -70,36 +96,47 @@ private def patternWire (j : Json) : Read PatternWire := do
     return (name, ← cat.getStr?)
   return .written text symbols fields
 
-/-- A v1 row carries its written pattern but no book-file offset. A refusal is located at that
-text, in its own UTF-8 coordinates. -/
-private def PatternWire.location (i : Nat) : PatternWire → String
-  | .big symbol _ => s!"bookRows[{i}].pattern.big bytes [0,{symbol.utf8ByteSize})"
-  | .written text .. => s!"bookRows[{i}].pattern.written bytes [0,{text.utf8ByteSize})"
+/-- A v1 row carries its written pattern but no book-file offset. Its span is that text, in its own
+UTF-8 coordinates, and a refusal is located there. -/
+private def PatternWire.span : PatternWire → OperandSpan
+  | .big symbol _ => ⟨0, symbol.utf8ByteSize⟩
+  | .written text .. => ⟨0, text.utf8ByteSize⟩
+
+private def PatternWire.location (i : Nat) (p : PatternWire) : String :=
+  let field := match p with | .big .. => "big" | .written .. => "written"
+  s!"bookRows[{i}].pattern.{field} bytes [0,{p.span.endByte})"
+
+/-- A generator's pattern: its symbol, and the form of its domain. -/
+private def bigPattern (symbol domain : String) : InputRead Pattern := do
+  let kind ← match domain with
+    | "collection" => pure DomainForm.collection
+    | "interval" => pure DomainForm.interval
+    | _ => throw ⟨"R5: unknown generator domain"⟩
+  return .big symbol kind
+
+/-- A written pattern: its literals and fields, in source order. -/
+private def writtenPattern (text : String) (symbols : List String) (fields : List (String × String)) :
+    InputRead Pattern := do
+  if let some bad := symbols.find? (!operatorSpelling ·) then throw ⟨s!"illegal notation symbol '{bad}'"⟩
+  let fields ← fields.mapM fun (name, cat) => do
+    discard <| authored (Lexicon.check .binder name)
+    return (name, ← category cat)
+  let [tokens] ← authored (Tokens.readPattern text symbols (fields.map Prod.fst)) | throw ⟨"ambiguous notation declaration"⟩
+  let mut seen := []
+  let mut ps := []
+  for t in tokens do
+    if let some k := fields.lookup t.text then
+      seen := t.text :: seen
+      ps := Piece.field k :: ps
+    else
+      ps := .literal t.text t.role :: ps
+  unless seen.reverse == fields.map Prod.fst && seen.eraseDups == seen do
+    throw ⟨"each written field must appear once in source order"⟩
+  return .pieces ps.reverse
 
 private def PatternWire.judge : PatternWire → InputRead Pattern
-  | .big symbol domain => do
-    let kind ← match domain with
-      | "collection" => pure DomainForm.collection
-      | "interval" => pure DomainForm.interval
-      | _ => throw ⟨"R5: unknown generator domain"⟩
-    return .big symbol kind
-  | .written text symbols fields => do
-    if let some bad := symbols.find? (!operatorSpelling ·) then throw ⟨s!"illegal notation symbol '{bad}'"⟩
-    let fields ← fields.mapM fun (name, cat) => do
-      discard <| authored (Lexicon.check .binder name)
-      return (name, ← category cat)
-    let [tokens] ← authored (Tokens.readPattern text symbols (fields.map Prod.fst)) | throw ⟨"ambiguous notation declaration"⟩
-    let mut seen := []
-    let mut ps := []
-    for t in tokens do
-      if let some k := fields.lookup t.text then
-        seen := t.text :: seen
-        ps := Piece.field k :: ps
-      else
-        ps := .literal t.text t.role :: ps
-    unless seen.reverse == fields.map Prod.fst && seen.eraseDups == seen do
-      throw ⟨"each written field must appear once in source order"⟩
-    return .pieces ps.reverse
+  | .big symbol domain => bigPattern symbol domain
+  | .written text symbols fields => writtenPattern text symbols fields
 
 inductive ParamWire where
   | infer
@@ -183,9 +220,14 @@ private def targetWire (definition : Name → Read Signature) (sigs : Signatures
     let decoded ← decodeNodes sigs nodes fuel signature.levels
     return .head name ⟨signature, decoded, ← decoded.index type⟩
 
+/-- Decoded phase-1 wire representation of one book notation row, prior to judging author
+content. -/
 structure RowWire where
   private mk ::
   owner : Name
+  /-- The row's place in `bookRows`. -/
+  index : Nat
+  /-- Where a refusal of the whole row is located: its pattern's text. -/
   location : String
   pattern : PatternWire
   group : GroupWire
@@ -212,7 +254,7 @@ private def rowWire (definition : Name → Read Signature) (sigs : Signatures) (
     return (← groupWire a, ← groupWire b)
   let parameters ← (← (← field j "parameters").getArr?).toList.mapM (m := Read) paramWire
   let target ← targetWire definition sigs scope fuel owner (← field j "target") (← (← field j "nodes").getArr?) (← field j "type")
-  return ⟨owner, pattern.location i, pattern, group, groups, tighter, parameters, target⟩
+  return ⟨owner, i, pattern.location i, pattern, group, groups, tighter, parameters, target⟩
 
 /-- Book rows after phase 1, every row before any is judged. -/
 structure BookRows where
@@ -225,38 +267,68 @@ def decodeBookRows (definition : Name → Read Signature) (sigs : Signatures) (s
     Search.within s!"bookRows[{i}]" (rowWire definition sigs scope fuel i row)
   return ⟨decoded.toArray⟩
 
+/-- An author's refusal of row `w`'s component at `path` in the row's JSON, located there. A machine
+error passes through, to get no verdict. -/
+private def RowWire.at (w : RowWire) (path : String) (x : InputRead α) : InputRead α :=
+  ExceptT.adapt (fun why => ⟨s!"bookRows[{w.index}].{path}: {why.message}"⟩) x
+
+/-- An author's refusal of row `w` as a whole, located at its pattern's text. -/
+private def RowWire.whole (w : RowWire) (x : InputRead α) : InputRead α :=
+  ExceptT.adapt (fun why => ⟨s!"{w.location}: {why.message}"⟩) x
+
+/-- A preceding field takes each written argument exactly once. Report the second
+occurrence of a repeated argument, or the list itself if an argument is missing. -/
+private def RowWire.fieldOrder (w : RowWire) (sources : List (ParamSource n)) : InputRead (List (Fin n)) := do
+  let mut seen : Std.HashSet Nat := {}
+  let mut order := []
+  for (source, k) in sources.zipIdx do
+    let i ← w.at s!"parameters[{k}]" do
+      let .field i := source | throw ⟨"a preceding field takes written arguments"⟩
+      if seen.contains i.val then throw ⟨"invalid field permutation"⟩
+      pure i
+    seen := seen.insert i.val
+    order := i :: order
+  unless seen.size == n do w.at "parameters" (throw ⟨"invalid field permutation"⟩)
+  return order.reverse
+
+/-- Each component's refusal is located at its path; a refusal of the pattern's text, or of the
+declaration as a whole, at the text. -/
 private def RowWire.judge (c : Context Γ) (table : BookTable) (w : RowWire) : InputRead BookTable := do
-  let pattern ← w.pattern.judge
-  let group ← w.group.judge
-  let groups ← w.groups.mapM fun (g, a) => return (← g.judge, ← association a)
-  let edges ← w.tighter.mapM fun (a, b) => return (← a.judge, ← b.judge)
-  let sources ← w.parameters.mapM (·.judge pattern.arity)
+  let pattern ← match w.pattern with
+    | .big symbol domain => w.at "pattern.domain" (bigPattern symbol domain)
+    | .written text symbols fields => w.whole (writtenPattern text symbols fields)
+  let group ← w.at "group" w.group.judge
+  let groups ← w.groups.zipIdx.mapM fun ((g, a), k) => w.at s!"groups[{k}]" do
+    return (← g.judge, ← association a)
+  let edges ← w.tighter.zipIdx.mapM fun ((a, b), k) => w.at s!"tighter[{k}]" do
+    return (← a.judge, ← b.judge)
+  let sources ← w.parameters.zipIdx.mapM fun (p, k) => w.at s!"parameters[{k}]" (p.judge pattern.arity)
   let meaning ← match w.target with
     | .priorField pos nodes root => do
-      let order ← sources.mapM (m := InputRead) fun | .field i => pure i | _ => throw ⟨"a preceding field takes written arguments"⟩
-      unless (order.map Fin.val).mergeSort == List.range pattern.arity do throw ⟨"invalid field permutation"⟩
-      let meaning := Meaning.priorField pos order
-      let ref ← authored (meaning.resolve Γ)
-      let term ← nodes.judge
-      let type ← authored (Term.fromWire Γ (term root))
-      unless sameInterface type.toWireExpr (c.lookup ref.val.val).type.toWireExpr do throw ⟨"notation type differs from its preceding field"⟩
-      let rec arity {Δ : Binders} : Term Δ → Nat
-        | .forallE _ _ body _ => 1 + arity body
-        | _ => 0
-      unless arity type == pattern.arity do throw ⟨"preceding field arity differs from the written notation"⟩
-      pure meaning
-    | .template t => do
+      let order ← w.fieldOrder sources
+      w.at "target" do
+        let meaning := Meaning.priorField pos order
+        let ref ← authored (meaning.resolve Γ)
+        let term ← nodes.judge
+        let type ← authored (Term.fromWire Γ (term root))
+        unless ← type.sameInterface (c.lookup ref.val.val).type do throw ⟨"notation type differs from its preceding field"⟩
+        let rec arity {Δ : Binders} : Term Δ → Nat
+          | .forallE _ _ body _ => 1 + arity body
+          | _ => 0
+        unless arity type == pattern.arity do throw ⟨"preceding field arity differs from the written notation"⟩
+        pure meaning
+    | .template t => w.at "target" do
       let term ← t.nodes.judge
       let type ← authored (ClosedExpr.fromWire (term t.type))
       let body ← authored (ClosedExpr.fromWire (term t.body))
       pure (.operation (← authored (Template.ofBody t.signature c.sigs w.owner type body sources)))
-    | .head name h => do
+    | .head name h => w.at "target" do
       let term ← h.nodes.judge
       let type ← authored (ClosedExpr.fromWire (term h.type))
       pure (Meaning.operation (← authored (Template.ofHead c.sigs name type sources)))
-    | .unavailable why => throw ⟨why⟩
-  let proposed ← authored (table.declare ⟨w.owner, pattern, group, meaning⟩ groups edges)
-  authored (checkGroupedRows c.scope Γ proposed)
+    | .unavailable why => w.at "target" (throw ⟨why⟩)
+  let proposed ← w.whole (tableJudgment (table.declare ⟨w.owner, pattern, group, meaning⟩ w.pattern.span groups edges))
+  w.whole (authored (checkGroupedRows c.scope Γ proposed))
   return proposed
 
 /-- Shaped declarations arrive in prefix order. An unsuccessful declaration
@@ -265,7 +337,7 @@ def BookRows.declare (c : Context Γ) (rows : BookRows) : FormulaRead BookTable 
   rows.rows.foldlM (init := BookTable.empty) fun table w => do
     match ← ExceptT.adapt Canonical.Error.noVerdict (w.judge c table).run with
     | .ok next => pure next
-    | .error why => throw (.refused s!"{w.location}: {why.message}")
+    | .error why => throw (.refused why.message)
 
 /-- Decode every row, then declare them in order. -/
 def readBookTable (definition : Name → Read Signature) (c : Context Γ) (rows : Array Json) (fuel : Nat) : FormulaRead BookTable := do

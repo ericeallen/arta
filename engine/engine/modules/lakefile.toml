@@ -11,6 +11,12 @@ rev = "62ca1fd2dc083d446ba06c981b82ad0f469ff6bd"
 name = "Verdict"
 srcDir = "../kernel"
 
+# The one structured-name decoder, shared with the engine's book manifest.
+[[lean_lib]]
+name = "StructuredName"
+srcDir = "../.."
+roots = ["ArtaEngine.Modules.StructuredName"]
+
 [[lean_lib]]
 name = "ArtaModules"
 globs = ["ArtaModules.+"]

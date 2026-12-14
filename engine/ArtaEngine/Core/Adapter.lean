@@ -1346,9 +1346,6 @@ where
     let checked ← Adapter.installUnit records scope.val k records.declarations
     return ⟨{checked with signature := scope.val}, scope.property⟩
 
-/-- Give the pure reader the operation on the installed handle. -/
-def Kernel.extension : Extension Kernel Kernel.interface := ⟨fun k steps => k.extend (.declarations steps)⟩
-
 /-- Only the chapter shaper receives the capability indexed by written headings. -/
 def Kernel.headingExtension : Extension Kernel Kernel.interface .heading := ⟨fun k steps => k.extend (.declarations steps)⟩
 

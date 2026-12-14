@@ -13,6 +13,9 @@ The worker consumes one positional JSON request on standard input. A development
 lists chapters in dependency order, starting with the foundation. Each chapter
 supplies its direct import indices, ordered pairs of earlier owner and exported
 record position, its own UTF-8 wire stream, and its exported structured names.
+Every name is read by the book manifest's decoder
+(`ArtaEngine/Modules/StructuredName.lean`), which refuses an empty name and an empty
+component as malformed input.
 Only an earlier owner's actual presentation can supply an imported record.
 A provider request supplies the challenge and solution streams, each one's
 independent wire count, and the designated theorem names. A replacement request checks

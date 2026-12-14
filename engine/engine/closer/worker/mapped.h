@@ -8,7 +8,7 @@
  *   file <path relative to /arta/data>          (one line per part, oleans first)
  * Every listed file is mapped privately, at the base address recorded in its header when that is
  * free, and its descriptor is closed before the filter is installed. After sealing, Lean's own
- * olean reader runs unchanged over these mappings through the virtual descriptors of runtime.cpp. */
+ * olean reader runs unchanged over these mappings through the virtual descriptors of runtime.c. */
 #ifndef ARTA_WORKER_MAPPED_H
 #define ARTA_WORKER_MAPPED_H
 
@@ -29,11 +29,13 @@ struct arta_mapped_file {
     int open;
 };
 
+/* One module parsed from /arta/data/MODULES, slicing `arta_files[first_file .. +oleans+irs)`. */
 struct arta_module {
     char *name;
     size_t first_file, oleans, irs;
 };
 
+/* Pre-mapped tables populated by `bootstrap.c` before `arta_seal` and read by `runtime.c`. */
 extern struct arta_mapped_file *arta_files;
 extern size_t arta_file_count;
 extern struct arta_module *arta_modules;

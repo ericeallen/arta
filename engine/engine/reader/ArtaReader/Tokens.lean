@@ -1,6 +1,36 @@
 module
 public import ArtaReader.SourceText
 
+/-!
+# Spacing-Aware Formula Lexer
+
+Two-phase lexer for Arta formulas and notation declarations:
+1. `scan` turns screened `SourceText` into raw tokens (`Raw`), recording exact byte/line/column
+   positions, whether whitespace or comments bordered each side (`gapBefore`, `gapAfter`), and
+   sub-token component spans for subscripts and compact products.
+2. `classify` assigns each token a grammatical `TokenRole` (`opening`, `closing`, `leading`,
+   `binary`, `trailing`, `separator`, `word`, `superscript`) from its spacing and left/right
+   context while matching paired delimiters and generator headers.
+
+**Design choices:**
+- **Spacing-driven operator roles.** Symmetric spacing (`gapBefore == gapAfter`) yields a `.binary`
+  operator; tight left with trailing gap yields `.trailing` (postfix); after an operator or frame
+  yields `.leading` (unary). Symmetric bars (`|`, `‖`) can branch into both opening and closing
+  assignments; `classify` returns all valid token streams so the parser decides which reading
+  completes.
+- **Closed symbol alphabet.** `scanOne` rejects unknown symbol runs and ASCII stand-ins (`<=`,
+  `->`, `!=`, `||`, `|->`), suggesting the canonical Unicode glyph.
+- **Shared token-kind oracle (`literalKind`, `closerOf`).** Admission's R6 rule queries the exact
+  same scanner classification (`literalKind`) and delimiter pairing (`closerOf`) used here.
+
+**Map:**
+- `delimiterPairs`, `symmetricBars`, `fixedSymbols`, `isOrdinarySymbol`, `operatorSpelling`:
+  fixed lexical character classes.
+- `LexKind`, `TokenRole`, `Token`: raw scanner kinds and classified tokens.
+- `Tokens.literalKind`, `Tokens.closerOf`, `Tokens.readPattern`, `Tokens.readFormula`,
+  `Tokens.readSource`, `Tokens.oneWord`: public scanning and classification entry points.
+-/
+
 public section
 namespace ArtaReader
 open Lean
@@ -32,10 +62,13 @@ inductive LexKind where
   | word | symbol | opening (header : Bool) | closing | bar | separator | superscript | terminal
   deriving DecidableEq, Repr
 
+/-- Grammatical role assigned to a token after spacing and delimiter classification. -/
 inductive TokenRole where
   | word | superscript | opening | closing | separator | leading | binary | trailing
-  deriving BEq, DecidableEq, Repr, Inhabited
+  deriving BEq, DecidableEq, Hashable, Repr, Inhabited
 
+/-- A classified token with its UTF-8 byte interval, 1-based line, 0-based column, bordering
+whitespace/comment flags, and optional sub-token byte intervals (`components`). -/
 structure Token where
   text : String
   role : TokenRole
@@ -46,7 +79,7 @@ structure Token where
   gapBefore : Bool
   gapAfter : Bool
   components : List (Nat × Nat) := []
-  deriving BEq, DecidableEq, Repr, Inhabited
+  deriving BEq, DecidableEq, Hashable, Repr, Inhabited
 
 namespace Tokens
 
@@ -237,7 +270,7 @@ private def relativeRole (left : Left) (rightEnd : Bool) (t : Raw) : Read TokenR
     throw s!"invalid operator spacing at '{t.text}'"
 
 private inductive Header where
-  | ordinary | boundedLower | boundedUpper | binder | arrow | lower (seen : Bool) | upper (seen : Bool)
+  | ordinary | boundedLower | boundedUpper | binder | arrow | lower (seen : Bool) | upper (seen : Bool) | partLabel
   deriving BEq
 
 private def Header.step : Header → TokenRole → String → Header
@@ -245,6 +278,7 @@ private def Header.step : Header → TokenRole → String → Header
   | .boundedLower, _, _ => .boundedLower
   | .boundedUpper, _, _ => .boundedUpper
   | .ordinary, _, _ => .ordinary
+  | .partLabel, _, _ => .partLabel
   | .binder, .word, s => if (Lexicon.check .binder s).isOk then .arrow else .ordinary
   | .arrow, .separator, "←" => .lower false
   | .lower true, .separator, ":" => .upper false
@@ -253,14 +287,29 @@ private def Header.step : Header → TokenRole → String → Header
   | .upper _, _, _ => .upper true
   | _, _, _ => .ordinary
 
+private inductive HoldStage where
+  | idle | sawThe | sawFollowing | sawHold | afterColon | afterSemi | afterSemiAnd
+  deriving BEq
+
 private structure Frame where
   close : String
   header : Header
+  inHoldList : Bool := false
 
 private def advanceFrame (stack : List Frame) (r : TokenRole) (s : String) : List Frame :=
   match stack with
   | f :: fs => {f with header := f.header.step r s} :: fs
   | [] => []
+
+private def inHoldList (stack : List Frame) (topHoldList : Bool) : Bool :=
+  match stack with
+  | f :: _ => f.inHoldList
+  | [] => topHoldList
+
+private def markHoldList (stack : List Frame) (topHoldList : Bool) : List Frame × Bool :=
+  match stack with
+  | f :: fs => ({f with inHoldList := true} :: fs, topHoldList)
+  | [] => ([], true)
 
 /-- The closer that ends what an opening of this kind and text begins: `}` for a bounded header, `]` for `![`, a
 bar's own text, and the other half of a delimiter pair otherwise. R6 asks a row's closers for the same
@@ -270,25 +319,30 @@ bar's own text, and the other half of a delimiter pair otherwise. R6 asks a row'
   else if let some (close, _) := compoundOpeners.lookup text then close
   else (delimiterPairs.lookup text).getD ""
 
-private def matchDelimiter (t : Raw) (role : TokenRole) (stack : List Frame) (afterBig : Bool) :
+private def matchDelimiter (t : Raw) (role : TokenRole) (stack : List Frame) (afterBig expectLabel : Bool) :
     Read (List Frame × Bool) := do
   match role with
   | .opening =>
     let bounded := t.kind == .opening true
-    let header := if bounded then Header.boundedLower else if afterBig && !t.gapBefore && t.text == "[" then Header.binder else .ordinary
-    return (⟨closerOf t.kind t.text, header⟩ :: advanceFrame stack role t.text, false)
+    let header := if bounded then Header.boundedLower
+      else if afterBig && !t.gapBefore && t.text == "[" then Header.binder
+      else if expectLabel && t.text == "(" then Header.partLabel
+      else .ordinary
+    return (⟨closerOf t.kind t.text, header, false⟩ :: advanceFrame stack role t.text, false)
   | .closing =>
     let frame :: more := stack | throw s!"unmatched closer '{t.text}'"
     unless t.text == frame.close do throw s!"expected closer '{frame.close}'"
-    return (more, frame.header == .lower true || frame.header == .upper true || frame.header == .boundedUpper)
+    return (more, frame.header == .lower true || frame.header == .upper true ||
+      frame.header == .boundedUpper || frame.header == .partLabel)
   | _ => return (advanceFrame stack role t.text, false)
 
 /-- Only the role of a following symmetric bar can make right context depend
 on the reading. Keep a conditional assignment until that bar has been matched. -/
-private def classify (bigSymbols : List String) : List Raw → Left → List Frame → Option Bool → Bool → Search (List (List Token))
-  | [], _, [], _, _ => return [[]]
-  | [], _, frame :: _, _, _ => throw s!"missing closer '{frame.close}'"
-  | t :: rest, left, stack, predicted, afterBig => do
+private def classify (bigSymbols : List String) : List Raw → Left → List Frame → Option Bool → Bool →
+    (topHoldList : Bool := false) → (holdStage : HoldStage := .idle) → Search (List (List Token))
+  | [], _, [], _, _, _, _ => return [[]]
+  | [], _, frame :: _, _, _, _, _ => throw s!"missing closer '{frame.close}'"
+  | t :: rest, left, stack, predicted, afterBig, topHoldList, holdStage => do
     let nextBar := rest.head?.any (·.kind == .bar)
     let nextEnd := rest.head?.all fun n => n.kind == .closing || [",",";",":",":=","↦","←"].contains n.text ||
         (t.kind == .bar && n.kind == .superscript)
@@ -300,17 +354,34 @@ private def classify (bigSymbols : List String) : List Raw → Left → List Fra
     let branching := !choices.tail.isEmpty
     let mut results := []
     let mut reason := s!"invalid token '{t.text}'"
+    let expectLabel := holdStage == .afterColon || holdStage == .afterSemi || holdStage == .afterSemiAnd
+    let insidePartLabel := stack.head?.any (·.header == .partLabel)
+    let inList := inHoldList stack topHoldList
+    let nextHold : HoldStage :=
+      if insidePartLabel then .idle
+      else if t.text == "the" then .sawThe
+      else if holdStage == .sawThe && t.text == "following" then .sawFollowing
+      else if holdStage == .sawFollowing && t.text == "hold" then .sawHold
+      else if holdStage == .sawHold && t.text == ":" then .afterColon
+      else if inList && t.text == ";" then .afterSemi
+      else if holdStage == .afterSemi && t.text == "and" then .afterSemiAnd
+      else .idle
     for (rightEnd, asPostfix) in choices do
       if branching then Search.step
       let trial : Search (List (List Token)) := do
         let role ← if asPostfix then pure .trailing else
           (relativeRole left rightEnd t).mapError fun e => s!"byte {t.startByte}: {e}"
         if predicted.any (· != (role == .closing)) then throw s!"inconsistent bar roles at byte {t.startByte}"
-        let (stack, startsBody) ← matchDelimiter t role stack afterBig
+        -- Only the opening '(' immediately after 'the following hold:' activates list context at the enclosing frame.
+        let (stack, nextTopHold) :=
+          if holdStage == .afterColon && role == .opening && t.text == "(" then
+            markHoldList stack topHoldList
+          else (stack, topHoldList)
+        let (stack, startsBody) ← matchDelimiter t role stack afterBig expectLabel
         let token : Token := ⟨t.text, role, t.startByte, t.endByte, t.line, t.column, t.gapBefore, t.gapAfter, t.components⟩
         let pending := if predictBar then some rightEnd else none
         let tails ← classify bigSymbols rest (if startsBody then .frame else leftOfNext role t.text) stack pending
-          (bigSymbols.contains t.text)
+          (bigSymbols.contains t.text) nextTopHold nextHold
         return tails.map (token :: ·)
       match ← observing trial with
       | .ok paths => results := results ++ paths
@@ -372,7 +443,9 @@ def conditionalWord (s : String) := ["if", "then", "else"].contains s.toLower
 
 private def wordQuantifier (s next : String) : Bool :=
   match s.toLower with
-  | "for" => ["all", "every", "each", "some"].contains next.toLower
+  | "for" =>
+    if (s == "for" || s == "For") && next == "all" then false
+    else ["all", "every", "each", "some"].contains next.toLower
   | "there" => ["exists", "exist", "is", "are"].contains next.toLower
   | _ => false
 
@@ -396,6 +469,8 @@ private def screenFormula : List Raw → Std.HashMap Nat Nat → Read (Std.HashM
       | [] => ends
     screenFormula rest ends
 
+/-- Scans and classifies a book-row pattern declaration, joining hyphenated phrase words that are
+not listed in `fields`. -/
 def readPattern (text : String) (symbols fields : List String) : Search (List (List Token)) := do
   let raw ← scanSource (fixedSymbols ++ symbols) (← SourceText.fragment text)
   classify [] (← declarationWords fields (raw.length+1) raw) .frame [] none false
@@ -412,6 +487,8 @@ def readSource (src : SourceText) (extraSymbols : List String := []) (bigSymbols
     (compounds : List String := []) : Search (List (List Token)) := do
   assignments (← scanSource (fixedSymbols ++ extraSymbols ++ bigSymbols) src) bigSymbols compounds
 
+/-- Scans, screens, and classifies a formula string against active book `symbols`, `generators`,
+and hyphenated `compounds`, returning both word-quantifier spans and all valid token streams. -/
 def readFormula (text : String) (symbols generators compounds : List String) :
     Search (Std.HashMap Nat Nat × List (List Token)) := do
   let raw ← scanSource (fixedSymbols ++ symbols ++ generators) (← SourceText.fragment text)

@@ -8,6 +8,19 @@ import platform
 import re
 import subprocess
 import sys
+from typing import Final
+
+# A version, a symbol table, a dependency list or the state of this Git checkout is a local
+# inspection. Two minutes leaves room for large binaries on a contended host.
+INSPECT_SECONDS = 120
+
+
+def output(args: list[str | Path], env: dict[str, str] | None = None, *, timeout: float = INSPECT_SECONDS) -> str:
+    """Read a local tool's stdout, keeping its diagnostics on the build's stderr."""
+    from engine.gate import run_supervised
+
+    return run_supervised(args, env=env, timeout=timeout, stdout=subprocess.PIPE,
+                          check=True, text=True).stdout
 
 
 RUNTIME = {"libinitialize_minimal.a", "libInit.a", "libStd.a", "libLean.a", "libleanrt.a",
@@ -15,6 +28,23 @@ RUNTIME = {"libinitialize_minimal.a", "libInit.a", "libStd.a", "libLean.a", "lib
 SYSTEM_LIBS = {"libSystem.B.dylib", "libc++.dylib", "libc.so.6", "libm.so.6", "libpthread.so.0",
                "libgcc_s.so.1", "libdl.so.2", "librt.so.1", "libc++.so.1", "libc++abi.so.1",
                "libunwind.so.1", "libstdc++.so.6"}
+# The con-agua executables the installer accepts, by host family: on macOS what
+# validation/arta-engine/step0/build-agua-macos.sh builds, on Linux what the con-agua stage of
+# validation/arta-engine/step0b/Dockerfile builds, a static musl executable that runs natively on
+# x86-64 and under QEMU on aarch64. A pure literal, so the release step reads it without importing
+# this module.
+AGUA_SHA256: Final[dict[str, tuple[str, ...]]] = {
+    "Darwin": ("635bb930487d2e24258242b4023cd32a624ddebcdd8384572e00eeea77eb9ba9",),
+    "Linux": ("f428ddff9ee9b09a24d49460d39aeb9e4bb8496adde2c45a74263dbc4e06551f",),
+}
+
+
+def verify_agua(executable: Path, system: str) -> None:
+    """Refuse a con-agua executable not listed for a host whose `platform.system()` is `system`."""
+    with executable.open("rb") as source:
+        digest = hashlib.file_digest(source, "sha256").hexdigest()
+    if digest not in AGUA_SHA256["Darwin" if system == "Darwin" else "Linux"]:
+        raise ValueError(f"unrecognized con-agua executable: {digest}")
 
 
 def lld_inputs(link_map: str) -> set[Path]:
@@ -66,13 +96,13 @@ def check_inputs(binary: Path, map_file: Path, sysroot: Path, local: set[Path],
         table = link_map.split("# Object files:\n")[1].split("# Sections:\n")[0]
         inputs = {Path(line.split("] ", 1)[1].split("(", 1)[0]).resolve()
                   for line in table.splitlines() if line.startswith("[") and "linker synthesized" not in line}
-        libs = subprocess.check_output(["otool", "-L", binary], text=True).splitlines()[1:]
+        libs = output(["otool", "-L", binary]).splitlines()[1:]
         dynamic = {line.strip().split(" (", 1)[0] for line in libs}
         if any(not lib.startswith("/usr/lib/") for lib in dynamic):
             raise ValueError(f"{name}: non-system dynamic dependency: {dynamic}")
     elif platform.system() == "Linux":
         inputs = lld_inputs(link_map)
-        desc = subprocess.check_output(["readelf", "-d", binary], text=True)
+        desc = output(["readelf", "-d", binary])
         dynamic = set(re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", desc))
     else:
         raise ValueError(f"no link audit for {platform.system()}")
@@ -95,16 +125,16 @@ def check_inputs(binary: Path, map_file: Path, sysroot: Path, local: set[Path],
 def audit(objdir: Path, sysroot: Path, *, link_map: Path | None = None) -> None:
     binary = objdir / "arta-kernel"
     modules = Path(__file__).with_name("comparator-modules.txt").read_text(encoding="utf-8").splitlines()
-    members = {"Main.o", "Verdict.o"} | {f"{module}.o" for module in modules}
+    members = {"Main.o", "Verdict.o", "ArtaEngine/Check/Verdict.o"} | {f"{module}.o" for module in modules}
     archives = check_inputs(binary, link_map or objdir / "kernel.map", sysroot, {objdir / m for m in members},
                             RUNTIME, {"libInit.a", "libleanrt.a"})
     darwin = platform.system() == "Darwin"
-    symbols = subprocess.check_output(["nm", binary], text=True)
+    symbols = output(["nm", binary], timeout=30)
     if re.search(r"\b_?initialize_(?:Lean(?:_Elab)?|Lake|Mathlib\w*|Compass\w*)$", symbols, re.MULTILINE):
         raise ValueError(f"{binary.name}: linked a project, elaborator, or full distribution initializer")
-    calls = subprocess.check_output(["nm", "-u", objdir / "ArtaEngine/Core/Compare.o",
-                                      objdir / "ArtaEngine/Core/Interface.o",
-                                      objdir / "ArtaEngine/Kernel/Comparator.o"], text=True)
+    calls = output(["nm", "-u", objdir / "ArtaEngine/Core/Compare.o",
+                    objdir / "ArtaEngine/Core/Interface.o",
+                    objdir / "ArtaEngine/Kernel/Comparator.o"], timeout=30)
     shortcut = re.search(r"\b_?(?:lean_expr_eqv|l_Lean_Expr_(?:foldConsts|instantiateLevelParams)\w*"
                          r"|l_Lean_instBEq(?:Constant|Inductive|Constructor|Recursor|Quot|Opaque)Val\w*)$",
                          calls, re.MULTILINE)
@@ -135,15 +165,16 @@ if __name__ == "__main__":
             if hashlib.file_digest(source, "sha256").hexdigest() != pin:
                 sys.exit("installed foundation SHA-256 differs from the pin")
         sys.exit(0)
+    if sys.argv[1] == "--registry":
+        pin = Path(__file__).with_name("registry.sha256").read_text().strip()
+        with Path(sys.argv[2]).open("rb") as source:
+            if hashlib.file_digest(source, "sha256").hexdigest() != pin:
+                sys.exit("installed registry SHA-256 differs from the pin")
+        sys.exit(0)
     if sys.argv[1] == "--agua":
-        # The two Linux x86-64 harnesses were measured in the original and the native
-        # step 0b runs. Both run natively on amd64 and under QEMU on aarch64.
-        known = ({"635bb930487d2e24258242b4023cd32a624ddebcdd8384572e00eeea77eb9ba9"}
-                 if platform.system() == "Darwin" else
-                 {"4deb15e80b96cacc59367ede03a41faf85e2989c519e16905ea8ec2b540ea450",
-                  "6634f56bd18cd27843c6520ac4365fa6046378bd487ebb834eda3b16680884f3"})
-        digest = hashlib.sha256(Path(sys.argv[2]).read_bytes()).hexdigest()
-        if digest not in known:
-            sys.exit(f"unrecognized con-agua executable: {digest}")
+        try:
+            verify_agua(Path(sys.argv[2]), platform.system())
+        except ValueError as error:
+            sys.exit(str(error))
         sys.exit(0)
     audit(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())

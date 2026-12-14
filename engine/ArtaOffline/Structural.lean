@@ -2,11 +2,16 @@ module
 public import ArtaEngine.Structural
 
 public section
-/-! Structural equality of kernel terms. Offline admission compares an installation's axiom
-with the pinned foundation's record by it. -/
+/-! # Offline structural term equality
+
+Structural equality on raw `Lean.Level` and `Lean.Expr` terms for offline Almanac admission
+(`ArtaOffline.Admission.AdmittedAxioms.admits`). Ignores binder names and `letE`'s `nondep` flag,
+requires identical `BinderInfo`/constants/levels/projections/literals, and returns `false` on any
+metavariable, free variable, or `.mdata` wrapper. -/
 namespace ArtaEngine.Structural
 open Lean
 
+/-- Structural equality on `Lean.Level`, returning `false` on any `.mvar`. -/
 def Level.same : Level → Level → Bool
   | .zero, .zero => true
   | .succ a, .succ b => Level.same a b
@@ -15,6 +20,7 @@ def Level.same : Level → Level → Bool
   | .mvar _, _ | _, .mvar _ => false
   | _, _ => false
 
+/-- Pointwise structural equality over two `List Level` values. -/
 def Level.sameList : List Level → List Level → Bool
   | [], [] => true
   | a :: as, b :: bs => Level.same a b && Level.sameList as bs

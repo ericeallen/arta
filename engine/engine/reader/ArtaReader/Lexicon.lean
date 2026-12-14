@@ -2,10 +2,40 @@ module
 public import ArtaReader.Unicode
 public import ArtaReader.Scoped
 
+/-!
+# Canonical Identifier Lexicon and Subscripts
+
+Defines the closed identifier spelling rules for Arta formulas and books. Every identifier has a
+single canonical Unicode spelling so visually identical names (homoglyphs, alternate combining
+sequences, or ASCII approximations) cannot silently refer to distinct declarations.
+
+**Design choices:**
+- **Canonical Unicode enforcement with repair hints.** `letterSpelling` normalizes confusable
+  Greek/Cyrillic letters, Letterlike vs Mathematical Alphanumeric duplicates, combining accents
+  (to NFC), prime characters (up to three), and trailing digits (to Unicode subscripts), rejecting
+  any non-canonical spelling with the canonical form. `shortcut` catches ASCII names such as
+  `alpha`, `RR`, or `x_bar` and suggests the Unicode spelling.
+- **Role-specific validation (`Role`).** Single-letter decorated names work for binders, public
+  names, and proof labels (`h` + decorated letter), while multi-letter words work for public names
+  and phrase words (excluding reserved prose keywords).
+- **Subscripts and compact products.** `splitSubscript`, `parseSubscript`, and `compoundParts`
+  recognize list indexing (`x₁`, `vᵢ`) and juxtaposed scalar-vector products (`a₁v₁`) inside
+  sums and ellipses.
+
+**Map:**
+- `Lexicon.Role`, `Lexicon.reservedWords`, `Lexicon.wordChar`, `Lexicon.check`, `Lexicon.owner`,
+  `Lexicon.compound`: canonical identifier validation.
+- `Subscript`, `parseSubscript`, `splitSubscript`, `compoundParts`, `compactProduct?`: subscript
+  and compact-product splitting.
+- `Lexicon.fixedSpellings`, `Lexicon.runParts`, `Lexicon.runWords`: reserved host spellings and
+  multi-word phrase tokenization.
+-/
+
 public section
 namespace ArtaReader.Lexicon
 open Lean
 
+/-- Grammatical role governing which identifier shapes `Lexicon.check` admits. -/
 inductive Role where | binder | publicName | phraseWord | proofLabel
   deriving DecidableEq
 
@@ -116,12 +146,15 @@ def check (role : Role) (s : String) : Read Ident := do
   if role != .binder && legalPublic s && (role != .phraseWord || !s.contains '_') then return ArtaEngine.Core.Ident.checked s
   throw s!"illegal {if role == .binder then "binder" else "name"} spelling '{s}'"
 
+/-- Validates every component of a qualified declaration owner name (rejecting anonymous,
+numeric, or `Arta`-prefixed names). -/
 def owner (n : Name) : Read Unit := do
   if n.isAnonymous || (`Arta).isPrefixOf n then throw s!"reserved declaration owner {n}"
   for component in n.components do
     let .str _ s := component | throw "numeric component in a declaration owner"
     discard <| check .publicName s
 
+/-- Validates the hyphen-separated words of a compound phrase (forbidding reserved words inside). -/
 def compound (words : List String) : Read Unit := do
   for s in words do
     if reserved s then throw s!"reserved component '{s}' in a hyphenated phrase"
@@ -157,6 +190,8 @@ def splitSubscript (s : String) : String × String :=
   let (base, tail) := s.toList.span (!isListSubscript ·)
   (String.ofList base, String.ofList tail)
 
+/-- Splits a juxtaposed two-subscript word (such as `a₁v₁`) into its two subscripted factors, or
+returns `none` if it does not have two stems each followed by a valid subscript. -/
 def compoundParts (s : String) : Option (String × String) := do
   let (stem, suffix) := splitSubscript s
   let (first, rest) := suffix.toList.span isListSubscript

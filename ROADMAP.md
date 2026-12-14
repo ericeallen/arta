@@ -1,142 +1,130 @@
 # Roadmap
 
-The engine is published here as it is built, and its milestones are tagged releases about two weeks apart. Each
-release below says what it brings and what must hold before it is tagged. The [status page](STATUS.md) says what the
-engine checks today.
+Arta has two tracks, both published here. **Arta Lean** checks by running your file's Lean, so it is for authors you
+trust. **The Arta engine** reads the text against a fixed grammar and runs none of the author's code, so it is safe for
+strangers' proofs. Their milestones are tagged releases. Each release below says what it brings and, once its plan is
+accepted, what must hold before it is tagged. The [status page](STATUS.md) says what the engine checks today.
 
 | Tag | Date | Release | Shipped |
 | --- | --- | --- | --- |
-| v0.1.0 | 2026-12-04 | The prototype | yes |
+| v0.1.0 | 2026-12-04 | Arta Lean | yes |
 | v0.2.0 | 2026-12-09 | The engine in the open | yes |
 | v0.3.0 | 2026-12-18 | Engine preview: `arta check` on exported proofs | no |
-| v0.4.0 | 2026-12-30 | Written proofs, your own theorems, and book notation, part 1 | no |
-| v0.5.0 | 2027-01-12 | Book notation, part 2: products by juxtaposition | no |
-| v0.6.0 | 2027-01-26 | Complete | no |
+| v0.4.0 | — | The Arta Lean MVP: your own theorems | no |
+| v0.4.1 | — | Importing Lean results into Arta Lean | no |
+| v0.5.0 | — | Hardened Arta Lean, safe for strangers' files | no |
+| v0.6.0 | — | The engine reads written proofs | no |
+| v0.7.0 | — | Books as data | no |
 
-The Shipped column is generated from the repository's tags.
+The Shipped column is generated from the repository's tags. A dash means the release has no date yet.
 
 ## How the dates are kept
 
-A release is tagged only when its criteria hold, and the criteria are never weakened to meet a date. If a release's
-defining item is not ready three working days before its date, a patch release of the previous one (v0.2.1, say)
-ships on that date with what has landed, and the release follows once its criteria hold. The defining items are
-`arta check` for v0.3.0, the rewritten books for v0.4.0 and juxtaposition for v0.5.0. A date changes only by a
-revision of this page, and the status check fails when a date passes with neither its tag nor a new date.
+A release is tagged only when its criteria hold, and the criteria are never weakened to meet a date. A release after
+v0.3.0 gets a date only by a revision of this page. From then on, if its criteria do not hold three working days before
+its date, a patch release of the previous one ships on that date with what has landed, and the release follows once its
+criteria hold. The status check fails when a date passes with neither its tag nor a new date.
 
-The prototype in `checker/` keeps working as v0.1.0 published it unless a release says otherwise.
+Arta Lean, in `checker/`, keeps working as v0.1.0 published it unless a release says otherwise.
 
-## v0.1.0: the prototype
+## v0.1.0: Arta Lean
 
-The prototype checker and its eleven examples, with the semantics document and the metatheory.
+Arta Lean's checker and its eleven examples, with the semantics document and the metatheory.
 
 **Tagged when** the checker builds from a fresh clone, replays the eleven published proofs and the worked proof of
-Theorem 6.28, passes its controls, and refuses the published proof of Bessel's inequality with its last citation
-changed from 6.24 to 6.12.
+Theorem 6.28, passes its controls, and refuses the published proof of Bessel's inequality with its last citation changed
+from 6.24 to 6.12.
 
 ## v0.2.0: the engine in the open
 
-The engine's source under `engine/`, with [build instructions](engine/README.md), the status page, this roadmap and
-the changelog.
+The engine's source under `engine/`, with
+[build instructions](https://github.com/ericeallen/arta/blob/v0.2.0/engine/README.md), the status page, this roadmap
+and the changelog.
 
-**Tagged when** only the paths listed for export are published, the prototype's files are unchanged, and a scan for
+**Tagged when** only the paths listed for export are published, Arta Lean's files are unchanged, and a scan for
 credentials and private references finds nothing. From a fresh clone with no credentials, the engine's libraries build
-by the commands in its README, the prototype replays its eleven proofs, and the generated pages (status, changelog,
-the README's status line and the Shipped column) are regenerated at the tagged commit and pass their check there.
+by the commands in its README, Arta Lean replays its eleven proofs, and the generated pages (status, changelog, the
+README's status line and the Shipped column) are regenerated at the tagged commit and pass their check there.
 
 ## v0.3.0: engine preview
 
-`arta check` in export mode. For each of the eleven published theorems, it reads a statement page, requires its
-heading to state the registered theorem, and replays an exported proof of that theorem through a kernel checker. It
-does not read proof text, so its record says that Arta's rules were not checked. The engine's README says how to
-install and run it. The release also publishes the engine's controls, the tests that show each check refusing what it
-must refuse.
+`arta check` in export mode. For each of the eleven published theorems, it reads a statement page, requires its heading
+to state the registered theorem exactly, and replays an exported proof of that theorem through `arta-kernel`, whose two
+independent checkers each check every declaration. It does not read proof text, so its record says that Arta's rules
+were not checked. [The engine's README](engine/README.md#installing-and-running-arta-check) says how to install and run
+it, and what it trusts. The release also publishes the engine's controls, the tests that show each check refusing what
+it must refuse. [`run_public_controls.sh`](engine/validation/arta-engine/run_public_controls.sh) runs them. The status
+page records what the engine's regression suite measured at the published commit.
+
+*The Definition of Arta*, the language's specification, is not in this release. It publishes next, as Markdown in this
+repository: with v0.4.0, or with a v0.3.x patch release if one comes first.
 
 **Tagged when**, from a fresh clone of the tag with no credentials, with the trusted runtime compiled from source and
-its store of compiled modules off, `arta check` accepts an exported proof of each of the eleven theorems. It refuses
-a statement page with a changed heading, and an export that proves another theorem. The regression cases for the
-preview all pass with none pending, the regression suite records no failed case, and the release notes say exactly
-what is checked.
+its store of compiled modules off, `arta check` accepts an exported proof of each of the eleven theorems. It refuses a
+statement page with a changed heading, and an export that proves another theorem. The regression cases for the preview
+all pass with none pending, the regression suite records no failed case, and the release notes say exactly what is
+checked.
 
-## v0.4.0: written proofs, your own theorems, and book notation, part 1
+## v0.4.0: the Arta Lean MVP
 
-`arta check` reads written proofs sentence by sentence, starting with the eleven published proofs. You can also state
-a theorem of your own, in the vocabulary of the books Arta reads, and check a proof of it: the statement page prints
-how the heading was read and every definition it rests on, so you can confirm that the theorem checked is the one you
-meant. Formulas take the book's notation in four ways, and the transcribed books are rewritten in it:
+You write a theorem of your own and its proof in Arta, and check the file with Arta Lean's new command, `arta-lean`.
+`arta-lean new` writes a starter file. `arta-lean check` warns that it will run the file's code, runs the file's Lean,
+and then checks the proof's structure, its citations and its axioms. The eleven published proofs keep their own check,
+against the reviewed statement of each theorem. The release ships on the newest Lean release that Arta Lean has been
+ported to by then, with skills that help an AI assistant write and check Arta Lean proofs. If it is ready, the release
+also carries the first part of a book that writes a Lean proof of the Riemann hypothesis in Arta; otherwise that part
+follows in a later release.
 
-| Today | From v0.4.0 |
-| --- | --- |
-| `Let m ∈ ℕ and v : Fin m → V.` | `Let v₁, …, vₘ be vectors in V.` (2.19; lists are indexed from 1, as the book does) |
-| `(![U, W] is a direct sum) ↔ …` | `([U, W] is a direct sum) ↔ …` (1.46) |
-| `![![1, 3], ![2, 5], ![7, 9]]` | the matrix of Example 3.32, written by rows, as below |
-| `polynomials (F := K)`, `LinearMap (F := F) W V`, `T - μ • I (V := V)` | `𝒫(K)`, `ℒ(W, V)`, `T - μ • I` |
+**Tagged when**, from fresh clones on macOS and on Linux, both starters check. A theorem that no book contains checks
+end to end, and is refused when its proof is broken, its book declaration is left out, it cites an unavailable fact or
+it adds an axiom. All eleven published proofs check, and a published proof is refused with its heading or its body
+changed. The checker's controls pass.
 
-```
-ℳ(T) = [1 3
-        2 5
-        7 9]
-```
+## v0.4.1: importing Lean results
 
-Headings may also use bounded products (`∏`).
+`arta-lean import` brings a new Lean development into Arta as a book that states its main theorems. Each statement is
+checked to have exactly its source theorem's type, and each proof is cited from the compiled development until it is
+written in Arta.
 
-The release also publishes *The Definition of Arta*, the language's specification, as Markdown in this repository. It is
-normative: its rules are printed from the mechanized metatheory, and where the engine and the Definition disagree, the
-engine is wrong.
+## v0.5.0: hardened Arta Lean
 
-**Tagged when** `arta check` accepts each of the eleven published proofs as written, and refuses the proof of Bessel's
-inequality with its last citation changed from 6.24 to 6.12. The forms of 2.19, 1.46 and Example 3.32 above are checked
-as written. Every rewritten statement and proof elaborates to exactly the term it had before the rewrite, the books
-build, and the author has approved a comparison of Chapter 6A before and after the rewrite. From a fresh clone, `arta
-check` accepts a written proof of a theorem no book contains, stated in Axler's vocabulary; its statement page prints
-the reading and the definitions it rests on, and reading that page back gives the same statement. It refuses a proof of
-a different statement, and a heading whose reading needs a definition outside the books. The regression cases for these
-features pass. *The Definition of Arta* is published, with its rules printed from the metatheory.
+Arta Lean becomes safe to run on strangers' files. Before Lean reads a file, Arta Lean parses all of it against a fixed
+grammar, Arta's sentence forms and a fixed part of Lean's term language, and refuses every command that runs code or
+changes how later text parses. The file is then checked in a bounded, sandboxed process. Its proofs may use only Lean's
+three standard axioms, and an independent kernel replays them. A registered theorem's statement is compared with the
+registered one, and a theorem you state is printed back for you to confirm. The parts the engine needs as well (the
+parser, the statement comparison and kernel replay, the axioms check, and the supervisor that bounds each process) are
+built once, for both tracks. Hardened Arta Lean is about as safe as the engine, but it is not the engine: its reading
+still depends on Lean, its trusted base for reading is not small, and its checking is not metered.
 
-## v0.5.0: book notation, part 2
+## v0.6.0: the engine reads written proofs
 
-Products by juxtaposition, as Axler writes λv, 2x and ST. A book declares what writing two things side by side means:
+`arta check` reads written Arta proofs. You state a theorem in the installed book's vocabulary and check a written proof
+of it with `arta check STATEMENT --proof PROOF`. The statement page is printed from the same reading of your statement,
+so you can confirm that the theorem checked is the one you meant. The engine reads every text that Arta Lean has
+published the same way, or refuses it for a reason stated in advance; it never reads one differently.
 
-| Today | From v0.5.0 |
-| --- | --- |
-| `S (T v)` | `S T v` |
-| `(S ⋅ T) u = S (T u)` | `(S T) u = S (T u)` |
-| `T v = μ • v` | `T v = μ v` |
-| `v + v = 2 • v` | `v + v = 2 v` |
-| `(a ⋅ b) • T = a • (b • T)` | `(a b) T = a (b T)` |
+**Tagged when**, from a fresh clone of the tag with no credentials, with the trusted runtime compiled from source and
+its store of compiled modules off, `arta check` accepts a written proof of a theorem that no book contains, stated in
+the installed book's vocabulary, and publishes its statement page, which reads back as the same statement. It refuses a
+wrong written proof, a proof of another theorem, a written proof that drops a citation, a statement that holds only
+because division by zero gives 0, and a name outside the vocabulary. Every v0.3.0 check still passes. A structural
+comparison of every text Arta Lean has published finds no sentence that the two tracks read differently, and the release
+notes state each limit.
 
-An application still takes its arguments first, so `Re z ^ 2` means (Re z)², and the rendered page shows the
-parentheses. If they are ready, two groups of sentence forms come too: reasons given by recall, restatement,
-inspection and definition; and inline links, aims and proof endings. Otherwise they move to v0.6.0.
+## v0.7.0: books as data
 
-Books become data. A book defines its own notions, in its own formulation, and the engine has no notion of any
-particular book or library built in: what it still knows about Axler's book moves into that book's pinned data.
+A book defines its own notions, in its own formulation, and the engine has no notion of any particular book or library
+built in: what it still knows about Axler's book moves into that book's pinned data.
 
-**Tagged when** each row of the table above is checked as written, the rendered page shows the parentheses for
-`Re z ^ 2`, and a juxtaposition that two of a book's declarations would read differently is refused, with a control
-that shows it. Three books read with changes to their data only, none to the engine: Axler's, the statement of the
-Riemann hypothesis in a Lean project built on Mathlib, and a small book with primitive notions of its own. The
-regression cases for these features pass.
+**Tagged when** three books read with changes to their data only, none to the engine: Axler's, the statement of the
+Riemann hypothesis in a Lean project built on Mathlib, and a small book with primitive notions of its own.
 
-## v0.6.0: complete
+## Not yet scheduled
 
-The remaining sentence forms: grouped binders, choices and witnesses; cases, arithmetic and substitution; definitions
-by action or property, stated motives and proof replay. Words and symbols as the book writes them:
-
-| Today | From v0.6.0 |
-| --- | --- |
-| `∀ v, v + z = v` | `for all v ∈ V, v + z = v` |
-| `∃ w : V, v + w = 0` | `there exists w ∈ V such that v + w = 0` |
-| `sum_space ![U, W] = Set.univ` | `U + W = V` |
-| `‖⟪u, v⟫‖ ≤ ‖u‖ ⋅ ‖v‖` | `\|⟪u, v⟫\| ≤ ‖u‖ ‖v‖` |
-| `if j = k then 1 else 0` | `cases { 1 if j = k; 0 otherwise }` |
-
-Every book is rewritten in the new notation.
-
-**Tagged when** every sentence form planned for the engine is accepted, each form that will never be admitted is
-refused by name, and the forms planned for later are listed on this page as outside the release. The regression suite
-records no failed case, and no pending case except for those forms. The books build in the new notation, and the
-status page lists each known limit that remains. The release is called complete only if all of this holds; otherwise
-it ships as v0.6.0 without the word, and the status page lists what is still refused.
+Book notation (lists indexed from 1, bracketed lists and matrices, products by juxtaposition, quantifiers in words) and
+the sentence forms that v0.6.0 does not read are not yet scheduled. Earlier versions of this page planned them for
+v0.4.0 to v0.6.0.
 
 ## What no release claims
 

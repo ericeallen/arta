@@ -5,12 +5,12 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Collection, Mapping, Sequence
 import csv
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
+from enum import Enum
 import hashlib
-import json
 import os
 from io import StringIO
 from pathlib import Path
@@ -18,7 +18,8 @@ import re
 import stat
 import subprocess
 import sys
-from tempfile import NamedTemporaryFile
+from tempfile import mkstemp
+from typing import Final, assert_never
 from zipfile import BadZipFile
 
 ENGINE = Path("engine")
@@ -28,16 +29,114 @@ REGRESSION = Path("validation/arta-engine/regression")
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / REGRESSION))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from status_data import Coverage, VERDICTS, Verdict, inventory_bytes, read_inventory, rows
+from status_data import Coverage, VERDICTS, VERSION, Verdict, read_features, read_inventory, rows
 
-VERSION = r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 PROTOTYPE = "v0.1.0"
 PROTOTYPE_PATHS = ("checker", "examples", "metatheory", "semantics")
+# The pages a publication may revise without a replay. Exact repository paths, compared as
+# strings. Nothing else under PROTOTYPE_PATHS is documentation, whatever its name.
+PROTOTYPE_DOCS: Final[frozenset[str]] = frozenset({
+    "checker/README.md",
+    "examples/README.md",
+    "examples/bessel_6_26/README.md",
+    "examples/linear_map_zero/README.md",
+    "examples/norm_basic/README.md",
+    "examples/ordered_degrees_independent/README.md",
+    "examples/orthogonality_zero/README.md",
+    "examples/orthonormal_length_dim/README.md",
+    "examples/orthonormal_linIndep/README.md",
+    "examples/parallelogram/README.md",
+    "examples/pythagoras/README.md",
+    "examples/scalar_neg_smul/README.md",
+    "examples/zero_smul/README.md",
+    "metatheory/README.md",
+})
+ABSENT: Final = "000000"  # Git mode: no entry
+REGULAR: Final = "100644"  # Git mode: ordinary non-executable file
+PATHSPEC_ENV: Final = (
+    "GIT_LITERAL_PATHSPECS",
+    "GIT_GLOB_PATHSPECS",
+    "GIT_NOGLOB_PATHSPECS",
+    "GIT_ICASE_PATHSPECS",
+)
+PATHSPEC_SPECIAL: Final = frozenset("*?[\\")
+RAW_DIFF_HEADER: Final = re.compile(
+    rb":([0-7]{6}) ([0-7]{6}) (?:[0-9a-f]{40} [0-9a-f]{40}|[0-9a-f]{64} [0-9a-f]{64}) [ADMT]"
+)
 REPLAY = ENGINE / "publication/prototype-replay.tsv"
 REPLAY_COLUMNS = ("prototype revision", "prototype digest", "completed on", "exit")
 INVENTORY = ENGINE / "publication/inventory.tsv"
 RESULTS = ENGINE / "publication/results.tsv"
 PUBLIC_COLUMNS = ("id", "engine commit", "component", "public", "observed on", "arta check")
+
+
+def require_plain_pathspec(path: str) -> None:
+    """Refuse pathspec-special characters so plain paths match literally without :(literal)."""
+    if not path or path.startswith(":") or any(ch in PATHSPEC_SPECIAL for ch in path):
+        raise ValueError(f"pathspec must be a plain path without magic or glob characters: {path!r}")
+
+
+for _path in (*PROTOTYPE_PATHS, *PROTOTYPE_DOCS):
+    require_plain_pathspec(_path)
+for _doc in PROTOTYPE_DOCS:
+    if _doc.split("/", 1)[0] not in PROTOTYPE_PATHS:
+        raise ValueError(f"documentation path lies outside PROTOTYPE_PATHS: {_doc!r}")
+
+
+@dataclass(frozen=True)
+class TreeChange:
+    """One record of `git diff --raw -z --no-renames`: a path and its mode on each side."""
+    path: str
+    old_mode: str
+    new_mode: str
+
+
+class PrototypeChange(Enum):
+    NONE = "none"
+    DOCUMENTATION = "documentation"
+    CODE = "code"
+
+
+def parse_raw_diff(raw: bytes) -> tuple[TreeChange, ...]:
+    """Total parse of `git diff --raw -z --no-renames` output."""
+    if not raw:
+        return ()
+    if not raw.endswith(b"\0"):
+        raise ValueError("unexpected git diff --raw output: truncated record")
+    fields = raw[:-1].split(b"\0")
+    if len(fields) % 2:
+        raise ValueError("unexpected git diff --raw output: unpaired record")
+    changes: list[TreeChange] = []
+    for index in range(0, len(fields), 2):
+        header, raw_path = fields[index], fields[index + 1]
+        match = RAW_DIFF_HEADER.fullmatch(header)
+        if match is None or not raw_path:
+            raise ValueError(f"unexpected git diff --raw record: {header!r}")
+        changes.append(TreeChange(
+            path=os.fsdecode(raw_path),
+            old_mode=match[1].decode("ascii"),
+            new_mode=match[2].decode("ascii"),
+        ))
+    return tuple(changes)
+
+
+def is_documentation_entry(path: str, mode: str) -> bool:
+    """The one definition of a documentation entry; the classifier and the masking use it."""
+    return path in PROTOTYPE_DOCS and mode == REGULAR
+
+
+def is_documentation(change: TreeChange) -> bool:
+    return (is_documentation_entry(change.path, change.old_mode)
+            and is_documentation_entry(change.path, change.new_mode))
+
+
+def classify(changes: Sequence[TreeChange]) -> PrototypeChange:
+    """NONE for no records, DOCUMENTATION when every record is documentation, CODE otherwise."""
+    if not changes:
+        return PrototypeChange.NONE
+    if all(is_documentation(change) for change in changes):
+        return PrototypeChange.DOCUMENTATION
+    return PrototypeChange.CODE
 
 
 def iso_date(value: str) -> date:
@@ -116,7 +215,8 @@ def export_results(run: Measurement) -> bytes:
 
 
 def git_bytes(*args: str) -> bytes:
-    proc = subprocess.run(["git", *args], capture_output=True, timeout=30)
+    env = {key: value for key, value in os.environ.items() if key not in PATHSPEC_ENV}
+    proc = subprocess.run(["git", *args], capture_output=True, env=env, timeout=30)
     if proc.returncode:
         raise ValueError(f"git {args[0]}: {proc.stderr.decode(errors='replace').strip()}")
     return proc.stdout
@@ -124,6 +224,44 @@ def git_bytes(*args: str) -> bytes:
 
 def git(*args: str) -> str:
     return git_bytes(*args).decode()
+
+
+def prototype_change(base: str, tip: str) -> PrototypeChange:
+    raw = git_bytes(
+        "diff", "--raw", "-z", "--no-renames", "--no-abbrev",
+        "--no-ext-diff", "--ignore-submodules=none", base, tip, "--", *PROTOTYPE_PATHS,
+    )
+    return classify(parse_raw_diff(raw))
+
+
+def deleted_documentation() -> list[str]:
+    raw = git_bytes("ls-files", "--deleted", "-z", "--", *sorted(PROTOTYPE_DOCS))
+    return sorted({os.fsdecode(name) for name in raw.split(b"\0") if name})
+
+
+def restore_documentation() -> None:
+    """Restore any listed documentation paths missing from the working tree from HEAD."""
+    deleted = deleted_documentation()
+    if not deleted:
+        return
+    git_bytes("checkout", "HEAD", "--", *deleted)
+    for path in deleted:
+        print(f"restored {path}", flush=True)
+
+
+def documentation_entries(revision: str) -> list[str]:
+    """Return the sorted paths at revision that satisfy is_documentation_entry."""
+    raw = git_bytes("ls-tree", "-z", revision, "--", *sorted(PROTOTYPE_DOCS))
+    entries: list[str] = []
+    for record in raw.split(b"\0"):
+        if not record:
+            continue
+        metadata, raw_path = record.split(b"\t", 1)
+        mode, kind, _oid = metadata.decode("ascii").split()
+        path = os.fsdecode(raw_path)
+        if kind == "blob" and is_documentation_entry(path, mode):
+            entries.append(path)
+    return sorted(entries)
 
 
 def require_ancestor(repo: Path, revision: str, tip: str, diagnostic: str) -> None:
@@ -142,14 +280,22 @@ def prototype_digest(revision: str) -> str:
     if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", revision):
         raise ValueError("expected a full prototype revision")
     require_ancestor(Path("."), revision, "HEAD", f"publish as a descendant of the replayed prototype revision {revision}")
+    if git_bytes("status", "--porcelain", "--untracked-files=normal", "--", *PROTOTYPE_PATHS):
+        if deleted := deleted_documentation():
+            joined = " ".join(deleted)
+            raise ValueError(
+                f"prototype documentation deleted from working copy: {', '.join(deleted)}; "
+                f"run --replay-prototype or `git checkout HEAD -- {joined}` to restore"
+            )
+        raise ValueError(f"prototype working copy differs from replay revision {revision}")
     entries = git_bytes("ls-tree", "-z", revision, "--", *PROTOTYPE_PATHS)
-    if not entries or git("diff", "--name-only", revision, "HEAD", "--", *PROTOTYPE_PATHS) or git(
-            "status", "--porcelain", "--untracked-files=normal", "--", *PROTOTYPE_PATHS):
-        raise ValueError(f"prototype sources differ from replay revision {revision}")
+    if not entries or prototype_change(revision, "HEAD") is PrototypeChange.CODE:
+        raise ValueError(f"prototype code differs from replay revision {revision}")
     return hashlib.sha256(entries).hexdigest()
 
 
 def record_replay() -> None:
+    restore_documentation()
     # Later publication commits preserve the revision whose prototype bytes were replayed.
     revision = git("log", "-1", "--format=%H", "HEAD", "--", *PROTOTYPE_PATHS).strip()
     digest = prototype_digest(revision)
@@ -158,9 +304,41 @@ def record_replay() -> None:
     if (len(entry) != 4 or entry[:2] != ["100755", "blob"] or checker.is_symlink()
             or checker.read_bytes() != git_bytes("cat-file", "blob", entry[2])):
         raise ValueError("prototype replay requires the tracked executable checker/arta-check")
-    result = subprocess.run(["./arta-check"], cwd="checker", timeout=3 * 60 * 60)
-    if result.returncode:
-        raise ValueError(f"prototype replay exited {result.returncode}")
+    masked = documentation_entries("HEAD")
+    unlinked: list[str] = []
+    replay_error: BaseException | None = None
+    try:
+        for path in masked:
+            Path(path).unlink()
+            unlinked.append(path)
+        result = subprocess.run(["./arta-check"], cwd="checker", timeout=3 * 60 * 60)
+        if result.returncode:
+            replay_error = ValueError(f"prototype replay exited {result.returncode}")
+    except BaseException as error:
+        replay_error = error
+        raise
+    finally:
+        if unlinked:
+            created = [path for path in unlinked if os.path.lexists(path)]
+            directories = [path for path in created if not os.path.islink(path) and os.path.isdir(path)]
+            if directories:
+                message = "the prototype replay left a directory at documentation path " + ", ".join(directories)
+                if replay_error is not None:
+                    raise ValueError(f"{message} (after {replay_error})") from replay_error
+                raise ValueError(message)
+            try:
+                git_bytes("checkout", "HEAD", "--", *unlinked)
+            except Exception as restore_error:
+                if replay_error is not None:
+                    raise ValueError(f"{restore_error} (after {replay_error})") from replay_error
+                raise
+            if created:
+                message = "the prototype replay wrote documentation path " + ", ".join(created)
+                if replay_error is not None:
+                    raise ValueError(f"{message} (after {replay_error})") from replay_error
+                raise ValueError(message)
+    if replay_error is not None:
+        raise replay_error
     if prototype_digest(revision) != digest:
         raise ValueError("prototype changed during replay")
     completed = datetime.now(timezone.utc).date().isoformat()
@@ -266,9 +444,11 @@ def roadmap(text: str, shipped: frozenset[str], today: date) -> tuple[str, set[s
             raise ValueError(f"ROADMAP.md:{i + 1}: invalid or duplicate milestone")
         tag = tag_match[2]
         planned.add(tag)
-        deadline = iso_date(cells[2].strip())
-        if deadline < today and tag not in shipped:
-            raise ValueError(f"ROADMAP.md: {tag} was due {deadline} and is overdue")
+        date_cell = cells[2].strip()
+        if date_cell not in ("-", "—"):
+            deadline = iso_date(date_cell)
+            if deadline < today and tag not in shipped:
+                raise ValueError(f"ROADMAP.md: {tag} was due {deadline} and is overdue")
         cells[-2] = " yes " if tag in shipped else " no "
         lines[i] = "|".join(cells)
     if PROTOTYPE not in planned:
@@ -276,21 +456,23 @@ def roadmap(text: str, shipped: frozenset[str], today: date) -> tuple[str, set[s
     return "".join(lines), planned
 
 
-def feature_rows(run: Measurement, planned: set[str]) -> list[str]:
+def feature_rows(run: Measurement, planned: set[str], shipped: frozenset[str]) -> list[str]:
     path = ENGINE / "scripts/public-features.tsv"
-    features = rows(path)
-    if tuple(features[0]) != ("feature", "milestone", "witnesses"):
-        raise ValueError(f"{path}: expected feature, milestone and witnesses")
-    seen: set[str] = set()
     rendered = []
-    for feature in features:
-        name, tag, witnesses = feature["feature"], feature["milestone"], feature["witnesses"].split()
-        if not name.strip() or name in seen or len(name.splitlines()) != 1 or not witnesses or tag not in planned:
+    for feature in read_features(path):
+        name, tag, witnesses = feature.name, feature.milestone, feature.witnesses
+        if tag not in planned:
             raise ValueError(f"{path}: incomplete, duplicate or unplanned feature {name!r} ({tag})")
-        seen.add(name)
         if unknown := set(witnesses) - run.cases.keys():
             raise ValueError(f"{path}: {name}: unknown catalog cases {', '.join(sorted(unknown))}")
-        result = "checked today" if all(run.cases[key].passed for key in witnesses) else "refused until " + tag
+        if unpassed := [key for key in dict.fromkeys(witnesses) if not run.cases[key].passed]:
+            if tag in shipped:
+                raise ValueError(
+                    f"{path}: {name}: shipped milestone {tag} has witnesses that did not pass: {', '.join(unpassed)}"
+                )
+            result = "refused until " + tag
+        else:
+            result = "checked today"
         description = name.replace("|", r"\|")
         rendered.append(f"| {description} | {result} | {tag} | {' '.join(witnesses)} |")
     return rendered
@@ -300,22 +482,29 @@ def status(run: Measurement, inventory: dict[str, Coverage], summary: str, featu
     named_count = sum(case.named for case in inventory.values())
     submissions = sum(case.submissions for case in inventory.values())
     standalone_ids = sum(case.submissions > 0 for case in inventory.values())
-    changed = git("diff", "--name-only", PROTOTYPE, "HEAD", "--", *PROTOTYPE_PATHS)
-    prototype = "changed" if changed else "unchanged"
+    match prototype_change(PROTOTYPE, "HEAD"):
+        case PrototypeChange.NONE:
+            lean_status = f"unchanged since {PROTOTYPE}"
+        case PrototypeChange.DOCUMENTATION:
+            lean_status = f"unchanged since {PROTOTYPE} apart from its documentation"
+        case PrototypeChange.CODE:
+            lean_status = f"changed since {PROTOTYPE}"
+        case unreachable:
+            assert_never(unreachable)
     lines = [f"# {summary}", "", f"X-2 measured engine commit `{run.commit}` on {run.observed}.",
-             "", f"The prototype is {prototype} since {PROTOTYPE}, last replayed on {replay}.",
+             "", f"Arta Lean is {lean_status}, last replayed on {replay}.",
              "", "## Promised features", "",
              "A feature is checked today when every witness passed at both the component and the public command.",
              "", "| Feature | Status | Milestone | X-2 witnesses |", "| --- | --- | --- | --- |", *features,
              "", f"## X-2 results ({len(run.cases)} cases)", "",
              f"The catalog includes {named_count} named cases and controls. "
              f"The standalone suite has {submissions} submissions across {standalone_ids} IDs.", "",
-             "| Layer | " + " | ".join(s.title() for s in VERDICTS) + " |", "| --- |" + " ---: |" * len(VERDICTS)]
+             "| Layer | " + " | ".join(s.capitalize() for s in VERDICTS) + " |", "| --- |" + " ---: |" * len(VERDICTS)]
     for label, counts in (("Component", Counter(o.component for o in run.cases.values())),
                           ("Public command", Counter(o.public for o in run.cases.values()))):
         lines.append(f"| {label} | " + " | ".join(str(counts[s]) for s in VERDICTS) + " |")
     lines.extend(("", "## Known limits", "",
-                  "The prototype checks the text of the eleven published proofs. Checking a mathematical export "
+                  "Arta Lean checks the text of the eleven published proofs. Checking a mathematical export "
                   "alone leaves the written sentences and their citations unchecked.", "",
                   "The Host laws are assumptions whose consistency is unproven. "
                   "A permanent control closes each known route to False.", ""))
@@ -339,113 +528,94 @@ def pages(today: date) -> dict[Path, str]:
     run = measurement(RESULTS, PUBLIC_COLUMNS, stamped_revision(committed=True), inventory.keys())
     releases = history()
     road, planned = roadmap(Path("ROADMAP.md").read_bytes().decode(), releases.shipped, today)
-    features = feature_rows(run, planned)
+    features = feature_rows(run, planned, releases.shipped)
     summary = ("The engine provides `arta check`." if run.command_present else "The measured engine has no `arta check` yet.")
     block = f"**{releases.current}** · {summary} [Engine status](STATUS.md)"
     return {Path("STATUS.md"): status(run, inventory, summary, features, replay_date(today)), Path("CHANGELOG.md"): releases.changelog,
             Path("README.md"): readme(Path("README.md").read_bytes().decode(), block), Path("ROADMAP.md"): road}
 
 
-def replace_bytes(path: Path, data: bytes) -> None:
-    with NamedTemporaryFile(dir=path.parent, delete=False) as output:
-        tmp = Path(output.name)
-        try:
+# A page's new bytes wait beside it under this prefix until they are renamed over it (row 51).
+STAGED: Final = ".status-gen-"
+
+
+def stage_bytes(path: Path, data: bytes) -> Path:
+    """DATA in a new file beside PATH, with PATH's mode, synced to disk before it is renamed."""
+    descriptor, name = mkstemp(prefix=f"{STAGED}{path.name}.", dir=path.parent)
+    staged = Path(name)
+    try:
+        with os.fdopen(descriptor, "wb") as output:
             output.write(data)
-            output.close()
-            tmp.chmod(path.stat().st_mode if path.exists() else 0o644)
-            tmp.replace(path)
+            output.flush()
+            os.fchmod(output.fileno(), stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o644)
+            os.fsync(output.fileno())
+    except BaseException:
+        staged.unlink(missing_ok=True)
+        raise
+    return staged
+
+
+def publish(staged: Mapping[Path, Path]) -> None:
+    """Rename each staged file over its path, then sync each directory once, so that every name
+    is durable after its rename. One that could not be renamed is removed."""
+    pending = dict(staged)
+    try:
+        for path, source in staged.items():
+            os.replace(source, path)
+            del pending[path]
+    finally:
+        for source in pending.values():
+            source.unlink(missing_ok=True)
+    for directory in {path.parent for path in staged}:
+        descriptor = os.open(directory, os.O_RDONLY)
+        try:
+            os.fsync(descriptor)
         finally:
-            tmp.unlink(missing_ok=True)
+            os.close(descriptor)
 
 
-def private_projections(private: Path, revision: str) -> dict[Path, bytes]:
-    require_ancestor(private, revision, "refs/heads/c2/arta-engine-main",
-                     f"engine revision {revision} is not a commit on private main (c2/arta-engine-main)")
-    inputs = (str(REGRESSION), "validation/arta-adversary-lane11")
-    if (set(git("-C", str(private), "ls-tree", "-d", "--name-only", revision, "--", *inputs).splitlines()) != set(inputs)
-            or git("-C", str(private), "diff", "--name-only", revision, "--", *inputs)
-            or git("-C", str(private), "ls-files", "--others", "--exclude-standard", "--", *inputs)):
-        raise ValueError(f"private catalog inputs differ from measured commit {revision}")
-    sys.path.insert(0, str(private.resolve() / REGRESSION))
-    from catalog import HERE, RESULT_COLUMNS, catalog, named
-    from public_checks import standalone
-
-    cases = catalog()
-    named_ids = {case.id for case in named(HERE / "cases.tsv")}
-    submissions = Counter(probe.id for probe in standalone())
-    if unknown := submissions.keys() - cases.keys():
-        raise ValueError(f"standalone submissions for unknown cases: {sorted(unknown)}")
-    inventory = {key: Coverage(key in named_ids, submissions[key]) for key in cases}
-    run = measurement(private / ".cache/arta-x2/results.tsv", RESULT_COLUMNS, revision, inventory.keys())
-    return {INVENTORY: inventory_bytes(inventory), RESULTS: export_results(run)}
+def leftovers(path: Path) -> list[Path]:
+    """The staged files for PATH that a crash left beside it."""
+    prefix = f"{STAGED}{path.name}."
+    return sorted(entry for entry in path.parent.iterdir() if entry.name.startswith(prefix))
 
 
-def candidate_entries(directory: Path) -> Iterator[tuple[Path, int]]:
-    """Walk the actual candidate, including ignored files, without following directory links."""
-    for path in sorted(directory.iterdir()):
-        if path == Path(".git"):
-            continue
-        mode = path.lstat().st_mode
-        yield path, mode
-        if stat.S_ISDIR(mode):
-            yield from candidate_entries(path)
+def remove_leftovers(paths: Collection[Path]) -> None:
+    for left in (left for path in paths for left in leftovers(path)):
+        left.unlink(missing_ok=True)
 
 
-def scan_export(pages: Collection[Path], check_file: Callable[[Path, bytes], None]) -> tuple[str, int]:
-    """Check names in every entry. Only the privacy scan recognizes original prototype blobs."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / REGRESSION.parent / "release"))
-    from public_rename import check_name
-
-    tag = git("rev-parse", "--verify", f"refs/tags/{PROTOTYPE}").strip()
-    if git("cat-file", "-t", tag).strip() != "tag":
-        raise ValueError(f"the prototype baseline must be an annotated {PROTOTYPE} tag")
-    commit = git("rev-parse", "--verify", tag + "^{commit}").strip()
-    entries: dict[Path, tuple[str, str]] = {}
-    for entry in git_bytes("ls-tree", "-rz", commit).split(b"\0"):
-        if entry:
-            metadata, name = entry.split(b"\t", 1)
-            git_mode, kind, oid = metadata.decode("ascii").split()
-            if kind == "blob":
-                entries[Path(os.fsdecode(name))] = git_mode, oid
-    tracked = {Path(os.fsdecode(name)) for name in git_bytes("ls-files", "-z").split(b"\0") if name}
-    exempt = 0
-    for path, mode in candidate_entries(Path(".")):
-        if stat.S_ISDIR(mode):
-            check_name(path, b"", mode)
-            check_file(path, b"")
-            continue
-        if stat.S_ISLNK(mode):
-            data = os.fsencode(os.readlink(path))
-            git_mode = "120000"
-        elif stat.S_ISREG(mode):
-            data = path.read_bytes()
-            git_mode = "100755" if mode & stat.S_IXUSR else "100644"
-        else:
-            raise ValueError(f"{path}: expected a Git blob or directory")
-        check_name(path, data, mode)
-        baseline = entries.get(path)
-        if (path in tracked and path.parts[0] != "engine" and path not in pages
-                and baseline is not None and git_mode == baseline[0]
-                and data == git_bytes("cat-file", "blob", baseline[1])):
-            exempt += 1
-        else:
-            check_file(path, data)
-    return tag, exempt
+def replace_bytes(path: Path, data: bytes) -> None:
+    """Replace PATH with DATA: a crash leaves the old bytes or the new, and perhaps a staged file,
+    which the next replacement removes."""
+    remove_leftovers((path,))
+    publish({path: stage_bytes(path, data)})
 
 
 def update_pages(*, check: bool) -> Collection[Path]:
-    stale: list[str] = []
+    """Write every page that differs from its rendering, staging them all before renaming any, so a
+    crash rarely leaves a mixed set; one that does leaves pages `--check` finds stale or staged
+    files it refuses, and the next run renders and replaces them whole."""
     rendered = pages(datetime.now(timezone.utc).date())
-    for path, page in rendered.items():
-        data = page.encode()
-        if path.exists() and path.read_bytes() == data:
-            continue
-        if check:
-            stale.append(str(path))
-        else:
-            replace_bytes(path, data)
-    if stale:
-        raise ValueError("stale publication pages: " + ", ".join(stale))
+    changed = {path: data for path, data in ((path, page.encode()) for path, page in rendered.items())
+               if not (path.exists() and path.read_bytes() == data)}
+    if check:
+        left = [str(left) for path in rendered for left in leftovers(path)]
+        problems = ([f"stale publication pages: {', '.join(map(str, changed))}"] if changed else []) + (
+            [f"staged pages a crash left, which the next run removes: {', '.join(left)}"] if left else [])
+        if problems:
+            raise ValueError("; ".join(problems))
+        return rendered.keys()
+    remove_leftovers(rendered.keys())
+    staged: dict[Path, Path] = {}
+    try:
+        for path, data in changed.items():
+            staged[path] = stage_bytes(path, data)
+    except BaseException:
+        for source in staged.values():
+            source.unlink(missing_ok=True)
+        raise
+    publish(staged)
     return rendered.keys()
 
 
@@ -453,35 +623,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--check", action="store_true", help="compare every generated byte without writing")
-    action.add_argument("--export", type=Path, metavar="ENGINE_REPO",
-                        help="verify the complete publication and print its private scan receipt")
-    action.add_argument("--check-private", type=Path, metavar="ENGINE_REPO",
-                        help="compare the public inventory and results with the landed private batch")
-    action.add_argument("--export-results", type=Path, metavar="ENGINE_REPO",
-                        help="write the public inventory and results for the landed private batch")
     action.add_argument("--replay-prototype", action="store_true", help="run checker/arta-check and record its successful replay")
     opts = parser.parse_args()
-    private = opts.check_private or opts.export_results or opts.export
-    if private is not None:
-        from check_public_references import load_policy
-
-        policy = load_policy()
-        projected = private_projections(private, stamped_revision(committed=False))
-        for path, data in projected.items():
-            policy.check_export_file(path, data)
-        if policy.private_reference(history().changelog.encode()):
-            raise ValueError("changelog subject contains a private reference")
-        for path, data in projected.items():
-            if opts.export_results:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                replace_bytes(path, data)
-            elif path.read_bytes() != data:
-                raise ValueError(f"published {path} differs from the private batch")
-        if opts.export:
-            paths = update_pages(check=True)
-            tag, exempt = scan_export(paths, policy.check_export_file)
-            print(json.dumps({"prototype_tag_object": tag, "exempt_blobs": exempt, "policy_sha256": policy.digest}))
-        return 0
     if opts.replay_prototype:
         record_replay()
     else:

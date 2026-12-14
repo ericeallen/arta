@@ -3,6 +3,12 @@ public import ArtaEngine.Core.Adapter
 public import ArtaEngine.HelperNames
 
 public section
+/-! # Inductive family projection for closer workers
+
+Plan and project a safe (`isUnsafe == false`), non-nested (`numNested == 0`) mutual inductive family
+rooted at `all[0]` into the worker's opaque namespace as one atomic unit (`familyPlan`,
+`FamilyPlan.record`). Mutual types take `origin.symbol inst` and `<first>.family.<i>`, recursors
+take `<symbol>.rec`, and constructors take `<symbol>.ctor.<j>`. -/
 namespace ArtaEngine.HelperProjection
 open Core
 open Lean (Name)
@@ -14,6 +20,8 @@ structure FamilyPlan (I : Frozen) where
   members : Array (Global I × Name)
   names : Lean.NameMap Name
 
+/-- Validate a safe, non-nested book inductive rooted at `root` and assign deterministic worker
+symbols to every mutual type, recursor, and constructor in the family. -/
 def familyPlan (k : Kernel) (root : Global k.interface) (inst : Nat) :
     Work (FamilyPlan k.interface) := do
   let .book b c d := root.header.origin | refuse "expected a book inductive"

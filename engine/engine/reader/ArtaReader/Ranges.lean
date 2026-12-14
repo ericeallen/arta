@@ -2,6 +2,29 @@ module
 public import ArtaReader.Parser
 public import ArtaReader.World
 
+/-!
+# Range Formation, Offset Translation, and Index Selection
+
+Handles open and closed integer ranges (`{a, …, b}`), checks whether displayed ellipsis terms match
+an expected offset from the range origin (`Endpoint.denotesOffset`), and classifies every indexing
+operation on a range family into either a directly carried index or a bounded domain obligation
+(`Range.selection`).
+
+**Design choices:**
+- **Truncated-Nat vs signed-Int agreement (`NatAgreement`, `Translation`).** Surface range
+  endpoints may contain natural subtraction. `Endpoint.denotesOffset` tracks whether a base is
+  nonnegative or truncated at zero (`floor`) so displayed ellipsis entries like `x_{a + 1}` match
+  offset `j` only when truncated `Nat` arithmetic agrees with exact `ℤ` arithmetic.
+- **Shortcut range lengths before general Almanac length.** `Range.formationWith` emits plain `Nat`
+  lengths for common patterns (`{1, …, n}`, `{0, …, n - 1}`, `{a, …, a + n - 1}`, `{0, …, n}`,
+  `{a, …, a}`) before falling back to `Index.origin`/`Index.length` (which adds a nonnegativity
+  `originObligation?` when the lower bound uses subtraction).
+- **Structural bound recognition before prover dispatch.** `Range.selection` classifies each
+  indexing site into one of eight `BoundRule` cases (`closed`, `first`, `zeroLast`, `atOffset`,
+  `exactPremise`, `oneFirst`, `oneLast`, `connectedPrefix`) so both the standalone reader
+  (`localWitness?`) and registered mode's challenge generator share the same decision.
+-/
+
 public section
 namespace ArtaReader
 open Lean
@@ -112,37 +135,37 @@ def Endpoint.before (a : Endpoint Γ) (earlier : Nat) : Read (Endpoint Γ) := do
   if lo < 0 then throw s!"negative range origin {lo}"
   return .numeral lo.toNat
 
-private def Range.coordinateAt (c : Context Γ) (x : Term Γ) : Read (Bool → Read (Term Γ)) := do
+private def Range.coordinateAt (c : Context Γ) (x : Term Γ) : Read (Bool → Search (Term Γ)) := do
   let t ← c.typeOf x
   if t.isConstOf `Nat then
     return fun signed => if signed then c.call `Int.ofNat [] #[x] else pure x
   if t.isAppOfArity rangeIndexName 2 then
     return fun signed => do
-      let value ← c.call (indexConstant (if signed then "integer" else "val")) [] (t.getAppArgs.push x)
+      let value ← c.call (indexConstant (if signed then "integer" else "val")) [] (Argument.terms (t.getAppArgs.push x))
       return value.atSource (x.written?.map fun source => .app (.atom (if signed then `integerCoordinate else `naturalCoordinate)) source)
   throw "an endpoint must be a natural or a range coordinate"
 
-def Range.coordinate (c : Context Γ) (x : Term Γ) (signed : Bool) : Read (Term Γ) := do
+def Range.coordinate (c : Context Γ) (x : Term Γ) (signed : Bool) : Search (Term Γ) := do
   (← coordinateAt c x) signed
 
 /-- A natural tree without subtraction also supplies its own nonnegativity. -/
-private def Endpoint.natural (c : Context Γ) : Endpoint Γ → Read (Option (Term Γ))
+private def Endpoint.natural (c : Context Γ) : Endpoint Γ → Search (Option (Term Γ))
   | .coordinate i => some <$> Range.coordinate c (.var i.val) false
   | .numeral n => some <$> c.natNumeral n
   | .sub .. => pure none
   | .add x y => do combine .add (← x.natural c) (← y.natural c)
   | .mul x y => do combine .mul (← x.natural c) (← y.natural c)
 where
-  combine (op : RingOp) (x y : Option (Term Γ)) : Read (Option (Term Γ)) := do
+  combine (op : RingOp) (x y : Option (Term Γ)) : Search (Option (Term Γ)) := do
     match x, y with
-    | some a, some b => some <$> c.ringOp op (← c.constant `Nat) a b
+    | some a, some b => some <$> c.numericRingOp op (← c.constant `Nat) a b
     | _, _ => pure none
 
 /-- Failure to form the range layer's own host expression gives no verdict. -/
-private def rangeDependency (r : Read α) : Canonical.Check α :=
-  r.mapError fun e => .noVerdict s!"range formation requires its Almanac interface: {e}"
+private def rangeDependency (r : Search α) : FormulaRead α :=
+  ExceptT.adapt (fun e => .noVerdict s!"range formation requires its Almanac interface: {e}") r
 
-private def Endpoint.signed (c : Context Γ) : Endpoint Γ → Canonical.Check (Term Γ)
+private def Endpoint.signed (c : Context Γ) : Endpoint Γ → FormulaRead (Term Γ)
   | .coordinate i => do
     let build ← Range.coordinateAt c (.var i.val)
     rangeDependency (build true)
@@ -151,7 +174,7 @@ private def Endpoint.signed (c : Context Γ) : Endpoint Γ → Canonical.Check (
   | .sub x y => do combine .sub (← x.signed c) (← y.signed c)
   | .mul x y => do combine .mul (← x.signed c) (← y.signed c)
 where
-  combine op a b := rangeDependency (do c.ringOp op (← c.constant `Int) a b)
+  combine op a b := rangeDependency (do c.numericRingOp op (← c.constant `Int) a b)
 
 /-- An open signed origin has a formation obligation even when the family is empty. -/
 structure Range.Formation (Γ : Binders) where
@@ -159,17 +182,18 @@ structure Range.Formation (Γ : Binders) where
   domain : Term Γ
   originObligation? : Option (Term Γ × Term Γ)
 
-def Range.originGoal (c : Context Γ) (a : Term Γ) : Read (Term Γ) := do
+def Range.originGoal (c : Context Γ) (a : Term Γ) : Search (Term Γ) := do
   let z ← c.call `Int.ofNat [] #[← c.natNumeral 0]
-  c.call `LE.le [.zero] #[← c.constant `Int, ← c.constant `Int.instLEInt, z, a]
+  let int ← c.constant `Int
+  c.call `LE.le [.zero] #[int, ← c.tableInstance `LE int, z, a]
 
 /-- Closed and shortcut ranges need only natural terms. Only the general
 case constructs the signed host expressions used by the Almanac length. -/
 def Range.formationWith (c : Context Γ) (lowerBound upperBound : Endpoint.Reading Γ) :
-    Canonical.Check (Formation Γ) := do
+    FormulaRead (Formation Γ) := do
   let lower := lowerBound.tree
   let upper := upperBound.tree
-  let index : Term Γ → Term Γ → Read (Formation Γ) := fun lo len => do
+  let index : Term Γ → Term Γ → Search (Formation Γ) := fun lo len => do
     return ⟨← c.call rangeIndexName [] #[lo, len], none⟩
   let lit := c.natNumeral
   if let some a := lowerBound.closed then
@@ -190,7 +214,7 @@ def Range.formationWith (c : Context Γ) (lowerBound upperBound : Endpoint.Readi
   | _, _ => pure ()
   if let some lo := origin then
     if lower == .numeral 0 then
-      if let some n := top then return ← index lo (← c.ringOp .add (← c.constant `Nat) n (← lit 1))
+      if let some n := top then return ← index lo (← c.numericRingOp .add (← c.constant `Nat) n (← lit 1))
     if lower == upper then return ← index lo (← lit 1)
   let a ← lower.signed c
   let b ← upper.signed c
@@ -202,29 +226,31 @@ def Range.formationWith (c : Context Γ) (lowerBound upperBound : Endpoint.Readi
     let domain ← c.call rangeIndexName [] #[lo, ← c.call (indexConstant "length") [] #[a, b]]
     return ⟨domain, obligation?⟩
 
-def Range.formation (c : Context Γ) (lower upper : Endpoint Γ) : Canonical.Check (Formation Γ) :=
+def Range.formation (c : Context Γ) (lower upper : Endpoint Γ) : FormulaRead (Formation Γ) :=
   formationWith c lower.reading upper.reading
 
 /-- The formula-only oracle has no declaration inventory to carry an open goal. -/
-def Range.Formation.localDomain (formed : Formation Γ) (c : Context Γ) : Read (Term Γ) := do
+def Range.Formation.localDomain (formed : Formation Γ) (c : Context Γ) : Search (Term Γ) := do
   if let some (origin, goal) := formed.originObligation? then
     unless (← c.localProof? goal).isSome do
       throw s!"range origin requires a proof of nonnegativity: {c.operand origin}"
   return formed.domain
 
-def Range.read (c : Context Γ) (lower upper : Endpoint Γ) : Canonical.Check (Term Γ) := do
+def Range.read (c : Context Γ) (lower upper : Endpoint Γ) : FormulaRead (Term Γ) := do
   (← formation c lower upper).localDomain c
 
-def Context.rangeFintype (c : Context Γ) (d : Term Γ) : Read (Term Γ) := do
+/-- Resolves a `Fintype` instance for a generator index domain (`Index lo len`, `Fin n`, or an
+active local `Fintype` instance). -/
+def Context.rangeFintype (c : Context Γ) (d : Term Γ) : Search (Dictionary Γ) := do
   if d.isAppOfArity rangeIndexName 2 then
-    c.call (indexConstant "instFintype") [] d.getAppArgs
+    c.fixedCall ⟨indexConstant "instFintype", `Fintype⟩ [] (Argument.terms d.getAppArgs)
   else if d.isAppOfArity `Fin 1 then
-    c.call `Fin.fintype [] #[← d.lastArg c.operandSpan]
+    c.fixedCall ⟨`Fin.fintype, `Fintype⟩ [] #[← d.lastArg c.operandSpan]
   else if let some inst ← c.localInstance `Fintype #[d] then return inst
   else throw "no fixed Fintype for this generator"
 
 /-- An unrestricted finite generator iterates over the entire written index type. -/
-def Context.generatorUniv (c : Context Γ) (d : Term Γ) : Read (Term Γ) := do
+def Context.generatorUniv (c : Context Γ) (d : Term Γ) : Search (Term Γ) := do
   c.call `Finset.univ [← c.universe d] #[d,← c.rangeFintype d]
 
 /-- The original scoped operands determine both the goal and its unique coordinate value. -/
@@ -234,14 +260,15 @@ structure Range.Bounds (Γ : Binders) where
   len : Term Γ
   value : Term Γ
 
-private def natLE (c : Context Γ) (a b : Term Γ) : Read (Term Γ) := do
-  c.call `LE.le [.zero] #[← c.constant `Nat, ← c.constant `instLENat, a, b]
-
-def Range.Bounds.goal (bounds : Bounds Γ) (c : Context Γ) : Read (Term Γ) := do
+private def natLE (c : Context Γ) (a b : Term Γ) : Search (Term Γ) := do
   let nat ← c.constant `Nat
-  let stop ← c.ringOp .add nat bounds.lo bounds.len
+  c.call `LE.le [.zero] #[nat, ← c.tableInstance `LE nat, a, b]
+
+def Range.Bounds.goal (bounds : Bounds Γ) (c : Context Γ) : Search (Term Γ) := do
+  let nat ← c.constant `Nat
+  let stop ← c.numericRingOp .add nat bounds.lo bounds.len
   c.call `And [] #[← natLE c bounds.lo bounds.value,
-    ← c.call `LT.lt [.zero] #[nat, ← c.constant `instLTNat, bounds.value, stop]]
+    ← c.call `LT.lt [.zero] #[nat, ← c.tableInstance `LT nat, bounds.value, stop]]
 
 /-- A local premise is selected by its exact scoped type, before a prover is consulted. -/
 inductive Range.BoundRule (Γ : Binders) where
@@ -276,13 +303,13 @@ inductive Range.Selection (Γ : Binders) where
 
 /-- Make the same decision for subscript and ordinary application. An unsolved symbolic
 bound is returned to the rule checker, while a contradictory literal is a reading error. -/
-def Range.selection (c : Context Γ) (domain arg : Term Γ) : Read (Selection Γ) := do
+def Range.selection (c : Context Γ) (domain arg : Term Γ) : Search (Selection Γ) := do
   unless domain.isAppOfArity rangeIndexName 2 do throw "expected an Index domain"
   let #[lo, len] := domain.getAppArgs | throw "invalid range domain"
   unless (← c.typeOf lo).isConstOf `Nat && (← c.typeOf len).isConstOf `Nat do
     throw "range origin and length must be natural numbers"
   let argType ← c.typeOf arg
-  if c.sameRange argType domain then return .carried arg
+  if ← c.sameRange argType domain then return .carried arg
   let x ← Range.coordinate c arg false
   let bounds : Bounds Γ := ⟨lo, len, x⟩
   let needs := fun rule => Selection.dependent (Obligation.mk bounds rule arg)
@@ -293,30 +320,32 @@ def Range.selection (c : Context Γ) (domain arg : Term Γ) : Read (Selection Γ
   let size := len.natValue?
   let pos := x.natValue?
   if pos.isSome && base.isSome && size.isSome then return needs .closed
-  if size == some 1 && lo.sameOperand x then return needs (.first (← c.natNumeral 0))
+  if ← pure (size == some 1) <&&> lo.sameOperand x then return needs (.first (← c.natNumeral 0))
   if let .app (.app f m _) n _ := len then
     if (RingOp.add.isNumericHead f `Nat || f.isConstOf `Nat.add) && n.natValue? == some 1 then
-      if lo.sameOperand x then return needs (.first m)
-      if base == some 0 && m.sameOperand x then return needs .zeroLast
+      if ← lo.sameOperand x then return needs (.first m)
+      if ← pure (base == some 0) <&&> m.sameOperand x then return needs .zeroLast
   -- A displayed value has a genuine kernel binder for this ordinal. Its own
   -- range membership needs that guard alone, even when other bounds are in scope.
   for i in List.finRange Γ.length do
     if let some (d,j) := (c.lookup i).leadingOffset? then
-      if d.sameOperand domain then
+      if ← d.sameOperand domain then
         let ordinal ← c.natNumeral j
-        let guardType ← c.call `LT.lt [.zero] #[← c.constant `Nat, ← c.constant `instLTNat, ordinal, len]
-        let coordinate ← c.ringOp .add (← c.constant `Nat) lo ordinal
-        if (c.lookup i).type.sameOperand guardType &&
-            ((j == 0 && x.sameOperand lo) || x.sameOperand coordinate || (base.map (· + j)).any (some · == pos)) then
+        let nat ← c.constant `Nat
+        let guardType ← c.call `LT.lt [.zero] #[nat, ← c.tableInstance `LT nat, ordinal, len]
+        let coordinate ← c.numericRingOp .add (← c.constant `Nat) lo ordinal
+        if ← (c.lookup i).type.sameOperand guardType <&&>
+            ((pure (j == 0) <&&> x.sameOperand lo) <||> x.sameOperand coordinate <||>
+              pure ((base.map (· + j)).any (some · == pos))) then
           return needs (.atOffset j (.var i))
   if let some h ← c.localProof? (← bounds.goal c) then return needs (.exactPremise h)
-  if base == some 1 && (pos == some 1 || x.sameOperand len) then
+  if ← pure (base == some 1) <&&> (pure (pos == some 1) <||> x.sameOperand len) then
     if let some h ← c.localProof? (← natLE c (← c.natNumeral 1) len) then
       return needs (if pos == some 1 then .oneFirst h else .oneLast h)
   return needs .connectedPrefix
 
 /-- Optional local evidence for the standalone reader. Registration takes only the shape. -/
-def Range.Obligation.localWitness? (o : Obligation Γ) (c : Context Γ) : Read (Option (Term Γ)) := do
+def Range.Obligation.localWitness? (o : Obligation Γ) (c : Context Γ) : Search (Option (Term Γ)) := do
   let ⟨lo,len,x⟩ := o.bounds
   let use := fun n args => some <$> c.call (indexConstant n) [] args
   match o.rule with
@@ -338,12 +367,14 @@ def Range.Obligation.localWitness? (o : Obligation Γ) (c : Context Γ) : Read (
     let argType ← c.typeOf o.argument
     if argType.isAppOfArity rangeIndexName 2 then
       let #[a,n] := argType.getAppArgs | throw "invalid coordinate range"
-      if a.sameOperand lo then
+      if ← a.sameOperand lo then
         if let some h ← c.localProof? (← natLE c n len) then
           return ← use "subrange_bounds" #[lo,n,len,o.argument,h]
     return none
 
-def Range.index (c : Context Γ) (domain arg : Term Γ) : Read (Term Γ) := do
+/-- Elaborates an index `arg` into `domain` for the standalone reader, returning `arg` directly
+when already carried or constructing `Index.ofBounds` from `localWitness?`. -/
+def Range.index (c : Context Γ) (domain arg : Term Γ) : Search (Term Γ) := do
   match ← selection c domain arg with
   | .carried value => return value
   | .dependent o =>

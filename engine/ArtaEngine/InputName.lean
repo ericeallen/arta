@@ -1,6 +1,13 @@
 module
 public import Lean.Data.NameMap
 
+/-!
+# Bounded Input Names
+
+Smart-constructor accumulator for `Lean.Name` values parsed from untrusted wire inputs. Callers
+start from `empty` and extend through `append?`, capping cumulative bytes plus component separators
+at 2048. -/
+
 public section
 namespace ArtaEngine
 
@@ -11,8 +18,11 @@ structure InputName where
   name : Lean.Name
   private size : Nat
 
+/-- The empty anonymous name with zero accumulated size. -/
 def InputName.empty : InputName := ⟨.anonymous, 0⟩
 
+/-- Appends one string (`.inl`) or numeric (`.inr`) component, returning `none` if the new
+cumulative size (counting 1 per component plus its UTF-8 or decimal byte length) exceeds 2048. -/
 def InputName.append? (n : InputName) (component : String ⊕ Nat) : Option InputName := do
   let (bytes, name) := match component with
     | .inl s => (s.utf8ByteSize, n.name.str s)

@@ -1,0 +1,6 @@
+# The build's byproducts, which no clone tracks: Lake's builds, Python's caches, the local caches
+# and test evidence under .cache/, and files written atomically as `<name>.partial`, then renamed.
+.lake/
+__pycache__/
+/.cache/
+*.partial

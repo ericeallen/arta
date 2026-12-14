@@ -1,3 +1,13 @@
+/* Worker sealing and post-seal framed pipe I/O.
+ *
+ * `arta_seal` locks the process down before any request byte is read: it verifies that fd 3 and
+ * fd 4 are read-only and write-only pipes, drops the working directory to `/`, closes every other
+ * descriptor via `close_range`, marks the process nondumpable, clears `READ_IMPLIES_EXEC` so
+ * anonymous RW `mmap` pages cannot execute, and installs the TSYNC seven-syscall seccomp filter.
+ * Any failure exits immediately with `ARTA_SETUP_FAILED` (125).
+ *
+ * After sealing, `arta_send_ready`, `arta_read_request`, and `arta_send_reply` use only `read(3)`
+ * and `write(4)`, enforcing `ARTA_MAX_REQUEST` and exact EOF after a single request frame. */
 #define _GNU_SOURCE
 #include "seal.h"
 
@@ -47,6 +57,7 @@ int arta_write_all(const void *p, size_t n) {
     return 0;
 }
 
+/* Read `n` bytes from fd 3 into `p`, retrying EINTR and failing on short read or error. */
 static int read_exact(void *p, size_t n) {
     unsigned char *c = p;
     while (n > 0) {

@@ -1,4 +1,40 @@
-# The sealed core pilot
+# The sealed core
+
+Part 1 of the [Arta engine reading guide](../README.md). The core defines the engine's sealed
+representations of terms, verdicts, sources, export arenas, kernel queries and citation credit,
+together with the build-time ownership audit that keeps those representations sealed.
+
+## Reading order inside `Core/`
+
+Read [Term.lean](Term.lean) first (its overview also introduces the Lean notation used throughout
+the engine), then work through the supporting modules in order:
+
+1. [Term.lean](Term.lean): intrinsically scoped terms (`Tm`), layers, substitution, rebasing,
+   equality, weak-head reduction, goals and contexts.
+2. [Types.lean](Types.lean): three-way verdicts (`Result`), fuel-metered `Work`, typed positions
+   (`At`), universe levels, frozen interfaces (`Frozen`) and `FormulaOrigin`.
+3. [Digest.lean](Digest.lean): pure-Lean FIPS 180-4 SHA-256.
+4. [Source.lean](Source.lean): author texts (`Source`), byte-exact records (`Artifact`), SHA-256
+   pins (`Pin`), slices and bounded file loading.
+5. [Arena.lean](Arena.lean): canonical NDJSON export parser and DAG arena with precomputed tree
+   weights and depths.
+6. [Codec.lean](Codec.lean): arena decoding, hash-consed encoding, hint-free interface hashing,
+   arena-backed reductions and closer request framing.
+7. [Compare.lean](Compare.lean): memoized DAG record comparison and reference collection.
+8. [Interface.lean](Interface.lean): frozen `Header` construction, calling conventions, foundation
+   admission and host exports.
+9. [Extension.lean](Extension.lean): purpose-indexed naming sites and form-indexed extension
+   capabilities.
+10. [KernelQuery.lean](KernelQuery.lean): type inference, function types, sort extraction and
+    conversion through per-task disposable kernel probes.
+11. [Adapter.lean](Adapter.lean): the sole bridge to Lean's kernel environment, checking host
+    installations, extensions, candidate witnesses and `ViewPrefix` repairs.
+12. [Take.lean](Take.lean): existential introduction (`Take`) on Core's public API.
+13. [Credit.lean](Credit.lean): normalization-by-evaluation citation credit checker.
+14. [Ownership.lean.in](Ownership.lean.in): build-time audit enforcing the Core API, sealed types
+    and permitted kernel call sites.
+
+## Core invariants and measurements
 
 `checkTake` resolves the optional name against the original written goal, exposes the existential,
 and reads the stated witness at its domain. The continuation receives a `Goal` at the predicate
@@ -7,9 +43,10 @@ or to the body at its original path. The assembled `Arta.Rule.take` keeps the ex
 domain. Opening a product or specializing a constructor transports the origins of its operands as well. See [Take.lean](Take.lean).
 
 `Kernel.install` takes a `HostExport` and a `Foundation`. Each is read from an `Artifact` whose
-digest equals a `Pin`. The kernel's startup compiles the build's pin record in. The offline
-admission library (`ArtaOffline/`), which only validation calls, instead takes its pin from its
-caller. An `Artifact` holds a file's bytes exactly, so a pin admits one byte string: the same
+digest equals a `Pin`. The kernel's startup compiles the build's pin record in, and so does the
+offline admission library (`ArtaOffline/`), which only validation calls, for an installation's
+foundation (`AdmittedAxioms.load`). An `Artifact` holds a file's bytes exactly, so a pin admits
+one byte string: the same
 export saved with a byte-order mark or with CR LF line endings is refused. The kernel checks every
 statement, every definition and every inductive unit of the host as it enters. The rest of the
 host is trusted on its pin, and that trust is a premise of everything this kernel accepts. Theorem
@@ -26,7 +63,7 @@ declarations the toolchain kernel finds by name are always the host's.
 A chapter installs its initial interface once. `Kernel.extend` checks each new declaration
 against the preceding prefix. It returns the extended kernel and an inclusion that carries terms
 and telescopes into that prefix. A later slot can unfold an earlier index definition.
-See [Adapter.lean](Adapter.lean) and [the range control](../../validation/arta-engine/range-lists/IncrementalDeclarations.lean).
+See [Adapter.lean](Adapter.lean) and the range control (`validation/arta-engine/range-lists/IncrementalDeclarations.lean`).
 
 The projection's equation site identifies a book definition and its equation ordinal.
 `Kernel.extend` obtains the definition's value from the checked environment, constructs
@@ -51,7 +88,7 @@ which can affect the order and cost of unfolding. The reader reports a duplicate
 engine fault `kernel rejected written heading <name> at bytes [<start>,<stop>)`.
 Only the range reader can name a generated range site. The chapter shaper holds the
 written-heading operation, and the closer builds auxiliary sites at verification.
-[Heading controls](../../validation/arta-engine/modules/InstalledHeadings.lean)
+Heading controls (`validation/arta-engine/modules/InstalledHeadings.lean`)
 
 The closer decodes its reply in a restricted signature. `Frozen.withSlotAux` gives the reply's
 auxiliary ordinals their wire arities there. At verification each reached auxiliary becomes a
@@ -133,11 +170,11 @@ The 39 frozen Ch6B sites share one installation of 79 book units, which produces
 107 worker entries for 840,023,729 work units. Preparing a slot and judging its reply
 costs 21,018–261,896 units against the quarter-slot ceiling of 262,144. The largest
 emitted request is 629,484 bytes and the largest completed reply is 47,376 bytes.
-The [per-site measurements](../../validation/arta-engine/closer-launcher/evidence/chapter-view-work.tsv)
-include both byte counts and both charges. The [replay driver](../../validation/arta-engine/closer-launcher/check-chapter-view.sh)
+The per-site measurements (`validation/arta-engine/closer-launcher/evidence/chapter-view-work.tsv`)
+include both byte counts and both charges. The replay driver (`validation/arta-engine/closer-launcher/check-chapter-view.sh`)
 also checks the combined host and view allowance on Ch6A.
 The native kernel gave the same result for all 59,308 queries at half its heartbeat and
-recursion limits. [Kernel measurements](../../validation/arta-engine/closer-launcher/kernel-margin/README.md)
+recursion limits. Kernel measurements (`validation/arta-engine/closer-launcher/kernel-margin/README.md`)
 
 The runtime and the modular worker compile the registry with their respective pinned Lean versions.
 The runtime supplies each file's Lake module name to [the source audit](../../engine/runtime/SourceAudit.lean).

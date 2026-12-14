@@ -1,13 +1,29 @@
 module
 public import Lean
 
-/-! Offline documentation only. The source of a link is an elaborated declaration.
-The two revisions are supplied by the driver that materialized its Git blobs. -/
+/-! # Offline Definition LaTeX printer and source-span recorder
+
+Shared infrastructure for the offline Definition printers (`PrintLexicon`, `PrintPilot`,
+`PrintSentences`, `PrintModules`, `PrintModuleJobs`). Converts elaborated Lean declarations and
+kernel-checked defining equations into `\ArtaDeclTarget` / `\ArtaBlockTarget` LaTeX pages and
+optionally records half-open source byte spans in `source-spans.json`.
+
+**Comment-stripped source spans (`commandStart` / `quotedRange`).** When recording spans for
+source-hash verification (`engine/definition/source_hashes.py`), `commandStart` parses past any
+leading `/-- ... -/` docstring so comment edits do not alter a quoted command's body, and
+`quotedRange` truncates theorems to their `declId >> declSig` signature (excluding proofs).
+
+**Parts.** `Edition`, `glyph`, `escape`, `literalText`, and `code` format LaTeX text and Unicode
+scalars; `sourceSlice`, `commandStart`, `quotedRange`, `Source`, and `writeSpans` resolve and emit
+source ranges; `Block` and `page` assemble pages; `equations`, `mathCode`, and `equationText`
+pretty-print kernel-checked defining equations.
+-/
 
 public section
 namespace DefinitionPrint
 open Lean Meta
 
+/-- Git commit pins for the `engine` and `metatheory` repositories embedded in `\ArtaDeclTarget`. -/
 structure Edition where
   engine : String
   metatheory : String
@@ -16,9 +32,11 @@ private def hex (width n : Nat) : String :=
   let digits := Nat.toDigits 16 n
   String.ofList (List.replicate (width - digits.length) '0' ++ digits)
 
+/-- Render a string as `\ArtaGlyph{U+XXXX ...}` using uppercase Unicode code points. -/
 def glyph (s : String) : String :=
   "\\ArtaGlyph{" ++ " ".intercalate (s.toList.map fun c => "U+" ++ (hex 4 c.toNat).toUpper) ++ "}"
 
+/-- Escape TeX active characters (`\`, `{`, `}`, `$`, `&`, `#`, `_`, `%`, `~`, `^`). -/
 def escape (s : String) : String := String.join <| s.toList.map fun
   | '\\' => "\\textbackslash{}" | '{' => "\\{" | '}' => "\\}" | '$' => "\\$"
   | '&' => "\\&" | '#' => "\\#" | '_' => "\\_" | '%' => "\\%"
@@ -35,6 +53,7 @@ def literalText : List Char → Bool → String
   | '\'' :: c :: '\'' :: rest, false => "'" ++ literalChar c ++ "'" ++ literalText rest false
   | c :: rest, quoted => (if quoted then literalChar c else String.singleton c) ++ literalText rest quoted
 
+/-- Wrap TeX-escaped code in `\ArtaCode{...}`. -/
 def code (s : String) : String := "\\ArtaCode{" ++ escape s ++ "}"
 
 private def nameParts : Name → List String
@@ -43,6 +62,7 @@ private def nameParts : Name → List String
       (s.toUTF8.data.toList.map fun b => (hex 2 b.toNat).toLower)]
   | .num parent n => nameParts parent ++ ["n" ++ toString n]
 
+/-- Extract the substring of `file` covered by a Lean `DeclarationRange`. -/
 def sourceSlice (file : FileMap) (r : DeclarationRange) : String :=
   String.Pos.Raw.extract file.source (file.ofPosition r.pos) (file.ofPosition r.endPos)
 
@@ -76,6 +96,7 @@ def quotedRange (file : FileMap) (ranges : DeclarationRanges) (isTheorem : Bool)
   let some stop := result.stxStack.back.getTailPos? | throwError "missing theorem signature range"
   return (start, file.toPosition ⟨fromPos.byteIdx + stop.byteIdx⟩)
 
+/-- Resolved repository, path, LaTeX link target, and compiler ranges for one cited declaration. -/
 structure Source where
   key : String
   binding : String
@@ -124,12 +145,15 @@ private def writeSpans (cited : NameMap Source) : MetaM Unit := do
       toJson start.line, toJson (byteColumn start), toJson stop.line, toJson (byteColumn stop)])
   IO.FS.writeFile (root / "source-spans.json") (Json.arr spans).compress
 
+/-- One titled Definition page block carrying its anchor `id`, cited `sources`, and LaTeX `body`. -/
 structure Block where
   id : String
   title : String
   sources : List Name
   body : String
 
+/-- Emit `\ArtaBlockTarget` / `\ArtaDeclTarget` bindings followed by every block body, checking
+for duplicate block IDs and optionally writing `source-spans.json`. -/
 def page (pins : Edition) (blocks : List Block) (recordSpans := false) : MetaM String := do
   let ids := blocks.map (·.id)
   unless ids != [] && ids == ids.eraseDups do throwError "missing or duplicate block ID: {ids}"
@@ -170,6 +194,7 @@ private def withBinderNames (xs : Array Expr) (action : MetaM α) : MetaM α := 
       ctx := ctx.setUserName d.fvarId (ctx.getUnusedName `x)
   withLCtx ctx (← getLocalInstances) action
 
+/-- Format multi-line equation code in a `flushleft` TeX block with breakable `\u` escapes. -/
 def mathCode (text : String) : String :=
   let lines := text.splitOn "\n"
   "\\begin{flushleft}\n" ++ "\\\\\n".intercalate (lines.map fun line =>
@@ -184,6 +209,8 @@ def mathCode (text : String) : String :=
       "\\allowbreak{}".intercalate ((spans.filter (!·.isEmpty)).map code)) ++
     "\n\\end{flushleft}"
 
+/-- Pretty-print every kernel-checked defining equation of `n` (with hygienic binder names) using
+`mathCode`. -/
 def equationText (n : Name) : MetaM String := do
   let eqs ← equations n
   let lines ← eqs.mapM fun eqn => forallTelescope eqn fun xs eq => withBinderNames xs do

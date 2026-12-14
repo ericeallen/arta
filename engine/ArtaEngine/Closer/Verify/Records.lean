@@ -2,6 +2,13 @@ module
 public import ArtaEngine.Core.Adapter
 
 public section
+/-! # Installing closer result records
+
+Install the final private theorem record(s) for a verified closer slot into the real chapter
+`Kernel`: either a single `.direct` theorem (bracketed calls) or a `.contradiction` pair
+(`_false` refutation witness plus `False.elim` parent theorem for `evident` calls), using the
+pre-allocated names from `RecordSite`.
+-/
 namespace ArtaEngine.Closer.Verify
 open ArtaEngine.Core
 open Lean (Name)

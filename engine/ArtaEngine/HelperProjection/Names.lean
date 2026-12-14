@@ -2,6 +2,27 @@ module
 public import ArtaEngine.Core.Term
 
 public section
+/-! # Bidirectional helper symbol table and term transport
+
+Map between real book declarations (possibly specialized with a prefix of module dictionaries) and
+opaque worker symbols, transporting `Core.Tm` terms in both directions across the worker boundary.
+
+**Fast path vs dictionary-spine collapsing.** `Names I` tracks whether any binding carries
+dictionary arguments (`hasDictionaries`). When none do, `Names.present` rewrites global names in
+place with `term.rebase` and `Names.roots` maps reference arrays directly. When dictionaries are
+present, `Names.present` uses `term.rebaseSpines` (`applied?`) to collapse each matching
+`source d₁ … dₖ` application spine into a single worker constant `symbol`, keeping the dictionary
+terms out of the worker view.
+
+**Checked readback.** `Names.inverse` and `Names.restore` invert every worker symbol back into
+either its `realizer` (for transported equations) or `source` re-applied to its instantiated
+`dictionaries`, checking universe arity and projection field counts (`renamedOwner`).
+
+**Parts.** `Binding` and `Names` store forward and backward maps; `Names.bind` checks symbol and
+specialization uniqueness; `Names.present`, `directRoots`, and `roots` project terms and root sets
+forward; `Names.inverse`, `source?`, `restore`, `multiple`, and `credit` map symbols and credits
+back.
+-/
 namespace ArtaEngine.HelperProjection
 open Core
 open Lean (Name NameMap)
@@ -15,14 +36,18 @@ structure Binding (I : Frozen) where
   dictionaries : Array (Tm I arity [])
   realizer : Option (Tm I arity []) := none
 
+/-- Bidirectional table between book declarations (with optional dictionary prefixes) and opaque
+worker symbols, rejecting duplicate worker symbols or duplicate specializations on `bind`. -/
 structure Names (I : Frozen) where
   private mk ::
   private forward : NameMap (List (Binding I)) := {}
   private backward : NameMap (Binding I) := {}
   private hasDictionaries : Bool := false
 
+/-- Empty symbol table with no bindings or dictionary specializations. -/
 def Names.empty (I : Frozen) : Names I := {}
 
+/-- Kernel-level equality check across two arrays of argument terms. -/
 private def sameArguments {I : Frozen} {u : Nat} {s t : Scope}
     (xs : Array (Tm I u s)) (ys : Array (Tm I u t)) : Work Bool := do
   if xs.size != ys.size then return false
@@ -31,6 +56,8 @@ private def sameArguments {I : Frozen} {u : Nat} {s t : Scope}
     unless ← xs[i].sameKernel y do return false
   return true
 
+/-- Register one `Binding`, failing if `b.symbol` is already bound or an identical specialization
+(same source, universe arity, and kernel-equal dictionary arguments) already exists. -/
 def Names.bind {I : Frozen} (m : Names I) (b : Binding I) : Work (Names I) := do
   let earlier := (m.forward.find? b.source).getD []
   if m.backward.contains b.symbol then Work.engineFault s!"repeated helper symbol {b.symbol}"
@@ -42,12 +69,16 @@ def Names.bind {I : Frozen} (m : Names I) (b : Binding I) : Work (Names I) := do
   return ⟨m.forward.insert b.source (b :: earlier), m.backward.insert b.symbol b,
     m.hasDictionaries || !b.dictionaries.isEmpty⟩
 
+/-- Resolve a renamed structure owner in `J` and verify its field count matches `g` so projection
+indices stay valid across the rebase. -/
 private def renamedOwner {I J : Frozen} (name : Name) (g : Global I) :
     Work {h : Global J // h.header.fields.getD 0 = g.header.fields.getD 0} := do
   let h ← J.resolve name
   if eq : h.header.fields.getD 0 = g.header.fields.getD 0 then return ⟨h, eq⟩
   else Work.engineFault s!"structure fields differ at {name}"
 
+/-- Match a spine `g.{us} a₁ … aₖ` against registered dictionary specializations of `g`, returning
+the worker constant `binding.symbol.{us}` on an exact match. -/
 private def Names.applied? {I J : Frozen} {u : Nat} {s : Scope} (m : Names I)
     (term : Tm I u s) : Work (Option (Tm J u [])) := do
   let (head, args) ← term.spine
@@ -89,6 +120,7 @@ where
 the head names. The shaper can read those directly from its declaration arena. -/
 def Names.hasSpecializations {I : Frozen} (m : Names I) : Bool := m.hasDictionaries
 
+/-- Rename an array of unspecialized global names directly through `m.forward`. -/
 def Names.directRoots {I : Frozen} (m : Names I) (raw : Array Name) : Work (Array Name) := do
   return ← raw.mapM fun source => do
     Work.spend

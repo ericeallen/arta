@@ -5,11 +5,22 @@ public section
 namespace ArtaReader
 open Lean
 
-/-! The written pattern of a book row: its pieces, before admission or the reader sees it. -/
+/-!
+# Book Notation Patterns
 
+Data representation for the surface shape of a book-declared notation row, shared between grammar
+admission (`Admission.lean`), the parser (`Parser.lean`), and notation elaboration
+(`Notation.lean`). A `Pattern` is either a list of literals and typed expression holes (`.pieces`),
+or a binding big-operator generator (`.big symbol domain`) over a finite collection or an integer
+interval.
+-/
+
+/-- Expected grammatical category of one expression hole in a book-row pattern. -/
 inductive Category where | term | proposition | type
   deriving BEq, DecidableEq, Repr
 
+/-- One item in an ordinary book-row pattern: either an expression hole (`field`) or a fixed
+surface token with its required lexical `TokenRole` (`literal`). -/
 inductive Piece where
   | field (category : Category)
   | literal (text : String) (role : TokenRole)
@@ -39,11 +50,14 @@ inductive DomainForm where | collection | interval
 
 abbrev DomainForm.count : DomainForm → Nat | .collection => 1 | .interval => 2
 
+/-- Surface pattern of one book row: either a list of `Piece` items or a big-operator generator
+(`symbol[x ← source] body` or `symbol[x ← lo:hi] body`). -/
 inductive Pattern where
   | pieces (items : List Piece)
   | big (symbol : String) (domain : DomainForm)
   deriving BEq, DecidableEq, Repr
 
+/-- Number of expression operands in `p` (for `.big`, the domain operands plus the body). -/
 @[expose] def Pattern.arity : Pattern → Nat
   | .pieces ps => (ps.filterMap Piece.category?).length
   | .big _ k => k.count+1
@@ -59,25 +73,37 @@ def Pattern.sameShape : Pattern → Pattern → Bool
   | .big a x, .big b y => a == b && x == y
   | _, _ => false
 
-def Pattern.render (pattern : Pattern) (f : Fin pattern.arity → String) (binder : String := "") : String := Id.run do
-  let args := (List.finRange pattern.arity).map f
-  match pattern with
-  | .big symbol .collection => return s!"({symbol}[{binder} ← {args[0]!}] {args[1]!})"
-  | .big symbol .interval => return s!"({symbol}[{binder} ← {args[0]!}:{args[1]!}] {args[2]!})"
-  | .pieces ps =>
-    let mut text := ""
+/-- Append the pattern and its operands to a single output buffer. Only a written pair of
+opening and closing delimiters supplies its own outer parentheses. -/
+def Pattern.renderInto (pattern : Pattern) (out : String)
+    (field : Fin pattern.arity → String → String) (binder : String := "") : String := Id.run do
+  match pattern, field with
+  | .big symbol .collection, field =>
+    return field (1 : Fin 2) (field (0 : Fin 2) (out ++ "(" ++ symbol ++ "[" ++ binder ++ " ← ") ++ "] ") ++ ")"
+  | .big symbol .interval, field =>
+    let out := field (0 : Fin 3) (out ++ "(" ++ symbol ++ "[" ++ binder ++ " ← ")
+    return field (2 : Fin 3) (field (1 : Fin 3) (out ++ ":") ++ "] ") ++ ")"
+  | .pieces ps, field =>
+    let enclosed := ps.head?.any (fun | .literal _ .opening => true | _ => false) &&
+      ps.getLast?.any (fun | .literal _ .closing => true | _ => false)
+    let mut out := if enclosed then out else out ++ "("
+    let start := out.utf8ByteSize
+    let arity := (Pattern.pieces ps).arity
     let mut ordinal := 0
     let mut previous := TokenRole.word
-    for p in ps do
-      let (s, role) := match p with
-        | .field _ => (args[ordinal]?.getD "", TokenRole.word)
-        | .literal s r => (s, r)
-      if !text.isEmpty && previous != .opening && role != .closing && role != .separator &&
-          role != .trailing && role != .superscript then text := text ++ " "
-      text := text ++ s
-      if p.isField then ordinal := ordinal+1
+    for piece in ps do
+      let role := match piece with | .literal _ role => role | .field _ => .word
+      if out.utf8ByteSize > start && previous != .opening && role != .closing && role != .separator &&
+          role != .trailing && role != .superscript then out := out ++ " "
+      match piece with
+      | .literal text _ => out := out ++ text
+      | .field _ =>
+        if h : ordinal < arity then out := field ⟨ordinal, h⟩ out
+        ordinal := ordinal + 1
       previous := role
-    if ps.head?.any (fun | .literal _ .opening => true | _ => false) && previous == .closing then return text
-    return "(" ++ text ++ ")"
+    return if enclosed then out else out ++ ")"
+
+def Pattern.render (pattern : Pattern) (f : Fin pattern.arity → String) (binder : String := "") : String :=
+  pattern.renderInto "" (fun i out => out ++ f i) binder
 
 end ArtaReader

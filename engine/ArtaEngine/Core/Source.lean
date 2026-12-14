@@ -1,18 +1,53 @@
 module
 public import ArtaEngine.Core.Digest
 
-/-! The two ways bytes enter, one type each.
+/-!
+# Sources, artifacts and file loading
 
-An author's text is a `Source`. How it was saved is not what it says, so its one edge removes a
-leading byte-order mark and the carriage return of each CR LF pair before anything reads or
-hashes it. The edge also keeps where each was, so that a place in the text is named to its author
-by its byte in the file as saved. A machine's record is an `Artifact`: an export, a manifest, a submitted solution. Its
-bytes are its identity, so its edge keeps every one of them, and a `Pin` is compared with
-nothing else. A compiler draws the same line: its lexer normalizes the source program, and an
-object or interface file trusted by hash is read as bytes. -/
+Bytes enter the engine through one of two types: an author's text (`Source`) or a machine record
+(`Artifact`). Both are hashed with SHA-256 on entry, and `Source.drive` is the single entry point
+that supplies an initial `Work` fuel allowance.
+
+## Design decisions
+
+**Separate author text from byte-exact records.** How an author saved a file is not what it says,
+so `Source.receive` drops a leading UTF-8 byte-order mark and the CR of every CR LF pair before
+hashing, while recording their positions so error spans still point at the original file offsets.
+Machine records (`Artifact`: exports, manifests, submitted solutions) are identified by every raw
+byte; nothing is normalized, and only an `Artifact` can be compared against a `Pin`. A compiler
+draws the same line between a normalized source file and a hash-verified object file.
+
+**Sealed constructors enforced by the ownership audit.** Both `Source` and `Artifact` hide their
+constructors, and the build-time ownership audit restricts `Source.mk` and `Artifact.mk` to their
+`receive` functions and restricts `Pin.ofRecord` to `Main`. No downstream code can forge a digest
+or a pin.
+
+**Bounded I/O before hashing.** `loadThrough` reads files in 64 KiB chunks and stops as soon as
+the file reaches `fuel` bytes, so a huge input cannot exhaust memory before `Work` runs.
+
+## The parts of this file
+
+1. Author texts and offset mapping: `Source`, `Source.drive`, `Source.receive`, `Source.fileOffset`
+   and `Source.fileSpan`.
+2. Machine records and pins: `Artifact`, `Artifact.receive`, `Pin`, `Pin.ofRecord` and
+   `Artifact.matches`.
+3. Bounded spans and file loading: `Slice`, `Source.slice`, `Slice.bytes`, `Source.load` and
+   `Artifact.load`.
+
+## Lean notation used here
+
+- `IO α` is a computation that may read files or fail with an I/O error.
+- `Except String α` is a pure result: either `.ok a` or `.error message`.
+-/
 
 public section
 namespace ArtaEngine.Core
+
+/-! ## Author texts and offset mapping
+
+`Source.receive` normalizes line endings and strips a leading UTF-8 BOM, then maps kept offsets
+back to saved file offsets. For example, if a file begins with a 3-byte BOM followed by `"a\r\nb"`,
+kept offset 2 (`'b'`) maps to file offset 6. -/
 
 /-- An author's text in its one saved form: no byte-order mark and no carriage return. Its
 identity is that text. What the edge dropped is kept beside it, only to name places in the file. -/
@@ -72,6 +107,7 @@ def Source.receive (bytes : ByteArray) : IO (Work Source) :=
     match withoutPresentation bytes with
     | .error defect => refuse defect
     | .ok (kept, markBytes, returns) =>
+      -- Charge dropped bytes; `Digest.compute kept` charges `1 + kept.size`, totaling `1 + bytes.size`.
       Work.spend (bytes.size - kept.size)
       return ⟨kept, ← Digest.compute kept, markBytes, returns⟩
 
@@ -96,6 +132,11 @@ def Source.fileOffset (source : Source) (kept : Nat) : Nat :=
 the span's last byte, so a carriage return after that byte is outside the span. -/
 def Source.fileSpan (source : Source) (start stop : Nat) : Nat × Nat :=
   (source.fileOffset start, if start < stop then source.fileOffset (stop - 1) + 1 else source.fileOffset start)
+
+/-! ## Machine records and pins
+
+An `Artifact` hashes its exact bytes, and `Pin` wraps a build-recorded 64-character lowercase hex
+SHA-256 digest. Only `Artifact.matches` compares the two. -/
 
 /-- A machine's record, exactly as received. Nothing is removed and nothing is refused: the
 digest is of every byte, so two records with one digest are one record. -/
@@ -126,6 +167,11 @@ def Pin.ofRecord (record : String) : Except String Pin :=
 of its text, which several files can save. -/
 def Artifact.matches (artifact : Artifact) (pin : Pin) : Bool := artifact.digest.hex == pin.sha256
 
+/-! ## Bounded spans and file loading
+
+A `Slice` carries erased proofs that its byte range `[start, stop)` lies within its `Source`.
+`Source.load` and `Artifact.load` read from disk in bounded chunks before entering `receive`. -/
+
 /-- A half-open byte span of one source, in its kept text. `Source.fileSpan` names it in the file. -/
 structure Slice where
   source : Source
@@ -134,12 +180,14 @@ structure Slice where
   ordered : start ≤ stop
   inBounds : stop ≤ source.bytes.size
 
+/-- Build a validated half-open slice `[start, stop)` into `source`, refusing out-of-range indices. -/
 def Source.slice (source : Source) (start stop : Nat) : Work Slice := do
   Work.spend
   if h : start ≤ stop then
     if k : stop ≤ source.bytes.size then return ⟨source, start, stop, h, k⟩
   refuse "slice outside the source"
 
+/-- Copy the slice's bytes out of its source, charging `1 + (stop - start)` units. -/
 def Slice.bytes (s : Slice) : Work ByteArray := do
   Work.spend (1 + (s.stop - s.start))
   return s.source.bytes.extract s.start s.stop

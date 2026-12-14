@@ -1,6 +1,16 @@
 module
 public import ArtaEngine.Rules.Frames
 
+/-!
+# Split Rule Helpers
+
+Implements the `Split` proof step for propositional single-constructor goals (such as conjunction
+`P ∧ Q` or bi-implication `P ↔ Q`). `splitAt` validates the constructor via `tupleAt` and enforces
+that the goal and all its fields are propositions; `proveParts` then proves each field in
+declaration order, introducing each proved part with `note` so the constructor can be applied to
+its label and later parts may depend on earlier labels.
+-/
+
 public section
 set_option genSizeOf false
 namespace ArtaEngine.Rules
@@ -25,11 +35,13 @@ def proveParts {α : Type} (p : Profile I u)
     Work (Tm I u w × List α) := do
   match labels with
   | [] =>
+    -- Every field is now applied to `ctor`; certify that the completed application proves `goal`.
     p.reader.checkType ctx ctor goal
     return (ctor, [])
   | b :: rest =>
     let some ⟨_, domain, tail⟩ ← type.product? | refuse "missing split field"
     let (proof, child) ← prove i ctx domain
+    -- Enter the labeled assumption before recursing so dependent field domains can cite it.
     let inner ← assumeFact p ctx b domain.claim
     let label ← Tm.build (.var (.here (x := b.id) (s := w)))
     let nextCtor ← Tm.build (.app (← ctor.weaken b.id) label)

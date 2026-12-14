@@ -1,6 +1,13 @@
 import DefinitionPrint
 import Pilot
 
+/-! # Definition printer for the standalone `O-Just` pilot fixture
+
+Render the three blocks of the standalone `DefinitionPilot` documentation fixture (`checkText`
+lowering equation, `O-Just` inference-rule figure checked against `Arta.Derivation.O_Just`, and
+`Arta.Language.met`), verifying that `evalClause` uses only `O_Just` and its premise list matches
+the metatheory constructor in order.
+-/
 namespace DefinitionPrint.Pilot
 open Lean Meta DefinitionPilot
 
@@ -73,6 +80,8 @@ private def figure : MetaM Block := do
     return ⟨"sentences/rule/" ++ label, label,
       [``DefinitionPilot.checkOJust, ctor.name, ``Arta.Language.met], body⟩
 
+/-- Verify `checkText` lowers through `checkOJust` and return the lowering, `O-Just` rule figure,
+and `met` blocks in order. -/
 def blocks : MetaM (List Block) := do
   let calls ← equations ``checkText
   unless calls.any (·.getUsedConstants.contains ``checkOJust) do

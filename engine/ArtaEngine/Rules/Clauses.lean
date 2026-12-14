@@ -1,10 +1,46 @@
 module
+
+/-!
+# Declarative Rule Clauses
+
+The 21 inference rules of Arta's proof language encoded as a typestate-indexed sequence of
+premises. Every rule belongs to one of five judgment kinds (`Kind`), starts at stage `.start`,
+advances through its named premises (`RuleStage`), and ends at `.ready` with `.assemble`.
+
+**Design choices:**
+- **Single source of truth for execution and specification.** Rather than hardcoding each rule's
+  control flow in one file and describing it separately in documentation, `ruleClause` lists the
+  exact premise sequence as data. `ArtaEngine/Rules/Derivation.lean` interprets each `RuleProgram`
+  step to check proofs, while `engine/definition/` inspects `ruleClause` to verify correspondence
+  with the published rule table.
+- **Typestate-indexed stages.** Indexing `RuleProgram` by `(r : RuleId k)` and `RuleStage r`
+  (a GADT / typestate pattern) lets Lean's type checker reject any clause or interpreter that
+  skips, duplicates, or reorders a premise.
+- **No generated `SizeOf` boilerplate.** `set_option genSizeOf false` suppresses automatic
+  well-founded size instances on these large indexed inductives; nothing recurses by `SizeOf` on
+  them.
+
+**Map:**
+- `Kind` and `RuleId` enumerate the five judgment classes and 21 rules.
+- `RuleStage` names the intermediate states reached after each premise of each rule.
+- `RuleProgram` and `ruleClause` assemble the canonical premise chain for every rule.
+
+Lean notation: `inductive RuleId : Kind → Type` defines an indexed family (a GADT); `f <| x` is
+right-associative application `f (x)` used to chain nested constructors without trailing
+parentheses; `abbrev` defines a transparent type alias.
+-/
+
 public section
 set_option genSizeOf false
 namespace ArtaEngine.Rules
 
+/-- The five judgment forms in the proof checker: top-level proof steps (`proof`), subgoal
+obligations (`obligation`), term-level justifications (`justification`), call arguments
+(`argument`), and tuple-literal components (`aComponent`). -/
 inductive Kind where | proof | obligation | justification | argument | aComponent
 
+/-- Identifier for each of the 21 published inference rules, indexed by the judgment `Kind` it
+derives. -/
 inductive RuleId : Kind → Type where
   | oJust : RuleId .obligation
   | jTerm : RuleId .justification
@@ -28,6 +64,8 @@ inductive RuleId : Kind → Type where
   | splitStep : RuleId .proof
   | casesStep : RuleId .proof
 
+/-- Typestate stages within a rule's premise chain. Every rule starts at `.start`, advances
+through rule-specific intermediate stages (one per premise), and finishes at `.ready`. -/
 inductive RuleStage : {k : Kind} → RuleId k → Type where
   | start {k : Kind} {r : RuleId k} : RuleStage r
   | ready {k : Kind} {r : RuleId k} : RuleStage r
@@ -217,11 +255,20 @@ inductive RuleProgram : {k : Kind} → (r : RuleId k) → RuleStage r → Type w
       RuleProgram .casesStep RuleStage.casesStep.armCount
   | assemble {k : Kind} {r : RuleId k} : RuleProgram r .ready
 
+/-! ## Canonical Rule Clauses
+
+`RuleClause r` is a complete premise program for rule `r` starting from `.start`. `ruleClause`
+assigns each of the 21 rules its canonical sequence of premises ending in `.assemble`. -/
+
 variable {k : Kind}
 
+/-- A complete rule program beginning at `.start` and terminating at `.ready`. -/
 abbrev RuleClause (r : RuleId k) := RuleProgram r .start
 
 open RuleProgram in
+/-- Maps each `RuleId` to its canonical premise sequence. Interpreted by
+`ArtaEngine/Rules/Derivation.lean` and audited against the language definition by
+`engine/definition/`. -/
 @[expose] def ruleClause : {k : Kind} → (r : RuleId k) → RuleClause r
   | _, .jTerm => .readsTerm .assemble
   | _, .aTerm => .readsArgument .assemble

@@ -1,15 +1,35 @@
 module
 public import ArtaReader.Key
 
-/-! Election at one instance key. The linker supplies its prior commitments by the same
-interface as a chapter extension. The reader alone supplies ordinary derivations and runs
-the two directed comparisons in the current declaration prefix. -/
+/-!
+# Canonical Instance Election
+
+Implements coherent typeclass dictionary election (`elect`) at a single `Key Γ`. When multiple
+ordinary instance derivations exist for the same key, `elect` checks pairwise definitional
+agreement across all non-displaced candidates, verifies every `Choice` displacement rule (refusing
+gratuitous displacements on freshly declared choices), enforces compatibility with frozen/retained
+commitments from earlier chapters, and deterministically selects one representative.
+
+**Design choices:**
+- **Pairwise two-way agreement (`agree`).** Because bounded kernel conversion is not guaranteed
+  to be transitive or symmetric under resource limits, `elect` checks every required pair directly
+  in both directions (`j.directed a b && j.directed b a`).
+- **Deterministic tie-breaking (`earlier`).** Among surviving agreeing candidates (when no
+  `retained` commitment pins one), non-conjectural candidates beat conjectural ones, sorted
+  deduplicated hole lists are compared lexicographically with `Name.lt`, and finally `Source.lt`
+  orders `host < book < localBinder`.
+- **Two-class `FormulaRead` monad.** Combines `SearchWork` fuel with `Canonical.Error` so parsing
+  and elaboration share one fuel allowance while preserving the distinction between author refusals
+  and engine `noVerdict` outcomes.
+-/
 public section
 namespace ArtaReader.Canonical
 open Lean
 
 variable {Γ : Binders} {k : Key Γ}
 
+/-- Provenance of a candidate dictionary: a fixed host row, a book-declared row, or a local
+instance binder in scope `Γ`. -/
 inductive Source (Γ : Binders) where
   | host (owner row : Name)
   | book (owner row : Name)
@@ -76,6 +96,8 @@ structure Choice (k : Key Γ) where
 
 def Choice.rivals (c : Choice k) : List (Source Γ) := c.firstRival :: c.otherRivals
 
+/-- Sealed result of `elect` at key `k`: the chosen `representative`, all `raw` candidates, all
+applied `choices`, and the sources `displaced` by those choices. -/
 structure Result (k : Key Γ) where
   private mk ::
   representative : Candidate k
@@ -104,6 +126,8 @@ structure Judgments (k : Key Γ) where
   directed : Term Γ → Term Γ → Check Bool
   sameSpelling : Term Γ → Term Γ → Bool
 
+/-- Checks mutual definitional agreement between `a` and `b` using both directions of
+`j.directed`. -/
 def agree (j : Judgments k) (a b : Term Γ) : Check Bool := do
   let fwd ← j.directed a b
   let rev ← j.directed b a
@@ -233,8 +257,9 @@ instance : MonadLift Read FormulaRead where
 instance : MonadLift Search FormulaRead where
   monadLift := ExceptT.adapt .refused
 
-def FormulaRead.result (r : FormulaRead α) (fuel : Nat := Search.defaultFuel) : Canonical.Check α :=
-  (r.run.run' fuel).getD (.error (.noVerdict Search.exhaustedReason))
+def FormulaRead.result (r : FormulaRead α) (fuel : Nat := Search.defaultFuel)
+    (exhausted : String := Search.exhaustedReason) : Canonical.Check α :=
+  (r.run.run' fuel).getD (.error (.noVerdict exhausted))
 
 instance : MonadLift Canonical.Check FormulaRead where
   monadLift r := ExceptT.mk (pure r)

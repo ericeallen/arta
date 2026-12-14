@@ -1,0 +1,4 @@
+Theorem ordered_degrees_independent
+  Let n ∈ ℕ and v : Fin (n + 1) → (F → F).
+  Suppose ∀ i, (v i) has degree i.val.
+  Then v is linearly independent.

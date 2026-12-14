@@ -5,6 +5,45 @@ public import ArtaEngine.Rules.Claims
 public import ArtaEngine.Rules.Cases
 public import ArtaEngine.Rules.Closer
 
+/-!
+# Proof Derivations and Rule Interpreter
+
+The core interpreter for Arta's 21 proof rules. Every rule executes the canonical typestate program
+`ruleClause r` from `ArtaEngine/Rules/Clauses.lean`, threading staged `Evidence` through each
+premise and returning an intrinsically typed `Derivation` whose constructors are `private` to this
+module.
+
+**Design choices:**
+- **Sealed, intrinsically typed derivation trees.** `Derivation profile ctx goal r` indexes every
+  checked proof tree by its context, target claim, and outer rule `r`, and marks all 21
+  constructors `private`. Callers outside this module can inspect the resulting proof term via
+  `Derivation.value`, but can build a `Derivation` only by running `evalRule` (or one of the 21
+  `check*` wrappers) through `RuleInterpreter.fixed`.
+- **Higher-order child callbacks (`CheckChild`).** Instead of coupling the rule engine to a
+  concrete surface AST, `RuleOperands` takes child-checking callbacks parameterized by the exact
+  `Ctx` and `Goal` computed by the parent rule. This guarantees that recursive calls cannot alter
+  their own context or goal.
+- **Typestate-driven execution (`runRule`).** `runRule` recurses structurally on `RuleProgram`
+  (`termination_by structural ... => program`), so Lean checks that every premise in `Clauses.lean`
+  is executed in order and that every rule concludes at `.assemble`, where the assembled term is
+  checked against `goal.claim`.
+- **Sealed interpreter for specification auditing.** Just like `ReadInterpreter` in `Reading.lean`,
+  `RuleInterpreter` keeps its `run` field `private` so `evalRule` and the 21 `check*` entry points
+  can be `@[expose]`d for `engine/definition/` correspondence checks without letting callers run
+  arbitrary `RuleProgram` values.
+
+**Map:**
+- `LetFrame`, `ProductFrame`, `Point`, `Derivation`, `Derivation.value`: typed derivation trees.
+- `Child`, `CheckChild`, `Packed`, `SideProof`, `SideCheck`, `checkSpine`: child-combining helpers
+  and `J-App` spine verification.
+- `RuleOperands`, `Evidence`: rule inputs and per-stage intermediate payloads.
+- `runRule`: the 21-rule premise interpreter.
+- `RuleInterpreter`, `evalRule`, `checkJTerm` … `checkCases`: sealed entry points.
+
+Lean notation: `h ▸ x` transports `x` along an equality proof `h` (`Eq.rec`); `termination_by
+structural ... => program` tells Lean to verify termination by structural descent on `program`.
+-/
+
 public section
 set_option genSizeOf false
 namespace ArtaEngine.Rules
@@ -123,6 +162,7 @@ inductive Derivation (profile : Profile I u) :
 
 variable {profile : Profile I u} {k : Kind} {r : RuleId k}
 
+/-- Extracts the checked proof term (`Tm I u s`) built by a `Derivation`. -/
 @[expose] def Derivation.value {claim : Tm I u s} (d : Derivation profile ctx claim r) : Tm I u s :=
   d.casesOn (motive := fun {w} _ _ {_} _ _ => Tm I u w)
     (fun _ read => read.term) (fun _ read => read.term) (fun _ read => read.term)
@@ -145,6 +185,9 @@ variable {profile : Profile I u} {k : Kind} {r : RuleId k}
     (fun {_ _ _} _ _ _ _ _ value => value)
     (fun {_ _ _} _ _ _ _ _ _ value => value)
 
+/-! ## Child Combinators and Application Spine Checking -/
+
+/-- An existential pair of a rule identifier of kind `kind` and a `Derivation` using that rule. -/
 abbrev Child (profile : Profile I u) (ctx : Ctx I u s) (goal : Tm I u s) (kind : Kind) :=
   (r : RuleId kind) × Derivation profile ctx goal r
 
@@ -153,9 +196,12 @@ indexed by the claim in that goal. -/
 abbrev CheckChild (profile : Profile I u) (ctx : Ctx I u s) (kind : Kind) :=
   (goal : Goal I u s) → Work (Child profile ctx goal.claim kind)
 
+/-- A `Derivation` packaged with its own `Point` (scope, context, goal, and rule) so heterogeneously
+scoped children (from `Split` or `Cases`) can live in one array. -/
 abbrev Packed (profile : Profile I u) (kind : Kind) :=
   (point : Point I u kind) × Derivation profile point.ctx point.goal point.rule
 
+/-- Checked proof of a `Cases` eliminator's optional side condition, indexed by `plan.side`. -/
 private inductive SideProof (profile : Profile I u) (ctx : Ctx I u s) : Option (Goal I u s) → Type where
   | absent : SideProof profile ctx none
   | present {q : Goal I u s} (child : Child profile ctx q.claim .obligation) : SideProof profile ctx (some q)
@@ -200,6 +246,10 @@ private structure HaveChildren (profile : Profile I u) (ctx : Ctx I u s) (_goal 
   obligation : Child profile ctx frame.claim.term .obligation
   body : Child profile frame.inner target .proof
 
+/-- Walks the prepared `J-App` spine slot by slot: checks each written argument against the
+progressively instantiated Pi domain (certifying conversion if the reader's annotation differs
+structurally), verifies terms/holes match preparation and closers match their site, type-checks
+every argument, and returns the applied proof term with its checked argument derivations. -/
 private def checkSpine (profile : Profile I u) (ctx : Ctx I u s) (frame : AppFrame profile ctx)
     (arguments : Array (CheckChild profile ctx .argument)) :
     Work (Tm I u s × Array ((domain : Tm I u s) × Child profile ctx domain .argument)) := do
@@ -234,6 +284,13 @@ private def checkSpine (profile : Profile I u) (ctx : Ctx I u s) (frame : AppFra
     type ← tail.instantiate arg
   return (fn, children)
 
+/-! ## Rule Operands, Staged Evidence, and Interpreter
+
+`RuleOperands` bundles the inputs for each `RuleId`, `Evidence` defines the intermediate type
+carried at each `RuleStage`, and `runRule` steps through the canonical `RuleProgram` until
+`.assemble` builds and checks the final `Derivation`. -/
+
+/-- Inputs required to check one instance of rule `r` at `(ctx, goal)`. -/
 inductive RuleOperands (profile : Profile I u) :
     {s : Scope} → Ctx I u s → Goal I u s → {k : Kind} → RuleId k → Type where
   | jTerm {s : Scope} {ctx : Ctx I u s} {goal : Goal I u s} (tree : profile.reader.Tree s .raw) : RuleOperands profile ctx goal .jTerm
@@ -312,6 +369,8 @@ private structure ComparedDomain (profile : Profile I u) (ctx : Ctx I u s) (x : 
 
 variable {goal : Goal I u s}
 
+/-- Maps each `(rule, stage)` pair to the exact intermediate evidence available upon reaching that
+stage in `runRule`. -/
 private def Evidence : {k : Kind} → {r : RuleId k} → RuleOperands profile ctx goal r → RuleStage r → Type
   | _, _, _, .start => Unit
   | _, _, .jTerm tree, .ready => Written profile ctx tree (some goal.claim)
@@ -447,6 +506,8 @@ private def Evidence : {k : Kind} → {r : RuleId k} → RuleOperands profile ct
 
 -- Elaborating the exhaustive, dependently indexed table is larger than a single row.
 set_option maxHeartbeats 800000 in
+/-- Executes one `RuleProgram` step by step, checking every premise in `Clauses.lean` order and
+returning a sealed `Derivation` at `.assemble`. -/
 private def runRule : {k : Kind} → {r : RuleId k} → {stage : RuleStage r} → RuleProgram r stage →
     (input : RuleOperands profile ctx goal r) → Evidence input stage → Work (Derivation profile ctx goal.claim r)
   | _, _, _, .readsTerm next, .jTerm tree, _ => do
@@ -736,6 +797,12 @@ private def runRule : {k : Kind} → {r : RuleId k} → {stage : RuleStage r} �
 
 termination_by structural _ _ _ program _ _ => program
 
+/-! ## Sealed Interpreter and Public Entry Points
+
+`RuleInterpreter.fixed` hides `runRule` behind a `private` field so `evalRule` and the 21
+`check*` wrappers below can expose which `ruleClause` they invoke while preventing external code
+from constructing derivations via custom `RuleProgram`s. -/
+
 /-- The sealed interpreter gives evalRule access to the implementation at
 the table's chosen program. Its only public operation takes a fixed rule ID. -/
 structure RuleInterpreter where
@@ -744,8 +811,10 @@ structure RuleInterpreter where
     {ctx : Ctx I u s} → {goal : Goal I u s} → {k : Kind} → {r : RuleId k} → RuleClause r →
     RuleOperands profile ctx goal r → Work (Derivation profile ctx goal.claim r)
 
+/-- The sole `RuleInterpreter` instance, invoking `runRule` from empty initial evidence. -/
 def RuleInterpreter.fixed : RuleInterpreter := ⟨fun clause input => runRule clause input ()⟩
 
+/-- Runs the canonical `ruleClause r` on `input` through `RuleInterpreter.fixed`. -/
 @[expose] def evalRule (r : RuleId k) (input : RuleOperands profile ctx goal r) : Work (Derivation profile ctx goal.claim r) :=
   RuleInterpreter.fixed.casesOn fun run => run (ruleClause r) input
 

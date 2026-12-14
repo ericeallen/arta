@@ -1,7 +1,11 @@
 """The modular worker's pinned Lean compiler: where a checkout finds it, and the check that it is there.
 
-Every step that compiles or runs the modular worker resolves its compiler here, so that a missing or
-wrong compiler fails at once with a message naming the path searched and the version required.
+The ConLeche modular checker and `ArtaModules` library are pinned to Lean 4.35.0 (commit
+`eb6cafb7290e8bd5f2937522d8d804f58f02bafc`), separate from the repository's main Lean 4.36
+toolchain. Every step that compiles or runs the modular worker resolves and validates its compiler
+here (stripping `FOREIGN` Lean/Lake environment variables from any enclosing 4.36 session and
+checking `lean --githash` through the Lean gate), so a missing or mismatched compiler fails at once
+with a message naming the paths searched and the exact revision required.
 
     python3 -m engine.modules.toolchain    prints the compiler's root, or names what is missing and exits 1
     python3 -m engine.modules.toolchain --exec COMMAND...    checks the compiler, then runs the command

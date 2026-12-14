@@ -5,6 +5,25 @@ public import ArtaReader.Tokens
 public import ArtaReader.BookPattern
 public import ArtaReader.Admission
 
+/-!
+# Book Notation Tables and Admitted Spacing Masks
+
+Connects book-declared `Pattern` shapes to their kernel `Meaning` (either a checked `Template` or
+an application of a preceding structure field) and manages the immutable `BookTable` used by the
+parser.
+
+**Design choices:**
+- **Precomputed spacing masks (R4).** When `BookTable.declare` adds a row, `lexicalMasks` tests
+  every inter-piece space/no-space bitmask against double-parenthesized operand representatives
+  (`((z))`) using the lexer (`Tokens.read`), storing only the gap masks that lex back to the exact
+  expected token roles. Both the parser (`Parser.lean`) and grouped-operand verification
+  (`Grouped.lean`) reuse these masks.
+- **Persistent functional updates.** `BookTable.declare` checks the owner name and the pattern's
+  rules, runs grammar admission (`Admission.declare`) on the table with the new row, extends the
+  parser's precedence, and computes the spacing masks before returning a new `BookTable`, leaving the
+  previous table untouched on refusal.
+-/
+
 public section
 namespace ArtaReader
 open Lean
@@ -38,14 +57,23 @@ def Meaning.apply {m : Type → Type} [Monad m] [MonadExceptOf String m]
   | .priorField _ order, ref, _, read, _, _ => do
     let value ← order.foldlM (init := Term.var ref.val.val) fun f j => do
       let .forallE _ d _ _ := unwrapType (← (← context).typeOf f) | throw "expected function field"
-      return .app f (← read j (some d))
+      (← context).apply f #[← read j (some d)]
     return (value, false)
 
+/-- One declared book notation row pairing its qualified owner, surface `Pattern`, precedence
+`Group`, and elaboration `Meaning`. -/
 structure BookRow where
   owner : Name
   pattern : Pattern
   group : Group
   meaning : Meaning pattern.arity
+
+/-- The token that selects an ordinary row. A generator has its own header parser. -/
+def BookRow.head? (r : BookRow) : Option Grammar.Head :=
+  match r.pattern with
+  | .pieces (.literal s role :: _) => some (.initial (.token s role))
+  | .pieces (.field _ :: .literal s role :: _) => some (.afterHole (.token s role))
+  | .pieces _ | .big .. => none
 
 structure Representative where
   text : String
@@ -95,20 +123,25 @@ def spelling (parts : List Representative) (gaps : List Bool) : Read String := d
 
 end Representative
 
+/-- Immutable table of admitted book rows, their combined `Precedence` order, and the vector of
+admitted inter-piece spacing masks (`spacings[i]` for `rows[i]`). -/
 structure BookTable where
   private mk ::
   rows : List BookRow
   order : Precedence
   spacings : Vector (List (List Bool)) rows.length
+  /-- The admission of the fixed table with `rows`. With no rows it is the fixed table's own
+  (`Admission.fixedAdmitted`), taken at the first declaration. -/
+  private admitted : Option Admission.Admitted
 
 namespace BookTable
-def empty : BookTable := ⟨[], .fixed, #v[]⟩
+def empty : BookTable := ⟨[], .fixed, #v[], none⟩
 
 def operators (t : BookTable) : List String := t.rows.flatMap fun r =>
   match r.pattern with
   | .big s _ => [s]
   | .pieces ps => ps.filterMap fun
-    | .literal s .binary | .literal s .leading | .literal s .trailing => some s
+    | .literal s role => if role.isSymbol then some s else none
     | _ => none
 
 def generators (t : BookTable) : List String := t.rows.filterMap fun r =>
@@ -142,26 +175,28 @@ where
     | 0 => let gaps := rev.reverse; return if ← accepted gaps then [gaps] else []
     | k+1 => return (← enumerate k (false :: rev) accepted) ++ (← enumerate k (true :: rev) accepted)
 
-/-- Declarations are immutable. Failure cannot install half a table; the
-caller still owns the preceding value. -/
-def declare (t : BookTable) (r : BookRow) (groups : List (Group × Association))
-    (edges : List (Group × Group)) : Search BookTable := do
-  if r.owner.isAnonymous || (`Arta).isPrefixOf r.owner || privateHostName r.owner then throw "reserved row owner"
+/-- Declarations are immutable. Failure cannot install half a table; the caller still owns the
+preceding value. A row the author must change is refused, with admission's problems; a disagreement
+among the engine's own tables gets no verdict. -/
+def declare (t : BookTable) (r : BookRow) (span : OperandSpan) (groups : List (Group × Association))
+    (edges : List (Group × Group)) : FormulaRead BookTable := do
+  if r.owner.isAnonymous || (`Arta).isPrefixOf r.owner || privateHostName r.owner then
+    throw (.refused "reserved row owner")
   Lexicon.owner r.owner
   Admission.checkPattern r.pattern
-  if let .big .. := r.pattern then
-    unless r.group == .fixed .generator do throw "a generator must join the generator precedence group"
-    for (a,b) in edges do
-      if (a == r.group || b == r.group) && !t.order.tighter a b then throw "incompatible generator precedence edge"
-  if t.rows.any (·.owner == r.owner) then throw s!"duplicate row owner {r.owner}"
-  if let .pieces ps := r.pattern then
-    if Admission.fixedShape ps then throw s!"duplicate fixed shape at {r.owner}"
-  if let some previous := t.rows.find? (·.pattern.sameShape r.pattern) then
-    throw s!"duplicate active shape at {previous.owner} and {r.owner}"
-  let order ← t.order.extend groups edges
-  let _ ← order.association r.group
+  let some prior := t.admitted <|> Admission.fixedAdmitted.get
+    | throw (.noVerdict "the fixed notation table failed admission")
+  let admitted ← match ← Admission.declare prior r.owner span r.pattern r.group
+      (groups.map fun (g, a) => (Grammar.GroupId.ofGroup g, a))
+      (edges.map fun (high, low) => (Grammar.GroupId.ofGroup high, Grammar.GroupId.ofGroup low)) with
+    | .ok admitted => pure admitted
+    | .error ps => throw (.refused (Admission.describe ps))
+  -- Admission's G1, G2 and A6 refuse every declaration the parser's precedence would.
+  let order ← match t.order.extend groups edges with
+    | .ok order => pure order
+    | .error why => throw (.noVerdict s!"precedence disagrees with admission: {why}")
   let rows := t.rows ++ [r]
-  let proposed : BookTable := ⟨rows, order, Vector.replicate rows.length []⟩
+  let proposed : BookTable := ⟨rows, order, Vector.replicate rows.length [], some admitted⟩
   let spacings ← Vector.ofFnM fun i => lexicalMasks proposed (rows.get i).pattern
   return {proposed with spacings}
 

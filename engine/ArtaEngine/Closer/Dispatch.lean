@@ -5,6 +5,14 @@ public import ArtaEngine.Closer.Verify.Records
 public import ArtaEngine.Closer.RequestPipe
 
 public section
+/-! # End-to-end closer slot dispatch and readback
+
+Orchestrate one closer slot from `prepare` through reply verification, credit checking, and chapter
+theorem installation (`Slot.check`, `Slot.judge`, `Slot.readback`). Zero-auxiliary bracket replies
+take a direct path (`Verify.installResult` + `Verify.directCredit`), whereas `evident` calls and
+replies with auxiliaries run `Verify.assemble`, install checked auxiliaries via `p.withRecords`,
+and install a `.contradiction` or `.direct` theorem; `Slot.readback` maps `Transport.noVerdict` to
+`Work.unavailable (.process ...)` so launcher failures never look like mathematical refusals. -/
 namespace ArtaEngine.Closer.Dispatch
 open Core
 open HelperProjection (Projection)
@@ -22,16 +30,20 @@ private def prepareView {I : Frozen} (p : Projection I) (ps : Array Name) {s : S
     (q : ScopedRequest p.real.interface ps.size s) (v : View p.real.interface) : Work (Slot p ps s) := do
   return ⟨q.ctx, q.goal, v, ← v.prepareRows ps q⟩
 
+/-- Slice `p` for `q` via `p.viewFor` and seal the wire request into a `Slot`. -/
 def prepare {I : Frozen} (p : Projection I) (ps : Array Name) {s : Scope}
     (q : ScopedRequest p.real.interface ps.size s) : Work (Slot p ps s) := do
   prepareView p ps q (← p.viewFor q)
 
+/-- Sealed `ARTA-Q2` wire payload ready for `launchRows`. -/
 def Slot.encoded {I : Frozen} {p : Projection I} {ps : Array Name} {s : Scope}
     (q : Slot p ps s) : Codec.Encoded := q.prepared.encoded
 
+/-- Eligible fact catalog `Φ` for `q` (empty for bracket calls). -/
 def Slot.catalog {I : Frozen} {p : Projection I} {ps : Array Name} {s : Scope} (q : Slot p ps s) :=
   q.prepared.catalog
 
+/-- True when `q` is an `evident` inspection slot. -/
 def Slot.isEvident {I : Frozen} {p : Projection I} {ps : Array Name} {s : Scope} (q : Slot p ps s) :=
   q.prepared.isEvident
 
@@ -43,6 +55,7 @@ structure CheckedLeaf (u : Nat) where
   mode : CreditMode
   evidence : Verify.Evidence u
 
+/-- Decode, verify, credit-check, and install a closer reply (`ReplyInput`) into the chapter. -/
 def Slot.check {I : Frozen} {p : Projection I} {ps : Array Name} {s : Scope}
     (q : Slot p ps s) (site : RecordSite) (slot : BinderId) (input : ReplyInput q.catalog) (treeLimit : Nat) :
     Work (Tm p.real.interface ps.size [] × CheckedLeaf ps.size) :=
@@ -71,6 +84,8 @@ def Slot.judge {I : Frozen} {p : Projection I} {ps : Array Name} {s : Scope}
     (reply : ByteArray) (treeLimit : Nat) :=
   q.check site id (.bytes source reply) treeLimit
 
+/-- Judge a `Transport` result: forward `.complete` to `Slot.judge` and map `.noVerdict` to
+`Work.unavailable (.process ...)`. -/
 def Slot.readback {I : Frozen} {p : Projection I} {ps : Array Name} {s : Scope}
     (q : Slot p ps s) (site : RecordSite) (id : BinderId) (source : CandidateSource)
     (transport : Transport) (treeLimit : Nat) : Work (Tm p.real.interface ps.size [] × CheckedLeaf ps.size) :=

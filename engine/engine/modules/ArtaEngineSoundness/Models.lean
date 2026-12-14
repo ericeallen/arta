@@ -2,8 +2,13 @@ import ArtaEngineSoundness.Modular
 import ArtaModules.Provider
 import ConLeche.MainTheorem
 
-/-! The pinned checker supplies models for the records in completed modular jobs.
-The executable only imports the checks, while this library proves their consequences. -/
+/-! # Set-theoretic model soundness for modular jobs
+
+Prove that every `CheckedDevelopment` and `CheckedProvider` accepted by the modular worker has a
+set-theoretic model in ConLeche's `SetTheory V` (`modelsOfModules`, `modelOfProvider`), pinning the
+axiom footprint to `propext`, `Classical.choice`, and `Quot.sound`. The `Worker` binary imports the
+executable `ArtaModules` checks (plus JSON parsing and `Verdict`), not `ArtaEngineSoundness` or
+`ConLeche.MainTheorem`. -/
 namespace ArtaEngineSoundness
 open ConLeche ConLeche.SetTheory ArtaModules
 
@@ -28,12 +33,8 @@ theorem modelOfProvider (V : Type u) [SetTheory V] (checked : CheckedProvider) :
   · rw [checked.challengeChecked]
     rfl
 
-/-- info: 'ArtaEngineSoundness.modelsOfModules' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms modelsOfModules
+#assert_axioms modelsOfModules [propext, Classical.choice, Quot.sound]
 
-/-- info: 'ArtaEngineSoundness.modelOfProvider' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms modelOfProvider
+#assert_axioms modelOfProvider [propext, Classical.choice, Quot.sound]
 
 end ArtaEngineSoundness

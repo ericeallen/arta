@@ -2,6 +2,41 @@ module
 public import ArtaEngine.Rules.Reading
 import ArtaEngine.Core.Interface
 
+/-!
+# Citation and Reason Checking
+
+Checks that every item a proof step cites in its reason (`by h, Theorem 1`, or `Hence`) actually
+contributes to the checked proof term. This prevents decorative citations that appear in the
+surface prose without entering the proof.
+
+**Design choices:**
+- **Calling-convention-aware occurrence credit.** A naive free-variable scan would credit a
+  hypothesis or lemma that appears only inside an inferred type argument or an eliminator motive.
+  `Reading.layer` runs a single bottom-up fold (`Tm.fold`) over the proof term, consulting each
+  head constant's `Tm.convention` (from its signature alone, never binder hints) to split positions
+  into `.former` (dropped), `.inferred` (`anywhere` only), and `.explicit` (both). `occurrencesIn`
+  then credits facts and global results only from `explicit`, while crediting data variables and
+  data constants from `anywhere`.
+- **Equation-aware data and definition citations.** Citing a global data declaration succeeds if
+  either the declaration or any of its defining equations (`Language.equations`) occurs; citing a
+  local definition succeeds if the local or any fact marked as its defining equation
+  (`Language.mark`) occurs.
+- **Sealed language capability.** `Language` keeps its classifier, base-set, equation, and
+  definition-mark hooks `private`; `Language.met` eliminates it internally via `casesOn` so it can
+  stay `@[expose]` for specification checks without letting callers construct a custom `Language`.
+
+**Map:**
+- `LocalRef`, `Citation`, `Reason`: resolved citations attached to an obligation.
+- `Occurrences`, `DeclClass`, `Language`: credited occurrences and the language-supplied hooks.
+- `Reading`, `headConvention`, `Reading.layer`, `occurrencesIn`, `usesEither`: the single-pass
+  occurrence fold.
+- `Language.met`: the full reason-checking judgment.
+
+Lean notation: `let mut x := ...` declares a local mutable accumulator inside a `do` block;
+`for x in xs do` iterates with `Work.spend` metering; `s!"..."` is string interpolation;
+`arr[i]?.getD d` indexes safely into an `Array` with default `d`.
+-/
+
 public section
 set_option genSizeOf false
 namespace ArtaEngine.Rules
@@ -14,11 +49,15 @@ structure LocalRef (s : Scope) where
   id : BinderId
   pos : At id s
 
+/-- One named item in a proof step's citation list: a global theorem (`result`), a global data
+declaration (`data`), or a local `let`-binding (`definition`). -/
 inductive Citation (I : Frozen) (s : Scope) where
   | result (g : Global I)
   | data (g : Global I)
   | definition (x : LocalRef s)
 
+/-- Resolved reason attached to an obligation: cited local facts, named citations, and whether the
+step used `Hence` (which requires at least one local fact in the proof). -/
 structure Reason (I : Frozen) (s : Scope) where
   facts : Array (LocalRef s) := #[]
   citations : Array (Citation I s) := #[]
@@ -46,9 +85,14 @@ private def Occurrences.underBinder {b : BinderId} (uses : Occurrences I (b :: s
     if let some outer := outer? ref.pos then refs := refs.push outer
   return ⟨refs, uses.globals⟩
 
+/-- Language-level classification of a global declaration as either a provable `result` (theorem
+or lemma) or a `data` declaration (type, function, or constructor). -/
 inductive DeclClass where | result | data
   deriving BEq
 
+/-- Sealed hooks supplied by the host language to classify globals (`classify`), identify base
+results (`inBase`), map data declarations to their equational lemmas (`equations`), and identify
+which local facts serve as defining equations for a local definition (`mark`). -/
 structure Language (I : Frozen) (u : Nat) where
   private mk ::
   private classify : Global I → Work DeclClass
@@ -56,18 +100,29 @@ structure Language (I : Frozen) (u : Nat) where
   private equations : Global I → Work (Array (Global I))
   private mark : {w : Scope} → Ctx I u w → LocalRef w → Work (Option BinderId)
 
+/-- Returns `true` when `g` is classified as a `.result` and does not belong to the language's
+ambient base library (so citing or using it counts as a non-base result use). -/
 def Language.resultOutsideBase (language : Language I u) (g : Global I) : Work Bool := do
   match ← language.classify g with
   | .result => return !(← language.inBase g)
   | .data => return false
 
+/-- Returns `true` when `g` is classified as a `.result`. -/
 def Language.isResult (language : Language I u) (g : Global I) : Work Bool := do
   return (← language.classify g) == .result
 
+/-- Returns `true` when `g` belongs to the ambient base library. -/
 def Language.isBase (language : Language I u) (g : Global I) := language.inBase g
 
+/-- If `ref` is the defining-equation hypothesis created for a local `let`-definition, returns that
+definition's `BinderId`; otherwise returns `none`. -/
 def Language.markedFor (language : Language I u) (ctx : Ctx I u s) (ref : LocalRef s) :=
   language.mark ctx ref
+
+/-! ## Occurrence Fold
+
+`Reading.layer` executes one bottom-up step of `Tm.fold`, tracking both `explicit` and `anywhere`
+occurrences while resolving the calling convention along each constant-headed application spine. -/
 
 /-- What the fold reads in a subterm. `explicit` holds the occurrences reached only through
 explicit places: heads, explicit arguments, λ and let bodies, let values and projected structures.
@@ -102,10 +157,12 @@ private def Reading.layer (reader : Reader I u) {w : Scope} (layer : Layer I u U
     return ⟨⟨base.explicit.locals, base.explicit.globals.push g⟩,
       ⟨base.anywhere.locals, base.anywhere.globals.push g⟩, none, 0, #[]⟩
   | .app fn arg =>
+    -- Compute the head constant's calling convention once, at the first argument of the spine.
     let convention ← match fn.applied, fn.head with
       | 0, some ⟨g, us⟩ => headConvention reader g us
       | _, _ => pure fn.convention
     let next := {fn with applied := fn.applied + 1, convention}
+    -- Past the declared convention length, treat extra arguments as explicit.
     match convention[fn.applied]?.getD .explicit with
     | .former => return next
     | .inferred => return {next with anywhere := ← fn.anywhere.append arg.anywhere}
@@ -114,6 +171,7 @@ private def Reading.layer (reader : Reader I u) {w : Scope} (layer : Layer I u U
                         anywhere := ← fn.anywhere.append arg.anywhere}
   | .bind kind _ _ domain body =>
     let anywhere ← domain.anywhere.append (← body.anywhere.underBinder)
+    -- Pi types are type-level formers, so they contribute no explicit proof-term occurrences.
     let explicit ← match kind with
       | .lam => body.explicit.underBinder
       | .pi => pure .empty
@@ -153,6 +211,8 @@ def Language.occurrencesIn (language : Language I u) (reader : Reader I u) (ctx 
     unless ← language.isResult g do globals := globals.push g
   return ⟨locals, globals⟩
 
+/-- Returns `true` if `term` has a credited occurrence of either binder `first` or `second`.
+Used by `chooseStep` to enforce that at least the witness or its property fact is used. -/
 def Language.usesEither (language : Language I u) (reader : Reader I u) (ctx : Ctx I u s)
     (term : Tm I u s) (first second : BinderId) : Work Bool := do
   for ref in (← language.occurrencesIn reader ctx term).locals do

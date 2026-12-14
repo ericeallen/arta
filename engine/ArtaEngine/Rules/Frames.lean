@@ -1,6 +1,16 @@
 module
 public import ArtaEngine.Rules.Signature
 
+/-!
+# Binder Introduction and Branch Frames
+
+Helpers for introducing non-shadowing user-written binders (`checkWrittenGroup` checks siblings and
+`p.data.visible ctx`) and building multi-binder sub-contexts (`Branch`) used by `Split`, `Cases`,
+`Have`, `Suppose`, and `Choose`. Each `Branch.push` pairs a context extension with a `close`
+continuation and `Assignment` substitution so the closed proof term matches the context's exact
+binder order, domains, values, and `nondep` flags; `Branch.copy` preserves binder roles and
+reindexed defining-equation marks. -/
+
 public section
 set_option genSizeOf false
 namespace ArtaEngine.Rules
@@ -12,9 +22,11 @@ private def binderHint : Option Ident → Hint
   | some token => {name := .mkSimple token.spelling}
   | none => {}
 
+/-- Builds a lambda abstraction `λ b : domain => body` carrying `b`'s surface spelling hint. -/
 def Binder.lam (b : Binder) (domain : Tm I u s) (body : Tm I u (b.id :: s)) : Work (Tm I u s) :=
   Tm.build (.bind .lam b.id (binderHint b.name) domain body)
 
+/-- Builds a dependent `let` expression (`nondep = false`) binding `b : type := value` in `body`. -/
 def Binder.letE (b : Binder) (type value : Tm I u s) (body : Tm I u (b.id :: s)) : Work (Tm I u s) :=
   Tm.build (.letE b.id (binderHint b.name) false type value body)
 
@@ -44,19 +56,26 @@ def introduceWritten (p : Profile I u) (ctx : Ctx I u s) (b : Binder) (domain : 
   checkWrittenGroup p ctx #[b]
   extendLocal p ctx b.id (binderHint b.name) domain (← classify) (value.map (·, false))
 
+/-- Introduces a fresh local proposition assumption `b : claim`, refusing if `claim` is not in
+`Prop` or if `b` shadows a visible name. -/
 def assumeFact (p : Profile I u) (ctx : Ctx I u s) (b : Binder) (claim : Tm I u s) :
     Work (Ctx I u (b.id :: s)) :=
   introduceWritten p ctx b claim do
     let .proposition ← p.reader.domainClass ctx claim | refuse "the new hypothesis requires a proposition"
     pure .proposition
 
+/-- Assembles an `Arta.Rule.note` application introducing `h : claim` proved by `proof` before
+continuing with `body : goal`. -/
 def note (h : Binder) (claim goal proof : Tm I u s) (body : Tm I u (h.id :: s)) : Work (Tm I u s) := do
   applyRule `Arta.Rule.note #[] #[claim, goal, proof, ← h.lam claim body]
+
+/-! ## Scope Assignments and Branch Frames -/
 
 /-- A substitution for the free identities of a source term. Bound positions
 are handled by Core's capture-avoiding substitution, including in domains. -/
 abbrev Assignment (I : Frozen) (u : Nat) (s : Scope) := BinderId → Work (Tm I u s)
 
+/-- Looks up `id` in scope `s`, returning its de Bruijn proof `At id s` or refusing if absent. -/
 def localPosition (s : Scope) (id : BinderId) : Work (LocalRef s) := do
   let rec find : (w : Scope) → Work (LocalRef w)
     | [] => refuse "binder is absent from the selected context"
@@ -67,11 +86,15 @@ def localPosition (s : Scope) (id : BinderId) : Work (LocalRef s) := do
       return ⟨y, .there p⟩
   find s
 
+/-- The identity assignment mapping every `BinderId` in scope `s` to its own local variable. -/
 def Assignment.locals : Assignment I u s := fun id => do Tm.build (.var (← localPosition s id).pos)
 
+/-- Updates assignment `a` so that `id` maps to `v` while all other binder IDs delegate to `a`. -/
 def Assignment.set (a : Assignment I u s) (id : BinderId) (v : Tm I u s) : Assignment I u s :=
   fun key => do Work.spend; if key == id then return v else a key
 
+/-- Transports `term` from scope `s` to scope `t` by applying assignment `a` to every free
+variable via capture-avoiding substitution (`Tm.subst`). -/
 def transport (a : Assignment I u t) (term : Tm I u s) : Work (Tm I u t) :=
   term.subst fun {id} _ => a id
 
@@ -83,9 +106,12 @@ structure Branch (I : Frozen) (u : Nat) (s : Scope) where
   assign : Assignment I u scope
   close : Binding → Tm I u scope → Work (Tm I u s)
 
+/-- Starts an empty `Branch` at context `ctx` with an identity `close` wrapper. -/
 def Branch.root (ctx : Ctx I u s) (assign : Assignment I u s := .locals) : Branch I u s :=
   ⟨s, ctx, assign, fun _ e => pure e⟩
 
+/-- Records one newly pushed local binder `id` (replacing `source` in `assign`) and wraps `close`
+with the matching `.bind` or `.letE` constructor. -/
 private def Branch.push (frame : Branch I u s) (source id : BinderId) (child : Ctx I u (id :: frame.scope))
     (hint : Hint) (domain : Tm I u frame.scope) (value : Option (Tm I u frame.scope × Bool) := none) :
     Branch I u s :=
@@ -98,6 +124,7 @@ private def Branch.push (frame : Branch I u s) (source id : BinderId) (child : C
       | none => Tm.build (.bind k id hint domain body)
     frame.close k node⟩
 
+/-- Extends `frame` with a fresh user-written assumption `b : domain` of class `cls`. -/
 def Branch.assumeWritten (frame : Branch I u s) (p : Profile I u) (b : Binder)
     (domain : Tm I u frame.scope) (cls : Class u) : Work (Branch I u s) := do
   let child ← introduceWritten p frame.ctx b domain (pure cls)

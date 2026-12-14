@@ -169,3 +169,415 @@ path = "engine/engine/reader/ArtaReader/Unicode.lean"
 precedence = "override"
 SPDX-FileCopyrightText = ["2024 Unicode, Inc.", "2026 Eric Allen"]
 SPDX-License-Identifier = "Apache-2.0 AND Unicode-3.0"
+
+# Arta’s registration tools, metadata, fixtures, and validation harness.
+[[annotations]]
+path = [
+    "engine/.gitignore",
+    "engine/engine/registration/RegisteredHeading.lean",
+    "engine/engine/registration/build.py",
+    "engine/engine/registration/registry.json",
+    "engine/engine/registration/tail.py",
+    "engine/tests/steps.sh",
+    "engine/validation/arta-engine/closer-launcher/FixtureView.lean",
+    "engine/validation/arta-engine/closer-launcher/compile-fixture-view.sh",
+    "engine/validation/arta-engine/closer-launcher/reply-bounds/ReplyBounds.lean",
+    "engine/validation/arta-engine/closer-launcher/reply-bounds/check.sh",
+    "engine/validation/arta-engine/helper/EquationControls.lean",
+    "engine/validation/arta-engine/helper/EquationReference.lean",
+    "engine/validation/arta-engine/helper/Fixture.lean",
+    "engine/validation/arta-engine/helper/equations.sh",
+    "engine/validation/arta-engine/integration/core3-records/Hash.lean",
+    "engine/validation/arta-engine/kernel/Auxiliaries.lean",
+    "engine/validation/arta-engine/kernel/ExportHoles.lean",
+    "engine/validation/arta-engine/kernel/Fixture.lean",
+    "engine/validation/arta-engine/kernel/LiftChapter.lean",
+    "engine/validation/arta-engine/kernel/MutualTarget.lean",
+    "engine/validation/arta-engine/kernel/Other.lean",
+    "engine/validation/arta-engine/kernel/PrimitiveResults.lean",
+    "engine/validation/arta-engine/kernel/RecordFixture.lean",
+    "engine/validation/arta-engine/kernel/WireCount.lean",
+    "engine/validation/arta-engine/kernel/WireCountImports.lean",
+    "engine/validation/arta-engine/kernel/admitted_axioms.py",
+    "engine/validation/arta-engine/kernel/check-stack.sh",
+    "engine/validation/arta-engine/kernel/extra_declarations.py",
+    "engine/validation/arta-engine/kernel/fixtures.sh",
+    "engine/validation/arta-engine/kernel/generated_spellings.py",
+    "engine/validation/arta-engine/kernel/primitives.py",
+    "engine/validation/arta-engine/kernel/reference.py",
+    "engine/validation/arta-engine/kernel/run.sh",
+    "engine/validation/arta-engine/kernel/shared_work.py",
+    "engine/validation/arta-engine/kernel/test_lake_targets.py",
+    "engine/validation/arta-engine/kernel/test_link.py",
+    "engine/validation/arta-engine/kernel/test_verdict.py",
+    "engine/validation/arta-engine/kernel/wire-count.sh",
+    "engine/validation/arta-engine/kernel/wire_count_controls.py",
+    "engine/validation/arta-engine/modules/AdapterControls.lean",
+    "engine/validation/arta-engine/modules/LevelControls.lean",
+    "engine/validation/arta-engine/modules/LinkControls.lean",
+    "engine/validation/arta-engine/modules/ManifestControls.lean",
+    "engine/validation/arta-engine/modules/ShapeControls.lean",
+    "engine/validation/arta-engine/modules/SourceBoundary.lean",
+    "engine/validation/arta-engine/modules/TraversalControls.lean",
+    "engine/validation/arta-engine/modules/bessel/headings.json",
+    "engine/validation/arta-engine/modules/linear_map_zero/headings.json",
+    "engine/validation/arta-engine/modules/norm_basic/headings.json",
+    "engine/validation/arta-engine/modules/ordered_degrees_independent/headings.json",
+    "engine/validation/arta-engine/modules/ordered_degrees_independent/interface.bin",
+    "engine/validation/arta-engine/modules/ordered_degrees_independent/printed.arta",
+    "engine/validation/arta-engine/modules/orthogonality_zero/headings.json",
+    "engine/validation/arta-engine/modules/orthonormal_length_dim/headings.json",
+    "engine/validation/arta-engine/modules/orthonormal_linIndep/headings.json",
+    "engine/validation/arta-engine/modules/parallelogram/README.md",
+    "engine/validation/arta-engine/modules/parallelogram/headings.json",
+    "engine/validation/arta-engine/modules/parallelogram/stage_book.py",
+    "engine/validation/arta-engine/modules/probe_controls.py",
+    "engine/validation/arta-engine/modules/pythagoras/headings.json",
+    "engine/validation/arta-engine/modules/scalar_neg_smul/headings.json",
+    "engine/validation/arta-engine/modules/scalar_neg_smul/interface.bin",
+    "engine/validation/arta-engine/modules/scalar_neg_smul/printed.arta",
+    "engine/validation/arta-engine/modules/worker_controls.py",
+    "engine/validation/arta-engine/modules/zero_smul/headings.json",
+    "engine/validation/arta-engine/reader/ApplicationTests.lean",
+    "engine/validation/arta-engine/reader/BinderIndexParity.lean",
+    "engine/validation/arta-engine/reader/BookInputTests.lean",
+    "engine/validation/arta-engine/reader/BoundsTests.lean",
+    "engine/validation/arta-engine/reader/ChargedComparisons.lean",
+    "engine/validation/arta-engine/reader/ErasureCompare.lean",
+    "engine/validation/arta-engine/reader/ExportRoots.lean",
+    "engine/validation/arta-engine/reader/InsertionTests.lean",
+    "engine/validation/arta-engine/reader/MeetTests.lean",
+    "engine/validation/arta-engine/reader/SameErasure.lean",
+    "engine/validation/arta-engine/reader/SameTypeControls.lean",
+    "engine/validation/arta-engine/reader/ScopeTests.lean",
+    "engine/validation/arta-engine/reader/Spend.lean",
+    "engine/validation/arta-engine/reader/TokenTests.lean",
+    "engine/validation/arta-engine/reader/book_controls.py",
+    "engine/validation/arta-engine/reader/client.py",
+    "engine/validation/arta-engine/reader/equality-requests.jsonl",
+    "engine/validation/arta-engine/reader/smoke.py",
+    "engine/validation/arta-engine/record.py",
+    "engine/validation/arta-engine/refusal.py",
+    "engine/validation/arta-engine/regression/ScaledWorklist.lean",
+    "engine/validation/arta-engine/requirements.txt",
+    "engine/validation/arta-engine/rules/KernelFixture.lean",
+    "engine/validation/arta-engine/rules/KernelFixture/Environment.lean",
+    "engine/validation/arta-engine/rules/OriginControls.lean",
+    "engine/validation/arta-engine/rules/ReadingControls.lean",
+    "engine/validation/arta-engine/rules/RowControls.lean",
+    "engine/validation/arta-engine/rules/RuleFixtures.lean",
+    "engine/validation/arta-engine/rules/SentenceControls.lean",
+    "engine/validation/arta-engine/rules/check.sh",
+    "engine/validation/arta-engine/rules/mutations.py",
+    "engine/validation/arta-engine/run_public_controls.sh",
+    "engine/validation/arta-engine/runtime/SealClientChecks.lean.in",
+    "engine/validation/arta-engine/runtime/SealSample.lean",
+    "engine/validation/arta-engine/runtime/TraversalControls.lean",
+    "engine/validation/arta-engine/runtime/controls.py",
+    "engine/validation/arta-engine/runtime/object_controls.py",
+    "engine/validation/arta-engine/runtime/sealed_differential.py",
+    "engine/validation/arta-engine/runtime/test_sealed_differential.py",
+    "engine/validation/arta-engine/statement-page/StartupFailure.c",
+    "engine/validation/arta-engine/statement-page/VerdictControls.lean",
+    "engine/validation/arta-engine/statement-page/accepted.py",
+    "engine/validation/arta-engine/statement-page/seals.py",
+    "engine/validation/arta-engine/step0/MutualProbe.lean",
+    "engine/validation/arta-engine/step0/build-agua-macos.sh",
+    "engine/validation/arta-engine/step0/foundation.txt",
+    "engine/validation/arta-engine/step0b/Dockerfile",
+    "engine/validation/gated_controls.py",
+    "engine/validation/git_fixture.py",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Eric Allen"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Axler-derived chapter, headings, notation rows, and controls that reproduce them.
+[[annotations]]
+path = [
+    "engine/Corpus/Axler/Ch6A.lean",
+    "engine/validation/arta-engine/modules/ScanControls.lean",
+    "engine/validation/arta-engine/modules/bessel/interface.bin",
+    "engine/validation/arta-engine/modules/bessel/printed.arta",
+    "engine/validation/arta-engine/modules/bessel/rows.json",
+    "engine/validation/arta-engine/modules/linear_map_zero/interface.bin",
+    "engine/validation/arta-engine/modules/linear_map_zero/printed.arta",
+    "engine/validation/arta-engine/modules/norm_basic/interface.bin",
+    "engine/validation/arta-engine/modules/norm_basic/printed.arta",
+    "engine/validation/arta-engine/modules/ordered_degrees_independent/rows.json",
+    "engine/validation/arta-engine/modules/orthogonality_zero/interface.bin",
+    "engine/validation/arta-engine/modules/orthogonality_zero/printed.arta",
+    "engine/validation/arta-engine/modules/orthogonality_zero/rows.json",
+    "engine/validation/arta-engine/modules/orthonormal_length_dim/interface.bin",
+    "engine/validation/arta-engine/modules/orthonormal_length_dim/printed.arta",
+    "engine/validation/arta-engine/modules/orthonormal_length_dim/rows.json",
+    "engine/validation/arta-engine/modules/orthonormal_linIndep/interface.bin",
+    "engine/validation/arta-engine/modules/orthonormal_linIndep/printed.arta",
+    "engine/validation/arta-engine/modules/orthonormal_linIndep/rows.json",
+    "engine/validation/arta-engine/modules/parallelogram/challenge-tail.ndjson",
+    "engine/validation/arta-engine/modules/parallelogram/interface.bin",
+    "engine/validation/arta-engine/modules/parallelogram/pilot.arta",
+    "engine/validation/arta-engine/modules/parallelogram/printed.arta",
+    "engine/validation/arta-engine/modules/parallelogram/reference-heading.ndjson",
+    "engine/validation/arta-engine/modules/parallelogram/solution-tail.ndjson",
+    "engine/validation/arta-engine/modules/pythagoras/interface.bin",
+    "engine/validation/arta-engine/modules/pythagoras/printed.arta",
+    "engine/validation/arta-engine/modules/pythagoras/rows.json",
+    "engine/validation/arta-engine/modules/zero_smul/interface.bin",
+    "engine/validation/arta-engine/modules/zero_smul/printed.arta",
+    "engine/validation/arta-engine/statement-page/Controls.lean",
+    "engine/validation/arta-engine/statement-page/DriverControls.lean",
+    "engine/validation/arta-engine/statement-page/answers.ndjson",
+    "engine/validation/arta-engine/statement-page/command.py",
+    "engine/validation/arta-engine/statement-page/linear-map-zero.arta",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2024 Sheldon Axler",
+    "2026 Eric Allen",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+# Frozen reading signatures serialize declaration types from the corpus, Lean, and Mathlib.
+[[annotations]]
+path = "engine/validation/arta-engine/modules/bessel/signatures.ndjson"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2024 Sheldon Axler",
+    "2026 Eric Allen",
+    "2020 Frédéric Dupuis",
+    "2014 Jeremy Avigad",
+    "2017 Johannes Hölzl",
+    "2017, 2018 Mario Carneiro",
+    "2015, 2016, 2020 Microsoft Corporation",
+    "2018 Patrick Massot",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+[[annotations]]
+path = "engine/validation/arta-engine/modules/linear_map_zero/signatures.ndjson"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2024 Sheldon Axler",
+    "2026 Eric Allen",
+    "2021 Anne Baanen",
+    "2020 Frédéric Dupuis",
+    "2021 Gabriel Ebner",
+    "2014 Jeremy Avigad",
+    "2020 Microsoft Corporation",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+[[annotations]]
+path = "engine/validation/arta-engine/modules/norm_basic/signatures.ndjson"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2024 Sheldon Axler",
+    "2026 Eric Allen",
+    "2020 Frédéric Dupuis",
+    "2021 Gabriel Ebner",
+    "2014, 2016 Jeremy Avigad",
+    "2018 Mario Carneiro",
+    "2014, 2016, 2020 Microsoft Corporation",
+    "2018 Patrick Massot",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+[[annotations]]
+path = "engine/validation/arta-engine/modules/ordered_degrees_independent/signatures.ndjson"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2024 Sheldon Axler",
+    "2026 Eric Allen",
+    "2020 Frédéric Dupuis",
+    "2014 Jeremy Avigad",
+    "2016, 2020 Microsoft Corporation",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+[[annotations]]
+path = "engine/validation/arta-engine/modules/orthogonality_zero/signatures.ndjson"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2024 Sheldon Axler",
+    "2026 Eric Allen",
+    "2020 Frédéric Dupuis",
+    "2021 Gabriel Ebner",
+    "2014 Jeremy Avigad",
+    "2014, 2020 Microsoft Corporation",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+[[annotations]]
+path = [
+    "engine/validation/arta-engine/modules/orthonormal_length_dim/signatures.ndjson",
+    "engine/validation/arta-engine/modules/orthonormal_linIndep/signatures.ndjson",
+    "engine/validation/arta-engine/modules/pythagoras/signatures.ndjson",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2024 Sheldon Axler",
+    "2026 Eric Allen",
+    "2020 Frédéric Dupuis",
+    "2014 Jeremy Avigad",
+    "2018 Mario Carneiro",
+    "2016, 2020 Microsoft Corporation",
+    "2018 Patrick Massot",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+[[annotations]]
+path = "engine/validation/arta-engine/modules/parallelogram/signatures.ndjson"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2024 Sheldon Axler",
+    "2026 Eric Allen",
+    "2021 Eric Rodriguez",
+    "2014 Floris van Doorn",
+    "2021 Gabriel Ebner",
+    "2014 Jeremy Avigad",
+    "2014, 2018 Mario Carneiro",
+    "2014, 2016, 2020 Microsoft Corporation",
+    "2018 Patrick Massot",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+[[annotations]]
+path = "engine/validation/arta-engine/modules/scalar_neg_smul/signatures.ndjson"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2024 Sheldon Axler",
+    "2026 Eric Allen",
+    "2020 Frédéric Dupuis",
+    "2014 Jeremy Avigad",
+    "2017 Mario Carneiro",
+    "2020 Microsoft Corporation",
+    "2018 Patrick Massot",
+    "2014 Robert Y. Lewis",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+[[annotations]]
+path = "engine/validation/arta-engine/modules/zero_smul/signatures.ndjson"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2024 Sheldon Axler",
+    "2026 Eric Allen",
+    "2020 Frédéric Dupuis",
+    "2021 Gabriel Ebner",
+    "2020 Microsoft Corporation",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+# Native declaration exports include Axler adaptations and material from Lean,
+# Mathlib, and Batteries. The upstream credits come from the source headers.
+[[annotations]]
+path = [
+    "engine/validation/arta-engine/modules/parallelogram/golden-prefix.ndjson.xz",
+    "engine/validation/arta-engine/modules/parallelogram/registered-host.ndjson.xz",
+    "engine/validation/arta-engine/regression/ch6a.ndjson.xz",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2024 Sheldon Axler",
+    "2026 Eric Allen",
+    "2020 Aaron Anderson",
+    "2020 Alexander Bentkamp, Sébastien Gouëzel",
+    "2024, 2025 Amazon.com, Inc. or its affiliates",
+    "2019 Amelia Livingston",
+    "2021 Andrew Yang",
+    "2020, 2021 Anne Baanen",
+    "2022 Benjamin Davidson",
+    "2018 Chris Hughes",
+    "2021, 2022 Damiano Testa",
+    "2021 Eric Rodriguez",
+    "2020, 2021, 2022, 2023, 2025 Eric Wieser",
+    "2023 F. G. Dorais. No rights reserved.",
+    "2014, 2019, 2021, 2022 Floris van Doorn",
+    "2023, 2024 François G. Dorais",
+    "2020, 2021 Frédéric Dupuis",
+    "2019, 2021 Gabriel Ebner",
+    "2021, 2022 Heather Macbeth",
+    "2014, 2015, 2016, 2018, 2019, 2020 Jeremy Avigad",
+    "2022, 2026 Jireh Loreaux",
+    "2018, 2019, 2020 Johan Commelin",
+    "2016, 2017, 2018, 2019, 2022 Johannes Hölzl",
+    "2022 Joshua Clune",
+    "2026 Jovan Gerbscheid",
+    "2024 Jujian",
+    "2024 Jujian Zhang",
+    "2017, 2018, 2020 Kenny Lau",
+    "2017 Kevin Buzzard",
+    "2020, 2021, 2023 Kim Morrison",
+    "2022, 2023 Kyle Miller",
+    "2023, 2024 Lean FRO",
+    "2023, 2024, 2025, 2026 Lean FRO, LLC",
+    "2025 Lean FRO, LLC. or its affiliates",
+    "2018 Louis Carlin",
+    "2014, 2017, 2018, 2020, 2021, 2022, 2023 Mario Carneiro",
+    "2022, 2023 Mario Carneiro, Heather Macbeth",
+    "2022 María Inés de Frutos-Fernández, Yaël Dillies",
+    "2014, 2015, 2016, 2017, 2019, 2020, 2021, 2022 Microsoft Corporation",
+    "2023 Miyahara Kō",
+    "2015 Nathaniel Thomas",
+    "2019 Neil Strickland",
+    "2014 Parikshit Khanna",
+    "2018, 2019, 2020, 2021 Patrick Massot",
+    "2017 Paul Lezeau",
+    "2021 Peter Nelson",
+    "2019 Reid Barton",
+    "2014 Robert Lewis",
+    "2014, 2020 Robert Y. Lewis",
+    "2025 Robin Arnez",
+    "2018 Rohan Mitta",
+    "2018 Simon Hudon",
+    "2018, 2019, 2020 Sébastien Gouëzel",
+    "2026 Violeta Hernández Palacios",
+    "2021, 2022, 2024 Yaël Dillies",
+    "2022 Yaël Dillies, Bhavik Mehta",
+    "2019, 2020, 2021, 2022, 2023, 2026 Yury Kudryashov",
+    "2020 Zhouhang Zhou",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+# REUSE can mistake a UTF-8 character in this control for a copyright sign.
+[[annotations]]
+path = "engine/validation/arta-engine/reader/SubstitutionTests.lean"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Eric Allen"
+SPDX-License-Identifier = "Apache-2.0"
+
+# The checker protocol fixtures reproduce Apache-licensed diagnostic text.
+[[annotations]]
+path = [
+    "engine/validation/arta-engine/kernel/Protocol.lean",
+    "engine/validation/arta-engine/kernel/primitive-responses.expected.jsonl",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "con-agua contributors",
+    "con-ron contributors",
+    "con-leche contributors",
+    "2026 Eric Allen",
+]
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "engine/validation/arta-engine/kernel/ReplyControls.lean"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "con-agua contributors",
+    "con-ron contributors",
+    "2026 Eric Allen",
+]
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "engine/validation/arta-engine/kernel/test_process.py"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "con-ron contributors",
+    "con-leche contributors",
+    "2026 Eric Allen",
+]
+SPDX-License-Identifier = "Apache-2.0"

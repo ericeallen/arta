@@ -2,12 +2,18 @@ import Lean
 import Arta.Rules
 import ArtaEngine.Rules.Derivation
 
-/-! Definition Section 4 consumes the exposed programs from an ordinary
-import. Open the released constructors at the Definition pilot's pin and
-compare their named fields in order with the executable premises. -/
+/-! # Rule correspondence check between engine clauses and metatheory
+
+Verify during Definition generation (`checkedClauses`) that the engine's 3 `ReadId` and 21 `RuleId`
+clauses match the released metatheory constructors in `Arta.Reading` and `Arta.Derivation`.
+`checkRows` checks one-to-one constructor coverage, direct forwarding through public `read*`/`check*`
+wrappers (`forwards`), WHNF premise-name order against the metatheory constructor (`operations`),
+and matching `RuleId` indices on `ArtaEngine.Rules.Derivation` constructors (`results`). -/
 namespace DefinitionPrint
 open Lean Meta ArtaEngine.Rules
 
+/-- One verified correspondence row pairing an engine `ReadId`/`RuleId`, its public wrapper, its
+released metatheory constructor, its ordered executable operations, and its result constructor. -/
 structure CheckedClause where
   row : Name
   wrapper : Name
@@ -101,6 +107,8 @@ private def checkRows (family table program : Name) (rows : List (Name × Name))
       | throwError "missing clause for {c}"
     return r
 
+/-- Verify all 3 `ReadId` reading clauses and 21 `RuleId` proof clauses against `Arta.Reading` and
+`Arta.Derivation`, returning them in released constructor order. -/
 def checkedClauses : MetaM (List CheckedClause) := do
   let readings ← checkRows ``ReadId ``readClause ``ReadProgram
     [(`written, ``Arta.Reading.written), (`suppliedAt, ``Arta.Reading.suppliedAt),

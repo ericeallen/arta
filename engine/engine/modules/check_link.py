@@ -1,4 +1,9 @@
-"""Check the proof-library boundary of the native modular worker."""
+"""Verify the compiled modular worker binary stays free of proof-library code.
+
+Checks that the linked symbol table includes `initialize_artaModules_Worker`, excludes
+`ArtaEngineSoundness` and `ConLeche.MainTheorem`, and keeps only the `ConLeche.Verify` initializers
+(`REACH_VERIFY`) required by `ConLeche.Driver.Reach`.
+"""
 
 import os
 from pathlib import Path
@@ -17,6 +22,7 @@ REACH_VERIFY = {
 
 
 def check(binary: Path) -> None:
+    """Inspect `binary`'s linked symbols for the worker entry point and forbidden proof modules."""
     linked = symbols(binary, dict(os.environ))
     if "initialize_artaModules_Worker" not in linked:
         raise ValueError("missing modular worker initializer")

@@ -2,12 +2,20 @@ module
 public import Lean.Environment
 import Lean.Util.CollectLevelParams
 
-/-! Native observations used by the adapter. Each observation is a checked declaration
-in a disposable extension of the caller's environment. The kernel performs inference,
-weak-head reduction and conversion under the same two limits as ordinary insertion. -/
+/-!
+# Disposable kernel queries
+
+Implements the four kernel queries used by `Adapter.lean` (type inference, weak-head function type,
+sort extraction, and definitional equality of types) through one checked entry point
+(`Kernel.query`, wrapping `Environment.addDeclCore` with `doCheck := true`). `observe` allocates a
+fresh universe parameter `u` and forces a `letTypeMismatch` or `appTypeMismatch` to extract the
+kernel's diagnostic type without calling lower-level kernel primitives; `equalTypes` checks the
+identity function at `a → b`. (`<$>` is functor `map`.) -/
 public section
 namespace ArtaEngine.Core
 open Lean
+
+/-! ## Checked kernel invocation and probe helpers -/
 
 /-- Lean's default heartbeat allowance, in the kernel's units. -/
 def Kernel.heartbeatLimit : Nat := 200000000
@@ -92,6 +100,10 @@ private def observe (env : Environment) (ctx : LocalContext) (which : Observatio
   unless ys.size == xs.size && found == marker do throw err
   return (ys, xs, result)
 
+/-! ## Adapter-facing type queries
+
+Only `Adapter.lean` may call these operations (enforced by the ownership audit). -/
+
 /-- Return the observation in the caller's local context, preserving binder hints. -/
 def Kernel.reopenType (observed : Array Expr × Array Expr × Expr) : Expr :=
   let (fromVars, toVars, result) := observed
@@ -102,9 +114,11 @@ def Kernel.observeType (env : Environment) (ctx : LocalContext) (e : Expr) (func
     Except Lean.Kernel.Exception (Array Expr × Array Expr × Expr) :=
   observe env ctx (if function then .function else .inferred) e
 
+/-- Infer the type of `e` in `ctx` and reopen it in the caller's local variables. -/
 def Kernel.infer (env : Environment) (ctx : LocalContext) (e : Expr) : Except Lean.Kernel.Exception Expr :=
   Kernel.reopenType <$> Kernel.observeType env ctx e false
 
+/-- Infer the weak-head function type of `e` in `ctx` and reopen it in the caller's locals. -/
 def Kernel.functionType (env : Environment) (ctx : LocalContext) (e : Expr) : Except Lean.Kernel.Exception Expr :=
   Kernel.reopenType <$> Kernel.observeType env ctx e true
 

@@ -74,6 +74,10 @@ class Refusal(Exception):
 
 
 def run(argv: Sequence[str]) -> str:
+    """Run a subprocess (`nm`, etc.) with a 30-min timeout.
+
+    Return stdout on success, raise Refusal on nonzero exit, and propagate TimeoutExpired on timeout.
+    """
     result = subprocess.run(list(argv), capture_output=True, text=True, timeout=1800)
     if result.returncode:
         raise Refusal(f"{argv[0]} exited {result.returncode}: {result.stderr.strip()[:500]}")
@@ -108,6 +112,7 @@ def parse_nm(text: str) -> list[Definition]:
 
 
 def definitions_of(paths: Sequence[str]) -> list[Definition]:
+    """Run `nm -A -g --defined-only` over `paths` and parse the resulting definitions."""
     return parse_nm(run(["nm", "-A", "-g", "--defined-only", *paths]))
 
 
@@ -139,6 +144,7 @@ def traced_inputs(trace: str) -> tuple[set[str], dict[str, set[str]]]:
 
 def check_members(trace: str, archive: str, archive_definitions: Iterable[Definition],
                   objects: Sequence[str], object_definitions: Iterable[Definition]) -> str:
+    """Verify `lld --trace` loaded every object, dropped `REPLACED`, and kept no strong clashes."""
     files, members = traced_inputs(trace)
     problems = [f"the trace does not load {path}" for path in objects if os.path.realpath(path) not in files]
     loaded = members.get(os.path.realpath(archive), set())
@@ -285,6 +291,7 @@ class Elf:
 
 
 def header_without_section_table(elf: Elf) -> bytes:
+    """Return the 64-byte ELF header with section-table fields zeroed for image comparison."""
     header = bytearray(elf.data[:EHDR.size])
     for lo, hi in SECTION_TABLE_FIELDS:
         header[lo:hi] = bytes(hi - lo)
@@ -307,6 +314,7 @@ def first_difference(a: bytes | mmap.mmap, b: bytes | mmap.mmap, lo: int, hi: in
 
 
 def placement(elf: Elf) -> list[tuple[str, int, int, int, int]]:
+    """Return `(name, type, flags, addr, size)` for all `SHF_ALLOC` sections in order."""
     return [(s.name, s.type, s.flags, s.addr, s.size) for s in elf.sections if s.allocated]
 
 
@@ -338,6 +346,7 @@ def differing_image(production: Elf, audit: Elf) -> list[str]:
 
 
 def initializer_range(elf: Elf) -> tuple[int, int]:
+    """Return the `[lo, hi)` virtual address range of `STACK_INIT` from `.symtab`."""
     table = elf.section(".symtab")
     t = elf.symbols(table)
     entries = {(t.values[i], t.sizes[i]) for i in elf.named(table, STACK_INIT) if t.sections[i]}
@@ -521,6 +530,7 @@ def wrapper_references(elf: Elf) -> dict[str, int]:
 
 
 def check_wrapped(elf: Elf, calls: frozenset[str] = WORKER_CALLS) -> str:
+    """Confirm `elf` defines `__wrap_<call>` for `calls`, each referenced by at least one reloc."""
     counts = wrapper_references(elf)
     if not counts:
         raise Refusal(f"{elf.label} defines no __wrap_ symbol")
@@ -538,11 +548,13 @@ def check_wrapped(elf: Elf, calls: frozenset[str] = WORKER_CALLS) -> str:
 
 @contextmanager
 def mapped(path: str) -> Iterator[mmap.mmap]:
+    """Memory-map `path` read-only for in-place ELF inspection."""
     with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
         yield data
 
 
 def main(argv: Sequence[str]) -> int:
+    """CLI dispatcher for `wraps`, `members`, `wrapped`, and `references` link checks."""
     try:
         match list(argv):
             case ["wraps", *mode] if mode in ([], ["diag"]):

@@ -16,9 +16,12 @@ class Verdict(StrEnum):
     PARTIAL = "partial"
     PENDING = "pending"
     FAILED = "failed"
+    # Outside the release's public check, with the reason the X-2 run records; never a failure.
+    OUT_OF_SCOPE = "out of scope"
 
 
 VERDICTS = tuple(Verdict)
+VERSION = r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 
 
 def rows(path: Path) -> list[dict[str, str]]:
@@ -34,6 +37,43 @@ def read_rows(stream: TextIO, path: Path) -> list[dict[str, str]]:
     if any(None in r or None in r.values() for r in result):
         raise ValueError(f"{path}: row differs from its column count")
     return result
+
+
+@dataclass(frozen=True)
+class Feature:
+    name: str
+    milestone: str
+    witnesses: tuple[str, ...]
+
+
+def read_features(path: Path) -> list[Feature]:
+    records = rows(path)
+    if tuple(records[0]) != ("feature", "milestone", "witnesses"):
+        raise ValueError(f"{path}: expected feature, milestone and witnesses")
+    features: list[Feature] = []
+    seen: set[str] = set()
+    for row in records:
+        name, tag = row["feature"], row["milestone"]
+        witnesses = tuple(row["witnesses"].split())
+        if not name.strip() or name in seen or len(name.splitlines()) != 1 or not witnesses or not re.fullmatch(VERSION, tag):
+            raise ValueError(f"{path}: incomplete, duplicate or unplanned feature {name!r} ({tag})")
+        seen.add(name)
+        features.append(Feature(name, tag, witnesses))
+    return features
+
+
+def release_witnesses(path: Path, through: tuple[int, int, int]) -> frozenset[str]:
+    """Every witness promised up to and including the release under test."""
+    return frozenset(key for feature in read_features(path)
+                     if tuple(map(int, feature.milestone[1:].split("."))) <= through
+                     for key in feature.witnesses)
+
+
+def incomplete_public_cases(verdicts: dict[str, tuple[Verdict, Verdict]], witnesses: frozenset[str]) -> list[str]:
+    """Name unfinished public cases and release witnesses missing a pass in either layer."""
+    incomplete = {key for key, (_, public) in verdicts.items() if public in (Verdict.PENDING, Verdict.PARTIAL)}
+    incomplete.update(key for key in witnesses if verdicts.get(key) != (Verdict.PASSED, Verdict.PASSED))
+    return sorted(incomplete)
 
 
 @dataclass(frozen=True)

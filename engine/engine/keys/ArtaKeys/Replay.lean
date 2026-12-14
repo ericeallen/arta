@@ -3,12 +3,20 @@ import Lean.Data.Json.FromToJson.Basic
 import ArtaReader.Export
 import ArtaReader.Canonical
 
-/-! Replay instance agreements in an already admitted declaration prefix. The
-driver owns the checker installation and prefix. The reader's pure term and
-key calculations have no process or filesystem access. -/
+/-! # External-checker replay of canonical key agreements
+
+Append reflexivity theorems (`Arta.KeyAgreement.<n>`) proving forward and reverse agreement between
+a raw instance and its elected canonical key onto an admitted `ExportPrefix` without rewriting
+earlier cells (`appendWitnesses`), then verify the extended stream with an external kernel checker
+(`replay`). Only exit `0` with `"accept\n"` and empty stderr builds a `CheckedPrefix` (re-decoded
+via `readPrefix`); only exit `1` with an exact theorem/application type-mismatch yields `.refused`;
+everything else yields `.noVerdict`. -/
 namespace ArtaKeys
 open Lean ArtaReader ArtaReader.Canonical
 
+/-! ## Append-only JSONL export writer -/
+
+/-- Incremental export-table state initialized from an existing `ExportPrefix`. -/
 private structure Writer where
   names : Std.HashMap Name Nat
   levels : Std.HashMap Level Nat
@@ -92,6 +100,8 @@ def appendWitnesses (p : ExportPrefix) (bytes : ByteArray) (ds : Array ReflDecl)
   let sep := if bytes[bytes.size - 1]? == some 10 then "" else "\n"
   return bytes ++ (sep ++ String.join w.suffix.toList).toUTF8
 
+/-! ## Verified prefix snapshots and checker replay -/
+
 /-- Only a complete positive verdict on the private snapshot constructs this
 value. Read back the actual theorem records from the bytes sent to the checker. -/
 structure CheckedPrefix where
@@ -99,18 +109,23 @@ structure CheckedPrefix where
   private data : ExportPrefix
   bytes : ByteArray
 
+/-- Declared constant signatures decoded from the verified export prefix. -/
 def CheckedPrefix.signatures (p : CheckedPrefix) := p.data.sigs
 
 /-- Reflexivity declarations decoded from the exact bytes the checker accepted. -/
 def CheckedPrefix.witnesses (p : CheckedPrefix) := p.data.reflDecls
 
+/-- Succeed iff both `a.forward` and `a.reverse` appear in `p`'s checker-verified witnesses. -/
 def CheckedPrefix.requireAgreement (p : CheckedPrefix) (a : Agreement) : Check Unit := do
   unless p.witnesses.contains a.forward && p.witnesses.contains a.reverse do
     throw (.refused s!"missing checked agreement between {a.raw} and {a.elected}")
 
+/-- Finalize a `KeyPlan` into a canonical `Key` using `p.requireAgreement` as the oracle. -/
 def CheckedPrefix.key (p : CheckedPrefix) (draft : KeyPlan Γ) : Check (Key Γ) :=
   draft.checkWith p.requireAgreement
 
+/-- Write `bytes` to a temporary file, invoke `checker`, and return a `CheckedPrefix` on exact
+acceptance, `.refused` on a theorem/application type mismatch, or `.noVerdict` otherwise. -/
 def replay (checker : System.FilePath) (bytes : ByteArray) : IO (Check CheckedPrefix) :=
   IO.FS.withTempFile fun h path => do
     h.write bytes
@@ -123,6 +138,7 @@ def replay (checker : System.FilePath) (bytes : ByteArray) : IO (Check CheckedPr
       return .error (.refused "verified checker rejected reflexivity")
     return .error (.noVerdict s!"verified checker exit {result.exitCode}: {result.stdout}{result.stderr}")
 
+/-- Append `ds` to `p` and replay the resulting export through `checker`. -/
 def CheckedPrefix.extend (p : CheckedPrefix) (checker : System.FilePath) (ds : Array ReflDecl) :
     IO (Check CheckedPrefix) := do
   match appendWitnesses p.data p.bytes ds with

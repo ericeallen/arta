@@ -1,7 +1,7 @@
 # The confined closer worker
 
 `build.sh SRC OUT` builds `arta-worker` in the pinned Linux guest with the pinned toolchain,
-Lean 4.36.0-rc1 (commit `c9afcddf514a6772bd4d649f7cfc04eff0b9f15e`, installed at
+Lean 4.36.0-rc1 (the commit `GITHASH` in `engine/runtime/build.py`, installed at
 `/opt/lean-4.36.0-rc1`). The worker is an untrusted producer: it runs under the seven-syscall
 filter (`../sandbox/filter.c`) with a one-worker task manager, and every term it returns is checked
 again outside it, by the §5 verifier and the kernel of the unpatched pin. The C files supply what
@@ -20,7 +20,7 @@ The scope check judges a bodyless numeric axiom by its own identity. Inspection 
 projected symbols installed for this vector, including a dictionary when a proof uses one
 of its fields. The verifier independently reconstructs the restricted signature and checks
 the witness. The dispatcher restores it under the original telescope and checks it in the book.
-The [Ch6A comparison and controls](../../../validation/arta-engine/helper/evidence.md#stock-inspection-on-ch6a)
+The Ch6A comparison and controls (`validation/arta-engine/helper/evidence.md`)
 exercise this path through the production launcher.
 
 ## The one rebuilt Lean object
@@ -90,8 +90,9 @@ queue no task; the trusted toolchains are byte-identical to the release archives
 
 ## Upgrading the toolchain
 
-A new pin changes `pin_commit`, `source_sha` and `member_sha` in `patch-lean.sh`. First check
-whether the new `replayConsts` still maps with `sync := false`: if it no longer does, drop the patch
+A new Lean pin changes `GITHASH` in `engine/runtime/build.py` and `pin_commit`, `source_sha` and
+`member_sha` in `patch-lean.sh`. Check whether the new `replayConsts` still maps with
+`sync := false`. If it no longer does, drop the patch
 and the rebuilt archive. If it does, refresh the patch's context, confirm the unpatched rebuild
 still reproduces the member, and rerun the diagnostic (`validation/arta-engine/closer-launcher/
 aesop/diag.sh`) to see that no other call queues a task.

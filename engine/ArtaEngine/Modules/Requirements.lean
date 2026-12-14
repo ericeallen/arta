@@ -2,23 +2,34 @@ module
 public import ArtaEngine.Modules.DependencyOrder
 
 public section
-/-! Trace each theorem's residual premises and conjectures on the selected,
-acyclic linkage. Site numbers always refer to the same original graph. -/
+/-! # Residual premises and conjecture tracing
+
+Propagate unresolved citation holes (residuals) and conjectural declarations bottom-up over an
+acyclic `SiteGraph` (`DependencyReport.trace`), and rank candidate book linkages by remaining
+obligations (`BookRequirements.rank`, preferring empty internal residuals before fewer external
+residuals). `CheckedInterfaces.subjectRequirements` verifies every checked declaration appears in
+the site vector with matching conjecture status and includes unfilled internal holes as roots even
+when unreferenced. -/
 namespace ArtaEngine.Modules
 open Lean
 
+/-- Extract the owning publication name from a `CiteKey`. -/
 private def publication (k : Arta.CiteKey) : Name :=
   match k with
   | .item source _ _ _ | .obligation source _ => source
 
+/-- One vertex in a selected book linkage: either a declaration or a citation hole with its
+prerequisites and optional resolved provider. -/
 inductive SelectedSite (n : Nat) where
   | declaration (name : Name) (conjectural : Bool) (uses : Array (Fin n))
   | hole (key : Arta.CiteKey) (prerequisites : Array (Fin n)) (provider : Option (Fin n))
 
+/-- Outgoing dependency indices of a `SelectedSite` (including a hole's chosen provider, if any). -/
 def SelectedSite.needs {n} : SelectedSite n → Array (Fin n)
   | .declaration _ _ used => used
   | .hole _ requires provider => requires ++ provider.toList.toArray
 
+/-- Human-readable label for a site, used in cycle diagnostics from `SiteGraph.order`. -/
 def SelectedSite.label {n} : SelectedSite n → String
   | .declaration name _ _ => toString name
   | .hole (.item source kind number part) _ _ =>
@@ -32,10 +43,12 @@ structure Requirements (n : Nat) where
   conjectures : List (Fin n) := []
   deriving BEq
 
+/-- Union two requirement sets, keeping indices sorted and deduplicated. -/
 private def merge {n : Nat} (a b : Requirements n) : Requirements n :=
   ⟨(a.residuals ++ b.residuals).eraseDups.mergeSort (· ≤ ·),
    (a.conjectures ++ b.conjectures).eraseDups.mergeSort (· ≤ ·)⟩
 
+/-- Verified acyclic linkage paired with the transitive `Requirements` of every site. -/
 structure DependencyReport (n : Nat) where
   private mk ::
   sites : Vector (SelectedSite n) n
@@ -43,6 +56,7 @@ structure DependencyReport (n : Nat) where
   ordered : OrderedSites graph
   bySite : Vector (Requirements n) n
 
+/-- Order `sites` acyclically and compute every site's transitive residual holes and conjectures. -/
 def DependencyReport.trace {n : Nat} (sites : Vector (SelectedSite n) n) :
     Except AdmissionError (DependencyReport n) := do
   let graph : SiteGraph n := ⟨sites.map SelectedSite.label, sites.map SelectedSite.needs⟩
@@ -63,6 +77,10 @@ def DependencyReport.trace {n : Nat} (sites : Vector (SelectedSite n) n) :
     | none => throw (.unavailable "unvisited site")
   return ⟨sites, graph, order, bySite⟩
 
+/-! ## Book-wide requirement summaries and linkage ranking -/
+
+/-- Residual holes partitioned into `internal` (owned by this book's source) and `external` (owned
+by other sources), together with all reachable `conjectures`. -/
 structure BookRequirements (n : Nat) where
   internal : List (Fin n)
   external : List (Fin n)
@@ -89,9 +107,11 @@ candidate-by-candidate comparison breaks ties only within this rank. -/
 def BookRequirements.rank {n : Nat} (r : BookRequirements n) : Nat × Nat :=
   (if r.internal.isEmpty then 0 else 1, r.external.length)
 
+/-- True when linkage `a` strictly outranks `b` under `BookRequirements.rank`. -/
 def BookRequirements.precedes {n : Nat} (a b : BookRequirements n) : Bool :=
   a.rank.1 < b.rank.1 || (a.rank.1 == b.rank.1 && a.rank.2 < b.rank.2)
 
+/-- Combined book-wide requirements and per-declaration breakdown for the subject book. -/
 structure SubjectRequirements (n : Nat) where
   book : BookRequirements n
   byDeclaration : Array (Name × Requirements n)
@@ -123,6 +143,7 @@ def CheckedInterfaces.subjectRequirements {n : Nat} (book : CheckedInterfaces) (
       if publication key == book.graph.subject.publishedSource then roots := i :: roots
   return ⟨← links.forTheorems book.graph.subject.publishedSource roots, reports⟩
 
+/-- Project only the aggregate `BookRequirements` from `CheckedInterfaces.subjectRequirements`. -/
 def CheckedInterfaces.requirements {n : Nat} (book : CheckedInterfaces) (links : DependencyReport n) :
     Except AdmissionError (BookRequirements n) :=
   (·.book) <$> book.subjectRequirements links

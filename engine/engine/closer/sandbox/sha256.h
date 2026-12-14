@@ -1,4 +1,6 @@
-/* FIPS 180-4 SHA-256, used by the launcher to check the installed image against its digest. */
+/* Header-only FIPS 180-4 SHA-256 used by `arta-launch` to verify the closer image digest
+ * without linking OpenSSL or any external crypto library. Call `arta_sha256_init`, zero or more
+ * `arta_sha256_update` chunks, and `arta_sha256_final` to write the 32-byte digest. */
 #ifndef ARTA_SHA256_H
 #define ARTA_SHA256_H
 

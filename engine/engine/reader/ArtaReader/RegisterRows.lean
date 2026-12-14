@@ -2,9 +2,20 @@ module
 public import ArtaReader.RowSource
 public import ArtaReader.RowOverlap
 
-/-! Check the ordinary rows and choices at one source cut in a
-provisional table. Publication is functional: a refusal exposes no part of
-the group. Import closure and its commitments are supplied by the caller. -/
+/-!
+# Transactional Registration of Typeclass Attachments
+
+Admits a manifest `Attachment` into an immutable `RowTable` in two transactional stages:
+1. `Registration.shape` parses and mode/type-checks each relation, binder recipe (`BinderRecipe`),
+   ordinary row, and canonical selection into a provisional `ShapedGroup`.
+2. `RowTable.checkDeclaration` runs `Resolution.lookup` at every newly introduced ordinary head,
+   every fresh and existing selection head, and every overlapping pair's `statedCommonKey`
+   (`RowOverlap.lean`) before `Registration.publish` commits the group.
+
+Also provides `RowTable.localCandidates`, which extracts candidate dictionaries from active local
+binders (including applying local instance families to rigid coordinates and firing `BinderRecipe`
+projections).
+-/
 public section
 namespace ArtaReader.Canonical
 open Lean RowAdmission RowSource
@@ -29,6 +40,8 @@ def BinderRecipe.apply (r : BinderRecipe) (ctx : Context Γ) (k : Key Γ) (value
                outputs := ← r.row.head.outputs.mapM apply,
                outputLevels := ← r.row.head.outputLevels.mapM fun l => (s.level l).mapError Error.refused}
 
+/-- Immutable table of admitted ordinary rows, canonical selection rules, binder recipes, public
+derivation names, visited anchors, and declared relations. -/
 structure RowTable where
   ordinary : List (Admitted Ordinary) := []
   choices : List (Admitted Selection) := []
@@ -201,6 +214,8 @@ def Registration.shape (r : Registration) (previous : RowTable) (a : Attachment)
   if group.isSome then throw (.refused "unterminated formal recipe")
   return ⟨t,fresh.reverse⟩
 
+/-- Shapes an attachment and runs the complete declaration/overlap checks, returning the updated
+`RowTable` only if every check succeeds. -/
 def Registration.publish (r : Registration) (previous : RowTable) (a : Attachment) : Check RowTable := do
   try
     let ⟨t, fresh⟩ ← r.shape previous a

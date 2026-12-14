@@ -266,4 +266,158 @@ def Frozen.forInstallation (I : Frozen) : Work Frozen := do
     if h.kind == .definition then table.insert n {h with transparent := true} else table
   return ⟨entries, I.slot⟩
 
+private def namePartsAcc : Name → List Lean.Json → List Lean.Json
+  | .anonymous, acc => acc
+  | .str p s, acc => namePartsAcc p (.str s :: acc)
+  | .num p i, acc => namePartsAcc p (Lean.toJson i :: acc)
+
+private def encodeName (n : Name) : String :=
+  (Lean.Json.arr (namePartsAcc n []).toArray).compress
+
+private def encodeNames (ns : Array Name) : String :=
+  "[" ++ String.intercalate "," (ns.toList.map encodeName) ++ "]"
+
+private def paramPosition (params : Array Name) (n : Name) : Work Nat := do
+  let found ← Work.forRange params.size none fun i _ => do
+    Work.spend
+    if params[i] == n then return .done (some i.val)
+    return .yield none
+  let some i := found | refuse "unbound universe parameter"
+  return i
+
+private def hashLevels (a : Arena .declarations) (params : Array Name) (roots : List Nat)
+    (memo : Std.HashMap Nat String) : Work (Std.HashMap Nat String) :=
+  Work.forWorklist (roots.map (·, false)) memo fun (i, expanded) rest memo => do
+    if memo.contains i then return (rest, memo)
+    let cell := (← Work.parse (get a.levels i)).cell
+    let need (k : Nat) : Work String :=
+      match memo[k]? with
+      | some h => pure h
+      | none => Work.engineFault "missing memoized level hash"
+    if !expanded then
+      match cell with
+      | .zero =>
+        let d ← Digest.compute "u:0".toUTF8
+        return (rest, memo.insert i d.hex)
+      | .param nIdx =>
+        let pos ← paramPosition params (← a.nameAt nIdx)
+        let d ← Digest.compute s!"u:p:{pos}".toUTF8
+        return (rest, memo.insert i d.hex)
+      | .succ x => return ((x, false) :: (i, true) :: rest, memo)
+      | .max x y | .imax x y => return ((x, false) :: (y, false) :: (i, true) :: rest, memo)
+    else
+      let payload ← match cell with
+        | .zero => pure "u:0"
+        | .param nIdx => pure s!"u:p:{← paramPosition params (← a.nameAt nIdx)}"
+        | .succ x => pure s!"u:s:{← need x}"
+        | .max x y => pure s!"u:m:{← need x}:{← need y}"
+        | .imax x y => pure s!"u:i:{← need x}:{← need y}"
+      let d ← Digest.compute payload.toUTF8
+      return (rest, memo.insert i d.hex)
+
+private def hashTerms (a : Arena .declarations) (params : Array Name) (roots : List Nat) :
+    Work (Std.HashMap Nat String) := do
+  let (_, tMemo) ← Work.forWorklist (roots.map (·, false))
+      (({} : Std.HashMap Nat String), ({} : Std.HashMap Nat String))
+      fun (i, expanded) rest (lMemo, tMemo) => do
+    if tMemo.contains i then return (rest, (lMemo, tMemo))
+    let cell := (← Work.parse (get a.terms i)).cell
+    let needL (lm : Std.HashMap Nat String) (k : Nat) : Work String :=
+      match lm[k]? with
+      | some h => pure h
+      | none => Work.engineFault "missing memoized level hash"
+    let needT (k : Nat) : Work String :=
+      match tMemo[k]? with
+      | some h => pure h
+      | none => Work.engineFault "missing memoized term hash"
+    if !expanded then
+      match cell with
+      | .var idx =>
+        let d ← Digest.compute s!"e:v:{idx}".toUTF8
+        return (rest, (lMemo, tMemo.insert i d.hex))
+      | .lit (.nat v) =>
+        let d ← Digest.compute s!"e:n:{v}".toUTF8
+        return (rest, (lMemo, tMemo.insert i d.hex))
+      | .lit (.str s) =>
+        let d ← Digest.compute s!"e:t:{(Lean.Json.str s).compress}".toUTF8
+        return (rest, (lMemo, tMemo.insert i d.hex))
+      | .sort l =>
+        let lMemo ← hashLevels a params [l] lMemo
+        let d ← Digest.compute s!"e:s:{← needL lMemo l}".toUTF8
+        return (rest, (lMemo, tMemo.insert i d.hex))
+      | .const n us =>
+        let lMemo ← hashLevels a params us.toList lMemo
+        let mut hs : Array String := #[]
+        for u in us do
+          Work.spend
+          hs := hs.push (← needL lMemo u)
+        let d ← Digest.compute s!"e:c:{encodeName (← a.nameAt n)}:{String.intercalate "," hs.toList}".toUTF8
+        return (rest, (lMemo, tMemo.insert i d.hex))
+      | .app f x => return ((f, false) :: (x, false) :: (i, true) :: rest, (lMemo, tMemo))
+      | .proj _ _ b => return ((b, false) :: (i, true) :: rest, (lMemo, tMemo))
+      | .bind _ _ _ d b => return ((d, false) :: (b, false) :: (i, true) :: rest, (lMemo, tMemo))
+      | .letE _ _ t v b => return ((t, false) :: (v, false) :: (b, false) :: (i, true) :: rest, (lMemo, tMemo))
+    else
+      let payload ← match cell with
+        | .app f x => pure s!"e:a:{← needT f}:{← needT x}"
+        | .proj n idx b => pure s!"e:p:{encodeName (← a.nameAt n)}:{idx}:{← needT b}"
+        | .bind k _ _ d b => pure s!"e:{if k == .lam then "l" else "f"}:{← needT d}:{← needT b}"
+        | .letE _ nondep t v b => pure s!"e:e:{nondep}:{← needT t}:{← needT v}:{← needT b}"
+        | _ => Work.engineFault "unexpected expanded leaf term cell"
+      let d ← Digest.compute payload.toUTF8
+      return (rest, (lMemo, tMemo.insert i d.hex))
+  return tMemo
+
+private def encodeHints : Hints → String
+  | .opaque => "opaque"
+  | .abbrev => "abbrev"
+  | .regular _ => "regular:0"
+
+private def encodeSafety : Safety → String
+  | .safe => "safe"
+  | .unsafeCode => "unsafe"
+  | .partial => "partial"
+
+private def encodeQuot : QuotKind → String
+  | .type => "type"
+  | .ctor => "ctor"
+  | .lift => "lift"
+  | .ind => "ind"
+
+private def encodeRecordKind : RecordKind → String
+  | .postulate bad => s!"ax:{bad}"
+  | .definition hints safety all => s!"def:{encodeHints hints}:{encodeSafety safety}:{encodeNames all}"
+  | .theorem all => s!"thm:{encodeNames all}"
+  | .opaque bad all => s!"op:{bad}:{encodeNames all}"
+  | .quotient qk => s!"quot:{encodeQuot qk}"
+  | .inductive p i n all ctors r rx bad =>
+    s!"ind:{p}:{i}:{n}:{encodeNames all}:{encodeNames ctors}:{r}:{rx}:{bad}"
+  | .constructor ind idx p f bad => s!"ctor:{encodeName ind}:{idx}:{p}:{f}:{bad}"
+  | .recursor all p i mo mi k bad rules =>
+    let rs := String.intercalate "," (rules.toList.map fun (c, f) => s!"{encodeName c}/{f}")
+    s!"rec:{encodeNames all}:{p}:{i}:{mo}:{mi}:{k}:{bad}:[{rs}]"
+
+/-- Canonical Merkle SHA-256 of one declaration record in an export, independent of arena cell
+indices, universe parameter names, binder hints, and regular unfolding heights. -/
+def Arena.declHash (a : Arena .declarations) (name : Name) : Work Digest := do
+  Work.spend
+  let some d := a.decls[name]? | refuse s!"unknown declaration {name}"
+  let roots := d.type :: d.value.toList ++ d.rules.toList
+  let tMemo ← hashTerms a d.params roots
+  let need (k : Nat) : Work String :=
+    match tMemo[k]? with
+    | some h => pure h
+    | none => Work.engineFault "missing memoized declaration root hash"
+  let typeHash ← need d.type
+  let valHash ← match d.value with
+    | none => pure "none"
+    | some v => pure s!"some:{← need v}"
+  let mut ruleHashes : Array String := #[]
+  for r in d.rules do
+    Work.spend
+    ruleHashes := ruleHashes.push (← need r)
+  let payload :=
+    s!"decl:1:{encodeName name}:{d.params.size}:{encodeRecordKind d.view.kind}:{typeHash}:{valHash}:[{String.intercalate "," ruleHashes.toList}]"
+  Digest.compute payload.toUTF8
+
 end ArtaEngine.Core

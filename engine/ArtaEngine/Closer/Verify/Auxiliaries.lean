@@ -4,6 +4,13 @@ public import ArtaEngine.Closer.Wire.Rows
 public import ArtaEngine.Core.Adapter
 
 public section
+/-! # Installing closer auxiliary theorems
+
+Install each auxiliary theorem of a `DecodedWitness` as a private kernel-checked theorem in the
+chapter `Kernel` (`withCheckedAuxiliaries`) and then compile the witness leaf against the extended
+kernel. Because wire auxiliary calls pass only suffix universe arguments, `restoreNames` prepends
+the owner's `prefixLevels` to every `.auxiliary i` call and routes other globals through `inverse`
+and `inc`. -/
 namespace ArtaEngine.Closer.Verify
 open ArtaEngine.Core
 open Lean (Name)
@@ -27,10 +34,13 @@ private def restoreNames {I : Frozen} {u : Nat} {s : Scope} (wire installed : Fr
     if equal : next.header.fields.getD 0 = real.header.fields.getD 0 then return ⟨next,equal.trans fields⟩
     else Work.engineFault "a retained projection changed its field count"
 
+/-- Build the vector of formal `Level.param` arguments for the first `n` owner universes. -/
 private def ownerLevels (u n : Nat) (fits : n ≤ u) : Work (Array (Level u)) := do
   Work.spend n
   return Array.ofFn fun i : Fin n => .param (i.castLE fits)
 
+/-- Convert each auxiliary block in `witness` into an ordered `GeneratedDeclaration` step that
+compiles its type and value with `restoreNames` and checks it as a `.theoremBody`. -/
 private def declarations {slot : BinderId} {ps : Array Name} {s : Scope} (I : Frozen)
     (site : RecordSite) (source : CandidateSource) (witness : Wire.DecodedWitness slot ps s)
     (inverse : ∀ {u}, Rebase witness.interface I u []) :

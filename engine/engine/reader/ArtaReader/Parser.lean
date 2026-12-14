@@ -3,14 +3,51 @@ public import ArtaReader.Term
 public import ArtaReader.Insertion
 public import ArtaReader.RangeFormation
 
+/-!
+# Scoped Ambiguity-Checking Formula Parser
+
+Parses Arta headings, formulas, and list-binder clauses directly into intrinsically scoped ASTs
+(`Formula lib table Γ`) using non-deterministic precedence climbing (`Parse := ExceptT String
+(StateT Cursor Branches)`).
+
+**Design choices:**
+- **Intrinsic scope and manifest checks during parsing.** Every variable (`.var`), range-family
+  subscript (`.select`), host constant (`.global`), and book row (`.book`, `.generator`) carries
+  its in-scope proof (`DataRef`, `ListRef`, `GlobalRef`, `Meaning.At`) right in `Formula`, so
+  scoping errors fail during parsing rather than in a later pass. Binder checks and name resolution
+  read one `BinderIndex` per parse, extended at each binder.
+- **Exhaustive ambiguity detection with repair hints.** `completeReadings` collects all distinct
+  complete derivations across all lexer token assignments and parser branches. `parseReading`
+  accepts only a unique reading (`[r]`); when multiple readings succeed, `selection` inserts
+  parentheses around each candidate's operand spans and suggests disambiguated spellings.
+- **Parenthesis-stability check (`parse`).** Unless `Insertion.separated` proves the active book
+  rows cannot shift boundaries under parenthesization, `parse` calls `checkInsertions` to verify
+  that inserting round parentheses around operand spans preserves the exact `Reading.signature`.
+- **Compact-product restriction (`checkCompounds`).** Juxtaposed scalar-vector products (`a₁v₁`)
+  are admitted only inside bounded-sum bodies, ellipsis sums, and segment lists.
+
+**Map:**
+- `HeadingName`, `parseHeadingName`: chapter heading (`Theorem`/`Definition`/...) header parser.
+- `Formula`, `Entries`, `Segments`, `Formula.keyIn`: intrinsically scoped formula AST and source
+  key projection.
+- `Production`, `WrittenNode`, `OperandTree`, `operandTree`: source-span tree reconstruction.
+- `parseAt`, `parseRest`, `parseBook`, `parseSegments`, `parseItems`: non-deterministic
+  precedence-climbing parser.
+- `Reading`, `completeReadings`, `parseReading`, `checkInsertions`, `parse`: uniqueness check,
+  parenthesis-stability check, and public entry point.
+- `ListEndpoints`, `ListBinder`, `parseListBinder*`: list-binder clause parsers (`Let x₁, …, xₙ`).
+- `Formula.depth`, `Formula.rowUses`, `Formula.parenthesized`: tree metrics and pretty-printer.
+-/
+
 public section
 namespace ArtaReader
 open Lean
 
-/-- The name and optional citation number on the first line of a written heading. -/
+/-- The name, optional citation number and optional parenthesized title on the first line of a written heading. -/
 structure HeadingName where
   id : Ident
   item : Option (Name × Option Name)
+  title : Option String := none
 
 private def headingItem? (token : String) : Option (Name × Option Name) := do
   let boundary := token.find (fun c : Char => !c.isDigit && c != '.')
@@ -43,10 +80,11 @@ def parseHeadingName (line : String) : Read HeadingName := do
     throw "unexpected text after the heading name"
   if spelling.startsWith "." || spelling.endsWith "." || spelling.contains ".." then
     throw s!"empty name component: {spelling}"
-  return ⟨← Lexicon.check .publicName spelling, item⟩
+  let titleText := if title.isEmpty then none else some ((title.drop 1).dropEnd 1).toString
+  return ⟨← Lexicon.check .publicName spelling, item, titleText⟩
 
 inductive Binding where | all | exists_ | lambda
-  deriving BEq, DecidableEq, Repr
+  deriving Hashable, BEq, DecidableEq, Repr
 
 /-- A membership binder introduces an element. Only a typed binder can introduce a family. -/
 inductive BindingDomain where
@@ -59,20 +97,20 @@ inductive BindingDomain where
   | .membership => false
 
 inductive BigOp where | sum | product
-  deriving DecidableEq, Repr
+  deriving Hashable, DecidableEq, Repr
 
 inductive GeneratorDomain where | typed | members
-  deriving DecidableEq, Repr
+  deriving Hashable, DecidableEq, Repr
 
 def GeneratorDomain.token : GeneratorDomain → String | .typed => ":" | .members => "∈"
 
 def BigOp.token : BigOp → String | .sum => "∑" | .product => "∏"
 
 inductive UnaryOp where | norm | sqrt | negation | constructor | negative | square | inverse
-  deriving BEq, Repr
+  deriving Hashable, BEq, Repr
 inductive InfixOp where
   | iff | or | and | eq | ne | le | lt | add | sub | mul | div | smul | pow
-  deriving BEq, DecidableEq, Repr
+  deriving Hashable, BEq, DecidableEq, Repr
 
 def InfixOp.token : InfixOp → String
   | .iff => "↔" | .or => "∨" | .and => "∧"
@@ -90,6 +128,12 @@ def hostInfix : List InfixOp := [.iff, .or, .and, .eq, .ne, .le, .lt, .add, .sub
 @[expose] def bindNames (Γ : Binders) (family : Bool) : List Ident → Binders
   | [] => Γ
   | n :: ns => bindNames ({name := n, rangeFamily := family} :: Γ) family ns
+
+private theorem bindNames_append (Γ : Binders) (family : Bool) (xs ys : List Ident) :
+    bindNames Γ family (xs ++ ys) = bindNames (bindNames Γ family xs) family ys := by
+  induction xs generalizing Γ with
+  | nil => rfl
+  | cons x xs ih => exact ih ({name := x, rangeFamily := family} :: Γ)
 
 /-- Each unannotated name introduces its own binder. The final index is the
 telescope of the body, and the end marks the written group's boundary. -/
@@ -110,6 +154,7 @@ mutual
 only its body is in the extended scope. A global carries its manifest membership. -/
 inductive Formula (lib : Library) (table : BookTable) : Binders → Type where
   | var (i : DataRef Γ) : Formula lib table Γ
+  | finVal (i : DataRef Γ) : Formula lib table Γ
   | global (name : GlobalRef lib) (spelling : Ident) : Formula lib table Γ
   | typeStar (occurrence : Nat) : Formula lib table Γ
   | numeral (n : Nat) : Formula lib table Γ
@@ -118,6 +163,7 @@ inductive Formula (lib : Library) (table : BookTable) : Binders → Type where
   | select (v : ListRef Γ) (arg : Formula lib table Γ) : Formula lib table Γ
   | explicitList (items : Entries lib table Γ) : Formula lib table Γ
   | segmentList (pieces : Segments lib table Γ) : Formula lib table Γ
+  | conjunctionList (first : Formula lib table Γ) (rest : Entries lib table Γ) : Formula lib table Γ
   | call (fn first : Formula lib table Γ) (more : Nat) (args : Fin more → Formula lib table Γ) : Formula lib table Γ
   | book (row : Fin table.rows.length) (ordinary : (table.rows.get row).pattern.ordinary)
       (ref : (table.rows.get row).meaning.At Γ) (fields : Fin (table.rows.get row).pattern.arity → Formula lib table Γ) :
@@ -154,12 +200,14 @@ inductive Segments (lib : Library) (table : BookTable) : Binders → Type where
       (rest : Segments lib table Γ) : Segments lib table Γ
 end
 
-def Endpoint.print : Endpoint Γ → String
-  | .coordinate i => (Γ.get i.val).name.toString
-  | .numeral n => toString n
-  | .add a b => s!"({a.print} + {b.print})"
-  | .sub a b => s!"({a.print} - {b.print})"
-  | .mul a b => s!"({a.print} ⋅ {b.print})"
+private def Endpoint.printInto (e : Endpoint Γ) (out : String) : String := match e with
+  | .coordinate i => out ++ (Γ.get i.val).name.toString
+  | .numeral n => out ++ toString n
+  | .add a b => b.printInto (a.printInto (out ++ "(") ++ " + ") ++ ")"
+  | .sub a b => b.printInto (a.printInto (out ++ "(") ++ " - ") ++ ")"
+  | .mul a b => b.printInto (a.printInto (out ++ "(") ++ " ⋅ ") ++ ")"
+
+def Endpoint.print (e : Endpoint Γ) : String := e.printInto ""
 
 def Formula.endpoint : Formula lib table Γ → Read (Endpoint Γ)
   | .var i => return .coordinate i
@@ -199,6 +247,7 @@ Application and subscript share one constructor. Neither generated names nor
 inferred dictionaries occur in this tree. -/
 def Formula.keyIn (outer : Binders) : Formula lib table Δ → Written (Var outer)
   | .var i => writtenRef outer i.val
+  | .finVal i => writtenForm `finVal [writtenRef outer i.val]
   | .global h _ => writtenForm `global [.atom h.val.kernelName]
   | .typeStar n => writtenForm `typeStar [.numeral n]
   | .numeral n => .numeral n
@@ -209,6 +258,7 @@ def Formula.keyIn (outer : Binders) : Formula lib table Δ → Written (Var oute
   | .app f a => .app (f.keyIn outer) (a.keyIn outer)
   | .explicitList xs => writtenForm `list [xs.keyIn outer]
   | .segmentList xs => writtenForm `segments [xs.keyIn outer]
+  | .conjunctionList a rest => writtenForm `conjunctionList [a.keyIn outer, rest.keyIn outer]
   | .pair a b => writtenForm `pair [a.keyIn outer,b.keyIn outer]
   | .arrow a b => writtenForm `arrow [a.keyIn outer,b.keyIn outer]
   | .compound _ a b => writtenForm `compound [a.keyIn outer,b.keyIn outer]
@@ -269,16 +319,17 @@ private def ident (s : String) : Bool :=
   s.toList.head?.any Lexicon.wordChar && s.toNat?.isNone && s != "fun" && s != "Type*"
 
 inductive Production where
-  | variable (index : Nat) | constant (name : Name) | universe (occurrence : Nat) | numeral (n : Nat)
+  | variable (index : Nat) | finVal (index : Nat) | constant (name : Name) | universe (occurrence : Nat) | numeral (n : Nat)
   | application | call (arity : Nat) | binary (op : InfixOp) | unary (op : UnaryOp)
   | book (owner : Name) | generator (owner index : Name) | tuple | ascription
   | binder (kind : Binding) (explicitDomain : Bool) (names : List Name)
-  | range | ellipsis (displayed : Nat) | select | explicitList | segments | arrow | compound
+  | range | ellipsis (displayed : Nat) | select | explicitList | segments | conjunctionList | arrow | compound
   | big (op : BigOp) (index : Name) (form : Option GeneratorDomain) | bounded (op : BigOp) (index : Name)
-  deriving BEq, Repr
+  deriving Hashable, BEq, Repr
 
 private def Formula.production : Formula lib table Γ → Production
   | .var i => .variable i.val.val
+  | .finVal i => .finVal i.val.val
   | .global h _ => .constant h.val.kernelName
   | .typeStar n => .universe n
   | .numeral n => .numeral n
@@ -297,6 +348,7 @@ private def Formula.production : Formula lib table Γ → Production
   | .select .. => .select
   | .explicitList .. => .explicitList
   | .segmentList .. => .segments
+  | .conjunctionList .. => .conjunctionList
   | .arrow .. => .arrow
   | .compound .. => .compound
   | .bounded op n .. => .bounded op n
@@ -306,7 +358,7 @@ private def Formula.production : Formula lib table Γ → Production
 structure WrittenNode where
   span : OperandSpan
   production : Option Production
-  deriving BEq, Repr
+  deriving Hashable, BEq, Repr
 
 /-- The byte interval of each operand in the same child order as the formula. -/
 inductive OperandTree where
@@ -366,6 +418,11 @@ where
       let tail := tupleTail a rest
       .node ⟨first.span.startByte, tail.span.endByte⟩ [first, tail]
 
+/-! ## Non-Deterministic Precedence-Climbing Parser
+
+`Parse` stacks error handling and cursor state over `Branches` (`SearchWork (List α)`), exploring
+every admissible token role and production alternative under the request's `Search` fuel budget. -/
+
 private structure Cursor where
   rest : List Token
   wordQuantifierEnds : Std.HashMap Nat Nat
@@ -418,59 +475,90 @@ private def startsArg (t : Token) : Bool :=
   t.role == .opening || (t.role == .word && (ident t.text || t.text.toNat?.isSome || t.text == "Type*")) ||
     (t.role == .leading && t.text == "√")
 
-private def ordinaryName (table : BookTable) (scope : Scope) (Γ : Binders) (text : String) (span : OperandSpan) :
+private def ordinaryName (table : BookTable) (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) (text : String) (span : OperandSpan) :
     Read (Formula (Library.atScope scope) table Γ) := do
   let id ← Lexicon.check .publicName text
   if table.vocabulary.contains text then throw s!"phrase word '{text}' cannot stand alone as a name"
-  match ← (Library.atScope scope).resolve scope Γ id span with
+  match ← (Library.atScope scope).resolveWith scope idx id span with
   | .localVar i =>
     if h : (Γ.get i).visible && (Γ.get i).role == .data then return .var ⟨i,h⟩
     throw s!"a proof cannot be used as a formula variable: {text}"
   | .global h => return .global h id
 
-private def subscriptIndex (table : BookTable) (scope : Scope) (Γ : Binders) (suffix : String) (span : OperandSpan) :
+private def subscriptIndex (table : BookTable) (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) (suffix : String) (span : OperandSpan) :
     Read (Formula (Library.atScope scope) table Γ) := do
   match parseSubscript suffix.toList with
   | some (.numeral n) => return .numeral n
-  | some (.letter latin) => ordinaryName table scope Γ (String.singleton latin) span
+  | some (.letter latin) => ordinaryName table scope Γ idx (String.singleton latin) span
   | none => throw s!"invalid list subscript '{suffix}'"
 
-private def decoratedName (table : BookTable) (scope : Scope) (Γ : Binders) (text : String) (span : OperandSpan) :
+private def decoratedName (table : BookTable) (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) (text : String) (span : OperandSpan) :
     Read (Formula (Library.atScope scope) table Γ) := do
-  if text.contains '.' then return ← scope.rejectPath text
+  if text.contains '.' then
+    if let [stem, "val"] := text.splitOn "." then
+      let split := span.startByte + stem.utf8ByteSize
+      if let .ok (.var i) := ordinaryName table scope Γ idx stem ⟨span.startByte, split⟩ then
+        return .finVal i
+    return ← scope.rejectPath text
   let (stem, suffix) := splitSubscript text
   if !suffix.isEmpty then
     let split := span.startByte + stem.utf8ByteSize
-    if let .ok (.var i) := ordinaryName table scope Γ stem ⟨span.startByte, split⟩ then
+    if let .ok (.var i) := ordinaryName table scope Γ idx stem ⟨span.startByte, split⟩ then
       if h : (Γ.get i.val).rangeFamily then
-        return .select ⟨i, h⟩ (← subscriptIndex table scope Γ suffix ⟨split, span.endByte⟩)
-  ordinaryName table scope Γ text span
+        return .select ⟨i, h⟩ (← subscriptIndex table scope Γ idx suffix ⟨split, span.endByte⟩)
+  ordinaryName table scope Γ idx text span
 
-private def atomName (table : BookTable) (scope : Scope) (Γ : Binders) (token : Token) :
+private def atomName (table : BookTable) (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) (token : Token) :
     Read (Formula (Library.atScope scope) table Γ) := do
   let text := token.text
   if let some (l,r) ← compactProduct? text then
     let split := token.startByte + l.utf8ByteSize
-    let left ← decoratedName table scope Γ l ⟨token.startByte, split⟩
-    let right ← decoratedName table scope Γ r ⟨split, token.endByte⟩
+    let left ← decoratedName table scope Γ idx l ⟨token.startByte, split⟩
+    let right ← decoratedName table scope Γ idx r ⟨split, token.endByte⟩
     match left, right with
     | .select .., .select .. => return .compound text left right
     | _, _ => throw "both operands of a compact product must be range families"
-  decoratedName table scope Γ text ⟨token.startByte, token.endByte⟩
+  decoratedName table scope Γ idx text ⟨token.startByte, token.endByte⟩
 
-/-- Resolve a binder before reading its body. A hidden, hygienic telescope
+/-- Resolve a binder before reading its body, and extend the index by it. A hidden, hygienic telescope
 entry has no source spelling to capture. -/
-private def freshBinder (scope : Scope) (Γ : Binders) (s : String) : Read Ident := do
+private def freshBinder (scope : Scope) (idx : BinderIndex Γ) (s : String) :
+    Read ((n : Ident) × BinderIndex ({name := n} :: Γ)) := do
   unless ident s && !s.contains '.' do throw s!"expected a binder name: {s}"
   let n ← Lexicon.check .binder s
-  checkBinder scope Γ {name := n} (scope.site != .quotation)
-  return n
+  return ⟨n, ← idx.checkAndPush scope {name := n} (scope.site != .quotation)⟩
 
-private def checkListNames (scope : Scope) (Γ : Binders) (names : List Ident) : Read Unit := do
-  let _ ← names.foldlM (init := Γ) fun bs (n : Ident) => do
-    let b : Binder := {name := n, rangeFamily := true}
-    checkBinder scope bs b
-    return b :: bs
+/-- Resolve the remaining names of a binder group in turn, each in the scope extended by the names
+before it. `rev` holds the names resolved so far, newest first; the call ends in itself, so a group of
+tens of thousands of names needs no stack. -/
+private def freshBinders (scope : Scope) (Γ : Binders) :
+    (rev : List Ident) → BinderIndex (bindNames Γ false rev.reverse) → List String →
+    Read ((ns : List Ident) × BinderIndex (bindNames Γ false ns))
+  | rev, idx, [] => pure ⟨rev.reverse, idx⟩
+  | rev, idx, s :: rest => do
+    let ⟨n, next⟩ ← freshBinder scope idx s
+    have extended : {name := n} :: bindNames Γ false rev.reverse = bindNames Γ false (n :: rev).reverse := by
+      rw [List.reverse_cons, bindNames_append]; rfl
+    freshBinders scope Γ (n :: rev) (extended ▸ next) rest
+
+/-- Check a list binder's names in turn as range families, each in the scope extended by the names
+before it. The manifest's stems are indexed at most once for the whole list. -/
+private def listBinders (scope : Scope) (idx : BinderIndex Γ) (names : List Ident) :
+    Read (BinderIndex (bindNames Γ true names)) :=
+  go (Thunk.mk fun _ => (Library.atScope scope).manifestStems scope) idx names
+where
+  go (stems : Thunk (SpellingMap (List String))) {Δ : Binders} :
+      BinderIndex Δ → (rest : List Ident) → Read (BinderIndex (bindNames Δ true rest))
+    | idx, [] => pure idx
+    | idx, n :: rest => do
+      go stems (← idx.checkAndPush scope {name := n, rangeFamily := true} (stems := stems)) rest
+
+/-- The index for a binder group's body: the group's own index, or after a family domain, the list
+check's. -/
+private def bodyIndex (scope : Scope) (idx : BinderIndex Γ) (names : List Ident)
+    (plain : BinderIndex (bindNames Γ false names)) : (family : Bool) → Read (BinderIndex (bindNames Γ family names))
+  | false => pure plain
+  | true => listBinders scope idx names
 
 /-- Remove the nodes of the last `count` partial sums of an addition run that
 began at `start`. Each addition in the run recorded its sum's node on entry to
@@ -521,6 +609,16 @@ private def within (order : Precedence) (limit : Limit) (group : Group) : Bool :
   | .rightOf parent => order.permits group parent .right
   | .primary => false
 
+-- Unlike Step 5, this parser keeps postfix, √ and application in one band.
+-- Allow application-band prefixes in primary positions and use the grammar's
+-- right association for equal fixed bands, including negative and negation.
+private def prefixWithin (order : Precedence) (limit : Limit) (group : Group) : Bool :=
+  let operand := if limit matches .primary then Limit.rightOf (.fixed .application) else limit
+  within order operand group || match operand with
+    | .rightOf (.fixed b) =>
+      group == .fixed b && (b == .application || Grammar.fixedAssoc (Grammar.ofBand b) == .right)
+    | _ => false
+
 private def leftEdge (order : Precedence) (lhs : Exterior) (group : Group) (tight : Bool) : Read Unit := do
   unless lhs.root.all (fun g => order.permits g group .left) && !lhs.toEnd && lhs.spine.all (order.tighter · group) do
     throw "parentheses required at the left operand"
@@ -530,14 +628,9 @@ private def rightSpacing (rhs : Exterior) (tight : Bool) : Read Unit := do
   if tight && rhs.loose then throw "parentheses required around a loosely spaced operand"
 
 private def rowStarts (table : BookTable) (next : Token) (afterField : Bool) :=
-  (List.finRange table.rows.length).filter fun i =>
-    match (table.rows.get i).pattern with
-    | .big _ _ => false
-    | .pieces ps =>
-      let rest := if afterField then ps.drop 1 else ps
-      ps.head?.any (·.isField == afterField) && rest.head?.any fun
-        | .literal s role => s == next.text && role == next.role
-        | .field _ => false
+  let literal := Grammar.Literal.token next.text next.role
+  let head := if afterField then Grammar.Head.afterHole literal else .initial literal
+  (List.finRange table.rows.length).filter fun i => (table.rows.get i).head? == some head
 
 private def assemble (i : Fin table.rows.length) (xs : List (Formula lib table Γ)) : Read (Formula lib table Γ) := do
   if h : xs.length == (table.rows.get i).pattern.arity then
@@ -546,8 +639,123 @@ private def assemble (i : Fin table.rows.length) (xs : List (Formula lib table �
     throw "a generator requires a scoped body"
   throw "incorrect number of expression fields in row"
 
+@[noinline]
+private def parsePartLabel : Parse String := do
+  consume "("
+  let mut text := ""
+  let mut prevHyphen := false
+  for _ in [:(← get).rest.length] do
+    let some tok ← peekToken | throw "unclosed part label"
+    if tok.text == ")" then break
+    if tok.role == .word || tok.text == "-" then
+      discard takeToken
+      if text.isEmpty then text := tok.text
+      else if tok.text == "-" || prevHyphen then text := text ++ tok.text
+      else text := text ++ " " ++ tok.text
+      prevHyphen := tok.text == "-"
+    else
+      throw s!"unexpected token '{tok.text}' in part label"
+  if text.isEmpty then throw "empty part label"
+  consume ")"
+  return text
+
+-- A symmetric bar can open a new argument or close the current field.
+private abbrev Stops := List (String × TokenRole)
+
+@[noinline]
+private def parseFollowingHold (readItem : Stops → Parse (Formula lib table Γ))
+    (stops : Stops) : Parse (Formula lib table Γ) := do
+  consume "following"
+  consume "hold"
+  consume ":"
+  let firstLabel ← parsePartLabel
+  let first ← readItem ((";", .separator) :: stops)
+  let mut seen := [firstLabel]
+  let mut itemsRev : List (Formula lib table Γ) := []
+  for _ in [:(← get).rest.length] do
+    if (← peek) != ";" then break
+    consume ";"
+    if (← peek) == "and" then consume "and"
+    let label ← parsePartLabel
+    if seen.contains label then throw s!"duplicate part label '({label})'"
+    seen := label :: seen
+    itemsRev := (← readItem ((";", .separator) :: stops)) :: itemsRev
+  return .conjunctionList first (itemsRev.foldl (fun acc x => Entries.cons x acc) Entries.nil)
+
+private def scanCommaBinders : List Token → Option (List Token × List Token)
+  | t :: rest =>
+    if t.role == .word && ident t.text then go [t] rest else none
+  | [] => none
+where
+  go (acc : List Token) : List Token → Option (List Token × List Token)
+    | comma :: t :: rest =>
+      if comma.text == "," && t.role == .word && ident t.text then go (t :: acc) rest
+      else if [":", "∈"].contains comma.text then some (acc.reverse, comma :: t :: rest)
+      else none
+    | [sep] => if [":", "∈"].contains sep.text then some (acc.reverse, [sep]) else none
+    | [] => none
+
+@[noinline]
+private def parseQuantifier (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) (token : String) (stops : Stops)
+    (read : {Δ : Binders} → BinderIndex Δ → Limit → Stops → Parse (Formula (Library.atScope scope) table Δ × Exterior))
+    (wordForm : Bool := false) :
+    Parse (Formula (Library.atScope scope) table Γ) := do
+  let remaining : List Token := (← get).rest
+  let (names, rest) : List Token × List Token := match (if wordForm then scanCommaBinders remaining else none) with
+    | some pair => pair
+    | none => remaining.span (fun t => t.role == .word && ident t.text)
+  let first :: tail := names.map (·.text) | throw "expected a binder name"
+  let ⟨first, firstIdx⟩ ← liftM (freshBinder scope idx first)
+  let ⟨ns, plain⟩ ← liftM (freshBinders scope ({name := first} :: Γ) [] firstIdx tail)
+  modify fun st => {st with rest, endByte := names.getLast?.map (·.endByte) |>.getD st.endByte}
+  let sep := if token == "fun" then "↦" else ","
+  let mut dom : Option (Formula (Library.atScope scope) table Γ ×
+      ((source : BindingDomain) × BinderIndex (bindNames Γ source.isFamily (first :: ns)))) := none
+  if [":", "∈"].contains (← peek) then
+    let membership := (← pop) == "∈"
+    let (t, _) ← read (Δ := Γ) idx .full [(sep, .separator)]
+    let source := if membership then BindingDomain.membership else .typed t.rangeDomain
+    dom := some (t, ⟨source, ← liftM (bodyIndex scope idx (first :: ns) plain source.isFamily)⟩)
+  consume sep
+  let k : Binding := if token == "fun" then .lambda else if token == "∀" then .all else .exists_
+  match dom with
+  | some (t, ⟨source, bodyIdx⟩) =>
+    let (body, _) ← read (Δ := bindNames Γ source.isFamily (first :: ns)) bodyIdx .full stops
+    pure (.bind k first ns t source body)
+  | none =>
+    let (body, _) ← read (Δ := bindNames Γ false (first :: ns)) plain .full stops
+    pure (.bindInferred k first ns body)
+
+@[noinline]
+private def parseBigOp (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) (token : String) (stops : Stops)
+    (read : {Δ : Binders} → BinderIndex Δ → Limit → Stops → Parse (Formula (Library.atScope scope) table Δ × Exterior)) :
+    Parse (Formula (Library.atScope scope) table Γ × Exterior) := do
+  unless scope.activeScopes.contains `BigOperators do throw "BigOperators is out of scope"
+  let op : BigOp := if token == "∏" || token == "∏_{" then .product else .sum
+  let ⟨n, bodyIdx⟩ ← liftM (freshBinder scope idx (← pop))
+  let header : Formula _ table ({name := n} :: Γ) → Formula _ table Γ ← do
+    if token == "∑_{" || token == "∏_{" then
+      consume "="
+      let (lo, _) ← read (Δ := Γ) idx .full [("}^{", .separator)]
+      consume "}^{"
+      let (hi, _) ← read (Δ := Γ) idx .full [("}", .closing)]
+      consume "}"
+      pure (.bounded op n (← liftM lo.checkedEndpoint) (← liftM hi.checkedEndpoint))
+    else
+      let kind := match ← peek with
+        | ":" => some GeneratorDomain.typed | "∈" => some .members | _ => none
+      if let some kind := kind then
+        consume kind.token
+        let (d, _) ← read (Δ := Γ) idx .full [(",", .separator)]
+        consume ","
+        pure (.bigOver op n kind d)
+      else consume "," *> pure (.big op n)
+  let (body, ext) ← read (Δ := {name := n} :: Γ) bodyIdx (.rightOf (.fixed .generator)) stops
+  let surface : Exterior := {root := some (.fixed .generator), callHead := false, spine := .fixed .generator :: ext.spine, toEnd := ext.toEnd}
+  pure (header body, surface)
+
 mutual
-  private def parseAt (table : BookTable) (scope : Scope) (Γ : Binders) : Nat → Limit → List String →
+  private def parseAt (table : BookTable) (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) : Nat → Limit → Stops →
       Parse (Formula (Library.atScope scope) table Γ × Exterior)
     | 0, _, _ => liftM Search.exhausted
     | fuel+1, limit, stops => do
@@ -558,21 +766,21 @@ mutual
           throw "generator needs a prefix header"
         consume "["
         let mut gaps := #[← nextGap]
-        let n ← liftM (freshBinder scope Γ (← pop))
+        let ⟨n, bodyIdx⟩ ← liftM (freshBinder scope idx (← pop))
         gaps := gaps.push (← nextGap)
         consume "←"
         gaps := gaps.push (← nextGap)
-        let (source, _) ← parseAt table scope Γ fuel .full [":", "]"]
+        let (source, _) ← parseAt table scope Γ idx fuel .full [(":", .separator), ("]", .closing)]
         let mut top := none
         if (← peek) == ":" then
           gaps := gaps.push (← nextGap)
           consume ":"
           gaps := gaps.push (← nextGap)
-          top := some (← parseAt table scope Γ fuel .full ["]"]).1
+          top := some (← parseAt table scope Γ idx fuel .full [("]", .closing)]).1
         gaps := gaps.push (← nextGap)
         consume "]"
         gaps := gaps.push (← nextGap)
-        let (body, ext) ← parseAt table scope ({name := n} :: Γ) fuel (.rightOf (.fixed .generator)) stops
+        let (body, ext) ← parseAt table scope ({name := n} :: Γ) bodyIdx fuel (.rightOf (.fixed .generator)) stops
         let ⟨form, args⟩ : (k : DomainForm) × (Fin k.count → Formula _ table Γ) := match top with
           | none => ⟨.collection, fun _ => source⟩
           | some hi => ⟨.interval, fun i => if i.val == 0 then source else hi⟩
@@ -581,7 +789,7 @@ mutual
         unless table.spacings[row].contains gaps.toList do throw "unadmitted generator spacing"
         if h : (table.rows.get row).pattern = .big token form then
           let tree := Formula.generator row (← liftM ((table.rows.get row).meaning.resolve Γ)) token form h args n body
-          return ← parseRest table scope Γ firstToken.startByte fuel limit stops tree
+          return ← parseRest table scope Γ idx firstToken.startByte fuel limit stops tree
             {root := some (.fixed .generator), callHead := false, spine := .fixed .generator :: ext.spine, toEnd := ext.toEnd}
         throw "inconsistent generator shape"
       if (← get).wordQuantifierEnds.contains firstToken.startByte then
@@ -591,37 +799,41 @@ mutual
         let mut surface : Exterior := {}
         let atom : Formula (Library.atScope scope) table Γ ← match token with
           | "the" => do
-            if (← peek) != "list" then liftM (atomName table scope Γ firstToken)
-            else
+            if (← peek) == "list" then
               unless within table.order limit (.fixed .arrow) do throw "parentheses required around a list in this operand"
               consume "list"
               surface := {toEnd := true, callHead := false}
-              pure (.segmentList (← parseSegments table scope Γ fuel stops []))
+              pure (.segmentList (← parseSegments table scope Γ idx fuel stops []))
+            else if (← peek) == "following" then
+              unless limit matches .full do throw "parentheses required around 'the following hold:' in this operand"
+              surface := {toEnd := true, callHead := false}
+              parseFollowingHold (fun s => (·.1) <$> parseAt table scope Γ idx fuel .full s) stops
+            else liftM (atomName table scope Γ idx firstToken)
           | "[" | "![" => do
             if (← peek) == "]" then consume "]" *> pure (.explicitList .nil)
-            else pure (.explicitList (← parseItems table scope Γ fuel "]"))
+            else pure (.explicitList (← parseItems table scope Γ idx fuel "]"))
           | "{" => do
-            let (lo, _) ← parseAt table scope Γ fuel .full [","]
+            let (lo, _) ← parseAt table scope Γ idx fuel .full [(",", .separator)]
             consume ","
             consume "…"
             consume ","
-            let (hi, _) ← parseAt table scope Γ fuel .full ["}"]
+            let (hi, _) ← parseAt table scope Γ idx fuel .full [("}", .closing)]
             consume "}"
             pure (.range (← liftM lo.checkedEndpoint) (← liftM hi.checkedEndpoint))
           | "(" => do
-            let (e, _) ← parseAt table scope Γ fuel .full [",", ":", ")"]
+            let (e, _) ← parseAt table scope Γ idx fuel .full [(",", .separator), (":", .separator), (")", .closing)]
             if (← peek) == "," then
               let mut fields := [e]
               for _ in [:(← get).rest.length] do
                 if (← peek) != "," then break
                 consume ","
-                fields := (← parseAt table scope Γ fuel .full [",", ")"]).1 :: fields
+                fields := (← parseAt table scope Γ idx fuel .full [(",", .separator), (")", .closing)]).1 :: fields
               consume ")"
               let last :: preceding := fields | throw "empty tuple"
               pure (preceding.foldl (fun tail head => Formula.pair head tail) last)
             else if (← peek) == ":" then
               consume ":"
-              let (t, _) ← parseAt table scope Γ fuel .full [")"]
+              let (t, _) ← parseAt table scope Γ idx fuel .full [(")", .closing)]
               consume ")"
               pure (.ascribe e t)
             else
@@ -630,7 +842,7 @@ mutual
               pure e
           | "‖" | "⟨" => do
             let close := if token == "‖" then "‖" else "⟩"
-            let (e, _) ← parseAt table scope Γ fuel .full [close]
+            let (e, _) ← parseAt table scope Γ idx fuel .full [(close, .closing)]
             consume close
             pure (.unary (if token == "‖" then .norm else .constructor) e)
           | "√" | "¬" | "-" => do
@@ -640,98 +852,66 @@ mutual
               | "¬" => (.negation, .negation)
               | _ => (.negative, .negative)
             let g := Group.fixed band
-            let (a, ext) ← parseAt table scope Γ fuel (if token == "√" then .primary else .rightOf g) stops
+            let (a, ext) ← parseAt table scope Γ idx fuel (if token == "√" then .primary else .rightOf g) stops
             liftM (rightSpacing ext (!firstToken.gapAfter))
             surface := {root := some g, callHead := false, loose := firstToken.gapAfter, spine := ext.spine, toEnd := ext.toEnd}
             pure (.unary op a)
           | "∀" | "∃" | "fun" => do
-            let (names, rest) := (← get).rest.span (fun t => t.role == .word && ident t.text)
-            let first :: tail := names.map (·.text) | throw "expected a binder name"
-            let first ← liftM (freshBinder scope Γ first)
-            let (_, revNames) ← tail.foldlM (init := (({name := first} :: Γ), [])) fun (bs, ns) s => do
-              let n ← liftM (freshBinder scope bs s)
-              pure ({name := n} :: bs, n :: ns)
-            let ns := revNames.reverse
-            modify fun st => {st with rest, endByte := names.getLast?.map (·.endByte) |>.getD st.endByte}
-            let sep := if token == "fun" then "↦" else ","
-            let mut dom := none
-            if [":", "∈"].contains (← peek) then
-              let membership := (← pop) == "∈"
-              let (t, _) ← parseAt table scope Γ fuel .full [sep]
-              let source := if membership then BindingDomain.membership else .typed t.rangeDomain
-              if source.isFamily then liftM (checkListNames scope Γ (first :: ns))
-              dom := some (t, source)
-            consume sep
-            let k : Binding := if token == "fun" then .lambda else if token == "∀" then .all else .exists_
             surface := {toEnd := true, callHead := false}
-            match dom with
-            | some (t, source) =>
-              let (body, _) ← parseAt table scope (bindNames Γ source.isFamily (first :: ns)) fuel .full stops
-              pure (.bind k first ns t source body)
-            | none =>
-              let (body, _) ← parseAt table scope (bindNames Γ false (first :: ns)) fuel .full stops
-              pure (.bindInferred k first ns body)
+            parseQuantifier scope Γ idx token stops (fun idx' lim st => parseAt table scope _ idx' fuel lim st)
+          | "for" | "For" => do
+            if (← peek) == "all" then
+              consume "all"
+              surface := {toEnd := true, callHead := false}
+              parseQuantifier scope Γ idx "∀" stops (fun idx' lim st => parseAt table scope _ idx' fuel lim st) true
+            else liftM (atomName table scope Γ idx firstToken)
           | "∑" | "∏" | "∑_{" | "∏_{" => do
-            unless scope.activeScopes.contains `BigOperators do throw "BigOperators is out of scope"
-            let op : BigOp := if token == "∏" || token == "∏_{" then .product else .sum
-            let n ← liftM (freshBinder scope Γ (← pop))
-            let header : Formula _ table ({name := n} :: Γ) → Formula _ table Γ ← do
-              if token == "∑_{" || token == "∏_{" then
-                consume "="
-                let (lo, _) ← parseAt table scope Γ fuel .full ["}^{"]
-                consume "}^{"
-                let (hi, _) ← parseAt table scope Γ fuel .full ["}"]
-                consume "}"
-                pure (.bounded op n (← liftM lo.checkedEndpoint) (← liftM hi.checkedEndpoint))
-              else
-                let kind := match ← peek with
-                  | ":" => some GeneratorDomain.typed | "∈" => some .members | _ => none
-                if let some kind := kind then
-                  consume kind.token
-                  let (d, _) ← parseAt table scope Γ fuel .full [","]
-                  consume ","
-                  pure (.bigOver op n kind d)
-                else consume "," *> pure (.big op n)
-            let (body, ext) ← parseAt table scope ({name := n} :: Γ) fuel (.rightOf (.fixed .generator)) stops
-            surface := {root := some (.fixed .generator), callHead := false, spine := .fixed .generator :: ext.spine, toEnd := ext.toEnd}
-            pure (header body)
+            let (expr, ext) ← parseBigOp scope Γ idx token stops (fun idx' lim st => parseAt table scope _ idx' fuel lim st)
+            surface := ext
+            pure expr
           | "Type*" => pure (.typeStar ((← get).rest.countP (·.text == "Type*")))
           | s => do
             if let some n := s.toNat? then pure (.numeral n)
-            else if ident s then liftM (atomName table scope Γ firstToken)
+            else if ident s then liftM (atomName table scope Γ idx firstToken)
             else throw s!"no leading row for '{s}'"
-        parseRest table scope Γ firstToken.startByte fuel limit stops atom surface
+        parseRest table scope Γ idx firstToken.startByte fuel limit stops atom surface
       if leading.isEmpty then fixed
       else alternatives [do
-        let (e, ext) ← parseBook table scope Γ fuel leading false stops [] firstToken
-        parseRest table scope Γ firstToken.startByte fuel limit stops e ext, fixed]
+        let (e, ext) ← parseBook table scope Γ idx fuel leading false stops [] firstToken
+        -- Only the completed operand must fit the limit. With direct edges
+        -- B > ∧ and ∧ > ∨, the root of † Q ∧ R is ∧ even without B > ∨.
+        let (e, ext) ← parseRest table scope Γ idx firstToken.startByte fuel limit stops e ext
+        if let some g := ext.root then
+          unless prefixWithin table.order limit g do throw "parentheses required around a book prefix in this operand"
+        return (e, ext), fixed]
 
-  private def parseSegments (table : BookTable) (scope : Scope) (Γ : Binders) : Nat → List String →
+  private def parseSegments (table : BookTable) (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) : Nat → Stops →
       List (Formula (Library.atScope scope) table Γ) → Parse (Segments (Library.atScope scope) table Γ)
     | 0, _, _ => liftM Search.exhausted
     | fuel+1, stops, earlier => do
-      let (t, _) ← parseAt table scope Γ fuel .full [","]
+      let (t, _) ← parseAt table scope Γ idx fuel .full [(",", .separator)]
       consume ","
-      if (← peek) != "…" then return ← parseSegments table scope Γ fuel stops (t :: earlier)
+      if (← peek) != "…" then return ← parseSegments table scope Γ idx fuel stops (t :: earlier)
       consume "…"; consume ","
-      let (finalTerm, _) ← parseAt table scope Γ fuel .full ([",", "is", "are", "has"] ++ stops)
+      let (finalTerm, _) ← parseAt table scope Γ idx fuel .full
+        ([(",", .separator), ("is", .word), ("are", .word), ("has", .word)] ++ stops)
       let leading := earlier.foldl (fun xs x => Entries.cons x xs) Entries.nil
       if (← peek) == "," && !listClause ((← get).rest.map (·.text)) then
         consume ","
-        return .cons leading t finalTerm (← parseSegments table scope Γ fuel stops [])
+        return .cons leading t finalTerm (← parseSegments table scope Γ idx fuel stops [])
       return .last leading t finalTerm
 
-  private def parseItems (table : BookTable) (scope : Scope) (Γ : Binders) : Nat → String →
+  private def parseItems (table : BookTable) (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) : Nat → String →
       Parse (Entries (Library.atScope scope) table Γ)
     | 0, _ => liftM Search.exhausted
     | fuel+1, close => do
-      let (first, _) ← parseAt table scope Γ fuel .full [",", close]
+      let (first, _) ← parseAt table scope Γ idx fuel .full [(",", .separator), (close, .closing)]
       if (← peek) == close then consume close *> pure (.cons first .nil)
       else do
         consume ","
-        return .cons first (← parseItems table scope Γ fuel close)
+        return .cons first (← parseItems table scope Γ idx fuel close)
 
-  private def parseRest (table : BookTable) (scope : Scope) (Γ : Binders) (start : Nat) : Nat → Limit → List String →
+  private def parseRest (table : BookTable) (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) (start : Nat) : Nat → Limit → Stops →
       Formula (Library.atScope scope) table Γ → Exterior → (run : AddRun (Library.atScope scope) table Γ := .start) → Parse (Formula (Library.atScope scope) table Γ × Exterior)
     | 0, _, _, _, _, _ => liftM Search.exhausted
     | fuel+1, limit, stops, lhs, surface, run => do
@@ -741,7 +921,8 @@ mutual
       let token := next.text
       let tight := !next.gapBefore && !next.gapAfter
       let infixOp := hostInfix.find? (fun o => next.role == .binary && o.token == token)
-      let startsApplication := startsArg next || !(rowStarts table next false).isEmpty
+      let canApply := within table.order limit (.fixed .application) &&
+        (startsArg next || !(rowStarts table next false).isEmpty)
       let fixed : Parse _ := do
         if next.role == .superscript then
           let op ← match token with
@@ -750,18 +931,18 @@ mutual
             | _ => throw s!"unknown superscript {token}"
           liftM (leftEdge table.order surface (.fixed .application) true)
           discard takeToken
-          return ← parseRest table scope Γ start fuel limit stops (.unary op lhs) {}
+          return ← parseRest table scope Γ idx start fuel limit stops (.unary op lhs) {}
         if token == "(" && !next.gapBefore && surface.callHead then
           consume "("
-          let (first, _) ← parseAt table scope Γ fuel .full [",", ")"]
+          let (first, _) ← parseAt table scope Γ idx fuel .full [(",", .separator), (")", .closing)]
           let mut more := #[]
           for _ in [:(← get).rest.length] do
             if (← peek) != "," then break
             consume ","
-            more := more.push (← parseAt table scope Γ fuel .full [",", ")"]).1
+            more := more.push (← parseAt table scope Γ idx fuel .full [(",", .separator), (")", .closing)]).1
           consume ")"
           let tree := Formula.call lhs first more.size (fun i => more[i])
-          return ← parseRest table scope Γ start fuel limit stops tree {}
+          return ← parseRest table scope Γ idx start fuel limit stops tree {}
         if token == "+ ⋯ +" && next.role != .binary then
           throw s!"byte {next.startByte}: invalid operator spacing at '{token}'"
         if token == "+ ⋯ +" then
@@ -776,50 +957,50 @@ mutual
               pure (earlier.foldl (fun xs x => Entries.cons x xs) .nil, last)
             | .subtraction | .marker => throw "parentheses required between ellipsis markers or subtraction"
           consume token
-          let (rhs, ext) ← parseAt table scope Γ fuel (.rightOf g) stops
+          let (rhs, ext) ← parseAt table scope Γ idx fuel (.rightOf g) stops
           liftM (rightSpacing ext tight)
-          return ← parseRest table scope Γ start fuel limit stops (.ellipsis pre first rhs)
+          return ← parseRest table scope Γ idx start fuel limit stops (.ellipsis pre first rhs)
             {root := some g, callHead := false, loose := next.gapBefore, spine := ext.spine, toEnd := ext.toEnd} .marker
         if token == "→" && next.role == .binary then
           let g := Group.fixed .arrow
           unless within table.order limit g do return (lhs, surface)
           liftM (leftEdge table.order surface g tight)
           consume token
-          let (rhs, ext) ← parseAt table scope (implicationBinder :: Γ) fuel (.rightOf g) stops
+          let (rhs, ext) ← parseAt table scope (implicationBinder :: Γ) (idx.push implicationBinder) fuel (.rightOf g) stops
           liftM (rightSpacing ext tight)
-          return ← parseRest table scope Γ start fuel limit stops (.arrow lhs rhs)
+          return ← parseRest table scope Γ idx start fuel limit stops (.arrow lhs rhs)
             {root := some g, callHead := false, loose := next.gapBefore, spine := ext.spine, toEnd := ext.toEnd}
         if let some op := infixOp then
           unless within table.order limit op.group do return (lhs, surface)
           liftM (leftEdge table.order surface op.group tight)
           consume token
-          let (rhs, ext) ← parseAt table scope Γ fuel (.rightOf op.group) stops
+          let (rhs, ext) ← parseAt table scope Γ idx fuel (.rightOf op.group) stops
           liftM (rightSpacing ext tight)
-          parseRest table scope Γ start fuel limit stops (.binary op lhs rhs)
+          parseRest table scope Γ idx start fuel limit stops (.binary op lhs rhs)
             {root := some op.group, callHead := false, loose := next.gapBefore, spine := ext.spine, toEnd := ext.toEnd} (← liftM (run.next op lhs rhs))
-        else if startsApplication && within table.order limit (.fixed .application) then
+        else if canApply then
           unless next.gapBefore do throw s!"byte {next.startByte}: application requires a space"
           liftM (leftEdge table.order surface (.fixed .application) false)
-          let (arg, ext) ← parseAt table scope Γ fuel .primary stops
-          parseRest table scope Γ start fuel limit stops (selected lhs arg)
+          let (arg, ext) ← parseAt table scope Γ idx fuel .primary stops
+          parseRest table scope Γ idx start fuel limit stops (selected lhs arg)
             {root := some (.fixed .application), callHead := false, loose := next.gapBefore, spine := ext.spine, toEnd := ext.toEnd}
         else return (lhs, surface)
       let allowed := (rowStarts table next true).filter fun i => within table.order limit (table.rows.get i).group
       let trailing : Parse _ := do
         discard takeToken
-        let (e, ext) ← parseBook table scope Γ fuel allowed true stops [lhs] next
+        let (e, ext) ← parseBook table scope Γ idx fuel allowed true stops [lhs] next
         if let some g := ext.root then liftM (leftEdge table.order surface g tight)
-        parseRest table scope Γ start fuel limit stops e ext
-      -- A following literal may delimit this row's field, or belong to a
-      -- production inside the field. Only the enclosing parse can decide.
-      if next.role != .opening && stops.contains token then
-        let inner := infixOp.isSome || startsApplication
+        parseRest table scope Γ idx start fuel limit stops e ext
+      -- A matching literal can end the field or continue it. When the limit
+      -- rules out application, trying it would just duplicate the stop.
+      if stops.contains (token, next.role) then
+        let inner := infixOp.isSome || canApply
         alternatives <| [pure (lhs, surface)] ++ (if inner then [fixed] else []) ++
           (if allowed.isEmpty then [] else [trailing])
       else if allowed.isEmpty then fixed else alternatives [trailing, fixed]
 
-  private def parseBook (table : BookTable) (scope : Scope) (Γ : Binders) : Nat → List (Fin table.rows.length) →
-      Bool → List String → List (Formula (Library.atScope scope) table Γ) → Token →
+  private def parseBook (table : BookTable) (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) : Nat → List (Fin table.rows.length) →
+      Bool → Stops → List (Formula (Library.atScope scope) table Γ) → Token →
       Parse (Formula (Library.atScope scope) table Γ × Exterior)
     | 0, _, _, _, _, _ => liftM Search.exhausted
     | fuel+1, indices, afterField, stops, initial, literal => do
@@ -839,9 +1020,11 @@ mutual
             unless t.text == s && t.role == r do throw s!"expected '{s}' in {row.owner}"
             lastLiteral ← takeToken
           | .field _ =>
-            let nextLiteral := remaining[pos+1]?.bind fun | .literal s _ => some s | .field _ => none
-            let (e, ext) ← parseAt table scope Γ fuel (if nextLiteral.isSome then .full else .rightOf row.group)
-              (nextLiteral.toList ++ stops)
+            -- Only a field at the open end can reach the enclosing stops.
+            let (limit, fieldStops) := match remaining[pos+1]? with
+              | some (.literal s r) => (Limit.full, [(s, r)])
+              | _ => (.rightOf row.group, stops)
+            let (e, ext) ← parseAt table scope Γ idx fuel limit fieldStops
             xs := xs ++ [e]
             lastExterior := ext
         unless table.spacings[i].contains gaps.toList do throw s!"unadmitted spacing at {row.owner}"
@@ -857,6 +1040,9 @@ mutual
         return (e, ext)
 end
 
+/-! ## Uniqueness, Parenthesis Stability, and Entry Points -/
+
+/-- One complete parse of a formula together with its winning token stream and recorded node log. -/
 structure Reading (lib : Library) (table : BookTable) (Γ : Binders) where
   formula : Formula lib table Γ
   tokens : List Token
@@ -867,21 +1053,101 @@ private def Reading.owners (r : Reading lib table Γ) : List Name :=
     | some (.book owner) | some (.generator owner _) => some owner
     | _ => none
 
+/-- Trials from one lexical assignment share its tokens. The parser numbers assignments locally.
+Different assignments may still have equal token lists. The node log is newest first. -/
+private structure CompleteTrial (lib : Library) (table : BookTable) (Γ : Binders) where
+  formula : Formula lib table Γ
+  assignment : Nat
+  tokens : List Token
+  nodes : List WrittenNode
+
+private def CompleteTrial.reading (t : CompleteTrial lib table Γ) : Reading lib table Γ :=
+  ⟨t.formula, t.tokens, t.nodes.reverse⟩
+
+/-- A compound is one token, but both equality and hashing visit all its spans. -/
+private def tokenWeight (tokens : List Token) : Nat :=
+  tokens.foldl (fun cost t => cost + Insertion.blocks t.text.utf8ByteSize + t.components.length) 0
+
+/-- Name hashes are cached. Equality can still visit each component and its contents. -/
+private def nameSize (name : Name) : Nat := go name 0
+where
+  go : Name → Nat → Nat
+    | .anonymous, size => size
+    | .str pre s, size => go pre (size + 1 + s.utf8ByteSize)
+    | .num pre n, size => go pre (size + 1 + n.log2 / 8)
+
+/-- Extra work beyond the node itself. At 20,653 subscripts a binder cost
+7,401 ns per byte against 11,096 ns per atom trial. Count every component
+and byte. Decimal digits cost 3,183 ns each, so count each additional byte
+of magnitude (about 2.4 digits). A fixed owner's first block fits in the node charge. -/
+private def nodePayload (nodes : List WrittenNode) : Nat :=
+  nodes.foldl (fun cost node => cost + match node.production with
+    | some (.binder _ _ names) => names.foldl (fun n name => n + binderCost name) 0
+    | some (.big _ name _) | some (.bounded _ name) => binderCost name
+    | some (.generator owner name) => ownerCost owner + binderCost name
+    | some (.book owner) | some (.constant owner) => ownerCost owner
+    | some (.numeral n) => n.log2 / 8
+    | _ => 0) 0
+where
+  binderCost (name : Name) := max 1 (nameSize name)
+  ownerCost (name : Name) := Insertion.blocks (nameSize name) - 1
+
+private def nodeWeight (nodes : List WrittenNode) : Nat :=
+  nodes.length + nodePayload nodes
+
+private def CompleteTrial.same (a b : CompleteTrial lib table Γ) : SearchWork Bool := do
+  Search.spend (1 + nodeWeight a.nodes)
+  if a.assignment != b.assignment then
+    Search.spend (tokenWeight a.tokens)
+    unless a.tokens == b.tokens do return false
+  return a.nodes == b.nodes
+
+/-- A single distinct reading needs only a comparison with its representative. Once two differ,
+index by tokens and productions, testing full equality in each bucket. Only survivors reverse their
+logs. Trials arrive in assignment order, so one token hash serves that assignment's whole run. -/
+private def distinctReadings (trials : List (CompleteTrial lib table Γ)) :
+    SearchWork (List (Reading lib table Γ)) := do
+  let first :: rest := trials | return []
+  findSecond first rest
+where
+  indexed (xs : List (CompleteTrial lib table Γ)) : SearchWork (List (Reading lib table Γ)) := do
+    let mut seen : Std.HashMap UInt64 (List (CompleteTrial lib table Γ)) := {}
+    let mut previous : Option (Nat × UInt64) := none
+    let mut kept := []
+    for t in xs do
+      Search.spend (1 + nodeWeight t.nodes)
+      let tokenHash ← if let some (_, h) := previous.filter (·.1 == t.assignment) then
+          pure h
+        else do
+          Search.spend (tokenWeight t.tokens)
+          pure (hash t.tokens)
+      previous := some (t.assignment, tokenHash)
+      let fingerprint := mixHash tokenHash (hash t.nodes)
+      let bucket := seen[fingerprint]?.getD []
+      unless ← bucket.anyM t.same do
+        seen := seen.insert fingerprint (t :: bucket)
+        kept := t.reading :: kept
+    return kept.reverse
+  findSecond (first : CompleteTrial lib table Γ) :
+      List (CompleteTrial lib table Γ) → SearchWork (List (Reading lib table Γ))
+    | [] => return [first.reading]
+    | t :: rest => do
+      if ← t.same first then findSecond first rest else indexed (first :: t :: rest)
+
 /-- Only complete derivations count. The enclosing admission and insertion
 checks use this grammar directly and never invoke either check recursively. -/
-private def completeReadings (scope : Scope) (Γ : Binders) (text : String) (table : BookTable) :
+private def completeReadings (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) (text : String) (table : BookTable) :
     Search (List (Reading (Library.atScope scope) table Γ)) := do
   let (wordQuantifierEnds, assignments) ← Tokens.readFormula text table.operators table.generators table.compounds
-  let trials ← liftM <| assignments.flatMapM (m := SearchWork) fun tokens => do
+  let trials ← liftM <| assignments.zipIdx.flatMapM (m := SearchWork) fun (tokens, assignment) => do
     Search.step
-    let whole : Parse (Reading (Library.atScope scope) table Γ) := do
-      let (tree, _) ← parseAt table scope Γ (6 * tokens.length + 6) .full []
+    let whole : Parse (CompleteTrial (Library.atScope scope) table Γ) := do
+      let (tree, _) ← parseAt table scope Γ idx (6 * tokens.length + 6) .full []
       let st ← get
       if let tok :: _ := st.rest then throw s!"byte {tok.startByte}: unconsumed token '{tok.text}'"
-      return ⟨tree, tokens, st.nodes.reverse⟩
+      return ⟨tree, assignment, tokens, st.nodes⟩
     Parse.trials whole {rest := tokens, wordQuantifierEnds}
-  let readings := trials.filterMap fun (r, _) => r.toOption
-  let distinct := readings.eraseDupsBy fun a b => a.tokens == b.tokens && a.nodes == b.nodes
+  let distinct ← liftM <| distinctReadings (trials.filterMap fun (r, _) => r.toOption)
   if distinct.isEmpty then
     let best := trials.foldl (init := none) fun best (result, cursor) =>
       match result with
@@ -912,50 +1178,63 @@ private def Reading.signature (r : Reading lib table Γ) (pos : Nat → Read Nat
 
 /-- P(T) retains all the original trivia. Offer a spelling only after the
 ordinary grammar has recovered the same productions and original tokens. -/
-private def selection (scope : Scope) (Γ : Binders) (text : String) (table : BookTable)
+private def selection (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) (text : String) (table : BookTable)
     (r : Reading (Library.atScope scope) table Γ) : SearchWork (Option String) := do
-  let intervals := (r.nodes.map (·.span)).eraseDups
-  let .ok s := Insertion.insert text (intervals.map (·, 2)) | return none
-  let .ok [selected] ← (completeReadings scope Γ s.text table).run | return none
+  Search.spend (1 + tokenWeight r.tokens + nodeWeight r.nodes)
+  let intervals := (r.nodes.map (·.span)).eraseDupsHashed
+  let .ok s ← (Insertion.chargedInsert text (intervals.map (·, 2))).run | return none
+  let .ok [selected] ← (completeReadings scope Γ idx s.text table).run | return none
   return do
     guard ((← (selected.signature s.original).toOption) == (← (r.signature pure).toOption))
     return s.text
 
-def parseReading (scope : Scope) (Γ : Binders) (text : String) (table : BookTable) :
+/-- Parses `text` and requires exactly one complete reading; on ambiguity, locates the first
+differing span and prints candidate disambiguated spellings. -/
+private def parseReadingWith (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) (text : String) (table : BookTable) :
     Search (Reading (Library.atScope scope) table Γ) := do
-  match ← completeReadings scope Γ text table with
+  match ← completeReadings scope Γ idx text table with
   | [r] => return r
   | a :: b :: more =>
     let diff := (a.nodes.zip b.nodes).find? fun (left, right) => left != right
     let atSite := diff.elim "" fun (l, r) =>
       s!" at bytes {min l.span.startByte r.span.startByte}–{max l.span.endByte r.span.endByte}"
-    let choices ← liftM <| (a :: b :: more).filterMapM (m := SearchWork) (selection scope Γ text table)
+    let choices ← liftM <| (a :: b :: more).filterMapM (m := SearchWork) (selection scope Γ idx text table)
     let repairs := String.join (choices.map fun s => "\n  " ++ s)
     throw s!"ambiguous complete readings{atSite}, rows {a.owners} and {b.owners}; parentheses required{repairs}"
   | [] => throw "no complete reading"
 
+/-- `parseReadingWith` against a fresh index of `Γ`. -/
+def parseReading (scope : Scope) (Γ : Binders) (text : String) (table : BookTable) :
+    Search (Reading (Library.atScope scope) table Γ) :=
+  parseReadingWith scope Γ (BinderIndex.ofBinders Γ) text table
+
 /-- Adding a pair to a tight run already containing two transparent pairs
 contracts at the same interval. This includes grouping either existing pair. -/
 def uncheckedIntervals (nodes : List WrittenNode) : List OperandSpan := Id.run do
-  let groups := (nodes.filter (·.production.isNone)).map (·.span)
+  let groups := Std.HashSet.ofList ((nodes.filter (·.production.isNone)).map (·.span))
   let contains := fun (i : OperandSpan) (n : Nat) =>
     n ≤ i.startByte && groups.contains ⟨i.startByte-n, i.endByte+n⟩
-  return (nodes.map (·.span)).eraseDups.filter fun i =>
+  return (nodes.map (·.span)).eraseDupsHashed.filter fun i =>
     !(contains i 1 && contains i 2 ||
       groups.contains i && (contains i 1 || groups.contains ⟨i.startByte+1, i.endByte-1⟩))
 
-private def checkInsertions (intervals : List OperandSpan) (scope : Scope) (Γ : Binders) (text : String) (table : BookTable)
-    (reading : Reading (Library.atScope scope) table Γ) : Search Unit := do
+private def checkInsertions (intervals : List OperandSpan) (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ)
+    (text : String) (table : BookTable) (reading : Reading (Library.atScope scope) table Γ) : Search Unit := do
   let original ← reading.signature pure
   Insertion.every text intervals fun spelling => do
     let rival ← ExceptT.adapt (fun e =>
-      s!"parentheses at a written operand change the reading: {spelling.text}: {e}") (parseReading scope Γ spelling.text table)
+      s!"parentheses at a written operand change the reading: {spelling.text}: {e}") (parseReadingWith scope Γ idx spelling.text table)
+    -- The spelling already paid for the walk. Keep the item floor for dense
+    -- spellings, and charge variable payloads in full before comparing.
+    let walk := Insertion.blocks (tokenWeight rival.tokens + rival.nodes.length)
+    let paid := Insertion.blocks spelling.text.utf8ByteSize
+    Search.spend (nodePayload rival.nodes + (walk - paid))
     unless (← rival.signature spelling.original) == original do
       throw s!"parentheses change the production or its written operands: {spelling.text}, {reading.owners} and {rival.owners}"
 
 def checkOperandInsertions (scope : Scope) (Γ : Binders) (text : String) (table : BookTable)
     (reading : Reading (Library.atScope scope) table Γ) : Search Unit :=
-  checkInsertions (reading.nodes.map (·.span)).eraseDups scope Γ text table reading
+  checkInsertions (reading.nodes.map (·.span)).eraseDupsHashed scope Γ (BinderIndex.ofBinders Γ) text table reading
 
 mutual
 private def Formula.checkCompounds (allowed : Bool) : Formula lib table Γ → Read Unit
@@ -976,7 +1255,8 @@ private def Formula.checkCompounds (allowed : Bool) : Formula lib table Γ → R
       (List.finRange k.count).forM (fun j => (f j).checkCompounds allowed) *> b.checkCompounds allowed
   | .explicitList xs => xs.checkCompounds allowed
   | .segmentList xs => xs.checkCompounds
-  | .var _ | .global .. | .numeral _ | .range .. | .typeStar _ => pure ()
+  | .conjunctionList a rest => a.checkCompounds allowed *> rest.checkCompounds allowed
+  | .var _ | .finVal _ | .global .. | .numeral _ | .range .. | .typeStar _ => pure ()
 
 private def Entries.checkCompounds (allowed : Bool) : Entries lib table Γ → Read Unit
   | .nil => pure ()
@@ -988,11 +1268,15 @@ private def Segments.checkCompounds : Segments lib table Γ → Read Unit
     pre.checkCompounds true *> a.checkCompounds true *> b.checkCompounds true *> rest.checkCompounds
 end
 
+/-- Public formula parser: enforces unique parsing (`parseReading`), checks parenthesis stability
+when active rows are not `Insertion.separated`, checks compact-product placement, and builds the
+`OperandTree`. -/
 def parse (scope : Scope) (Γ : Binders) (text : String) (table : BookTable := .empty) :
     Search (ParsedFormula (Library.atScope scope) table Γ) := do
-  let reading ← parseReading scope Γ text table
+  let idx := BinderIndex.ofBinders Γ
+  let reading ← parseReadingWith scope Γ idx text table
   unless Insertion.separated table reading.tokens do
-    checkInsertions (uncheckedIntervals reading.nodes) scope Γ text table reading
+    checkInsertions (uncheckedIntervals reading.nodes) scope Γ idx text table reading
   reading.formula.checkCompounds false
   return ⟨reading.formula, ← operandTree reading.tokens reading.nodes⟩
 
@@ -1000,6 +1284,9 @@ def parseFormula (scope : Scope) (Γ : Binders) (text : String) (table : BookTab
     FormulaRead (ParsedFormula (Library.atScope scope) table Γ) :=
   liftM (parse scope Γ text table)
 
+/-! ## List-Binder Clause Parsers and Formula Utilities -/
+
+/-- Parsed endpoints (`x₁, …, xₙ`) of a list-binder introduction, sharing a fresh list `stem`. -/
 structure ListEndpoints (Γ : Binders) where
   private mk ::
   stem : Ident
@@ -1008,7 +1295,8 @@ structure ListEndpoints (Γ : Binders) where
   lowerSpan : OperandSpan
   upperSpan : OperandSpan
 
-private def listEndpoints (scope : Scope) (Γ : Binders) : Parse (ListEndpoints Γ) := do
+private def listEndpoints (scope : Scope) (Γ : Binders) (idx : BinderIndex Γ) :
+    Parse ((ep : ListEndpoints Γ) × BinderIndex ({name := ep.stem, rangeFamily := true} :: Γ)) := do
   let lowToken ← takeToken
   let (first, lo) := splitSubscript lowToken.text
   consume ","
@@ -1017,12 +1305,13 @@ private def listEndpoints (scope : Scope) (Γ : Binders) : Parse (ListEndpoints 
   let highToken ← takeToken
   let (last, hi) := splitSubscript highToken.text
   unless ident first && first == last do throw "a list binder needs the same stem on both endpoints"
-  let stem ← liftM (freshBinder scope Γ first)
-  liftM (checkListNames scope Γ [stem])
+  let ⟨stem, _⟩ ← liftM (freshBinder scope idx first)
+  let family ← liftM (listBinders scope idx [stem])
   let lower := ⟨lowToken.startByte + first.utf8ByteSize, lowToken.endByte⟩
   let upper := ⟨highToken.startByte + last.utf8ByteSize, highToken.endByte⟩
-  return ⟨stem, ← liftM (subscriptIndex .empty scope Γ lo lower >>= Formula.endpoint),
-    ← liftM (subscriptIndex .empty scope Γ hi upper >>= Formula.endpoint), lower, upper⟩
+  let endpoints : ListEndpoints Γ := ⟨stem, ← liftM (subscriptIndex .empty scope Γ idx lo lower >>= Formula.endpoint),
+    ← liftM (subscriptIndex .empty scope Γ idx hi upper >>= Formula.endpoint), lower, upper⟩
+  return ⟨endpoints, family⟩
 
 private def sentenceRead (parser : Parse α) (tokens : List Token)
     (ends : Std.HashMap Nat Nat) (complete : List Token → Bool) : Search (α × List Token) := do
@@ -1040,7 +1329,7 @@ private def sentenceTokens (text : String) : Search (List Token × Std.HashMap N
 
 def parseListBinderEndpoints (scope : Scope) (Γ : Binders) (text : String) : Search (ListEndpoints Γ) := do
   let (tokens, ends) ← sentenceTokens text
-  return (← sentenceRead (listEndpoints scope Γ) tokens ends List.isEmpty).1
+  return (← sentenceRead (listEndpoints scope Γ (BinderIndex.ofBinders Γ)) tokens ends List.isEmpty).1.1
 
 /-- Both endpoints and the element carrier are in the incoming scope. Only the
 condition of a Suppose can already refer to the newly introduced list. -/
@@ -1061,21 +1350,23 @@ inductive ListBinderLead where | let_ | suppose
 the next clause in the extended context, or consumes the final period. -/
 def parseListBinderClause (scope : Scope) (Γ : Binders) (lead : ListBinderLead) (tokens : List Token) (ends : Std.HashMap Nat Nat := {}) :
     Search (ListBinder (Library.atScope scope) Γ × List Token) := do
+  let idx := BinderIndex.ofBinders Γ
   let parser : Parse (ListBinder (Library.atScope scope) Γ) := do
-    let ⟨stem,lower,upper,loSpan,hiSpan⟩ ← listEndpoints scope Γ
+    let ⟨⟨stem,lower,upper,loSpan,hiSpan⟩, family⟩ ← listEndpoints scope Γ idx
     match ← pop with
     | "be" => consume "vectors" *> consume "in"
     | ":" | "∈" => pure ()
     | _ => throw "expected the element carrier of a list binder"
     let fuel := tokens.length * 4 + 4
-    let (carrier, _) ← parseAt .empty scope Γ fuel .full ["with","and","."]
+    let (carrier, _) ← parseAt .empty scope Γ idx fuel .full [("with", .word), ("and", .word), (".", .separator)]
     liftM (carrier.checkCompounds false)
     let carrierTree ← liftM (operandTree tokens (← get).nodes.reverse)
     modify fun st => {st with nodes := []}
     let mut condition := none
     if lead == .suppose && (← peek) == "with" then
       consume "with"
-      let (p,_) ← parseAt .empty scope ({name := stem,rangeFamily := true} :: Γ) fuel .full ["and","."]
+      let (p,_) ← parseAt .empty scope ({name := stem,rangeFamily := true} :: Γ) family fuel .full
+        [("and", .word), (".", .separator)]
       liftM (p.checkCompounds false)
       condition := some ⟨p, ← liftM (operandTree tokens (← get).nodes.reverse)⟩
     return ⟨stem, lower, upper, loSpan, hiSpan, ⟨carrier, carrierTree⟩, condition⟩
@@ -1105,7 +1396,7 @@ def parseListBinder (scope : Scope) (Γ : Binders) (text : String) (lead? : Opti
 
 mutual
 def Formula.depth : Formula lib table Γ → Nat
-  | .var _ | .global .. | .typeStar _ | .numeral _ => 1
+  | .var _ | .finVal _ | .global .. | .typeStar _ | .numeral _ => 1
   | .range a b => 1 + max a.depth b.depth
   | .generator _ _ _ k _ f _ b => 1 + ((List.finRange k.count).map (fun i => (f i).depth)).foldl max b.depth
   | .book i _ _ f => 1 + ((List.finRange (table.rows.get i).pattern.arity).map fun j => (f j).depth).foldl max 0
@@ -1117,6 +1408,7 @@ def Formula.depth : Formula lib table Γ → Nat
   | .bounded _ _ a b body => 1 + max body.depth (max a.depth b.depth)
   | .explicitList items => 1 + items.depth
   | .segmentList pieces => 1 + pieces.depth
+  | .conjunctionList a rest => 1 + max a.depth rest.depth
   | .app a b | .binary _ a b | .pair a b | .ascribe a b => 1 + max a.depth b.depth
   | .unary _ a | .big _ _ a | .bindInferred _ _ _ a => 1 + a.depth
   | .bigOver _ _ _ d b => 1 + max d.depth b.depth
@@ -1134,7 +1426,7 @@ end
 mutual
 /-- The declaration identities in written preorder, including repeated uses of a row. -/
 def Formula.rowUses : Formula lib table Γ → List Name
-  | .var _ | .global .. | .typeStar _ | .numeral _ | .range .. => []
+  | .var _ | .finVal _ | .global .. | .typeStar _ | .numeral _ | .range .. => []
   | .generator row _ _ k _ f _ b => (table.rows.get row).owner :: ((List.finRange k.count).flatMap (fun j => (f j).rowUses) ++ b.rowUses)
   | .book i _ _ f => (table.rows.get i).owner :: (List.finRange _).flatMap (fun j => (f j).rowUses)
   | .call f a n args => f.rowUses ++ a.rowUses ++ (List.finRange n).flatMap (fun j => (args j).rowUses)
@@ -1145,6 +1437,7 @@ def Formula.rowUses : Formula lib table Γ → List Name
   | .ellipsis pre a b => pre.rowUses ++ a.rowUses ++ b.rowUses
   | .explicitList xs => xs.rowUses
   | .segmentList xs => xs.rowUses
+  | .conjunctionList a rest => a.rowUses ++ rest.rowUses
 
 private def Entries.rowUses : Entries lib table Γ → List Name
   | .nil => []
@@ -1155,49 +1448,78 @@ private def Segments.rowUses : Segments lib table Γ → List Name
   | .cons pre a b tail => pre.rowUses ++ a.rowUses ++ b.rowUses ++ tail.rowUses
 end
 
-mutual
-def Formula.parenthesized : Formula lib table Γ → String
-  | .var i => (Γ.get i.val).name.getString!
-  | .global _ spelling => spelling.spelling
-  | .typeStar _ => "Type*"
-  | .numeral n => toString n
-  | .ellipsis pre a b => "(" ++ String.intercalate " + " (pre.parenthesized ++ [a.parenthesized]) ++
-      " + ⋯ + " ++ b.parenthesized ++ ")"
-  | .arrow a b => s!"({a.parenthesized} → {b.parenthesized})"
-  | .compound spelling _ _ => "(" ++ spelling ++ ")"
-  | .range a b => "{" ++ (a.endpoint.toOption.map Endpoint.print).getD a.parenthesized ++ ", …, " ++ (b.endpoint.toOption.map Endpoint.print).getD b.parenthesized ++ "}"
-  | .select ref a => s!"({(Γ.get ref.val.val).name} {a.parenthesized})"
-  | .explicitList items => "[" ++ String.intercalate ", " items.parenthesized ++ "]"
-  | .segmentList pieces => "(the list " ++ String.intercalate ", " pieces.parenthesized ++ ")"
-  | .pair a b => s!"({a.parenthesized}, {b.parenthesized})"
-  | .bounded op n a b body => "(" ++ op.token ++ "_{" ++ n.spelling ++ "=" ++
-      (a.endpoint.toOption.map Endpoint.print).getD a.parenthesized ++ "}^{" ++ (b.endpoint.toOption.map Endpoint.print).getD b.parenthesized ++ "} " ++ body.parenthesized ++ ")"
-  | .app f a => s!"({f.parenthesized} {a.parenthesized})"
-  | .binary op a b => s!"({a.parenthesized} {op.token} {b.parenthesized})"
-  | .generator _ _ sym k _ f n b =>
-    let header := String.intercalate ":" ((List.finRange k.count).map fun j => (f j).parenthesized)
-    s!"({sym}[{n} ← {header}] {b.parenthesized})"
-  | .book i _ _ f => (table.rows.get i).pattern.render (fun j => (f j).parenthesized)
-  | .call f a n args => f.parenthesized ++ "(" ++ String.intercalate ", "
-      (a.parenthesized :: (List.finRange n).map fun j => (args j).parenthesized) ++ ")"
-  | .unary .square a => s!"({a.parenthesized}²)"
-  | .unary .inverse a => s!"({a.parenthesized}⁻¹)"
-  | .unary .norm a => s!"‖{a.parenthesized}‖"
-  | .unary .constructor a => s!"⟨{a.parenthesized}⟩"
-  | .unary .sqrt a => s!"(√ {a.parenthesized})"
-  | .unary .negative a => s!"(-{a.parenthesized})"
-  | .unary .negation a => s!"(¬ {a.parenthesized})"
-  | .ascribe a b => s!"({a.parenthesized} : {b.parenthesized})"
-  | .bind k n ns t source b => binding k (n :: ns) ((if source == .membership then " ∈ " else " : ") ++ t.parenthesized) b.parenthesized
-  | .bindInferred k n ns b => binding k (n :: ns) "" b.parenthesized
-  | .big op n b => s!"({op.token} {n}, {b.parenthesized})"
-  | .bigOver op n kind d b => s!"({op.token} {n} {kind.token} {d.parenthesized}, {b.parenthesized})"
-where
-  binding (k : Binding) (ns : List Ident) (dom body : String) : String :=
-    let left := match k with | .all => "∀" | .exists_ => "∃" | .lambda => "fun"
-    let sep := if k == .lambda then " ↦" else ","
-    s!"({left} {String.intercalate " " (ns.map ArtaEngine.Core.Ident.spelling)}{dom}{sep} {body})"
+private def Formula.endpointInto (f : Formula lib table Γ) (out : String) (fallback : String → String) : String :=
+  match f.endpoint with
+  | .ok endpoint => endpoint.printInto out
+  | .error _ => fallback out
 
+private def bindingStart (out : String) (k : Binding) (names : List Ident) : String :=
+  let word := match k with | .all => "∀" | .exists_ => "∃" | .lambda => "fun"
+  names.foldl (fun text name => text ++ " " ++ name.spelling) (out ++ "(" ++ word)
+
+private def bindingSeparator (k : Binding) := if k == .lambda then " ↦ " else ", "
+
+mutual
+/-- Render in written order so a parent never recopies a child's finished text. -/
+private def Formula.parenthesizedInto (f : Formula lib table Γ) (out : String) : String := match f with
+  | .var i => out ++ (Γ.get i.val).name.getString!
+  | .finVal i => out ++ (Γ.get i.val).name.getString! ++ ".val"
+  | .global _ spelling => out ++ spelling.spelling
+  | .typeStar _ => out ++ "Type*"
+  | .numeral n => out ++ toString n
+  | .ellipsis pre a b =>
+    let out := pre.appendEach (out ++ "(") "" " + "
+    b.parenthesizedInto (a.parenthesizedInto out ++ " + ⋯ + ") ++ ")"
+  | .arrow a b => b.parenthesizedInto (a.parenthesizedInto (out ++ "(") ++ " → ") ++ ")"
+  | .compound spelling _ _ => out ++ "(" ++ spelling ++ ")"
+  | .range a b => b.endpointInto (a.endpointInto (out ++ "{") a.parenthesizedInto ++ ", …, ") b.parenthesizedInto ++ "}"
+  | .select ref a => a.parenthesizedInto (out ++ "(" ++ (Γ.get ref.val.val).name.toString ++ " ") ++ ")"
+  | .explicitList .nil => out ++ "[]"
+  | .explicitList (.cons a rest) => rest.appendEach (a.parenthesizedInto (out ++ "[")) ", " "" ++ "]"
+  | .segmentList pieces => pieces.parenthesizedInto (out ++ "(the list ") ++ ")"
+  | .conjunctionList a rest => rest.appendEach (a.parenthesizedInto (out ++ "(the following hold: ")) "; " "" ++ ")"
+  | .pair a b => b.parenthesizedInto (a.parenthesizedInto (out ++ "(") ++ ", ") ++ ")"
+  | .bounded op n a b body =>
+    let out := a.endpointInto (out ++ "(" ++ op.token ++ "_{" ++ n.spelling ++ "=") a.parenthesizedInto
+    body.parenthesizedInto (b.endpointInto (out ++ "}^{") b.parenthesizedInto ++ "} ") ++ ")"
+  | .app f a => a.parenthesizedInto (f.parenthesizedInto (out ++ "(") ++ " ") ++ ")"
+  | .binary op a b => b.parenthesizedInto (a.parenthesizedInto (out ++ "(") ++ " " ++ op.token ++ " ") ++ ")"
+  | .generator _ _ sym k _ fields n body =>
+    let out := (List.finRange k.count).foldl (fun text i =>
+      (fields i).parenthesizedInto (if i.val == 0 then text else text ++ ":")) (out ++ "(" ++ sym ++ "[" ++ n.spelling ++ " ← ")
+    body.parenthesizedInto (out ++ "] ") ++ ")"
+  | .book i _ _ fields => (table.rows.get i).pattern.renderInto out (fun j text => (fields j).parenthesizedInto text)
+  | .call f a n args =>
+    let out := a.parenthesizedInto (f.parenthesizedInto out ++ "(")
+    (List.finRange n).foldl (fun text i => (args i).parenthesizedInto (text ++ ", ")) out ++ ")"
+  | .unary op a =>
+    let (left, right) := match op with
+      | .square => ("(", "²)") | .inverse => ("(", "⁻¹)") | .norm => ("‖", "‖") | .constructor => ("⟨", "⟩")
+      | .sqrt => ("(√ ", ")") | .negative => ("(-", ")") | .negation => ("(¬ ", ")")
+    a.parenthesizedInto (out ++ left) ++ right
+  | .ascribe a b => b.parenthesizedInto (a.parenthesizedInto (out ++ "(") ++ " : ") ++ ")"
+  | .bind k n ns t source b =>
+    let out := bindingStart out k (n :: ns) ++ (if source == .membership then " ∈ " else " : ")
+    b.parenthesizedInto (t.parenthesizedInto out ++ bindingSeparator k) ++ ")"
+  | .bindInferred k n ns b => b.parenthesizedInto (bindingStart out k (n :: ns) ++ bindingSeparator k) ++ ")"
+  | .big op n b => b.parenthesizedInto (out ++ "(" ++ op.token ++ " " ++ n.spelling ++ ", ") ++ ")"
+  | .bigOver op n kind d b =>
+    let out := d.parenthesizedInto (out ++ "(" ++ op.token ++ " " ++ n.spelling ++ " " ++ kind.token ++ " ")
+    b.parenthesizedInto (out ++ ", ") ++ ")"
+
+private def Entries.appendEach (items : Entries lib table Γ) (out before after_ : String) : String := match items with
+  | .nil => out
+  | .cons a rest => rest.appendEach (a.parenthesizedInto (out ++ before) ++ after_) before after_
+
+private def Segments.parenthesizedInto (segments : Segments lib table Γ) (out : String) : String := match segments with
+  | .last pre a b =>
+    b.parenthesizedInto (a.parenthesizedInto (pre.appendEach out "" ", ") ++ ", …, ")
+  | .cons pre a b rest =>
+    let out := b.parenthesizedInto (a.parenthesizedInto (pre.appendEach out "" ", ") ++ ", …, ")
+    rest.parenthesizedInto (out ++ ", ")
+end
+
+def Formula.parenthesized (f : Formula lib table Γ) : String := f.parenthesizedInto ""
 
 def Entries.parenthesized : Entries lib table Γ → List String
   | .nil => []
@@ -1206,6 +1528,5 @@ def Entries.parenthesized : Entries lib table Γ → List String
 def Segments.parenthesized : Segments lib table Γ → List String
   | .last pre a b => pre.parenthesized ++ [a.parenthesized, "…", b.parenthesized]
   | .cons pre a b rest => pre.parenthesized ++ [a.parenthesized, "…", b.parenthesized] ++ rest.parenthesized
-end
 
 end ArtaReader

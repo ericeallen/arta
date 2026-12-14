@@ -1,12 +1,20 @@
 module
 public import ArtaReader.Resolve
 
-/-! Shape an ordinary registration from its pinned calling convention. All
-instance arguments become explicit premises; no host instance search runs. -/
+/-!
+# Typeclass Signatures and Ordinary-Row Shaping
+
+Extracts class calling conventions (`ClassSignature`: parameter modes `input`/`semiOutput`/`output`
+from `outParam`/`semiOutParam` annotations, plus output-only universe parameter positions) and
+converts Lean declaration signatures into `Ordinary` resolution rows (`shapeOrdinary`,
+`shapeAdapted`) with every `[inst]` binder turned into an explicit directed `Guard`.
+-/
 public section
 namespace ArtaReader.Canonical
 open Lean RowAdmission
 
+/-- Parameter mode of a typeclass argument (`outParam` → `.output`, `semiOutParam` →
+`.semiOutput`, otherwise `.input`). -/
 inductive Mode where
   | input | semiOutput | output
   deriving BEq, Repr
@@ -98,6 +106,8 @@ private def shapeConvention (sigs : Signatures) (cs : Classes) (origin : Owner) 
       return {binders := Δ, formals := ctx, params, head := ← cs.head t, guards, origin, template := value}
   openRow (.empty sigs) signature.type (.const n (params.map .param)) []
 
+/-- Builds an `Ordinary` row directly from declaration `n`'s signature in `sigs`, turning each
+`.instImplicit` binder into a guard and rejecting any `autoParam`. -/
 def shapeOrdinary (sigs : Signatures) (cs : Classes) (origin : Owner) (n : Name) : Read Ordinary := do
   let some signature := sigs[n]? | throw s!"unknown ordinary registration {n}"
   shapeConvention sigs cs origin n signature

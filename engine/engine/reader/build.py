@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 import hashlib
 import json
 from pathlib import Path
@@ -20,6 +21,7 @@ if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(ROOT))
 from engine.gate import enter_portable, gate_command, gated_environment
 from engine.reader import trust
+from engine.runtime.build import require_pinned
 
 BUILD = ROOT / ".cache/arta-reader"
 DRIVER = HERE.parent / "row-check"
@@ -33,14 +35,16 @@ DECLARED_INIT = re.compile(r"l_.*_initFn(?:_.*)?")
 INPUT_FREE = "module\npublic import Lean.Expr\npublic section\ndef main : IO Unit := pure ()\n"
 
 
-def run(args: list[str | Path], env: dict[str, str], *, collect: bool = False) -> str:
-    p = subprocess.run(args, cwd=HERE, env=env, text=True, stdout=subprocess.PIPE if collect else None, check=True)
+def run(args: list[str | Path], env: dict[str, str], *, collect: bool = False,
+        timeout: float | None = None) -> str:
+    p = subprocess.run(args, cwd=HERE, env=env, text=True, stdout=subprocess.PIPE if collect else None,
+                       check=True, timeout=timeout)
     return p.stdout or ""
 
 
 def initializer_set(binary: Path, objects: set[Path], env: dict[str, str]) -> frozenset[str]:
     def defined_names(path: Path) -> set[str]:
-        names = {fields[0].removeprefix("_") for line in run(["nm", "-P", path], env, collect=True).splitlines()
+        names = {fields[0].removeprefix("_") for line in run(["nm", "-P", path], env, collect=True, timeout=30).splitlines()
                  if len(fields := line.split()) >= 2 and fields[1] in {"T", "t"}}
         if not names:
             raise ValueError(f"no text symbols in {path}")
@@ -126,6 +130,8 @@ def build(startup_controls: bool = False) -> None:
     pin = (ROOT / "lean-toolchain").read_text().strip()
     env = gated_environment(ELAN_TOOLCHAIN=pin, LEAN_PATH=str(BUILD))
     sysroot = Path(run([gate, lean, "--print-prefix"], env, collect=True).strip()).resolve()
+    # The record names the pin as its toolchain, so the compiler that runs must be the pin's.
+    require_pinned(run([gate, sysroot / "bin/lean", "--githash"], env, collect=True), "the fixed reader")
     def compile_module(src: Path, dst: Path, root: Path, *, core: bool = False) -> Path:
         cc, obj = dst.with_suffix(".c"), dst.with_suffix(".o")
         flags = ["-DautoImplicit=false", "-DrelaxedAutoImplicit=false"] if core else []
@@ -133,6 +139,15 @@ def build(startup_controls: bool = False) -> None:
              "-c", cc, src], env)
         run([sysroot / "bin/leanc", "-O2", "-c", cc, "-o", obj], env)
         return obj
+
+    def check_eager_fin(module: str, dst: Path, obj: Path) -> None:
+        trust.check_generated_c(module, dst.with_suffix(".c").read_text())
+        trust.check_eager_fin_symbols(module, run(["nm", "-P", obj], env, collect=True))
+
+    def check_eager_fin_ir(modules: tuple[str, ...], built: Path = BUILD) -> str:
+        audit = subprocess.run([gate, *trust.eager_fin_ir_command(sysroot / "bin/lean", modules)], cwd=HERE,
+                               env={**env, "LEAN_PATH": str(built)}, text=True, capture_output=True)
+        return trust.check_eager_fin_ir(audit)
 
     def link(objects: list[Path], binary: Path, link_map: Path) -> frozenset[str]:
         flags = ([f"-Wl,-Map,{link_map}", "-Wl,--trace"] if platform.system() == "Linux" else [f"-Wl,-map,{link_map}"])
@@ -145,8 +160,77 @@ def build(startup_controls: bool = False) -> None:
     driver = {m: DRIVER / (m + ".lean") for m in trust.DRIVER_MODULES}
     if set(DRIVER.rglob("*.lean")) != set(driver.values()):
         raise ValueError("kernel driver source inventory differs from the build")
-    for m, src in (modules | driver).items():
-        trust.check_source(m, src.read_text())
+    # Use the same parsed token and seal checks as the runtime, before resolving dependencies.
+    source_audit = HERE.parent / "runtime" / "SourceAudit.lean"
+    registry = source_audit.with_name("ArtaSealRegistry.lean")
+    BUILD.mkdir(parents=True, exist_ok=True)
+    compiler: list[str | Path] = [gate, sysroot / "bin/lean", "-DwarningAsError=true"]
+    subprocess.run([*compiler, "-R", registry.parent, "-o", BUILD / "ArtaSealRegistry.olean", registry],
+                   cwd=HERE, env=env, check=True, timeout=120)
+
+    def run_source_audit(args: Sequence[str | Path]) -> None:
+        result = subprocess.run([*compiler, "--run", source_audit, *args], cwd=HERE, env=env, text=True,
+                                capture_output=True, timeout=120)
+        if result.returncode:
+            raise ValueError(f"source audit exited {result.returncode}: {result.stdout}{result.stderr}")
+
+    def audit_sources(sources: dict[str, Path]) -> None:
+        if not sources:
+            raise ValueError("empty reader source inventory")
+        run_source_audit([arg for pair in sources.items() for arg in pair])
+        for name, source in sources.items():
+            trust.check_source(name, source.read_text())
+
+    audit_sources(modules | driver)
+
+    if startup_controls:
+        try:
+            audit_sources({})
+        except ValueError as exc:
+            if str(exc) != "empty reader source inventory":
+                raise
+        else:
+            raise ValueError("reader admitted an empty source inventory")
+        for flags in ([], ["--forbid-import=Foo"]):
+            try:
+                run_source_audit(flags)
+            except ValueError as exc:
+                if not str(exc).rstrip().endswith("expected at least one source file"):
+                    raise
+            else:
+                raise ValueError(f"source audit admitted no files with {flags}")
+        with TemporaryDirectory(dir=BUILD) as scratch:
+            probe = Path(scratch) / "Probe.lean"
+            sources = {"ArtaReader.Probe": probe}
+            probe.write_text('def run_example := #[0]\ndef vector := #v[1]\ndef text := "#eval! run_meta"\n')
+            audit_sources(sources)
+            for token, source in [
+                ("#eval", "#eval 0"),
+                ("#eval!", "set_option pp.all true in\n#eval! 0"),
+                ("#check", "#check Nat"),
+                ("run_cmd", "run_cmd pure ()"),
+                ("run_elab", "run_elab pure ()"),
+                ("run_meta", "run_meta pure ()"),
+                ("run_tac", "example : True := by\n  run_tac pure ()\n  trivial"),
+                ("initialize", "initialize pure ()"),
+                ("builtin_initialize", "builtin_initialize pure ()"),
+                ("elab", 'elab "probe" : term => pure default'),
+                ("macro", 'macro "probe" : term => `(True)'),
+                ("syntax", 'syntax "probe" : term'),
+                ("init", "@[init makeProbe] opaque probe : Nat"),
+                ("implemented_by", "@[implemented_by replacement] def probe := 0"),
+                ("readModuleData", "def probe := Lean.readModuleData"),
+                ("init", "def init := 0"),
+            ]:
+                probe.write_text(source + "\n")
+                try:
+                    audit_sources(sources)
+                except ValueError as exc:
+                    if not str(exc).rstrip().endswith(f"forbidden source token {token}"):
+                        raise
+                    print(f"Expected {exc}", flush=True)
+                else:
+                    raise ValueError(f"source scan admitted {token}")
 
     def audited_module(m: str, src: Path, root: Path) -> Path:
         dst = BUILD.joinpath(*m.split("."))
@@ -157,20 +241,26 @@ def build(startup_controls: bool = False) -> None:
         if not deps or not all(Path(dep).resolve() in allowed for dep in deps):
             raise ValueError(f"{m}: unapproved resolved dependencies: {deps}")
         obj = compile_module(src, dst, root)
+        check_eager_fin(m, dst, obj)
         # Do not let an IO-capable core API enter the reader through an alternate spelling.
-        undefined = run(["nm", "-u", obj], env, collect=True)
+        undefined = run(["nm", "-u", obj], env, collect=True, timeout=30)
         trust.check_symbols(m, undefined)
         return obj
 
-    shared = []
-    for module in trust.READER_CORE_INPUTS:
+    def core_module(module: str) -> Path:
         relative = Path(*module.split("."))
         dst = BUILD / relative
         dst.parent.mkdir(parents=True, exist_ok=True)
         print(f"Building {module}", flush=True)
-        shared.append(compile_module(ROOT / relative.with_suffix(".lean"), dst, ROOT, core=True))
-    shared.extend(audited_module(m, src, HERE) for m, src in modules.items() if m != "Main")
-    objects = [*shared, audited_module("Main", modules["Main"], HERE)]
+        obj = compile_module(ROOT / relative.with_suffix(".lean"), dst, ROOT, core=True)
+        check_eager_fin(module, dst, obj)
+        return obj
+
+    objects = [core_module(m) if m in trust.READER_CORE_INPUTS else audited_module(m, modules[m], HERE)
+               for m in trust.READER_BINARY]
+    shared = objects[:-1]  # all but Main's, which READER_BINARY puts last
+    # The C and object checks see each module's own calls; the IR audit follows them into library code.
+    print(check_eager_fin_ir(trust.READER_BINARY), flush=True)
     binary, link_map = BUILD / "arta-reader.new", BUILD / "reader.map"
     profile = f"{pin.split(':')[-1]}-{platform.system()}-{platform.machine()}-O2-minimal"
     src = BUILD / "InputFree.lean"
@@ -186,15 +276,8 @@ def build(startup_controls: bool = False) -> None:
         raise ValueError(f"input-free startup changed since the recorded build for {profile}")
     print(f"Input-free main and reader share {len(actual)} startup symbols, SHA-256 {digest}.", flush=True)
     if startup_controls:
-        try:
-            trust.check_source("ArtaReader.Parser", 'macro "probe" : term => `(True)')
-        except ValueError as exc:
-            if "forbidden source token macro" not in str(exc):
-                raise
-        else:
-            raise ValueError("source scan admitted a macro")
-        # Exercise the native-link check independently of the earlier source check.
         with TemporaryDirectory(dir=BUILD) as scratch:
+            # Exercise the native-link check independently of the earlier source check.
             probe = Path(scratch) / "Main.lean"
             probe.write_text(modules["Main"].read_text() + "\ninitialize startupProbe : IO.Ref Bool ← IO.mkRef false\n")
             mutated = link([*shared, compile_module(probe, probe.with_suffix(""), probe.parent)],
@@ -208,12 +291,55 @@ def build(startup_controls: bool = False) -> None:
                     print(f"Expected {exc}", flush=True)
                 else:
                     raise ValueError("link audit missed the changed initializer")
-        print("Startup controls passed for a macro, an added initializer and a removed initializer.", flush=True)
+            # Each eager eliminator, compiled from real Lean, is refused by both the C and the object check.
+            for name, call in [("FinCasesProbe", "Fin.cases a (fun _ => a) i"),
+                               ("FinSuccRecProbe", "Fin.succRec (motive := fun _ _ => Nat) (fun _ => a) (fun _ _ x => x) i"),
+                               ("FinSuccRecOnProbe", "Fin.succRecOn i (motive := fun _ _ => Nat) (fun _ => a) (fun _ _ x => x)")]:
+                probe = Path(scratch) / f"{name}.lean"
+                probe.write_text(f"module\npublic section\ndef probe {{n : Nat}} (a : Nat) (i : Fin (n + 1)) : Nat :=\n"
+                                 f"  {call}\n")
+                obj = compile_module(probe, probe.with_suffix(""), probe.parent)
+                for label, audit, payload in [
+                        ("generated C", trust.check_generated_c, probe.with_suffix(".c").read_text()),
+                        ("object symbols", trust.check_eager_fin_symbols, run(["nm", "-P", obj], env, collect=True))]:
+                    try:
+                        audit(name, payload)
+                    except ValueError as exc:
+                        if "eager Fin eliminator" not in str(exc):
+                            raise
+                        print(f"Expected {exc}", flush=True)
+                    else:
+                        raise ValueError(f"{label} audit missed the eliminator in {name}")
+            # A library function can call an eliminator for a module whose own code names none. The
+            # specialization unfold._at_.probe.spec_0, named after its caller, reaches Fin.hIterate through
+            # BitVec.iunfoldr: both name checks admit it, and the IR audit must refuse it by that chain, not
+            # by one that stops short of the eliminator.
+            probe = Path(scratch) / "SpecializedProbe.lean"
+            probe.write_text("module\npublic section\n"
+                             "@[specialize] def unfold (f : Nat → Bool) (w : Nat) : BitVec w :=\n"
+                             "  (BitVec.iunfoldr (fun i (s : Unit) => (s, f i.val)) ()).2\n"
+                             "def probe (w : Nat) : BitVec w := unfold (fun i => i % 2 == 0) w\n")
+            obj = compile_module(probe, probe.with_suffix(""), probe.parent)
+            trust.check_generated_c("SpecializedProbe", probe.with_suffix(".c").read_text())
+            trust.check_eager_fin_symbols("SpecializedProbe", run(["nm", "-P", obj], env, collect=True))
+            try:
+                check_eager_fin_ir(("SpecializedProbe",), probe.parent)
+            except ValueError as exc:
+                if "unfold._at_.probe.spec_0 → BitVec.iunfoldr._redArg → Fin.hIterate" not in str(exc):
+                    raise
+                print(f"Expected {exc}", flush=True)
+            else:
+                raise ValueError("IR audit missed the specialization unfold._at_.probe.spec_0")
+        print("Startup controls passed for source tokens, empty inventories, an added initializer, a removed initializer, "
+              "Fin.cases, Fin.succRec and Fin.succRecOn, and a specialization that reaches Fin.hIterate "
+              "through a library call.", flush=True)
     # The observation binary remains read-only. The separate driver invokes the
     # installed E-B once, before any authored definition can enter its reader.
+    verdict = [core_module(module) for module in trust.DRIVER_CORE_INPUTS]
     boundary = [audited_module(m, src, DRIVER) for m, src in driver.items()]
+    print(check_eager_fin_ir(trust.DRIVER_CORE_INPUTS + trust.DRIVER_MODULES), flush=True)
     checked = BUILD / "arta-checked-rows.new"
-    compare_startup(baseline, link(shared + boundary, checked, BUILD / "checked-rows.map"))
+    compare_startup(baseline, link(shared + verdict + boundary, checked, BUILD / "checked-rows.map"))
     checked.replace(BUILD / "arta-checked-rows")
     binary.replace(BUILD / "arta-reader")
 

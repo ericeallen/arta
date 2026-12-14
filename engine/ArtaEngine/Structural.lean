@@ -2,8 +2,13 @@ module
 public import Lean.Environment
 
 public section
-/-! The chapter shaper traverses source terms and collects their referenced names.
-Its four clients use only the operations enumerated in Core's ownership check. -/
+/-!
+# Budgeted Structural Traversal of Lean Expressions
+
+Shared raw-`Expr` traversal and reference collector used by legacy chapter modules (`Ownership.lean.in`
+restricts its callers). Because Lean `Expr`s are DAGs, `transform` threads one node budget across
+the walk and fails when another node must be entered after the budget is exhausted; it uses only
+the `Expr` constructors and `update*!` operations audited by Core. -/
 namespace ArtaEngine.Structural
 open Lean
 
@@ -20,6 +25,7 @@ where
     let (fuel, state) ← get
     if fuel == 0 then throw "term traversal budget exhausted"
     set (fuel - 1, visit state depth term)
+    -- Short-circuit before descending so a replacement is not re-traversed.
     if let some replacement := replaceNode? depth term then return replacement
     match term with
     | .app f a => return term.updateApp! (← go depth f) (← go depth a)
@@ -30,6 +36,9 @@ where
     | .mdata _ b => return term.updateMData! (← go depth b)
     | .const .. | .bvar _ | .fvar _ | .mvar _ | .sort _ | .lit _ => return atom depth term
 
+/-- Folds over every global declaration name referenced in `e`: both `.const` references (with
+their universe levels) and `.proj` structure projections (which name the projected structure type
+without carrying a `.const` node). -/
 private def foldGlobals {α : Type} (budget : Nat) (e : Expr) (start : α)
     (visit : α → Name → Option (List Level) → α) : Except String α :=
   Prod.snd <$> transform budget e start (fun state _ node =>
@@ -39,6 +48,8 @@ private def foldGlobals {α : Type} (budget : Nat) (e : Expr) (start : α)
     | .app .. | .lam .. | .forallE .. | .letE .. | .mdata .. |
       .bvar _ | .fvar _ | .mvar _ | .sort _ | .lit _ => state) (fun _ atom => atom)
 
+/-- Collects the set of all constant and projected structure names referenced by `e` within
+`budget` visited nodes. -/
 def constants (budget : Nat) (e : Expr) : Except String NameSet :=
   foldGlobals budget e {} fun names name _ => names.insert name
 

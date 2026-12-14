@@ -1,4 +1,12 @@
-"""Print one available Definition section, or the separate O-Just documentation fixture."""
+"""Print or verify Definition pages (`lexicon`, `sentences`, `modules`) and the `pilot` fixture.
+
+Materializes regular Git blobs at exact 40-hex commit pins (`PinnedTree`) or
+verified regular files from the working tree (`WorkingTree`) into a temporary
+directory, elaborates the Lean printers through `engine/gate.py` against the
+pinned Lean commit (`LEAN_REVISION`), and either writes `<page>.tex` plus
+`<page>.sources.jsonl` (`--output-dir`) or verifies byte-exact agreement
+against a Definition checkout (`--check`, `--check-draft`).
+"""
 
 from __future__ import annotations
 
@@ -23,10 +31,11 @@ if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(ROOT))
 from engine.gate import enter_portable, gate_command, gated_environment
 from engine.reader import trust
+from engine.runtime.build import GITHASH
 from engine.definition.source_hashes import (PrintedPage, Sources as Sources, check_source_hashes, recorded_hashes,
                                              source_hashes, span_hasher)
 
-LEAN_REVISION = "c9afcddf514a6772bd4d649f7cfc04eff0b9f15e"
+LEAN_REVISION = GITHASH  # the trusted runtime's pinned Lean commit
 # The frozen design's snapshot of the released constructor, for the fixture only.
 PILOT_METATHEORY = "048af62772a8470a298b65fa6d67becde0b2ce05"
 
@@ -38,6 +47,7 @@ class Page(Enum):
 
 @dataclass(frozen=True)
 class PinnedTree:
+    """Read-only source tree backed by `git ls-tree`/`cat-file` regular blobs at `revision`."""
     store: Path
     revision: str
 
@@ -64,6 +74,7 @@ class PinnedTree:
 
 @dataclass(frozen=True)
 class WorkingTree:
+    """Read-only source tree backed by regular non-symlink files inside a local checkout `root`."""
     root: Path
 
     def blob(self, path: str) -> bytes:
@@ -74,6 +85,7 @@ class WorkingTree:
 
 
 def reader_imports(source: bytes) -> tuple[str, ...]:
+    """Return `ArtaReader.*`/`ArtaEngine.*` imports in `source`, rejecting any outside `trust`."""
     modules = tuple(m for m in trust.imported_modules(source.decode("utf-8")) if m.startswith(("ArtaReader.", "ArtaEngine.")))
     if outside := set(modules).difference(trust.LIBRARY, trust.READER_CORE_INPUTS):
         raise ValueError(f"documentation imports outside the reader library: {sorted(outside)}")
@@ -96,6 +108,7 @@ def reader_closure(engine: Sources, roots: tuple[str, ...]) -> tuple[str, ...]:
 
 def _render(page: Page, engine: Sources,
             metatheory: PinnedTree | None, link_revision: str, *, with_spans: bool = False) -> PrintedPage:
+    """Materialize blobs, elaborate the `lexicon` or `pilot` printer, and capture its TeX."""
     with TemporaryDirectory(prefix="arta-definition-") as name:
         build = Path(name)
         env = gated_environment(ELAN_TOOLCHAIN=engine.blob("lean-toolchain").decode("ascii").strip(),
@@ -153,6 +166,7 @@ def _render(page: Page, engine: Sources,
 
 
 def generate(page: Page, engine: PinnedTree, metatheory: PinnedTree | None) -> bytes:
+    """Render `page` (`lexicon` or `pilot`) at `engine.revision` and return raw TeX bytes."""
     return _render(page, engine, metatheory, engine.revision).tex
 
 
@@ -185,6 +199,7 @@ def checked_sources(directory: Path, page: str, trees: Mapping[str, Sources]) ->
 
 
 def check_page(directory: Path, page: str, printed: PrintedPage, recorded: bytes, trees: Mapping[str, Sources]) -> None:
+    """Verify `<page>.sources.jsonl` spans/hashes and `<page>.tex` match `printed` exactly."""
     # Fresh compiler ranges also detect new citations and an extension past a recorded endpoint.
     _compare(page + ".sources.jsonl", recorded, source_hashes(printed.spans, trees))
     check_bytes(directory / (page + ".tex"), printed.tex)
@@ -287,6 +302,7 @@ def check_paired_edition(definition: Path, pins: Mapping[str, object], engine: P
 
 
 def main() -> None:
+    """CLI entry point for single-page mode, `--output-dir`, `--check`, and `--check-draft`."""
     from engine.definition.sections import PRINTERS, build_sections, source_pins
 
     parser = argparse.ArgumentParser(description=__doc__)

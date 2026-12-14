@@ -1,8 +1,21 @@
 module
 public import ArtaReader.Resolve
 
-/-! Declaration checks use a key stated in an existing telescope. A comparison
-that would require constructing a joint telescope remains outside this reader. -/
+/-!
+# Stated Common-Key Overlap Checks
+
+Decides whether two declared typeclass rows (`StatedHead`) can overlap and, if so, locates an
+already-stated head in the declaration table where `Canonical.elect` can check their agreement.
+
+**Design choices:**
+- **Conservative upper-bound apartness (`termMeet`, `levelMeet`).** Classifies two head keys as
+  `.apart` (provably disjoint rigid constructors), `.unique` (at most one common ground instance),
+  or `.openFamily`.
+- **No synthetic joint contexts.** Rather than inventing a fresh unified context for two
+  overlapping rows, `statedCommonKey` checks whether one row covers the other (`StatedHead.covers`)
+  or, for a `.unique` overlap, whether another stated ground head covers both and determines their
+  universe levels; otherwise it refuses and asks the author to state a common key explicitly.
+-/
 public section
 namespace ArtaReader.Canonical
 open Lean RowAdmission
@@ -60,6 +73,8 @@ private def termMeet (depth : Nat) (a : Term Γ) (b : Term Δ) : Intersection :=
     | _,_ => .apart
 termination_by structural a
 
+/-- One declared ordinary or selection row paired with its normalized `Key` in its own formal
+context. -/
 structure StatedHead where
   pattern : Pattern
   source : String

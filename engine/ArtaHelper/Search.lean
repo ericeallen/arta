@@ -3,11 +3,19 @@ import Lean.Elab.Tactic.Simp
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
-/-! Fixed worker handlers for the nine forms whose brackets the reader fixes.
-The inspection fallback has its own fact-selection protocol. -/
+/-! # Worker-side bracketed closer tactics
+
+Produce Lean proof terms inside an isolated closer worker for the nine bracketed closer forms
+(`rw`, `simp only`, `ring`, `linarith`, `nlinarith`, `omega`, `norm_num`, `trans`, `absurd`).
+`withCarrierInstances` binds elected data dictionaries as temporary local instances during tactic
+search, substitutes them back out with `replaceFVars`, rejects metavariables and `sorry`, and
+kernel-checks the result in `author`. Syntax-elaborated handlers pass brackets through
+`exprToSyntax` and run via `evaluate` under `withoutErrToSorry`, while `.simpOnly` calls `simpGoal`
+directly by `FVarId` and `.trans`/`.absurd` build proof applications directly. -/
 namespace ArtaHelper
 open Lean Meta Elab Term
 
+/-- The nine non-evident closer tags handled by `produce`. -/
 inductive BracketedCloser where
   | rw | simpOnly | ring | linarith | nlinarith | omega | normNumOnly | trans | absurd
   deriving Repr
@@ -40,9 +48,12 @@ private def withCarrierInstances (author : LocalContext) (dictionaries : Array E
       throwError "closer returned a proof of a different goal"
     return body
 
+/-- Elaborate tactic syntax `stx` against `goal` with error-to-`sorry` recovery disabled. -/
 private def evaluate (stx : Term) (goal : Expr) : TermElabM Expr :=
   withoutErrToSorry <| elabTermAndSynthesize stx (some goal)
 
+/-- Try closing `goal` by rewriting with all `terms`, rewriting with `terms.pop` then `exact`ing
+the last term, or rewriting the last term forward with `terms.pop` and `exact`ing it. -/
 private def rewriteClose (terms : Array Term) (goal : Expr) : TermElabM Expr := do
   let some proof := terms.back? | throwError "rw needs at least one bracket"
   let rules := terms.map fun t => Unhygienic.run `(Lean.Parser.Tactic.rwRule| $t:term)

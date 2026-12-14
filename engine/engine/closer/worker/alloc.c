@@ -94,6 +94,7 @@ static unsigned char *new_span(void) {
     return s;
 }
 
+/* Map request size `n` to an index in `g_sizes`, or `-1` when `n > SMALL_MAX` (16 KiB). */
 static int class_of(size_t n) {
     if (n == 0) n = 1;
     if (n <= 1024) return (int)((n + 15) / 16) - 1;
@@ -102,6 +103,7 @@ static int class_of(size_t n) {
     return -1;
 }
 
+/* Pop a free block from size class `c`, carving a fresh 64 KiB slab span when empty. */
 static void *small_alloc(int c) {
     struct free_block *b = g_free[c];
     if (!b) {
@@ -127,6 +129,8 @@ static void *small_alloc(int c) {
     return b;
 }
 
+/* Allocate a dedicated 64 KiB-aligned anonymous mapping; keeping `offset < SPAN` guarantees
+ * `span_of` always finds the `struct span` header at byte 0 of the mapping. */
 static void *large_alloc(size_t n, size_t align) {
     size_t offset = HEADER;
     if (align > offset) offset = align;
@@ -144,6 +148,7 @@ static void *large_alloc(size_t n, size_t align) {
     return s + offset;
 }
 
+/* Mask `p` down to its 64 KiB span boundary to locate the `struct span` header. */
 static struct span *span_of(void *p) { return (struct span *)((uintptr_t)p & SPAN_MASK); }
 
 static void *alloc_aligned(size_t n, size_t align) {

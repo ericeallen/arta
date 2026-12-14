@@ -1,0 +1,5 @@
+Theorem 6.9 norm_basic (basic properties of the norm)
+  Let v ∈ V.
+  Then the following hold:
+    (a) ‖v‖ = 0 ↔ v = 0;
+    (b) ∀ a : F, ‖a • v‖ = ‖a‖ ⋅ ‖v‖.

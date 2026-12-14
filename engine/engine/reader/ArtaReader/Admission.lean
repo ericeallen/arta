@@ -2,14 +2,70 @@ module
 public import ArtaReader.Grammar
 public import ArtaReader.BookPattern
 
+/-!
+# Grammar Admission Checker
+
+Checks that a formula grammar table (the fixed table plus any book-declared rows and precedence
+rules) satisfies the 24 structural, lexical, and precedence conditions (`A1`–`V`) required for
+unambiguous parsing.
+
+**Design choices:**
+- **Whole-table check and incremental extension with identical verdicts.** `check` validates an
+  entire `Grammar.Table` (unrolling variadics, indexing heads/followers/forks/guards/runs, and
+  running Kahn-based cycle detection `a6`), returning a sealed `Admitted` table carrying a proof
+  of `R6` (`lexes`). `declare` adds one book declaration incrementally while preserving the exact
+  same verdict and site attribution as `check` on the full table, and `combine` merges imported
+  tables with an order-independent accept/refuse verdict (attributing refusals to the import that
+  completes them).
+- **Metered linear-time graph algorithms (`spend`).** Precedence checks (`g2`, `a6`) and
+  word-run prefix-cover checks (`cover`, `runsCheck`) use hash maps, dynamic programming, and
+  exclusive-ownership bucket updates (`addToBucket`) so admission stays within linear/polynomial
+  charges on the request's search allowance (`SearchWork`) even on large books.
+
+**Map:**
+- `Condition`, `Problem`, `Index`: the 24 admission conditions and incremental grammar index.
+- `compare`, `recordHead`, `follower`, `spelling`, `insertRow`, `runsCheck`, `variadicsCheck`,
+  `segmentsCheck`: per-condition checks (`A1`–`A8`, `K1`–`K2`, `L`, `P`, `R2`–`R3`, `S`, `T`, `V`).
+- `g1`, `g2`, `g3`, `owns`, `inOrder`, `a6`: precedence and owner checks (`G1`–`G3`, `O`, `A6`).
+- `Admitted`, `check`, `checkPattern`, `declare`, `combine`: sealed admission entry points;
+  `fixedAdmitted`, the fixed table's admission, which the reader's first declaration extends.
+- `describe`: problems as an author reads them.
+-/
+
 public section
 namespace ArtaReader.Admission
 open Grammar ArtaStep5
-open ArtaEngine.Core (Work)
 
+/-- Take `cost` units of the request's allowance, exhausting it when fewer remain, as `Search.step`
+takes one. -/
+private def spend (cost : Nat := 1) : SearchWork Unit := fun n =>
+  if cost ≤ n then some ((), n - cost) else none
+
+/-- Pop pending items in order, spending one unit per pop. The visitor supplies the next worklist
+and accumulator. Even a visitor that repeatedly puts its item back runs out of allowance: at most
+the balance's pops succeed, and one more iteration sees an empty list or exhausts. -/
+private def forWorklist {α β : Type} (roots : List α) (initial : β)
+    (visit : α → List α → β → SearchWork (List α × β)) : SearchWork β := do
+  let rec walk : Nat → List α → β → SearchWork β
+    | _, [], state => pure state
+    | 0, _ :: _, _ => Search.exhausted
+    | bound + 1, item :: rest, state => do
+      spend
+      let (pending, state) ← visit item rest state
+      walk bound pending state
+  walk ((← get) + 1) roots initial
+
+/-- The 24 grammar-admission conditions checked on fixed and book-declared notation tables. -/
 inductive Condition where
   | A1 | A2 | A3a | A3b | A3c | A4 | A5 | A6 | A7 | A8 | G1 | G2 | G3 | R2 | R3 | R6 | L | K1 | K2 | O | P | S | T | V
   deriving DecidableEq, Repr
+
+/-- A condition's name, as the conditions are written. -/
+def Condition.name : Condition → String
+  | .A1 => "A1" | .A2 => "A2" | .A3a => "A3a" | .A3b => "A3b" | .A3c => "A3c" | .A4 => "A4" | .A5 => "A5"
+  | .A6 => "A6" | .A7 => "A7" | .A8 => "A8" | .G1 => "G1" | .G2 => "G2" | .G3 => "G3" | .R2 => "R2"
+  | .R3 => "R3" | .R6 => "R6" | .L => "L" | .K1 => "K1" | .K2 => "K2" | .O => "O" | .P => "P" | .S => "S"
+  | .T => "T" | .V => "V"
 
 /-- The first site and the witnesses retain declaration identities and original byte spans. -/
 structure Problem where
@@ -19,6 +75,18 @@ structure Problem where
   deriving BEq, Repr
 
 abbrev Problems := Array Problem
+
+private def siteText : Site → String
+  | .fixed production => s!"the fixed row '{production}'"
+  | .written declaration => toString declaration.owner
+  | .location owner _ => toString owner
+
+/-- Problems as an author reads them: each condition, the site where it fails, and the sites it fails
+against. -/
+def describe (ps : Problems) : String :=
+  "admission: " ++ "; ".intercalate (ps.toList.map fun p =>
+    s!"{p.condition.name} at {siteText p.site}" ++
+      if p.witnesses.isEmpty then "" else ", with " ++ ", ".intercalate (p.witnesses.map siteText))
 
 private def issue (c : Condition) (s : Site) (others : List Site := []) : Problem := ⟨c, s, others⟩
 
@@ -56,8 +124,8 @@ private structure Indexed where
 private def indexed (r : Production) : Indexed := ⟨r.joinAsComma, r.pieces⟩
 
 /-- **T**: the join follows a hole of a list row. -/
-private def joinCheck (e : Indexed) : Work Problems := do
-  Work.spend e.written.length
+private def joinCheck (e : Indexed) : SearchWork Problems := do
+  spend e.written.length
   let mut out := #[]
   let mut previousHole := false
   for p in e.written do
@@ -96,7 +164,7 @@ private def a5 (c : Continuation) (g : GroupId) (s : Site) (ps : Problems) : Pro
   if !c.openEnd || c.shorter.group == g then ps else ps.push (issue .A5 c.shorter.site [c.longer.site, s])
 
 private def continuation (idx : Index) (shorter longer : Indexed) (next : Part) (ps : Problems) :
-    Work (Index × Problems) := do
+    SearchWork (Index × Problems) := do
   let short := shorter.row
   let long := longer.row
   let mut out := ps
@@ -115,7 +183,7 @@ private def continuation (idx : Index) (shorter longer : Indexed) (next : Part) 
   if short.kind.exemptsA5 then return (idx, out)
   let c := ⟨short, long, openEnd⟩
   for (g, s) in idx.followers[l]?.getD [] do
-    Work.spend
+    spend
     out := a5 c g s out
   if l == .token ")" .closing && [short, long].all (fun r => r.kind != .list && r.kind != .segment) then
     out := out.push (issue .P short.site [long.site])
@@ -123,7 +191,7 @@ private def continuation (idx : Index) (shorter longer : Indexed) (next : Part) 
     if let some s := idx.listSite then out := out.push (issue .T short.site [long.site, s])
   return ({idx with guards := idx.guards.insert l (c :: idx.guards[l]?.getD [])}, out)
 
-private def compare (idx : Index) (r s : Indexed) (ps : Problems) : Work (Index × Problems) := do
+private def compare (idx : Index) (r s : Indexed) (ps : Problems) : SearchWork (Index × Problems) := do
   match fork r.row.pieces s.row.pieces with
   | ([], []) => return (idx, ps.push (issue .A2 r.row.site [s.row.site]))
   | ([], x :: _) => continuation idx r s x ps
@@ -141,7 +209,7 @@ where
     ({idx with forks := idx.forks.insert l (⟨a, b⟩ :: idx.forks[l]?.getD [])}, ps)
 
 private def recordHead (idx : Index) (head : Head) (r : Compared) (ps : Problems) :
-    Work (Index × Problems) := do
+    SearchWork (Index × Problems) := do
   let l := headLiteral head
   let mut out := ps
   if let some s := idx.afterHead[l]? then out := out.push (issue .A3b r.site [s])
@@ -150,7 +218,7 @@ private def recordHead (idx : Index) (head : Head) (r : Compared) (ps : Problems
     if let some (_, s) := idx.infixes[l]? then out := out.push (issue .A3a r.site [s])
     if idx.starts.contains l then return (idx, out)
     for f in idx.forks[l]?.getD [] do
-      Work.spend
+      spend
       out := out.push (issue .A3c r.site [f.literal, f.hole])
     return ({idx with starts := idx.starts.insert l r.site}, out)
   | .afterHole _ =>
@@ -161,7 +229,7 @@ private def recordHead (idx : Index) (head : Head) (r : Compared) (ps : Problems
     return ({idx with infixes := idx.infixes.insert l (r.group, r.site)}, out)
 
 private def follower (idx : Index) (r : Compared) (l : Literal) (after : Bool) (ps : Problems) :
-    Work (Index × Problems) := do
+    SearchWork (Index × Problems) := do
   let mut idx := idx
   let mut ps := ps
   if after then
@@ -169,10 +237,10 @@ private def follower (idx : Index) (r : Compared) (l : Literal) (after : Bool) (
     if let some (_, s) := idx.infixes[l]? then ps := ps.push (issue .A3b r.site [s])
     idx := {idx with afterHead := idx.afterHead.insert l r.site}
   let sites := idx.followers[l]?.getD []
-  Work.spend sites.length
+  spend sites.length
   unless sites.any (fun (g, _) => g == r.group) do
     for c in idx.guards[l]?.getD [] do
-      Work.spend
+      spend
       ps := a5 c r.group r.site ps
     idx := {idx with followers := idx.followers.insert l ((r.group, r.site) :: sites)}
   return (idx, ps)
@@ -197,9 +265,9 @@ private def spelling (idx : Index) (r : Compared) (lit : Literal) (takes : Bool)
 
 /-- Record the two positions of a triple even if its third declaration arrives later.
 The table of followers includes the initial hole for A5. A3b starts after the head. -/
-private def insertRow (idx : Index) (e : Indexed) (ps : Problems) : Work (Index × Problems) := do
+private def insertRow (idx : Index) (e : Indexed) (ps : Problems) : SearchWork (Index × Problems) := do
   let r := e.row
-  Work.spend (1 + r.pieces.length)
+  spend (1 + r.pieces.length)
   let some head := r.head | return (idx, ps.push (issue .A1 r.site))
   let mut (idx, out) ← recordHead idx head r ps
   let ends := r.pieces.getLast?
@@ -209,7 +277,7 @@ private def insertRow (idx : Index) (e : Indexed) (ps : Problems) : Work (Index 
     if r.kind == .list then out := out.push (issue .T r.site)
   if r.kind == .list && idx.listSite.isNone then
     for c in idx.guards[commaLit]?.getD [] do
-      Work.spend
+      spend
       if c.shorter.kind != .list && c.longer.kind != .list then
         out := out.push (issue .T r.site [c.shorter.site, c.longer.site])
     idx := {idx with listSite := some r.site}
@@ -220,7 +288,7 @@ private def insertRow (idx : Index) (e : Indexed) (ps : Problems) : Work (Index 
     if let some l := previousLit then
       (idx, out) := spelling idx r l (asLiteral piece).isNone out
     previousLit := asLiteral piece
-    if let some (.token text _) := previousLit then Work.spend text.utf8ByteSize
+    if let some (.token text _) := previousLit then spend text.utf8ByteSize
     if previousHole then
       if let some l := previousLit then
         (idx, out) ← follower idx r l seen out
@@ -231,7 +299,7 @@ private def insertRow (idx : Index) (e : Indexed) (ps : Problems) : Work (Index 
   if let some l := previousLit then (idx, out) := spelling idx r l false out
   let peers := idx.rows[head]?.getD []
   for s in peers do
-    Work.spend (1 + min r.pieces.length s.row.pieces.length)
+    spend (1 + min r.pieces.length s.row.pieces.length)
     (idx, out) ← compare idx e s out
   return ({idx with rows := idx.rows.insert head (e :: peers),
                     hasGroup := idx.hasGroup || r.toRow == groupRow.toRow}, out)
@@ -241,7 +309,7 @@ Each suffix is decided once, even when many cuts reach it, from every run: of th
 cover of it, the one with the least spelling, and of the article and a row spelled `a`, the article,
 which `runsCheck` lists first. So the cover found and the work charged depend on the runs, not on the
 order they are listed in, which is the order the rows were indexed. -/
-private def cover (rest : List String) (code : List Run) : Work (Option (List Site)) := do
+private def cover (rest : List String) (code : List Run) : SearchWork (Option (List Site)) := do
   let mut paths : Std.HashMap Nat (List Site) := {}
   let mut suffix_ : List String := []
   let mut n := 0
@@ -250,7 +318,7 @@ private def cover (rest : List String) (code : List Run) : Work (Option (List Si
     suffix_ := w :: suffix_
     let mut best : Option (String × List Site) := none
     for r in code do
-      Work.spend (1 + min n r.words.length)
+      spend (1 + min n r.words.length)
       let path? : Option (List Site) :=
         if suffix_.isPrefixOf r.words then some [r.site]
         else if r.words.isPrefixOf suffix_ then (paths[n - r.words.length]?).map (r.site :: ·)
@@ -263,7 +331,7 @@ private def cover (rest : List String) (code : List Run) : Work (Option (List Si
 /-- Only pairs containing a fresh word can create a new proper prefix.
 An old pair can acquire a cover if a fresh word spells part of its remainder. -/
 private def runsCheck (idx : Index) (fresh : List Run) (old : List Run) (ps : Problems) :
-    Work (Index × Problems) := do
+    SearchWork (Index × Problems) := do
   if fresh.isEmpty then return (idx, ps)
   let article : Run := ⟨["a"], "a", .fixed "article"⟩
   let code := article :: idx.runs
@@ -276,13 +344,13 @@ private def runsCheck (idx : Index) (fresh : List Run) (old : List Run) (ps : Pr
     let mut touches := false
     for _ in rest do
       for r in fresh do
-        Work.spend (1 + min r.words.length suffix_.length)
+        spend (1 + min r.words.length suffix_.length)
         if r.words.isPrefixOf suffix_ || suffix_.isPrefixOf r.words then touches := true
       suffix_ := suffix_.tail
     if touches then inspect := (short, long) :: inspect
   for r in fresh do
     for other in known do
-      Work.spend (1 + min r.words.length other.words.length)
+      spend (1 + min r.words.length other.words.length)
       let (short, long) := if r.words.length < other.words.length then (r, other) else (other, r)
       if short.words.length < long.words.length && short.words.isPrefixOf long.words then
         pairs := (short, long) :: pairs
@@ -296,12 +364,12 @@ private def runsCheck (idx : Index) (fresh : List Run) (old : List Run) (ps : Pr
 
 private def vSite (v : Variadic) : Site := .fixed (v.name ++ v.suffix)
 
-private def variadicsCheck (vs : List ComparedVariadic) : Work Problems := do
+private def variadicsCheck (vs : List ComparedVariadic) : SearchWork Problems := do
   let mut out := #[]
   let mut seen : Std.HashMap Head ComparedVariadic := {}
   for v in vs do
     let site := vSite v.toVariadic
-    Work.spend (1 + v.stem.length + v.segment.length)
+    spend (1 + v.stem.length + v.segment.length)
     if v.segment.isEmpty || v.tail.isEmpty then out := out.push (issue .V site)
     if let some h := v.head then
       if let some w := seen[h]? then
@@ -336,33 +404,33 @@ private def segment? (r : Compared) : Option Segment := do
 /-- **S**, on the compared rows. `association` gives a group's association, from the table's
 `declarations` group declarations. -/
 private def segmentsCheck (association : GroupId → Association) (declarations : Nat) (rows : List Compared)
-    (ps : Problems) : Work (List Segment × Problems) := do
+    (ps : Problems) : SearchWork (List Segment × Problems) := do
   let mut family : List Segment := []
   let mut out := ps
   for r in rows do
-    Work.spend
+    spend
     if r.kind == .segment then
-      Work.spend r.pieces.length
+      spend r.pieces.length
       if let some member_ := segment? r then
-        Work.spend family.length
+        spend family.length
         if let some twin := family.find? (fun n => n.mark == member_.mark && n.repeats == member_.repeats) then
           out := out.push (issue .S r.site [twin.row.site])
         family := member_ :: family
       else out := out.push (issue .S r.site)
   for m in family do
     for r in rows do
-      Work.spend
+      spend
       if r.head == some (.afterHole m.mark) && r.kind != .segment then
         out := out.push (issue .S r.site [m.row.site])
     for n in family do
-      Work.spend
+      spend
       if m.mark == n.mark && (m.row.group != n.row.group ||
           (m.separator.isSome && n.separator.isSome && m.separator != n.separator)) then
         out := out.push (issue .S m.row.site [n.row.site])
       if m.mark != n.mark && n.row.head == some (.afterHole m.mark) then
         out := out.push (issue .S n.row.site [m.row.site])
     if let some sep := m.separator then
-      Work.spend (rows.length + family.length + declarations)
+      spend (rows.length + family.length + declarations)
       unless association m.row.group == .left &&
           rows.any (fun r => r.kind == .plain && r.group == m.row.group && r.pieces == [.hole, .lit sep, .hole]) &&
           family.any (fun n => n.mark == m.mark && n.repeats + 1 == m.repeats) do
@@ -384,8 +452,8 @@ structure Admitted where
 
 /-- R6 reads each piece of each row it reads, and each byte of a token's text, as `declare` charges
 a pattern. -/
-private def lexCharge (rows : List Production) : Work Unit :=
-  Work.spend (rows.foldl (fun n r => r.pieces.foldl (fun m p => m + cost p) (n + 1)) 0)
+private def lexCharge (rows : List Production) : SearchWork Unit :=
+  spend (rows.foldl (fun n r => r.pieces.foldl (fun m p => m + cost p) (n + 1)) 0)
 where
   cost : Part → Nat
     | .lit (.token s _) => 1 + s.utf8ByteSize
@@ -406,24 +474,24 @@ private theorem lexes_written {t : Grammar.Table} {owner : Lean.Name} {span : Op
   simp only [Table.lexRows_write, List.all_cons, hr, Bool.true_and]
   exact h
 
-private def boundsFor (t : Grammar.Table) : Work (List (Variadic × Nat)) := do
+private def boundsFor (t : Grammar.Table) : SearchWork (List (Variadic × Nat)) := do
   let compared := t.joinAsComma
   let mut bounds := []
   for v in t.variadics do
-    Work.spend (t.rows.length + t.variadics.length + 1)
+    spend (t.rows.length + t.variadics.length + 1)
     bounds := (v, compared.bound v.joinAsComma) :: bounds
   return bounds.reverse
 
-private def expand (v : Variadic) (first bound : Nat) : Work (List Production) := do
+private def expand (v : Variadic) (first bound : Nat) : SearchWork (List Production) := do
   let count := bound + 1 - first
   let width := 1 + v.stem.length + v.tail.length
-  Work.spend (count * width + v.segment.length * (first + bound) * count / 2)
+  spend (count * width + v.segment.length * (first + bound) * count / 2)
   return v.members first bound
 
-private def endpoints (edges : List Edge) : Work (List GroupId) := do
+private def endpoints (edges : List Edge) : SearchWork (List GroupId) := do
   let mut known : Std.HashSet GroupId := {}
   for e in edges do
-    Work.spend
+    spend
     known := (known.insert e.high).insert e.low
   return known.toList
 
@@ -437,9 +505,9 @@ reads. Searching the lists gave no verdict for a total order of 90 book groups. 
 
 /-- **G1**: one association per group. A declaration in force that gives a group another association
 than the group's first declaration did is refused, with the first as witness. -/
-private def g1 (t : Grammar.Table) : Work (List Problem) := do
+private def g1 (t : Grammar.Table) : SearchWork (List Problem) := do
   let decls := t.declarations
-  Work.spend ((1 + decls.length) ^ 2)
+  spend ((1 + decls.length) ^ 2)
   return (Precedence.conflicts (decls.map fun d => (d.group, d.association, d.site))).map
     fun (_, later, first) => issue .G1 later [first]
 
@@ -451,8 +519,8 @@ private def uses (rows : List Production) (vs : List Variadic) (edges : List Edg
 
 /-- **G2**: a row, a variadic row or an edge names only groups that a declaration in force names.
 Each use reads each group it names once. -/
-private def g2 (inForce : Std.HashSet GroupId) (named : List (List GroupId × Site)) : Work (List Problem) := do
-  Work.spend (named.foldl (fun n u => n + 1 + u.1.length) 1)
+private def g2 (inForce : Std.HashSet GroupId) (named : List (List GroupId × Site)) : SearchWork (List Problem) := do
+  spend (named.foldl (fun n u => n + 1 + u.1.length) 1)
   return named.filterMap fun (gs, s) => if gs.all inForce.contains then none else some (issue .G2 s)
 
 /-- The sites of a table's declarations: its rows', its variadic rows', its edges' and its group
@@ -465,9 +533,9 @@ private def sites (t : Grammar.Table) : List Site :=
 edges before the table's, so for a table built from declarations these are its declarations in the
 order they were written, after the fixed table's. A site with no row, in a table written whole,
 counts as older than every row, its group declarations before its edges. -/
-private def declarationOrder (t : Grammar.Table) : Work (List Site) := do
+private def declarationOrder (t : Grammar.Table) : SearchWork (List Site) := do
   let all := sites t
-  Work.spend (1 + all.length)
+  spend (1 + all.length)
   let mut seen : Std.HashSet Site := {}
   let mut order := []
   for s in all do
@@ -480,8 +548,8 @@ private def declarationOrder (t : Grammar.Table) : Work (List Site) := do
 row whose owner an earlier row holds is refused at its own site, with that row's site as witness.
 `held` gives each owner its row's site; the owners `rows` add come back with the problems. -/
 private def owns (held : Std.HashMap Lean.Name Site) (rows : List Production) :
-    Work (Std.HashMap Lean.Name Site × List Problem) := do
-  Work.spend (1 + rows.length)
+    SearchWork (Std.HashMap Lean.Name Site × List Problem) := do
+  spend (1 + rows.length)
   let mut held := held
   let mut out := []
   for r in rows do
@@ -497,10 +565,10 @@ the row is refused if an earlier row holds its owner (O), and the groups it decl
 force, the fixed declarations' first, which its rows, variadic rows and edges read (G2). `declare`
 takes the same step for the one declaration it adds, so `check` and `declare` give one table one
 verdict, naming the same row with the same problem. The owners come back for `Admitted`. -/
-private def inOrder (t : Grammar.Table) : Work (List Problem × Std.HashMap Lean.Name Site) := do
+private def inOrder (t : Grammar.Table) : SearchWork (List Problem × Std.HashMap Lean.Name Site) := do
   let order ← declarationOrder t
   let named := uses t.rows t.variadics t.edges
-  Work.spend (1 + fixedDeclarations.length + t.groups.length + named.length + t.rows.length)
+  spend (1 + fixedDeclarations.length + t.groups.length + named.length + t.rows.length)
   let mut declaredAt : Std.HashMap Site (List GroupId) := {}
   for d in t.groups do declaredAt := declaredAt.insert d.site (d.group :: declaredAt.getD d.site [])
   let mut usedAt : Std.HashMap Site (List (List GroupId × Site)) := {}
@@ -530,12 +598,12 @@ pinned edges. A book generator joins the group and adds no edge to it; any other
 the edges it declares, edges to the generator group among them. G3 reads each generator's own row
 and the edges declared at its site, so its verdict on a declaration is the same whatever else the
 table holds, and in every order of the declarations. -/
-private def g3 (rows : List Production) (edges : List Edge) : Work (List Problem) := do
+private def g3 (rows : List Production) (edges : List Edge) : SearchWork (List Problem) := do
   let generators := rows.filter fun r => r.kind == .generator && written r
-  Work.spend ((1 + rows.length) + (1 + edges.length) * (1 + generators.length))
+  spend ((1 + rows.length) + (1 + edges.length) * (1 + generators.length))
   let names (e : Edge) := e.high == .fixed .generator || e.low == .fixed .generator
   let clauses := edges.filter fun e => names e && generators.any (·.site == e.site)
-  Work.spend ((1 + clauses.length) * (1 + fixed.edges.length))
+  spend ((1 + clauses.length) * (1 + fixed.edges.length))
   let pinned (e : Edge) := fixed.edges.any fun p => p.high == e.high && p.low == e.low
   return (generators.filter (·.group != .fixed .generator)).map (issue .G3 ·.site) ++
     (clauses.filter (!pinned ·)).map (issue .G3 ·.site)
@@ -552,20 +620,20 @@ so a group's bucket of `d` edges took time quadratic in `d` for `d` units of wor
   m.insert k (push bucket x)
 
 /-- The edges each group begins, each with its place in `edges`, in order. -/
-private def edgesFrom (edges : List Edge) : Work (Std.HashMap GroupId (Array (Edge × Nat))) := do
+private def edgesFrom (edges : List Edge) : SearchWork (Std.HashMap GroupId (Array (Edge × Nat))) := do
   let mut out : Std.HashMap GroupId (Array (Edge × Nat)) := {}
   for (e, i) in edges.zipIdx do
-    Work.spend
+    spend
     out := addToBucket out e.high (e, i)
   return out
 
 /-- The groups reachable from `starts` by `out`'s edges, `starts` among them, each once. -/
 private def reachable (out : Std.HashMap GroupId (Array (Edge × Nat))) (edgeCount : Nat)
-    (starts : List GroupId) : Work (Array GroupId) := do
+    (starts : List GroupId) : SearchWork (Array GroupId) := do
   let mut seen : Std.HashSet GroupId := {}
   let mut found : Array GroupId := #[]
   for g in starts do
-    Work.spend
+    spend
     unless seen.contains g do
       seen := seen.insert g
       found := found.push g
@@ -576,7 +644,7 @@ private def reachable (out : Std.HashMap GroupId (Array (Edge × Nat))) (edgeCou
     let some g := found[next]? | break
     next := next + 1
     for (e, _) in out.getD g #[] do
-      Work.spend
+      spend
       unless seen.contains e.low do
         seen := seen.insert e.low
         found := found.push e.low
@@ -586,13 +654,13 @@ private def reachable (out : Std.HashMap GroupId (Array (Edge × Nat))) (edgeCou
 one at a time, a group that no edge from a group left enters (Kahn's algorithm). The edges that
 `groups` begin end in `groups`. -/
 private def cycleCore (out : Std.HashMap GroupId (Array (Edge × Nat))) (groups : Array GroupId) :
-    Work (Std.HashSet GroupId) := do
+    SearchWork (Std.HashSet GroupId) := do
   let mut entering : Std.HashMap GroupId Nat := {}
   for g in groups do
     for (e, _) in out.getD g #[] do
-      Work.spend
+      spend
       entering := entering.insert e.low (entering.getD e.low 0 + 1)
-  Work.spend (1 + groups.size)
+  spend (1 + groups.size)
   let mut removed := groups.filter (entering.getD · 0 == 0)
   -- A group is removed once, when the last edge into it from a group left goes.
   let mut next := 0
@@ -600,11 +668,11 @@ private def cycleCore (out : Std.HashMap GroupId (Array (Edge × Nat))) (groups 
     let some g := removed[next]? | break
     next := next + 1
     for (e, _) in out.getD g #[] do
-      Work.spend
+      spend
       let d := entering.getD e.low 0 - 1
       entering := entering.insert e.low d
       if d == 0 then removed := removed.push e.low
-  Work.spend (removed.size + groups.size)
+  spend (removed.size + groups.size)
   let gone := Std.HashSet.ofArray removed
   return Std.HashSet.ofArray (groups.filter (!gone.contains ·))
 
@@ -616,7 +684,7 @@ repeats. A6 finds it with maps, where `Precedence.cycle?` searches lists. With `
 the groups reachable from them: `declare` passes the lower groups of its own edges. The prior table's
 edges are acyclic, so a cycle runs through one of the new edges, and every group on a cycle or after
 one is reachable from that edge's lower group; the groups found, and so the cycle, are the same. -/
-private def a6 (edges : List Edge) (starts : Option (List GroupId) := none) : Work (List Problem) := do
+private def a6 (edges : List Edge) (starts : Option (List GroupId) := none) : SearchWork (List Problem) := do
   let out ← edgesFrom edges
   let groups ← match starts with
     | some gs => reachable out edges.length gs
@@ -628,10 +696,10 @@ private def a6 (edges : List Edge) (starts : Option (List GroupId) := none) : Wo
   let mut first : Option (Edge × Nat) := none
   let mut firstInto : Std.HashMap GroupId (Edge × Nat) := {}
   for g in groups do
-    Work.spend
+    spend
     if core.contains g then
       for (e, i) in out.getD g #[] do
-        Work.spend
+        spend
         if core.contains e.low then
           if first.all (i < ·.2) then first := some (e, i)
           if (firstInto[e.low]?).all (i < ·.2) then firstInto := firstInto.insert e.low (e, i)
@@ -644,7 +712,7 @@ private def a6 (edges : List Edge) (starts : Option (List GroupId) := none) : Wo
   let mut walked : Array (Edge × Nat) := #[]
   let mut here := start.low
   let mut cycle : Array (Edge × Nat) := #[]
-  Work.spend (core.size + 1)
+  spend (core.size + 1)
   for _ in [0:core.size + 1] do
     let some (e, i) := firstInto[here]? | break
     match visited[e.high]? with
@@ -655,7 +723,7 @@ private def a6 (edges : List Edge) (starts : Option (List GroupId) := none) : Wo
       visited := visited.insert e.high (walked.size + 1)
       walked := walked.push (e, i)
       here := e.high
-  Work.spend (1 + core.size)
+  spend (1 + core.size)
   let least := cycle.foldl (fun m (_, i) => min m i) edges.length
   let k := (cycle.findIdx? (·.2 == least)).getD 0
   match (cycle.extract k cycle.size ++ cycle.extract 0 k).toList.map (·.1.site) with
@@ -663,7 +731,103 @@ private def a6 (edges : List Edge) (starts : Option (List GroupId) := none) : Wo
   -- Not reached, as for `Precedence.cycle?`: refusing at the first edge of the core keeps A6 sound.
   | [] => return [issue .A6 start.site]
 
-def check (t : Grammar.Table) : Work (Except Problems Admitted) := do
+/-! ## The members of `the list` near a row
+
+A row with the list's head can meet members of `the list` that the table does not write out. Admission reads,
+beside each such row, every member a pairwise condition can compare with it, found by a walk through the members
+that is a loop over a worklist and charged as it goes: a unit for each step, the pieces of each block it compares
+and, before it builds a member, the member's pieces. A long row exhausts the allowance during the walk, never after
+it, and the walk's stack is the worklist, not native frames. -/
+
+/-- How far past the place where a member of `the list` parts from a row admission reads it: a member that agrees
+with the row on its first `k` pieces is read if it has at most `k + listSlack` pieces. A pairwise condition on a
+row and a member reads only their common pieces, the piece where they part or where one ends, and the next piece
+of the longer; and from any place a member reaches with its first `k + 1` pieces, it ends within five more. -/
+private def listSlack : Nat := 6
+
+/-- Where a walk through the members of `the list` stands after a block: where a segment begins, after the head
+or the joiner; after an item; or after a finish, where the member may end. -/
+private inductive ListPlace where
+  | segment | item | finish
+
+/-- A walk through the members against a row's pieces: its length, where it parted from the row, if it has, and
+the extra leading terms of each segment so far, newest first. -/
+private structure ListWalk where
+  length : Nat
+  parted : Option Nat
+  extras : List Nat
+
+/-- The walk after `block`; `none` once it is more than `listSlack` pieces past where it parted. A member's
+pieces are compared with the join as the comma, as the row's are. -/
+private def ListWalk.extend (row : Array Part) (w : ListWalk) : List Part → Option ListWalk
+  | [] => some w
+  | p :: block =>
+    let parted := if w.parted.isNone && row[w.length]? != some p.joinAsComma then some w.length else w.parted
+    if parted.any (w.length + 1 > · + listSlack) then none
+    else ListWalk.extend row {w with length := w.length + 1, parted} block
+
+/-- The blocks a walk at `place` may append, in the order it tries them, each with the place after it and the
+extra leading terms after it: a segment begins with an item; an item is followed by another item of its segment
+or by its finish; and after a finish, where a member ends, the joiner begins another segment. -/
+private def ListWalk.steps (w : ListWalk) : ListPlace → List (List Part × ListPlace × List Nat)
+  | .segment => [(listItem, .item, 0 :: w.extras)]
+  | .item => [(listItem, .item, match w.extras with | e :: es => (e + 1) :: es | [] => []),
+              (listFinish, .finish, w.extras)]
+  | .finish => [(listJoiner, .segment, w.extras)]
+
+/-- `found` and `held` with the members of `the list` that agree with `pieces`, a row's pieces as compared, on
+their first `k` pieces, for some `k`, and have at most `k + listSlack` pieces: every member a pairwise condition
+can compare with the row. A member `held` holds is not added again. The walk is depth first, a member before the
+members that go on from it, and it charges each step, each block it compares and each member before building it. -/
+private def listNear (pieces : List Part) (held : Std.HashSet Site) (found : Array Production) :
+    SearchWork (Std.HashSet Site × Array Production) := do
+  let row := pieces.toArray
+  spend listHead.length
+  let some start := ({ length := 0, parted := none, extras := [] } : ListWalk).extend row listHead
+    | return (held, found)
+  forWorklist [(ListPlace.segment, start)] (held, found) fun (place, w) pending (held, found) => do
+    let mut held := held
+    let mut found := found
+    if let .finish := place then
+      if let first :: rest := w.extras.reverse then
+        -- The walk has appended exactly the member's pieces.
+        spend (1 + w.length)
+        let m := listRow first rest
+        unless held.contains m.site do
+          held := held.insert m.site
+          found := found.push m
+    let mut grown := []
+    for (block, next, extras) in w.steps place do
+      spend block.length
+      if let some w' := w.extend row block then grown := (next, {w' with extras}) :: grown
+    return (grown.reverse ++ pending, (held, found))
+
+/-- The members of `the list` that admission reads beside `rows`, a table's rows and its variadic rows' members,
+and that `rows` do not hold, each once, in the order of the rows. Rows that hold the list's base read, beside each
+row with the list's head that is not a member itself, the members near it (`listNear`); any other rows read only
+the members they hold. Each row costs a unit, and a row with the list's head its pieces and, if it is of the list's
+kind, the member `isListMember` builds to compare with it, which has at most six pieces for each of the row's
+segments, of which a row of `n` pieces has at most `n + 1`. -/
+def listMembersNear (rows : List Production) : SearchWork (List Production) := do
+  spend
+  let mut held : Std.HashSet Site := {}
+  let mut beside : Array Production := #[]
+  for r in rows.toArray do
+    spend
+    if r.pieces.head? == listHead.head? then
+      spend r.pieces.length
+      if r.kind == .list then spend (6 * (r.pieces.length + 1))
+      if r.isListMember then held := held.insert r.site else beside := beside.push r
+  if beside.isEmpty || !fixedLists.all (held.contains ·.site) then return []
+  let mut found : Array Production := #[]
+  for r in beside do
+    (held, found) ← listNear r.joinAsComma.pieces held found
+  return found.toList
+
+/-- Validates an entire `Grammar.Table` against all 24 admission conditions (`A1`–`V`), returning
+either the accumulated `Problems` or a sealed `Admitted` table carrying its incremental index and
+R6 proof. -/
+def check (t : Grammar.Table) : SearchWork (Except Problems Admitted) := do
   -- V reads only the table's variadic rows, before the fold in declaration order, and that is not a
   -- second procedure: the variadic rows are the base table's, since `declare` takes none and keeps
   -- its prior's bounds, so they stand at fixed sites before every declaration and no declaration can
@@ -673,6 +837,10 @@ def check (t : Grammar.Table) : Work (Except Problems Admitted) := do
   let bounds ← boundsFor t
   let mut rows := t.rows
   for (v, bound) in bounds do rows := (← expand v 0 bound) ++ rows
+  -- The members of `the list` near the rows stand after them, as its base stands after the book rows among the
+  -- fixed rows, so a problem between a book row and a member names the two as it names a book row and a member
+  -- of the base.
+  rows := rows ++ (← listMembersNear rows)
   let entries := rows.map indexed
   let (ordered, owners) ← inOrder t
   let mut ps := ((← g1 t) ++ ordered ++ (← g3 t.rows t.edges) ++ (← a6 t.edges)).toArray
@@ -756,34 +924,39 @@ def checkPattern (pattern : Pattern) : Read Unit := do
         if s == "*" && r == .binary then throw "write ⋅ for infix multiplication"
     unless stack.isEmpty do throw "unclosed encloser in row"
     unless ps.getLast?.any ArtaReader.Piece.endsOperand do throw "R2′: the row must end in an operand end"
+    -- The conditions accept an infix `√` or `¬` between two fields, which a reader takes for the prefix.
+    if let [.field _, .literal s .binary, .field _] := ps then
+      if s == "√" || s == "¬" then throw s!"'{s}' is a prefix operator"
 
-/-- A book row may not repeat the shape of a fixed infix, prefix or encloser. -/
-def fixedShape : List ArtaReader.Piece → Bool
-  | [.field _, .literal s .binary, .field _] => fixedSymbols.contains s
-  | [.literal s .leading, .field _] => ["-", "¬", "√"].contains s
-  | [.literal s .opening, .field _, .literal e .closing] =>
-    [("‖", "‖"), ("|", "|"), ("⟨", "⟩"), ("(", ")")].contains (s, e)
-  | _ => false
+/-- The fixed table's admission, on an allowance of its own. It depends on no input, so it is taken
+once per process, at the first declaration, and charged to no request. -/
+def fixedAdmitted : Thunk (Option Admitted) := Thunk.mk fun _ =>
+  match (check fixed).run Search.defaultFuel with
+  | some (.ok admitted, _) => some admitted
+  | _ => none
 
 /-- Add one book declaration with its precedence declarations, on the chapter's balance. -/
 def declare (prior : Admitted) (owner : Lean.Name) (span : OperandSpan) (pattern : Pattern) (group : Group)
     (groups : List (GroupId × Association) := []) (edges : List (GroupId × GroupId) := []) :
-    Work (Except Problems Admitted) := do
+    SearchWork (Except Problems Admitted) := do
   match pattern with
-  | .big symbol _ => Work.spend (1 + symbol.utf8ByteSize)
+  | .big symbol _ => spend (1 + symbol.utf8ByteSize)
   | .pieces pieces =>
     for p in pieces do
-      Work.spend (match p with | .literal s _ => 1 + s.utf8ByteSize | .field _ => 1)
+      spend (match p with | .literal s _ => 1 + s.utf8ByteSize | .field _ => 1)
   let added := prior.table.write owner span (shapeOf pattern group) groups edges
   let r := added.1
   let t := added.2
+  -- A row with the list's head brings the members of `the list` near it (`listMembersNear`), which can meet any
+  -- row of the table, so the table is checked whole, as it is when a segment row's family grows.
+  if r.pieces.head? == listHead.head? then return ← check t
   -- `Table.write` puts the declaration's edges first.
   let additions := t.edges.take edges.length
   -- The prior table passed O, G1, G2, G3 and A6, so only this declaration can break them, and A6
   -- need only search from its own edges. O and G2 are `inOrder`'s step for this one declaration,
   -- and the problems come in `check`'s order.
   let inForce := Std.HashSet.ofList (t.declarations.map (·.group))
-  Work.spend (1 + t.declarations.length)
+  spend (1 + t.declarations.length)
   let (owners, refused) ← owns prior.owners [r]
   let precedence := (← g1 t) ++ refused ++ (← g2 inForce (uses [r] [] additions)) ++ (← g3 [r] additions) ++
     (← if additions.isEmpty then pure [] else a6 t.edges (some (additions.map (·.low))))
@@ -792,7 +965,7 @@ def declare (prior : Admitted) (owner : Lean.Name) (span : OperandSpan) (pattern
   let mut bounds := []
   let e := indexed r
   for (v, old) in prior.bounds do
-    Work.spend
+    spend
     let compared := v.joinAsComma
     let bound := if e.row.head == compared.head then max old (v.bound r.pieces.length) else old
     bounds := (v, bound) :: bounds
@@ -810,7 +983,7 @@ def declare (prior : Admitted) (owner : Lean.Name) (span : OperandSpan) (pattern
   let fresh := idx.runs.take (idx.wordClass.size - oldWords)
   (idx, out) ← runsCheck idx fresh prior.index.runs out
   for s in prior.segments do
-    Work.spend
+    spend
     if e.row.head == some (.afterHole s.mark) then out := out.push (issue .S r.site [s.row.site])
   lexCharge [r]
   if hr : lexes r.pieces = true then
@@ -818,6 +991,30 @@ def declare (prior : Admitted) (owner : Lean.Name) (span : OperandSpan) (pattern
       return .ok ⟨t, idx, prior.segments, bounds.reverse, owners, lexes_written hr prior.lexes⟩
     return .error out
   return .error (out.push (issue .R6 r.site))
+
+/-- A site's records in one table: the rows, variadic rows, edges and group declarations written
+there, each list in the table's order. -/
+private structure Records where
+  rows : List Production := []
+  variadics : List Variadic := []
+  edges : List Edge := []
+  groups : List GroupDeclaration := []
+  deriving BEq
+
+/-- The units comparing a site's records reads: one per record and one per piece of each row. -/
+private def Records.size (r : Records) : Nat :=
+  r.rows.foldl (fun n p => n + 1 + p.pieces.length) 0 +
+  r.variadics.foldl (fun n v => n + 1 + v.stem.length + v.segment.length + v.tail.length) 0 +
+  r.edges.length + r.groups.length
+
+/-- Each site's records in `t`, one unit per record. -/
+private def recordsAt (t : Grammar.Table) : SearchWork (Std.HashMap Site Records) := do
+  spend (1 + (sites t).length)
+  let add (m : Std.HashMap Site Records) (s : Site) (f : Records → Records) := m.insert s (f (m.getD s {}))
+  let mut out := t.rows.foldr (fun r m => add m r.site fun x => {x with rows := r :: x.rows}) {}
+  out := t.variadics.foldr (fun v m => add m (vSite v) fun x => {x with variadics := v :: x.variadics}) out
+  out := t.edges.foldr (fun e m => add m e.site fun x => {x with edges := e :: x.edges}) out
+  return t.groups.foldr (fun g m => add m g.site fun x => {x with groups := g :: x.groups}) out
 
 /-- The table in force where a chapter opens: the fixed table and each import's table together, each
 declaration once, as its site identifies it. The verdict is `check`'s on the union, whatever the
@@ -827,27 +1024,42 @@ declaration the problem names is in force, with the problem's own sites as witne
 A declaration at a site that the fixed table or an earlier import holds is taken from there. A
 written site names one declaration (`Table.write`), so a declaration that two imports hold, one
 extending the other, is in force once, and two declarations of one owner are two rows, the later of
-which O refuses. The caller must supply equal records wherever two imports share a site. -/
-def combine (imports : List (Site × Admitted)) : Work (Except Problems Admitted) := do
+which O refuses. An import whose records at a held site differ from the ones held there is refused
+with O at that import, the held site its witness: one site cannot hold two declarations. -/
+def combine (imports : List (Site × Admitted)) : SearchWork (Except Problems Admitted) := do
   let base := sites fixed
-  Work.spend base.length
+  spend base.length
   let fixedSites : Std.HashSet Site := Std.HashSet.ofList base
   let mut union := fixed
   let mut first : Std.HashMap Site Nat := {}
-  for ((_, a), k) in imports.zipIdx do
+  let mut recordsHeld ← recordsAt fixed
+  let mut conflicts : Problems := #[]
+  for ((importSite, a), k) in imports.zipIdx do
     let t := a.table
-    Work.spend (2 * (1 + (sites t).length))
+    spend (2 * (1 + (sites t).length))
     let held (s : Site) := fixedSites.contains s || first.contains s
     union := { rows := t.rows.filter (!held ·.site) ++ union.rows,
                variadics := t.variadics.filter (fun v => !held (vSite v)) ++ union.variadics,
                edges := t.edges.filter (!held ·.site) ++ union.edges,
                groups := t.groups.filter (!held ·.site) ++ union.groups }
+    let mine ← recordsAt t
+    let mut seen : Std.HashSet Site := {}
     for s in sites t do
-      unless held s do first := first.insert s k
+      if seen.contains s then continue
+      seen := seen.insert s
+      let records := mine.getD s {}
+      if held s then
+        let prior := recordsHeld.getD s {}
+        spend (1 + prior.size + records.size)
+        unless prior == records do conflicts := conflicts.push (issue .O importSite [s])
+      else
+        first := first.insert s k
+        recordsHeld := recordsHeld.insert s records
+  unless conflicts.isEmpty do return .error conflicts
   match ← check union with
   | .ok admitted => return .ok admitted
   | .error ps =>
-    Work.spend (ps.foldl (fun n p => n + 1 + p.witnesses.length) 0)
+    spend (ps.foldl (fun n p => n + 1 + p.witnesses.length) 0)
     return .error <| ps.map fun p =>
       let named := p.site :: p.witnesses
       match (named.filterMap (first[·]?)).max? with

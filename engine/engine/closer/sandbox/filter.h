@@ -12,6 +12,7 @@
 
 #include "protocol.h"
 
+/* Native 64-bit little-endian Linux ABIs supported by the closer worker. */
 enum arta_abi { ARTA_ABI_X86_64, ARTA_ABI_AARCH64 };
 
 /* Upper bound on the program length; the generator fails rather than truncate. */

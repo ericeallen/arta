@@ -1,9 +1,15 @@
 /* The seven-syscall cBPF program of R-2 §3 and its installation.
  *
+ * Only `read` (fd 3), `write` (fd 4), anonymous read/write `mmap(NULL, len > 0, PROT_RW,
+ * MAP_PRIVATE|MAP_ANONYMOUS, -1, 0)`, `brk`, `munmap`, `exit`, and `exit_group` are permitted,
+ * after checking the native `AUDIT_ARCH_*` (and rejecting x32 syscalls on x86-64). Every other
+ * path ends in `SECCOMP_RET_KILL_PROCESS`.
+ *
  * Every scalar argument the program tests is compared as two 32-bit words of the 64-bit
  * `seccomp_data.args` entry. Both supported ABIs are little-endian, so the low word is at the
- * entry's offset and the high word four bytes later. Every path that does not end in ALLOW ends
- * in SECCOMP_RET_KILL_PROCESS. */
+ * entry's offset and the high word four bytes later. Instructions are emitted with symbolic
+ * forward labels (`struct builder`) and resolved in one pass (`resolve`) so jump offsets are
+ * never hand-counted and backward or out-of-range jumps fail safe with length 0. */
 #define _GNU_SOURCE
 #include "filter.h"
 
@@ -76,6 +82,8 @@ static void arg_equals(struct builder *b, int arg, uint64_t value, enum label th
     jeq(b, (uint32_t)value, then, KILL);
 }
 
+/* Patch symbolic forward labels into relative cBPF 8-bit jump offsets; fail safe (return 0) on
+ * buffer overflow, undefined label, backward jump, or offset exceeding 255. */
 static size_t resolve(const struct builder *b, struct sock_filter out[ARTA_FILTER_MAX]) {
     if (b->overflow) return 0;
     size_t where[LABEL_COUNT];

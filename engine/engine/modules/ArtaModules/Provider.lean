@@ -1,6 +1,13 @@
 import ConLeche.Cached.Decls
 import ConLeche.Frontend.Prelude
 
+/-! # Challenge-solution provider checker
+
+Verify that a provider's solution wire stream type-checks under ConLeche and discharges every
+designated theorem header in its challenge stream. `checkProvider` checks independent declaration
+counts, confirms the challenge's justifiable headers match `p.designated` without duplicates, and
+requires every designated header to appear as a `.thmDecl` in `solution`, returning a
+`CheckedProvider` carrying `solutionChecked` and `challengeChecked` for model soundness. -/
 namespace ArtaModules
 open ConLeche ConLeche.Cached
 
@@ -12,6 +19,7 @@ structure ProviderRequest where
   solutionCount : Nat
   designated : Array Name
 
+/-- Verified challenge and solution streams together with ConLeche's check equalities. -/
 structure CheckedProvider where
   private mk ::
   challenge : Array Declaration
@@ -22,6 +30,7 @@ structure CheckedProvider where
   solutionChecked : checkDecls .verified natOpPinSets maxNatSizeDefault solution = .ok solutionEnv
   challengeChecked : checkChallenge .verified natOpPinSets maxNatSizeDefault solution challenge = .ok challengeEnv
 
+/-- Parse a ConLeche wire stream and verify its declaration count matches `expected` (> 0). -/
 private def counted (bytes : ByteArray) (expected : Nat) : Except CheckError (Array Declaration) := do
   let raw ← (Frontend.parseBytes bytes).mapError Prod.fst
   if expected == 0 || raw.decls.size != expected then throw (.internal "independent wire count differs")

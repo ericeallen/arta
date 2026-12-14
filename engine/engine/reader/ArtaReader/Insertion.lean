@@ -1,6 +1,15 @@
 module
 public import ArtaReader.Notation
 
+/-!
+# Parenthesis Insertion and Stability Fast Path
+
+Supports the parser's parenthesis-stability check so wrapping any operand interval in `(...)` keeps
+the same productions and token spans. `insert` splices `(` and `)` bytes directly into the raw
+UTF-8 source while tracking each output byte's original offset (`origins`), and `separated` skips
+exhaustive insertion testing (`every`) when every book row present in `tokens` reduces to a
+pairwise-disjoint `Skeleton`. -/
+
 public section
 namespace ArtaReader
 open Lean
@@ -16,6 +25,8 @@ structure Spelling where
 def Spelling.original (s : Spelling) (i : Nat) : Read Nat :=
   s.origins[i]?.elim (throw "source offset outside grouped spelling") pure
 
+/-- Inserts `n` pairs of round parentheses around each `(span, n)` in `pairs` (closing before
+opening at shared boundaries) and returns the spliced string with its byte-origin map. -/
 def insert (text : String) (pairs : List (OperandSpan × Nat)) : Read Spelling := do
   let bytes := text.toUTF8
   let mut opens := Array.replicate (bytes.size+1) 0
@@ -39,6 +50,19 @@ def insert (text : String) (pairs : List (OperandSpan × Nat)) : Read Spelling :
   let some rendered := String.fromUTF8? result | throw "group inserted inside a UTF-8 scalar"
   return ⟨rendered, origins⟩
 
+/-- Native arm64 medians over five runs: parsing a local atom (one trial, one unit)
+cost 9,683 ns. Extending a local word by 4,096 bytes added 460 ns per byte per
+insertion, including reparse and signature comparison. Round 21 bytes per unit
+down to 16. Each spelling pays for its own partial block. -/
+def blocks (n : Nat) : Nat := (n + 15) / 16
+
+/-- Pay for the entire spelling, including trivia and added delimiters, before
+allocating the byte and origin arrays. Failed reparses cost this much too. -/
+def chargedInsert (text : String) (pairs : List (OperandSpan × Nat)) : Search Spelling := do
+  let bytes := pairs.foldl (fun size pair => size + 2 * pair.2) text.utf8ByteSize
+  Search.spend (blocks bytes)
+  liftM (insert text pairs)
+
 /-- Test each spelling obtained by inserting pairs at the given intervals. Further stacked pairs
 at one interval have only the grouping view of a single round-delimited field. -/
 def every (text : String) (intervals : List OperandSpan) (check : Spelling → Search Unit) : Search Unit :=
@@ -47,7 +71,7 @@ where
   visit (remaining : List OperandSpan) (marks : List (OperandSpan × Nat)) : Search Unit := do
     Search.step
     match remaining with
-    | [] => unless marks.isEmpty do check (← insert text marks)
+    | [] => unless marks.isEmpty do check (← chargedInsert text marks)
     | i :: rest =>
       visit rest marks
       visit rest ((i,1) :: marks)

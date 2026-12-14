@@ -2,17 +2,46 @@ module
 public import ArtaReader.Tokens
 public import ArtaReader.Precedence
 
+/-!
+# Formula Grammar Table and Lexical Well-Formedness (R6)
+
+Defines the abstract production table shared between the formula ambiguity theorem (`ArtaStep5`),
+grammar admission (`Admission.lean`), and the fixed built-in grammar (`Grammar.fixed`).
+
+**Design choices:**
+- **Finite unrolling of variadic productions.** Multi-element forms (lists, tuples, function calls,
+  multi-variable quantifiers) are stored as `Variadic` schemas `stem ++ segment^j ++ tail` and
+  unrolled up to `ComparedTable.bound`, just past the longest row sharing the same head.
+- **Sealed comparison view (`Compared`).** The segment-joining comma (`.join`) is distinct from an
+  ordinary comma only for condition T; `Compared` and `ComparedTable` seal `joinAsComma` so every
+  other admission rule compares rows after collapsing `.join` to `,`.
+- **Scanner-matched R6 check (`lexes`).** `lexesFrom` and `mates` simulate the lexer's delimiter
+  header flags and closer stack directly against `Tokens.literalKind` and `Tokens.closerOf`,
+  guaranteeing that every admitted row is lexable as written.
+
+**Map:**
+- `ArtaStep5.Piece`, `Kind`, `Row`: abstract production shapes shared with the grammar theorem.
+- `Literal`, `FixedGroup`, `GroupId`, `Written`, `Site`, `Production`, `Variadic`, `Table`:
+  concrete grammar table representation and `Table.write`.
+- `LexStep`, `lexesFrom`, `mates`, `lexes`: lexical well-formedness check (R6).
+- `Compared`, `ComparedVariadic`, `ComparedTable`: normalized comparison view and variadic bounds.
+- `Grammar.fixed`: the complete table of built-in mathematical productions.
+-/
+
 public section
 
 -- The grammar theorem and the engine use the same pieces, kinds and row shapes.
 namespace ArtaStep5
 
+/-- One element of an abstract production: a fixed literal `l`, a binder slot, or an operand
+hole. -/
 inductive Piece (L : Type) where
   | lit (l : L)
   | bind
   | hole
   deriving DecidableEq, Repr, Inhabited
 
+/-- Structural category of a production governing how it interacts with precedence and commas. -/
 inductive Kind where
   | plain | generator | toEnd | segment | list
   deriving DecidableEq, Repr, Inhabited
@@ -42,11 +71,14 @@ inductive Literal where
   | join
   deriving DecidableEq, Hashable, Repr, Inhabited
 
+/-- Built-in grammar precedence groups, refining `Band` with separate groups for postfix
+(`post`), square root (`sqrt`), enclosed forms (`closed`), and binder forms (`toEnd`). -/
 inductive FixedGroup where
   | post | sqrt | app | power | negative | scalarAction | product | generator | addition
   | relation | negation | conjunction | disjunction | arrow | equivalence | closed | toEnd
   deriving DecidableEq, Hashable, Repr, Inhabited
 
+/-- Grammar-level precedence group identifier: either a `FixedGroup` or a book-owned group. -/
 inductive GroupId where
   | fixed (group : FixedGroup)
   | book (owner : Lean.Name)
@@ -79,7 +111,7 @@ abbrev Shape := Row Literal GroupId
 
 structure Production extends Shape where
   site : Site
-  deriving Repr
+  deriving BEq, Repr
 
 /-- A member with j repetitions is stem ++ segment^j ++ tail. The first arity
 and suffix identify its builder, including the three domains of each binder. -/
@@ -92,12 +124,14 @@ structure Variadic where
   kind : Kind := .plain
   first : Nat := 1
   suffix : String := ""
-  deriving Repr
+  deriving BEq, Repr
 
 def Variadic.member (v : Variadic) (j : Nat) : Production :=
   let repeated := (List.replicate j v.segment).flatten
   ⟨⟨v.stem ++ repeated ++ v.tail, v.group, v.kind⟩, .fixed (v.name ++ toString (v.first + j) ++ v.suffix)⟩
 
+/-- Distinguishing first literal of a compared row: either leading (`initial`) or immediately
+following a leading operand hole (`afterHole`). -/
 inductive Head where
   | initial (lit : Literal)
   | afterHole (lit : Literal)
@@ -114,14 +148,14 @@ structure Edge where
   high : GroupId
   low : GroupId
   site : Site
-  deriving Repr
+  deriving BEq, Repr
 
 /-- A group's declaration: the association it gives the group, and where it was made. -/
 structure GroupDeclaration where
   group : GroupId
   association : Association
   site : Site
-  deriving Repr
+  deriving BEq, Repr
 
 /-- `Table.write` puts a declaration's row, edges and groups before the table's, so each list holds
 the newest declarations first. -/
@@ -259,10 +293,26 @@ def fixedOrder : List FixedGroup :=
   [.post, .sqrt, .app, .power, .negative, .scalarAction, .product, .generator, .addition,
    .relation, .negation, .conjunction, .disjunction, .arrow, .equivalence]
 
+/-- Each fixed group's association. A band's group has the band's, from the one table the parser's
+precedence also reads (`Band.association`, `fixedAssoc_ofBand`); the groups of the first band's split, of
+the group row and of the forms that reach to the end have their own. -/
 def fixedAssoc : FixedGroup → Association
-  | .post | .app | .product | .addition => .left
-  | .sqrt | .negative | .negation | .power | .scalarAction | .conjunction | .disjunction | .arrow => .right
-  | .generator | .relation | .equivalence | .closed | .toEnd => .neither
+  | .post => .left
+  | .sqrt => .right
+  | .closed | .toEnd => .neither
+  | .app => Band.application.association
+  | .power => Band.power.association
+  | .negative => Band.negative.association
+  | .scalarAction => Band.scalarAction.association
+  | .product => Band.product.association
+  | .generator => Band.generator.association
+  | .addition => Band.addition.association
+  | .relation => Band.relation.association
+  | .negation => Band.negation.association
+  | .conjunction => Band.conjunction.association
+  | .disjunction => Band.disjunction.association
+  | .arrow => Band.arrow.association
+  | .equivalence => Band.equivalence.association
 
 /-- Every fixed group: the bands of `fixedOrder`, and the groups of the group row and of the forms
 that reach to the end. -/
@@ -291,13 +341,31 @@ def ofBand : Band → FixedGroup
   | .conjunction => .conjunction | .disjunction => .disjunction | .arrow => .arrow
   | .equivalence => .equivalence
 
+/-- Each band arm of `fixedAssoc` reads its own band. -/
+theorem fixedAssoc_ofBand (b : Band) : fixedAssoc (ofBand b) = b.association := by cases b <;> rfl
+
+/-- A group a declaration names, in a group declaration or an edge: a band as its fixed group, and a
+book group as itself. The group a row joins also reads the row's shape (`groupOf`). -/
+def GroupId.ofGroup : Group → GroupId
+  | .fixed b => .fixed (ofBand b)
+  | .book owner => .book owner
+
+/-- The roles a symbol takes, prefix, infix and postfix, as the scanner reads one in each (`Literal.lexStep`). -/
+def _root_.ArtaReader.TokenRole.isSymbol : TokenRole → Bool
+  | .leading | .binary | .trailing => true
+  | .word | .superscript | .opening | .closing | .separator => false
+
+/-- The group a book row joins: its book group, its band's, or in the first band the group of its shape:
+`sqrt` for a row that begins with a literal, `pack P`; `post` for a row with a symbol after its hole that ends
+in a literal, `P*`; and `app` for any other: `P squared`, and `X ⟦ Y ⟧` and `X , squared`, since an opening or a
+separator is no symbol. So `f x ⟦ y ⟧` reads as `(f x) ⟦ y ⟧`, as `f P squared` reads as `(f P) squared`. -/
 def groupOf (pieces : List Part) : Group → GroupId
   | .book owner => .book owner
   | .fixed .application =>
     match pieces with
     | .lit _ :: _ => .fixed .sqrt
     | .hole :: .lit (.token _ role) :: _ =>
-      if role != .word && pieces.getLast?.any (fun | .lit _ => true | _ => false)
+      if role.isSymbol && pieces.getLast?.any (fun | .lit _ => true | _ => false)
       then .fixed .post else .fixed .app
     | _ => .fixed .app
   | .fixed b => .fixed (ofBand b)
@@ -386,15 +454,27 @@ def segmentRow (extra : Nat) : Production :=
   production ("ellipsis" ++ toString (extra + 1))
     ([.hole] ++ (List.replicate extra [plus, .hole]).flatten ++ [marker, .hole]) .addition .segment
 
-/-- One segment has one or more leading terms and a final term. Only the
-comma between segments has the special joining role. -/
-def listRow (first : Nat) (rest : List Nat) : Production :=
-  let parts (extra : Nat) : List Part :=
-    (List.replicate (extra + 1) [.hole, comma]).flatten ++ [sep "…", comma, .hole]
-  let name := "theList" ++ String.join ((first :: rest).map fun n => toString (n + 1))
-  production name ([word "the list"] ++ parts first ++ rest.flatMap (fun n => .lit .join :: parts n)) .arrow .list
+/-- The blocks of `the list`'s members, which `listRow` builds them from and admission's walk through the members
+(`Admission.listMembersNear`) reads: the head, a segment's item `X ,`, its finish `… , X`, and the joiner between
+two segments. Only the joiner has the joining role. -/
+def listHead : List Part := [word "the list"]
+def listItem : List Part := [.hole, comma]
+def listFinish : List Part := [sep "…", comma, .hole]
+def listJoiner : List Part := [.lit .join]
 
-private def fixedLists : List Production := Id.run do
+/-- The member of `the list` whose segments have `c + 1` leading terms for each `c` in `first :: rest`, each
+segment one or more leading terms and a final term. Its name gives each segment's leading terms, `theList21` for
+two and then one; a count past nine is in parentheses, `theList(10)`, so that each member has a site of its
+own. -/
+def listRow (first : Nat) (rest : List Nat) : Production :=
+  let segment (extra : Nat) : List Part := (List.replicate (extra + 1) listItem).flatten ++ listFinish
+  let count (extra : Nat) : String := if extra + 1 < 10 then toString (extra + 1) else s!"({extra + 1})"
+  production ("theList" ++ String.join ((first :: rest).map count))
+    (listHead ++ segment first ++ rest.flatMap (listJoiner ++ segment ·)) .arrow .list
+
+/-- The base of `the list`: the members of one or two leading terms in each of one to three segments, the
+fourteen the fixed table writes out. -/
+def fixedLists : List Production := Id.run do
   let mut rows := []
   for a in [0, 1] do
     rows := rows ++ [listRow a []]
@@ -402,6 +482,19 @@ private def fixedLists : List Production := Id.run do
       rows := rows ++ [listRow a [b]]
       for c in [0, 1] do rows := rows ++ [listRow a [b, c]]
   return rows
+
+/-- Whether `r` is a member of `the list`: the row `listRow` builds for the leading terms of `r`'s segments,
+which the joiner divides and which hold one hole more than their leading terms. -/
+def Production.isListMember (r : Production) : Bool :=
+  if r.kind != .list then false else
+  let holes := r.pieces.foldl (init := [0]) fun counts p =>
+    match p, counts with
+    | .lit .join, cs => 0 :: cs
+    | .hole, c :: cs => (c + 1) :: cs
+    | _, cs => cs
+  match holes.reverse.map (· - 2) with
+    | first :: rest => let m := listRow first rest; m.site == r.site && m.toRow == r.toRow
+    | [] => false
 
 private def generatorRows (name symbol : String) : List Production :=
   let make (suffix : String) (ps : List Part) := production (name ++ suffix) ps .generator .generator

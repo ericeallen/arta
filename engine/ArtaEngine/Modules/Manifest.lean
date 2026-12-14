@@ -1,18 +1,47 @@
 module
 public import Lean.Data.Json.Parser
 public import ArtaEngine.Modules.Interface
+import ArtaEngine.Modules.StructuredName
 
 public section
-/-! An inert book manifest and its pinned import graph. The graph admits every chapter
-of the requested book, including disconnected chapters and imports unused by its proofs. -/
+/-! # Book manifests and pinned import graphs
+
+Parse an inert JSON book manifest (`"arta-book-manifest-1"`), topologically order the chapters of a
+requested book and all transitive imports into a `BookGraph`, and verify every chapter's interface
+against its manifest pins (`CheckedInterfaces` and `FreshInterfaces`).
+
+**Acyclicity in the type.** `ChapterOrder n` is a snoc-list of `n` placed chapters where the `k`-th
+chapter's `ImportEdge` entries index only into `Fin k` (strictly earlier chapters). Constructing a
+`BookGraph` therefore proves acyclicity and makes every downstream pass over `ChapterOrder` a
+simple structural fold in dependency order.
+
+**Whole-closure admission and pin agreement.** `Manifest.graph` traverses every chapter of the
+subject book (including disconnected chapters and imports unused by proofs), checks that every path
+to an imported chapter agrees on its pinned `interfaceHash`, and enforces intra-book chapter order
+as well as globally disjoint book namespace roots and unique chapter module names.
+
+**Clean-room fresh shaping.** `BookGraph.freshInterfaces` strips every book-owned namespace from the
+installed `host` and `visible` environments before shaping each chapter, feeding back only the
+exported declarations of its transitive imports (`PlacedChapter.imported`). Statement books are
+rejected as `.unavailable` because source shaping requires the statement-book obligation inventory.
+
+**Parts.** `Manifest` and `Manifest.read` parse and validate the JSON manifest; `ChapterOrder`,
+`BookGraph`, and `Manifest.graph` build the topologically sorted import DAG; `admitOrder`,
+`BookGraph.checkInterfaces`, and `BookGraph.freshInterfaces` check pre-read or freshly shaped
+chapters against all pins.
+-/
 namespace ArtaEngine.Modules
 open Lean
 
+/-! ## Manifest records and JSON decoding -/
+
+/-- One chapter's pinned source SHA-256 and direct pinned imports in the manifest. -/
 structure ChapterEntry where
   id : ChapterId
   sourceHash : Digest
   imports : Array ImportPin
 
+/-- One book's identity, namespace root, publication metadata, kind, and ordered chapters. -/
 structure BookEntry where
   key : Name
   namespaceRoot : Name
@@ -20,23 +49,21 @@ structure BookEntry where
   kind : BookKind
   chapters : Array ChapterEntry
 
+/-- A validated book manifest paired with the SHA-256 digest of its raw JSON bytes. -/
 structure Manifest where
   private mk ::
   sha256 : Digest
   books : Array BookEntry
 
-private def named (j : Json) : Except String Name := do
-  let parts ← j.getArr?
-  if parts.isEmpty then throw "missing structured name"
-  parts.foldlM (init := .anonymous) fun n p => do
-    match p with
-    | .str s => if s.isEmpty then throw "empty name component" else return Name.str n s
-    | _ => return Name.num n (← p.getNat?)
+/-- A book, chapter or source identity, as a structured `Lean.Name`. -/
+private def named : Json → Except String Name := StructuredName.decode .anonymous .str .num
 
 private def readPin (j : Json) : Except String ImportPin := do
   let #[book, chapter, digest] ← j.getArr? | throw "expected a qualified import and its hash"
   return ⟨⟨← named book, ← named chapter⟩, ← Digest.parse (← digest.getStr?)⟩
 
+/-- Decode one book entry, checking for duplicate direct imports and enforcing that intra-book
+imports reference only chapters listed earlier in the same book. -/
 private def readBook (j : Json) : Except String BookEntry := do
   let #[book, root, published, kind, chapterRows] ← j.getArr?
     | throw "expected book identity, namespace, published source, book kind and chapters"
@@ -83,20 +110,25 @@ private def Manifest.entry (m : Manifest) (id : ChapterId) : Except AdmissionErr
   let some c := b.chapters.find? (·.id == id) | throw (.unavailable s!"missing chapter {id.book}.{id.chapter}")
   return (b,c)
 
+/-! ## Topologically ordered book graph -/
+
 /-- Dependency order and direct pins are kept as indices into the already established prefix. -/
 structure ImportEdge (before : Nat) where
   owner : Fin before
   hash : Digest
 
+/-- One chapter placed at position `before`, with direct imports indexed into `Fin before`. -/
 structure PlacedChapter (before : Nat) where
   book : BookEntry
   entry : ChapterEntry
   edges : Array (ImportEdge before)
 
+/-- Snoc-list of `n` chapters in topological order, guaranteeing every import precedes its user. -/
 inductive ChapterOrder : Nat → Type where
   | empty : ChapterOrder 0
   | append {n : Nat} (previous : ChapterOrder n) (chapter : PlacedChapter n) : ChapterOrder (n+1)
 
+/-- The validated transitive import DAG for one requested `subject` book. -/
 structure BookGraph where
   private mk ::
   manifest : Manifest
@@ -104,11 +136,14 @@ structure BookGraph where
   size : Nat
   order : ChapterOrder size
 
+/-- Mutable DFS accumulator threaded while topologically sorting a manifest closure. -/
 private structure Visit where
   ids : Array ChapterId := #[]
   pins : Array (ChapterId × Digest) := #[]
   order : ChapterOrder ids.size
 
+/-- Depth-first post-order traversal that detects cycles, checks global pin agreement on shared
+imports, and appends each chapter after all of its transitive dependencies. -/
 private def visit (m : Manifest) : Nat → List ChapterId → ChapterId → Visit → Except AdmissionError Visit
   | 0, _, _, _ => throw (.refused "cycle in chapter imports")
   | fuel+1, path, id, st => do
@@ -127,20 +162,29 @@ private def visit (m : Manifest) : Nat → List ChapterId → ChapterId → Visi
       return (⟨i, pin.interfaceHash⟩ : ImportEdge st.ids.size)
     return ⟨st.ids.push id, st.pins, by simpa only [Array.size_push] using (ChapterOrder.append st.order ⟨b,c,edges⟩)⟩
 
+/-- Build the topologically ordered `BookGraph` covering all chapters of `book` and their
+transitive imports. Fuel is `1 + total manifest chapters`, bounding recursion even on cycles. -/
 def Manifest.graph (m : Manifest) (book : Name) : Except AdmissionError BookGraph := do
   let some b := m.books.find? (·.key == book) | throw (.unavailable s!"missing requested book {book}")
   let fuel := 1 + m.books.foldl (fun n k => n + k.chapters.size) 0
   let st ← b.chapters.foldlM (fun st c => visit m fuel [] c.id st) ⟨#[], #[], .empty⟩
   return ⟨m,b,st.ids.size,st.order⟩
 
+/-! ## Checking and freshly shaping interfaces -/
+
+/-- A `BookGraph` whose chapters have all been checked against their source hashes, import pins,
+and cross-chapter declaration uniqueness. -/
 structure CheckedInterfaces where
   private mk ::
   graph : BookGraph
   chapters : Array ChapterInterface
 
+/-- Callback supplying the `ChapterShape` for a placed chapter given its already-checked prefix. -/
 private abbrev ReadChapter := {n : Nat} → PlacedChapter n → Vector ChapterInterface n →
   Except AdmissionError ChapterShape
 
+/-- Walk `ChapterOrder` from earliest to latest, checking each direct import's extracted interface
+hash against its manifest pin, verifying manifest metadata, and checking declaration uniqueness. -/
 private def admitOrder (read : ReadChapter) {n : Nat} :
     ChapterOrder n → Except AdmissionError (Vector ChapterInterface n)
   | .empty => return #v[]
@@ -161,6 +205,8 @@ private def admitOrder (read : ReadChapter) {n : Nat} :
     let exported ← ChapterInterface.extract s
     return prev.push exported
 
+/-- Verify a pre-read set of `ChapterShape` values against `g`, requiring exactly one shape per
+chapter in the manifest closure. -/
 def BookGraph.checkInterfaces (g : BookGraph) (available : Array ChapterShape) : Except AdmissionError CheckedInterfaces := do
   let chapters ← admitOrder (fun p _ => do
     let #[shape] := available.filter (·.id == p.entry.id)
@@ -177,6 +223,8 @@ structure ChapterSource where
 structure FreshInterfaces extends CheckedInterfaces where
   private mk ::
 
+/-- Collect the transitive import closure of `p` from `earlier` in topological order by scanning
+`earlier` backward from newest to oldest. -/
 private def PlacedChapter.imported {n : Nat} (p : PlacedChapter n) (earlier : Vector ChapterInterface n) :
     Array ChapterInterface := Id.run do
   let mut needed := Std.HashSet.ofList (p.edges.toList.map fun edge => earlier[edge.owner].shape.id)

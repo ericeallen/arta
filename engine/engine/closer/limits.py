@@ -70,6 +70,7 @@ def parse(text: str) -> Limits:
 
 
 def _read_table(path: Path) -> Limits:
+    """Decode `path` as UTF-8 and validate it against the exact `render_c` form."""
     return parse(path.read_bytes().decode("utf-8"))
 
 
@@ -127,6 +128,7 @@ def write(root: Path = ROOT) -> None:
 
 
 def main(argv: list[str]) -> int:
+    """CLI entry point supporting `check` (exit 0/1) and `write` (regenerate FrameLimits.lean)."""
     if argv == ["check"]:
         problem = check(ROOT / TABLE, ROOT / LEAN)
         if problem:

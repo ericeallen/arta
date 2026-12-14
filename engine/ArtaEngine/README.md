@@ -6,12 +6,12 @@ the proof into one Lean term. Independent *kernels* check that term. Two things 
 engine never runs a book's code, so notation arrives as data. And every proof search it delegates comes back as a
 witness it checks again.
 
-![The engine's pipeline. Statement and proof text enters the reader, whose typed core terms go to the sentence rules, whose one closed Lean term goes to the kernel check, which gives the verdict. Book notation enters the reader as data. The sentence rules send closer requests to an untrusted, sandboxed worker and recheck its witnesses. The reader, rules and kernel check sit on the sealed core, inside the trusted runtime.](reading-guide.svg)
+![The engine's pipeline. Statement and proof text enters the reader, whose typed core terms go to the sentence rules, whose one closed Lean term goes to the kernel check, which gives the verdict. Book notation enters the reader as data. The sentence rules send closer requests to an untrusted, sandboxed worker and recheck its witnesses. The reader and rules sit on the sealed core, inside the trusted runtime. The kernel check is a separate program, built apart from the trusted runtime, that has two independent kernels check the same bytes.](reading-guide.svg)
 
 This guide gives each component in a paragraph, says which few files carry its idea, and suggests routes through
-them. In the development source every file now opens with an overview of what it does and the decisions it makes,
-with the Lean notation it uses explained for readers who don't know Lean. Those overviews reach this snapshot with the
-next one published; until then, this guide is the map.
+them. Nearly every file opens with an overview that says what it does and the decisions it makes, so read those first;
+the guide is for choosing what to open. A reader who does not know Lean can start with the short list of Lean
+notation at the top of [Core/Term.lean](Core/Term.lean); each later file explains any new notation it uses.
 
 ## The components
 
@@ -20,9 +20,9 @@ next one published; until then, this guide is the map.
 [`Core/`](Core/README.md) defines the data every other part works on, and guards it. The central type is a term
 whose type says what it may refer to. `Tm I u s` names the interface `I` of global declarations, the number of
 universe parameters `u`, and the scope `s` of binders around it. An out-of-scope variable or a reference to an
-unknown constant therefore cannot be written. Every computation runs in `Work`, which charges fuel for each step
-and returns one of three outcomes: *ok*, *refused* (the input is wrong) or *unavailable* (the engine ran out or
-failed). That keeps a resource limit from ever looking like a false proof. The core is also the only code that may
+unknown constant therefore cannot be written. The core's computations run in `Work`, whose fuel every term
+operation spends on each node it builds or takes apart, and they return one of three outcomes: *ok*, *refused* (the
+input is wrong) or *unavailable* (the engine ran out or failed). That keeps a resource limit from ever looking like a false proof. The core is also the only code that may
 talk to Lean's kernel.
 
 **Read:** [Term.lean](Core/Term.lean), then [Types.lean](Core/Types.lean). Next [Arena.lean](Core/Arena.lean) and
@@ -43,7 +43,7 @@ it:
 - **Typing.** [Term.lean](../engine/reader/ArtaReader/Term.lean) is the reader's own typing contexts and name
   resolution. Don't confuse it with `Core/Term.lean`.
 - **Fixed algebra.** [World.lean](../engine/reader/ArtaReader/World.lean) holds the built-in algebra: scalars,
-  vector spaces, norms. Today it still names notions from Axler's book; v0.5.0 moves them into each book's data.
+  vector spaces, norms. Some of its names come from Axler's book, not from a book's data.
 - **Book notation.** A book's notation arrives as rows of data ([BookInput.lean](../engine/reader/ArtaReader/BookInput.lean)),
   which [Notation.lean](../engine/reader/ArtaReader/Notation.lean) turns into tables the parser consults.
 
@@ -56,7 +56,7 @@ it:
 ### The sentence rules: the core calculus as code
 
 [`Rules/`](Rules/) checks proof sentences. [Clauses.lean](Rules/Clauses.lean) lists Arta's 21 rules as data: each
-rule is the ordered list of its premises, the same rules the metatheory states in [`metatheory/Arta/Rules.lean`](../../metatheory/Arta/Rules.lean).
+rule is the ordered list of its premises, the same rules the metatheory states in `metatheory/Arta/Rules.lean`.
 [Derivation.lean](Rules/Derivation.lean) interprets those lists. Its result, a `Derivation`, has private
 constructors, so the only way to hold one is to have checked it. Each rule ends by assembling its part of the
 proof term.
@@ -94,7 +94,8 @@ heading canonically, independent of layout and proofs, and that encoding is what
 heading is read from its own position), then [ChapterShape.lean](Modules/ChapterShape.lean), whose hidden constructor
 is where every chapter invariant is checked once. Last is [Interface.lean](Modules/Interface.lean).
 **Skip at first:** the multi-chapter files (Manifest, DependencyOrder, Replacement and Requirements) and
-[`../engine/modules/`](../engine/modules/README.md), the chapter-by-chapter checker. Both serve later releases.
+[`../engine/modules/`](../engine/modules/README.md), the chapter-by-chapter checker. The `arta check` command uses
+neither.
 
 ### The kernel check: the final judge
 
@@ -104,15 +105,17 @@ is where every chapter invariant is checked once. Last is [Interface.lean](Modul
 - **Then** it checks the submitted proof export against that reference: each declaration is allowed, no forbidden
   axiom appears, and the assembled theorem really uses every sentence.
 
-[`../engine/kernel/Main.lean`](../engine/kernel/README.md) then has two independent kernels check the same bytes.
-Read the Comparator's `prepare`, then `run`.
+The kernel driver, [`../engine/kernel/`](../engine/kernel/README.md), then has two independent kernels check the same
+bytes. Read the Comparator's overview, then `prepare` and `run`.
 
 ### The trusted runtime: why the trust claims hold
 
-[`../engine/runtime/`](../engine/runtime/README.md) builds the core, rules and reader into one program, and on every
-build it checks the source. [SourceAudit.lean](../engine/runtime/SourceAudit.lean) refuses macros, `unsafe`, `extern`
+[`../engine/runtime/`](../engine/runtime/README.md) builds the core, rules and reader, and on every build it checks
+the source. [SourceAudit.lean](../engine/runtime/SourceAudit.lean) refuses macros, `unsafe`, `extern`
 and axioms. [ArtaSealRegistry.lean](../engine/runtime/ArtaSealRegistry.lean) controls who may open a sealed type.
-[TraversalAudit.lean](../engine/runtime/TraversalAudit.lean) checks the compiled code's recursion. And
+[TraversalAudit.lean](../engine/runtime/TraversalAudit.lean) reads the compiled code of the core, rules and reader, and
+[traversals.py](../engine/runtime/traversals.py) requires each walk over Lean's expressions it finds there to have a
+reviewed bound, or an open finding that names the task that is to bound it. And
 [`Core/Ownership.lean.in`](Core/Ownership.lean.in) controls which modules may use which parts of the core API. Read
 [build.py](../engine/runtime/build.py) top-down when you want to know what "trusted" rests on.
 
@@ -124,12 +127,13 @@ and axioms. [ArtaSealRegistry.lean](../engine/runtime/ArtaSealRegistry.lean) con
   [`../ArtaOffline/`](../ArtaOffline/) record which arguments of each library name a book supplies and which the
   reader infers.
 - **The Definition printers:** [`../engine/definition/`](../engine/definition/) print parts of *The Definition of
-  Arta* from the code. A normative Definition printed from the metatheory is replacing them.
-- **The build gate:** [`../engine/gate.py`](../engine/gate.py) runs Lean builds one at a time.
+  Arta* from the code.
+- **The build gate:** [`../engine/gate.py`](../engine/gate.py) runs each Lean build through the host's Lean gate,
+  or, where none is installed, one at a time under a lock.
 
 ## Routes through the code
 
-**A first pass, in an afternoon.** Skim the main definitions of these files, in order:
+**A first pass, in an afternoon.** Read the overviews and skim the main definitions of these files, in order:
 - the representation and the budget: Core/Term, Core/Types;
 - the calculus: Rules/Clauses, Rules/Derivation (`evalRule`);
 - the front end: reader Parser, Elaborate;
@@ -151,8 +155,8 @@ through it:
 2. Elaborate, to a typed term.
 3. World or Resolve, to see how an operator such as `•` found its meaning.
 
-**The rules route.** Read the metatheory's rules (`metatheory/Arta/Rules.lean`) beside Rules/Clauses, one rule at a time; the correspondence
-between the two is the point.
+**The rules route.** Read the metatheory's rules (metatheory/Arta/Rules.lean) beside Rules/Clauses, one rule at a
+time; the correspondence between the two is the point.
 
-The `arta check` command, which ties these together, arrives in v0.3.0. Its driver, `Check/Driver.lean`, will be the
-natural last file of the first pass.
+The `arta check` command ties these together. [Main.lean](Main.lean) is the executable, and its driver,
+[Check/Driver.lean](Check/Driver.lean), is the natural last file of the first pass.

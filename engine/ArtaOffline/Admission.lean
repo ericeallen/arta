@@ -9,7 +9,9 @@ import ArtaEngine.Core.Source
 import ArtaOffline.Structural
 import ArtaOffline.CallingConvention
 
-/-! Building the Almanac name-admission table from a pinned Lean installation.
+/-! # Offline Almanac name admission
+
+Building the Almanac name-admission table from a pinned Lean installation.
 
 The offline builder reads one pinned installation: every module of the import closure at
 `OLeanLevel.private` with extensions loaded, and each `module`'s server and private parts, `.ir.sig`
@@ -49,6 +51,8 @@ admitted only under a listed exception. -/
 namespace ArtaEngine.Admission
 open Lean
 
+/-! ## Admitted foundation axioms and exclusion diagnostics -/
+
 /-- The admitted axioms as kernel records: the axioms of the installation's pinned foundation,
 as the distribution's own reader gives them from its bytes. The engine reads the same bytes into
 its arena (`Core.Foundation`); offline admission works on kernel terms, so it takes this reading
@@ -68,10 +72,11 @@ def AdmittedAxioms.read (foundation : Core.Artifact) (pin : Core.Pin) : IO Admit
     | some (.axiomInfo a) => some a
     | _ => none⟩
 
-/-- The admitted axioms of an installation: its foundation file, read exactly, under the pin
-record the build keeps for it (engine/kernel/foundation.sha256). -/
-def AdmittedAxioms.load (foundation pinRecord : System.FilePath) : IO AdmittedAxioms := do
-  let pin ← IO.ofExcept (Core.Pin.ofRecord (← IO.FS.readFile pinRecord))
+/-- The admitted axioms of an installation: its foundation file, read exactly, under the pin the
+build compiles in (engine/kernel/foundation.sha256), so that no file of the installation decides
+which foundation is admitted. -/
+def AdmittedAxioms.load (foundation : System.FilePath) : IO AdmittedAxioms := do
+  let pin ← IO.ofExcept (Core.Pin.ofRecord (include_str "../engine/kernel/foundation.sha256"))
   let size := (← foundation.metadata).byteSize.toNat
   match ← Core.Artifact.load foundation (8 * (1 + size)) with
   | .ok (artifact, _) => AdmittedAxioms.read artifact pin
@@ -106,6 +111,7 @@ inductive Exclusion where
   | traversalBudget
   deriving BEq, Repr
 
+/-- Format an `Exclusion` reason for audit reports. -/
 def Exclusion.describe : Exclusion → String
   | .unresolved s => s!"spelling {s} resolves to no declaration"
   | .unsafeDecl => "unsafe or not .safe"
@@ -121,6 +127,7 @@ def Exclusion.describe : Exclusion → String
   | .missingDependency d => s!"logical closure misses {d}"
   | .traversalBudget => "traversal budget exhausted"
 
+/-- Admission outcome for one reviewed row: admitted, or excluded with every failed check. -/
 inductive Decision where
   | admit
   /-- Every failed check, in step order. -/
@@ -131,6 +138,8 @@ inductive Decision where
 structure Row where
   spelling : Name
   target : Name
+
+/-! ## Runtime registration indexing and completeness checks -/
 
 /-- Runtime registrations of the installation, at every level. -/
 structure Index where
@@ -151,6 +160,7 @@ private def collect {α : Type} [Inhabited α] {β σ : Type} [Inhabited σ]
       for n in names e do s := s.insert n
   return s
 
+/-- Collect `extern`, `implemented_by`, initializer, and IR registrations across every module. -/
 def index (env : Environment) : Index :=
   let pair (e : Name × Name) : List Name := [e.1, e.2]
   { externs := collect externAttr.ext env (fun e => [e.1]) {}
@@ -170,6 +180,8 @@ def missingArtifact (env : Environment) : IO (Option System.FilePath) := do
         let f := olean.withExtension ext
         unless ← f.pathExists do return some f
   return none
+
+/-! ## Mathematical-fragment certification (step 2) and logical closure (step 3) -/
 
 /-- The runtime monads and the parts they are built from. Step 2 reads this one list twice: by
 exact name, for the type formers it excludes at any depth (`runtimeTypes`), and by prefix, for
@@ -378,6 +390,8 @@ def closureFailure (env : Environment) (admitted : AdmittedAxioms) (clean : Name
       todo := more ++ todo
     return (none, seen)
 
+/-! ## Row decision and table construction -/
+
 /-- Steps 1 to 3 for one target, recording every failed check. `cache` carries step 2's
 decisions across the rows of a build. -/
 def decide (env : Environment) (admitted : AdmittedAxioms) (idx : Index) (families : NameSet) (clean : NameSet)
@@ -429,6 +443,7 @@ inductive InstallError where
   /-- The nomination names a family that is never mathematical. -/
   | nomination (family : Name)
 
+/-- Format an `InstallError` for CLI output. -/
 def InstallError.describe : InstallError → String
   | .missingArtifact f => s!"missing artifact {f}"
   | .importFailed w => s!"import failed: {w}"

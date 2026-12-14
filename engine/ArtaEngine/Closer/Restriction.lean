@@ -1,8 +1,25 @@
 module
 public import Lean.Data.NameMap
 
-/-! The two dependency closures for an inspection call. Positions count from the outermost
-entry. All loops are bounded by the dependency lists carried by the request. -/
+/-! # Closer context and interface restriction
+
+Compute the two dependency-closed slices of an inspection closer request: the compressed local
+telescope (`positions`) and the ordered subset of book interface units (`UnitIndex.order`).
+
+**Linear-time, explicitly bounded traversals.** Both passes avoid unbounded recursion and provide
+closed-form cost formulas (`localWork` and `interfaceWork`) for metering. `positions` keeps every
+non-fact binder, every selected fact, and every variable referenced by `goal`, closing backward in
+one pass over strictly earlier dependencies (`j < i`). `UnitIndex.order` traverses the unit graph
+in at most `seeds.size + index.edges + units.size` steps, scheduling strictly earlier dependencies
+(`j < i`) before emitting unit `i` and later companion units (`i < j`, such as a paired equation)
+after emitting unit `i`.
+
+**Shared by trusted slot and worker.** Both sides run the same restriction logic so the narrowed
+context and interface presented to the worker match what the verifier checks on readback.
+
+**Parts.** `Local`, `localWork`, and `positions` handle local telescope restriction; `UnitHeader`,
+`interfaceWork`, `UnitIndex`, `UnitIndex.order`, `orderedUnits`, and `symbols` handle unit slicing.
+-/
 public section
 namespace ArtaEngine.Closer.Restriction
 open Lean (Name NameMap NameSet)
@@ -60,10 +77,13 @@ structure UnitIndex where
   private count : Nat
   private edges : Nat
 
+/-- Empty unit index with zero registered units and edges. -/
 def UnitIndex.empty : UnitIndex := ⟨{}, 0, 0⟩
 
+/-- True when `n` belongs to some unit registered in `index`. -/
 def UnitIndex.contains (index : UnitIndex) (n : Name) := index.owners.contains n
 
+/-- Register one `UnitHeader` at the next slot index, rejecting duplicate symbol names. -/
 def UnitIndex.add (index : UnitIndex) (unit : UnitHeader) : Except String UnitIndex := do
   let mut owners := index.owners
   for n in unit.names do
@@ -71,6 +91,7 @@ def UnitIndex.add (index : UnitIndex) (unit : UnitHeader) : Except String UnitIn
     owners := owners.insert n index.count
   return ⟨owners, index.count + 1, index.edges + unit.dependencies.size⟩
 
+/-- Explicit-stack worklist items for `UnitIndex.order`. -/
 private inductive Visit (n : Nat) where
   | name (global : Name)
   | emit (unit : Fin n)

@@ -1,6 +1,14 @@
 import Lake
 open Lake DSL
 
+/-! # Trusted runtime Lake package (`artaRuntime`)
+
+Define the Lake targets for `ArtaEngine` and `ArtaReader` and gate both libraries behind
+`trustedRuntime`, which invokes `python3 -m engine.runtime.build` over the exact module list Lake
+resolves. Because `trustedRuntime` is a `needs` prerequisite of both libraries, building even one
+module runs the full source, ownership, choice, traversal, and native link audits first.
+-/
+
 package artaRuntime where
   allowNonModules := true
   leanOptions := #[⟨`autoImplicit, false⟩, ⟨`relaxedAutoImplicit, false⟩]

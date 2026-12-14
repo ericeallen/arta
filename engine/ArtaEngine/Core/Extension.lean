@@ -3,10 +3,24 @@ public import ArtaEngine.Closer.RecordSite
 public import ArtaEngine.Core.Source
 public import ArtaEngine.Core.Term
 
-/-! A reader proposes declarations and receives a checked extension through a sealed operation. -/
+/-!
+# Checked interface extensions
+
+Capability types through which readers, shapers, and closer verifiers propose new declarations to
+`Adapter.lean` without touching Lean's kernel directly. `ExtensionPurpose` indexes `MemberSite` and
+`Extension` so the ownership audit can restrict each constructor to its owning subsystem, while
+`MemberSite.form` indexes the `GeneratedTerms` GADT so every site supplies the exact terms its form
+requires. `Extension.apply` threads an `Inclusion I J` across each batch so previously read terms
+rebase cleanly. (`@[expose]` lets importing modules unfold `MemberSite.form` during type checking.)
+-/
 
 public section
 namespace ArtaEngine.Core
+
+/-! ## Naming sites and purposes
+
+`GeneratedSite` and `HeadingSite` seal the provenance (book coordinates and source slice) of
+reader-introduced declarations. `MemberSite` pairs a site with its `ExtensionPurpose`. -/
 
 /-- A range site has one owner, one positive preorder ordinal, and the bytes that introduced it. -/
 structure GeneratedSite where
@@ -20,11 +34,7 @@ structure GeneratedSite where
   positive : 0 < ordinal
   source : Slice
 
-/-- The range reader assigns the positive preorder ordinal at this written occurrence. -/
-def GeneratedSite.forRange (owner : Lean.Name) (named : owner ≠ .anonymous)
-    (book chapter declaration ordinal : Nat) (positive : 0 < ordinal) (source : Slice) : GeneratedSite :=
-  ⟨owner, named, book, chapter, declaration, ordinal, positive, source⟩
-
+/-- Compute the generated Lean name for this range site and kind. -/
 def GeneratedSite.name (site : GeneratedSite) (kind : RangeKind) : Lean.Name :=
   (GeneratedName.range site.owner kind site.ordinal).spelling
 
@@ -38,14 +48,17 @@ structure HeadingSite where
   declaration : Nat
   source : Slice
 
+/-- Build a heading site from a namespace and lexicon-checked token; restricted to the parser. -/
 def HeadingSite.fromToken (ns : Lean.Name) (id : Ident) (book chapter declaration : Nat)
     (source : Slice) : HeadingSite := ⟨id.inNamespace ns, book, chapter, declaration, source⟩
 
+/-- Whether a written heading introduces a theorem statement or a definition. -/
 inductive HeadingKind where | theoremHeader | definition
 
 /-- Range readers, heading readers, closer auxiliaries, projections and closer results have separate naming rights. -/
 inductive ExtensionPurpose where | reading | heading | candidate | projection | closerResult
 
+/-- A typed naming site indexed by the `ExtensionPurpose` permitted to create it. -/
 inductive MemberSite : ExtensionPurpose → Type where
   | range (site : GeneratedSite) (kind : RangeKind) : MemberSite .reading
   | heading (site : HeadingSite) (kind : HeadingKind) : MemberSite .heading
@@ -53,6 +66,7 @@ inductive MemberSite : ExtensionPurpose → Type where
   | closerResult (slot : Closer.RecordSite) (part : Closer.CloserResultPart) : MemberSite .closerResult
   | equation (owner : HelperInterface.Origin) (ordinal : Nat) : MemberSite .projection
 
+/-- The global Lean name assigned to a member site. -/
 def MemberSite.name {purpose : ExtensionPurpose} : MemberSite purpose → Lean.Name
   | .range site kind => site.name kind
   | .heading site _ => site.name
@@ -60,8 +74,15 @@ def MemberSite.name {purpose : ExtensionPurpose} : MemberSite purpose → Lean.N
   | .closerResult slot part => slot.resultName part
   | .equation owner ordinal => (GeneratedName.equation owner ordinal).spelling
 
+/-! ## Declaration forms and extension capabilities
+
+`DeclarationForm` classifies the shape of declaration a site produces, `GeneratedTerms` holds its
+type-checked term payload, and `Extension` is the sealed batch-insertion handle given to callers. -/
+
+/-- The declaration shape expected by the adapter for a given `MemberSite`. -/
 inductive DeclarationForm where | domain | theoremHeader | definition | theoremBody | equation (owner : HelperInterface.Origin)
 
+/-- Map each member site to the `DeclarationForm` its builder must return. -/
 @[expose] def MemberSite.form {p : ExtensionPurpose} : MemberSite p → DeclarationForm
   | .range _ .domain => .domain
   | .range _ .index | .range _ .rangeRead => .definition
@@ -70,6 +91,7 @@ inductive DeclarationForm where | domain | theoremHeader | definition | theoremB
   | .auxiliary .. | .closerResult .. => .theoremBody
   | .equation owner _ => .equation owner
 
+/-- The terms a `GeneratedDeclaration` supplies to the adapter, indexed by `DeclarationForm`. -/
 inductive GeneratedTerms (I : Frozen) (u : Nat) : DeclarationForm → Type where
   | domain (statement : Tm I u []) : GeneratedTerms I u .domain
   | theoremHeader (statement : Tm I u []) : GeneratedTerms I u .theoremHeader

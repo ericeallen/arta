@@ -5,6 +5,43 @@ import ArtaEngine.GeneratedName
 import ArtaReader.Tokens
 import Lean.PrivateName
 
+/-!
+# Reader Contexts, Name Resolution, Typing, and Wire Graph Encoding
+
+Defines the reader's signature table (`Signatures`), closed host library (`Library`), name
+resolution and binder checks (`Library.resolveWith`, `BinderIndex`), scoped typing context (`Context Γ`), type
+checking (`Context.typeOf`, `Context.classify`), two-phase snapshot decoding (`checkSnapshot`,
+`judgeSnapshot`), and hash-consed JSON DAG wire encoding (`WireGraph`, `Term.encodeWire`).
+
+**Design choices:**
+- **Lazy weakened declarations with proof (`ScopedDeclarations`).** Looking up a variable in a
+  nested `Telescope Γ` requires weakening its type through all newer binders. `ScopedDeclarations`
+  memoizes each position in a `Thunk` vector together with a proof `agrees` that every forced entry
+  equals `t.lookup i`, avoiding quadratic weakening without breaking pure semantics.
+- **Closed manifest name resolution (`Library`).** Formulas can only resolve local data variables
+  or constants from the fixed `Library.host` manifest (restricted by `Scope.chapterNames`),
+  rejecting raw dotted host paths (`Scope.rejectPath`) and private generated names.
+- **Two-phase snapshot decoding.** `Context.checkSnapshot` validates wire format and active
+  instance classes on every captured entry first (reporting engine defects as `Search` errors),
+  while `Context.judgeSnapshot` reports author defects (unresolved metavariables, anonymous visible
+  locals) afterward as `Refusal`.
+- **Hash-consed wire graph (`WireGraph`).** `Term.encodeWire` interns identical subterms into an
+  indexed JSON node array so repeated instance paths and shared types stay compact on the wire.
+
+**Map:**
+- `ClosedExpr`, `sameInterface`, `Signature`, `Signatures`, `PathLocator`: exported signatures and
+  diagnostic locators.
+- `Scope`, `HostName`, `Library`, `BinderIndex`: manifest scoping, name resolution, and binder
+  freshness / list-stem conflict checks against an index of the scope's binders.
+- `LocalInfo`, `Telescope`, `Context`, `RangeLocal`: local context, numeric equations, and the
+  binding the range layer reads for each name.
+- `Context.typeOf`, `Context.classify`, `Signatures.dataHead`: scoped type inference and
+  proposition/data classification.
+- `CapturedLocal`, `InitialContext`, `Context.checkSnapshot`, `Context.judgeSnapshot`: two-phase
+  telescope ingestion.
+- `WireNode`, `WireGraph`, `Term.encodeWire`, `Term.wire`: DAG serialization to JSON.
+-/
+
 public section
 namespace ArtaReader
 open Lean
@@ -15,26 +52,13 @@ abbrev ClosedExpr := Term []
 private def requireClosed (e : Expr) : Read Unit := do
   if e.hasLooseBVars || e.hasFVar || e.hasMVar then throw "open expression at an exported declaration root"
 
-def ClosedExpr.ofExpr (e : Expr) : Read ClosedExpr := do
-  requireClosed e
-  Term.fromExport [] e
-
+/-- A closed root, from an export or a row: an open root is refused before decoding, and the one
+decoder charges every node against the caller's allowance within `InputLimits.termDepth`. -/
 def ClosedExpr.fromWire (e : Expr) : Search ClosedExpr := do
   requireClosed e
   Term.fromWire [] e
 
-def Term.raw (term : ClosedExpr) := term.erase 0
-
-/-- The exporter may share alpha-equivalent subterms with different dummy
-binder names. Binder visibility, in contrast, is part of the calling convention. -/
-def sameInterface : Expr → Expr → Bool
-  | .forallE _ a b i, .forallE _ c d j | .lam _ a b i, .lam _ c d j =>
-    i == j && sameInterface a c && sameInterface b d
-  | .letE _ t v b n, .letE _ u w c m =>
-    n == m && sameInterface t u && sameInterface v w && sameInterface b c
-  | .app f a, .app g b => sameInterface f g && sameInterface a b
-  | .proj n i a, .proj m j b => n == m && i == j && sameInterface a b
-  | a, b => a.equal b
+def Term.raw (term : ClosedExpr) : SearchWork Expr := term.erase 0
 
 /-- The pinned superclass projections that may unfold for a path witness. -/
 def pathDefinitions : List Name :=
@@ -47,6 +71,8 @@ structure Constructor where
   params : Nat
   fields : Nat
 
+/-- Metadata for one exported Lean declaration: universe parameters, closed type, optional
+unfolding bodies for path certificates and templates, constructor info, and safety flags. -/
 structure Signature where
   levels : List Name
   type : ClosedExpr
@@ -55,6 +81,9 @@ structure Signature where
   constructorInfo : Option Constructor := none
   /-- A safe definition, inductive type or constructor: the export's part of `Signatures.dataHead`. -/
   safeHead : Bool := false
+  /-- An inductive type, a constructor, an axiom or an opaque constant: a constant Lean's kernel
+  never unfolds, so a type headed by it is rigid. -/
+  neverUnfolds : Bool := false
   forbiddenBinder : Bool := false
   valueUsesForbiddenParam : Bool := false
 
@@ -137,6 +166,10 @@ def signatureAt (sigs : Signatures) (n : Name) (levels : List Level) : Read Sign
   unless levels.length == sig.levels.length do throw s!"wrong universe arity for {n}"
   return sig
 
+/-! ## Manifest Scoping and Name Resolution -/
+
+/-- One `open` directive active in a chapter's lexical scope: either an opened namespace with hidden
+names or an explicit short-name alias. -/
 inductive OpenName where
   | simple (ns : Name) (hidden : List Name)
   | alias (short full : Name)
@@ -160,7 +193,7 @@ structure Scope where
 
 inductive HostName where
   | real | nat | int | complex | fin | finset | set | list | rangeIndex | withBot | outParam | norm | fieldChoice | innerSpace
-  | scalars | linearMap | orthogonal | vectorNorm | realPart | imagPart | star | sqrt
+  | scalars | linearMap | orthogonal | vectorNorm | dim | orthonormalBasis | realPart | imagPart | star | sqrt
   deriving DecidableEq, Repr
 
 def HostName.kernelName : HostName → Name
@@ -182,6 +215,8 @@ def HostName.kernelName : HostName → Name
   | .linearMap => `Corpus.Axler.LinearMap
   | .orthogonal => `Corpus.Axler.IsOrthogonal
   | .vectorNorm => `Corpus.Axler.vectorNorm
+  | .dim => `Corpus.Axler.dim
+  | .orthonormalBasis => `Corpus.Axler.IsOrthonormalBasis
   | .realPart => `RCLike.re
   | .imagPart => `RCLike.im
   | .star => `Star.star
@@ -189,16 +224,19 @@ def HostName.kernelName : HostName → Name
 
 def chapterRoot (n : Name) : Option Name :=
   [HostName.innerSpace.kernelName, HostName.vectorNorm.kernelName, `Corpus.Axler.innerSpaceNorm,
-   HostName.orthogonal.kernelName].find? (·.isPrefixOf n)
+   HostName.orthogonal.kernelName, HostName.dim.kernelName,
+   HostName.orthonormalBasis.kernelName].find? (·.isPrefixOf n)
 
 /-- Step 1's manifest is fixed host data. Its only declarations are formula
-constants. In particular it declares no citable library results. -/
+constants. In particular it declares no citable library results. `dim` and
+`orthonormalBasis` are book names gated by `chapterRoot` for v0.3.0 (debt for
+per-book profiles). -/
 structure Library where
   private mk ::
   private names : List HostName
 
 def Library.host : Library := ⟨[.real, .nat, .int, .complex, .fin, .finset, .set, .list, .rangeIndex, .withBot, .outParam, .norm, .fieldChoice,
-  .innerSpace, .scalars, .linearMap, .orthogonal, .vectorNorm, .realPart, .imagPart, .star, .sqrt]⟩
+  .innerSpace, .scalars, .linearMap, .orthogonal, .vectorNorm, .dim, .orthonormalBasis, .realPart, .imagPart, .star, .sqrt]⟩
 
 /-- An occurrence can restrict the fixed interface. Its export and its opens
 can never introduce a new source name. -/
@@ -276,16 +314,102 @@ def Binder.alias? (b : Binder) : Option Ident := do
   guard b.visible
   writtenSpelling? b.name
 
-def Ident.findLocal (id : Ident) (Γ : Binders) : Option (Var Γ) :=
-  (List.finRange Γ.length).find? fun i => (Γ.get i).alias? == some id
+/-- A balanced map keyed by spelling. `Std.DTreeMap` is already in the reader through
+`Lean.Data.Json.Basic`; `Std.TreeMap`, its non-dependent wrapper, would be a new toolchain import. -/
+abbrev SpellingMap (β : Type) := Std.DTreeMap String (fun _ => β) compare
+
+/-- The binders of `Γ` as the scope checks see them, indexed by written spelling, so that admitting a
+binder, checking a list stem and resolving a local each take O(log |Γ|) map operations instead of a
+scan of `Γ` that lexes every spelling again. A context indexes its binders with their
+inferred range-family flags; the parser indexes the flags it has read.
+
+The bound, unmetered like every check in `Read`: `ofBinders` lexes each spelling of `Γ` once and makes
+O(|Γ| log |Γ|) map operations; `push`, `checkAndPush`, `findLocal`, `hasLocal` and
+`conflictsWithList` each make O(log |Γ|). A parse builds one index, so its binder checks and name
+lookups make O(n log n) map operations in its n bytes, which `InputLimits.lineBytes` bounds. The
+census of expression traversals cannot see a walk over binders, so the bound is stated
+here, and the heartbeat growth control in ScopeTests.lean and smoke.py's `linear_binders` check it.
+
+- `depth`: `Γ.length`, kept so that no lookup walks `Γ`.
+- `pushed`: the number of binders pushed since `ofBinders`. The binder that `ofBinders` found at de
+  Bruijn index `i` is stored at `-(i + 1 : Int)` and the `m`-th pushed binder at `(m : Int)`, so an
+  entry at `p` has de Bruijn index `pushed - 1 - p`.
+- `names`: each visible written spelling, to the position of its newest binder.
+- `familySpellings`: the spellings of the visible range families.
+- `visibleStems`: the subscript-stripped stems of the visible binders with a written spelling. -/
+structure BinderIndex (Γ : Binders) where
+  private mk ::
+  private depth : Nat
+  private depth_eq : depth = Γ.length
+  private pushed : Nat
+  private names : SpellingMap Int
+  private familySpellings : SpellingMap Unit
+  private visibleStems : SpellingMap Unit
+
+def BinderIndex.empty : BinderIndex [] := ⟨0, rfl, 0, {}, {}, {}⟩
+
+/-- The same index for a telescope of the same length. -/
+def BinderIndex.cast (idx : BinderIndex Γ) (h : Γ.length = Δ.length) : BinderIndex Δ :=
+  ⟨idx.depth, idx.depth_eq.trans h, idx.pushed, idx.names, idx.familySpellings, idx.visibleStems⟩
+
+/-- Extends the index by `b`, whose written spelling, when it has one, is `id?`. -/
+private def BinderIndex.insertSpelling (idx : BinderIndex Γ) (b : Binder) (id? : Option Ident) :
+    BinderIndex (b :: Γ) :=
+  match id? with
+  | none => ⟨idx.depth + 1, by simp [idx.depth_eq], idx.pushed + 1, idx.names, idx.familySpellings, idx.visibleStems⟩
+  | some id =>
+    let s := id.spelling
+    ⟨idx.depth + 1, by simp [idx.depth_eq], idx.pushed + 1, idx.names.insert s (idx.pushed : Int),
+     if b.rangeFamily then idx.familySpellings.insert s () else idx.familySpellings,
+     idx.visibleStems.insert (splitSubscript s).1 ()⟩
+
+def BinderIndex.push (idx : BinderIndex Γ) (b : Binder) : BinderIndex (b :: Γ) :=
+  idx.insertSpelling b b.alias?
+
+/-- Indexes `Γ` in one pass, newest binder first, so that each spelling keeps its newest binder. -/
+def BinderIndex.ofBinders (Γ : Binders) : BinderIndex Γ :=
+  let (names, families, stems) := go Γ 0 {} {} {}
+  ⟨Γ.length, rfl, 0, names, families, stems⟩
+where
+  go : Binders → Nat → SpellingMap Int → SpellingMap Unit → SpellingMap Unit →
+      SpellingMap Int × SpellingMap Unit × SpellingMap Unit
+    | [], _, names, families, stems => (names, families, stems)
+    | b :: bs, i, names, families, stems =>
+      match b.alias? with
+      | none => go bs (i + 1) names families stems
+      | some id =>
+        let s := id.spelling
+        go bs (i + 1) (names.insertIfNew s (-((i : Int) + 1)))
+          (if b.rangeFamily then families.insert s () else families) (stems.insert (splitSubscript s).1 ())
+
+/-- The newest visible binder written `id`. A stored position outside `Γ` would break the index's
+invariant: it is an inconsistency, never a reason to read the name as a global. -/
+def BinderIndex.findLocal (idx : BinderIndex Γ) (id : Ident) : Read (Option (Var Γ)) := do
+  let some p := Std.DTreeMap.Const.get? idx.names id.spelling | return none
+  let d : Int := (idx.pushed : Int) - 1 - p
+  if h : 0 ≤ d ∧ d.toNat < idx.depth then
+    return some ⟨d.toNat, by have := idx.depth_eq; omega⟩
+  throw "inconsistent binder index"
+
+def BinderIndex.hasLocal (idx : BinderIndex Γ) (id : Ident) : Bool :=
+  idx.names.contains id.spelling
+
+/-- `Γ.any fun old => old.visible && old.conflictsWithList id incomingIsList`, as two set queries. -/
+def BinderIndex.conflictsWithList (idx : BinderIndex Γ) (id : Ident) (incomingIsList : Bool) : Bool :=
+  idx.familySpellings.contains (splitSubscript id.spelling).1 ||
+    (incomingIsList && idx.visibleStems.contains id.spelling)
+
+/-- The newest visible binder of `Γ` written `id`. -/
+def Ident.findLocal (id : Ident) (Γ : Binders) : Read (Option (Var Γ)) :=
+  (BinderIndex.ofBinders Γ).findLocal id
 
 inductive Resolved (lib : Library) (Γ : Binders) where
   | localVar (name : Var Γ)
   | global (name : GlobalRef lib)
 
-def Library.resolve (lib : Library) (scope : Scope) (Γ : Binders) (id : Ident) (span : Option OperandSpan := none) :
-    Read (Resolved lib Γ) := do
-  if let some i := id.findLocal Γ then return .localVar i
+/-- The one manifest declaration that a written name denotes in this scope. -/
+private def Library.resolveGlobal (lib : Library) (scope : Scope) (id : Ident) (span : Option OperandSpan) :
+    Read (GlobalRef lib) := do
   let outside := s!"name outside the fixed interface or scope: {id}"
   let candidates := lib.candidates scope id
   -- Archived public-name answers use the original diagnostic. Native captures
@@ -298,9 +422,21 @@ def Library.resolve (lib : Library) (scope : Scope) (Γ : Binders) (id : Ident) 
     if let some (spelling, _) := Lexicon.fixedSpellings.find? (·.2 == full) then
       unless id.spelling == spelling do throw s!"write {spelling} in place of {id}"
     if privateHostName full then throw s!"private host name: {full}"
-    return .global h
+    return h
   | [] => throw (outside ++ where_)
   | many => throw s!"ambiguous name: {id} ({String.intercalate ", " (many.map toString)}){where_}"
+
+/-- A written name denotes its newest visible local, and otherwise the one manifest declaration it
+names in this scope. -/
+def Library.resolveWith (lib : Library) (scope : Scope) (idx : BinderIndex Γ) (id : Ident)
+    (span : Option OperandSpan := none) : Read (Resolved lib Γ) := do
+  if let some i := (← idx.findLocal id) then return .localVar i
+  return .global (← lib.resolveGlobal scope id span)
+
+/-- `resolveWith` against a fresh index of `Γ`. -/
+def Library.resolve (lib : Library) (scope : Scope) (Γ : Binders) (id : Ident) (span : Option OperandSpan := none) :
+    Read (Resolved lib Γ) :=
+  lib.resolveWith scope (BinderIndex.ofBinders Γ) id span
 
 /-- A list stem claims its spelling followed by a subscript: under the stem `x′`, the written `x′₁`
 selects an entry. -/
@@ -309,9 +445,9 @@ def Binder.conflictsWithList (old : Binder) (incoming : Ident) (incomingIsList :
     (old.rangeFamily && (splitSubscript incoming.spelling).1 == other.spelling) ||
     (incomingIsList && (splitSubscript other.spelling).1 == incoming.spelling)
 
-/-- Every spelling that can collide with a list stem is checked using the same
-namespace and open-declaration lookup as an ordinary reference. -/
-def Library.conflictsWithStem (lib : Library) (scope : Scope) (stem : Ident) : Bool :=
+/-- Every spelling that can collide with a list stem: the scope's aliases, the fixed spellings and the
+last component of each declared or captured name. -/
+def Library.manifestSpellings (lib : Library) (scope : Scope) : List String :=
   let aliases := scope.opens.filterMap fun | .alias (.str _ short) _ => some short | _ => none
   let declared : List Name := match scope.bindings with
     | .declarations _ => lib.names.map HostName.kernelName ++ scope.chapterNames.toList
@@ -319,26 +455,50 @@ def Library.conflictsWithStem (lib : Library) (scope : Scope) (stem : Ident) : B
   let imported := declared.filterMap fun
     | .str _ short => some short
     | .anonymous | .num .. => none
-  (aliases ++ Lexicon.fixedSpellings.map Prod.fst ++ imported).any fun short =>
-    (splitSubscript short).1 == stem.spelling && (publicSpelling? short).any
-      (fun id => !(lib.candidates scope id).isEmpty)
+  aliases ++ Lexicon.fixedSpellings.map Prod.fst ++ imported
 
-/-- All source and imported binders pass through this spelling check, including
-binders whose family type is known only after inference. -/
-def checkBinder (scope : Scope) (Γ : Binders) (b : Binder) (requireFresh := false) : Read Unit := do
-  unless b.visible && !b.name.isAnonymous do return
-  let some word := nameWord? b.name | return
+/-- The manifest spellings by subscript-stripped stem, built once per scope, so that a list binder's
+check reads the spellings of one stem instead of scanning the manifest. -/
+def Library.manifestStems (lib : Library) (scope : Scope) : SpellingMap (List String) :=
+  (lib.manifestSpellings scope).foldl (init := {}) fun stems short =>
+    let stem := (splitSubscript short).1
+    stems.insert stem (short :: Std.DTreeMap.Const.getD stems stem [])
+
+/-- Every spelling that can collide with a list stem is checked using the same
+namespace and open-declaration lookup as an ordinary reference. -/
+private def Library.conflictsWithStem (lib : Library) (scope : Scope) (stems : SpellingMap (List String))
+    (stem : Ident) : Bool :=
+  (Std.DTreeMap.Const.getD stems stem.spelling []).any fun short =>
+    (publicSpelling? short).any (fun id => !(lib.candidates scope id).isEmpty)
+
+/-- Admits `b` against the indexed scope and extends the index by it. All source and imported binders
+pass through this spelling check, including binders whose family type is known only after inference.
+`stems` is the scope's `Library.manifestStems`, which only a range family reads. -/
+def BinderIndex.checkAndPush (idx : BinderIndex Γ) (scope : Scope) (b : Binder) (requireFresh := false)
+    (stems : Thunk (SpellingMap (List String)) := Thunk.mk fun _ => (Library.atScope scope).manifestStems scope) :
+    Read (BinderIndex (b :: Γ)) := do
+  unless b.visible && !b.name.isAnonymous do return idx.insertSpelling b none
+  let some word := nameWord? b.name | return idx.insertSpelling b none
   if compactProduct? word matches .ok (some _) then throw "a compact product cannot be a binder name"
-  let some id := publicSpelling? word | return
+  let some id := publicSpelling? word | return idx.insertSpelling b none
   let text := id.spelling
   if (Lexicon.fixedSpellings.lookup text).isSome then throw s!"fixed name cannot be rebound: {text}"
-  if requireFresh && (id.findLocal Γ).isSome then
+  if requireFresh && idx.hasLocal id then
     throw s!"formula binder already in scope: {text}"
-  if Γ.any (fun old => old.visible && old.conflictsWithList id b.rangeFamily) then
+  if idx.conflictsWithList id b.rangeFamily then
     throw s!"binder conflicting with a list stem: {text}"
-  if b.rangeFamily && (Library.atScope scope).conflictsWithStem scope id then
+  if b.rangeFamily && (Library.atScope scope).conflictsWithStem scope stems.get id then
     throw s!"list stem conflicts with a manifest name: {text}"
+  return idx.insertSpelling b (some id)
 
+/-- `BinderIndex.checkAndPush` against a fresh index of `Γ`. -/
+def checkBinder (scope : Scope) (Γ : Binders) (b : Binder) (requireFresh := false) : Read Unit :=
+  discard <| (BinderIndex.ofBinders Γ).checkAndPush scope b requireFresh
+
+/-! ## Local Contexts, Range Prefixes, and Scoped Type Inference -/
+
+/-- Public view of one local binder in `Context Γ`: its weakened type, binder visibility, optional
+active typeclass head, coordinate flag, and optional leading-ellipsis offset metadata. -/
 structure LocalInfo (Γ : Binders) where
   type : Term Γ
   info : BinderInfo := .default
@@ -356,7 +516,7 @@ private inductive Telescope : Binders → Type where
 private def Telescope.lookup : Telescope Γ → Var Γ → LocalDeclaration Γ
   | .empty, i => Fin.elim0 i
   | .snoc tail b entry, i =>
-    let d := Fin.cases (motive := fun _ => LocalDeclaration _) entry tail.lookup i
+    let d := Var.split entry tail.lookup i
     {d with type := d.type.weaken b, value := d.value.map fun (v, nondep) => (v.weaken b, nondep)
             leadingOffset? := d.leadingOffset?.map fun (t,j) => (t.weaken b,j)}
 
@@ -388,6 +548,10 @@ structure Context (Γ : Binders) where
   freshLevel : Name
   private telescope : Telescope Γ
   private declarations : ScopedDeclarations telescope
+  /-- The telescope's binders as the scope checks see them, indexed once and extended per binder. -/
+  private binderIndex : Thunk (BinderIndex Γ)
+  /-- The scope's `Library.manifestStems`, built at most once for a context and its extensions. -/
+  private manifestStems : Thunk (SpellingMap (List String))
   operandSpan : Option OperandSpan := none
   expectedSpan : Option OperandSpan := none
 
@@ -412,20 +576,6 @@ def Context.sameTelescope (c : Context Γ) (d : Context Δ) := c.telescope.ident
 def Context.withSignatures (c : Context Γ) (sigs : Signatures) : Context Γ :=
   {c with sigs}
 
-/-- Renumber the generated constants already captured in local types and let values.
-Binder identities, instance roles and the written names in scope are preserved. -/
-def Context.mapConstants (c : Context Γ) (names : Name → Name) (sigs : Signatures) : Context Γ :=
-  let t := go c.telescope
-  {c with sigs, telescope := t, declarations := t.declarations}
-where
-  go {Δ : Binders} : Telescope Δ → Telescope Δ
-    | .empty => .empty
-    | .snoc tail b d =>
-      .snoc (go tail) b {d with
-        type := d.type.mapConstants names
-        value := d.value.map fun (v, flag) => (v.mapConstants names, flag)
-        leadingOffset? := d.leadingOffset?.map fun (t,j) => (t.mapConstants names,j)}
-
 def Context.atOperand (c : Context Γ) (span : Option OperandSpan) (expected : Option OperandSpan := none) : Context Γ :=
   {c with operandSpan := span, expectedSpan := expected}
 
@@ -436,7 +586,8 @@ def Context.lookup (c : Context Γ) (i : Var Γ) : LocalInfo Γ :=
   (c.declarations.entries.get.get i).get.toLocalInfo
 
 def Context.empty (sigs : Signatures) (scope : Scope := {}) (fresh : Name := .anonymous) : Context [] :=
-  {sigs, scope, freshLevel := fresh, telescope := .empty, declarations := Telescope.empty.declarations}
+  {sigs, scope, freshLevel := fresh, telescope := .empty, declarations := Telescope.empty.declarations,
+   binderIndex := Thunk.pure .empty, manifestStems := Thunk.mk fun _ => (Library.atScope scope).manifestStems scope}
 
 /-- Give this binder's formula its own fresh universes in the group's lexical scope. -/
 def Context.atBinder (c : Context Γ) (name : Name) : {site : Context Γ // site.scope = c.scope} :=
@@ -447,77 +598,79 @@ def Context.close (c : Context Γ) (e : Term Γ) : Term [] := c.telescope.close 
 
 def Context.closeType (c : Context Γ) (e : Term Γ) : Term [] := c.telescope.close true e
 
-/-- The instance-head checker only needs to know whether this variable is defined. -/
-def Context.isDefined (c : Context Γ) (i : Var Γ) : Bool := (c.telescope.lookup i).value.isSome
+/-- Inspect the declaration in its own prefix. Definedness is invariant under weakening. -/
+def Context.isDefined (c : Context Γ) (i : Var Γ) : Bool :=
+  go c.telescope i
+where
+  go {Δ : Binders} : Telescope Δ → Var Δ → Bool
+    | .empty, j => Fin.elim0 j
+    | .snoc tail _ entry, j => Var.split entry.value.isSome (go tail) j
+
+/-- Collect definition flags in de Bruijn order. The overlap check needs only the
+presence of a value, so it never weakens a declaration through its prefix. -/
+def Context.definitionFlags (c : Context Γ) : SearchWork (Array Bool) :=
+  go c.telescope #[]
+where
+  go {Δ : Binders} : Telescope Δ → Array Bool → SearchWork (Array Bool)
+    | .empty, flags => pure flags
+    | .snoc tail _ entry, flags => do
+      Search.step
+      go tail (flags.push entry.value.isSome)
 
 structure RangeBinding (Γ : Binders) where
   type : Term Γ
   info : BinderInfo
   equation? : Option (Term Γ × Bool)
 
-private structure RangeLocal (Γ : Binders) where
+structure RangeLocal (Γ : Binders) where
   recorded : RangeBinding Γ
   numericEquation? : Option Nat
 
+/-- Entries are pushed oldest first. Use the array's stored size to reverse the index. -/
+private def equationAt (values : Array (Option Nat)) (i : Var Γ) : Option Nat :=
+  if h : i.val < values.size then values[(⟨i.val, h⟩ : Fin values.size).rev] else none
+
 /-- Only the fixed Nat constructors and earlier such equations can certify conversion.
 Every retained equation thus has only conversion-safe prerequisites. -/
-private def Telescope.naturalEquations : Telescope Γ → Array (Option Nat)
-  | .empty => #[]
-  | .snoc prefix_ _ d =>
-    let values := prefix_.naturalEquations
-    values.push (do
-      guard (d.type.isConstOf `Nat)
-      let (rhs, _) ← d.value
-      rhs.natValueWith? fun j => values[j.rev.val]?.join)
+private def Telescope.naturalEquationsM [Monad m] (visit : m Unit)
+    (evaluate : {Δ : Binders} → (Var Δ → Option Nat) → Term Δ → m (Option Nat)) :
+    Telescope Γ → m (Array (Option Nat))
+  | .empty => pure #[]
+  | .snoc prefix_ _ d => do
+    visit
+    let values ← prefix_.naturalEquationsM visit evaluate
+    let value ← match d.value with
+      | some (rhs, _) => if d.type.isConstOf `Nat then evaluate (equationAt values) rhs else pure none
+      | none => pure none
+    return values.push value
 
 /-- The range layer sees a name and its recorded equation. A conversion relying on
 a numeric equation and the signature enclosing that conversion share this entry. -/
-private def Context.rangeLocals (c : Context Γ) : Var Γ → RangeLocal Γ :=
-  let values := c.telescope.naturalEquations
+def Context.rangeLocals (c : Context Γ) : Var Γ → RangeLocal Γ :=
+  let values := c.telescope.naturalEquationsM (m := Id) (pure ()) Term.natValueWith?
   fun i =>
     let d := c.telescope.lookup i
-    ⟨⟨d.type, d.info, d.value⟩, values[i.rev.val]?.join⟩
+    ⟨⟨d.type, d.info, d.value⟩, equationAt values i⟩
 
 def Context.natValue? (c : Context Γ) (e : Term Γ) : Option Nat := do
   if let some n := e.natValue? then return n
   let locals := c.rangeLocals
   e.natValueWith? fun i => (locals i).numericEquation?
 
-/-- Dependency collection and signature closure use the same binding for every name. -/
-structure RangePrefix (Γ : Binders) where
-  private mk ::
-  binding : Var Γ → RangeBinding Γ
-
-def RangePrefix.prerequisites (p : RangePrefix Γ) (initial : List (Var Γ)) : List (Var Γ) :=
-  -- A local can depend only on older entries. One newest-first pass reaches all of them.
-  (List.finRange Γ.length).foldl (init := initial) fun kept i => Id.run do
-    unless kept.contains i do return kept
-    let d := p.binding i
-    let deps := (List.finRange Γ.length).filter fun j =>
-      let id : FVarId := ⟨.num .anonymous j.rev.val⟩
-      d.type.toWireExpr.containsFVar id || d.equation?.any (fun (v,_) => v.toWireExpr.containsFVar id)
-    return (kept ++ deps).eraseDups
-
-def Context.recordedPrefix (c : Context Γ) : RangePrefix Γ :=
-  let locals := c.rangeLocals
-  ⟨fun i => (locals i).recorded⟩
-
-/-- A structural bound may quantify over any data name except one whose recorded
-equation can participate in kernel conversion in a nested application or list. -/
-def Context.boundPrefix (c : Context Γ) : RangePrefix Γ :=
-  let locals := c.rangeLocals
-  ⟨fun i =>
-    let d := locals i
-    if d.numericEquation?.isSome then d.recorded else {d.recorded with equation? := none}⟩
-
-/-- A leading equality additionally retains the source's proof-independent data equations. -/
-def Context.comparisonPrefix (c : Context Γ) (facts : List (Var Γ)) : RangePrefix Γ :=
-  let recorded := c.recordedPrefix
-  ⟨fun i =>
-    let d := recorded.binding i
-    if d.equation?.isSome && (recorded.prerequisites [i]).any facts.contains then
-      {d with equation? := none}
-    else d⟩
+/-- The first variable reached by numeric evaluation demands its prefix's equations. Later
+variables in this operand index the same array. A closed value or an early miss needs no prefix. -/
+def Context.natValueWork? (c : Context Γ) (e : Term Γ) : SearchWork (Option Nat) :=
+  (e.natValueWorkWith? localValue).run' none
+where
+  localValue (i : Var Γ) : StateT (Option (Array (Option Nat))) SearchWork (Option Nat) := do
+    let values ← match ← get with
+      | some values => pure values
+      | none => do
+        let values ← c.telescope.naturalEquationsM Search.step fun locals rhs =>
+          rhs.natValueWorkWith? (fun j => pure (locals j))
+        set (some values)
+        pure values
+    return equationAt values i
 
 def Context.library (c : Context Γ) := Library.atScope c.scope
 
@@ -527,21 +680,50 @@ def isRangeFamily : Term Γ → Bool
   | .forallE _ dom _ _ => dom.isAppOfArity rangeIndexName 2
   | _ => false
 
-private def Context.extend (c : Context Γ) (b : Binder) (d : LocalDeclaration Γ) : Context (b :: Γ) :=
+/-- The binder as the scope checks see it: a range family when written as one or when its type is one. -/
+private def effectiveBinder (b : Binder) (d : LocalDeclaration Γ) : Binder :=
+  {b with rangeFamily := b.rangeFamily || isRangeFamily d.type}
+
+private def Context.extendWith (c : Context Γ) (b : Binder) (d : LocalDeclaration Γ)
+    (idx : Thunk (BinderIndex (b :: Γ))) : Context (b :: Γ) :=
   let t := c.telescope.snoc b d
-  ⟨c.sigs, c.scope, c.freshLevel, t, t.declarations, c.operandSpan, c.expectedSpan⟩
+  ⟨c.sigs, c.scope, c.freshLevel, t, t.declarations, idx, c.manifestStems, c.operandSpan, c.expectedSpan⟩
+
+/-- Opens a binder without a scope check. Its index entry is pushed when a later check reads it. -/
+private def Context.extend (c : Context Γ) (b : Binder) (d : LocalDeclaration Γ) : Context (b :: Γ) :=
+  c.extendWith b d (Thunk.mk fun _ => (c.binderIndex.get.push (effectiveBinder b d)).cast rfl)
 
 private def Telescope.visibleBinders : Telescope Γ → Binders
   | .empty => []
-  | .snoc tail b d => {b with rangeFamily := b.rangeFamily || isRangeFamily d.type} :: tail.visibleBinders
+  | .snoc tail b d => effectiveBinder b d :: tail.visibleBinders
+
+private theorem Telescope.visibleBinders_length : (t : Telescope Γ) → t.visibleBinders.length = Γ.length
+  | .empty => rfl
+  | .snoc tail _ _ => congrArg (· + 1) tail.visibleBinders_length
+
+/-- Renumber the generated constants already captured in local types and let values.
+Binder identities, instance roles and the written names in scope are preserved. The scope index is
+rebuilt from the renumbered telescope, as the scope checks saw it before the index existed. -/
+def Context.mapConstants (c : Context Γ) (names : Name → Name) (sigs : Signatures) : Context Γ :=
+  let t := go c.telescope
+  {c with sigs, telescope := t, declarations := t.declarations,
+          binderIndex := Thunk.mk fun _ => (BinderIndex.ofBinders t.visibleBinders).cast t.visibleBinders_length}
+where
+  go {Δ : Binders} : Telescope Δ → Telescope Δ
+    | .empty => .empty
+    | .snoc tail b d =>
+      .snoc (go tail) b {d with
+        type := d.type.mapConstants names
+        value := d.value.map fun (v, flag) => (v.mapConstants names, flag)
+        leadingOffset? := d.leadingOffset?.map fun (t,j) => (t.mapConstants names,j)}
 
 /-- Check the actual family types even when the parser inferred the domain of a
 generator. Types and values supplied by an imported telescope use this same entry. -/
 private def Context.introduce (c : Context Γ) (b : Binder) (d : LocalDeclaration Γ) : Read (Context (b :: Γ)) := do
   let family := isRangeFamily d.type
   if b.rangeFamily && !family then throw "a list binder requires a range domain"
-  checkBinder c.scope c.telescope.visibleBinders {b with rangeFamily := family}
-  return c.extend b d
+  let next ← c.binderIndex.get.checkAndPush c.scope {b with rangeFamily := family} (stems := c.manifestStems)
+  return c.extendWith b d (Thunk.pure (next.cast rfl))
 
 /-- Open a kernel binder while retaining its actual type, visibility and optional definition. -/
 def Context.underBinder (c : Context Γ) (b : Binder) (t : Term Γ) (bi : BinderInfo)
@@ -560,12 +742,6 @@ def Context.underGuard (c : Context Γ) (b : Binder) (t : Term Γ) : Read (Conte
   let some cls := familyHead t | throw "a guard must return a class application"
   return c.extend b {type := t, info := .instImplicit, activeClass := some cls}
 
-/-- Formula, lambda and generator bodies have one additional data variable.
-This rule cannot introduce a citable fact or activate an instance. -/
-def Context.bind (c : Context Γ) (n : Name) (t : Term Γ) (family : Bool := false) :
-    Read (Context ({name := n, rangeFamily := family} :: Γ)) :=
-  c.introduce {name := n, rangeFamily := family} {type := t}
-
 def Context.underArrow (c : Context Γ) (domain : Term Γ) (leadingOffset? : Option (Term Γ × Nat) := none) :
     Context (implicationBinder :: Γ) :=
   c.extend implicationBinder {type := domain, leadingOffset?}
@@ -580,7 +756,8 @@ def unwrapType (e : Term Γ) : Term Γ :=
   | _ => e
 
 /-- Types follow the scoped term. Under a host binder the body already
-references the extended telescope, so typing never opens or closes by name. -/
+references the extended telescope, so typing never opens or closes by name. Typing trusts the locals'
+types: see the boundary contract at `Context.fromSnapshot`. -/
 def Context.typeOf (c : Context Γ) : Term Γ → Read (Term Γ)
   | .const n us => do
     let s ← signatureAt c.sigs n us
@@ -605,12 +782,14 @@ def Context.typeOf (c : Context Γ) : Term Γ → Read (Term Γ)
     return (← inner.typeOf body).instantiate val
   | .proj .. => throw "projection type outside the formula fragment"
 
+/-- Return the level as typed. Callers write it into constants such as Eq and Exists.
+Lean's Level.normalize can replace it by a level the kernel distinguishes. -/
 def Context.sortOf (c : Context Γ) (t : Term Γ) : Read Level := do
   let .sort u := unwrapType (← c.typeOf t) | throw s!"expected a type, found {c.operand t}"
-  return u.normalize
+  return u
 
-def Context.universe (c : Context Γ) (t : Term Γ) : Read Level := do
-  let some u := (← c.sortOf t).dec | throw s!"expected a carrier in Type, found {c.operand t}"
+def Context.universe (c : Context Γ) (t : Term Γ) : Search Level := do
+  let some u ← Term.typeUniverse? (← c.sortOf t) | throw s!"expected a carrier in Type, found {c.operand t}"
   return u
 
 /-- Whether the inhabitants of a checked type are proofs or data. -/
@@ -634,14 +813,22 @@ def Context.classify (c : Context Γ) (type : Term Γ) : Read (ClassifiedType c 
 def Context.isProposition (c : Context Γ) (type : Term Γ) : Read Bool :=
   return (← c.classify type).cls == .proposition
 
+/-- Formula, lambda and generator bodies have one additional data variable.
+This rule cannot introduce a citable fact, bind a proof, or activate an instance. -/
+def Context.bind (c : Context Γ) (n : Name) (t : Term Γ) (family : Bool := false) :
+    Read (Context ({name := n, rangeFamily := family} :: Γ)) := do
+  if ← c.isProposition t then throw "a formula binder requires a data domain"
+  c.introduce {name := n, rangeFamily := family} {type := t}
+
 /-- A head that a written row may apply: a safe definition, inductive type or constructor whose
 whole declared type is data, at its declared universe parameters. A declaration whose type is a
 proposition names a proof, whatever its keyword. A predicate, whose type ends in Prop, names data.
-A type the judgment cannot classify offers no head. -/
+A type the judgment cannot classify offers no head. The decoder built `sig.type`, so the judgment
+reads it as it is: decoding its erasure again would return the same term. -/
 def Signatures.dataHead (sigs : Signatures) (head : Name) : Read Bool := do
   let some sig := sigs[head]? | return false
   unless sig.safeHead do return false
-  return !(← (Context.empty sigs).isProposition (← Term.fromExport [] sig.type.raw))
+  return !(← (Context.empty sigs).isProposition sig.type)
 
 /-- Wire entries exist only at the oracle boundary. They are decoded from left
 to right. A self-reference or forward reference cannot inhabit LocalDeclaration Γ. -/
@@ -691,7 +878,8 @@ private def CapturedLocal.checkClass (d : CapturedLocal) : Search Unit := do
 Every entry's wire, and every active instance's class against its type's head, is checked. Entries are typed in order while they hold no unresolved
 metavariable. An entry that holds one cannot be typed, and neither can any later entry, since its
 context includes that one. The result is the context when the whole telescope was typed. An
-anonymous visible local is introduced hidden: it is the author's defect, judged in phase 2. -/
+anonymous visible local is introduced hidden: it is the author's defect, judged in phase 2. Typing an
+entry classifies it and trusts its type, as the boundary contract at `Context.fromSnapshot` states. -/
 def Context.checkSnapshot (sigs : Signatures) (scope : Scope) (fresh : Name)
     (locals : List CapturedLocal) : Search (Option InitialContext) := do
   let start : Option InitialContext := some ⟨[], .empty sigs scope fresh, fun h => Fin.elim0 h.val⟩
@@ -735,10 +923,61 @@ def Context.decodeSnapshot (sigs : Signatures) (scope : Scope) (fresh : Name)
   let typed ← Context.checkSnapshot sigs scope fresh locals
   liftExcept (Context.judgeSnapshot locals typed)
 
+/-- The context of a captured telescope: `checkSnapshot`, then `judgeSnapshot`.
+
+Precondition, the reader's boundary contract: Lean's kernel accepts every local of `locals` in the
+context of the locals before it, so each type is a type and each let value has its type. The reader does
+not check this. It decodes each local's type and value against the signatures, and types the type only
+as far as classifying the local as a proof or as data needs (`isProposition`), which does not check an
+application's argument against the function's domain, a lambda's domain or a let value. A local of an
+ill-typed type can be classified wrongly, and a formula over it read wrongly.
+
+The types are trusted because of where they come from. On the reader wire (`decodeRequest`), the Lean
+frontend has Lean's kernel check every captured local, the expected term and the instance list before it
+writes a snapshot, and refuses one that fails, naming it. A wire snapshot's universe parameters come
+from Lean's elaborator; the producer's kernel check does not check universe scope, and Lean's kernel
+checks it when the declaration is admitted.
+
+In the engine (`SourceShape.atSite`), the locals are the engine's own binders. Every argument in a term
+the reader builds has its domain's type. Every application the reader builds from new arguments goes
+through `Context.apply`. The construction census, which the build runs, lists the rest: reductions, row
+constructions typed by equality, and generated range declarations. `Context.apply` checks each explicit
+and implicit argument against the function's domain, up to the reader's conversion, with universe
+levels compared up to normalization.
+
+An instance argument is typed by its source. `Context.apply` accepts only a dictionary from one of three
+sources, and only of the domain's class:
+
+- An active local instance. The producer kernel-checks each local's type and the request's instance
+  list. The engine's own instance binders are built by `Context.apply`.
+- A book row. A reading takes no dictionary from a book row: book and host rows supply dictionaries
+  only through canonical election, which only the validation harnesses run, and there admission
+  kernel-checks each row's template against its declared class. A row's own instance parameters
+  come from the other two sources and must match its declared domain.
+- A fixed path. Each fixed path states its output class where it is defined. Its dictionaries are
+  applications of its constant, or class parameters it reads off the type of a typed term, stated as
+  their declared binder's class. `Context.apply` checks each use against the stated class. The
+  dictionary control kernel-checks every reading and certificate of CORE-2 and Ch6A.
+
+The construction census fails the build on any declaration that mints a dictionary or defines a fixed
+path and is not in its reviewed table, so no fourth source can be added unreviewed.
+
+Book rows are typed only by equality to an export declaration, a kernel-checked definition or a
+snapshot local. An export's own typing is outside this contract.
+
+Snapshots from anywhere else, such as tests, fixtures and requests built by hand or by a script, are
+outside the guarantee. No typing check can catch a well-typed false local, such as an assumption
+`h : 1 = 2`: the reader reads under it as given. -/
 def Context.fromSnapshot (sigs : Signatures) (scope : Scope) (fresh : Name)
     (locals : List CapturedLocal) : Search InitialContext := do
   liftM (m := Read) ((← (Context.decodeSnapshot sigs scope fresh locals).run).mapError (·.message))
 
+/-! ## Wire Graph Serialization
+
+Encodes scoped `Term` values into a bottom-up, hash-consed JSON array of nodes so shared subterms
+(such as repeated algebraic instance paths) are serialized once. -/
+
+/-- Encodes a `Lean.Name` as a JSON array of string and natural components. -/
 def nameParts : Name → Array Json
   | .anonymous => #[]
   | .str p s => (nameParts p).push (.str s)

@@ -1,13 +1,33 @@
 module
 public import ArtaReader.MatchRow
 
-/-! Enumeration at one declaration prefix. A failed premise makes only that
-derivation unavailable. A refused comparison or an unfinished check propagates
-to the original request. -/
+/-!
+# Canonical Typeclass Resolution and Memoized World Lookup
+
+Executes canonical typeclass search (`Resolution.lookup`) over admitted `Ordinary` instance rows
+and `Selection` displacement rules, tying together key normalization (`Key.lean`), row matching
+(`MatchRow.lean`), mode/descent admission (`RowAdmission.lean`), and election (`Canonical.lean`).
+
+**Design choices:**
+- **Fuel-bounded memoized search (`Resolution.lookupCached`).** Memoizes completed elections (both
+  hits and absences) up to 2048 entries keyed by `(className, remainingFuel)` and checked for
+  exact input/context match (`reuseElection`), while always rechecking caller `ExpectedOutput`s on
+  hits so caller expectations never pollute the cache.
+- **Guard solving under rigid coordinates (`solveGuard`).** Universally quantified guards
+  (`Guard.all`) extend the context with a rigid coordinate binder (`underCoordinate`) and reject
+  any guard output that mentions that coordinate upon exit (`leave`).
+- **Two-stage post-guard verification (`instantiatePattern`).** Captured structures are compared
+  against their solved guard via `Agreement`, and if any dictionary input or proof slot was skipped
+  during pattern matching, the fully instantiated inputs are re-keyed and compared to `k`.
+- **Derivation-path resolution (`Path.resolve`, `atPremise`).** Resolves `Selection` displacement
+  paths (`terminal` + `preceding` owners) through actual premise keys even when another agreeing
+  row won that premise's election.
+-/
 public section
 namespace ArtaReader.Canonical
 open Lean RowAdmission
 
+/-- Qualified identity of an ordinary row: either a fixed host row or a book-declared row. -/
 inductive Owner where
   | host (moduleName name : Name)
   | book (chapter name : Name)
@@ -168,6 +188,8 @@ structure InputChecks (Γ : Binders) where
   key : List Level → List (Term Γ) → Check (Key Γ)
   sameInput : Term Γ → Term Γ → Check Bool
 
+/-- Complete snapshot of the canonical resolution world: ordinary rows, inherited and fresh
+selections, class rank order, kernel judgments, local candidate lookup, and prior commitments. -/
 structure Resolution where
   ordinary : List (Admitted Ordinary)
   inherited : List (Admitted Selection) := []
@@ -236,7 +258,7 @@ private def Resolution.keyFrom (w : Resolution) (lookup : Lookup) (ctx : Context
 
 private def under (s : Substitution Δ Γ) (b : Binder) : Substitution (b :: Δ) (b :: Γ) :=
   {parameters := s.parameters, levels := s.levels, naturalLimit := s.naturalLimit, checkProofSlots := s.checkProofSlots,
-   arguments := Fin.cases (some (.var 0)) fun i => (s.arguments i).map (·.weaken b)}
+   arguments := Var.split (some (.var 0)) fun i => (s.arguments i).map (·.weaken b)}
 
 /-- An output escaping through the fresh coordinate would not be uniform. -/
 private def leave (inner : Substitution (b :: Δ) (b :: Γ)) : Check (Substitution Δ Γ) := do

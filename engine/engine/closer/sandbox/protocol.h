@@ -28,10 +28,12 @@
 #define ARTA_RECORD_MAGIC "AWR1"
 #define ARTA_RECORD_LEN 8
 
+/* Write a 64-bit unsigned length in little-endian byte order without alignment assumptions. */
 static inline void arta_put_u64(unsigned char *p, uint64_t v) {
     for (int i = 0; i < 8; i++) p[i] = (unsigned char)(v >> (8 * i));
 }
 
+/* Read a little-endian 64-bit unsigned length without alignment assumptions. */
 static inline uint64_t arta_get_u64(const unsigned char *p) {
     uint64_t v = 0;
     for (int i = 0; i < 8; i++) v |= (uint64_t)p[i] << (8 * i);

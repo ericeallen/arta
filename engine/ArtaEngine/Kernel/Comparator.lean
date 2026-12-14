@@ -2,10 +2,42 @@ module
 public import ArtaEngine.Core.Interface
 
 public section
+/-! # Proof-export comparator
+
+Compare a submitted Lean proof export (`Export`) against the reader's prepared `Reference`
+(headings, pinned `Foundation`, challenge, optional proof inventory, and optional pinned host),
+enforcing declaration admissibility, axiom discipline, assembly coverage, and slot-private
+auxiliary isolation.
+
+**Two-phase judgment (`prepare`, then `run`).** `prepare` first validates the reader's own
+`challenge`, optional `inventory`, and optional `host` against the pinned `Foundation` and its
+roots so a corrupted reference fails before any submission is inspected. `run` then checks the
+submission's declarations and foundation records, compares every expected record (`compareRecords`),
+audits every extra declaration and slot walk (`checkExtras`), and checks that each assembled theorem
+transitively uses every lifted sentence (`checkAssembly`).
+
+**No forbidden constants anywhere, even in orphans.** `readExport` scans every expression cell in
+the arena (`cellReferences`), not only reachable cells, rejecting `sorryAx`, `Lean.trustCompiler`,
+and the kernel reduction escape hatches (`reduceBool`, `reduceNat`, `ofReduceBool`, `ofReduceNat`).
+
+**Slot privacy, isolation, and optional constant bounds (`checkExtras`).** Helper auxiliaries
+allocated under a slot's `<chapter>._aux.<n>` prefix (and its `_false` witness) must be singleton
+theorems, may be referenced only by that slot's witness or its own auxiliaries, cannot remain
+unused, and cannot reference the heading or sibling sentences of their own assembly. When a slot
+carries a `constants` allowlist, the walk also enters submitted library declarations (and their
+mutual/inductive groups) to enforce that bound across their proofs.
+
+**Parts.** `Headings` and `readHeadings` decode the reader's JSON inventory; `readExport`,
+`checkDeclarations`, `checkFoundation`, and `checkProbeRecords` check arenas and foundation pins;
+`Reference`, `prepare`, `checkExtras`, `checkAssembly`, `Report`, and `run` execute the comparison.
+-/
 open Lean (Name Json)
 open ArtaEngine.Core
 namespace ArtaEngine.Kernel.Comparator
 
+/-! ## Reader heading inventory -/
+
+/-- A parsed export arena of declarations (`Arena .declarations`). -/
 abbrev Export := Arena .declarations
 
 /-- Structural names keep a string component containing a period distinct from two components. -/
@@ -19,6 +51,7 @@ private def readName (j : Json) : Work Name := do
     | _ => name ← name.append (.inr (← Work.parse part.getNat?))
   return name.name
 
+/-- One lifted sentence inside an assembled theorem: an internal `.rule` or a closer `.leaf`. -/
 inductive Sentence where
   | rule (name : Name)
   | leaf (name : Name)
@@ -35,21 +68,26 @@ private def readSentence : Json → Work Sentence
     | _ => refuse "expected a sentence role and its name"
   | _ => refuse "expected a sentence"
 
+/-- A theorem heading paired with the ordered sentences lifted out of its proof. -/
 structure Assembly where
   heading : Name
   sentences : Array Sentence
 
 private def Assembly.names (a : Assembly) := a.sentences.map (·.name)
 
+/-- A designated theorem in the reader's inventory: either `.bare` or an `.assembled` tree. -/
 inductive TheoremHeading where
   | bare (name : Name)
   | assembled (assembly : Assembly)
 
+/-- Closer-allocated witness slot: its witness name, unique `<chapter>._aux.<k>` prefix, and
+optional allowlist of permitted constants. -/
 structure Slot where
   witness : Name
   auxPrefix : Name
   constants : Option (Std.HashSet Name)
 
+/-- Complete validated heading inventory parsed from the reader's JSON array. -/
 structure Headings where
   private mk ::
   theorems : Array TheoremHeading := #[]
@@ -64,6 +102,7 @@ private def Headings.bareTheorems (h : Headings) := h.theorems.filterMap fun
 private def Headings.assemblies (h : Headings) := h.theorems.filterMap fun
   | .bare _ => none
   | .assembled a => some a
+/-- All designated theorem heading names, optionally including every lifted sentence name. -/
 def Headings.theoremNames (h : Headings) (includeSentences := false) := h.theorems.flatMap fun
   | .bare n => #[n]
   | .assembled a => if includeSentences then #[a.heading] ++ a.names else #[a.heading]
@@ -72,6 +111,8 @@ private def Headings.leaves (h : Headings) :=
     | .leaf n => some n
     | .rule _ => none
 
+/-- Parse and validate the reader's JSON heading array (non-empty, distinct names, valid slot
+prefixes, valid optional `hostSha256`, and every slot witness present in `heads.leaves`). -/
 def readHeadings (j : Json) : Work Headings := do
   let rows ← Work.parse j.getArr?
   if rows.isEmpty then refuse "the reader supplied no headings"
@@ -127,6 +168,9 @@ def readHeadings (j : Json) : Work Headings := do
   return heads
 
 
+/-! ## Export reading, admissibility, and record comparison -/
+
+/-- Kernel escape-hatch constants forbidden in any declaration or orphan expression cell. -/
 private def forbidden := #[`sorryAx, `Lean.trustCompiler, `Lean.reduceBool, `Lean.reduceNat,
   `Lean.ofReduceBool, `Lean.ofReduceNat]
 
@@ -274,6 +318,8 @@ private def checkReference (foundation : Foundation) (heads : Headings) (referen
     requireCheck (compareRecords reference inv (headings ++ heads.definitions)
       (← holesIn reference challengeHoles) .openProofHole)
 
+/-- Starting at `a.heading`, follow proof-value references through lifted-sentence theorems in
+`a.names` and require every lifted sentence in `a` to be visited. -/
 private def checkAssembly (proof : Export) (a : Assembly) : Check Unit := do
   let members := Std.HashSet.ofArray a.names
   let seen ← checkWorklist [a.heading] ({} : Std.HashSet Name) fun name rest seen => do
@@ -326,6 +372,10 @@ private def allocatingSlot (slots : Std.HashMap Name Slot) : Name → Work (Opti
     | some slot => return some slot
     | none => allocatingSlot slots p
 
+/-! ## Prepared reference and full proof comparison -/
+
+/-- Whether a submission is a general `.proofExport` (may include extra library declarations) or
+`.helper` output (every extra declaration must belong to an allocated slot). -/
 inductive Submission where
   | proofExport | helper
   deriving BEq
@@ -339,6 +389,8 @@ structure Reference where
   inventory : Option Export
   host : Option Export
 
+/-- Validate `foundation`, `challenge`, optional `inventory`, and optional `host` together before
+judging any submitted proof export. -/
 def prepare (heads : Headings) (roots : List Name) (foundation : Foundation) (challenge : Export)
     (inventory host : Option Export) : Work Reference := Work.ofEngine do
   checkFoundation roots foundation challenge
@@ -363,6 +415,9 @@ private def Reference.hostRecord (ref : Reference) (proof : Export) (n : Name) :
   if same? == some false then throw s!"host record differs: {n}"
   return same?.isSome
 
+/-- Audit extra declarations in `proof`: enforce slot-private helper ownership, reject reserved or
+generated book names, forbid unallocated extras in `.helper` mode, check per-slot constant bounds
+and assembly isolation, and reject unused helper auxiliaries. -/
 private def checkExtras (mode : Submission) (ref : Reference) (expected proof : Export) : Check Unit := do
   let heads := ref.heads
   let reserved := #[`Arta, `ArtaCore, `ArtaEngine] ++ heads.reserved
@@ -480,14 +535,221 @@ private def compareProof (ref : Reference) (proof : Export) (mode : Submission) 
   checkExtras mode ref expected proof
   for assembly in heads.assemblies do checkAssembly proof assembly
 
+/-- Comparison outcome: declaration count in `proof` plus `Except String Unit` mismatch detail. -/
 structure Report where
   count : Nat
   comparison : Except String Unit
 
+/-- Validate `proof` against `ref` under `.proofExport` or `.helper` mode and return `Report`. -/
 def run (ref : Reference) (proof : Export) (mode : Submission) : Work Report := do
   checkDeclarations ref.foundation proof
   containsFoundation ref.foundation proof (fun n => s!"missing solution record {n}")
     (fun n => s!"solution foundation differs: {n}")
   return ⟨proof.declarationCount, ← (compareProof ref proof mode).run⟩
+
+/-- One pinned reference entry from the statement-agreement registry. -/
+structure ReferenceEntry where
+  key : String
+  heading : Name
+  reference : Name
+  declHash : String
+  levels : Nat
+  exportSha256 : String
+  deriving BEq, Repr
+
+/-- The compiled-in-pin-checked reference registry read by `arta-kernel --agreement`. -/
+structure ReferenceRegistry where
+  private mk ::
+  entries : Array ReferenceEntry
+
+def ReferenceRegistry.findByHeading? (reg : ReferenceRegistry) (heading : Name) :
+    Option ReferenceEntry :=
+  reg.entries.find? (·.heading == heading)
+
+private def isSha256Hex (s : String) : Bool :=
+  s.length == 64 && s.toList.all fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')
+
+private def reservedAgreementPrefix : Name := `_arta_reference
+
+def readRegistry (j : Json) : Work ReferenceRegistry := do
+  let obj ← Work.parse j.getObj?
+  unless obj.size == 1 && obj.contains "entries" do
+    refuse "registry must be an object with a single 'entries' field"
+  let rows ← Work.parse (j.getObjVal? "entries" >>= Json.getArr?)
+  if rows.isEmpty then refuse "registry has no entries"
+  let mut entries : Array ReferenceEntry := #[]
+  let mut seenKeys : Std.HashSet String := {}
+  let mut seenHeadings : Std.HashSet Name := {}
+  let allowedKeys : List String :=
+    ["key", "heading", "reference", "declHash", "levels", "exportSha256", "independence", "source"]
+  for row in rows do
+    Work.spend
+    let fields ← Work.parse row.getObj?
+    for (k, _) in fields.toList do
+      unless allowedKeys.contains k do refuse s!"unexpected registry entry field {k}"
+    let key ← Work.parse (row.getObjVal? "key" >>= Json.getStr?)
+    if key.isEmpty || seenKeys.contains key then refuse s!"invalid or duplicate registry key {key}"
+    let heading ← readName (← Work.parse (row.getObjVal? "heading"))
+    if seenHeadings.contains heading || reservedAgreementPrefix.isPrefixOf heading then
+      refuse s!"invalid or duplicate registry heading {heading}"
+    let reference ← readName (← Work.parse (row.getObjVal? "reference"))
+    if reservedAgreementPrefix.isPrefixOf reference || reference == heading then
+      refuse s!"invalid registry reference {reference}"
+    let declHash ← Work.parse (row.getObjVal? "declHash" >>= Json.getStr?)
+    unless isSha256Hex declHash do refuse s!"invalid registry declHash for {key}"
+    let levels ← Work.parse (row.getObjVal? "levels" >>= Json.getNat?)
+    let exportSha256 ← Work.parse (row.getObjVal? "exportSha256" >>= Json.getStr?)
+    unless isSha256Hex exportSha256 do refuse s!"invalid registry exportSha256 for {key}"
+    seenKeys := seenKeys.insert key
+    seenHeadings := seenHeadings.insert heading
+    entries := entries.push { key, heading, reference, declHash, levels, exportSha256 }
+  return ⟨entries⟩
+
+/-- Verify that the hole-free `extended` export establishes statement agreement between each
+designated heading in `challenge` and its pinned reference in `refExport` via
+`theorem _arta_reference.K.{us} : @Eq.{1} Prop T R.{us} := @Eq.refl.{1} Prop T`, with no
+heading postulate in `extended`, before the external kernels check `extended`. -/
+def checkAgreement (roots : List Name) (foundation : Foundation)
+    (heads : Headings) (registry : ReferenceRegistry)
+    (challenge refExport extended : Export) (refExportSha256 : String) : Work Report := do
+  checkFoundation roots foundation challenge
+  checkFoundation roots foundation extended
+  checkFoundation roots foundation refExport
+  checkDeclarations foundation refExport
+  checkDeclarations foundation extended
+  unless heads.definitions.isEmpty && heads.slots.isEmpty && heads.assemblies.isEmpty do
+    refuse "agreement check accepts bare theorem headings only"
+  let headings := heads.theoremNames
+  if headings.isEmpty then refuse "agreement check requires at least one theorem heading"
+  let holeSet := Std.HashSet.ofArray headings
+  checkDeclarations foundation challenge holeSet
+  for h in headings do
+    unless (← kind? challenge h) matches some (.theorem _) | some (.postulate _) do
+      refuse s!"reader challenge lacks theorem {h}"
+    if ← isAxiom foundation challenge h then
+      refuse s!"reader designated a foundation axiom as a theorem: {h}"
+    if (← refExport.findRecord? h).isSome then
+      refuse s!"heading already declared in reference export: {h}"
+    if (← extended.findRecord? h).isSome then
+      refuse s!"agreement export must not declare heading: {h}"
+  for n in challenge.declarations do
+    Work.spend
+    if reservedAgreementPrefix.isPrefixOf n then
+      refuse s!"challenge contains reserved agreement name: {n}"
+  for n in refExport.declarations do
+    Work.spend
+    if reservedAgreementPrefix.isPrefixOf n then
+      refuse s!"reference export contains reserved agreement name: {n}"
+  for n in challenge.declarations do
+    if holeSet.contains n then continue
+    unless (← extended.findRecord? n).isSome do
+      refuse s!"agreement extension dropped challenge declaration: {n}"
+    unless ← challenge.sameRecord extended n .exact do
+      refuse s!"agreement extension altered challenge declaration: {n}"
+  let mut entries : Array ReferenceEntry := #[]
+  for h in headings do
+    let some entry := registry.findByHeading? h
+      | refuse s!"heading has no pinned registry entry: {h}"
+    unless refExportSha256 == entry.exportSha256 do
+      refuse s!"reference export SHA-256 differs from registry pin for {h}"
+    let some refView ← refExport.findRecord? entry.reference
+      | refuse s!"pinned reference absent from reference export: {entry.reference}"
+    let actualHash ← refExport.declHash entry.reference
+    unless actualHash.hex == entry.declHash do
+      refuse s!"pinned reference declaration hash differs for {entry.reference}"
+    let headView ← challenge.recordView h
+    unless headView.levelParams.size == entry.levels && refView.levelParams.size == entry.levels do
+      refuse s!"universe arity differs from registry pin for {h}"
+    entries := entries.push entry
+  let challengeSet := Std.HashSet.ofArray challenge.declarations
+  let mut agreementDecls : Array Name := #[]
+  let mut tailNonAgreementDecls : Array Name := #[]
+  let mut posOf : Std.HashMap Name Nat := {}
+  for n in extended.declarations do
+    Work.spend
+    posOf := posOf.insert n posOf.size
+    if !challengeSet.contains n then
+      if reservedAgreementPrefix.isPrefixOf n && n != reservedAgreementPrefix then
+        agreementDecls := agreementDecls.push n
+      else
+        tailNonAgreementDecls := tailNonAgreementDecls.push n
+  -- Every declaration in challenge or tail that refExport also declares must match it exactly.
+  for n in extended.declarations do
+    if (← refExport.findRecord? n).isSome then
+      unless ← refExport.sameRecord extended n .exact do
+        refuse s!"declaration differs from pinned reference export: {n}"
+  -- Every non-agreement record added by the tail must exist in refExport.
+  for n in tailNonAgreementDecls do
+    unless (← refExport.findRecord? n).isSome do
+      refuse s!"agreement tail record absent from reference export: {n}"
+  unless agreementDecls.size == entries.size do
+    refuse s!"expected {entries.size} agreement records, found {agreementDecls.size}"
+  let agreementSet := Std.HashSet.ofArray agreementDecls
+  for n in ← extended.cellReferences do
+    Work.spend
+    if agreementSet.contains n then
+      refuse s!"agreement record is referenced: {n}"
+  let mut matched : Std.HashSet Name := {}
+  for entry in entries do
+    let mut found : Option Name := none
+    for a in agreementDecls do
+      if ← Arena.isAgreementRecord challenge extended a entry.reference entry.heading then
+        if found.isSome then refuse s!"duplicate agreement record for {entry.heading}"
+        found := some a
+    let some a := found
+      | refuse s!"missing or malformed agreement record for {entry.heading} against {entry.reference}"
+    if matched.contains a then refuse s!"agreement record matched multiple headings: {a}"
+    matched := matched.insert a
+    let some rPos := posOf[entry.reference]? | refuse s!"missing reference position: {entry.reference}"
+    let some aPos := posOf[a]? | refuse s!"missing agreement position: {a}"
+    unless rPos < aPos do
+      refuse s!"agreement record {a} must follow {entry.reference}"
+  -- A heading's type must not reach its own reference directly or transitively.
+  -- Record each declaration's unit index while refusing any refExport not in dependency order,
+  -- so skipping declarations strictly before a reference's unit below is sound.
+  let mut refPosOf : Std.HashMap Name Nat := {}
+  let mut unitIdx : Nat := 0
+  for unit in ← refExport.units do
+    if unit.size > 1 then
+      for n in unit do
+        Work.spend
+        refPosOf := refPosOf.insert n unitIdx
+    for n in unit do
+      for dep in ← recordRefs refExport (← refExport.recordView n) do
+        Work.spend
+        unless refPosOf.contains dep do
+          refuse s!"reference export is not in dependency order: {n} depends on {dep}"
+    if unit.size ≤ 1 then
+      for n in unit do
+        Work.spend
+        refPosOf := refPosOf.insert n unitIdx
+    unitIdx := unitIdx + 1
+  for entry in entries do
+    let some refIdx := refPosOf[entry.reference]?
+      | refuse s!"pinned reference absent from reference export: {entry.reference}"
+    let startRoots := (← challenge.references entry.heading .signature).toList
+    let _ ← Work.forWorklist startRoots ({} : Std.HashSet Name) fun n rest seen => do
+      if n == entry.reference then
+        refuse s!"heading {entry.heading} mentions its own reference {entry.reference}"
+      if seen.contains n then return (rest, seen)
+      let seen := seen.insert n
+      -- Declarations in units strictly before the reference's unit in refExport cannot reach it;
+      -- always expand challenge-local declarations and any same- or post-reference declarations.
+      let skip : Bool := match refPosOf[n]? with
+        | some i => decide (i < refIdx)
+        | none => false
+      if skip then return (rest, seen)
+      let view? ← match ← extended.findRecord? n with
+        | some v => pure (some (extended, v))
+        | none => pure ((← challenge.findRecord? n).map (challenge, ·))
+      if let some (arena, view) := view? then
+        let deps ← recordRefs arena view
+        let extra := match view.kind with
+          | .inductive _ _ _ all ctors .. => all ++ ctors
+          | _ => group view
+        let pending := (deps ++ extra).foldl (init := rest) fun xs dep => dep :: xs
+        return (pending, seen)
+      return (rest, seen)
+  return ⟨extended.declarationCount, .ok ()⟩
 
 end ArtaEngine.Kernel.Comparator

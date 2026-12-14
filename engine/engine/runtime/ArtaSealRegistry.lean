@@ -65,7 +65,20 @@ def entries : List Entry := [
   coreType `Proposal `Adapter,
   coreType `Reduction `Term [`Codec],
   coreType `ViewPrefix `Adapter,
-  ⟨`ArtaEngine.Closer.Wire.DecodedWitness, `ArtaEngine.Closer.Wire.Rows, []⟩]
+  ⟨`ArtaEngine.Closer.Wire.DecodedWitness, `ArtaEngine.Closer.Wire.Rows, []⟩,
+  -- A checked page: only the readback makes the first, and only publication the second.
+  ⟨`ArtaEngine.StatementPage.CheckedEditions, `ArtaEngine.StatementPage, []⟩,
+  ⟨`ArtaEngine.StatementPage.Published, `ArtaEngine.StatementPage.Publish, []⟩,
+  ⟨`ArtaEngine.Check.Book.Fixed, `ArtaEngine.Check.Book, []⟩,
+  -- The one public result: only stopped and completed make one.
+  ⟨`ArtaEngine.Check.FinalRecord, `ArtaEngine.Check.FinalRecord, []⟩,
+  -- A rules audit: only pass and fail make one, and fail gives a blank reason a diagnostic.
+  ⟨`ArtaEngine.Check.Audit, `ArtaEngine.Check.FinalRecord, []⟩,
+  ⟨`ArtaEngine.Check.Passed, `ArtaEngine.Check.FinalRecord, []⟩,
+  -- An input's path, bytes and digest from one read: only snapshot makes one.
+  ⟨`ArtaEngine.Check.Snapshot, `ArtaEngine.Check.Kernel, []⟩,
+  -- The replayed solution's path and digest from one write: only retain makes one.
+  ⟨`ArtaEngine.Check.SolutionExport, `ArtaEngine.Check.Kernel, []⟩]
 
 def friend (client owner : Name) : Bool :=
   client == owner || entries.any fun e => e.owner == owner && e.friends.contains client

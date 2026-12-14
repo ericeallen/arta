@@ -1,14 +1,37 @@
 module
 public import ArtaReader.Term
 
-/-! Structural keys use the world's representative for each instance argument.
-A change of spelling creates two reflexivity declarations in the occurrence's
-entire telescope. A proposed key can be used only after checking that both
-declarations belong to the verified prefix. -/
+/-!
+# Structural Typeclass Keys and Agreement Obligations
+
+Normalizes typeclass lookup keys so that two queries differing only in proof arguments, closed
+natural-number sums, or dictionary spellings hash to the same `Key Γ`, while emitting explicit
+kernel reflexivity obligations (`Agreement`) for every dictionary replacement performed.
+
+**Design choices:**
+- **Dedicated sentinel scope (`IndexScope`).** Appends two synthetic trailing binders (`proofSlot`
+  and `worldEntry`) outside the real context `Γ` so normalized index terms cannot collide with any
+  author-written variable. Proof arguments collapse to `proofSlot <domain>` (proof irrelevance),
+  and dictionary arguments collapse to `worldEntry <class key> <elected representative>`.
+- **Deferred kernel certification (`KeyPlan`).** `Key.prepareChecked` returns a sealed `KeyPlan`
+  pairing the proposed `Key` with all required forward/reverse `Eq`/`HEq` `Agreement` declarations;
+  callers obtain the `Key` only by passing every `Agreement` through `checkWith` (or confirming
+  `agreements` is empty via `unchanged`).
+
+**Map:**
+- `Error`, `Check`, `IndexScope`, `Key`: two-class error monad (`refused` vs `noVerdict`) and
+  normalized lookup keys.
+- `ReflDecl`, `Agreement`, `Representative`, `KeyWorld`, `KeyPlan`: reflexivity proof obligations
+  and world lookup hooks.
+- `closedNaturalIndex?`, `naturalOffset?`, `keyTerm`, `KeyWorld.sameInput`, `Key.prepareChecked`:
+  key normalization and agreement collection.
+-/
 public section
 namespace ArtaReader.Canonical
 open Lean
 
+/-- Outcome error of canonical resolution: an author-level `refused` error or an engine/resource
+`noVerdict` failure. -/
 inductive Error where
   | refused (why : String)
   | noVerdict (why : String)
@@ -70,6 +93,8 @@ structure ReflDecl where
   value : Term []
   deriving BEq
 
+/-- A two-way (`forward` and `reverse`) reflexivity obligation certifying that a `raw` dictionary
+or proof agrees definitionally with its `elected` representative. -/
 structure Agreement where
   raw : PathLocator
   elected : PathLocator
@@ -204,11 +229,11 @@ private def KeyWorld.arguments (w : KeyWorld Γ) (ctx : Context Γ) (cls : Name)
       (remaining : List (Term Γ)) : Read (List (Term Γ × Option (ArgumentSlot Γ))) := do
     match t with
     | .forallE _ d body bi =>
-      if d.isAppOf `outParam then return ← consume body (Fin.cases none values) remaining
+      if d.isAppOf `outParam then return ← consume body (Var.split none values) remaining
       let a :: rest := remaining | throw s!"missing input to {cls}"
       let domain ← ((unwrapType d).substM ops values).elim (ctx.typeOf a) pure
       let slot := ⟨domain,w.dictionarySlot bi domain⟩
-      return (a,some slot) :: (← consume body (Fin.cases (some a) values) rest)
+      return (a,some slot) :: (← consume body (Var.split (some a) values) rest)
     | _ =>
       unless remaining.isEmpty do throw s!"excess input to {cls}"
       return []

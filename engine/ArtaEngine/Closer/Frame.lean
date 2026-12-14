@@ -6,8 +6,26 @@ public import ArtaEngine.Closer.Restriction
 public import ArtaEngine.Closer.Choices
 public import ArtaEngine.Closer.FrameLimits
 
-/-! Closer payload headers. The launcher bounds the byte frame. Within it, one header line
-names each following block of export rows. Roots are local to the block that the codec wrote. -/
+/-! # Closer wire framing (`ARTA-Q2` / `ARTA-R2`)
+
+Define the closer tag and refusal enumerations, the `ARTA-Q2` request and `ARTA-R2` reply headers,
+and the framed line-block wire codec used between the engine and isolated closer workers.
+
+**Pre-scanned shallow headers.** Before passing a header line to `Json.parse`, `Header.scan` walks
+every character in one pass, restricting headers to arrays, strings, and non-negative integers with
+nesting depth at most 12, and charging `1 + 2 + … + n` for each `n`-digit numeral so big-integer
+decimal conversion is billed before allocation. Every decoded `Lean.Name` passes through `InputName`
+bounds.
+
+**Independent row blocks.** After the header line, a frame carries consecutive blocks of Lean
+export rows (one block per unit, claim, bracket operand, dictionary, or auxiliary term), stepped
+through strictly with `Cursor.take` and `Cursor.finish`. `exportText` prepends the version `3.1.0`
+meta line to each block so the Lean export reader parses each block with reset indices.
+
+**Parts.** `Tag` and `Reason` enumerate closers and refusal codes; `Frame.Request`, `Frame.Reply`,
+and their restriction helpers define the header structures; `Header.scan`, `split`, `join`,
+`exportText`, `Cursor`, `Request.{encode,read}`, and `Reply.{encode,read}` handle wire framing.
+-/
 public section
 namespace ArtaEngine.Closer
 open Lean (Name Json toJson)
@@ -17,19 +35,23 @@ inductive Tag where
   | rw | simpOnly | ring | linarith | nlinarith | omega | normNumOnly | trans | absurd | evident
   deriving DecidableEq, Repr, Inhabited
 
+/-- All ten closer tags in wire-code order (`0..9`). -/
 def Tag.all : Array Tag :=
   #[.rw, .simpOnly, .ring, .linarith, .nlinarith, .omega, .normNumOnly, .trans, .absurd, .evident]
 
+/-- Parse a closer's surface keyword into its `Tag`. -/
 def Tag.ofString? : String → Option Tag
   | "rw" => some .rw | "simp only" => some .simpOnly | "ring" => some .ring
   | "linarith" => some .linarith | "nlinarith" => some .nlinarith | "omega" => some .omega
   | "norm_num" => some .normNumOnly | "trans" => some .trans | "absurd" => some .absurd
   | "evident" => some .evident | _ => none
 
+/-- Wire byte code (`0..9`) for each closer tag. -/
 def Tag.code : Tag → UInt8
   | .rw => 0 | .simpOnly => 1 | .ring => 2 | .linarith => 3 | .nlinarith => 4 | .omega => 5
   | .normNumOnly => 6 | .trans => 7 | .absurd => 8 | .evident => 9
 
+/-- Decode a wire byte code (`0..9`) back into its `Tag`. -/
 def Tag.ofCode? : UInt8 → Option Tag
   | 0 => some .rw | 1 => some .simpOnly | 2 => some .ring | 3 => some .linarith
   | 4 => some .nlinarith | 5 => some .omega | 6 => some .normNumOnly | 7 => some .trans
@@ -40,12 +62,16 @@ inductive Reason where
   | searchFailed | unsupportedForm | auxiliaryNotATheorem | elaborationError
   deriving DecidableEq, Repr, Inhabited
 
+/-- Wire byte code (`0..3`) for each `noWitness` reason. -/
 def Reason.code : Reason → UInt8
   | .searchFailed => 0 | .unsupportedForm => 1 | .auxiliaryNotATheorem => 2 | .elaborationError => 3
 
+/-- Decode a wire byte code (`0..3`) back into its `Reason`. -/
 def Reason.ofCode? : UInt8 → Option Reason
   | 0 => some .searchFailed | 1 => some .unsupportedForm | 2 => some .auxiliaryNotATheorem
   | 3 => some .elaborationError | _ => none
+
+/-! ## Frame headers and restriction wrappers -/
 
 namespace Frame
 
@@ -55,25 +81,32 @@ structure Root where
   index : Nat
   deriving BEq, Repr
 
+/-- Role of one binder in the local telescope (`dataVar`, `fact`, or local `definition`). -/
 inductive BinderRole where | dataVar | fact | definition
   deriving BEq, Repr
 
+/-- One local binder's role and dependency lists (earlier local indices and global names). -/
 structure Local where
   role : BinderRole
   locals : Array Nat
   globals : Array Name
   deriving BEq
 
+/-- One projected interface unit's dependency header and export-row block count. -/
 structure UnitBlock where
   header : Restriction.UnitHeader
   rows : Nat
   deriving BEq
 
+/-- Wire form of the closer call: either a non-evident bracketed call with premise term blocks, or
+an `evident` inspection call with target hypothesis index `h` and catalog indices `phi`. -/
 inductive Call where
   | brackets (tag : {t : Tag // t ≠ .evident}) (roots : Array Root)
   | evident (h : Nat) (phi : Array Nat)
   deriving BEq
 
+/-- Complete `ARTA-Q2` request header describing the goal, local telescope, units, call, and
+elected dictionaries whose export-row blocks follow the header line. -/
 structure Request where
   levels : Array Name
   locals : Array Local
@@ -118,11 +151,15 @@ structure Auxiliary where
   value : Root
   deriving BEq
 
+/-- Wire `ARTA-R2` reply header: a witness, an evident inspection witness with premise choices
+`κ`, or a typed `noWitness` refusal. -/
 inductive Reply (κ : Type) where
   | witness (aux : Array Auxiliary) (leaf : Root)
   | evident (choices : κ) (aux : Array Auxiliary) (leaf : Root)
   | noWitness (reason : Reason)
   deriving BEq
+
+/-! ## JSON header codecs and line-block framing -/
 
 private abbrev Read := Except String
 
@@ -194,6 +231,8 @@ structure Header where
   private text : String
   cost : Nat
 
+/-- Pre-scan header characters, quoting, and bracket nesting (depth ≤ 12), and compute parsing
+cost; `Json.parse` validates JSON syntax afterwards. -/
 def Header.scan (line : String) : Except String Header := do
   let mut cost := 1 + line.utf8ByteSize
   let mut depth := 0
@@ -225,6 +264,7 @@ def Header.scan (line : String) : Except String Header := do
 private def terminatedLines (header : String) (rows : Array String) : String :=
   String.join ((header :: rows.toList).map (· ++ "\n"))
 
+/-- Encode a header line and its following export rows as LF-terminated UTF-8 bytes. -/
 def join (header : String) (rows : Array String) : ByteArray :=
   (terminatedLines header rows).toUTF8
 
@@ -249,24 +289,29 @@ structure Cursor where
   rows : Array String
   next : Nat := 0
 
+/-- Consume the next `n` rows from `c`, failing if fewer than `n` remain. -/
 def Cursor.take (c : Cursor) (n : Nat) : Except String (Array String × Cursor) := do
   let stop := c.next + n
   unless stop ≤ c.rows.size do throw "truncated closer row block"
   return (c.rows.extract c.next stop, { c with next := stop })
 
+/-- Verify that every row in the frame was consumed with no trailing data. -/
 def Cursor.finish (c : Cursor) : Except String Unit := do
   unless c.next == c.rows.size do throw "extra closer rows"
 
+/-- Serialize an `ARTA-Q2` request header as a compact single-line JSON array. -/
 def Request.encode (r : Request) : String :=
   (Json.arr (#[.str "ARTA-Q2", names r.levels, .arr (r.locals.map Local.json), toJson r.goalLocals,
     names r.goalGlobals, .arr (r.units.map UnitBlock.json), r.claim.json, r.call.json] ++ r.dictionaries.map Root.json)).compress
 
+/-- Parse a pre-scanned `Header` as an `ARTA-Q2` request header. -/
 def Request.read (line : Header) : Except String Request := do
   let fields ← (← Json.parse line.text).getArr?
   let #[.str "ARTA-Q2", ps, ls, ks, ns, ds, g, c] := fields.extract 0 8 | throw "invalid request header"
   return ⟨← readNames ps, ← (← ls.getArr?).mapM readLocal, ← (← ks.getArr?).mapM Json.getNat?,
     ← readNames ns, ← (← ds.getArr?).mapM readUnit, ← readRoot g, ← readCall c, ← (fields.extract 8 fields.size).mapM readRoot⟩
 
+/-- Serialize an `ARTA-R2` reply header as a compact single-line JSON array. -/
 def Reply.encode (r : Reply (Array Nat)) : String :=
   (Json.arr (match r with
     | .witness aux leaf => #[.str "ARTA-R2", toJson 0, .arr (aux.map Auxiliary.json), leaf.json]

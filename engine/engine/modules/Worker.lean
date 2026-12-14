@@ -1,21 +1,24 @@
+import ArtaEngine.Modules.StructuredName
 import ArtaModules.Inert
 import ArtaModules.Provider
 import ArtaModules.Probe
 import Lean.Data.Json.Parser
 import Verdict
 
-/-! The installation invokes this conditional worker on one immutable, length-delimited
-JSON array. No book paths, module search path or checker options occur in its input. -/
+/-! # Modular kernel worker CLI
+
+Standalone zero-argument stdin/stdout driver for the ConLeche modular checker (pinned to Lean 4.35).
+`decode` accepts four versioned JSON protocols (`"arta-module-jobs-1"`,
+`"arta-module-replacement-1"`, `"arta-negative-1"`, `"arta-provider-1"`), dispatches to
+`ArtaModules.{Inert,Probe,Provider}`, and maps outcomes to exit `0` (accepted), `1` (definite
+refusal), or `2` (unavailable, resource limit, malformed input, or internal error). -/
 open ArtaModules
 
-private def name (j : Lean.Json) : Except String ConLeche.Name := do
-  let parts ← j.getArr?
-  unless !parts.isEmpty do throw "empty declaration name"
-  parts.foldlM (init := .anonymous) fun acc part => do
-    match part with
-    | .str s => return .str acc s
-    | _ => return .num acc (← part.getNat?)
+/-- A declaration name, as a structured `ConLeche.Name`. -/
+private def name : Lean.Json → Except String ConLeche.Name :=
+  ArtaEngine.StructuredName.decode .anonymous .str .num
 
+/-- Decode one chapter `Plan` from `[imports, contextRefs, wireText, exportNames]`. -/
 private def plan (j : Lean.Json) : Except String Plan := do
   let #[edges, context, wire, exports] ← j.getArr? | throw "expected module edges, context, wire and exports"
   let imports ← (← edges.getArr?).toList.mapM Lean.Json.getNat?
@@ -24,12 +27,14 @@ private def plan (j : Lean.Json) : Except String Plan := do
     return (⟨← owner.getNat?, ← slot.getNat?⟩ : ImportRef)
   return ⟨imports, records, (← wire.getStr?).toUTF8, ← (← exports.getArr?).mapM name⟩
 
+/-- The four job kinds accepted by the modular worker over stdin JSON. -/
 private inductive Input where
   | development (plans : Array Plan)
   | provider (request : ProviderRequest)
   | negative (plans : Array Plan) (site : Nat) (inventory candidate : ByteArray)
   | replacement (before : Array Plan) (owner : Nat) (after : Array Plan)
 
+/-- Parse a version-tagged JSON array from stdin into an `Input` job. -/
 private def decode (s : String) : Except String Input := do
   match ← (← Lean.Json.parse s).getArr? with
   | #[.str "arta-module-jobs-1", chapters] =>
@@ -44,6 +49,7 @@ private def decode (s : String) : Except String Input := do
       ← (← headers.getArr?).mapM name⟩
   | _ => throw "unknown modular job format"
 
+/-- Execute one decoded modular job and format its one-line acceptance summary. -/
 private def run : Input → Except ConLeche.CheckError String
   | .development plans => do
     return s!"verified local jobs {(← checkPlans plans).chapters.size}"
@@ -64,6 +70,7 @@ private def run : Input → Except ConLeche.CheckError String
     let p ← checkProvider request
     return s!"verified provider {request.challengeCount} {request.solutionCount} {p.headers.size}"
 
+/-- Read one JSON job from stdin, run it, and exit `0` (accepted), `1` (refused), or `2` (error). -/
 def main (args : List String) : IO UInt32 := do
   unless args.isEmpty do return 2
   try

@@ -3,13 +3,34 @@ public import ArtaEngine.Closer.Wire.Rows
 public import ArtaEngine.Closer.Call
 public import ArtaEngine.Core.Credit
 
-/-! Prepare a closer payload against the supplied view, then check a closed candidate at the
-real claim fixed by that request. The reader supplies the bracket terms or the inspection catalog. -/
+/-! # Closer request preparation and reply checking
+
+Prepare a `ScopedRequest` into a sealed wire payload (`PreparedRows`) against a `View`, and decode
+and verify a worker or submitted reply against the exact real claim (`PreparedRows.withReply`).
+
+**Keeping trusted context and credit off the wire.** `View.prepareRows` retains the real `claim`,
+required fact/result credits, and `Frame.Request` header inside `PreparedRows`, sending only the
+projected terms, dependency lists, elected dictionaries, and catalog ordinals to the worker. Roles
+for each local binder are fixed in the real context and checked position-by-position in
+`presentedLocals` so projection cannot reclassify a local.
+
+**Restricted decoding for `evident`, post-hoc check for brackets.** For an `evident` reply,
+`PreparedRows.withReply` validates the worker's `Choices` against `p.catalog`, computes the exact
+restricted telescope and permitted interface symbols (`p.header.restriction`), and decodes the
+witness directly in that narrowed scope. For a bracket call, the worker sees the full context, and
+`PreparedRows.uncited` identifies the facts outside `Γ″` for the verifier to reject.
+
+**Parts.** `PreparedRows` holds the prepared request and encoded payload; `View.prepareRows` builds
+it; `PreparedRows.uncited`, `ReplyInput`, `PreparedRows.withReply`, and `PreparedRows.withTerms`
+decode and check replies through `v.checkProof`.
+-/
 public section
 namespace ArtaEngine.Closer
 open ArtaEngine.Core
 open Lean (Name)
 
+/-- Prepared closer request pairing the sealed wire payload (`encoded`) with the trusted real claim,
+projected `ForwardClaim`, dependency header, and required credits. -/
 structure PreparedRows (I : Frozen) (ps : Array Name) (s : Scope) (view : View I) where
   private mk ::
   claim : Tm I ps.size []
@@ -20,9 +41,11 @@ structure PreparedRows (I : Frozen) (ps : Array Name) (s : Scope) (view : View I
   private requiredResults : Array (Global I)
   encoded : Codec.Encoded
 
+/-- Projected and forward-rewritten claim type in `v.V` sent to the closer worker. -/
 def PreparedRows.projected {I : Frozen} {ps : Array Name} {s : Scope} {v : View I}
     (p : PreparedRows I ps s v) : Tm v.V ps.size [] := p.target.type
 
+/-- Convert de Bruijn indices (newest-first) in `r.locals` into oldest-first telescope positions. -/
 private def positions (r : References) (size : Nat) : Work References := do
   Work.spend r.locals.size
   return {r with locals := r.locals.reverse.map (fun offset => size - 1 - offset)}
@@ -100,12 +123,14 @@ abbrev judge {α : Type} (source : Provenance) (act : Work α) : Work α :=
   CandidateSource.judge source act
 end Provenance
 
+/-- Eligible fact catalog `Φ` for an `evident` request, or `#[]` for a bracket request. -/
 def PreparedRows.catalog {I : Frozen} {ps : Array Name} {s : Scope} {v : View I}
     (p : PreparedRows I ps s v) : Array Nat :=
   match p.header.call with
   | .evident _ phi => phi
   | .brackets .. => #[]
 
+/-- True when `p` is an `evident` inspection request rather than a bracketed closer call. -/
 def PreparedRows.isEvident {I : Frozen} {ps : Array Name} {s : Scope} {v : View I}
     (p : PreparedRows I ps s v) : Bool := p.header.call matches .evident ..
 
@@ -128,10 +153,12 @@ inductive ReplyInput (phi : Array Nat) where
   | bytes (source : CandidateSource) (data : ByteArray)
   | snapshot (choices : Choices phi) (aux : Array Wire.Auxiliary) (leaf : Wire.TermBlock)
 
+/-- Provenance of `ReplyInput` (`.submitted` for snapshots, or the carried `CandidateSource`). -/
 def ReplyInput.source {phi : Array Nat} : ReplyInput phi → CandidateSource
   | .bytes s _ => s
   | .snapshot .. => .submitted
 
+/-- Decode raw wire bytes (validating evident choices against `phi`) or pass a snapshot through. -/
 private def ReplyInput.read {phi : Array Nat} (input : ReplyInput phi) (treeLimit : Nat) :
     Work (Wire.Reply (Choices phi)) := do
   match input with

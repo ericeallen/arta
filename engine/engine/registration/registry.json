@@ -1,0 +1,334 @@
+{
+  "entries": [
+    {
+      "key": "axler-4e:6.21",
+      "heading": [
+        "Corpus",
+        "Axler",
+        "parallelogram"
+      ],
+      "reference": [
+        "ArtaReferences",
+        "Axler",
+        "parallelogram"
+      ],
+      "declHash": "911aeb6943a5e7b459cc65268848c010ca5e9211c9f04ccb57e7db09db85b8fe",
+      "levels": 1,
+      "exportSha256": "6174bfe9524029db211a637667b770e8a76968b542aa9851b73975811346a728",
+      "independence": {
+        "kind": "attested",
+        "exposure": "notRecorded",
+        "label": "attested; Arta author's exposure not recorded"
+      },
+      "source": {
+        "package": "Corpus.Axler",
+        "module": "Corpus.Axler.Ch6A",
+        "declaration": [
+          "Corpus",
+          "Axler",
+          "parallelogram"
+        ]
+      }
+    },
+    {
+      "key": "axler-4e:Ch2A.scalar_neg_smul",
+      "heading": [
+        "Corpus",
+        "Axler",
+        "scalar_neg_smul"
+      ],
+      "reference": [
+        "ArtaReferences",
+        "Axler",
+        "scalar_neg_smul"
+      ],
+      "declHash": "c318b9c8cb5c0360c4e8e9125e0da3fbf8daadc1f051525e67dd331a6c26ac33",
+      "levels": 1,
+      "exportSha256": "174329cf4d46380359cbc43fdc6e42bf328d77da5f0ab567c71ce1bcd6a75ee2",
+      "independence": {
+        "kind": "attested",
+        "exposure": "notRecorded",
+        "label": "attested; Arta author's exposure not recorded"
+      },
+      "source": {
+        "package": "Corpus.Axler",
+        "module": "Corpus.Axler.Ch2A",
+        "declaration": [
+          "Corpus",
+          "Axler",
+          "scalar_neg_smul"
+        ]
+      }
+    },
+    {
+      "key": "axler-4e:6.12",
+      "heading": [
+        "Corpus",
+        "Axler",
+        "pythagoras"
+      ],
+      "reference": [
+        "ArtaReferences",
+        "Axler",
+        "pythagoras"
+      ],
+      "declHash": "94a4b855081463771d9c362bf8bbca998bf4f604dc45ee9499aeb32a119b0805",
+      "levels": 1,
+      "exportSha256": "b99b5e6853c786dd2b877211ffcff7978af82e1a232c2452efd679b9b35becad",
+      "independence": {
+        "kind": "attested",
+        "exposure": "notRecorded",
+        "label": "attested; Arta author's exposure not recorded"
+      },
+      "source": {
+        "package": "Corpus.Axler",
+        "module": "Corpus.Axler.Ch6A",
+        "declaration": [
+          "Corpus",
+          "Axler",
+          "pythagoras"
+        ]
+      }
+    },
+    {
+      "key": "axler-4e:6.25",
+      "heading": [
+        "Corpus",
+        "Axler",
+        "orthonormal_linIndep"
+      ],
+      "reference": [
+        "ArtaReferences",
+        "Axler",
+        "orthonormal_linIndep"
+      ],
+      "declHash": "04b2f554b598e25ebe419cb66851089e92b32e4de06ae51229531dd2312a10df",
+      "levels": 1,
+      "exportSha256": "0ef515a23f3f5441e7ecd3c3f06244b1757fb9d27dc5183877e11a8b9b49a3fc",
+      "independence": {
+        "kind": "attested",
+        "exposure": "notRecorded",
+        "label": "attested; Arta author's exposure not recorded"
+      },
+      "source": {
+        "package": "Corpus.Axler",
+        "module": "Corpus.Axler.Ch6B",
+        "declaration": [
+          "Corpus",
+          "Axler",
+          "orthonormal_linIndep"
+        ]
+      }
+    },
+    {
+      "key": "axler-4e:6.26",
+      "heading": [
+        "Corpus",
+        "Axler",
+        "bessel"
+      ],
+      "reference": [
+        "ArtaReferences",
+        "Axler",
+        "bessel"
+      ],
+      "declHash": "dd6d05f6feaf33b18bac247b5389edd54cd289b5cb6cb76d6e1dbbbbdcdbbc2e",
+      "levels": 1,
+      "exportSha256": "2514d6e741032f777653ed14f71c2c82dcea0e4f8d36136e58908c7910212358",
+      "independence": {
+        "kind": "attested",
+        "exposure": "notRecorded",
+        "label": "attested; Arta author's exposure not recorded"
+      },
+      "source": {
+        "package": "Corpus.Axler",
+        "module": "Corpus.Axler.Ch6B",
+        "declaration": [
+          "Corpus",
+          "Axler",
+          "bessel"
+        ]
+      }
+    },
+    {
+      "key": "axler-4e:Ch4.ordered_degrees_independent",
+      "heading": [
+        "Corpus",
+        "Axler",
+        "ordered_degrees_independent"
+      ],
+      "reference": [
+        "ArtaReferences",
+        "Axler",
+        "ordered_degrees_independent"
+      ],
+      "declHash": "d14863e7afa3021c250462a5186e5e748c0aca2056f00488ea0381f89992329a",
+      "levels": 0,
+      "exportSha256": "795f7a72bd9e1295fb602a1f44f06ccd1d96fecdb1c1bb88ee8f18ff35e7af15",
+      "independence": {
+        "kind": "attested",
+        "exposure": "notRecorded",
+        "label": "attested; Arta author's exposure not recorded"
+      },
+      "source": {
+        "package": "Corpus.Axler",
+        "module": "Corpus.Axler.Ch4",
+        "declaration": [
+          "Corpus",
+          "Axler",
+          "ordered_degrees_independent"
+        ]
+      }
+    },
+    {
+      "key": "axler-4e:6.28",
+      "heading": [
+        "Corpus",
+        "Axler",
+        "orthonormal_length_dim"
+      ],
+      "reference": [
+        "ArtaReferences",
+        "Axler",
+        "orthonormal_length_dim"
+      ],
+      "declHash": "d4fb1b716d074b48d565c87f2a739dbb2a79822114d40a1008bcb6f875566e7f",
+      "levels": 1,
+      "exportSha256": "e87a7c42fc68d87a4d5c80f28b2ec3c4b7a3df28067daf13cce192cf01c00134",
+      "independence": {
+        "kind": "attested",
+        "exposure": "notRecorded",
+        "label": "attested; Arta author's exposure not recorded"
+      },
+      "source": {
+        "package": "Corpus.Axler",
+        "module": "Corpus.Axler.Ch6B",
+        "declaration": [
+          "Corpus",
+          "Axler",
+          "orthonormal_length_dim"
+        ]
+      }
+    },
+    {
+      "key": "axler-4e:6.9",
+      "heading": [
+        "Corpus",
+        "Axler",
+        "norm_basic"
+      ],
+      "reference": [
+        "ArtaReferences",
+        "Axler",
+        "norm_basic"
+      ],
+      "declHash": "c3c4b0dd9252c881290e5cb3dabd6924d308fb1646aa907a0f7084d42533e66a",
+      "levels": 1,
+      "exportSha256": "430d16cb500758d1b9f0b4966eb4ea92a7d52b4991d7bc313f2320c284d8b774",
+      "independence": {
+        "kind": "attested",
+        "exposure": "notRecorded",
+        "label": "attested; Arta author's exposure not recorded"
+      },
+      "source": {
+        "package": "Corpus.Axler",
+        "module": "Corpus.Axler.Ch6A",
+        "declaration": [
+          "Corpus",
+          "Axler",
+          "norm_basic"
+        ]
+      }
+    },
+    {
+      "key": "axler-4e:1.30",
+      "heading": [
+        "Corpus",
+        "Axler",
+        "zero_smul"
+      ],
+      "reference": [
+        "ArtaReferences",
+        "Axler",
+        "zero_smul"
+      ],
+      "declHash": "69ccc9c254a0ed893696ecd3d9882545cf2c90afefedc23f71d0f5adfffc3167",
+      "levels": 1,
+      "exportSha256": "3d720b7c85e888d1402eff34356d1c39403fdf7478f36a0b7ac4e7e9daf983bf",
+      "independence": {
+        "kind": "attested",
+        "exposure": "notRecorded",
+        "label": "attested; Arta author's exposure not recorded"
+      },
+      "source": {
+        "package": "Corpus.Axler",
+        "module": "Corpus.Axler.Ch1B",
+        "declaration": [
+          "Corpus",
+          "Axler",
+          "zero_smul"
+        ]
+      }
+    },
+    {
+      "key": "axler-4e:6.11",
+      "heading": [
+        "Corpus",
+        "Axler",
+        "orthogonality_zero"
+      ],
+      "reference": [
+        "ArtaReferences",
+        "Axler",
+        "orthogonality_zero"
+      ],
+      "declHash": "fcaaf0e8fc9e405d9580ea688cb41497104022b653537f97e2bfead9f446b510",
+      "levels": 1,
+      "exportSha256": "4959ed0b74a885af850b06cfd645645619fa12a62757d9ed4e2ba92c54ee1b5f",
+      "independence": {
+        "kind": "attested",
+        "exposure": "notRecorded",
+        "label": "attested; Arta author's exposure not recorded"
+      },
+      "source": {
+        "package": "Corpus.Axler",
+        "module": "Corpus.Axler.Ch6A",
+        "declaration": [
+          "Corpus",
+          "Axler",
+          "orthogonality_zero"
+        ]
+      }
+    },
+    {
+      "key": "axler-4e:3.10",
+      "heading": [
+        "Corpus",
+        "Axler",
+        "linear_map_zero"
+      ],
+      "reference": [
+        "ArtaReferences",
+        "Axler",
+        "linear_map_zero"
+      ],
+      "declHash": "585354db190c5902ebe2ccfa6fcc3f6a424a268917576e442af6e8e83eb99c88",
+      "levels": 2,
+      "exportSha256": "da335504ed36ee0e6ae1fb6067a1d95e8e608fd7072364c7e0b81fae520fe08a",
+      "independence": {
+        "kind": "attested",
+        "exposure": "notRecorded",
+        "label": "attested; Arta author's exposure not recorded"
+      },
+      "source": {
+        "package": "Corpus.Axler",
+        "module": "Corpus.Axler.Ch3A",
+        "declaration": [
+          "Corpus",
+          "Axler",
+          "linear_map_zero"
+        ]
+      }
+    }
+  ]
+}

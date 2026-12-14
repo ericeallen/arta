@@ -1,6 +1,17 @@
 import ClauseEquations
 import ArtaEngine.Rules.EvidentChoices
 
+/-! # Definition printer for the proof and reading rules
+
+Generate the `sentences` Definition page: inference-rule figures for all 3 reading rules and 21
+proof rules (with clickable cross-references to each interpreter operation arm), the quoted source
+of every `ArtaEngine.Rules` program and wrapper, and the metatheory predicates (`Arta.Language.met`,
+`CloserInstance`, `ApplicationInstance`, tuple/split/cases assembly).
+
+**Mechanical agreement checks.** Two definitional `example ... := rfl` lemmas pin `evalRule` and
+`evalRead` to `RuleInterpreter.fixed` and `ReadInterpreter.fixed`; `checkedClauses` and
+`checkEquationCoverage` verify exact rule and match-arm correspondence before emitting any LaTeX.
+-/
 namespace DefinitionPrint.Sentences
 open Lean Meta ArtaEngine.Rules
 
@@ -40,6 +51,8 @@ private def figure (row : CheckedClause) (eqs : Array ClauseEquation) : MetaM (B
       " $\\to$ ".intercalate (steps.map ref) ++ "."
     return (⟨"sentences/rule/" ++ label, label, [row.wrapper, row.released, row.result] ++ predicates.toList.eraseDups, body⟩, ops)
 
+/-- Verify rule correspondence and interpreter coverage, then emit all figure, operation, rule
+program, and metatheory predicate blocks for the `sentences` Definition page. -/
 def blocks : MetaM (List Block) := do
   let rows ← checkedClauses
   let reads ← clauseEquations true

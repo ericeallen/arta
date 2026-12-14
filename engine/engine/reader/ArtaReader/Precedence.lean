@@ -1,25 +1,49 @@
 module
 public import ArtaReader.Scoped
 
+/-!
+# Partial Precedence Order and Associativity
+
+Defines the fixed operator precedence bands (`Band`), book-declared precedence groups (`Group`),
+associativity (`Association`), and the partial order `Precedence` used by the parser to decide
+when parentheses may be omitted.
+
+**Design choices:**
+- **Partial order, not numeric levels.** Rather than assigning integer priorities (which silently
+  relate unrelated operators), `Precedence` stores explicit `tighter` edges. Two book groups with
+  no direct edge between them require parentheses. `Precedence.fixed` seeds the 13 built-in bands
+  as a total order from `application` (tightest) down to `equivalence` (loosest).
+- **Polymorphic validation rules.** `conflicts`, `undeclared`, and `cycle?` (Kahn's peeling +
+  reverse-edge cycle trace) are polymorphic over group and site types so both `Precedence.extend`
+  and `Admission.lean` share the exact same specification.
+-/
+
 public section
 namespace ArtaReader
 open Lean
 
+/-- Built-in precedence bands ordered from tightest (`application`) to loosest (`equivalence`). -/
 inductive Band where
   | application | power | negative | scalarAction | product | generator | addition
   | relation | negation | conjunction | disjunction | arrow | equivalence
   deriving BEq, Repr
 
+/-- Precedence group identifier: either a built-in `Band` or a book-defined group owned by
+`owner`. -/
 inductive Group where | fixed (band : Band) | book (owner : Name)
   deriving BEq, Repr
 
+/-- Associativity of a precedence group (also used to identify the left or right operand side). -/
 inductive Association where | left | right | neither
   deriving BEq, Repr
 
+/-- Each band's association. Prefix minus and negation associate right, as admission's fixed groups do: a
+book infix declared in the negation band reads under a prefix negation, `¬ P ⊣ Q` as `¬ (P ⊣ Q)`, and nests
+to the right. -/
 def Band.association : Band → Association
   | .application | .product | .addition => .left
-  | .power | .scalarAction | .conjunction | .disjunction | .arrow => .right
-  | .negative | .generator | .relation | .negation | .equivalence => .neither
+  | .power | .negative | .scalarAction | .negation | .conjunction | .disjunction | .arrow => .right
+  | .generator | .relation | .equivalence => .neither
 
 private def bands := [Band.application, .power, .negative, .scalarAction, .product, .generator,
   .addition, .relation, .negation, .conjunction, .disjunction, .arrow, .equivalence]
@@ -101,6 +125,7 @@ where
 
 end Precedence
 
+/-- Sealed precedence table holding declared group associativities and acyclic `tighter` edges. -/
 structure Precedence where
   private mk ::
   private groups : List (Group × Association)
@@ -108,16 +133,16 @@ structure Precedence where
 
 namespace Precedence
 
+/-- Initial precedence table containing all 13 built-in bands ordered transitively from
+`application` down to `equivalence`. -/
 def fixed : Precedence :=
   let rec edges : List Band → List (Group × Group)
     | [] => []
     | b :: rest => rest.map (fun c => (.fixed b, .fixed c)) ++ edges rest
   ⟨bands.map (fun b => (.fixed b, b.association)), edges bands⟩
 
+/-- Returns `true` if `p` records a direct edge making `child` tighter than `parent`. -/
 def tighter (p : Precedence) (child parent : Group) := p.edges.contains (child, parent)
-
-def association (p : Precedence) (g : Group) : Read Association :=
-  p.groups.lookup g |>.elim (throw s!"undeclared precedence group {repr g}") pure
 
 /-- Each use consults one direct edge, or the associativity of its own group. The three rules
 check the declarations, with the messages the reader has always given. -/
@@ -132,6 +157,8 @@ def extend (p : Precedence) (fresh : List (Group × Association)) (edges : List 
   if (cycle? (allEdges.map fun (h, l) => (h, l, ()))).isSome then throw "cycle in precedence declarations"
   return ⟨groups, allEdges⟩
 
+/-- Returns `true` when `child` may appear unparenthesized on `side` of `parent`: either `child` is
+directly tighter than `parent`, or both share a group whose associativity matches `side`. -/
 def permits (p : Precedence) (child parent : Group) (side : Association) : Bool :=
   p.tighter child parent || (child == parent && side != .neither && p.groups.lookup parent == some side)
 

@@ -7,9 +7,66 @@ import ArtaEngine.HelperNames
 import all ArtaEngine.Core.Arena
 import all ArtaEngine.Core.Term
 
+/-!
+# Term and record codec
+
+This file bridges the NDJSON DAG arena (`Arena.lean`) and typed `Tm` values (`Term.lean`). It
+decodes export declarations and closer witnesses into terms, encodes terms and worker records back
+into hash-consed NDJSON rows, builds `Reduction` environments backed by arenas, computes canonical
+interface hashes, and frames closer requests.
+
+## Design decisions
+
+**Materialize under size, depth and sharing bounds.** Before decoding any root cell, `checkRoot`
+checks its precomputed expanded tree weight against the arena's cap and its depth against
+`Codec.depthLimit` (to bound native call stack use). Declaration streams pre-require the full tree
+weight; witness streams memoize binder-free subtrees per scope (charging on every lookup) while
+leaving binder-containing cells unshared so each occurrence keeps a distinct `BinderId`.
+
+**Witness restrictions at decode time.** While decoding a `.witness` arena, `Arena.globalAt`
+refuses names with `.slot` origin or in `AuxiliaryOwner.standalone.family` unless their header kind
+is `.auxiliary _` (which only `Frozen.withSlotAux` inserts for the active slot), and refuses
+unadmitted host postulates (any host `.postulate false`).
+
+**Hash-consed wire encoding, hint-free interface hashing.** Encoding deduplicates identical names,
+levels and term cells into one `Writer` table, preserving binder hints for the worker.
+`Codec.interfaceHash` instead strips all hints, renames universe parameters to `u.0`, `u.1`, ...,
+and hashes length-prefixed rows together with any separately supplied calling convention.
+
+**Cached worker units for closer requests.** `Codec.ViewEntries` retains the exact wire bytes of
+each installed chapter unit along with its dependency index. `encodeRequest` borrows those byte
+blocks directly, deduplicates repeated rows across a slot's operands, and rejects any frame whose
+total byte length (including borrowed blocks) exceeds `Frame.requestLimit`.
+
+## The parts of this file
+
+1. Decoding arenas into terms and auxiliary call lists: `Arena.foldCells`, `Codec.depthLimit`,
+   `Arena.witnessCalls`, `Arena.declaration` and `Arena.witness`.
+2. Encoding terms to wire rows and computing `Codec.interfaceHash`.
+3. Arena-backed reduction environments: `Reduction.ofDeclarations`, `Reduction.ofArena` and
+   `Reduction.ofView`.
+4. Worker declaration records, cached view units and closer request framing: `Record`,
+   `Codec.viewEntryArena`, `Codec.ViewEntries`, `Codec.Encoded` and `Codec.encodeRequest`.
+
+## Lean notation used here
+
+See `Term.lean`, `Types.lean` and `Arena.lean` for earlier notation.
+- `import all M` exposes private declarations of `M`; the build audits restrict it to registered
+  friends (`Codec` is a friend of `Arena` and `Term`).
+- `StateT σ Work` layers mutable state `σ` over `Work`; `liftM` runs an underlying `Work` action,
+  `modify`/`modifyGet` update the state, and `.run`/`.run'` execute from an initial state.
+- `r#"…"#` is a raw string literal in which quotes and backslashes need no escaping.
+-/
+
 public section
 namespace ArtaEngine.Core
 open Lean (Name Json toJson)
+
+/-! ## Decoding arenas into terms
+
+Arena cells reference earlier names, levels and terms by index. Decoding resolves each global
+against a `Frozen` interface, checks universe arities and field bounds, and constructs either a
+`Tm` (via `Tm.build`) or any client fold result `C scope`. -/
 
 variable {k : StreamKind} {I : Frozen} {u : Nat} {s : Scope}
 
@@ -151,9 +208,12 @@ private def Arena.decodeRoot (a : Arena k) (I : Frozen) (ps : Array Name)
     (owner maker : Name) (scope : Scope) (i : Nat) : Work (Tm I ps.size scope) :=
   a.foldRoot I ps Tm.build owner maker scope i
 
+/-- Which term of a declaration record to materialize: its type or its transparent value. -/
 inductive DeclPart where | type | transparentValue
+/-- Whether a witness stream comes from a structural proof rule or a closer reply. -/
 inductive WitnessKind where | rule | closer
 
+/-- Fold over a witness arena root with a client algebra after checking universe parameter names. -/
 def Arena.foldWitness {C : Scope → Type} (a : Arena .witness) (I : Frozen) (ps : Array Name)
     (owner : Name) (kind : WitnessKind) (scope : Scope) (root : Nat)
     (node : ∀ {s : Scope}, Layer I ps.size Hint C s → Work (C s)) : Work (C scope) := do
@@ -174,9 +234,16 @@ def Arena.declaration (a : Arena .declarations) (I : Frozen) (owner : Name) (par
       pure (v, `exportValue)
   return ⟨d.params.size, ← a.decodeRoot I d.params owner maker [] root⟩
 
+/-- Materialize a witness arena root as a scoped `Tm` using `Tm.build`. -/
 def Arena.witness (a : Arena .witness) (I : Frozen) (ps : Array Name) (owner : Name)
     (kind : WitnessKind) (scope : Scope) (root : Nat) : Work (Tm I ps.size scope) :=
   a.foldWitness I ps owner kind scope root Tm.build
+
+/-! ## Encoding terms and interface hashes
+
+Encoding turns a `Tm` back into hash-consed NDJSON rows (deduplicating identical names, levels and
+expression cells within a single `Writer`). For example, an expression using `Nat.add` twice emits
+only one `in` row for `Nat.add` and one `ie` row for the constant. -/
 
 private structure Writer where
   names : Std.HashMap Name Nat := .ofList [(.anonymous, 0)]
@@ -288,6 +355,11 @@ def Codec.interfaceHash (e : Tm I u []) (convention : Option (Array Hint) := non
       bytes := frame bytes p.visibility.wire
   Digest.compute bytes
 
+/-! ## Arena-backed reduction environments
+
+These constructors wire `Tm.whnf`'s δ and ι callbacks to decoded arena bodies, instantiating
+universe parameters and weakening the closed body into the caller's scope. -/
+
 private def Renaming.fromEmpty {t : Scope} : Renaming [] t := fun i => by cases i
 
 /-- δ reads a transparent body from the installed declarations. ι reads a recursor rule
@@ -325,6 +397,12 @@ def Reduction.ofView (base : Arena .declarations) (J : Frozen)
     let family : Reduction J u [] := .ofArena a J
     family.rule g levels index⟩
 
+/-! ## Worker records, view units and closer request framing
+
+When the engine prepares a chapter for the external closer worker, it serializes each visible
+declaration as a `Record`, caches its wire bytes in `ViewEntries`, and assembles each slot's
+request frame (`Codec.Encoded`) from the header, borrowed unit blocks and slot-local term rows. -/
+
 /-- A constant to write: its name, universe parameters and type. -/
 structure Constant (I : Frozen) where
   name : Name
@@ -332,10 +410,12 @@ structure Constant (I : Frozen) where
   levels : Vector Name u
   type : Tm I u []
 
+/-- One constructor of an inductive record, with its field count. -/
 structure Ctor (I : Frozen) where
   constant : Constant I
   fields : Nat
 
+/-- One inductive type in a mutual inductive record. -/
 structure InductiveType (I : Frozen) where
   constant : Constant I
   params : Nat
@@ -345,11 +425,13 @@ structure InductiveType (I : Frozen) where
   isReflexive : Bool
   nested : Nat := 0
 
+/-- One ι-reduction rule of a recursor record: the matched constructor, its field count and RHS. -/
 structure RecursorRule (I : Frozen) (u : Nat) where
   ctor : Name
   fields : Nat
   rhs : Tm I u []
 
+/-- A recursor in an inductive record, carrying its parameter counts, K-reduction flag and rules. -/
 structure Recursor (I : Frozen) where
   constant : Constant I
   params : Nat
@@ -448,12 +530,15 @@ structure ViewEntries (V : Frozen) where
 
 private def ViewEntries.units {V : Frozen} (entries : ViewEntries V) := entries.table.units
 
+/-- An empty table of cached worker units for interface `V`. -/
 def ViewEntries.empty (V : Frozen) : ViewEntries V := ⟨{}⟩
 
 /-- Membership of a book name in the units encoded for this request. -/
 def ViewEntries.contains {V : Frozen} (entries : ViewEntries V) (name : Name) : Bool :=
   entries.table.index.contains name
 
+/-- Return the dependency closure of `seeds` in installation order, failing with an engine fault
+if any requested seed is missing from `entries`. -/
 def ViewEntries.select {V : Frozen} (entries : ViewEntries V) (seeds : Array Name) :
     Work (ViewEntries V) := Work.ofEngine do
   let order ← Work.parse (← (entries.table.index.order entries.units (·.block.header) seeds (fun n => Work.spend n)).run)
@@ -515,6 +600,7 @@ private def term {V : Frozen} {u : Nat} (ps : Vector Name u) (t : Tm V u []) : W
 private def unitHeader {V : Frozen} : Record V → Work Restriction.UnitHeader
   | .postulate c => do
     let mut deps := (← c.type.references).globals
+    -- A projected book definition also pulls in its separate bodyless worker equation symbol.
     if let some (origin, idx) := HelperInterface.Origin.fromWorkerName? `Arta.Book c.name then
       deps := deps.push (origin.equationSymbol idx)
     return ⟨#[c.name], deps⟩

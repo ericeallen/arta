@@ -2,9 +2,46 @@ module
 public import ArtaEngine.Core.Arena
 import all ArtaEngine.Core.Arena
 
+/-!
+# Arena-level record comparison and references
+
+This file compares declarations and theorem bodies directly on `Arena` DAG cells without
+expanding them into `Tm` trees, and collects the global references of a record or an entire
+stream. The kernel comparator (`Kernel/Comparator.lean`) uses these operations to check challenge
+and solution exports against one another and against the pinned foundation.
+
+## Design decisions
+
+**Memoized DAG worklist.** `Sides.compare` traverses two arenas with an explicit pending list and
+a `HashSet` of visited `(left, right)` cell pairs (tagged `.terms` or `.levels`). Shared subterms
+are checked at most once, keeping comparison proportional to the DAG rather than the expanded
+tree.
+
+**Positional universes, hint-free binders.** Universe parameters are matched by index in each
+record's parameter list, so α-renaming universe names preserves equality. Binder names and
+visibilities are ignored, while `let`'s `nondep` flag is compared. For definitions, `regular`
+unfolding heights are normalized to `0` (`RecordKind.compared`).
+
+**Open-proof modes.** `Arena.sameRecord` takes a `RecordMode`: `exact` requires matching kinds,
+types, values and recursor rules; `openProof` lets a theorem on the right fill a safe axiom or
+theorem on the left without comparing proof values; `openProofHole` additionally allows a safe
+axiom to remain a safe axiom.
+
+## The parts of this file
+
+1. Memoized DAG comparison: `Sides.compare` and `Arena.sameTheoremBody`.
+2. Declaration record matching: `RecordMode` and `Arena.sameRecord`.
+3. Reference collection: `RecordPart`, `Arena.references` and `Arena.cellReferences`.
+-/
+
 public section
 namespace ArtaEngine.Core
 variable {k : StreamKind}
+
+/-! ## Memoized DAG comparison
+
+`Sides.compare` pairs expression or universe cells from two arenas and expands matching children
+into a worklist, skipping any pair already recorded in `seen`. -/
 
 private inductive Pair where
   | terms (left right : Nat)
@@ -79,6 +116,8 @@ private partial def Sides.compare (d : Sides) (pending : List Pair) (seen : Std.
       if n == m then d.compare (.terms a x :: .terms v w :: .terms b y :: rest) seen else return false
     | _, _ => return false
 
+/-- Compare the proof bodies of theorem `name` across two declaration arenas, modulo binder hints
+and universe parameter renaming. Refuses if either side is missing or not a theorem. -/
 def Arena.sameTheoremBody (a b : Arena .declarations) (name : Lean.Name) : Work Bool := do
   Work.spend
   let some left := a.decls[name]? | refuse "missing left theorem"
@@ -88,6 +127,12 @@ def Arena.sameTheoremBody (a b : Arena .declarations) (name : Lean.Name) : Work 
   let some l := left.value | refuse "missing left theorem body"
   let some r := right.value | refuse "missing right theorem body"
   Sides.compare ⟨a,b,left.params,right.params⟩ [.terms l r] {}
+
+/-! ## Declaration record matching
+
+`Arena.sameRecord` compares declaration headers and roots under one of three `RecordMode` rules.
+For example, in `openProof` mode, a left-hand safe axiom `P` matches a right-hand theorem `P`
+when their types match and the theorem's `all` list is `#[P]`. -/
 
 /-- How two records are compared. `exact`: every field, values included. `openProof`: the
 reference's proof is open, so a theorem may stand for a theorem or an unsafe-free axiom of the
@@ -119,6 +164,7 @@ def Arena.sameRecord (a b : Arena .declarations) (name : Lean.Name) (mode : Reco
   | .openProof, .postulate _, .postulate _ => return false
   | .openProofHole, .postulate true, .postulate _ => return false
   | _, l, r =>
+    -- Safe axioms in `openProofHole` fall through here and match another safe axiom of equal type.
     unless l.compared == r.compared do return false
     let values := match left.value, right.value with
       | some x, some y => [Pair.terms x y]
@@ -127,6 +173,11 @@ def Arena.sameRecord (a b : Arena .declarations) (name : Lean.Name) (mode : Reco
     let rules := (left.rules.zip right.rules).toList.map fun (x, y) => Pair.terms x y
     Work.spend rules.length
     sides.compare (types ++ values ++ rules) {}
+
+/-! ## Reference collection
+
+These helpers wrap `Arena.foldGlobals` to collect distinct global names (including projection
+owners) in first-visit order, visiting each expression cell at most once. -/
 
 private def Arena.collect (a : Arena k) (roots : List Nat) : Work (Array Lean.Name) := do
   let (_, names) ← a.foldGlobals roots (({} : Std.HashSet Lean.Name), #[]) fun (found, names) n _ => do
@@ -154,5 +205,68 @@ def Arena.references (a : Arena k) (name : Lean.Name) (part : RecordPart := .who
 /-- Every global named by any expression cell of the stream, used by a record or not. -/
 def Arena.cellReferences (a : Arena k) : Work (Array Lean.Name) :=
   a.collect (List.range a.terms.size)
+
+private def isLevelZero (a : Arena .declarations) (lIdx : Nat) : Work Bool := do
+  Work.spend
+  return (← Work.parse (get a.levels lIdx)).cell == .zero
+
+private def isLevelOne (a : Arena .declarations) (lIdx : Nat) : Work Bool := do
+  Work.spend
+  let .succ z := (← Work.parse (get a.levels lIdx)).cell | return false
+  isLevelZero a z
+
+private def isPropSort (a : Arena .declarations) (tIdx : Nat) : Work Bool := do
+  Work.spend
+  let .sort lIdx := (← Work.parse (get a.terms tIdx)).cell | return false
+  isLevelZero a lIdx
+
+private def isConstLevelOne (a : Arena .declarations) (tIdx : Nat) (expected : Lean.Name) :
+    Work Bool := do
+  Work.spend
+  let .const nIdx us := (← Work.parse (get a.terms tIdx)).cell | return false
+  unless (← a.nameAt nIdx) == expected do return false
+  let #[u] := us | return false
+  isLevelOne a u
+
+private def isConstWithOwnParams (a : Arena .declarations) (params : Array Lean.Name)
+    (termIdx : Nat) (expectedConst : Lean.Name) : Work Bool := do
+  Work.spend
+  let .const nIdx us := (← Work.parse (get a.terms termIdx)).cell | return false
+  unless (← a.nameAt nIdx) == expectedConst do return false
+  if h : us.size = params.size then
+    Work.forRange params.size true fun i ok => do
+      if !ok then return .done false
+      Work.spend
+      let .param pIdx := (← Work.parse (get a.levels us[i.cast h.symm])).cell | return .done false
+      if (← a.nameAt pIdx) == params[i] then return .yield true
+      return .done false
+  else return false
+
+/-- Check that `agreeName` in `extended` is a singleton theorem of the exact hole-free form
+`theorem agreeName.{us} : @Eq.{1} Prop T refName.{us} := @Eq.refl.{1} Prop T`,
+where `T` matches `headName`'s type in `challenge` under positional universe parameters,
+and `agreeName`, `headName`, and `refName` share the same universe parameter arity. -/
+def Arena.isAgreementRecord (challenge extended : Arena .declarations)
+    (agreeName refName headName : Lean.Name) : Work Bool := do
+  Work.spend
+  let some agree := extended.decls[agreeName]? | return false
+  let some ref := extended.decls[refName]? | return false
+  let some head := challenge.decls[headName]? | return false
+  unless agree.view.kind == .theorem #[agreeName] do return false
+  unless agree.params.size == head.params.size && ref.params.size == head.params.size do
+    return false
+  let some valIdx := agree.value | return false
+  let .app fn1 rTerm := (← Work.parse (get extended.terms agree.type)).cell | return false
+  let .app fn2 tLhs := (← Work.parse (get extended.terms fn1)).cell | return false
+  let .app eqHead propTy := (← Work.parse (get extended.terms fn2)).cell | return false
+  unless ← isConstLevelOne extended eqHead `Eq do return false
+  unless ← isPropSort extended propTy do return false
+  unless ← isConstWithOwnParams extended agree.params rTerm refName do return false
+  let .app vfn1 tVal := (← Work.parse (get extended.terms valIdx)).cell | return false
+  let .app reflHead propVal := (← Work.parse (get extended.terms vfn1)).cell | return false
+  unless ← isConstLevelOne extended reflHead `Eq.refl do return false
+  unless ← isPropSort extended propVal do return false
+  let sides : Sides := ⟨challenge, extended, head.params, agree.params⟩
+  sides.compare [.terms head.type tLhs, .terms head.type tVal] {}
 
 end ArtaEngine.Core

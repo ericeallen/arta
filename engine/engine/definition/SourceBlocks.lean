@@ -1,8 +1,19 @@
 import DefinitionPrint
 
-/-! The documentation compiler elaborates the same regular source blobs that
-supply these ranges. Quoting their equations retains pattern names, dependent
-matches, failure branches and operands that delaboration can hide. -/
+/-! # Transitive source-block extraction for Definition pages
+
+Walk the dependency closure of a page's `roots` inside selected `owners` namespaces and quote the
+exact source commands (rather than delaborated expressions) into `DefinitionPrint.Block` entries.
+
+**Complete coverage verification (`covered`).** After quoting every top-level declaration and
+instance reached from `roots`, `declarationBlocks` checks that every reached constant (including
+local `where` helpers, deriving instances, constructors, projections, matchers, and auxiliary
+recursors) either appears inside a printed source command or maps back to an already-printed owner;
+an uncovered dependency fails documentation generation immediately.
+
+**Parts.** `codeLines` formats TeX code blocks with breakable spaces; `SourceExcerpt`, `excerpt?`,
+`covered`, and `declarationBlocks` compute and verify the dependency-closed source excerpts.
+-/
 namespace DefinitionPrint
 open Lean Meta
 
@@ -33,6 +44,7 @@ private def referenced (info : ConstantInfo) : Array Name :=
     | .recInfo r => r.all.toArray
     | .axiomInfo _ | .thmInfo _ | .quotInfo _ => #[]
 
+/-- Extracted source text and range metadata for one top-level declaration or instance. -/
 structure SourceExcerpt where
   name : Name
   mod : Name

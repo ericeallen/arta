@@ -28,24 +28,26 @@ The [rendered page](examples/zero_smul/rendered.html) shows each justification b
 **v0.2.0** · The measured engine has no `arta check` yet. [Engine status](STATUS.md)
 <!-- END ARTA STATUS -->
 
-This repository holds two implementations of Arta.
+This repository holds Arta's two tracks. Arta Lean checks by running your file's Lean, so it is for authors you trust.
+The Arta engine reads the text against a fixed grammar and runs none of the author's code, so it is safe for
+strangers' proofs.
 
-- **The prototype**, in `checker/`, works today. It checks a written proof of any of eleven theorems from Axler,
-  nine of the book's numbered results and two lemmas proved in its setting. The [eleven examples](examples/README.md)
-  were checked with it.
-- **The engine**, in `engine/`, will implement the whole language and read formulas in the book's own notation. Its
-  source is published as it lands, and it checks no proofs yet. `arta check` arrives in v0.3.0 on December 18, for
-  exported proofs of the same eleven theorems; written proofs follow in v0.4.0.
+- **Arta Lean**, in `checker/`, checks a written proof of any of eleven theorems from Axler, nine of the book's
+  numbered results and two lemmas proved in its setting. The [eleven examples](examples/README.md) were checked with
+  it. In v0.4.0 it gets a command of its own, `arta-lean`, for theorems you state yourself.
+- **The Arta engine**, in `engine/`, will implement the whole language and read formulas in the book's own notation.
+  Its command, `arta check`, checks an exported Lean proof of any of the same eleven theorems; it reads written proofs
+  from v0.6.0.
 
 [The architecture of Arta](ARCHITECTURE.md) shows in five diagrams how the engine is built and what it trusts. The
-[roadmap](ROADMAP.md) gives each release's date and what must hold before it is tagged. The
+[roadmap](ROADMAP.md) says what each release brings and what must hold before it is tagged. The
 [status page](STATUS.md) says what the engine checks at the published commit, and the [changelog](CHANGELOG.md) what
 each release changed.
 
 ## Checking a proof
 
-You need Git, elan (the Lean toolchain manager) and Python 3.10 or later; on macOS, the Xcode command-line tools; and
-on Linux, a C compiler. From the root of a clone:
+To check a proof with Arta Lean, you need Git, elan (the Lean toolchain manager) and Python 3.10 or later; on macOS,
+the Xcode command-line tools; and on Linux, a C compiler. From the root of a clone:
 
 ```sh
 cd checker
@@ -55,24 +57,29 @@ LEAN_NUM_THREADS=2 lake build
 ```
 
 The first build takes about 45 minutes and 9 GiB of disk. The last command checks a second proof of Theorem 6.28.
-[The checker's guide](checker/README.md) lists the eleven theorems and the sentence forms the prototype reads.
+[The checker's guide](checker/README.md) lists the eleven theorems and the sentence forms Arta Lean reads.
+
+To check an exported proof with the Arta engine, follow
+[the engine's README](engine/README.md#installing-and-running-arta-check), which says how to install `arta check` and
+run it.
 
 ## What is here
 
 | Path | Contents |
 | --- | --- |
 | [`examples/`](examples/README.md) | The eleven proofs, each with its rendered page and checker records |
-| [`checker/`](checker/README.md) | The prototype checker |
+| [`checker/`](checker/README.md) | Arta Lean's checker |
 | [`semantics/`](semantics/README.md) | *The Core Semantics of Arta*: the rules of the calculus that sentences elaborate into |
 | [`metatheory/`](metatheory/README.md) | Lean proofs of the calculus's soundness and of the outline theorem, which ties each sentence to its subterm |
-| [`engine/`](engine/README.md) | The engine's source |
+| [`engine/`](engine/README.md) | The Arta engine: its source, with a [reading guide](engine/ArtaEngine/README.md), `arta check` and its controls |
 
 ## What a check trusts
 
-The prototype trusts Lean 4.33.0 and its kernel, nine libraries pinned by revision (Mathlib among them), and its own
+Arta Lean trusts Lean 4.33.0 and its kernel, nine libraries pinned by revision (Mathlib among them), and its own
 reader and correspondence libraries. A book's Lean code runs during checking, as it does under `lake build`, so check
 proofs only against books whose code you would build. [The checker's guide](checker/README.md#trusted-reader) gives
-the details.
+the details. The Arta engine runs none of the author's code, and
+[its README](engine/README.md#what-the-engine-trusts) says what it trusts.
 
 ## License
 

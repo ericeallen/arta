@@ -1,4 +1,9 @@
-"""Regenerate the closed identifier alphabet from Python's pinned Unicode 16 database."""
+"""Regenerate `engine/reader/ArtaReader/Unicode.lean` from Python's pinned Unicode 16.0.0 tables.
+
+Requires exact Unicode 16.0.0 so the identifier alphabet never silently shifts across Python
+upgrades, emitting `plain` ASCII/Greek letters, deduplicated mathematical/letterlike `faces` and
+`alternativeFaces`, `doubleStruck` letters, and NFC `compositions` for allowed combining marks.
+"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -13,6 +18,8 @@ HERE = Path(__file__).resolve().parent
 
 
 def face(c: str) -> tuple[str, str] | None:
+    """Return `(style, base_letter)` if `c` is a styled mathematical or letterlike variant of a
+    plain letter, else `None`."""
     match ucd.decomposition(c).split():
         case ["<font>", base] if chr(int(base, 16)) in PLAIN:
             words = ucd.name(c).split()
@@ -24,6 +31,7 @@ def face(c: str) -> tuple[str, str] | None:
 
 
 def generate() -> str:
+    """Scan all Unicode scalar values under Unicode 16.0.0 and emit `ArtaReader/Unicode.lean`."""
     if ucd.unidata_version != "16.0.0":
         raise ValueError(f"Unicode 16.0.0 required, found {ucd.unidata_version}")
     faces: dict[tuple[str, str], str] = {}
@@ -33,6 +41,9 @@ def generate() -> str:
         c = chr(i)
         key = face(c)
         if key:
+            # First scalar value encountered for a `(style, base)` pair becomes the canonical code
+            # point; later duplicates (e.g. BMP Letterlike Symbols vs Mathematical Alphanumeric
+            # Symbols) are recorded as aliases pointing to it.
             preferred = faces.setdefault(key, c)
             if c != preferred:
                 aliases[c] = preferred

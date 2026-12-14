@@ -2,16 +2,21 @@
 import os
 import random
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import uuid
 from pathlib import Path
 from typing import BinaryIO
+from unittest.mock import PropertyMock, patch
 
 # Keep the standalone test command usable from the launcher's directory.
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from engine.closer import limits as frame_limits
+from engine.closer.macos import launch_macos
 from engine.closer.macos.launch_macos import (LOCAL_TYPES, Mount, Policy as Profile, evaluate, mount_table,
                                               report_outcome, report_values, shown, unescape)
 
@@ -273,14 +278,16 @@ class Launcher(unittest.TestCase):
 
 # A stand-in for Docker. Every child the launcher starts before the request is due reads whatever
 # stdin it was given, as a child that inherited the launcher's stdin could; the hardened run echoes
-# its stdin, the request, back as the reply payload.
+# its stdin, the request, back as the reply payload. With PROBED set, the profile probe creates that
+# file; with ARGV_LOG set, the hardened run writes its arguments there.
 STAND_IN = """#!/bin/sh
 case "$1" in
   info) cat > /dev/null; echo '{}' ;;
   image) cat > /dev/null; echo sha256:0 ;;
   run) case "$*" in
-         *--privileged*) cat > /dev/null; printf '%s' "$MOUNTS" ;;
-         *) cat; printf '%b' "${GUEST_REPORT:-arta-launch 1\\noutcome complete\\n}" >&2 ;;
+         *--privileged*) cat > /dev/null; printf '%s' "$MOUNTS"; [ -z "$PROBED" ] || : > "$PROBED" ;;
+         *) [ -z "$ARGV_LOG" ] || printf '%s\\n' "$*" > "$ARGV_LOG"
+            cat; printf '%b' "${GUEST_REPORT:-arta-launch 1\\noutcome complete\\n}" >&2 ;;
        esac ;;
 esac
 """
@@ -454,6 +461,357 @@ class FrameLimits(unittest.TestCase):
                     else:
                         self.assertEqual((r.returncode, r.stdout), (2, b""), report)
                         self.assertEqual(report_values(report.splitlines(), "cause"), [cause], report)
+
+
+def full_pipe() -> tuple[int, int]:
+    """A pipe whose buffer is full: its read end, which the caller keeps and never reads, and its
+    write end, blocking again, for a child's stdout."""
+    read_end, write_end = os.pipe()
+    os.set_blocking(write_end, False)
+    for size in (65536, 4096, 1):
+        try:
+            while True:
+                os.write(write_end, b"x" * size)
+        except BlockingIOError:
+            pass
+    os.set_blocking(write_end, True)
+    return read_end, write_end
+
+
+class Deadlines(unittest.TestCase):
+    """Exercise deadlines and signals with a stand-in for Docker. The launcher writes the reply
+    to a file and the report to stdout."""
+
+    def start(self, d: Path, args: list[str], stdin: int = subprocess.DEVNULL, stdout: int = subprocess.PIPE,
+              environment: dict[str, str] | None = None, stand_in: str = STAND_IN) -> "subprocess.Popen[bytes]":
+        fake = d / "docker"
+        fake.write_text(stand_in)
+        fake.chmod(0o755)
+        environ = {**os.environ, "PATH": f"{d}:{os.environ['PATH']}", "MOUNTS": ROOT, "PROBED": str(d / "probed"),
+                   **(environment or {})}
+        here = Path(__file__).resolve().parent
+        return subprocess.Popen([sys.executable, str(here / "launch_macos.py"),
+                                 "--image-ref", "arta@sha256:" + "0" * 64, "--closer-digest", "0" * 64,
+                                 "--program", "arta-worker", *args],
+                                env=environ, stdin=stdin, stdout=stdout, start_new_session=True,
+                                stderr=subprocess.PIPE if stdout == subprocess.PIPE else subprocess.DEVNULL)
+
+    def finish(self, launcher: "subprocess.Popen[bytes]", within: float) -> tuple[int, list[str]]:
+        """The launcher's status and report, if it exits within `within` seconds; otherwise the test
+        fails and the launcher is killed."""
+        try:
+            out, err = launcher.communicate(timeout=within)
+        except subprocess.TimeoutExpired:
+            launcher.kill()
+            launcher.communicate()
+            self.fail(f"the launcher was still running after {within} s")
+        return launcher.returncode, out.decode(errors="replace").splitlines() + [err.decode(errors="replace")]
+
+    def probed(self, d: Path) -> None:
+        """Waits until the profile probe has run: the launcher has installed its handlers and is
+        about to read the request."""
+        for _ in range(3000):
+            if (d / "probed").exists():
+                return
+            time.sleep(0.01)
+        self.fail("the launcher never ran the profile probe")
+
+    def test_the_request_wait_ends_at_the_deadline(self) -> None:
+        # A request FIFO that no writer opens, and a stdin held open with nothing written.
+        for source in ("fifo", "stdin"):
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as name:
+                d = Path(name)
+                args = ["--reply", str(d / "reply"), "--deadline-ms", "1000"]
+                if source == "fifo":
+                    os.mkfifo(d / "request")
+                    code, report = self.finish(self.start(d, ["--request", str(d / "request"), *args]), 10)
+                else:
+                    read_end, write_end = os.pipe()
+                    try:
+                        launcher = self.start(d, ["--request", "-", *args], stdin=read_end)
+                        os.close(read_end)
+                        code, report = self.finish(launcher, 10)
+                    finally:
+                        os.close(write_end)
+                self.assertEqual(code, 2, report)
+                self.assertEqual(report[-4:-1], ["request-read no", "cause deadline", "outcome no-verdict"])
+                self.assertFalse((d / "reply").exists())
+
+    def test_a_signal_ends_the_request_wait(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            d = Path(name)
+            os.mkfifo(d / "request")
+            launcher = self.start(d, ["--request", str(d / "request"), "--reply", str(d / "reply")])
+            self.probed(d)
+            launcher.send_signal(signal.SIGTERM)
+            code, report = self.finish(launcher, 10)
+        self.assertEqual(code, 2, report)
+        self.assertEqual(report[-4:-1], ["request-read no", "cause cancelled", "outcome no-verdict"])
+
+    def test_a_second_signal_leaves_one_report(self) -> None:
+        # The second signal comes while the first is being handled: it is recorded, not raised.
+        with tempfile.TemporaryDirectory() as name:
+            d = Path(name)
+            os.mkfifo(d / "request")
+            launcher = self.start(d, ["--request", str(d / "request"), "--reply", str(d / "reply")])
+            self.probed(d)
+            launcher.send_signal(signal.SIGHUP)
+            launcher.send_signal(signal.SIGTERM)
+            code, report = self.finish(launcher, 10)
+        self.assertEqual(code, 2, report)
+        self.assertEqual(report_values(report, "outcome"), ["no-verdict"], report)
+        self.assertEqual(report_values(report, "cause"), ["cancelled"], report)
+        self.assertNotIn("Traceback", report[-1])
+
+    def test_the_reply_wait_ends_after_the_output_grace(self) -> None:
+        # A reply FIFO that no reader opens, after a complete guest run: given up 10 s past the deadline.
+        with tempfile.TemporaryDirectory() as name:
+            d = Path(name)
+            os.mkfifo(d / "reply")
+            (d / "request").write_bytes(b"book bytes")
+            started = time.monotonic()
+            code, report = self.finish(self.start(d, ["--request", str(d / "request"), "--reply", str(d / "reply"),
+                                                      "--deadline-ms", "1000"]), 30)
+            took = time.monotonic() - started
+        self.assertEqual(code, 2, report)
+        self.assertIn("cause reply-unwritable", report)
+        self.assertIn("cause deadline", report)
+        self.assertEqual(report[-2], "outcome no-verdict")
+        self.assertLess(took, 25)
+
+    def test_an_unread_report_ends_within_its_grace(self) -> None:
+        # The report goes to fd 1 (the reply goes to a file), a pipe already full that is never read.
+        # After a stop at the deadline, and after a guest report with a cause, the report's write is
+        # given up 10 s after it starts, and the launcher exits 2 (review R2-F1).
+        for case in ("request-deadline", "guest-cause"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as name:
+                d = Path(name)
+                env: dict[str, str] = {}
+                if case == "request-deadline":
+                    os.mkfifo(d / "request")
+                else:
+                    (d / "request").write_bytes(b"book bytes")
+                    env["GUEST_REPORT"] = "arta-launch 1\\ncause no-readiness\\noutcome no-verdict\\n"
+                read_end, write_end = full_pipe()
+                try:
+                    started = time.monotonic()
+                    launcher = self.start(d, ["--request", str(d / "request"), "--reply", str(d / "reply"),
+                                              "--deadline-ms", "1000"], stdout=write_end, environment=env)
+                    try:
+                        code = launcher.wait(timeout=30)
+                    except subprocess.TimeoutExpired:
+                        launcher.kill()
+                        launcher.wait()
+                        self.fail("the launcher was still running after 30 s")
+                    took = time.monotonic() - started
+                finally:
+                    os.close(read_end)
+                    os.close(write_end)
+                self.assertEqual(code, 2)
+                self.assertLess(took, 25)
+
+    def test_group_signals_during_cleanup(self) -> None:
+        # Each cleanup command sends TERM to the launcher's private group before recording
+        # completion. A command in that group dies before it can write its marker.
+        stand_in = f"""#!{sys.executable}
+import os, signal, sys
+from pathlib import Path
+args = sys.argv[1:]
+parent = os.getppid()
+root = Path(__file__).parent
+if args[0] == 'info':
+    print('{{}}')
+elif args[0] == 'run':
+    if '--privileged' in args:
+        print({ROOT!r}, end='')
+    else:
+        (root / 'guest').write_text(args[args.index('--name') + 1])
+        os.kill(parent, signal.SIGHUP)
+        signal.alarm(5)
+        signal.pause()
+elif args[0] in ('rm', 'container'):
+    assert os.getpgid(parent) == parent
+    os.killpg(parent, signal.SIGTERM)
+    (root / args[0]).write_text(args[-1])
+    if args[0] == 'container':
+        print('Error response from daemon: No such container:', args[-1], file=sys.stderr)
+        sys.exit(1)
+    print(args[-1])
+"""
+        with tempfile.TemporaryDirectory() as name:
+            d = Path(name)
+            launcher = self.start(d, ["--request", "-", "--reply", str(d / "reply")], stand_in=stand_in)
+            code, report = self.finish(launcher, 15)
+            self.assertEqual(code, 2, report)
+            self.assertEqual(report_values(report, "cause"), ["cancelled"], report)
+            for command in ("rm", "container"):
+                with self.subTest(command=command):
+                    self.assertTrue((d / command).exists(), report)
+                    self.assertEqual((d / command).read_text(), (d / "guest").read_text())
+            self.assertIn("container-removed yes", report)
+
+    def test_alarm_during_cleanup(self) -> None:
+        stand_in = """#!/bin/sh
+case "$1" in
+  info) echo '{}' ;;
+  run) exit 125 ;;
+  rm|container) kill -ALRM "$PPID" ;;
+esac
+"""
+        with tempfile.TemporaryDirectory() as name:
+            d = Path(name)
+            launcher = self.start(d, ["--request", "-", "--reply", str(d / "reply")], stand_in=stand_in)
+            code, report = self.finish(launcher, 10)
+            self.assertEqual(code, 2, report)
+            self.assertIn("container-removed no", report)
+            self.assertEqual(report[-3:], ["cause isolation-profile-unverifiable", "outcome no-verdict", ""])
+
+    def stopped_call(self, *responses: subprocess.CompletedProcess[bytes] | Exception
+                     ) -> tuple[list[str], list[list[str]]]:
+        """The report and Docker argv for a failed call with the given CLI responses."""
+        with tempfile.TemporaryDirectory() as name:
+            d = Path(name)
+            request = d / "request"
+            request.write_bytes(b"request")
+            argv = ["launcher", "--request", str(request), "--reply", str(d / "reply"),
+                    "--image-ref", "arta@sha256:" + "0" * 64, "--closer-digest", "0" * 64,
+                    "--program", "arta-worker"]
+            with (patch.object(launch_macos, "docker", side_effect=responses) as cli,
+                  patch.object(sys, "argv", argv), patch.object(signal, "signal"),
+                  patch.object(signal, "setitimer"), tempfile.TemporaryFile(mode="w+") as report,
+                  patch.object(sys, "stdout", report)):
+                self.assertEqual(launch_macos.main(), 2)
+                report.seek(0)
+                return report.read().splitlines(), [c.args[0] for c in cli.call_args_list]
+
+    def test_stop_escaping_run_still_reports(self) -> None:
+        absent = subprocess.CompletedProcess(["docker"], 1, b"", b"")
+        with patch.object(launch_macos, "run", side_effect=launch_macos.Cancelled()):
+            lines, calls = self.stopped_call(absent, absent)
+        self.assertEqual((calls, report_values(lines, "container-removed")), ([], []))
+        self.assertEqual(lines[-2:], ["cause cancelled", "outcome no-verdict"])
+
+    def test_stop_escaping_run_after_spawn_with_absent_container(self) -> None:
+        info = subprocess.CompletedProcess(["docker"], 0, b"{}", b"")
+        name = "arta-closer-" + "0" * 32
+        missing = f"Error response from daemon: No such container: {name}\n".encode()
+        removal = subprocess.CompletedProcess(["docker"], 0, b"", missing)
+        inspection = subprocess.CompletedProcess(["docker"], 1, b"", missing)
+        alarm = PropertyMock(side_effect=launch_macos.DeadlineReached)
+        with (patch.object(uuid, "uuid4", return_value=uuid.UUID(int=0)),
+              patch.object(launch_macos.Cancelled, "cause", alarm)):
+            lines, calls = self.stopped_call(info, info, launch_macos.Cancelled(), removal, inspection)
+        self.assertEqual(calls[2][0], "run")
+        self.assertEqual(calls[2][calls[2].index("--name") + 1], name)
+        self.assertEqual(calls[3:], [["rm", "-f", name], ["container", "inspect", name]])
+        self.assertEqual(lines[-3:], ["container-removed unknown", "cause deadline", "outcome no-verdict"])
+
+    def test_alarm_inside_cancellation_handler_keeps_the_container(self) -> None:
+        info = subprocess.CompletedProcess(["docker"], 0, b"{}", b"")
+        mounts = subprocess.CompletedProcess(["docker"], 0, ROOT.encode(), b"")
+        for phase, before in (("probe", [info, info]), ("guest", [info, info, mounts])):
+            # Reading stop.cause in run's outer handler delivers the pending alarm.
+            alarm = PropertyMock(side_effect=launch_macos.DeadlineReached)
+            with self.subTest(phase=phase), patch.object(launch_macos.Cancelled, "cause", alarm):
+                lines, calls = self.stopped_call(*before, launch_macos.Cancelled(), info, info)
+                alarm.assert_called_once_with()
+                stopped = calls[len(before)]
+                name = stopped[stopped.index("--name") + 1]
+                self.assertEqual(calls[len(before) + 1:], [["rm", "-f", name], ["container", "inspect", name]])
+                self.assertEqual(lines[-3:], ["container-removed no", "cause deadline", "outcome no-verdict"])
+
+    def test_failed_guest_cli_keeps_the_container(self) -> None:
+        info = subprocess.CompletedProcess(["docker"], 0, b"{}", b"")
+        mounts = subprocess.CompletedProcess(["docker"], 0, ROOT.encode(), b"")
+        for code in (125, -signal.SIGKILL):
+            with self.subTest(code=code):
+                guest = subprocess.CompletedProcess(["docker"], code, b"", b"")
+                lines, calls = self.stopped_call(info, info, mounts, guest, info, info)
+                name = calls[3][calls[3].index("--name") + 1]
+                self.assertEqual(calls[4:], [["rm", "-f", name], ["container", "inspect", name]])
+                self.assertIn(f"container-exit {code}", lines)
+                self.assertIn("container-removed no", lines)
+                self.assertEqual(lines[-1], "outcome no-verdict")
+
+    def test_absence_alone_cannot_confirm_removal(self) -> None:
+        # A create request may still be in flight. Docker rm -f can exit zero on a miss.
+        name = "arta-closer-test"
+        missing = f"Error response from daemon: No such container: {name}\n".encode()
+        acknowledged = f"{name}\n".encode()
+        for status, stdout, stderr, diagnostic, expected in (
+            (0, b"", missing, missing, "unknown"), (1, b"", missing, missing, "unknown"),
+            (0, b"other\n", b"", missing, "unknown"), (0, b"other\n" + acknowledged, b"", missing, "unknown"),
+            (0, acknowledged, b"", b"Error: No such container: other", "unknown"),
+            (0, acknowledged, b"", b"cannot connect to daemon", "unknown"),
+            (0, acknowledged, b"", missing, "yes"),
+        ):
+            removal = subprocess.CompletedProcess(["docker"], status, stdout, stderr)
+            inspection = subprocess.CompletedProcess(["docker"], 1, b"", diagnostic)
+            with (self.subTest(removal=removal, inspection=inspection),
+                  patch.object(launch_macos, "docker", side_effect=[removal, inspection])):
+                self.assertEqual(launch_macos.remove_container(name), expected)
+
+    def test_container_stops(self) -> None:
+        info = subprocess.CompletedProcess(["docker"], 0, b"{}", b"")
+        mounts = subprocess.CompletedProcess(["docker"], 0, ROOT.encode(), b"")
+        timeout = subprocess.TimeoutExpired(["docker", "run"], 60)
+        for phase, error, cause in (
+            ("probe", launch_macos.Cancelled(), "cancelled"),
+            ("probe", launch_macos.DeadlineReached(), "deadline"),
+            ("probe", timeout, "isolation-profile-unverifiable"),
+            ("guest", OSError("unavailable"), "container-unavailable"),
+        ):
+            with self.subTest(phase=phase, error=type(error)):
+                before = [info, info] if phase == "probe" else [info, info, mounts]
+                lines, calls = self.stopped_call(*before, error, info, info)
+                self.assertEqual(lines[-2:], [f"cause {cause}", "outcome no-verdict"])
+                stopped = calls[len(before)]
+                self.assertIn("--name", stopped)
+                container = stopped[stopped.index("--name") + 1]
+                self.assertEqual(calls[len(before) + 1:], [["rm", "-f", container], ["container", "inspect", container]])
+                self.assertIn("container-removed no", lines)
+                if phase == "probe":
+                    self.assertIn("request-read no", lines)
+                    self.assertIn("--privileged", stopped)
+
+    def test_unconfirmed_removal_still_reports_the_stop(self) -> None:
+        guest_timeout = subprocess.TimeoutExpired(["docker", "run"], 1)
+        info = subprocess.CompletedProcess(["docker"], 0, b"{}", b"")
+        mounts = subprocess.CompletedProcess(["docker"], 0, ROOT.encode(), b"")
+        for error in (OSError("unavailable"), subprocess.TimeoutExpired(["docker"], 60),
+                      subprocess.CompletedProcess(["docker"], -signal.SIGTERM, b"", b""),
+                      subprocess.CompletedProcess(["docker"], 1, b"", b"cannot connect to daemon"),
+                      subprocess.CompletedProcess(["docker"], 1, b"", b"Error: No such container: other")):
+            for removal, inspection in ((error, info), (info, error), (error, error)):
+                with self.subTest(removal=removal, inspection=inspection):
+                    lines, calls = self.stopped_call(info, info, mounts, guest_timeout, removal, inspection)
+                    self.assertEqual([c[0] for c in calls[-2:]], ["rm", "container"])
+                    expected = "no" if inspection is info else "unknown"
+                    self.assertIn(f"container-removed {expected}", lines)
+                    self.assertEqual(lines[-2:], ["cause deadline", "outcome no-verdict"])
+
+    def test_large_deadline_fits_the_timer(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            d = Path(name)
+            launcher = self.start(d, ["--request", "-", "--reply", str(d / "reply"),
+                                      "--deadline-ms", str(2**63 - 1)])
+            code, report = self.finish(launcher, 10)
+            self.assertEqual(code, 0, report)
+            self.assertIn("outcome complete", report)
+
+    def test_the_guest_gets_the_time_left(self) -> None:
+        # The guest's deadline is what remains of the launcher's, not the whole of it again.
+        with tempfile.TemporaryDirectory() as name:
+            d = Path(name)
+            (d / "request").write_bytes(b"book bytes")
+            launcher = self.start(d, ["--request", str(d / "request"), "--reply", str(d / "reply"),
+                                      "--deadline-ms", "600000"], environment={"ARGV_LOG": str(d / "argv")})
+            code, report = self.finish(launcher, 30)
+            words = (d / "argv").read_text().split()
+            self.assertEqual((d / "reply").stat().st_mode & 0o077, 0)
+        self.assertEqual(code, 0, report)
+        guest = int(words[words.index("--deadline-ms") + 1])
+        self.assertTrue(0 < guest < 600000, guest)
 
 
 if __name__ == "__main__":

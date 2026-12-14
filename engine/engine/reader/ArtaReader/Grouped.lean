@@ -1,6 +1,15 @@
 module
 public import ArtaReader.Parser
 
+/-!
+# Grouped-Operand Round-Trip Verification (R4)
+
+Verifies that admitting a `BookTable` neither hijacks built-in productions nor breaks book-row
+round-tripping. Using fresh synthetic marks (`markName`), `checkFixedEntries` confirms built-in
+forms parse identically under `table` and `.empty`, `checkGroupedRows` confirms each book row
+recovers itself across its admitted spacing and outer-parenthesis masks, and a vocabulary check
+rejects book phrase words that shadow visible names in `scope`. -/
+
 public section
 namespace ArtaReader
 open Lean
@@ -74,7 +83,7 @@ Ordinary tuple and grouping productions take part even in a term-only book. -/
 def checkGroupedRows (scope : Scope) (Γ : Binders) (t : BookTable) : Search Unit := do
   for word in t.vocabulary do
     let id ← Lexicon.check .phraseWord word
-    if (id.findLocal Γ).isSome || !((Library.atScope scope).candidates scope id).isEmpty then
+    if (← id.findLocal Γ).isSome || !((Library.atScope scope).candidates scope id).isEmpty then
       throw s!"phrase word '{word}' conflicts with a visible name"
   checkFixedEntries scope Γ t
   for i in List.finRange t.rows.length do

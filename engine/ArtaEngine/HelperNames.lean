@@ -2,6 +2,11 @@ module
 public import ArtaEngine.GeneratedName
 
 public section
+/-! # Worker-side helper symbol names
+
+Map a book declaration's `HelperInterface.Origin` and specialization index to opaque worker symbols
+(`Arta.Book` and `Arta.ViewEquation`, recoverable via `Origin.fromWorkerName?`) and to its real
+defining equation (`Arta.Equation`). -/
 namespace ArtaEngine.HelperInterface
 open Lean
 

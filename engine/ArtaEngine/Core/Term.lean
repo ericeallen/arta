@@ -1,24 +1,110 @@
 module
 public import ArtaEngine.Core.Types
 
+/-!
+# Terms of the sealed core
+
+This file defines how the engine represents a Lean term, and the operations that the proof rules
+use on terms: substitution, reduction, comparison, and the contexts that terms are checked in.
+Every proof the engine checks becomes a term built here, so this is a good file to read first.
+
+## Three design decisions
+
+**A term's type says what it may refer to.** A term has type `Tm I u s`.
+- `I` is the *interface*: the fixed set of global declarations (definitions, theorems, inductive
+  types) that the term may name.
+- `u` is the number of universe parameters in scope.
+- `s` is the *scope*: the binders the term sits under, innermost first.
+
+A variable is not a number but a position, `At x s`: evidence that binder `x` occurs in `s`. So a
+term that mentions a variable out of scope, or a global outside its interface, cannot be built at
+all, and that mistake is a type error in the engine rather than a bug found by testing. This is the
+*intrinsically scoped* representation of terms. Lean's own `Expr` uses plain numbers for bound
+variables, and checks that they are in scope as it runs.
+
+**Every step costs fuel.** The operations here return `Work α` (see `Types.lean`): a computation
+that runs on a fixed allowance and either succeeds, refuses its input with a reason, or stops
+because the allowance ran out. Building a node and taking one apart each spend one unit. The
+constructors of `Tm` are private, so no code outside this file can build or take apart a term
+without paying for each node it touches. The derived `SizeOf`
+instance is turned off for the same reason: it would be a way to recurse over a term for free.
+
+**Clients see one layer at a time.** `Layer` describes a single node of a term with its children
+left abstract. Clients take a term apart with `Tm.view`, which returns its top layer, and build one
+with `Tm.build`, which takes a layer. A traversal such as `Tm.fold` is written once, over layers,
+and the client supplies the step for one node. (In the vocabulary of recursion schemes, `Layer` is
+the term's pattern functor.) Going through layers lets this file hide two things: the binder hints,
+names and visibility kept only for printing, which no rule may depend on; and the constructors.
+
+## The eight kinds of node
+
+| Node    | Meaning                                         | In Lean's `Expr`      |
+|---------|-------------------------------------------------|-----------------------|
+| `var`   | a bound variable                                | `bvar`                |
+| `const` | a global declaration, at universe levels        | `const`               |
+| `sort`  | a universe, `Sort l`                            | `sort`                |
+| `lit`   | a natural-number or string literal              | `lit`                 |
+| `app`   | an application `f a`                            | `app`                 |
+| `proj`  | field `i` of a value of a structure type        | `proj`                |
+| `bind`  | `∀ x : A, B` (`pi`) or `fun x : A => b` (`lam`) | `forallE`, `lam`      |
+| `letE`  | `let x : A := v; b`                             | `letE`                |
+
+Lean's metavariables, free variables and metadata have no counterpart: the core works only with
+fully elaborated terms whose free variables are positions in a scope.
+
+## The parts of this file
+
+1. Terms and layers: `Layer`, `Tm`, `Tm.build`, `Tm.view` and the folds.
+2. Moving a term to another scope: renaming (`Tm.thin`, `Tm.weaken`), substitution (`Tm.subst`,
+   `Tm.instantiate`) and universe levels (`Tm.instantiateLevels`).
+3. Moving a term to another interface: `Rebase`.
+4. What a term refers to: `Tm.references`.
+5. Comparing terms: `Tm.same`.
+6. Reduction to weak head normal form: `Tm.whnf`.
+7. Goals: a term together with where in the author's text it came from, so that a message can
+   point at the words the author wrote.
+8. Contexts: the assumptions and definitions that a proof step is checked under.
+
+## Lean notation used here
+
+- An argument in braces, such as `{s : Scope}`, is implicit: Lean infers it from the others.
+- A `private` name is visible only in this file. Privacy is how the file keeps its invariants.
+- A `partial def` is a function whose termination Lean does not prove. Here each recursive step
+  spends fuel, so the allowance bounds it.
+- Inside `do`, `← e` runs the computation `e` and uses its result.
+- `refuse "…"` ends the computation by refusing the input, with that reason.
+-/
+
 public section
 namespace ArtaEngine.Core
 
+/-! ## Terms and layers -/
+
+/-- How a binder's argument is supplied, as Lean prints it: `(x)`, `{x}`, `⦃x⦄` or `[x]`.
+Kept for printing only. -/
 inductive Visibility where | explicit | implicit | strictImplicit | instImplicit
   deriving BEq, Inhabited, Hashable
 
+/-- What a binder carries for printing: its name and visibility. No rule may depend on it. -/
 structure Hint where
   name : Lean.Name := .anonymous
   visibility : Visibility := .explicit
   deriving BEq, Inhabited, Hashable
 
+/-- The two binders: a dependent function type `∀ x : A, B`, or a function `fun x : A => b`. -/
 inductive Binding where | pi | lam
   deriving BEq, Hashable
 
+/-- A literal value. -/
 inductive Literal where | nat (value : Nat) | str (value : String)
   deriving BEq, Hashable
 
-/-- One layer. Its two parameters specify what a client sees at binders and at children. -/
+/-- One node of a term, with its children of type `child`. Its two parameters say what a client
+sees at binders (`H`, the hint, or `Unit` when hints are hidden) and at children (`child`, which is
+`Tm` for one step of inspection, or a client's result type for a fold).
+
+A node under a binder, the body of `bind` and `letE`, is at the scope extended by that binder,
+`id :: s`. That is how the scope index tracks which variables each subterm may mention. -/
 inductive Layer (I : Frozen) (u : Nat) (H : Type) (child : Scope → Type) : Scope → Type where
   | var {s : Scope} {b : BinderId} (pos : At b s) : Layer I u H child s
   | const {s : Scope} (g : Global I) (levels : Vector (Level u) g.header.arity) : Layer I u H child s
@@ -45,6 +131,8 @@ private def Layer.mapM {m : Type → Type} [Monad m] {H H' : Type} {C D : Scope 
 
 -- The generated SizeOf instance would give clients a second, unmetered fold.
 set_option genSizeOf false in
+/-- A term. Its constructors mirror `Layer`'s and are private: code outside this file builds a
+term with `Tm.build` and inspects one with `Tm.view`, and both are metered. -/
 inductive Tm (I : Frozen) (u : Nat) : Scope → Type where
   | private ofVar {s : Scope} {b : BinderId} (pos : At b s) : Tm I u s
   | private ofConst {s : Scope} (g : Global I) (levels : Vector (Level u) g.header.arity) : Tm I u s
@@ -55,7 +143,9 @@ inductive Tm (I : Frozen) (u : Nat) : Scope → Type where
   | private ofBind {s : Scope} (kind : Binding) (id : BinderId) (hint : Hint) (domain : Tm I u s) (body : Tm I u (id :: s)) : Tm I u s
   | private ofLetE {s : Scope} (id : BinderId) (hint : Hint) (nondep : Bool) (type value : Tm I u s) (body : Tm I u (id :: s)) : Tm I u s
 
-/-- All local references, constant levels, projections and binder bodies are in range by type. -/
+/-- Build one node from a layer, for one unit of fuel. The layer's type already guarantees that
+every variable, universe argument, field index and binder body is in range, so there is nothing
+left to check here. A `let` keeps only its binder's name, since a let has no visibility. -/
 def Tm.build (layer : Layer I u Hint (Tm I u) s) : Work (Tm I u s) := do
   Work.spend
   return match layer with
@@ -68,6 +158,7 @@ def Tm.build (layer : Layer I u Hint (Tm I u) s) : Work (Tm I u s) := do
     | .bind k b h d e => .ofBind k b h d e
     | .letE b h n d v e => .ofLetE b {name := h.name} n d v e
 
+/-- Take one node apart, for one unit of fuel, presenting its binder hints through `hint`. -/
 private def Tm.unpack {H : Type} (hint : Hint → H) (term : Tm I u s) :
     Work (Layer I u H (Tm I u) s) := do
   Work.spend
@@ -81,8 +172,10 @@ private def Tm.unpack {H : Type} (hint : Hint → H) (term : Tm I u s) :
     | .ofBind k b h d e => .bind k b (hint h) d e
     | .ofLetE b h n d v e => .letE b (hint h) n d v e
 
+/-- The top layer with its hints, for the code in Core that installs declarations. -/
 def Tm.installLayer (e : Tm I u s) := e.unpack id
 
+/-- The top layer with its hints hidden. This is how rules inspect a term. -/
 def Tm.view (e : Tm I u s) := e.unpack (fun _ => ())
 
 /-- The algebra receives the results for the children. No term or attached hint is exposed. -/
@@ -102,18 +195,30 @@ partial def Tm.foldHints {C : Scope → Type} (algebra : ∀ {w}, Layer I u Hint
 def Tm.rewrite (step : ∀ {w : Scope}, Tm I u w → Work (Tm I u w)) (e : Tm I u s) : Work (Tm I u s) :=
   e.foldHints fun layer => do step (← Tm.build layer)
 
+/-- The same term with every hint cleared. -/
 def Tm.stripHints (e : Tm I u s) : Work (Tm I u s) :=
   e.fold fun layer => Tm.build (Id.run (layer.mapM (fun _ => {}) pure))
 
+/-- The global named `name` at the given universe levels. Refuses an unknown name or the wrong
+number of levels. -/
 def Tm.global (name : Lean.Name) (levels : Array (Level u)) : Work (Tm I u s) := do
   let g ← I.resolve name
   if h : levels.size = g.header.arity then Tm.build (.const g ⟨levels, h⟩)
   else refuse "wrong number of universe arguments"
 
+/-! ## Moving a term to another scope
+
+A *renaming* maps each variable of scope `s` to a variable of scope `t`. A *substitution* maps
+each variable of `s` to a whole term at `t`. Both are total functions on positions, so a
+substitution cannot leave a variable unmapped. Both are carried under binders by extending them
+with the new binder, which maps to itself. -/
+
 abbrev Renaming (s t : Scope) := ∀ {x : BinderId}, At x s → Work (At x t)
 abbrev Substitution (I : Frozen) (u : Nat) (s t : Scope) :=
   ∀ {x : BinderId}, At x s → Work (Tm I u t)
 
+/-- The one traversal behind renaming and substitution: rebuild every node, map each variable
+with `onVar`, and extend the map with `under` when passing a binder. -/
 private partial def Tm.transport {M : Scope → Scope → Type}
     (onVar : ∀ {a b}, M a b → Substitution I u a b)
     (under : ∀ {a b}, M a b → (x : BinderId) → M (x :: a) (x :: b))
@@ -134,9 +239,11 @@ private def underRenaming (r : Renaming s t) (b : BinderId) : Renaming (b :: s) 
   | _, .here => do Work.spend; return .here
   | _, .there p => do Work.spend; return .there (← r p)
 
+/-- Rename the variables of a term. -/
 def Tm.thin (r : Renaming s t) (e : Tm I u s) : Work (Tm I u t) :=
   e.transport (M := Renaming) (fun {_ _} r {_} i => do Tm.build (.var (← r i))) underRenaming (@r)
 
+/-- The same term, valid under one more binder `b`. -/
 def Tm.weaken (b : BinderId) (e : Tm I u s) : Work (Tm I u (b :: s)) :=
   e.thin fun i => pure (.there i)
 
@@ -145,9 +252,12 @@ private def underSubstitution (sub : Substitution I u s t) (b : BinderId) :
   | _, .here => Tm.build (.var .here)
   | _, .there p => do Work.spend; (← sub p).weaken b
 
+/-- Replace every variable of a term by a term. -/
 def Tm.subst (sub : Substitution I u s t) (e : Tm I u s) : Work (Tm I u t) :=
   e.transport (M := Substitution I u) (fun {_ _} r {_} i => r i) underSubstitution (@sub)
 
+/-- Substitute `arg` for a body's innermost bound variable: from the body `b` of `fun x => b`
+and an argument `a`, the term `b[x := a]`. -/
 def Tm.instantiate {b : BinderId} (body : Tm I u (b :: s)) (arg : Tm I u s) : Work (Tm I u s) :=
   body.subst replace
 where
@@ -190,6 +300,13 @@ def Tm.instantiateLevels {v : Nat} {s : Scope} (σ : Vector (Level v) u) (e : Tm
       return .done false
     if unchanged then return h ▸ e
   e.substituteLevels σ
+
+/-! ## Moving a term to another interface
+
+As a book is checked, its interface grows declaration by declaration. A term formed against an
+earlier interface is carried into a later one by mapping each global it mentions. `Tm.rebase` also
+renames the term's variables into a target scope; `Inclusion.term`, which carries a term into the
+grown interface, keeps its scope. -/
 
 /-- How a term moves from interface `I` to interface `J` at a target scope `t`. Each constant,
 at its levels, becomes a term of `J` at `t`, and each projection owner becomes a global of `J`
@@ -270,6 +387,8 @@ def Rebase.inclusion (J I : Frozen) {u : Nat} {t : Scope} : Rebase J I u t where
     if same : h.header.fields.getD 0 = g.header.fields.getD 0 then return ⟨h, same⟩
     else refuse s!"global differs in the containing interface: {g.header.name}"
 
+/-! ## What a term refers to -/
+
 /-- What a term refers to, as plain data: its free variables, as offsets into its scope with the
 innermost binder at 0, ascending; and its globals, distinct, in first-occurrence order. -/
 structure References where
@@ -308,6 +427,11 @@ def Tm.references (e : Tm I u s) : Work References := do
   (← e.collect 0 {}).finish
 
 
+/-! ## Comparing terms -/
+
+/-- Two notions of equality. `kernel` ignores binder hints, as Lean's kernel does. `exact` also
+requires the same hints, for records that must reproduce what the author wrote. Neither
+unfolds anything: terms that are equal only after reduction are not `same`. -/
 inductive Equality where | kernel | exact
   deriving BEq
 
@@ -342,6 +466,20 @@ partial def Tm.same (mode : Equality) {s t : Scope} (a : Tm I u s) (b : Tm I u t
 def Tm.sameKernel {s t : Scope} (a : Tm I u s) (b : Tm I u t) : Work Bool :=
   a.same .kernel b
 
+/-! ## Reduction
+
+Reduction rewrites a term into a simpler one with the same meaning. The engine uses five kinds of
+step, named as in the type theory literature:
+- β: a function applied to an argument, `(fun x => b) a`, steps to `b[x := a]`;
+- ζ: `let x := v; b` steps to `b[x := v]`;
+- δ: a transparent global steps to its definition;
+- ι: a recursor applied to a constructor steps by the matching rule, as `Nat.rec z s 0` steps to
+  `z`;
+- projection: field `i` of a constructor application steps to that constructor's `i`th field.
+
+β, ζ and projection need nothing but the term. δ and ι need the bodies of definitions and
+recursor rules, which a `Reduction` supplies. -/
+
 /-- A shaped environment supplies the checked bodies at these universe arguments: the
 transparent definitions (δ) and each recursor's rules (ι), by rule position.
 The pilot can also work over an opaque interface. -/
@@ -351,6 +489,7 @@ structure Reduction (I : Frozen) (u : Nat) (s : Scope) where
   private iota : (g : Global I) → Vector (Level u) g.header.arity → Nat → Work (Option (Tm I u s)) :=
     fun _ _ _ => pure none
 
+/-- An environment that unfolds nothing, so that only β, ζ and projection steps apply. -/
 def Reduction.opaqueOnly : Reduction I u s := ⟨fun _ _ => pure none, fun _ _ _ => pure none⟩
 
 /-- The specialized closed body available for δ-credit at this global. -/
@@ -396,7 +535,12 @@ private def Tm.iota (defs : Reduction I u s) (head : Tm I u s) (args : List (Tm 
   let rest := args.take before ++ ctorArgs.drop info.parameters ++ args.drop (before + r.indices + 1)
   return some (← rest.foldlM (fun f x => Tm.build (.app f x)) rhs)
 
-/-- Weak head reduction shares the caller's balance with substitution, approved
+/-- Reduce a term to weak head normal form: take reduction steps at the head of the term until
+none applies. Only the head is reduced. In `(fun x => x) (f ((fun y => y) a))` the outer
+application steps to `f ((fun y => y) a)`, which is in weak head normal form, though its argument
+could still step. This is the reduction a rule needs to see what kind of term it has.
+
+Weak head reduction shares the caller's balance with substitution, approved
 delta bodies, recursor rules and projection spines. Closer credit has a separate semantic domain. -/
 partial def Tm.whnf (e : Tm I u s) (defs : Reduction I u s := .opaqueOnly) : Work (Tm I u s) := do
   match ← e.view with
@@ -426,6 +570,13 @@ partial def Tm.whnf (e : Tm I u s) (defs : Reduction I u s := .opaqueOnly) : Wor
     Tm.build (.proj g field base)
   | _ => return e
 
+/-! ## Goals
+
+A *goal* is a claim to be proved, together with its origin: where in the author's text the claim
+came from. The origin lets a message point at the words the author wrote, and lets the engine
+tell a formula the author wrote from one the engine produced. Each operation on goals keeps
+the origin in step with the claim. -/
+
 set_option genSizeOf false in
 /-- The rule receives the goal and its unreduced origin together. The reader supplies
 the written tree and elaborates with the identity selected from that tree. -/
@@ -434,10 +585,12 @@ structure Goal (I : Frozen) (u : Nat) (s : Scope) where
   claim : Tm I u s
   origin : FormulaOrigin
 
+/-- A goal the author wrote, at its origin in the text. -/
 def Goal.written (origin : FormulaOrigin) (claim : Tm I u s) : Work (Goal I u s) := do
   Work.spend
   return ⟨claim, origin⟩
 
+/-- A goal the engine generated at a binder of a sentence. -/
 def Goal.generated (id : BinderId) (claim : Tm I u s) : Work (Goal I u s) := do
   Work.spend
   return ⟨claim, .generated id⟩
@@ -445,6 +598,7 @@ def Goal.generated (id : BinderId) (claim : Tm I u s) : Work (Goal I u s) := do
 /-- An engine-supplied term has no written binder. -/
 def Goal.supplied (claim : Tm I u s) : Goal I u s := ⟨claim, .supplied⟩
 
+/-- The same goal, valid under one more binder. -/
 def Goal.weaken (goal : Goal I u s) (x : BinderId) : Work (Goal I u (x :: s)) := do
   return ⟨← goal.claim.weaken x, goal.origin⟩
 
@@ -454,6 +608,7 @@ def Goal.subst (goal : Goal I u s) (sub : Substitution I u s t) : Work (Goal I u
   let origin := if let .ofVar _ := goal.claim then .supplied else goal.origin
   return ⟨← goal.claim.subst @sub, origin⟩
 
+/-- Substitute `value` for the goal's innermost bound variable, the head of its scope. -/
 def Goal.instantiate {x : BinderId} (goal : Goal I u (x :: s)) (value : Tm I u s) : Work (Goal I u s) :=
   goal.subst fun {_} pos => match pos with
     | .here => pure value
@@ -587,7 +742,15 @@ def checkTake.expose (goal : Goal I u s) (name : Option Ident) (defs : Reduction
       if unique then .app (.app .supplied rest) .supplied else rest
   return ⟨levels.toArray, domain, exposed, bound, ⟨body, origin⟩⟩
 
-/-- The reader proposes the exact sort of a data domain, at the original universe parameters. -/
+/-! ## Contexts
+
+A *context* is the list of assumptions and local definitions that a proof step is checked under,
+outermost first, such as `V : Type`, `v : V` and `h : v ≠ 0`. Type theory calls such a list a
+*telescope*, because each entry's type may mention the entries before it. A context's index is
+its scope, so a term at scope `s` is exactly a term that may mention the context's entries. -/
+
+/-- Whether a local is a proof of a proposition (a fact) or a value of a type (data). The reader
+proposes the exact sort of a data domain, at the original universe parameters. -/
 inductive Class (u : Nat) where
   | proposition
   | data (sort : Level u)
@@ -596,20 +759,25 @@ def Class.role : Class u → Role
   | .proposition => .fact
   | .data _ => .dataVar
 
+/-- One entry of a context: an assumption `x : A`, or a definition `x : A := v`. -/
 private inductive Entry (I : Frozen) (u : Nat) (s : Scope) where
   | assume (cls : Class u) (hint : Hint) (domain : Tm I u s)
   | define (cls : Class u) (name : Lean.Name) (nondep : Bool) (type value : Tm I u s)
 
+/-- A telescope of entries, indexed by the scope its entries form. -/
 private inductive Tel (I : Frozen) (u : Nat) : Scope → Type where
   | empty : Tel I u []
   | push {s : Scope} (tail : Tel I u s) (id : BinderId) (entry : Entry I u s) : Tel I u (id :: s)
 
 set_option genSizeOf false in
+/-- A context. It is built only by `Ctx.assume` and `Ctx.define`, which require the kernel to
+confirm each new entry, and it refuses two entries with the same binder. -/
 structure Ctx (I : Frozen) (u : Nat) (s : Scope) where
   private mk ::
   private tel : Tel I u s
   private ids : Std.HashSet BinderId
 
+/-- The context with no entries. -/
 def Ctx.empty : Work (Ctx I u []) := do Work.spend; return ⟨.empty, {}⟩
 
 private def Ctx.extend (ctx : Ctx I u s) (b : BinderId) (entry : Entry I u s) : Work (Ctx I u (b :: s)) := do
@@ -679,11 +847,14 @@ structure Formation (ctx : Ctx I u s) where
   private mk ::
   private confirm : Tm I u s → Class u → Option (Tm I u s) → Work Unit
 
+/-- Add the assumption `b : domain`, once the kernel confirms that `domain` is a type of
+class `cls`. -/
 def Ctx.assume (ctx : Ctx I u s) (formation : Formation ctx) (b : BinderId) (h : Hint)
     (domain : Tm I u s) (cls : Class u) : Work (Ctx I u (b :: s)) := do
   formation.confirm domain cls none
   ctx.extend b (.assume cls h domain)
 
+/-- Add the definition `b : type := value`, once the kernel confirms it. -/
 def Ctx.define (ctx : Ctx I u s) (formation : Formation ctx) (b : BinderId) (name : Lean.Name)
     (nondep : Bool) (type value : Tm I u s) (cls : Class u) : Work (Ctx I u (b :: s)) := do
   formation.confirm type cls (some value)
@@ -714,9 +885,11 @@ private def Tel.lookup : {w : Scope} → Tel I u w → {x : BinderId} → At x w
     Work.spend
     tail.lookup pos (fun i => do Work.spend; r (.there i))
 
+/-- The entry at a position, with its type and value moved into the context's own scope. -/
 def Ctx.lookup {x : BinderId} (ctx : Ctx I u s) (pos : At x s) : Work (Local I u s x) :=
   ctx.tel.lookup pos (fun i => pure i)
 
+/-- Whether closing a context makes a type (`∀` over its assumptions) or a value (`fun`). -/
 inductive Close where | type | value
 
 private def Tel.close (kind : Close) : {w : Scope} → Tel I u w → Tm I u w → Work (Tm I u [])
@@ -727,6 +900,8 @@ private def Tel.close (kind : Close) : {w : Scope} → Tel I u w → Tm I u w �
       | .define _ n flag d v => Layer.letE b {name := n} flag d v e
     tail.close kind (← Tm.build layer)
 
+/-- Close a term over the whole context: from `x : A ⊢ b`, the term `∀ x : A, b` or
+`fun x : A => b`. Definitions become `let`s. -/
 def Ctx.close (ctx : Ctx I u s) (kind : Close) (e : Tm I u s) := ctx.tel.close kind e
 
 /-- Read the presented telescope once and reuse its binder domains, hints and let values. -/

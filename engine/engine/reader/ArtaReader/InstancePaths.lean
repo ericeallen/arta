@@ -1,6 +1,17 @@
 module
 public import ArtaReader.World
 
+/-!
+# Superclass Diamond Equivalence Witnesses
+
+Produces explicit definitional-equality witnesses (`InstancePath`) whenever an elaborated formula
+uses `Star.star` or `RCLike.re`/`RCLike.im` on a scalar carrier `RealOrComplex`. Because Mathlib
+reaches `Star` (via `StarMul` vs `StarAddMonoid`) and `AddZero`'s `Add` (via `AddMonoid.toAdd` vs
+`AddSemigroup.toAdd`) along alternate superclass projection chains, `instanceWhnf` reduces both
+paths using only β, constructor projections, and the pinned `pathDefinitions`, certifying that the
+compared paths reach one common weak-head normal form.
+-/
+
 public section
 
 namespace ArtaReader
@@ -33,17 +44,20 @@ private def instanceWhnf (c : Context Γ) : Nat → Term Γ → Read (Term Γ)
 
 /-- Mathlib also reaches the additive star along the nonunital ring hierarchy.
 Construct this candidate from the very same RCLike witness supplied by the occurrence. -/
-private def additiveStar (c : Context Γ) (t r : Term Γ) : Read (Term Γ) := do
+private def additiveStar (c : Context Γ) (t : Term Γ) (r : Dictionary Γ) : Search (Dictionary Γ) := do
   let u ← c.universe t
   let semiring ← c.path r [`RCLike.toDenselyNormedField, `DenselyNormedField.toNormedField,
     `NormedField.toField, `Field.toCommRing, `CommRing.toNonUnitalCommRing,
     `NonUnitalCommRing.toNonUnitalNonAssocCommRing, `NonUnitalNonAssocCommRing.toNonUnitalNonAssocRing,
     `NonUnitalNonAssocRing.toNonUnitalNonAssocSemiring]
   let addMonoid ← c.path semiring [`NonUnitalNonAssocSemiring.toAddCommMonoid, `AddCommMonoid.toAddMonoid]
-  let addStar ← c.call `StarRing.toStarAddMonoid [u] #[t,semiring,← c.project `RCLike.toStarRing r]
-  let involutive ← c.call `StarAddMonoid.toInvolutiveStar [u] #[t,addMonoid,addStar]
+  let addStar ← c.fixedCall ⟨`StarRing.toStarAddMonoid, `StarAddMonoid⟩ [u]
+    #[t,semiring,← c.project `RCLike.toStarRing r]
+  let involutive ← c.fixedCall ⟨`StarAddMonoid.toInvolutiveStar, `InvolutiveStar⟩ [u] #[t,addMonoid,addStar]
   c.project `InvolutiveStar.toStar involutive
 
+/-- Witness that two superclass projection paths (`primary` and `alternative`) of the same class
+`type` reduce to one shared weak-head normal form (`normal`). -/
 structure InstancePath (Γ : Binders) where
   primary : Term Γ
   alternative : Term Γ
@@ -52,28 +66,31 @@ structure InstancePath (Γ : Binders) where
 
 /-- The additive homomorphism in re and im carries an AddZero dictionary. Mathlib
 4.36 takes its addition directly from the monoid. The release took the semigroup
-parent. Rebuild both complete dictionaries and require the same reduced addition. -/
-private def addZeroPath (c : Context Γ) (dict : Term Γ) : Read (Option (InstancePath Γ)) := do
+parent. Rebuild both complete dictionaries and require the same reduced addition.
+The rebuilt path starts at the monoid that the addition's own projection names, read as part of
+this path. -/
+private def addZeroPath (c : Context Γ) (dict : Term Γ) : Search (Option (InstancePath Γ)) := do
   unless dict.isAppOfArity `AddZero.mk 3 do return none
   let #[carrier, zero, add] := dict.getAppArgs | return none
   unless add.isAppOfArity `AddMonoid.toAdd 2 do return none
-  let #[t, m] := add.getAppArgs | return none
+  let #[t, _] := add.getAppArgs | return none
   unless t == carrier do throw "AddZero and its addition have different carriers"
+  let m ← FixedPath.parameter c ⟨`AddMonoid.toAddSemigroup, `AddSemigroup⟩ add 1
   let alt ← c.path m [`AddMonoid.toAddSemigroup, `AddSemigroup.toAdd]
   let u ← c.universe t
   let classType ← c.call `Add [u] #[t]
-  unless (← c.typeOf add) == classType && (← c.typeOf alt) == classType do
+  unless (← c.typeOf add) == classType && (← c.typeOf alt.term) == classType do
     throw "addition paths have different types"
   let common ← instanceWhnf c 128 add
-  unless (← instanceWhnf c 128 alt) == common do throw "addition paths have no common projection"
+  unless (← instanceWhnf c 128 alt.term) == common do throw "addition paths have no common projection"
   let rebuild := fun x => dict.getAppFn.apps #[t,zero,x]
-  let other := rebuild alt
+  let other := rebuild alt.term
   let ty ← c.typeOf dict
   unless ty == (← c.typeOf other) && ty == (← c.call `AddZero [u] #[t]) do throw "invalid AddZero witness"
   return some ⟨dict, other, ty, rebuild common⟩
 
 /-- Certificates use the fields of the homomorphism type the reader applied. -/
-private def homPaths (c : Context Γ) (result t : Term Γ) : Read (Array (InstancePath Γ)) := do
+private def homPaths (c : Context Γ) (result t : Term Γ) : Search (Array (InstancePath Γ)) := do
   let u ← c.universe t
   let mut paths := #[]
   for head in [`RCLike.re, `RCLike.im] do
@@ -89,7 +106,7 @@ private def homPaths (c : Context Γ) (result t : Term Γ) : Read (Array (Instan
 
 /-- Emit witnesses for the dictionary slots of the star and additive homomorphisms
 that occur in this reading. Each witness keeps both full paths and their common reduct. -/
-def instancePaths (c : Context Γ) (result : Term Γ) : Read (Array (InstancePath Γ)) := do
+def instancePaths (c : Context Γ) (result : Term Γ) : Search (Array (InstancePath Γ)) := do
   let mut evidence := #[]
   let usesStar := Term.occurs (.const `Star.star [.zero]) result
   for i in List.finRange Γ.length do
@@ -97,13 +114,16 @@ def instancePaths (c : Context Γ) (result : Term Γ) : Read (Array (InstancePat
     let t ← c.carrier (.var i)
     evidence := evidence ++ (← homPaths c result t)
     unless usesStar do continue
-    let primary ← c.operation `Star t
+    let primary := (← c.operation `Star t).term
     if !(primary.occurs result) then continue
-    let other ← additiveStar c t (← c.rc t)
+    let other := (← additiveStar c t (← c.rc t)).term
     let type ← c.typeOf primary
-    unless sameInterface type.toWireExpr (← c.typeOf other).toWireExpr && type.isAppOfArity `Star 1 &&
-        sameInterface (← type.lastArg).toWireExpr t.toWireExpr do
-      throw "instance-path certificate has mismatched types"
+    let otherType ← c.typeOf other
+    let argument ← type.lastArg
+    let mismatched := "instance-path certificate has mismatched types"
+    unless ← type.sameInterface otherType do throw mismatched
+    unless type.isAppOfArity `Star 1 do throw mismatched
+    unless ← argument.sameInterface t do throw mismatched
     let p ← instanceWhnf c 128 primary
     let q ← instanceWhnf c 128 other
     unless p == q do throw "instance paths did not reduce to one projection"
