@@ -1,6 +1,6 @@
 # The engine provides `arta check`.
 
-X-2 measured engine commit `74cbb60856955a52bb83331808254ead701765d4` on 2026-12-14.
+X-2 measured engine commit `5009b8c48478bb06006cae045b40820255416fc7` on 2026-12-15.
 
 Arta Lean is unchanged since v0.1.0, last replayed on 2026-12-14.
 

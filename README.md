@@ -25,7 +25,7 @@ The [rendered page](examples/zero_smul/rendered.html) shows each justification b
 ## Status
 
 <!-- BEGIN ARTA STATUS -->
-**v0.3.0** · The engine provides `arta check`. [Engine status](STATUS.md)
+**v0.3.1** · The engine provides `arta check`. [Engine status](STATUS.md)
 <!-- END ARTA STATUS -->
 
 This repository holds Arta's two tracks. Arta Lean checks by running your file's Lean, so it is for authors you trust.

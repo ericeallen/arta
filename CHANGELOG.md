@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.1
+
+- Clean up interrupted kernel inputs and publish the Definition of Arta
+
 ## v0.3.0
 
 - Check exported proofs of the eleven theorems with `arta check`, and publish the engine's controls

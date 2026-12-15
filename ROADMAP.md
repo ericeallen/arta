@@ -10,7 +10,7 @@ accepted, what must hold before it is tagged. The [status page](STATUS.md) says 
 | v0.1.0 | 2026-12-04 | Arta Lean | yes |
 | v0.2.0 | 2026-12-09 | The engine in the open | yes |
 | v0.3.0 | 2026-12-18 | Engine preview: `arta check` on exported proofs | yes |
-| v0.3.1 | — | Kernel input cleanup and the Definition | no |
+| v0.3.1 | — | Kernel input cleanup and the Definition | yes |
 | v0.4.0 | — | The Arta Lean MVP: your own theorems | no |
 | v0.4.1 | — | Importing Lean results into Arta Lean | no |
 | v0.5.0 | — | Hardened Arta Lean, safe for strangers' files | no |
