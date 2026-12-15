@@ -21,6 +21,7 @@ open Lean Meta Elab Term Command
 def fromFact (n : Nat) (_ : n = n := by assumption) : Nat := n
 
 def MyNat : Type := Nat
+def EqAlias (a b : Nat) : Prop := b = a
 def tensor (a b : Nat) : Nat := a + b
 infixl:70 " ⊗₆ " => tensor
 run_cmd Arta.Spelling.addInfixSpelling ``tensor "⊗₆" .global
@@ -41,7 +42,8 @@ private def compose (name : Name) (ctx : Telescope) (facts : Array Expr) (goal :
 
 /-- The runners' pipeline on `source`, as `ClauseReadingControls.checkText` runs it. -/
 private def checkText (refusal : Option String) (label : String) (interface : Interface)
-    (source : String) (goal : Expr) (frozen : Telescope := {}) (standing : FVarIdSet := {}) : TermElabM Unit := do
+    (source : String) (goal : Expr) (frozen : Telescope := {}) (standing : FVarIdSet := {})
+    (refusalLine : Option Nat := none) : TermElabM Unit := do
   let saved ← Term.saveState
   let failure ← try
       let ctx ← try Parser.headingTelescope interface (← Parser.parseStatement source) frozen standing
@@ -65,30 +67,40 @@ private def checkText (refusal : Option String) (label : String) (interface : In
         let (_, checked) ← (checkArtifact frozenContext parsed.proof goal type term).run {}
         Parser.validateParsedSurface interface ctx parsed checked.judgments (scope := {standing})
       pure none
-    catch e => pure (some (← e.toMessageData.toString))
+    catch e =>
+      let line := e.getRef.getPos?.map fun pos => ((FileMap.ofString source).toPosition pos).line
+      pure (some (← e.toMessageData.toString, line))
     finally saved.restore (restoreInfo := true)
   match refusal, failure with
   | none, none => logInfo m!"HEADING_ACCEPTED/{label}"
-  | some expected, some actual =>
-    if actual.contains expected then logInfo m!"HEADING_REFUSED/{label}: {expected}"
-    else logError m!"{label}: expected {expected}, got {actual}"
-  | none, some actual => logError m!"{label}: refused: {actual}"
+  | some expected, some (actual, line) =>
+    if !actual.contains expected then logError m!"{label}: expected {expected}, got {actual}"
+    else if refusalLine.isSome && line != refusalLine then
+      logError m!"{label}: expected a refusal on {refusalLine}, got {line}"
+    else logInfo m!"HEADING_REFUSED/{label}: {expected}"
+  | none, some (actual, _) => logError m!"{label}: refused: {actual}"
   | some expected, none => logError m!"{label}: accepted, expected {expected}"
 
 elab "#heading_text" : command => liftTermElabM do
-  let roots : Signature := [``Int, ``Fin, ``fromFact, ``MyNat, ``tensor, ``shift, ``of_not_not, ``True, ``True.intro, ``False, ``Eq, ``Eq.refl, ``rfl, ``Nat, ``OfNat.ofNat,
+  let roots : Signature := [``Int, ``Fin, ``fromFact, ``MyNat, ``EqAlias, ``tensor, ``shift, ``of_not_not, ``True, ``True.intro, ``False, ``Eq, ``Eq.refl, ``rfl, ``Nat, ``OfNat.ofNat,
     ``instOfNatNat, ``ArtaCore.Rule.note, ``ArtaCore.Rule.suffices, ``And, ``And.intro, ``Eq.symm,
     ``Eq.trans, ``Not, ``absurd, ``And.left, ``And.right, ``id, ``congrArg, ``HAdd.hAdd, ``instHAdd, ``instAddNat, ``Nat.add].foldl (·.insert ·) {}
   let decision ← Term.elabType (← `(decide ((0 : Nat) = 0) = true))
   Term.synthesizeSyntheticMVarsNoPostponing
   let decision ← instantiateMVars decision
   let roots := decision.getUsedConstants.foldl (·.insert ·) roots
+  let mut orderRoots := roots
+  for orderSyntax in [← `(fun a b : Nat ↦ a ≥ b), ← `(fun a b : Nat ↦ b ≤ a)] do
+    let order ← Term.elabTerm orderSyntax none
+    Term.synthesizeSyntheticMVarsNoPostponing
+    orderRoots := (← instantiateMVars order).getUsedConstants.foldl (·.insert ·) orderRoots
   let realTerms ← Term.elabTerm (← `((fun n : Nat ↦ (n : ℝ), (2 : ℝ)))) none
   Term.synthesizeSyntheticMVarsNoPostponing
-  let roots := (← instantiateMVars realTerms).getUsedConstants.foldl (·.insert ·) roots
+  let roots := (← instantiateMVars realTerms).getUsedConstants.foldl (·.insert ·) orderRoots
   let i ← interfaceFromRoots (← getEnv) roots #[{name := `trans, theory := #[]}] #[]
   let real ← `(ℝ)
   let kinds := [``Lean.Parser.Term.prop, `«term_=_», `«term_+_», real.raw.getKind,
+    (← `(1 ≥ 0)).raw.getKind, (← `(0 ≤ 1)).raw.getKind,
     (← `(1 ⊗₆ 2)).raw.getKind, (← `(1 ⋆₆ 2)).raw.getKind]
   let interface := {i with rawKinds := kinds.foldl (·.insert ·) i.rawKinds}
   let nat := Lean.mkConst ``Nat
@@ -260,11 +272,35 @@ elab "#heading_text" : command => liftTermElabM do
     (proofOf "  Let ihx ∈ Nat.\n  Let x ∈ Nat.\n" "  Then 0 = 0, as desired := rfl") zeroEq twoN
   checkText (some "the name ArtaReader gives") "dotted reserved heading name" interface
     (proofOf "  Let this.left ∈ Nat.\n" "  Then 0 = 0, as desired := rfl") zeroEq withN
-  checkText (some "definition's type is not the written type") "typed local definition" interface
-    (proofOf "  Let n ∈ Nat.\n" "  Let x : MyNat = n\n  Then 0 = 0, as desired := rfl") zeroEq withN
+  for keyword in ["Let", "Define"] do
+    checkText none s!"typed {keyword} with its definition equation" interface
+      s!"Theorem typedAlias\n  Let n ∈ Nat.\n  Then n = n.\nProof\n  {keyword} x : MyNat = n\n  By x_def, n = n := Eq.trans (Eq.symm x_def) x_def\n"
+      nn withN
+  checkText (some "Type mismatch") "typed definition with incompatible value" interface
+    (proofOf "  Let n ∈ Nat.\n" "  Let x : MyNat = False\n  Then 0 = 0, as desired := rfl") zeroEq withN
   for value in ["2", "n"] do
     checkText none s!"real definition from {value}" interface
       (proofOf "  Let n ∈ Nat.\n" s!"  Let x : ℝ = {value}\n  Then 0 = 0, as desired := rfl") zeroEq withN
+  let (orderContext, a) ← (addVariable {} `a nat).run' {}
+  let (orderContext, b) ← (addVariable orderContext `b nat).run' {}
+  let le ← withLCtx orderContext #[] (mkAppM ``LE.le #[b, a])
+  let (withOrder, _) ← (addVariable orderContext `h le).run' {}
+  checkText none "bare claim closes by reducible order notation" interface
+    "Theorem order\n  Let a, b ∈ Nat.\n  Suppose b ≤ a, and call this h.\n  Then b ≤ a.\nProof\n  By h, a ≥ b := h\n"
+    le withOrder
+  let ab ← withLCtx orderContext #[] (mkEq a b)
+  let (withEquality, _) ← (addVariable orderContext `h ab).run' {}
+  let aliased := mkApp2 (mkConst ``EqAlias) a b
+  for ending in ["", ", as desired"] do
+    let refusal := if ending.isEmpty then some "bare ending does not state the goal" else none
+    checkText refusal s!"swapped equality against an ordinary definition ({ending})" interface
+      s!"Theorem reversed\n  Let a, b ∈ Nat.\n  Suppose a = b, and call this h.\n  Then EqAlias a b.\nProof\n  By h, a = b{ending} := h\n"
+      aliased withEquality (refusalLine := refusal.map fun _ => 6)
+  for ending in ["", ", as desired", ", completing the proof"] do
+    let refusal := if ending.isEmpty then some "bare ending does not state the goal" else none
+    checkText refusal s!"closing chain against an ordinary definition ({ending})" interface
+      s!"Theorem chain\n  Let n ∈ Nat.\n  Then EqAlias n n.\nProof\n  We have n = n := rfl\n            = n{ending} := rfl\n"
+      (mkApp2 (mkConst ``EqAlias) n n) withN (refusalLine := refusal.map fun _ => 6)
   let bom := String.singleton (Char.ofNat 0xfeff)
   checkText none "leading byte order mark with CRLF" interface
     (bom ++ ((proofOf "" "  Then 0 = 0, as desired := rfl").replace "\n" "\r\n")) zeroEq

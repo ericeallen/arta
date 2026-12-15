@@ -338,7 +338,7 @@ theorem composition_update {I X Y : Type*} [DecidableEq I]
         := by simp only [Function.update, dite_true]
     Case j ≠ k
       The desired result follows from the definition of Function.update
-        := by simp only [Function.update, dif_neg ‹j ≠ k›]
+        := by simp only [Function.update, dite_eq_right ‹j ≠ k›]
   Hence (fun j ↦ f (Function.update u k v j)) = Function.update (fun j ↦ f (u j)) k (f v)
     := funext this
 
@@ -359,7 +359,7 @@ Theorem update_elsewhere
   Then Function.update u k v j = u j.
 Proof
   The desired result follows from the definition of Function.update
-    := by simp only [Function.update, dif_neg ‹j ≠ k›]
+    := by simp only [Function.update, dite_eq_right ‹j ≠ k›]
 
 Theorem dependent_update_unchanged
   Let u : (i : I) → X i and k ∈ I.

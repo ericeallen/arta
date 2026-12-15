@@ -9,6 +9,8 @@ class Pick where
 
 instance basePick : Pick := ⟨0⟩
 
+-- The test needs instance selection at each use, even when a global Pick exists.
+set_option linter.concreteInstances false in
 def picked [Pick] : Nat := Pick.value
 
 /-- Elaborated here, its statement uses `basePick`. -/

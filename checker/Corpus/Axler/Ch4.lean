@@ -334,7 +334,7 @@ Proof
       We have ¬ m - 1 < k.val
         := by omega
       Then c k ⋅ (if m - 1 < k.val then a ^ (k.val - 1 - (m - 1)) else 0) = 0
-        := by rw [if_neg this]; ring
+        := by rw [ite_eq_right this]; ring
     We have m - 1 < m, and call this hpositive
       := by omega
     We have b (Fin.last (m - 1)) =
@@ -347,7 +347,7 @@ Proof
       := by
         rw [this]
         unfold factors
-        simp only [Fin.val_last, if_pos hpositive, Nat.sub_self]
+        simp only [Fin.val_last, ite_eq_left hpositive, Nat.sub_self]
         ring
     We claim that b (Fin.last (m - 1)) ≠ 0
       Suppose b (Fin.last (m - 1)) = 0
@@ -1365,9 +1365,9 @@ Proof
       We consider the cases of k.val < i.val
       Case k.val < i.val
         We have u i = a i ⋅ (t ⋅ β) ^ i.val
-          := if_pos this
+          := ite_eq_left this
         We have b i = a i ⋅ β ^ i.val
-          := if_pos ‹k.val < i.val›
+          := ite_eq_left ‹k.val < i.val›
         By power_product, u i = t ^ i.val ⋅ b i
           := by rw [‹u i = a i ⋅ (t ⋅ β) ^ i.val›, this, power_product]; ring
         By absolute_real, ‖(t : ℂ)‖ = t
@@ -1384,9 +1384,9 @@ Proof
           := by rw [‹‖u i‖ = t ^ i.val ⋅ ‖b i‖›]; exact this
       Case ¬ k.val < i.val
         We have u i = 0
-          := if_neg this
+          := ite_eq_right this
         We have b i = 0
-          := if_neg ‹¬ k.val < i.val›
+          := ite_eq_right ‹¬ k.val < i.val›
         By absolute_real, ‖(0 : ℂ)‖ = 0
           := absolute_real (x := 0) (by norm_num)
         Then ‖u i‖ ≤ t ^ (k.val + 1) ⋅ ‖b i‖
@@ -2273,9 +2273,9 @@ Theorem real_root_entries
   Then realRootEntry x = some x ∧ quadraticRootEntry x = none.
 Proof
   By imaginary_part_real and real_part_real, realRootEntry x = some x
-    := by unfold realRootEntry; rw [imaginary_part_real, if_pos rfl, real_part_real]
+    := by unfold realRootEntry; rw [imaginary_part_real, ite_eq_left rfl, real_part_real]
   By imaginary_part_real, quadraticRootEntry x = none
-    := by unfold quadraticRootEntry; rw [imaginary_part_real, if_neg (by norm_num)]
+    := by unfold quadraticRootEntry; rw [imaginary_part_real, ite_eq_right (by norm_num)]
   Then realRootEntry x = some x ∧ quadraticRootEntry x = none
     := ⟨‹realRootEntry x = some x›, this⟩
 
@@ -2302,7 +2302,7 @@ Proof
   We have α.im ≠ 0 using root
     := by linarith [root.1]
   We have realRootEntry α = none
-    := if_neg this
+    := ite_eq_right this
   By conjugate_parts, (conjugate α).im = -α.im
     := (conjugate_parts α).2
   We have (conjugate α).im < 0 using root
@@ -2310,13 +2310,13 @@ Proof
   We have (conjugate α).im ≠ 0
     := by linarith only [‹(conjugate α).im < 0›]
   We have realRootEntry (conjugate α) = none
-    := if_neg this
+    := ite_eq_right this
   We have quadraticRootEntry α = some bc using root
-    := by unfold quadraticRootEntry; rw [if_pos root.1, root.2]
+    := by unfold quadraticRootEntry; rw [ite_eq_left root.1, root.2]
   We have ¬ 0 < (conjugate α).im
     := by linarith only [‹(conjugate α).im < 0›]
   We have quadraticRootEntry (conjugate α) = none
-    := if_neg this
+    := ite_eq_right this
   Then ∃ α : ℂ,
       (∀ z : ℂ, z ^ 2 + bc.1 ⋅ z + bc.2 = (z - α) ⋅ (z - conjugate α)) ∧
       realRootEntry α = none ∧ realRootEntry (conjugate α) = none ∧

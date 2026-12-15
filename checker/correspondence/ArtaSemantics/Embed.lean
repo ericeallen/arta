@@ -605,12 +605,20 @@ def strongInductionRoutes (next : Nat) (glue : Term) (post : List Term) (branch 
   return sources.zipIdx.map fun (source, i) =>
     { branch := 0, binder := next + binds.length - post.length + i, source }
 
+/-- The positive and negative branches of Mathlib's `wlog` proof. Lean 4.35 changed
+`MVarId.byCases` to apply `Classical.byCases` directly. -/
+def wlogBranches {α : Type} : Lean.Name → List α → Option (α × α)
+  | ``Or.casesOn, [_, _, _, _, positive, negative]
+  | ``Classical.byCases, [_, _, positive, negative] => some (positive, negative)
+  | _, _ => none
+
 /-- Arguments that Mathlib's wlog actually supplies to its positive branch. Only the
 original context's closed values carry dependence out of that branch; its fresh supposition
 cannot. Definitions among the binders retain their values after earlier arguments are read. -/
 def wlogRoutes (next : Nat) (glue : Term) (binds : List Bind) : Option (List ReboundRoute) := do
-  let (.ref (.const ``Or.casesOn), [_, _, _, _, positive, negative]) := glue.citationSpine []
+  let (.ref (.const head), args) := glue.citationSpine []
     | none
+  let (positive, negative) ← wlogBranches head args
   guard (negative == Term.hole 1)
   let .lam _ _ applied := positive | none
   let (.ref (.const head), .natLit 0 :: args) := applied.citationSpine [] | none

@@ -60,9 +60,7 @@ private def progress (name : String) (tried accepted : Nat) : TermElabM Unit := 
 private def nonRefusalFailure (error : Exception) : Bool :=
   match error with
   | .internal .. => true
-  | .error .. => error.isRuntime || error.toMessageData.hasTag fun tag =>
-      tag == `runtime.maxHeartbeats || tag == `nested.runtime.maxHeartbeats ||
-      tag == `runtime.maxRecDepth || tag == `nested.runtime.maxRecDepth
+  | .error .. => (Arta.ResourceLimit.ofException? error).isSome
 
 private def sameJudgment (left right : Array Nat) : Bool :=
   left.pop == right.pop
@@ -314,7 +312,7 @@ private def fuzzRecordsCore (name : String) (context : Context) (proof : ProofIn
           name := `ArtaCore.RecordFuzzer.Accepted ++ Name.mkSimple name,
           levelParams := (context.universeParams ++ universeParameters context.telescope goal).eraseDups,
           type := acceptedType, value := assembled }) none with
-      | .error error => throwError "record fuzzer kernel refused accepted mutant: {name}: {description}: {error.toMessageData {}}"
+      | .error error => Arta.throwKernelError error s!"record fuzzer kernel refused accepted mutant: {name}: {description}"
       | .ok _ => pure ()
       if sameTerm assembled nativeValue then
         counts.modify fun counts => {counts with accepted := counts.accepted + 1}

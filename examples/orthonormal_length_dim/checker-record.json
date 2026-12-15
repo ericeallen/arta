@@ -2,14 +2,14 @@
  "surfaceChecked": true,
  "stage": "complete",
  "sourceNodes": 3,
- "recordCommit": "f15b2924fdb42d4de024513773ae0dbc8152c559",
+ "recordCommit": "57bb6353facee7a419cb60fa40a4d533472fd5f3",
  "proof": "orthonormal_length_dim",
  "parsed": true,
  "mutationRejected": true,
  "mutationError": "Show states a different goal",
  "leaves": 0,
- "leanVersion": "4.33.0",
- "leanCommit": "d8b18978322de05a8f3dba51ef03cf5461676c17",
+ "leanVersion": "4.36.0",
+ "leanCommit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
  "kernelChecked": true,
  "kernelCalls": 1125,
  "interfaceSeeds":
@@ -19,7 +19,7 @@
  "headingMutationError":
  "parsed heading differs from the frozen theorem type: Corpus.Axler.IsFiniteDimensional Set.univ →\n  ∀ {m : ℕ} {e : Fin m → V},\n    Corpus.Axler.IsOrthonormal e →\n      m = Corpus.Axler.dim Set.univ →\n        ¬Corpus.Axler.IsOrthonormalBasis Set.univ\n            e versus Corpus.Axler.IsFiniteDimensional Set.univ →\n  ∀ {m : ℕ} {e : Fin m → V},\n    Corpus.Axler.IsOrthonormal e → m = Corpus.Axler.dim Set.univ → Corpus.Axler.IsOrthonormalBasis Set.univ e",
  "headingChecked": true,
- "elapsedMs": 28537,
+ "elapsedMs": 38518,
  "coreRevision": "1.0",
  "coreChecked": true,
  "checkedSource":

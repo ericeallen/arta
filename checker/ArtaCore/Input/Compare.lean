@@ -38,7 +38,7 @@ private def writtenJson : Written → Json
   | .factType fact => node "factType" [("fact", nameJson fact)]
   | .pointwiseRange collection range => node "pointwiseRange" [("collection", toJson collection), ("range", .str range)]
   | .pointwiseProperty _ index fact property => node "pointwiseProperty" [("index", nameJson index), ("fact", nameJson fact), ("source", .str property)]
-  | .authoredClaim value => writtenJson value
+  | .authoredClaim value | .bareEnding _ value => writtenJson value
   | .typedDefinition type value => node "typedDefinition" [("type", .str type), ("value", .str value)]
   | .caseSubject subject arm => node "caseSubject" [("subject", .str subject), ("arm", .str arm)]
   | .text source => node "text" [("source", .str source)]

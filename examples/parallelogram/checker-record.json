@@ -2,14 +2,14 @@
  "surfaceChecked": true,
  "stage": "complete",
  "sourceNodes": 6,
- "recordCommit": "f15b2924fdb42d4de024513773ae0dbc8152c559",
+ "recordCommit": "57bb6353facee7a419cb60fa40a4d533472fd5f3",
  "proof": "parallelogram",
  "parsed": true,
  "mutationRejected": true,
  "mutationError": "Show states a different goal",
  "leaves": 5,
- "leanVersion": "4.33.0",
- "leanCommit": "d8b18978322de05a8f3dba51ef03cf5461676c17",
+ "leanVersion": "4.36.0",
+ "leanCommit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
  "kernelChecked": true,
  "kernelCalls": 46462,
  "interfaceSeeds":
@@ -33,7 +33,7 @@
  "headingMutationError":
  "parsed heading differs from the frozen theorem type: ∀ (u v : V),\n  ¬‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 =\n      2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2) versus ∀ (u v : V), ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 = 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2)",
  "headingChecked": true,
- "elapsedMs": 52024,
+ "elapsedMs": 72639,
  "coreRevision": "1.0",
  "coreChecked": true,
  "checkedSource":

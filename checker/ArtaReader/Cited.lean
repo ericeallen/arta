@@ -40,14 +40,14 @@ instance synthesis cannot close the cycle.
 `arta_book source Axler2024` (`sourceOf?`), so that a citation of that key is the book citing
 itself, a forward reference, as Axler's chapter 2 cites his 4.8. Each module checks its own text;
 that every such citation is discharged somewhere in the book is checked over the whole book, by
-`arta citations` (`ArtaReader.CitedCheck`).
+`arta-lean dev citations` (`ArtaReader.CitedCheck`).
 
 **Conjectures.** A `Conjecture` heading is a `Prop` definition, and a result that rests on it says
 so in its statement, `Suppose RH.`, as an ordinary hypothesis. ArtaReader records which definitions
-are conjectures, so that `arta check` reports the results that suppose one.
+are conjectures, so that `arta-lean check` reports the results that suppose one.
 
 **Reports.** What a theorem rests on is read from its type (`standingOf`): its cited parameters,
-and the conjectures it supposes. `arta check` lists them for each theorem of the file, and, for
+and the conjectures it supposes. `arta-lean check` lists them for each theorem of the file, and, for
 each discharge a proof uses, the cited result it proves.
 -/
 
@@ -58,7 +58,7 @@ open Lean Meta
 /-- The three axioms of Lean's logic, which every proof may use. -/
 def standardAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
-/-- Whether a proof may rest on the axiom `name`, as `arta check` judges it: only the standard
+/-- Whether a proof may rest on the axiom `name`, as `arta-lean check` judges it: only the standard
 axioms. A cited result is a class parameter, never an axiom. The environment is kept in the
 signature for the validator's call sites. -/
 def isAdmissibleAxiom (_env : Environment) (name : Name) : Bool :=

@@ -1,5 +1,6 @@
 import Lean
 import ArtaReader.Certify.AxiomInventory
+import ArtaReader.Budget
 import Lake.Load.Package
 import Lake.Config.InstallPath
 import ArtaReader.Vocabulary
@@ -15,16 +16,16 @@ import ArtaReader.Certify.Tokens
 import ArtaReader.Certify.RoundTrip
 
 /-!
-# The `arta` command-line tool
+# The `arta-lean` command-line tool
 
-* `arta erase FILE` prints the ArtaReader proof: the file with every justification
+* `arta-lean dev erase FILE` prints the ArtaReader proof: the file with every justification
   removed. Erasure works on Lean's parse tree, not on text, since `:=` can occur inside a
   claim.
-* `arta vocabulary` prints the vocabulary section of the specification: the claim
+* `arta-lean vocabulary` prints the vocabulary section of the specification: the claim
   words from `Arta.claimWords`, and every other sentence form from its syntax's
   docstring. The specification quotes it, and the command-line tests checks that it is current.
   It reads the built `ArtaReader` library, so build that first: `lake build ArtaReader`.
-* `arta check [--junk=report|fail] [--prose-strict] FILE` is the reader's check. It passes when every sentence
+* `arta-lean check [--junk=report|fail] [--prose-strict] FILE` is the reader's check. It passes when every sentence
   that carries an obligation has a justification, every justification follows the layout
   convention, every chain's relations are aligned as a displayed equation, Lean accepts
   the file, every declaration depends only on the standard axioms and cited prerequisites
@@ -42,13 +43,12 @@ A declaration the junk-value check could not read fails the file in
   every obligation it drafted or admitted rather than justified
   (`Arta.unjustifiedObligations`), which finds the sentences that carry an obligation only
   sometimes. A file that declares a phase other than `native` (`set_option arta.phase`) is
-  said to, on a line before the verdict. The final verdict is on stderr, preceded,
-  when it passes, by one line for each cited prerequisite its
+  reported on stderr. The verdict and its diagnostics are on stdout. A passing check reports each cited prerequisite its
   declarations rest on, with its citation, the discharge that proves it if one is imported, and
   the declarations that use it. A file that switches one of these checks off or waives one, a
   `set_option arta.…` other than the option's default or `@[degenerate_witness "…"]`,
-  `@[junk_ok "…"]`, `passes with opt-outs:`, and each opt-out is named with its line before the
-  verdict, read from the parse tree (`optOutsIn`). In a book or chunk, what its Lean setup may
+  `@[junk_ok "…"]`, says `passes with opt-outs` in its summary. The report names each opt-out and its
+  line, read from the parse tree (`optOutsIn`). In a book or chunk, what its Lean setup may
   not do is refused from the parse tree too, the setup above `arta_book` included
   (`ArtaReader.Setup`). The five strict prose findings (`ArtaReader.Prose`) are warnings by
   default, errors under `arta.prose.strict`: visible `False`, reasonless closings,
@@ -61,33 +61,33 @@ A declaration the junk-value check could not read fails the file in
   provide (`ArtaReader.Prerequisites`, the scope guarantee): each refused constant fails the file,
   named with what it is and the import that would provide it. When it passes, each theorem that
   uses a chunk's theory or stands on registered plumbing says so on a line before the verdict.
-* `arta scope [--json] MODULE…` runs the same walk over built modules: every recorded book
-  among the modules named, or below them, is judged as `arta check` judges it, without
+* `arta-lean dev scope [--json] MODULE…` runs the same walk over built modules: every recorded book
+  among the modules named, or below them, is judged as `arta-lean check` judges it, without
   elaborating the files again. It prints each refusal as `MODULE: DECLARATION: why`, or with
   `--json` one object a line, then the counts, and fails if any declaration is refused.
-  `arta scope --core` prints ArtaReader's core, the pinned list a test compares.
+  `arta-lean dev scope --core` prints ArtaReader's core, the pinned list a test compares.
 
-* `arta extract FILE` extracts each ArtaReader proof's skeleton from its kernel term and checks
+* `arta-lean dev extract FILE` extracts each ArtaReader proof's skeleton from its kernel term and checks
   the extraction (`ArtaReader.Certify`): for each theorem with a ArtaReader proof, whether the
   extraction succeeded, and whether the skeleton denotes exactly the erased term, with the first
   place it does not. It passes when every extraction checks. With `--measure`, it also reports,
   for each theorem, its leaves' sizes as trees and hash-consed, and the cost of the semantics'
   fast paths and reference definitions on them (`ArtaReader.Certify.Measure`).
 
-* `arta junk [--junk=report|fail] ROOT [PREFIX]` runs the junk-value check over built modules,
+* `arta-lean dev junk [--junk=report|fail] ROOT [PREFIX]` runs the junk-value check over built modules,
   every declaration of each module under `PREFIX` that `ROOT` imports, and prints its findings
   with their counts by operation ("The junk-value sweep" below).
 
-* `arta justifications [--parse-only] FILE` prints where each justification is, and where the
+* `arta-lean dev justifications [--parse-only] FILE` prints where each justification is, and where the
   file's comments are, as byte ranges from the parse tree, for tools that rewrite a
   justification's comments ("Justifications" below).
 
-* `arta tokens FILE` prints each ArtaReader proof's tokens, the source side of the certified
+* `arta-lean dev tokens FILE` prints each ArtaReader proof's tokens, the source side of the certified
   check's round trip (`Arta.Certify.tokenizeCommand`), and checks that they tile it: every byte
   outside layout in exactly one token, or an optional word the normalization drops. It passes when
   every proof's tokens tile it.
 
-* `arta core FILE` translates each ArtaReader proof to the core text, structure only
+* `arta-lean dev core FILE` translates each ArtaReader proof to the core text, structure only
   (`Arta.Certify.Core.text`,  of the certified check), and checks, for each, that
   `Text.print` of the translation is the source's tokens (`ArtaReader.Certify.RoundTrip`): formulas by
   their text, each implicit item from its hole's text. At the first difference it names the
@@ -98,7 +98,7 @@ A declaration the junk-value check could not read fails the file in
   slot not filled, with the form of its sentence. Then the counts by form. It passes when every
   slot of every proof is filled and stable.
 
-* `arta certify FILE` assembles each ArtaReader proof's certificate, runs the compiled proved
+* `arta-lean dev certify FILE` assembles each ArtaReader proof's certificate, runs the compiled proved
   checker, and prints the furthest stage each theorem reaches. `checked` means the source,
   embedding, checker, independent claim dischargers and construction-source policy all passed.
   A theorem the search finds no derivation for names its deepest step without one, and why. With `--explain THEOREM` it also prints, for that theorem,
@@ -113,7 +113,7 @@ header and command syntax without elaborating declarations. The module sweeps re
 `vocabulary` reads the registered sentence descriptions. Checking fills no missing justification
 and calls no model; certification may search for a bounded derivation of an existing proof.
 Run the commands from the package's root through Lake,
-`lake exe arta …`, so that the file's imports resolve and the package's configuration is found.
+`lake exe arta-lean …`, so that the file's imports resolve and the package's configuration is found.
 -/
 
 open Lean Elab
@@ -168,13 +168,13 @@ def artaExamples (env : Environment) (command : Syntax) (guarded : Bool := false
   (anonymousExamples command guarded).filterMap fun (decl, guarded) =>
     if containsProofSentence env decl[2] then some (decl[0], guarded) else none
 
-/-- The junk values the file acknowledges (`junk_ok`), as `arta check` lists them after its
+/-- The junk values the file acknowledges (`junk_ok`), as `arta-lean check` lists them after its
 verdict for the fidelity read, in the order found. -/
 initialize acknowledgedJunk : IO.Ref (Array String) ← IO.mkRef #[]
 
 /-- The registered conventions the file's declarations cite, each with a declaration that
 cites it and a junk value it covers there (`Arta.Junk.Convention`), in the order found:
-`arta check` lists them with its verdict, apart from the opt-outs. -/
+`arta-lean check` lists them with its verdict, apart from the opt-outs. -/
 initialize conventionUses : IO.Ref (Array (String × Name)) ← IO.mkRef #[]
 
 /-- The file's declarations in source order, for `reachedConventionLines`. -/
@@ -342,11 +342,22 @@ def printErrors (path : System.FilePath) (messages : MessageLog) : IO Nat := do
 /-- A place where a proof does not correspond to its text, and why. -/
 abbrev Mismatch := Syntax × String
 
+structure Validation where
+  mismatches : Array Mismatch := #[]
+  discardedProof : Bool := false
+  limit : Option (Arta.ResourceLimit × Syntax × MessageData) := none
+
+private def validationLimit (cmd : Syntax) (error : Exception) :
+    Option (Arta.ResourceLimit × Syntax × MessageData) :=
+  let ref := error.getRef
+  (Arta.ResourceLimit.ofException? error).map
+    (·, if ref.getPos?.isSome then ref else cmd, error.toMessageData)
+
 /-- Admission consequences retained by the checks, but redundant when the axiom pass reports
 that admission or its elaboration error. Cleared for each reader invocation. -/
 initialize admissionEchoes : IO.Ref (Array Mismatch) ← IO.mkRef #[]
 
-/-- The unacknowledged junk values `arta check --junk=report` reports rather than fails on, with
+/-- The unacknowledged junk values `arta-lean check --junk=report` reports rather than fails on, with
 the command each is in, in the order found. -/
 initialize reportedJunk : IO.Ref (Array Mismatch) ← IO.mkRef #[]
 
@@ -449,7 +460,7 @@ The `certify` parameter controls whether the frontend also checks the certificat
 partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
     (certify : Bool := certificationPipelineComplete)
     (bounds : Arta.Certify.Search.Bounds := {}) (junk : Arta.Junk.Mode := .fail) :
-    Frontend.FrontendM (Array Mismatch) := do
+    Frontend.FrontendM Validation := do
   let before : Std.HashSet Name :=
     .ofList ((← get).commandState.env.constants.map₂.toList.map (·.1))
   let strictBefore :=
@@ -464,18 +475,21 @@ partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
   finally
     observedAnonymousExamples.set none
   messages.modify (· ++ logged)
-  let found ← if !validate then pure #[] else do
+  let found ← if !validate then pure {} else do
     let cmd := (← get).commands.back!
     optOutTrees.modify (·.push (strictBefore, cmd))
-    let (validated, mismatches, failures, certified) ← Frontend.runCommandElabM do
+    let (validated, mismatches, failures, certified, limit) ← Frontend.runCommandElabM do
       modify ({ · with messages := {} })
       try
         let mut failures : Array Mismatch := #[]
+        let mut limit : Option (Arta.ResourceLimit × Syntax × MessageData) := none
         let (validated, mismatches) ← try Arta.Validate.validateCommand cmd
           catch e =>
-            let why ← (← addMessageContext e.toMessageData).toString
-            failures := failures.push
-              (cmd, s!"the check could not validate this command: {why}")
+            if let some exhausted := validationLimit cmd e then
+              limit := some exhausted
+            else
+              let why ← (← addMessageContext e.toMessageData).toString
+              failures := failures.push (cmd, s!"the check could not validate this command: {why}")
             pure (#[], #[])
         -- One spelling per symbol, and types only by phrases, as the linter reads them, but from
         -- the parse tree, so that no `#guard_msgs` can hide a refusal from the reader.
@@ -496,31 +510,41 @@ partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
           let findings : Array Arta.Junk.Finding ← Command.liftTermElabM <| Arta.junkValueFindings
             (added.toArray.qsort (·.toString < ·.toString))
           for finding in findings do
-            if junk.fails finding.kind then failures := failures.push (cmd, finding.message)
-            else match finding.kind with
-              | .convention =>
-                conventionUses.modify (· ++ finding.conventions.map (·, finding.decl))
-              | .acknowledged => acknowledgedJunk.modify (·.push finding.message)
-              | _ => reportedJunk.modify (·.push (cmd, finding.message))
+            if let some exhausted := finding.resourceLimit then
+              limit := limit.or (some (exhausted, cmd, finding.messageData))
+            else
+              let message ← finding.messageData.toString
+              if junk.fails finding.kind then failures := failures.push (cmd, message)
+              else match finding.kind with
+                | .convention =>
+                  conventionUses.modify (· ++ finding.conventions.map (·, finding.decl))
+                | .acknowledged => acknowledgedJunk.modify (·.push message)
+                | _ => reportedJunk.modify (·.push (cmd, message))
         catch e =>
-          let why ← (← addMessageContext e.toMessageData).toString
-          failures := failures.push
-            (cmd, s!"the junk-value check could not complete this command: {why}")
+          if let some exhausted := validationLimit cmd e then
+            limit := limit.or (some exhausted)
+          else
+            let why ← (← addMessageContext e.toMessageData).toString
+            failures := failures.push (cmd, s!"the junk-value check could not complete this command: {why}")
         let mut certified : Array Name := #[]
         if certify then
           try
             for verdict in ← Arta.Certify.Certificates.certifyCommand cmd bounds do
               certified := certified.push verdict.name
-              unless verdict.stage == .checked && verdict.validatorKnown && verdict.mismatches == 0 do
+              if let some exhausted := verdict.resourceLimit then
+                limit := limit.or (some (exhausted, cmd, toMessageData verdict.why))
+              else unless verdict.stage == .checked && verdict.validatorKnown && verdict.mismatches == 0 do
                 let failure := (cmd,
                   s!"the certified check refused {verdict.name} at {verdict.stage.name}: {verdict.why}")
                 failures := failures.push failure
                 if verdict.admission then admissionEchoes.modify (·.push failure)
           catch e =>
-            let why ← (← addMessageContext e.toMessageData).toString
-            failures := failures.push
-              (cmd, s!"the certified check could not complete this command: {why}")
-        pure (validated, mismatches, failures, certified)
+            if let some exhausted := validationLimit cmd e then
+              limit := limit.or (some exhausted)
+            else
+              let why ← (← addMessageContext e.toMessageData).toString
+              failures := failures.push (cmd, s!"the certified check could not complete this command: {why}")
+        pure (validated, mismatches, failures, certified, limit)
       finally
         messages.modify (· ++ (← get).messages)
     let mut found ← mismatches.mapM fun mismatch => do
@@ -530,7 +554,8 @@ partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
       return failure
     found := found ++ failures
     let sourceExamples := (anonymousExamples cmd).map fun (decl, _) => decl[0]
-    for ref in (sourceExamples ++ anonymous).toList.eraseDups do
+    let discarded := (sourceExamples ++ anonymous).toList.eraseDups
+    for ref in discarded do
       let ref := if ref.getPos?.isSome then ref else cmd
       found := found.push (ref, "the check cannot validate an anonymous `example`: \
         Lean discards its proof before correspondence and axiom checking; write a named \
@@ -545,9 +570,13 @@ partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
       if certify && !certified.contains name then
         found := found.push (cmd,
           s!"{name} is built from ArtaReader's rules, but the certified check found no certificate for it")
-    pure found
+    pure { mismatches := found, discardedProof := !discarded.isEmpty, limit }
   if done then return found
-  return found ++ (← processCommands validate messages certify bounds junk)
+  let later ← processCommands validate messages certify bounds junk
+  return {
+    mismatches := found.mismatches ++ later.mismatches
+    discardedProof := found.discardedProof || later.discardedProof
+    limit := found.limit.or later.limit }
 
 /-- The build type's and root package's `leanOptions` in its Lake configuration, read from the
 workspace in the current directory (`autoImplicit` off in this package). A
@@ -556,9 +585,9 @@ check as a warning. Reading the configuration replaces Lean's search path, which
 after. -/
 def packageOptions : IO Options := do
   let fail {α : Type} (why : String) : IO α := do
-    throw <| .userError s!"arta: cannot read the package's Lean options from the Lake \
-      workspace in {← IO.currentDir}: {why}; run arta from the package's root through Lake, \
-      `lake exe arta …`"
+    throw <| .userError s!"arta-lean: cannot read the package's Lean options from the Lake \
+      workspace in {← IO.currentDir}: {why}; run arta-lean from the package's root through Lake, \
+      `lake exe arta-lean …`"
   let (elan?, lean?, lake?) ← Lake.findInstall?
   let (some lean, some lake) := (lean?, lake?) | fail "no Lean or Lake installation found"
   let lakeEnv ← match ← (Lake.Env.compute lake lean elan?).toBaseIO with
@@ -674,7 +703,7 @@ the file itself could suppress. -/
 def elaborate (path : System.FilePath) (options : Options) (validate : Bool := false)
     (certify : Bool := certificationPipelineComplete)
     (bounds : Arta.Certify.Search.Bounds := {}) (junk : Arta.Junk.Mode := .fail) :
-    IO (Frontend.State × MessageLog × Array Mismatch) :=
+    IO (Frontend.State × MessageLog × Validation) :=
   elaborateWith path options
     (processCommands validate (certify := certify) (bounds := bounds) (junk := junk))
 
@@ -718,10 +747,89 @@ def remove (source : String) (ranges : Array (Nat × Nat)) : String := Id.run do
 def position (fileMap : FileMap) (byte : Nat) : Position :=
   fileMap.toPosition ⟨byte⟩
 
+/-- One-based inclusive lines in the input. A missing location is never inferred from prose. -/
+structure Span where
+  line : Nat
+  endLine : Nat
+  deriving BEq, ToJson, FromJson
+
+structure Diagnostic where
+  code : String
+  message : String
+  span : Option Span
+  deriving BEq, ToJson
+
+def atLine (code : String) (line : Nat) (message : String) : Diagnostic :=
+  ⟨code, message, if line == 0 then none else some ⟨line, line⟩⟩
+
+inductive Outcome where
+  | accepted | defective | unsupported | inconclusive
+  deriving BEq
+
+def Outcome.status : Outcome → String
+  | .accepted => "accepted"
+  | .defective => "defective"
+  | .unsupported => "unsupported"
+  | .inconclusive => "inconclusive"
+
+def Outcome.exitCode : Outcome → UInt32
+  | .accepted => 0
+  | .defective => 1
+  | .unsupported => 2
+  | .inconclusive => 3
+
+inductive Mode where
+  | author | indexed
+
+def Mode.key : Mode → String
+  | .author => "F"
+  | .indexed => "M"
+
+def Mode.label : Mode → String
+  | .author => "author file"
+  | .indexed => "indexed manuscript"
+
+/-- Both renderers use this record. Scope describes only the selected file or theorem. -/
+structure CheckResult where
+  mode : Mode
+  target : String
+  scope : String
+  stages : List (String × String)
+  qualifications : List String
+  reasons : List Diagnostic
+  outcome : Outcome
+  summary : String
+
+def exhaustedCheck (mode : Mode) (target : String) (stages : List (String × String))
+    (limit : Arta.ResourceLimit) (reason : Diagnostic) : CheckResult :=
+  ⟨mode, target, "no verdict", stages ++ [(limit.code, "failed")], [],
+    [{ reason with code := limit.code }], .inconclusive, "The check reached a resource limit."⟩
+
+def CheckResult.emit (r : CheckResult) (json : Bool) : IO UInt32 := do
+  if json then
+    IO.println (json% {
+      "schemaVersion": 1, "track": "arta-lean", "trust": "cooperative",
+      "mode": $(r.mode.key), "scope": $(r.scope), "target": $(r.target),
+      "stages": $(Json.mkObj (r.stages.map fun (name, value) => (name, toJson value))),
+      "qualifications": $(r.qualifications), "reasons": $(r.reasons),
+      "status": $(r.outcome.status), "summary": $(r.summary)
+    }).compress
+  else
+    IO.println s!"Arta Lean · {r.mode.label} · {r.scope}"
+    IO.println s!"{r.target}: {r.outcome.status} — {r.summary}"
+    for line in r.qualifications do IO.println line
+    for reason in r.reasons do
+      let place := match reason.span with
+        | some s => if s.endLine == s.line then s!"line {s.line}: " else s!"lines {s.line}–{s.endLine}: "
+        | none => ""
+      IO.println s!"  {place}{reason.message}"
+    unless r.reasons.isEmpty do IO.println "See checker/README.md for the proof rules and examples."
+  return r.outcome.exitCode
+
 /-- Both the linter and the independent reader identify strict findings by occurrence.
 Keep the column in the diagnostic so distinct findings on one line cannot collapse. -/
-def proseFailure (pos : Position) (message : String) : String :=
-  s!"line {pos.line}: {message} (column {pos.column + 1})"
+def proseFailure (pos : Position) (message : String) : Diagnostic :=
+  atLine "prose" pos.line s!"{message} (column {pos.column + 1})"
 
 /-- The line a justification's layout is measured from, and its indentation: a sentence's own
 claim is measured from the sentence's first line; a later link or a consequence, which begins its
@@ -739,7 +847,7 @@ Layout violations of a justification: `:=` must begin its own line, and every li
 justification must be indented more deeply than its sentence.
 -/
 def layoutProblems (source : String) (sentence : Syntax) (justification : Syntax)
-    (enclosing? : Option Syntax := none) : List String := Id.run do
+    (enclosing? : Option Syntax := none) : List Diagnostic := Id.run do
   let bytes := source.toUTF8
   let fileMap := FileMap.ofString source
   let lines := source.splitOn "\n"
@@ -749,13 +857,13 @@ def layoutProblems (source : String) (sentence : Syntax) (justification : Syntax
   let at_ := position fileMap start
   let mut problems := []
   unless blank bytes (lineStart bytes start) start do
-    problems := problems ++ [s!"line {at_.line}: `:=` does not begin its own line"]
+    problems := problems ++ [atLine "layout" at_.line "`:=` does not begin its own line"]
   for line in [at_.line : (position fileMap stop).line + 1] do
     let text := lines[line - 1]!.toList
     let indent := (text.takeWhile (· == ' ')).length
     if !text.all Char.isWhitespace && indent ≤ column then
       problems := problems ++
-        [s!"line {line}: justification is not indented more deeply than its sentence"]
+        [atLine "layout" line "justification is not indented more deeply than its sentence"]
   return problems
 
 /-- The lines that violate chain alignment, as used by the annotation oracle. -/
@@ -785,7 +893,7 @@ structure Standings where
   against the counterparts its imports declare (`ArtaReader.Counterparts`). -/
   order : Array Arta.Counterparts.Violation := #[]
 
-/-- Whether `name` is a declaration whose standing `arta check` reports: a theorem or an
+/-- Whether `name` is a declaration whose standing `arta-lean check` reports: a theorem or an
 instance of the file, private or not, not a generated one and not a cited class's field, which
 states the citation. -/
 def reportedDeclaration (env : Environment) (name : Name) (info : ConstantInfo) : MetaM Bool := do
@@ -797,7 +905,7 @@ def reportedDeclaration (env : Environment) (name : Name) (info : ConstantInfo) 
 /-- What the declarations of this file rest on (`Standings`). Read from each theorem's type: its
 cited parameters and supposed conjectures, which replace the axioms a cited result once was. -/
 def standings (env : Environment) : IO Standings := do
-  let ctx : Core.Context := { fileName := "arta", fileMap := default }
+  let ctx : Core.Context := { fileName := "arta-lean", fileMap := default }
   let run {α : Type} (x : MetaM α) : IO α := do
     let ((a, _), _) ← (x.run {} {}).toIO ctx { env }
     return a
@@ -987,7 +1095,7 @@ def isDefaultValue (name : Name) (value : Syntax) : IO Bool := do
 as a command, around a command, inside a proof, or inside re-parsed definition and structure text
 (`Arta.Spelling.readTexts`); and every waiver of a check given as an attribute,
 `@[degenerate_witness "…"]` or `@[junk_ok "…"]`. Read from the parse trees, so that nothing in the
-file hides one; `arta check` names each one with its verdict. Under `--prose-strict` (`proseStrict`) or an enclosing strict scope, turning strict
+file hides one; `arta-lean check` names each one with its verdict. Under `--prose-strict` (`proseStrict`) or an enclosing strict scope, turning strict
 prose off is an opt-out although `false` is the option's default. -/
 partial def optOutsIn (source : String) (fileMap : FileMap) (commands : Array Syntax)
     (proseStrict : Bool := false) (scopedTrees : Array (Bool × Syntax) := #[]) :
@@ -1043,7 +1151,7 @@ partial def optOutsIn (source : String) (fileMap : FileMap) (commands : Array Sy
 justification a draft found there, if any; except where the parse tree already shows the
 sentence, one of `missing`, to have no justification. -/
 def unjustifiedFailures (fileMap : FileMap) (missing : Array Syntax)
-    (recorded : Array Arta.UnjustifiedObligation) : Array String := Id.run do
+    (recorded : Array Arta.UnjustifiedObligation) : Array Diagnostic := Id.run do
   let within (position : String.Pos.Raw) (stx : Syntax) : Bool :=
     match stx.getPos?, stx.getTailPos? with
     | some start, some stop => start.byteIdx ≤ position.byteIdx && position.byteIdx < stop.byteIdx
@@ -1054,16 +1162,15 @@ def unjustifiedFailures (fileMap : FileMap) (missing : Array Syntax)
   let places := places.toList.eraseDups.toArray.qsort fun a b =>
     (a.map (·.byteIdx)).getD 0 < (b.map (·.byteIdx)).getD 0
   return places.map fun place =>
-    let where_ := match place with
-      | some p => s!"line {(position fileMap p.byteIdx).line}: this obligation"
-      | none => "an obligation without a place in the source"
-    match recorded.findSome? fun o => if o.position? == place then o.draft? else none with
+    let line := (place.map fun p => (position fileMap p.byteIdx).line).getD 0
+    let where_ := if place.isSome then "this obligation" else "an obligation without a place in the source"
+    atLine "obligation" line <| match recorded.findSome? fun o => if o.position? == place then o.draft? else none with
     | some draft => s!"{where_} is not justified: `{oneLine draft}` proves it"
     | none => s!"{where_} is not justified"
 
 /-- `, ` and the convention's defining equation, as a report shows it; empty if none is registered. -/
 def conventionEquationText (env : Environment) (name : String) : IO String := do
-  let ctx : Core.Context := { fileName := "arta check", fileMap := default }
+  let ctx : Core.Context := { fileName := "arta-lean check", fileMap := default }
   match Arta.Junk.findConvention? env name with
   | some c =>
     let shown : MetaM String := do
@@ -1072,7 +1179,7 @@ def conventionEquationText (env : Environment) (name : String) : IO String := do
     return s!", {text}"
   | none => return ""
 
-/-- The lines `arta check` gives the registered conventions the file cites, `uses` (with
+/-- The lines `arta-lean check` gives the registered conventions the file cites, `uses` (with
 the declarations citing each, `conventionUses`): each convention, its defining equation, and the
 declarations that rely on it, in the order first found. -/
 def conventionLines (env : Environment) (uses : Array (String × Name)) : IO (List String) := do
@@ -1179,7 +1286,7 @@ def routeTo (memo : ConventionReach) (convention : String) : Nat → Name → Li
     | some { next? := some next, .. } => next :: routeTo memo convention fuel next
     | _ => []
 
-/-- The lines `arta check` gives the registered conventions the file's declarations reach and do
+/-- The lines `arta-lean check` gives the registered conventions the file's declarations reach and do
 not cite: for each, one route, from the first declaration in the file that reaches it. -/
 def reachedConventionLines (env : Environment) (declarations : Array Name) : IO (List String) := do
   let readers := declarations.filter fun decl => (routeStepName? env decl).isSome
@@ -1196,7 +1303,7 @@ def reachedConventionLines (env : Environment) (declarations : Array Name) : IO 
 
 /-- `x` run in `env`, without a heartbeat limit. -/
 def runMetaIn {α : Type} (env : Environment) (x : MetaM α) : IO α := do
-  let ctx : Core.Context := { fileName := "arta", fileMap := default, maxHeartbeats := 0 }
+  let ctx : Core.Context := { fileName := "arta-lean", fileMap := default, maxHeartbeats := 0 }
   let ((a, _), _) ← (x.run {} {}).toIO ctx { env }
   return a
 
@@ -1206,9 +1313,17 @@ def declarationLine (env : Environment) (decl : Name) : IO Nat :=
     let ranges ← findDeclarationRanges? decl
     return ranges.map (·.range.pos.line) |>.getD 0
 
+/-- A linter and the independent reader can report the same refusal. Keep the
+reader's code at the original position, even if the linter ran more than once. -/
+private def recordRefusal (failures : Array Diagnostic) (refusal : Diagnostic) : Array Diagnostic :=
+  let generic := { refusal with code := "frontend" }
+  if failures.contains generic then
+    failures.map fun d => if d == generic then refusal else d
+  else failures.push refusal
+
 def check (path : System.FilePath) (options : Options)
     (certify : Bool := certificationPipelineComplete) (junk : Arta.Junk.Mode := .fail)
-    (notABook : Bool := false) : IO UInt32 := do
+    (notABook : Bool := false) : IO CheckResult := do
   let source := (← IO.FS.readFile path).crlfToLf
   Arta.unjustifiedObligations.set (some #[])
   acknowledgedJunk.set #[]
@@ -1223,34 +1338,55 @@ def check (path : System.FilePath) (options : Options)
   admissionEchoes.set #[]
   -- The reader's check depends on the artifact alone, never on results computed before it.
   Arta.cacheDisabled.set true
-  let (state, messages, mismatches) ←
+  let (state, messages, validation) ←
     elaborate path options (validate := true) (certify := certify) (junk := junk)
+  let fileMap := FileMap.ofString source
+  -- Only a complete frontend supplies the author's whole file to validation and scope.
+  let frontendPassed := !messages.hasErrors
+  let exhaustedFrontend := messages.toList.findSome? fun msg =>
+    if msg.severity == .error then (Arta.ResourceLimit.ofMessage? msg.data).map (·, msg) else none
+  if let some (limit, message) := exhaustedFrontend then
+    return exhaustedCheck .author path.toString
+      [("frontend", "failed"), ("validation", "unreached"), ("scope", "unreached")]
+      limit (atLine limit.code message.pos.line (← message.data.toString))
+  let validationLimit := if frontendPassed then validation.limit else none
+  if let some (limit, ref, message) := validationLimit then
+    let line := (position fileMap (ref.getPos?.getD 0).byteIdx).line
+    return exhaustedCheck .author path.toString
+      [("frontend", "passed"), ("validation", "failed"), ("scope", "unreached")]
+      limit (atLine limit.code line (← message.toString))
+  let mut validationFailed := !validation.mismatches.isEmpty
   let unjustified := (← Arta.unjustifiedObligations.get).getD #[]
   let phases := declaredPhases state.commands
   unless phases.all (· == Arta.Phase.native.name) do
     IO.eprintln s!"{path}: phase: {", ".intercalate phases.toList}"
-  let fileMap := FileMap.ofString source
   let all := state.commands.flatMap (sentences state.commandState.env)
-  let mut failures : Array String := #[]
+  let mut failures : Array Diagnostic := #[]
   let noDeclarations := state.commandState.env.constants.map₂.isEmpty
   for s in all do
     let line := (position fileMap (s.stx.getPos?.getD 0).byteIdx).line
     match s.justification? with
-    | none => failures := failures.push s!"line {line}: sentence has no justification"
+    | none =>
+      validationFailed := true
+      failures := failures.push <| atLine "obligation" line "sentence has no justification"
     | some j =>
-      failures := failures ++ (layoutProblems source s.stx j s.sentence?).toArray
+      let problems := layoutProblems source s.stx j s.sentence?
+      unless problems.isEmpty do validationFailed := true
+      failures := failures ++ problems.toArray
   -- An obligation a sentence carries only sometimes is known from elaboration, which records
   -- the ones it drafted or admitted, outside every message and option the file could suppress.
+  unless unjustified.isEmpty do validationFailed := true
   failures := failures ++ unjustifiedFailures fileMap
     ((all.filter (·.justification?.isNone)).map (·.stx)) unjustified
   for issue in state.commands.flatMap (chainAlignmentProblems state.commandState.env fileMap) do
-    failures := failures.push s!"line {issue.line}: {issue.message}"
+    validationFailed := true
+    failures := failures.push <| atLine "alignment" issue.line issue.message
   for message in messages.toList do
     if message.severity == .error then
       let detail ← message.data.toString
       let prose := detail.startsWith "prose:"
       let failure := if prose then proseFailure message.pos detail
-        else s!"line {message.pos.line}: {detail}"
+        else atLine "frontend" message.pos.line detail
       unless prose && failures.contains failure do failures := failures.push failure
   -- Prose warnings are reader output; strict errors survive guards and appear only once.
   for finding in ← proseFindings.get do
@@ -1259,27 +1395,34 @@ def check (path : System.FilePath) (options : Options)
     if !finding.rule.isError then
       IO.eprintln s!"  note: {detail}"
     else if finding.strict then
+      validationFailed := true
       let detail := proseFailure pos finding.message
       unless failures.contains detail do failures := failures.push detail
     else
       IO.eprintln s!"  warning: {detail}"
-  -- Each refused spelling once: as the linter's message, unless a guard absorbed it.
+  -- The reader sees refusals even inside guards and above the book declaration.
   for (ref, why) in ← spellingRefusals.get do
-    let failure := s!"line {(position fileMap (ref.getPos?.getD 0).byteIdx).line}: {why}"
-    unless failures.contains failure do failures := failures.push failure
-  -- What the setup of a book or chunk may not do, each once: as the linter's message, unless the
-  -- setup is above `arta_book`, where the linter does not yet know the file is a book.
-  if let some kind := Arta.Prerequisites.libraryKindOf state.commandState.env then
+    validationFailed := true
+    let failure := atLine "spelling" (position fileMap (ref.getPos?.getD 0).byteIdx).line why
+    failures := recordRefusal failures failure
+  let env := state.commandState.env
+  let kind := Arta.Prerequisites.libraryKindOf env
+  if let some kind := kind then
     for refusal in ← setupRefusals.get do
       unless refusal.appliesTo kind do continue
+      validationFailed := true
       let line := (position fileMap (refusal.ref.getPos?.getD 0).byteIdx).line
-      let failure := s!"line {line}: {refusal.message}"
-      unless failures.contains failure do failures := failures.push failure
-  let env := state.commandState.env
+      failures := recordRefusal failures (atLine "setup" line refusal.message)
   let found ← standings env
-  let echoes ← admissionEchoes.get
+  unless found.nonstandard.isEmpty do validationFailed := true
+  let missingBook := kind.isNone && !notABook
   let hasAdmission := found.nonstandard.any (·.2.contains ``sorryAx)
-  for (ref, why) in mismatches do
+  let scopeStage :=
+    if !frontendPassed || hasAdmission || validation.discardedProof then "unreached"
+    else if missingBook || !found.refusals.isEmpty || !found.order.isEmpty then "failed"
+    else if kind == some .book then "passed" else "unchecked"
+  let echoes ← admissionEchoes.get
+  for (ref, why) in validation.mismatches do
     if hasAdmission && echoes.contains (ref, why) then continue
     let line := (position fileMap (ref.getPos?.getD 0).byteIdx).line
     let direct := why.startsWith "the check could not validate this command:" ||
@@ -1287,22 +1430,21 @@ def check (path : System.FilePath) (options : Options)
       why.startsWith "the certified check " || why.startsWith "junk value:" ||
       why.startsWith "the junk-value check "
     -- The native validator can independently find exactly the elaborator's error.
-    unless failures.contains s!"line {line}: {why}" do
+    unless failures.any (fun d => d.span.any (·.line == line) && d.message == why) do
       let detail := if direct then why else s!"the proof does not correspond to its text: {why}"
-      failures := failures.push s!"line {line}: {detail}"
+      failures := failures.push (atLine "validation" line detail)
   -- ArtaReader text is a book's: outside one it would
   -- be held to no scope, and its verdict would claim nothing about what its proofs use. A test or
   -- a draft that is not a book says so with `--not-a-book`, and its verdict says the scope was not
   -- checked.
-  let kind := Arta.Prerequisites.libraryKindOf env
-  if kind.isNone && !all.isEmpty && !notABook then
-    failures := failures.push "line 1: this file is not a ArtaReader book: declare `arta_book` in \
-      its namespace, or check it with `--not-a-book`, which says that its scope is not checked"
+  if missingBook then
+    failures := failures.push <| atLine "book-required" 1 "this file is missing a book declaration: declare `arta_book` in \
+      its namespace, or check it with `--not-a-book`, which labels the draft scope unchecked"
   -- A cited result is a parameter, never an axiom: any axiom beyond the standard three fails.
   for (name, extra) in found.nonstandard do
     let other := extra.filter (· != ``sorryAx)
     unless other.isEmpty do
-      failures := failures.push s!"{privateToUserName name} depends on nonstandard axioms {other}"
+      failures := failures.push <| atLine "axioms" (← declarationLine env name) s!"{privateToUserName name} depends on nonstandard axioms {other}"
     if extra.contains ``sorryAx then
       -- Only Lean's synthetic recovery admission, with a root error in this declaration,
       -- is an echo. An explicit or hidden admission always keeps its own refusal.
@@ -1320,15 +1462,15 @@ def check (path : System.FilePath) (options : Options)
             ranges.range.pos.line ≤ m.pos.line && m.pos.line ≤ ranges.range.endPos.line)
       unless recovered do
         let line ← declarationLine env name
-        failures := failures.push s!"line {line}: {privateToUserName name}: the actual source proof contains an admission; finish the proof"
+        failures := failures.push <| atLine "admission" line s!"{privateToUserName name}: the actual source proof contains an admission; finish the proof"
   -- The scope guarantee: each declaration of a book uses only what its imports provide.
   for (decl, message) in found.refusals do
     let line ← declarationLine env decl
-    failures := failures.push s!"line {line}: {message}"
+    failures := failures.push (atLine "scope" line message)
   -- Book order: a numbered result uses no later one, nor the library's version of one.
   for violation in found.order do
     let line ← declarationLine env violation.result
-    failures := failures.push s!"line {line}: {violation.text}"
+    failures := failures.push (atLine "order" line violation.text)
   -- With `--junk=report`, the unacknowledged junk values, which do not decide the verdict.
   let reported ← (← reportedJunk.get).mapM fun (ref, why) => do
     let line := (position fileMap (ref.getPos?.getD 0).byteIdx).line
@@ -1341,8 +1483,19 @@ def check (path : System.FilePath) (options : Options)
   let proseStrict := Arta.Prose.arta.prose.strict.get options
   let optOuts := (← optOutsIn source fileMap state.commands proseStrict (← optOutTrees.get)).map
     fun (line, text) => s!"  opt-out, line {line}: {text}"
-  let emptyFile := failures.isEmpty && state.commands.all structurallyEmptyCommand
-  if emptyFile then failures := failures.push "no declarations to check"
+  let emptyFile := frontendPassed && state.commands.all structurallyEmptyCommand
+  if emptyFile then
+    validationFailed := true
+    failures := failures.push (atLine "empty" 0 "no declarations to check")
+  let scope := match kind with
+    | some .book => "book"
+    | some .chunk => "chunk, scope unchecked"
+    | none => "scope unchecked"
+  let validationStage :=
+    if !frontendPassed then "unreached" else if validationFailed then "failed" else "passed"
+  let stages := [("frontend", if frontendPassed then "passed" else "failed"),
+    ("validation", validationStage), ("scope", scopeStage)]
+  let qualifications := optOuts.toList ++ reported.toList
   if failures.isEmpty then
     let (summary, lines) := standingLines env found
     let (general, instances) := instantiationLines env
@@ -1358,33 +1511,21 @@ def check (path : System.FilePath) (options : Options)
       | 0 => ""
       | 1 => "; 1 convention reached"
       | n => s!"; {n} conventions reached"
-    -- What the verdict claims of the file's scope: a book's is checked, a chunk's is the
-    -- Almanac's, and the scope of anything else is not checked.
-    let status := match kind with
-      | some .book => ""
-      | some .chunk => "a chunk, its scope not checked; "
-      | none => if all.isEmpty then "" else "not a book, scope not checked; "
-    for line in optOuts.toList ++ conventions ++ reachedConventions ++ lines ++ instances do
-      IO.eprintln line
-    -- After what the theorems rest on, the junk values the file acknowledges, for the fidelity
-    -- read.
-    for line in ← acknowledgedJunk.get do IO.eprintln s!"  {line}"
-    for line in reported do IO.eprintln line
-    let status := (if noDeclarations then "no declarations; " else "") ++ status
+    let status := if noDeclarations then "no declarations; " else ""
     let checked := if noDeclarations then "commands checked" else
       s!"{countOf all.size "sentence"} justified, proofs correspond to their text, standard axioms only"
-    return ← finish path.toString 0
-      s!"{status}{checked}{summary}{general}{conventionSummary}{reachedSummary}{reportedSummary}"
-      (optOuts := !optOuts.isEmpty)
-  let distinctFailures := failures.toList.eraseDups
-  for failure in distinctFailures do IO.eprintln s!"  {failure}"
-  for line in optOuts ++ reported do IO.eprintln line
-  let summary := countOf distinctFailures.length "error"
-  finish path.toString 1 (if emptyFile then s!"no declarations to check; {summary}" else summary)
+    let acknowledged := (← acknowledgedJunk.get).toList.map (fun line => s!"  {line}")
+    let notes := qualifications ++ conventions ++ reachedConventions ++ lines ++ instances ++ acknowledged
+    let optOut := if optOuts.isEmpty then "" else "passes with opt-outs; "
+    return ⟨.author, path.toString, scope, stages, notes, [], .accepted,
+      s!"{optOut}{status}{checked}{summary}{general}{conventionSummary}{reachedSummary}{reportedSummary}"⟩
+  let reasons := failures.toList.eraseDups
+  return ⟨.author, path.toString, scope, stages, qualifications, reasons, .defective,
+    countOf reasons.length "error"⟩
 
 /-! ## Justifications
 
-`arta justifications FILE` prints where each justification is, from the parse tree that `check`
+`arta-lean dev justifications FILE` prints where each justification is, from the parse tree that `check`
 reads, for tools that rewrite a justification or its comments: one JSON object a line, byte offsets
 into the file throughout. A justification's line gives the sentence that carries it (its line, form,
 and bytes, and where the sentence it begins, if any, begins), the line its layout is measured from
@@ -1431,7 +1572,7 @@ partial def lineTrivia : Syntax → Array (Nat × Nat)
     | _ => #[]
   | .missing => #[]
 
-/-- A justification of `sentence`, as `arta justifications` prints it. -/
+/-- A justification of `sentence`, as `arta-lean dev justifications` prints it. -/
 def justificationJson (source : SourceFile) (fileMap : FileMap) (lines : List String) (s : Sentence)
     (justification : Syntax) : Json :=
   let { assign, body, stop } := Extent.of justification
@@ -1491,7 +1632,7 @@ def kindCounts (kinds : List String) : String :=
   let distinct := kinds.eraseDups.toArray.qsort (· < ·)
   ", ".intercalate (distinct.toList.map fun k => s!"{k} {kinds.count k}")
 
-/-- `arta extract FILE`: elaborate the file as `check` does, then extract each ArtaReader proof's
+/-- `arta-lean dev extract FILE`: elaborate the file as `check` does, then extract each ArtaReader proof's
 skeleton and check it (`Arta.Certify.check`), one line for each, then a summary. Native
 correspondence refusals stop extraction before it reports checked proofs. The file's errors
 are printed too, and fail it. With `measure`, each theorem's leaves are measured as well
@@ -1499,11 +1640,11 @@ are printed too, and fail it. With `measure`, each theorem's leaves are measured
 paths and reference definitions cost on them. -/
 unsafe def extractCommand (path : System.FilePath) (options : Options) (measure := false) :
     IO UInt32 := do
-  let (state, messages, failures) ← elaborate path options (validate := true) (certify := false)
+  let (state, messages, validation) ← elaborate path options (validate := true) (certify := false)
   let env := state.commandState.env
   let failed := (← printErrors path messages) > 0
-  unless failures.isEmpty do
-    for (_, why) in failures do IO.eprintln s!"  {oneLine why}"
+  unless validation.mismatches.isEmpty do
+    for (_, why) in validation.mismatches do IO.eprintln s!"  {oneLine why}"
     return ← finish path.toString 1 "proof extraction refused by the reader's check"
   let theorems := artaTheorems env
   -- Each theorem's check has a declaration's budget (`maxHeartbeats`, counted from its start by
@@ -1544,7 +1685,7 @@ partial def tokenizeCommands (messages : IO.Ref MessageLog) :
   let proofs ← Frontend.runCommandElabM (Command.liftCoreM (Arta.Certify.tokenizeCommand cmd))
   if done then return proofs else return proofs ++ (← tokenizeCommands messages)
 
-/-- `arta tokens FILE`: elaborate the file as `check` does, then print each ArtaReader proof's
+/-- `arta-lean dev tokens FILE`: elaborate the file as `check` does, then print each ArtaReader proof's
 tokens and whether they tile it (`Arta.Certify.tokenizeCommand`), then a summary. The file's
 errors are printed too, and fail it. -/
 def tokensCommand (path : System.FilePath) (options : Options) : IO UInt32 := do
@@ -1582,7 +1723,7 @@ def formTable (reports : Array Arta.Certify.RoundTrip.ProofReport) : List String
       {count .differsWithin} differ within, {count (.refused .gap)} gap, \
       {count (.refused .unread)} unread, {count .refusedWithin} refused within"
 
-/-- `arta core FILE`: elaborate the file as `check` does, then translate each ArtaReader proof to
+/-- `arta-lean dev core FILE`: elaborate the file as `check` does, then translate each ArtaReader proof to
 the core text and compare its print with the source's tokens, one verdict for each, then a summary,
 and the table by form. The file's errors are printed too, and fail it. -/
 def coreTextCommand (path : System.FilePath) (options : Options) : IO UInt32 := do
@@ -1625,7 +1766,7 @@ partial def slotsCommands (reports : IO.Ref (Array Arta.Certify.Slots.ProofSlots
   reports.modify (· ++ found.map (·.1))
   unless done do slotsCommands reports messages
 
-/-- `arta core --elaborated FILE`: elaborate the file as `check` does, filling each ArtaReader
+/-- `arta-lean dev core --elaborated FILE`: elaborate the file as `check` does, filling each ArtaReader
 proof's slots from the walk right after its command: one
 report for each theorem, each slot not filled listed with its form, then the counts, and the
 table by form. Passes when every slot of every proof is filled and stable, and the file has no
@@ -1769,7 +1910,7 @@ partial def certifyCommands (verdicts : IO.Ref (Array Arta.Certify.Certificates.
   verdicts.modify (· ++ found.map (·.1))
   unless done do certifyCommands verdicts messages explain? path json
 
-/-- `arta certify FILE`: elaborate the file as `check` does, certifying each ArtaReader proof
+/-- `arta-lean dev certify FILE`: elaborate the file as `check` does, certifying each ArtaReader proof
 right after its command: one line for each theorem, the
 stage it was refused at or `checked`, then the counts by stage. Passes when every theorem is
 checked. -/
@@ -1859,8 +2000,12 @@ def spellingMarkdown : String := Id.run do
 
 /-- The vocabulary section of the specification, from the ArtaReader environment. -/
 def vocabularyMarkdown (env : Environment) : IO String := do
-  let mut out := "<!-- Generated by `lake exe arta vocabulary` from the word table and the \
+  let mut out := "<!-- Generated by `lake exe arta-lean vocabulary` from the word table and the \
     sentences' docstrings. -->\n\n"
+  out := out ++ "## Arta Lean vocabulary\n\nAuthor files use the forms below, including Lean terms and `by` tactics. " ++
+    "Indexed manuscripts use the restricted grammar in [the guide](checker/README.md). " ++
+    "They accept terms, tuples and nine closers. Use `arta-lean theorems` to list targets. " ++
+    "Citable names depend on the selected interface.\n\n"
   out := out ++ "### Leads and reason words\n\nA sentence may begin with a lead, a phrase of \
     the first row, which asserts nothing, then reasons, among them the phrases of the other \
     rows, each asserting what the proof of the move's obligations uses, then its move (the \
@@ -1901,9 +2046,9 @@ def vocabularyMarkdown (env : Environment) : IO String := do
 
 /-! ## The junk-value sweep
 
-`arta junk [--junk=report|fail] ROOT [PREFIX]` runs the junk-value check
+`arta-lean dev junk [--junk=report|fail] ROOT [PREFIX]` runs the junk-value check
 (`Arta.junkValueFindings`) over the built modules: it imports `ROOT` and reads every declaration
-of each module whose name begins with `PREFIX` (by default, `ROOT` itself), as `arta check` reads
+of each module whose name begins with `PREFIX` (by default, `ROOT` itself), as `arta-lean check` reads
 them after each command, without elaborating the files again. It prints each finding as
 `MODULE:LINE: message`, acknowledged ones included, then the counts by operation and side. A
 declaration the check could not read (an exception, or a walk it could not finish) is counted apart,
@@ -1927,10 +2072,10 @@ def junkDeclarations (env : Environment) (pfx : Name) : CoreM (Array (Name × Na
 
 def junkCommand (root : Name) (pfx : Name) (mode : Arta.Junk.Mode := .fail) : IO UInt32 := do
   let env ← importModules #[{ module := root }] {} (loadExts := true)
-  let ctx : Core.Context := { fileName := "arta junk", fileMap := default }
+  let ctx : Core.Context := { fileName := "arta-lean dev junk", fileMap := default }
   let (decls, _) ← (junkDeclarations env pfx).toIO ctx { env }
   let stderr ← IO.getStderr
-  stderr.putStrLn s!"arta junk: {decls.size} declarations under {pfx}"
+  stderr.putStrLn s!"arta-lean dev junk: {decls.size} declarations under {pfx}"
   stderr.flush
   let start ← IO.monoMsNow
   let mut unacknowledged := 0
@@ -1958,8 +2103,9 @@ def junkCommand (root : Name) (pfx : Name) (mode : Arta.Junk.Mode := .fail) : IO
     let spent := ((← IO.getNumHeartbeats) - before) / 1000
     if spent > heaviest.2 then heaviest := (name, spent)
     for f in findings do
-      if mode.fails f.kind then IO.eprintln s!"{module}:{line}: {f.message}"
-      else IO.println s!"{module}:{line}: {f.message}"
+      let message ← f.messageData.toString
+      if mode.fails f.kind then IO.eprintln s!"{module}:{line}: {message}"
+      else IO.println s!"{module}:{line}: {message}"
       match f.kind with
       | .unread =>
         unread := unread + 1
@@ -1980,10 +2126,10 @@ def junkCommand (root : Name) (pfx : Name) (mode : Arta.Junk.Mode := .fail) : IO
         | none, .definition => (h, d + 1, c, a)
         | none, .conclusion => (h, d, c + 1, a)
     if (i + 1) % 200 == 0 || i + 1 == decls.size then
-      stderr.putStrLn s!"arta junk: {i + 1}/{decls.size} declarations, {unacknowledged} \
+      stderr.putStrLn s!"arta-lean dev junk: {i + 1}/{decls.size} declarations, {unacknowledged} \
         findings, {unread} unread, {((← IO.monoMsNow) - start) / 1000} s"
       stderr.flush
-  IO.println s!"arta junk: {decls.size} declarations under {pfx}, {unacknowledged} findings, \
+  IO.println s!"arta-lean dev junk: {decls.size} declarations under {pfx}, {unacknowledged} findings, \
     {acknowledged} acknowledged, {conventions} under cited conventions, {unusedCitations} cited \
     conventions unused, {unread} declarations the check could not read"
   IO.println "  operation: hypothesis, definition, conclusion, acknowledged"
@@ -1992,46 +2138,46 @@ def junkCommand (root : Name) (pfx : Name) (mode : Arta.Junk.Mode := .fail) : IO
   for (label, (h, d, c, a)) in rows do
     IO.println s!"  {label}: {h}, {d}, {c}, {a}"
   -- What the closers cost, to standard error: an instrument for the check's order and budget.
-  stderr.putStrLn s!"arta junk: heaviest walk: {heaviest.1}, {heaviest.2} thousand heartbeats"
-  stderr.putStrLn "arta junk: closers: attempts, closures, seconds"
+  stderr.putStrLn s!"arta-lean dev junk: heaviest walk: {heaviest.1}, {heaviest.2} thousand heartbeats"
+  stderr.putStrLn "arta-lean dev junk: closers: attempts, closures, seconds"
   let costs := (← Arta.Junk.closerCosts.get).toArray.qsort fun a b => a.2.2.2 > b.2.2.2
   for (label, (n, k, ms)) in costs do
     stderr.putStrLn s!"  {label}: {n}, {k}, {ms / 1000}"
   let fails := requiredDomains > 0 || (unread > 0 && mode.fails .unread) ||
     (unacknowledged > 0 && mode.fails .unacknowledged) ||
     (unusedCitations > 0 && mode.fails .unusedConvention)
-  finish "arta junk" (if fails then 1 else 0)
+  finish "arta-lean dev junk" (if fails then 1 else 0)
     s!"{decls.size} declarations under {pfx}, {unacknowledged} findings, {unread} unread, \
       {unusedCitations} unused conventions, {requiredDomains} missing application domains \
       (--junk={if mode == .report then "report" else "fail"})"
 
 /-! ## The book's citations
 
-`arta citations ROOT [PREFIX]` checks that a book discharges every citation of itself
+`arta-lean dev citations ROOT [PREFIX]` checks that a book discharges every citation of itself
 (`ArtaReader.CitedCheck`): it imports `ROOT` and reads the modules whose names begin with `PREFIX` (by
-default, `ROOT` itself), as `arta junk` does, since a forward reference is cited in one module
+default, `ROOT` itself), as `arta-lean dev junk` does, since a forward reference is cited in one module
 and discharged in another and no single file's check can see both. It prints the book's in-book
 and external citations, with what proves each and the theorems that rest on the external ones,
 then each theorem's cited hypotheses and those left once the book's discharges apply, confirmed by
 instance synthesis. It fails when an in-book citation has no discharge in the book, when a
 discharge rests on the citation it discharges, directly or through other citations, when a
-discharge's proof uses an axiom beyond the standard three, or when instance synthesis disagrees. The search path is Lean's (`LEAN_PATH`), as for `arta junk`. -/
+discharge's proof uses an axiom beyond the standard three, or when instance synthesis disagrees. The search path is Lean's (`LEAN_PATH`), as for `arta-lean dev junk`. -/
 
 def citationsCommand (root : Name) (pfx : Name) : IO UInt32 := do
   let env ← importModules #[{ module := root }] {} (loadExts := true)
-  let ctx : Core.Context := { fileName := "arta citations", fileMap := default }
+  let ctx : Core.Context := { fileName := "arta-lean dev citations", fileMap := default }
   let ((report, _), _) ← ((Arta.CitedCheck.check pfx).run {} {}).toIO ctx { env }
   for line in report.lines env (includeVerdict := false) do
     if line.startsWith "error: " then IO.eprintln line else IO.println line
-  finish "arta citations" (if report.failures.isEmpty then 0 else 1) report.summary
+  finish "arta-lean dev citations" (if report.failures.isEmpty then 0 else 1) report.summary
 
 /-! ## The scope guarantee over built modules
 
-`arta scope [--json] MODULE…` imports the modules named and judges every recorded book among
-them, or below them, as `arta check` judges a book (`ArtaReader.Prerequisites`): each declaration
+`arta-lean dev scope [--json] MODULE…` imports the modules named and judges every recorded book among
+them, or below them, as `arta-lean check` judges a book (`ArtaReader.Prerequisites`): each declaration
 against what the book's own imports provide. It prints each refusal, then the counts; it fails if
 any declaration is refused. `--json` prints one object a line, for the migration script
-(`scripts/c2/scope_migrate.py`). `arta scope --core` prints ArtaReader's core. -/
+(`scripts/c2/scope_migrate.py`). `arta-lean dev scope --core` prints ArtaReader's core. -/
 
 /-- The chunks of `scope` whose imports declare the constant `name`, the ones that import least
 first: those that could vouch for it, the first most narrowly. `closures` caches each chunk's
@@ -2145,13 +2291,13 @@ def scopeCommand (roots : List Name) (json : Bool) (assumed : Array Name := #[])
       if json then IO.println line else IO.eprintln line
     refused := refused + count
     declarations := declarations + judgedCount
-    stderr.putStrLn s!"arta scope: {module}: {judgedCount} declarations, {count} refusals \
+    stderr.putStrLn s!"arta-lean dev scope: {module}: {judgedCount} declarations, {count} refusals \
       ({((← IO.monoMsNow) - start) / 1000} s)"
     stderr.flush
-  finish "arta scope" (if refused == 0 then 0 else 1)
+  finish "arta-lean dev scope" (if refused == 0 then 0 else 1)
     s!"{books.size} books, {declarations} declarations, {refused} refusals"
 
-/-- `arta scope --index MODULE…`: `ArtaReader/ScopeIndex.lean`, the theories the chunks among the
+/-- `arta-lean dev scope --index MODULE…`: `ArtaReader/ScopeIndex.lean`, the theories the chunks among the
 modules and their imports declare, from which a refusal names the chunk that would provide what it
 refuses. the command-line tests compares it with the file. -/
 def scopeIndexCommand (modules : List Name) : IO UInt32 := do
@@ -2200,7 +2346,7 @@ def scopeIndexCommand (modules : List Name) : IO UInt32 := do
 /-!
 # The Almanac's theories, for the scope guarantee's messages
 
-Generated by `lake exe arta scope --index` over the Almanac's chunks.
+Generated by `lake exe arta-lean dev scope --index` over the Almanac's chunks.
 The reader uses this table to name the chunk that would supply a missing declaration.
 -/
 
@@ -2225,9 +2371,9 @@ structure Theory where
   IO.println s!"def decisions : List (Name × Name) := [\n{",\n".intercalate (decisions.toList.map
     fun (c, chunk) => s!"  (`{c}, `{chunk})")}]"
   IO.println "\nend Arta.ScopeIndex"
-  finish "arta scope" 0 s!"{theories.size} {if theories.size == 1 then "theory" else "theories"} indexed"
+  finish "arta-lean dev scope" 0 s!"{theories.size} {if theories.size == 1 then "theory" else "theories"} indexed"
 
-/-- `arta scope --core`: ArtaReader's core, as `ArtaReader.ScopeRegistry` pins it: Lean's logic modules, ArtaReader's core modules each with the proofs it
+/-- `arta-lean dev scope --core`: ArtaReader's core, as `ArtaReader.ScopeRegistry` pins it: Lean's logic modules, ArtaReader's core modules each with the proofs it
 declares, and the named constants. -/
 def scopeCoreCommand : IO UInt32 := do
   let env ← importModules #[{ module := `ArtaReader }] {} (loadExts := true)
@@ -2253,11 +2399,11 @@ def scopeCoreCommand : IO UInt32 := do
   for line in lines do IO.println line
   IO.println "Named constants:"
   for name in Arta.Prerequisites.coreConstants do IO.println s!"  {name}"
-  finish "arta scope" 0 "core listed"
+  finish "arta-lean dev scope" 0 "core listed"
 
 def vocabulary : IO UInt32 := do
   let env ← importModules #[{ module := `ArtaReader }] {} (loadExts := true)
   IO.print (← vocabularyMarkdown env)
-  finish "arta vocabulary" 0 "vocabulary listed"
+  finish "arta-lean vocabulary" 0 "vocabulary listed"
 
 end ArtaCli

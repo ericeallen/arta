@@ -36,7 +36,9 @@ private def releaseConfigurations (directory : System.FilePath) : IO Configurati
         unless (← (GitRepo.mk repo).getHeadRevision?) == some revision do
           throw <| IO.userError s!"release dependency {entry.name} differs from its pinned revision"
         pure (repo, subDir.elim repo (repo / ·))
-      | .path rel => do
+      | .path _ true =>
+        throw <| IO.userError s!"copied dependency outside the release checkout: {entry.name}"
+      | .path rel false => do
         let dir ← IO.FS.realPath (directory / rel)
         unless entry.name == `artaSemantics && dir == (← IO.FS.realPath (directory / "correspondence")) do
           throw <| IO.userError s!"path dependency outside the release reader: {entry.name}"
@@ -67,7 +69,9 @@ private def installedWorkspace (config : LoadConfig) (approved : ConfigurationFi
     fun entries entry => entries.insert entry.name entry
   let localEntries ← entries.toList.mapM fun (_, entry) => do
     let dir ← match entry.src with
-      | .path dir => pure dir
+      -- The source path is not the installed package when Lake copies a dependency.
+      | .path _ true => error s!"cannot check a copied path dependency: {entry.name}"
+      | .path dir false => pure dir
       | .git _ rev _ subDir => do
         let dir := packagesDir / entry.dirName
         unless (← (GitRepo.mk (ws.dir / dir)).getHeadRevision?) == some rev do
@@ -100,7 +104,7 @@ private structure CompiledInputs where
 private def compiledImports (ws : Workspace) (mod : Lake.Module) :
     FetchM (Job CompiledInputs) := do
   discard <| (← (mod.facet `olean).fetch).await
-  let own ← (← mod.leanArts.fetch).await
+  let own ← (← mod.irArts.fetch).await
   let ownArtifacts := #[#[some own.olean, own.oleanServer?, own.oleanPrivate?].filterMap id,
     #[own.irSig?, own.ir?].filterMap id].filter (!·.isEmpty)
   let depHash ← (← mod.depHash.fetch).await
@@ -108,7 +112,7 @@ private def compiledImports (ws : Workspace) (mod : Lake.Module) :
   let mut hashes := {}
   for (name, selected) in setup.importArts.toList do
     let some dep := ws.findModule? name | error s!"import {name} is outside the declaring workspace"
-    let outputs ← (← dep.leanArts.fetch).await
+    let outputs ← (← dep.irArts.fetch).await
     let files := #[some outputs.olean, outputs.oleanServer?, outputs.oleanPrivate?,
       outputs.irSig?, outputs.ir?].filterMap id
     let groups ← selected.toArrays.mapM fun group => group.mapM fun path => do
@@ -176,7 +180,7 @@ private def readerModules (release : Workspace) (setup : ModuleSetup) (pins : Na
   for (name, selections) in setup.importArts.toList do
     let some mod := release.findModule? name | continue
     unless readerLibrary release pins mod.lib do continue
-    let outputs ← (← mod.leanArts.fetch).await
+    let outputs ← (← mod.irArts.fetch).await
     let files := #[some outputs.olean, outputs.oleanServer?, outputs.oleanPrivate?,
       outputs.irSig?, outputs.ir?].filterMap id
     for group in selections.toArrays do

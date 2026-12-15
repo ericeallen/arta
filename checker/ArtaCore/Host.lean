@@ -1,6 +1,7 @@
 import Lean
 import Lean.Replay
 import Lean.Util.ForEachExpr
+import ArtaReader.Budget
 
 /-! Lean’s host operations for the core checker.
 An interface exports theorem statements, transparent definitions and inductive packages.
@@ -207,8 +208,8 @@ structure SignatureClosure (ambient : Environment) where
 
 /-- Imported opaque results are assumptions of the interface, not transparent proofs. -/
 def interfaceConstant : ConstantInfo → ConstantInfo
-  | .thmInfo v => .axiomInfo (mkAxiomValEx v.name v.levelParams v.type false)
-  | .opaqueInfo v => .axiomInfo (mkAxiomValEx v.name v.levelParams v.type v.isUnsafe)
+  | .thmInfo v => .axiomInfo ⟨v.toConstantVal, false⟩
+  | .opaqueInfo v => .axiomInfo ⟨v.toConstantVal, v.isUnsafe⟩
   | ci => ci
 
 def replaySignature (ambient : Environment) (sig : Signature) : IO Environment := do
@@ -216,7 +217,7 @@ def replaySignature (ambient : Environment) (sig : Signature) : IO Environment :
   for n in sig do
     let some ci := ambient.toKernelEnv.find? n | throw <| IO.userError s!"unknown {n}"
     cs := cs.insert n (interfaceConstant ci)
-  (← mkEmptyEnvironment).replay cs
+  return .ofKernelEnv (← (← mkEmptyEnvironment).toKernelEnv.replay cs)
 
 /-- A telescope contains genuine Lean local declarations in source order. -/
 abbrev Telescope := LocalContext
@@ -471,7 +472,7 @@ def infer (ambient : Environment) (sig : Signature) (ctx : Telescope) (e : Expr)
   | .ok ty =>
     ensureScoped sig ctx ty
     pure ty
-  | .error ex => throwError "{ex.toMessageData {}}"
+  | .error ex => Arta.throwKernelError ex
 
 def equivalent (ambient : Environment) (sig : Signature) (ctx : Telescope)
     (a b : Expr) : CheckM Bool := do
@@ -481,7 +482,7 @@ def equivalent (ambient : Environment) (sig : Signature) (ctx : Telescope)
   modify fun st => { st with kernelCalls := st.kernelCalls + 1 }
   match Kernel.isDefEq env ctx a b with
   | .ok v => pure v
-  | .error ex => throwError "{ex.toMessageData {}}"
+  | .error ex => Arta.throwKernelError ex
 
 def typed (ambient : Environment) (sig : Signature) (ctx : Telescope)
     (e ty : Expr) : CheckM Unit := do
@@ -515,7 +516,7 @@ def wellFormed (ambient : Environment) (sig : Signature) (ctx : Telescope) : Che
     modify fun st => { st with kernelCalls := st.kernelCalls + 1 }
     let reduced ← match Kernel.whnf env telescopePrefix ty with
       | .ok e => pure e
-      | .error ex => throwError "{ex.toMessageData {}}"
+      | .error ex => Arta.throwKernelError ex
     unless reduced.isSort do throwError "local type is not a type"
     if let some v := d.value? then typed ambient sig telescopePrefix v d.type
     telescopePrefix := telescopePrefix.addDecl d

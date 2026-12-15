@@ -18,8 +18,7 @@ arta_chunk
 
 arta_theory "integer arithmetic"
   procedures omega
-  modules Init.Omega, Init.Data.Int.Linear, Init.Data.Nat.Simproc, Init.Grind.ToInt,
-    Init.Grind.ToIntLemmas, Init.GrindInstances.ToInt, Init.Grind.Offset
+  modules Init.Omega, Init.Data.Int.Linear, Init.Data.Nat.Simproc, Init.Grind.Offset
   lemmas Int.natCast_ediv, Int.ediv_neg, Int.ediv_zero, Int.emod_def, Int.emod_eq_zero_of_dvd,
     Int.emod_lt_of_pos, Int.emod_nonneg, Int.emod_pos_of_not_dvd, Int.lt_mul_ediv_self_add,
     Int.mul_ediv_self_le, Int.natCast_emod, Int.natCast_add, Int.natCast_mul, Int.natCast_succ,

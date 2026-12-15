@@ -8,7 +8,7 @@ import ArtaReader.PremiseSyntax
 import ArtaReader.Library.Premises
 import ArtaReader.CaseNames
 import ArtaReader.ProofPartsSyntax
-import Mathlib.Tactic.Linter.UnusedTacticExtension
+import Mathlib.Tactic.Linter.UnusedTactic
 
 /-!
 # Structural sentences
@@ -4645,7 +4645,7 @@ def takeWitness (w : Syntax) (taken count : Nat) : TacticM (Option MVarId) := do
 /-- Prove the bounds `bounds` of the witnesses the `Take` sentence `stx` supplied, each an
 obligation of its own, discharged as any other is: by the sentence's one
 justification `justification?`, elaborated against each bound, so that `:= by positivity` proves
-`ε / 2 > 0` and `δ > 0` alike; or else as a draft of each, recorded for `arta check` each. A
+`ε / 2 > 0` and `δ > 0` alike; or else as a draft of each, recorded for `arta-lean check` each. A
 later bound's draft that says only what an earlier one said is not said again. A justification
 where no witness has a bound justifies nothing, and is an error. -/
 def dischargeBounds (stx : Syntax) (bounds : Array MVarId) (justification? : Option Syntax) :
@@ -6060,5 +6060,4 @@ def isRemarkable (stx : Syntax) : Bool :=
 end Arta
 
 -- These sentences assert something about the proof state without changing it.
-#allow_unused_tactic! Arta.completesSentence
-#allow_unused_tactic! Arta.implicationsShown
+allow_unused_tactic Arta.completesSentence Arta.implicationsShown

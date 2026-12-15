@@ -6,6 +6,7 @@ import ArtaReader.Preamble
 import ArtaReader.ProofArguments
 import ArtaReader.ProofPartsSyntax
 import ArtaReader.JunkValues
+import ArtaReader.CitationLinter
 
 /-!
 # Headings
@@ -525,6 +526,9 @@ def prunableBinders (env : Environment) : Array Name :=
 neither states nor proves with. -/
 def unusedBinders (info : ConstantInfo) (binders : Array Name) : MetaM (Array Name) := do
   let some value := info.value? (allowOpaque := true) | return #[]
+  -- Recovery can erase a citation the source still uses. The ordinary pass
+  -- needs that instance to diagnose the original proof at its source.
+  if info.type.hasSyntheticSorry || value.hasSyntheticSorry then return #[]
   Meta.lambdaTelescope value fun xs body => do
     let types ← xs.mapM Meta.inferType
     let conclusion ← instantiateMVars (← Meta.inferType body)
@@ -803,5 +807,7 @@ def elabHeading : CommandElab := fun stx => do
     if h.body.getKind == ``statement then elabStatementHeading h
     else throwErrorAt h.body m!"no elaborator is registered for {h.body.getKind}"
   if stx.isOfKind ``resultHeading then DeclarationNames.indexIdentification stx
+
+initialize CitationLinter.install (fun stx => (Heading.ofSyntax? stx).isSome) Cited.isCitedClass
 
 end Arta.Theorems

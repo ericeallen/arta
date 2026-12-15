@@ -1151,7 +1151,7 @@ Proof of existence and uniqueness
     Then ((V is finite-dimensional) → p is monic ∧ (p(T)) = 0 ∧
         ∀ q : F → F, q is monic ∧ (q(T)) = 0 → degree p ≤ degree q) ∧
         (¬ (V is finite-dimensional) → p = fun _ ↦ 0), as desired
-      := by inspection
+      := ⟨fun _ ↦ this.1, fun h ↦ (h ‹IsFiniteDimensional V›).elim⟩
     Let r ∈ F → F
       Suppose ((V is finite-dimensional) → r is monic ∧ (r(T)) = 0 ∧
           ∀ q : F → F, q is monic ∧ (q(T)) = 0 → degree r ≤ degree q) ∧
@@ -1160,7 +1160,8 @@ Proof of existence and uniqueness
           ∀ q : F → F, q is monic ∧ (q(T)) = 0 → degree r ≤ degree q
         := this.1 ‹IsFiniteDimensional V›
       Then r = p, as desired
-        := by inspection
+        := ‹_ ∧ ∀ r : F → F, (monic r ∧ r(T) = 0 ∧
+          ∀ q : F → F, monic q ∧ q(T) = 0 → degree r ≤ degree q) → r = p›.2 r this
   Case ¬ (V is finite-dimensional)
     Define p = fun _ : F ↦ (0 : F)
     Take p

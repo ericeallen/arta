@@ -16,7 +16,7 @@ Lean refuses the result unless both of these hold:
   universe-polymorphic where the library's is not: `Let α be a set.` binds `α : Type u_1`, and the
   library may state `{α : Type}`. It states the library's result when some instance of its
   universe parameters does, the library's left as they are, so the book's result is at least as
-  general (`instantiationOf`). `arta check` prints that instance unless it only renames the
+  general (`instantiationOf`). `arta-lean check` prints that instance unless it only renames the
   library's universes (`specializes`).
 - **Earlier results only.** Its proof cites only library results that come before the
   transcribed one: earlier in its module, or in a module that module imports. This covers the

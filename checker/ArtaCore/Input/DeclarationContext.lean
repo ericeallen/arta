@@ -97,14 +97,13 @@ open scoped HeadingWire
 
 private abbrev ReaderProcess := IO.Process.Child {stdin := .piped, stdout := .piped}
 
-private def receive (worker : ReaderProcess) : IO Json := do
+private def receive (worker : ReaderProcess) : HeadingReaderM Json := do
   let line ← worker.stdout.getLine
-  if line.isEmpty then throw <| IO.userError s!"the declaring module's heading reader exited with code {← worker.wait}"
-  let value ← IO.ofExcept (Json.parse line)
-  if let .ok message := value.getObjVal? "error" >>= Json.getStr? then throw <| IO.userError message
-  IO.ofExcept (value.getObjVal? "value")
+  if line.isEmpty then throwThe IO.Error <| .userError s!"the declaring module's heading reader exited with code {← worker.wait}"
+  let response : HeadingReply ← IO.ofExcept (Json.parse line >>= fromJson?)
+  response.result
 
-private def send (worker : ReaderProcess) (message : Json) : IO Json := do
+private def send (worker : ReaderProcess) (message : Json) : HeadingReaderM Json := do
   worker.stdin.putStrLn message.compress
   worker.stdin.flush
   receive worker
@@ -116,7 +115,8 @@ private structure ReadModule where
   origins : Array ModuleReplay.NotationOrigin
   process : Std.Mutex ReaderProcess
 
-private def startModule (data : ModuleReadingInput) (paths : SearchPath) (hash : Lake.Hash) : IO ReadModule := do
+private def startModule (data : ModuleReadingInput) (paths : SearchPath) (hash : Lake.Hash) :
+    HeadingReaderM ReadModule := do
   let (reader, preparation) := if data.readers.contains `ArtaReader.Standing then
       ("StandingWorker", " ArtaCore.Input.prepareStanding")
     else if data.readers.contains `ArtaReader.Theorems then
@@ -132,13 +132,15 @@ private def startModule (data : ModuleReadingInput) (paths : SearchPath) (hash :
       cmd := lib.toString, args := shared ++ plugins ++ #["--run", script.toString], cwd := some releaseCheckout,
       stdin := .piped, stdout := .piped,
       env := #[("LEAN_PATH", some paths.toString), ("LEAN_SRC_PATH", none), ("GIT_DIR", none), ("GIT_WORK_TREE", none)] }
-    try
+    let (initialized, ()) ← tryFinally' (do
       let origins ← IO.ofExcept (fromJson? (← send child (toJson data)))
-      return {hash, olean := data.olean, registrations := data.registrations, origins, process := ← Std.Mutex.new child}
-    catch e =>
-      try child.kill catch _ => pure ()
-      discard <| child.wait
-      throw e
+      let process ← Std.Mutex.new child
+      pure {hash, olean := data.olean, registrations := data.registrations, origins, process : ReadModule})
+      fun result => do
+      if result.isNone then
+        try child.kill catch _ : IO.Error => pure ()
+        discard <| child.wait
+    return initialized
 
 private initialize moduleReaders : EnvExtension (Option (Std.Mutex (NameMap ReadModule))) ←
   registerEnvExtension (some <$> Std.Mutex.new {})
@@ -146,16 +148,16 @@ private initialize moduleReaders : EnvExtension (Option (Std.Mutex (NameMap Read
 /-- A prerequisite that exports an executable registration is authenticated in
 its own frontend first. An import cycle cannot supply its own provenance. -/
 private partial def readModule (mod : Name) (seen : NameSet)
-    (expected : Option System.FilePath := none) : StateT (NameMap ReadModule) IO ReadModule := do
-  if seen.contains mod then throw <| IO.userError s!"cycle in the compiled inputs of {mod}"
+    (expected : Option System.FilePath := none) : StateT (NameMap ReadModule) HeadingReaderM ReadModule := do
+  if seen.contains mod then throwThe IO.Error <| .userError s!"cycle in the compiled inputs of {mod}"
   let input ← compiledInput mod
   let {setup, olean, hash, ..} := input
   if let some file := expected then
     unless (← IO.FS.realPath olean) == (← IO.FS.realPath file) do
-      throw <| IO.userError s!"the origin of a registration from {mod} has a different compiled input"
+      throwThe IO.Error <| .userError s!"the origin of a registration from {mod} has a different compiled input"
   if let some stored := (← get).find? mod then
     unless stored.hash == hash && stored.olean == olean do
-      throw <| IO.userError s!"the module {mod} was rebuilt after loading its headings"
+      throwThe IO.Error <| .userError s!"the module {mod} was rebuilt after loading its headings"
     return stored
   let (readers, paths) ← verifiedReader hash setup
   let mut imported := #[]
@@ -163,13 +165,13 @@ private partial def readModule (mod : Name) (seen : NameSet)
     if readers.contains name then continue
     let entries ← unsafe compiledRegistrations name artifacts.toArrays
     if !entries.isEmpty then
-      let some file := artifacts.olean? | throw <| IO.userError s!"missing defining artifact of {name}"
+      let some file := artifacts.olean? | throwThe IO.Error <| .userError s!"missing defining artifact of {name}"
       let defining ← try readModule name (seen.insert mod) (some file)
-        catch e =>
-          throw <| IO.userError s!"cannot verify the declarative origin of registrations {entries.map (·.handler)} from {name}: {e}"
+        catch e : IO.Error =>
+          throwThe IO.Error <| .userError s!"cannot verify the declarative origin of registrations {entries.map (·.handler)} from {name}: {e}"
       for e in entries do
         unless defining.registrations.contains e do
-          throw <| IO.userError s!"registration {e.handler} from {name} differs from its verified defining module"
+          throwThe IO.Error <| .userError s!"registration {e.handler} from {name} differs from its verified defining module"
       imported := imported ++ defining.origins
   let own ← unsafe compiledRegistrations mod input.groups
   let data : ModuleReadingInput := {
@@ -190,40 +192,42 @@ structure HeadingClosure where
   target : Name
   private process : Std.Mutex ReaderProcess
 
-private def HeadingClosure.request (c : HeadingClosure) (q : HeadingQuery) : IO Json :=
-  c.process.atomically do send (← get) (toJson ({target := c.target, query := q} : HeadingRequest))
+private def HeadingClosure.request (c : HeadingClosure) (q : HeadingQuery) : MetaM Json :=
+  HeadingReaderM.runMeta <| c.process.atomically do
+    send (← get) (toJson ({target := c.target, query := q} : HeadingRequest))
 
-def HeadingClosure.declares (c : HeadingClosure) (n : Name) : IO Bool := do
+def HeadingClosure.declares (c : HeadingClosure) (n : Name) : MetaM Bool := do
   IO.ofExcept (fromJson? (← c.request (.name (.declaration n))))
 
-def HeadingClosure.nameOfType (c : HeadingClosure) (spelling expected : Name) : IO Bool := do
+def HeadingClosure.nameOfType (c : HeadingClosure) (spelling expected : Name) : MetaM Bool := do
   IO.ofExcept (fromJson? (← c.request (.name (.nameOfType spelling expected))))
 
 /-- Read the constant and the inserted constant arguments of a single identifier. -/
-def HeadingClosure.nameApplication (c : HeadingClosure) (spelling : Name) : IO (Name × Array Name) := do
+def HeadingClosure.nameApplication (c : HeadingClosure) (spelling : Name) : MetaM (Name × Array Name) := do
   IO.ofExcept (fromJson? (← c.request (.name (.nameApplication spelling))))
 
-def HeadingClosure.sectionVariableCount (c : HeadingClosure) : IO Nat := do
+def HeadingClosure.sectionVariableCount (c : HeadingClosure) : MetaM Nat := do
   IO.ofExcept (fromJson? (← c.request (.name .sectionVariableCount)))
 
-def HeadingClosure.boolOption (c : HeadingClosure) (name : Name) : IO Bool := do
+def HeadingClosure.boolOption (c : HeadingClosure) (name : Name) : MetaM Bool := do
   IO.ofExcept (fromJson? (← c.request (.name (.boolOption name))))
 
-def HeadingClosure.termKinds (c : HeadingClosure) (source : String) : IO (Array Name) := do
+def HeadingClosure.termKinds (c : HeadingClosure) (source : String) : MetaM (Array Name) := do
   IO.ofExcept (fromJson? (← c.request (.name (.termKinds source))))
 
-def HeadingClosure.standing (c : HeadingClosure) : IO (Array StandingName) := do
+def HeadingClosure.standing (c : HeadingClosure) : MetaM (Array StandingName) := do
   IO.ofExcept (fromJson? (← c.request .standing))
 
-def HeadingClosure.parsePrefix (c : HeadingClosure) (source : String) : IO (Syntax × String.Pos.Raw) := do
+def HeadingClosure.parsePrefix (c : HeadingClosure) (source : String) : MetaM (Syntax × String.Pos.Raw) := do
   let (tree, pos) : Json × Nat ← IO.ofExcept (fromJson? (← c.request (.parsePrefix source)))
   return (← IO.ofExcept (headingSyntaxFromJson source tree), ⟨pos⟩)
 
-def HeadingClosure.readStatement (c : HeadingClosure) (source : String) (count : Nat) (i : Interface) : IO HeadingBinders := do
+def HeadingClosure.readStatement (c : HeadingClosure) (source : String) (count : Nat) (i : Interface) :
+    MetaM HeadingBinders := do
   IO.ofExcept (fromJson? (← c.request (.verify source false count (.ofInterface i))))
 
 def HeadingClosure.parts (c : HeadingClosure) (source : String) (descriptors : Array String)
-    (count : Nat) (i : Interface) : IO PartPlan := do
+    (count : Nat) (i : Interface) : MetaM PartPlan := do
   IO.ofExcept (fromJson? (← c.request (.parts source descriptors count (.ofInterface i))))
 
 /-- Identify the actual declaring command in the verified native replay. A
@@ -233,7 +237,7 @@ def theoremClosure (target : Name) : MetaM HeadingClosure := do
   let some idx := env.getModuleIdxFor? target | throwError "outside this release's checked corpus: {target} has no declaring module"
   let mod := env.header.moduleNames[idx.toNat]!
   let some cache := moduleReaders.getState env | throwError "heading closure: module cache is unavailable"
-  let reader ← cache.atomically do
+  let reader ← HeadingReaderM.runMeta <| cache.atomically do
     let (reader, updated) ← (readModule mod {}).run (← get)
     set updated
     return reader

@@ -1,4 +1,5 @@
 import ArtaCore.Input.ModuleExports
+import ArtaCore.Input.HeadingProtocol
 
 /-! Native command states from a single declaring module. A state becomes
 available to the heading reader after all the module's exports have checked. -/
@@ -21,19 +22,30 @@ structure Replay where
   /-- Names enter this index at their actual addition to the kernel environment. -/
   addedAt : NameMap Nat
 
+private def preserveLimit (message : MessageData) : HeadingReaderM Unit := do
+  if let some kind := Arta.ResourceLimit.ofMessage? message then
+    throwThe HeadingFailure (.limited { kind, message := ← message.toString })
+
+/-- Return the first error after checking whether any diagnostic carries a resource limit. -/
+private def firstError? (messages : MessageLog) : HeadingReaderM (Option Message) := do
+  let errors := messages.toList.filter (·.severity == .error)
+  for error in errors do preserveLimit error.data
+  return errors.head?
+
 /-- Reinstall the native command's lexical scope. Queries leave its persistent
 state untouched. A logged elaboration error invalidates the whole reading. -/
 def atCommand {α : Type} (replay : Replay) (frame : CommandSnapshot)
-    (query : Term.TermElabM α) : IO α := do
+    (query : Term.TermElabM α) : HeadingReaderM α := do
   let ctx : Command.Context := {
     fileName := replay.input.fileName, fileMap := replay.input.fileMap
     cmdPos := frame.command.getPos?.getD 0, snap? := none, cancelTk? := none }
   let state ← IO.mkRef {frame.before with messages := {}, traceState := {}, snapshotTasks := #[]}
   let result ← EIO.toIO' <| (Command.liftTermElabM (Term.withoutErrToSorry query)) ctx state
-  if let some e := (← state.get).messages.toList.find? (·.severity == .error) then
-    throw <| IO.userError (← e.toString)
+  if let .error e := result then preserveLimit e.toMessageData
+  if let some e ← firstError? (← state.get).messages then
+    throwThe IO.Error <| .userError (← e.toString)
   match result with
-  | .error e => throw <| IO.userError (← e.toMessageData.toString)
+  | .error e => throwThe IO.Error <| .userError (← e.toMessageData.toString)
   | .ok value => return value
 
 private partial def scopedDeclaration (cmd : Syntax) : Syntax :=
@@ -66,9 +78,9 @@ def Replay.theoremCommand (replay : Replay) (target : Name) : IO DeclaringComman
   unless named do throw failure
   return {index, command, ident := id}
 
-private def checkMessages (mod : Name) (messages : MessageLog) : IO Unit := do
-  if let some e := messages.toList.find? (·.severity == .error) then
-    throw <| IO.userError s!"the replay does not reproduce the compiled module {mod}: {← e.toString}"
+private def checkMessages (mod : Name) (messages : MessageLog) : HeadingReaderM Unit := do
+  if let some e ← firstError? messages then
+    throwThe IO.Error <| .userError s!"the replay does not reproduce the compiled module {mod}: {← e.toString}"
 
 /-- These source commands or proof terms explicitly run code or install
 hand-written handlers. A notation command's generated declarations are checked
@@ -98,15 +110,17 @@ private partial def commandLints (tree : SnapshotTree) (source : Option Syntax)
 the editor frontend to retain its full snapshots changes that input to command
 elaborators. Keep the state at the command boundary instead. -/
 private def runCommand (input : Parser.InputContext) (command : Syntax) (pos : String.Pos.Raw)
-    (previousCommands : Array Syntax) (before : Command.State) : IO Command.State := do
+    (before : Command.State) : HeadingReaderM Command.State := do
   let ctx : Command.Context := {
     fileName := input.fileName, fileMap := input.fileMap, cmdPos := pos
     snap? := none, cancelTk? := some (← IO.CancelToken.new) }
   let state ← IO.mkRef {before with messages := {}, traceState := {}, snapshotTasks := #[]}
   let opts := before.scopes.head!.opts
   let (output, result) ← IO.FS.withIsolatedStreams (isolateStderr := Core.stderrAsMessages.get opts) do
-    EIO.toIO' <| (Command.withLoggingExceptions (getResetInfoTrees *> Command.elabCommandTopLevel command previousCommands)) ctx state
-  if let .error e := result then throw <| IO.userError (← e.toMessageData.toString)
+    EIO.toIO' <| (Command.withLoggingExceptions (getResetInfoTrees *> Command.elabCommandTopLevel command)) ctx state
+  if let .error e := result then
+    preserveLimit e.toMessageData
+    throwThe IO.Error <| .userError (← e.toMessageData.toString)
   let after ← state.get
   if output.isEmpty then return after
   let message : Message := {
@@ -118,9 +132,9 @@ private def runCommand (input : Parser.InputContext) (command : Syntax) (pos : S
 frontend process. The prefix states include namespace, levels, local notation
 and section variables, exactly as the next native command saw them. -/
 def reproduce (input : Parser.InputContext) (setup : ModuleSetup) (original : System.FilePath) :
-    IO Replay := do
+    HeadingReaderM Replay := do
   unsafe enableInitializersExecution
-  setup.dynlibs.forM loadDynlib
+  for path in setup.dynlibs do loadDynlib path
   let (originalHeader, parser, messages) ← Parser.parseHeader input
   checkMessages setup.name messages
   let header : HeaderSyntax := ⟨originalHeader.raw.unsetTrailing⟩
@@ -135,19 +149,18 @@ def reproduce (input : Parser.InputContext) (setup : ModuleSetup) (original : Sy
   let mut before := {initial with infoState := {enabled := true}}
   let mut parserState := parser
   let mut commands := #[]
-  let mut previousCommands := #[]
   let mut addedAt := {}
   let mut lints := #[]
   repeat
     let scope := before.scopes.head!
     unless Lean.internal.cmdlineSnapshots.get scope.opts do
-      throw <| IO.userError s!"the replay does not reproduce the compiled module {setup.name}: non-command-line snapshot mode"
+      throwThe IO.Error <| .userError s!"the replay does not reproduce the compiled module {setup.name}: non-command-line snapshot mode"
     let (cmd, next, syntaxMessages) := Parser.parseCommand input
       {env := before.env, options := scope.opts, currNamespace := scope.currNamespace, openDecls := scope.openDecls}
       parserState {}
     checkMessages setup.name syntaxMessages
     checkCommandSource input cmd
-    let after ← runCommand input cmd parserState.pos previousCommands before
+    let after ← runCommand input cmd parserState.pos before
     checkMessages setup.name after.messages
     lints := lints.push (some cmd, after.messages)
     for task in after.snapshotTasks do
@@ -162,46 +175,47 @@ def reproduce (input : Parser.InputContext) (setup : ModuleSetup) (original : Sy
     if Parser.isTerminalCommand cmd then
       ModuleExports.verify (← Linter.recordLints input.fileMap after.env lints) original
       return {input, commands, addedAt}
-    previousCommands := previousCommands.push cmd
     before := after
     parserState := next
-  unreachable!
+  throwThe IO.Error <| .userError "the replay did not reach a terminal command"
 
 /-- Enter the lexical scopes surrounding a declaration. Lean's native `in`
 macro records the actual generated scope-opening commands in its expansion.
 Run just those commands on the verified prefix state, preserving the whole
 scope, including local instances, syntax, levels and options. -/
-def Replay.declarationState (replay : Replay) (declaration : DeclaringCommand) : IO Command.State := do
-  let some frame := replay.commands[declaration.index]? | throw <| IO.userError "missing declaring command"
+def Replay.declarationState (replay : Replay) (declaration : DeclaringCommand) : HeadingReaderM Command.State := do
+  let some frame := replay.commands[declaration.index]? | throwThe IO.Error <| .userError "missing declaring command"
   if !frame.command.isOfKind ``Parser.Command.in then return frame.before
-  let some tree := frame.info | throw <| IO.userError "missing native command scope"
+  let some tree := frame.info | throwThe IO.Error <| .userError "missing native command scope"
   let same (s t : Syntax) := s == t && s.getPos? == t.getPos? && s.getTailPos? == t.getTailPos?
   let mut command := frame.command
   let mut before := frame.before
   while command.isOfKind ``Parser.Command.in do
     let handlers := (macroAttribute.getEntries before.env command.getKind).map (·.declName)
-    unless handlers == [``Command.expandInCmd] do throw <| IO.userError "unverified declaration scope macro"
+    unless handlers == [``Command.expandInCmd] do throwThe IO.Error <| .userError "unverified declaration scope macro"
     let expansions := tree.foldInfo (init := #[]) fun _ i found =>
       match i with
       | .ofMacroExpansionInfo m => if same m.stx command then found.push m.output else found
       | _ => found
-    let #[expanded] := expansions | throw <| IO.userError "the native scope expansion was missing or ambiguous"
+    let #[expanded] := expansions | throwThe IO.Error <| .userError "the native scope expansion was missing or ambiguous"
     let inner := command[2]
     let commands := expanded.getArgs
-    let some atInner := commands.findIdx? (same · inner) | throw <| IO.userError "the scope expansion lost its theorem"
-    unless expanded.isOfKind nullKind do throw <| IO.userError "expected a scope command sequence"
+    let some atInner := commands.findIdx? (same · inner) | throwThe IO.Error <| .userError "the scope expansion lost its theorem"
+    unless expanded.isOfKind nullKind do throwThe IO.Error <| .userError "expected a scope command sequence"
     let context : Command.Context := {
       fileName := replay.input.fileName, fileMap := replay.input.fileMap
       cmdPos := command.getPos?.getD 0, snap? := none, cancelTk? := none }
     let stateRef ← IO.mkRef {before with messages := {}, traceState := {}, snapshotTasks := #[]}
     let result ← EIO.toIO' <| ((commands.extract 0 atInner).forM Command.elabCommand) context stateRef
-    if let .error e := result then throw <| IO.userError (← e.toMessageData.toString)
+    if let .error e := result then
+      preserveLimit e.toMessageData
+      throwThe IO.Error <| .userError (← e.toMessageData.toString)
     before ← stateRef.get
     checkMessages before.env.mainModule before.messages
     for task in before.snapshotTasks do
       for snap in task.get.getAll do checkMessages before.env.mainModule snap.diagnostics.msgLog
     command := inner
-  unless same command declaration.command do throw <| IO.userError "the recorded scope belongs to a different declaration"
+  unless same command declaration.command do throwThe IO.Error <| .userError "the recorded scope belongs to a different declaration"
   return before
 
 /-- Locate the actual declaration binders inside one invocation of a native command. -/
@@ -253,28 +267,28 @@ and ArtaReader's declarative notation commands ultimately call Lean's notation
 elaborator. A local notation can leave its scope before the outer command ends,
 so its registration is inspected at its actual use. -/
 def Replay.verifyNotationOrigin (replay : Replay) (kind expander : Name)
-    (auxiliaries : Array Name := #[]) : IO Nat := do
+    (auxiliaries : Array Name := #[]) : HeadingReaderM Nat := do
   let failure := IO.userError s!"the syntax {kind} and its expander {expander} have no verified notation declaration"
-  let some index := replay.addedAt.find? kind | throw failure
-  unless (auxiliaries.push expander).all (fun n => replay.addedAt.find? n == some index) do throw failure
-  let some frame := replay.commands[index]? | throw failure
+  let some index := replay.addedAt.find? kind | throwThe IO.Error failure
+  unless (auxiliaries.push expander).all (fun n => replay.addedAt.find? n == some index) do
+    throwThe IO.Error failure
+  let some frame := replay.commands[index]? | throwThe IO.Error failure
   let command := scopedDeclaration frame.command
   unless [``Parser.Command.notation, ``Parser.Command.mixfix, `Arta.Theorems.definitionHeading].contains command.getKind do
-    throw failure
+    throwThe IO.Error failure
   unless !frame.before.env.contains kind && !frame.before.env.contains expander &&
       frame.after.env.contains kind && frame.after.env.contains expander &&
-      frame.info.any (notationDeclares command · kind expander auxiliaries) do throw failure
+      frame.info.any (notationDeclares command · kind expander auxiliaries) do throwThe IO.Error failure
   let position ← if index == 0 then pure (← Parser.parseHeader replay.input).2.1.pos else do
-    let some previous := replay.commands[index - 1]? | throw failure
+    let some previous := replay.commands[index - 1]? | throwThe IO.Error failure
     pure previous.parserState.pos
-  let previous := (replay.commands.extract 0 index).map (·.command)
-  let repeated ← runCommand replay.input frame.command position previous frame.before
+  let repeated ← runCommand replay.input frame.command position frame.before
   let mod := frame.after.env.mainModule
   checkMessages mod repeated.messages
   for task in repeated.snapshotTasks do
     for snap in task.get.getAll do checkMessages mod snap.diagnostics.msgLog
   let trees := repeated.infoState.substituteLazy.get.trees
-  unless trees.toArray.any (notationDeclares command · kind expander auxiliaries) do throw failure
+  unless trees.toArray.any (notationDeclares command · kind expander auxiliaries) do throwThe IO.Error failure
   IO.FS.withTempDir fun dir => do
     let reference := dir / "notation.olean"
     writeModule frame.after.env reference (writeIR := false)

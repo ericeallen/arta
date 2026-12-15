@@ -732,7 +732,9 @@ def fill (record : WalkRecord) (earlier : Array SlotOutcome) (slot : FormulaSlot
             | some source => instantiateSource source bound
             | none => elaborate earlier snapshot.sentence slot snapshot.goal bound
           filledAs record snapshot.lctx bound expr
-      catch ex => return .error (← ex.toMessageData.toString)
+      catch ex =>
+        ResourceLimit.rethrow ex
+        return .error (← ex.toMessageData.toString)
   -- Reuse, where the walk elaborated the slot's syntax with its binders in scope.
   if let some e := reusable? record slot then
     if let some bound := underIn snapshot.lctx e.lctx slot then
@@ -751,7 +753,9 @@ def fill (record : WalkRecord) (earlier : Array SlotOutcome) (slot : FormulaSlot
                   instantiateSource source bound
                 | none => Validate.elabHere e.stx e.expected? (ensureType := e.ensureType)
               filledAs record snapshot.lctx bound e'
-            catch ex => return .error (← ex.toMessageData.toString)
+            catch ex =>
+              ResourceLimit.rethrow ex
+              return .error (← ex.toMessageData.toString)
         let (stable, difference?) := match again with
           | .ok (t', _) =>
             (sameUpToBinderNames t t', (firstDifference t t').map (instability t t' ·))
@@ -921,7 +925,10 @@ def snapshotElaboration {α : Type} (record : WalkRecord) (log : IO.Ref ProofSlo
   let some snap := implicitSnapshot? record s
     | logImplicit record log s (.deferred "the walk read no sentence that contains it"); return none
   let result ← (withSnapshot snap do
-    try k snap catch ex => return .error (← ex.toMessageData.toString) : TermElabM _)
+    try k snap
+    catch ex =>
+      ResourceLimit.rethrow ex
+      return .error (← ex.toMessageData.toString) : TermElabM _)
   match result with
   | .ok t => logImplicit record log s .filled; return some t
   | .error why => logImplicit record log s (.deferred why); return none
@@ -1037,7 +1044,9 @@ def resolvedPattern? (record : WalkRecord) (stx : Syntax) :
         let written := if c.sentence.getKind == ``Arta.caseSentence then c.pattern[0] else c.pattern
         let p ← Validate.elabHere written (some (mkSort .zero))
         return (← eraseUnder record c.lctx #[] p).map .premise
-      catch e => return .error (← e.toMessageData.toString)
+      catch e =>
+        ResourceLimit.rethrow e
+        return .error (← e.toMessageData.toString)
   | none => return .ok (.constructor c.constructor c.names.toList)
 
 /-- The names `If p` binds, from its snapshot, logged: those it ranges over a type, as `If k ∈ Fin

@@ -773,7 +773,7 @@ Proof
   We claim that (span c = {y : W | ∃ x ∈ U, y = T x})
     It suffices to show that ∀ y : W,
         (y ∈ span c) = (y ∈ {y : W | ∃ x ∈ U, y = T x})
-      := funext
+      := Arta.Almanac.Sets.equal_of_membership_eq
     Let y ∈ W
     It suffices to show that y ∈ span c ↔ y ∈ {y : W | ∃ x ∈ U, y = T x}
       := propext
@@ -888,7 +888,7 @@ Proof
   We claim that ({y : Fin m → F | ∃ x ∈ range T, y = C x} = span (col (matrixOf T v w)))
     It suffices to show that ∀ y : Fin m → F,
         (y ∈ {y : Fin m → F | ∃ x ∈ range T, y = C x}) = (y ∈ span (col (matrixOf T v w)))
-      := funext
+      := Arta.Almanac.Sets.equal_of_membership_eq
     Let y ∈ Fin m → F
     It suffices to show that
         y ∈ {y : Fin m → F | ∃ x ∈ range T, y = C x} ↔ y ∈ span (col (matrixOf T v w))

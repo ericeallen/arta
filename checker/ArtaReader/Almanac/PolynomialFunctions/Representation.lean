@@ -19,7 +19,7 @@ attribute [local phrase "p has degree m"] HasDegree
 
 -- A finite representation of zero still has one position, holding its zero coefficient.
 register_junk_convention "zero polynomial coefficient-list length"
-    for "Polynomial.natDegree" on _root_.Polynomial at "x0 = 0"
+    for "Polynomial.natDegree" on AddMonoidAlgebra at "x0 = 0"
   natural_degree_of_zero : ∀ (S : Type) [Semiring S],
       _root_.Polynomial.natDegree (0 : _root_.Polynomial S) = 0 :=
     fun _ _ ↦ _root_.Polynomial.natDegree_zero
@@ -59,7 +59,7 @@ Theorem toPolynomial_eval
   Then (toPolynomial p).eval z = p z.
 Proof
   By coefficientRepresentation_spec and fromCoefficients_eval, the desired result holds
-    := by rw [toPolynomial, if_pos ‹PolynomialFunction p›, fromCoefficients_eval,
+    := by rw [toPolynomial, ite_eq_left ‹PolynomialFunction p›, fromCoefficients_eval,
       coefficientRepresentation_spec ‹PolynomialFunction p›]
 
 section InfiniteField
@@ -144,12 +144,12 @@ Proof
       ∑ j ∈ Finset.univ.filter (fun j ↦ j.val = k), (coefficientRepresentation p).2 j
       := (polynomialCoefficient_spec p k).1 ‹PolynomialFunction p› _ _ this
     By fromCoefficients_coeff, the desired result holds
-      := by rw [toPolynomial, if_pos ‹PolynomialFunction p›, fromCoefficients_coeff, this]
+      := by rw [toPolynomial, ite_eq_left ‹PolynomialFunction p›, fromCoefficients_coeff, this]
   Case ¬ p is a polynomial function
     By polynomialCoefficient, polynomialCoefficient p k = 0
       := (polynomialCoefficient_spec p k).2 this
     The desired result follows from the definition of toPolynomial
-      := by rw [toPolynomial, if_neg ‹¬ PolynomialFunction p›, _root_.Polynomial.coeff_zero, this]
+      := by rw [toPolynomial, ite_eq_right ‹¬ PolynomialFunction p›, _root_.Polynomial.coeff_zero, this]
 
 end InfiniteField
 

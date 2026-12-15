@@ -69,7 +69,7 @@ private partial def hasNamedRepresentative (type : Expr) : MetaM Bool := do
   return false
 where
   visit (entries : DiscrTree.Trie InstanceEntry) (erased : PHashSet Name) : MetaM Bool := do
-    let .node values children := entries
+    let (values, children) := entries.asNode
     for entry in values do
       unless entry.globalName?.any erased.contains do
         if ← hasNamedSource type (← inferType entry.val) then return true

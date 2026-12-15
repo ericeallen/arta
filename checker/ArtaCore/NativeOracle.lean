@@ -110,6 +110,7 @@ def observe (ambient : Environment) (allowed : Signature) (ctx reference : Teles
     let input := telescope.mkForall xs expectedType false
     return some (.ok {input, term := (← instantiateMVars term).abstract xs, universeEquations := equations})
   catch error =>
+    Arta.ResourceLimit.rethrow error
     return some (.error (← error.toMessageData.toString))
   finally saved.restore (restoreInfo := true)
 

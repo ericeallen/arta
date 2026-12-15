@@ -27,7 +27,8 @@ elab "#phantom_pick_fixture" : command => liftCoreM do
   compileDecls #[name]
   -- This host class registry treats u as an input. Inferring output universes
   -- from a phantom parameter would test a different instance-resolution state.
-  setEnv <| classExtension.addEntry (← getEnv) {name, outParams := #[], outLevelParams := #[]}
+  setEnv <| classExtension.addEntry (log := .decl name) (← getEnv)
+    {name, outParams := #[], outLevelParams := #[]}
 
 #phantom_pick_fixture
 instance pickZero : Pick.{0} Nat := Pick.mk 0

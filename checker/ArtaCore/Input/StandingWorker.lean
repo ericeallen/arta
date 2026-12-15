@@ -63,14 +63,14 @@ private def binderDomains : Nat → Expr → Option Expr
 A later Throughout can replace earlier variables. Only the surviving earlier
 variables are visible to the new declaration. -/
 def Replay.readStandingAt (replay : Replay) (index : Nat) (interface : Interface)
-    (declarations : HeadingLayouts) : IO (Array Name) := do
-  let some frame := replay.commands[index]? | throw <| IO.userError "missing standing declaration"
+    (declarations : HeadingLayouts) : HeadingReaderM (Array Name) := do
+  let some frame := replay.commands[index]? | throwThe IO.Error <| .userError "missing standing declaration"
   let prior := frame.before.scopes.head!.varUIds
   let scope := frame.after.scopes.head!
   let earlier := scope.varUIds.takeWhile prior.contains
   let added := scope.varUIds.extract earlier.size scope.varUIds.size
   if added.isEmpty || added.any prior.contains then
-    throw <| IO.userError "the Throughout sentence did not introduce a consecutive group of binders"
+    throwThe IO.Error <| .userError "the Throughout sentence did not introduce a consecutive group of binders"
   atCommand replay frame do
     let i := ArtaCore.Input.Parser.headingInterfaceAt interface (← getEnv)
     let (native, addedNames) ← Term.withAutoBoundImplicit <| Term.elabBinders scope.varDecls fun xs => do
@@ -102,9 +102,9 @@ active variable the theorem never mentions. Then identify the subset that Lean
 put in the theorem's telescope. A binder-free identification changes only
 reader state, through ArtaReader's registered adoption command in the replay. -/
 def Replay.readStandingLayouts (replay : Replay) (target : Name) (interface : Interface)
-    (declarations : HeadingLayouts) : IO (Array StandingBinder) := do
+    (declarations : HeadingLayouts) : HeadingReaderM (Array StandingBinder) := do
   let declaration ← replay.theoremCommand target
-  let some frame := replay.commands[declaration.index]? | throw <| IO.userError s!"no command for {target}"
+  let some frame := replay.commands[declaration.index]? | throwThe IO.Error <| .userError s!"no command for {target}"
   let active := frame.before.scopes.head!.varUIds
   let mut screened : NameSet := {}
   for (earlier, index) in (replay.commands.extract 0 declaration.index).zipIdx do
@@ -112,14 +112,14 @@ def Replay.readStandingLayouts (replay : Replay) (target : Name) (interface : In
     let previous := earlier.before.scopes.head!.varUIds
     let remaining := earlier.after.scopes.head!.varUIds.filter (fun uid => active.contains uid && !previous.contains uid)
     if !remaining.isEmpty then
-      let introduced ← try replay.readStandingAt index interface declarations catch error =>
+      let introduced ← try replay.readStandingAt index interface declarations catch error : IO.Error =>
         let binders := ", ".intercalate (remaining.toList.map (·.eraseMacroScopes.toString))
-        throw <| IO.userError s!"standing binders {binders}: {error}"
+        throwThe IO.Error <| .userError s!"standing binders {binders}: {error}"
       screened := introduced.foldl (·.insert ·) screened
   let used ← replay.standingBinders target
   for binder in used do
     unless active.contains binder.uid && screened.contains binder.uid do
-      throw <| IO.userError s!"section variable {binder.name} has no read Throughout sentence"
+      throwThe IO.Error <| .userError s!"section variable {binder.name} has no read Throughout sentence"
   return used
 
 end ArtaCore.Input.ModuleReplay

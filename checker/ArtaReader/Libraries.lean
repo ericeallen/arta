@@ -112,7 +112,7 @@ def declareLibrary (kind : LibraryKind) (transcribed : Array Name := #[]) : Comm
 Inside it a proof may use only what the book's imports provide (`ArtaReader.Prerequisites`); a
 module that imports this one may use its results. `arta_book source Axler2024` declares the
 source key of the work the book transcribes, so that a citation `(cited: Axler2024, …)` in the book
-cites the book itself, a forward reference that the book must discharge (`arta citations`).
+cites the book itself, a forward reference that the book must discharge (`arta-lean dev citations`).
 `arta_book transcribing L` names a library `L` that the book proves again: its results are
 admitted in the proofs of the book's `@[transcribes]` results, and nowhere else
 (`ArtaReader.Transcription`). A library's name on a later line is indented, so that the command
@@ -258,7 +258,7 @@ def refuseInBook (what : String) : CoreM Unit := do
       `:= foo x`"
 
 /-- Whether `env`'s own module is a book, so that what its imports provide governs every proof
-in it, from its `arta_book` on at elaboration and throughout at `arta check`. A chunk's
+in it, from its `arta_book` on at elaboration and throughout at `arta-lean check`. A chunk's
 proofs may cite Mathlib, and are not judged. -/
 def inBookIn (env : Environment) : Bool :=
   libraryKindOf env == some .book

@@ -118,8 +118,7 @@ arta_plumbing "the classes of Mathlib.Algebra.EuclideanDomain.Defs"
 arta_plumbing "Prop-valued instances"
   AddMonoidAlgebra.isScalarTower, AlgHom.algHomClass, AlgHomClass.toRingHomClass,
   Algebra.to_smulCommClass, EuclideanDomain.toNontrivial, Ideal.instIsTwoSided_1,
-  NonUnitalAlgSemiHomClass.toDistribMulActionSemiHomClass, NonUnitalAlgSemiHomClass.toMulHomClass,
-  Polynomial.isScalarTower
+  NonUnitalAlgSemiHomClass.toDistribMulActionSemiHomClass, NonUnitalAlgSemiHomClass.toMulHomClass
 arta_plumbing "data that holds proofs"
   AddMonoidAlgebra.instMul, AddMonoidAlgebra.zero, AlgEquiv.instFunLike, AlgEquiv.restrictScalars,
   AlgEquiv.symm, AlgEquiv.toAlgHom, AlgEquiv.trans, AlgHom.comp, AlgHom.funLike, Ideal.Quotient.mk,

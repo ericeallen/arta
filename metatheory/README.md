@@ -13,6 +13,21 @@ The Lean definitions specify how an Arta proof assembles a host term. Four pages
 
 Both theorems are proved in Lean for an abstract host. The scope notes state the host assumptions and explain which universe instances the library registers, what it checks about equations and core constants, and why the checker must validate every equation mark at the root. [Theorem guide](GUIDE.md) · [Scope of the metatheory](METATHEORY-LIMITS.md)
 
+## Checking proofs
+
+<!-- BEGIN ARTA TRACKS -->
+Arta has two tracks. Arta Lean checks by running your file's Lean, so it is for authors you trust. The Arta engine
+reads the text against a fixed grammar and runs none of the author's code, so it is safe for strangers' proofs.
+
+- **Arta Lean** checks a file of theorems and proofs that you write, with `arta-lean check FILE`, and a new proof of
+  one of eleven indexed theorems from Axler, with `arta-lean check FILE --theorem T`. Arta Lean is for cooperative
+  authors. Checking an author file runs its Lean code. Use only files you trust.
+- **The Arta engine** checks an exported Lean proof of one of the same eleven theorems against its statement page,
+  with `arta check PAGE --theorem T --export FILE`. It does not read written proofs yet.
+
+[How to use each track](../README.md#arta-lean-and-the-arta-engine)
+<!-- END ARTA TRACKS -->
+
 ## Reading the Lean
 
 Read the host terms and binding operations first, then the host contracts, the syntax of Arta and the derivation rules. In the rules, `Derivation H L Sg U (Γ ⊢ p ⇐ G ⇝ e)` witnesses that proof `p` checks against goal `G` and produces term `e`. Lean uses `Sg` for the signature Σ and `U` for the number of universe parameters of the item. The other turnstiles distinguish an obligation, a justification, an argument and a tuple component. [Term](Arta/Term.lean) · [Host](Arta/Host.lean) · [Syntax](Arta/Syntax.lean) · [Rules](Arta/Rules.lean)

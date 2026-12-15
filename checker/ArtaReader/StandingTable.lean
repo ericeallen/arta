@@ -134,7 +134,7 @@ mentions a variable in `given`, less the class parameters of another of them. A 
 `[Field F] [VectorSpace V F] : Module F V` is about `F` as well as `V`, but `[Field F]` is an
 argument of `VectorSpace V F`, so the structure is the vector space alone, and the field is
 determined by it. -/
-def structurePositions (xs given : Array Expr) : MetaM (Array Nat) := do
+def structurePositions (xs «given» : Array Expr) : MetaM (Array Nat) := do
   let mut found := #[]
   for x in xs, i in [0:xs.size] do
     unless (← x.fvarId!.getBinderInfo) == .instImplicit do continue

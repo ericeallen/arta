@@ -680,7 +680,7 @@ Proof
   Then polynomialEvaluation p T = ∑ k, (coefficientRepresentation p).2 k • T ^ k.val,
       as desired using polynomialEvaluation and sum_equal
     := by
-      rw [polynomialEvaluation, if_pos ‹PolynomialFunction p›]
+      rw [polynomialEvaluation, ite_eq_left ‹PolynomialFunction p›]
       exact sum_equal (S := Finset.univ) (fun k _ ↦ this k)
 
 Theorem polynomialEvaluation_spec

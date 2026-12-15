@@ -976,7 +976,7 @@ Proof
     Then (v ∈ null (quotientMap U)) = (v ∈ U)
       := propext this
   Then null (quotientMap U) = U
-    := funext this
+    := Arta.Almanac.Sets.equal_of_membership_eq this
 
 Theorem quotient_map_range
   range (quotientMap U) = Set.univ.

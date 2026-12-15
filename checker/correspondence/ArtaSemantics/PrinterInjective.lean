@@ -1015,7 +1015,7 @@ theorem chain_head (c : Chain) : chain c = [] ∨ Begins opensChain (chain c) :=
   obtain ⟨xs, ls, e, cs⟩ := c
   unfold chain
   by_cases hxs : xs = { names := [] }
-  · simp only [under, hxs, if_true, List.nil_append]
+  · simp only [under, hxs, ite_true, List.nil_append]
     subst hxs
     cases ls with
     | cons l ls =>
@@ -1030,7 +1030,7 @@ theorem chain_head (c : Chain) : chain c = [] ∨ Begins opensChain (chain c) :=
         cases cs with
         | nil => exact .inl rfl
         | cons c cs => exact .inr ⟨_, _, rfl, by simp [opensChain]⟩
-  · simp only [under, hxs, if_false]
+  · simp only [under, hxs, ite_false]
     exact .inr ⟨_, _, rfl, by simp [opensChain]⟩
 
 /-- A token that begins a claim begins a claim's move. -/

@@ -180,7 +180,7 @@ elab "#boundary_p6rejections" : command => liftTermElabM do
   let boolGoal := Expr.forallE `b (mkConst ``Bool) eqZero .default
   let boolCases (subject : String) :=
     s!"Theorem boolcase\n  Then ∀ b : Bool, 0 = 0.\nProof\n  Let b ∈ Bool\n  We consider the cases of {subject}\n  Case {subject}\n    Then 0 = 0, as desired := And.left (And.intro rfl this)\n  Case ¬ ({subject})\n    Then 0 = 0, as desired := And.left (And.intro rfl this)\n"
-  checkText (some "outside this release's prototype: constructor cases on a data variable (case analysis)")
+  checkText (some "outside the indexed grammar: constructor cases on a data variable (case analysis)")
     "constructor cases on a Boolean variable" interface (boolCases "b") boolGoal
   checkText none "excluded middle on the equality b = true" interface (boolCases "b = true") boolGoal
   -- R2: `Let x ∈ S` does not end the argument, so the heading's fact counts for `Hence`.
@@ -253,7 +253,7 @@ elab "#boundary_p7capture" : command => liftTermElabM do
     let (c6, _) ← addVariable c5 `hle leTy
     return (c6, a, b)).run' {}
   let plusOne ← withLCtx ctx2 #[] <| mkEq (mkNatAdd a2 (mkNatLit 1)) (mkNatAdd b2 (mkNatLit 1))
-  checkText (some "outside this release's prototype: adding a term to both sides of an inequality (operations)") "Adding 1 to both sides of the inequality above, claim about the equation" interface
+  checkText (some "outside the indexed grammar: adding a term to both sides of an inequality (operations)") "Adding 1 to both sides of the inequality above, claim about the equation" interface
     "Theorem inequality_as_equation\n  Then a + 1 = b + 1.\nProof\n  Adding 1 to both sides of the inequality above gives a + 1 = b + 1\n    := this\n  Then a + 1 = b + 1, as desired\n    := this\n" plusOne ctx2
   checkText none "control: the sentence says the equation above" interface
     "Theorem stated_equation\n  Then a + 1 = b + 1.\nProof\n  Adding 1 to both sides of the equation above gives a + 1 = b + 1\n    := this\n  Then a + 1 = b + 1, as desired\n    := this\n" plusOne ctx2

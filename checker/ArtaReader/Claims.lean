@@ -1270,7 +1270,7 @@ def GoalPart.usesClaim : GoalPart → Bool
 another is split, `a ∧ b` up to reducible unfolding or else as its definition unfolds, only
 when no part of the claim states it whole, so that "this basis is a basis" is not read as
 the parts of the definition of a basis. `used` marks the claim's parts taken. -/
-partial def splitGoal (given : Array (Expr × Expr)) (target : Expr) :
+partial def splitGoal («given» : Array (Expr × Expr)) (target : Expr) :
     StateRefT (Array Bool) MetaM GoalPart := do
   for j in [:given.size] do
     if (← get)[j]! then continue

@@ -27,7 +27,7 @@ and none shows in what the sentence was given (`failedBefore`):
 Where failures are collected or drafts are logged, a warning counts as a reported failure, since
 those modes report failures as warnings (`reportFailure`, `Discharge.draft`). The admissions
 ArtaReader makes on purpose, the obligations admitted in the `statements` phase or by
-`arta.admitObligations`, are not synthetic, and `arta check` reports them as unjustified.
+`arta.admitObligations`, are not synthetic, and `arta-lean check` reports them as unjustified.
 -/
 
 namespace Arta

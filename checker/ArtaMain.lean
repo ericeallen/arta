@@ -8,6 +8,7 @@ namespace ArtaCli.CommandLine
 inductive Flag where
   | help | notABook | proseStrict | measure | json | elaborated | parseOnly | core | index
   | junk (mode : Arta.Junk.Mode)
+  | theoremName (name : String)
   | explain (name : String)
   | assume (modules : List Name)
 
@@ -16,12 +17,17 @@ def Flag.name : Flag → String
   | .json => "--json" | .elaborated => "--elaborated" | .parseOnly => "--parse-only"
   | .proseStrict => "--prose-strict"
   | .core => "--core" | .index => "--index" | .junk _ => "--junk"
+  | .theoremName _ => "--theorem"
   | .explain _ => "--explain" | .assume _ => "--assume"
 
 /-- A command after its flags and operand counts have been checked. -/
 inductive Command where
   | erase (file : String)
-  | check (file : String) (junk : Arta.Junk.Mode) (notABook proseStrict : Bool)
+  | check (file : String) (junk : Arta.Junk.Mode) (notABook proseStrict json : Bool)
+  | manuscript (file target : String) (json : Bool)
+  | newFile (file : String) (target : Option String)
+  | theorems (book : Option String)
+  | replay | doctor
   | extract (file : String) (measure : Bool)
   | certify (file : String) (explain : Option String) (json : Bool)
   | tokens (file : String)
@@ -35,14 +41,15 @@ inductive Command where
   | scopeIndex (roots : List Name)
 
 def Command.target : Command → String
-  | .erase file | .check file .. | .extract file .. | .certify file .. | .tokens file
+  | .newFile file .. | .manuscript file .. | .erase file | .check file .. | .extract file .. | .certify file .. | .tokens file
   | .core file .. | .justifications file .. => file
-  | .vocabulary => "arta vocabulary" | .junk .. => "arta junk"
-  | .citations .. => "arta citations"
-  | .scope .. | .scopeCore | .scopeIndex .. => "arta scope"
+  | .theorems .. => "arta-lean theorems" | .replay => "arta-lean replay" | .doctor => "arta-lean doctor"
+  | .vocabulary => "arta-lean vocabulary" | .junk .. => "arta-lean dev junk"
+  | .citations .. => "arta-lean dev citations"
+  | .scope .. | .scopeCore | .scopeIndex .. => "arta-lean dev scope"
 
 def Command.needsPackageOptions : Command → Bool
-  | .erase .. | .check .. | .extract .. | .certify .. | .tokens .. | .core ..
+  | .erase .. | .extract .. | .certify .. | .tokens .. | .core ..
   | .justifications .. => true
   | _ => false
 
@@ -51,24 +58,45 @@ def Command.isScope : Command → Bool
   | _ => false
 
 /-- The same command descriptions drive global and per-command help. -/
-def usages : List (String × String) :=
+def devUsages : List (String × String) :=
   [("erase", "erase FILE"),
-   ("check", "check [--junk=report|fail] [--not-a-book] [--prose-strict] FILE"),
    ("extract", "extract [--measure] FILE"),
    ("certify", "certify [--json] [--explain THEOREM] FILE"),
    ("tokens", "tokens FILE"), ("core", "core [--elaborated] FILE"),
    ("justifications", "justifications [--parse-only] FILE"),
    ("junk", "junk [--junk=report|fail] ROOT [PREFIX]"),
    ("citations", "citations ROOT [PREFIX]"),
-   ("scope", "scope [--json] [--assume M₁,M₂,…] MODULE… | arta scope --core | \
-     arta scope --index MODULE…"),
-   ("vocabulary", "vocabulary")]
+   ("scope", "scope [--json] [--assume M₁,M₂,…] MODULE… | arta-lean dev scope --core | \
+     arta-lean dev scope --index MODULE…")]
+
+def usages : List (String × String) :=
+  -- `--theorem` refuses the author-file options (`parse`), so it has a usage line of its own.
+  [("check", "check FILE [--not-a-book] [--json] [--junk=report|fail] [--prose-strict]"),
+   ("check", "check FILE --theorem T [--json]"),
+   ("new", "new FILE [--theorem T]"),
+   ("theorems", "theorems [BOOK]"),
+   ("vocabulary", "vocabulary"),
+   ("explain", "explain FILE [--theorem T | --not-a-book]"),
+   ("replay", "replay"), ("doctor", "doctor"), ("dev", "dev COMMAND [ARGS]")]
+
+def warning : String :=
+  "Arta Lean is for cooperative authors. Checking an author file runs its Lean code. " ++
+  "Use only files you trust."
 
 def usage (command : Option String := none) : String :=
-  let selected := usages.filter fun (name, _) => command.isNone || command == some name
-  "usage: " ++ "\n       ".intercalate (selected.map fun (_, form) => "arta " ++ form) ++
-    "\nFlags may appear before or after operands. Use -- before an operand beginning with '-'.\n\
-    Use arta [COMMAND] --help for help."
+  let dev := command == some "dev" || devUsages.any (fun u => some u.1 == command)
+  let selected := (if dev then devUsages else usages).filter fun (name, _) =>
+    command.isNone || command == some "dev" || command == some name
+  let tool := if dev then "arta-lean dev " else "arta-lean "
+  "usage: " ++ "\n       ".intercalate (selected.map fun (_, form) => tool ++ form) ++
+    "\nUse -- before a path beginning with '-'. See checker/README.md.\n\n" ++ warning ++
+    "\nAuthor files need the built package and imports, no Git checkout. Start with arta-lean new FILE.\n" ++
+    "Use arta-lean check FILE for a book. --not-a-book allows a draft with scope unchecked.\n" ++
+    "Indexed manuscripts use --theorem T with new or check. Supply only the heading and proof.\n" ++
+    "These commands, theorems and replay require Git and a release checkout. " ++
+    "--junk and --prose-strict apply only to author files.\n" ++
+    "The Arta engine reads a fixed grammar without running author code. " ++
+    "For its supported statements use arta check PAGE --theorem T --export FILE."
 
 /-- Read a value either as `--flag=value` or as the next argument. A following flag is not a
 value; the resulting error names the missing value instead of misdiagnosing the next flag. -/
@@ -94,6 +122,9 @@ def parseFlag (arg : String) (rest : List String) : Except String (Flag × List 
   | "--core" => return (.core, rest)
   | "--index" => return (.index, rest)
   | _ =>
+    if arg == "--theorem" || arg.startsWith "--theorem=" then
+      let (value, rest) ← flagValue "--theorem" arg rest
+      return (.theoremName value, rest)
     if arg == "--junk" || arg.startsWith "--junk=" then
       let (value, rest) ← flagValue "--junk" arg rest
       let some mode := Arta.Junk.Mode.ofString? value
@@ -123,7 +154,9 @@ partial def collect (args : List String) (operands : List String := [])
     else collect rest (arg :: operands) flags
 
 def allowedFlags : String → List String
-  | "check" => ["--junk", "--not-a-book", "--prose-strict"]
+  | "check" => ["--theorem", "--json", "--junk", "--not-a-book", "--prose-strict"]
+  | "explain" => ["--theorem", "--not-a-book"]
+  | "new" => ["--theorem"]
   | "extract" => ["--measure"]
   | "certify" => ["--json", "--explain"]
   | "core" => ["--elaborated"]
@@ -134,17 +167,21 @@ def allowedFlags : String → List String
 
 inductive Request where
   | help (command : Option String)
-  | run (command : Command)
+  | run (command : Command) (explain : Bool)
 
-def parse (args : List String) : Except String Request := do
+def parse (args : List String) (cwd : System.FilePath) : Except String Request := do
   let (operands, flags) ← collect args
   let has (name : String) := flags.any (·.name == name)
+  let dev := operands.head? == some "dev"
+  let operands := if dev && !operands.tail.isEmpty then operands.tail else operands
   let command? := operands.head?
+  let tool := if dev && command? != some "dev" then "arta-lean dev" else "arta-lean"
   if let some command := command? then
-    unless usages.any (·.1 == command) do throw s!"unknown command {command}"
+    let commands := if dev && command != "dev" then devUsages else usages
+    unless commands.any (·.1 == command) do throw s!"unknown {tool} command {command}"
   for flag in flags do
     unless flag.name == "--help" || (allowedFlags (command?.getD "")).contains flag.name do
-      throw s!"{flag.name} is not an option of arta{command?.map (" " ++ ·) |>.getD ""}"
+      throw s!"{flag.name} is not an option of {tool}{command?.map (" " ++ ·) |>.getD ""}"
   if has "--core" && flags.any (fun f => f.name != "--core" && f.name != "--help") then
     throw "scope --core cannot be combined with other flags"
   if has "--index" && flags.any (fun f => f.name != "--index" && f.name != "--help") then
@@ -154,14 +191,26 @@ def parse (args : List String) : Except String Request := do
   let explain := flags.findSome? fun f => match f with | .explain name => some name | _ => none
   let assumed := (flags.findSome? fun f => match f with
     | .assume modules => some modules.toArray | _ => none).getD #[]
+  let target := flags.findSome? fun f => match f with | .theoremName name => some name | _ => none
+  if target.isSome && (has "--not-a-book" || has "--junk" || has "--prose-strict") then
+    throw "--theorem selects an indexed manuscript. Author-file options do not apply."
+  let path := fun (file : String) => (cwd / file).toString
   let command : Command ← match operands with
-    | ["erase", file] => pure (.erase file)
-    | ["check", file] => pure (.check file junk (has "--not-a-book") (has "--prose-strict"))
-    | ["extract", file] => pure (.extract file (has "--measure"))
-    | ["certify", file] => pure (.certify file explain (has "--json"))
-    | ["tokens", file] => pure (.tokens file)
-    | ["core", file] => pure (.core file (has "--elaborated"))
-    | ["justifications", file] => pure (.justifications file (has "--parse-only"))
+    | ["erase", file] => pure (.erase (path file))
+    | ["check", file] | ["explain", file] =>
+      match target with
+      | some name => pure (.manuscript (path file) name (has "--json"))
+      | none => pure (.check (path file) junk (has "--not-a-book") (has "--prose-strict") (has "--json"))
+    | ["new", file] => pure (.newFile (path file) target)
+    | ["theorems"] => pure (.theorems none)
+    | ["theorems", book] => pure (.theorems (some book))
+    | ["doctor"] => pure .doctor
+    | ["replay"] => pure .replay
+    | ["extract", file] => pure (.extract (path file) (has "--measure"))
+    | ["certify", file] => pure (.certify (path file) explain (has "--json"))
+    | ["tokens", file] => pure (.tokens (path file))
+    | ["core", file] => pure (.core (path file) (has "--elaborated"))
+    | ["justifications", file] => pure (.justifications (path file) (has "--parse-only"))
     | ["vocabulary"] => pure .vocabulary
     | ["junk", root] => pure (.junk root.toName root.toName junk)
     | ["junk", root, pfx] => pure (.junk root.toName pfx.toName junk)
@@ -174,23 +223,119 @@ def parse (args : List String) : Except String Request := do
       else if has "--index" then pure (.scopeIndex (modules.map String.toName))
       else pure (.scope (modules.map String.toName) (has "--json") assumed)
     | [] => throw "a command is required"
-    | command :: _ => throw s!"wrong number of operands for arta {command}"
-  return .run command
+    | command :: _ => throw s!"wrong number of operands for {tool} {command}"
+  return .run command (command? == some "explain")
 
-unsafe def run (command : Command) : IO UInt32 := do
-  -- Lake replaces Lean's search path when it reads the package configuration.
-  let options ← if command.needsPackageOptions then packageOptions else pure {}
+def installed (args : List String) : IO.Process.SpawnArgs :=
+  { cmd := "python3", args := #["-I", "scripts/installed.py"] ++ args.toArray }
+
+def releaseCommand (args : List String) : IO UInt32 := do
+  (← IO.Process.spawn (installed args)).wait
+
+private structure ManuscriptResult where
+  target : String
+  stage : String
+  error : String
+  span : Option Span
+  unsupported : Bool
+  resourceLimit : Option Arta.ResourceLimit
+  deriving FromJson
+
+private def indexedStages := ["selection", "parse", "heading", "interface", "produce", "kernel",
+  "independent core check", "surface check"]
+
+private def failedCheck (mode : Mode) (target message : String) : CheckResult :=
+  let names := match mode with
+    | .author => ["frontend", "validation", "scope"]
+    | .indexed => indexedStages
+  ⟨mode, target, "no verdict", names.map (·, "unreached"), [],
+    [⟨"check-unavailable", message, none⟩], .inconclusive, "Could not complete the check."⟩
+
+private def manuscript (file name : String) : IO CheckResult := do
+  let out ← IO.Process.output (installed ["check", file, name])
+  if out.exitCode != 0 then
+    let stderr := out.stderr.trimAscii.toString
+    return failedCheck .indexed name
+      (if stderr.isEmpty then s!"The indexed manuscript driver exited {out.exitCode} without a diagnostic." else stderr)
+  let response ← IO.ofExcept <| Json.parse out.stdout
+  discard <| IO.ofExcept (response.getObjVal? "resourceLimit")
+  let r : ManuscriptResult ← IO.ofExcept <| fromJson? response
+  let complete := r.stage == "complete" && r.resourceLimit.isNone
+  let startup := r.stage == "startup"
+  unless complete == r.error.isEmpty &&
+      (startup || r.stage == "complete" || indexedStages.contains r.stage) do
+    throw <| IO.userError "inconsistent manuscript record"
+  let names := if startup || r.stage == "interface" then indexedStages else indexedStages.erase "interface"
+  let failed := names.idxOf r.stage
+  let stages := if startup then
+    names.map fun stage => (stage, if stage == "selection" then "passed" else "unreached")
+  else
+    names.zipIdx.map fun (stage, i) =>
+      (stage, if i < failed then "passed" else if i == failed then "failed" else "unreached")
+  let scope := if r.stage == "selection" then "no target selected" else "selected theorem only"
+  if let some limit := r.resourceLimit then
+    unless !complete && !r.unsupported do throw <| IO.userError "inconsistent manuscript resource limit"
+    return exhaustedCheck .indexed r.target stages limit ⟨limit.code, r.error, r.span⟩
+  if startup then
+    return { failedCheck .indexed r.target r.error with stages }
+  if complete then
+    return ⟨.indexed, r.target, scope, stages, [], [], .accepted,
+      "The heading, kernel, independent artifact and surface checks passed."⟩
+  let code := if r.stage == "selection" then "unknown-theorem"
+    else if r.unsupported then "indexed-grammar"
+    else "manuscript-" ++ r.stage.replace " " "-"
+  return ⟨.indexed, r.target, scope, stages, [], [⟨code, r.error, r.span⟩],
+    if r.unsupported then .unsupported else .defective, s!"Failed during {r.stage}."⟩
+
+private def runCheck (mode : Mode) (target : String) (json : Bool) (action : IO CheckResult) :
+    IO UInt32 := do
+  IO.eprintln warning
+  (← IO.getStderr).flush
+  let result ← try
+    -- A cooperative author's diagnostics and #eval output cannot share the record stream.
+    IO.withStdout (← IO.getStderr) action
+  catch e =>
+    if let .timeExpired .. := e then
+      let result := failedCheck mode target e.toString
+      pure (exhaustedCheck mode target result.stages .timeout ⟨"timeout", e.toString, none⟩)
+    else pure (failedCheck mode target e.toString)
+  result.emit json
+
+/-- Reading the Lake configuration resets Lean's search path. Restore it after loading options. -/
+private unsafe def prepareReader (needsOptions : Bool) : IO Options := do
+  let options ← if needsOptions then packageOptions else pure {}
   initSearchPath (← findSysroot)
   enableInitializersExecution
-  -- A migration suspends the build's scope check; only the reporting command may run under it.
-  if (← IO.getEnv "ARTA_SCOPE_MIGRATION").isSome && !command.isScope then
-    return ← finish command.target 2
-      "ARTA_SCOPE_MIGRATION is set, which suspends the scope check: unset it"
+  return options
+
+unsafe def run (command : Command) : IO UInt32 := do
+  if !command.isScope && (← IO.getEnv "ARTA_SCOPE_MIGRATION").isSome then
+    let why := "Unset ARTA_SCOPE_MIGRATION before checking."
+    match command with
+    | .check file _ _ _ json => return ← (failedCheck .author file why).emit json
+    | .manuscript _ name json => return ← (failedCheck .indexed name why).emit json
+    | _ => return ← finish command.target 2 why
+  let options ← if command.needsPackageOptions then do
+      IO.eprintln warning
+      prepareReader true
+    else match command with
+      | .scope .. | .scopeCore | .scopeIndex .. | .junk .. | .citations .. | .vocabulary =>
+        prepareReader false
+      | _ => pure {}
   match command with
+  | .check file junk notABook proseStrict json =>
+    runCheck .author file json do
+      let options ← prepareReader true
+      check file (if proseStrict then Arta.Prose.arta.prose.strict.set options true else options)
+        (junk := junk) (notABook := notABook)
+  | .manuscript file name json => runCheck .indexed name json (manuscript file name)
+  | .newFile file name => return ← releaseCommand (["new", file] ++ name.toList)
+  | .theorems book => return ← releaseCommand ("theorems" :: book.toList)
+  | .replay =>
+    IO.eprintln warning
+    return ← releaseCommand ["replay"]
+  | .doctor => return ← releaseCommand ["doctor"]
   | .erase file => erase file options
-  | .check file junk notABook proseStrict =>
-    check file (if proseStrict then Arta.Prose.arta.prose.strict.set options true else options)
-      (junk := junk) (notABook := notABook)
   | .extract file measure => extractCommand file options (measure := measure)
   | .certify file explain json => certifyFileCommand file options explain (json := json)
   | .tokens file => tokensCommand file options
@@ -208,13 +353,23 @@ end ArtaCli.CommandLine
 
 open ArtaCli ArtaCli.CommandLine in
 unsafe def main (args : List String) : IO UInt32 := do
-  match parse args with
+  let cwd := (← IO.getEnv "ARTA_LEAN_CALLER").map System.FilePath.mk
+  match parse args (cwd.getD (← IO.currentDir)) with
   | .error why =>
     IO.eprintln (usage none)
-    finish "arta" 2 why
+    finish "arta-lean" 2 why
   | .ok (.help command) =>
     IO.println (usage command)
-    finish (command.map ("arta " ++ ·) |>.getD "arta") 0 "help"
-  | .ok (.run command) =>
+    return 0
+  | .ok (.run command explain) =>
+    if explain then
+      match command with
+      | .manuscript .. =>
+        IO.println "The heading must match the selected theorem. The proof can use only its reviewed \
+          interface. Use terms, tuples or declared closers in place of tactic blocks."
+      | _ =>
+        IO.println "An author file declares arta_book in a namespace. Each justification starts \
+          on its own indented line. The imports determine which facts the book may cite."
+      IO.println "See checker/README.md for examples and the proof rules."
     try run command
     catch e => finish command.target 1 e.toString

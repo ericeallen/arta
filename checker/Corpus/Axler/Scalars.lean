@@ -7,6 +7,9 @@ namespace Corpus.Axler
 open scoped BigOperators Arta.Almanac.Degrees
 
 arta_book source Axler2024
+-- Lean 4.36 generates an implemented_by override for the unused constructor
+-- index. Book modules must not supply executable replacements to heading replay.
+set_option genCtorIdx false in
 /-- Axler 1.6: the scalar field is one of these two fields. -/
 inductive RealOrComplex | real | complex
 namespace RealOrComplex

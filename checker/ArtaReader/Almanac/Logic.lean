@@ -1,7 +1,7 @@
 import ArtaReader
-import Mathlib.Logic.Nontrivial.Defs
-import Mathlib.Logic.ExistsUnique
-import Mathlib.Logic.IsEmpty.Defs
+import Mathlib.Basic.Nontrivial.Defs
+import Mathlib.Basic.ExistsUnique
+import Mathlib.Basic.IsEmpty.Defs
 
 namespace Arta.Almanac.Sets
 

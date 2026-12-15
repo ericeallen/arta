@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+export LEAN_NUM_THREADS=2
+export ARTA_LEAN_CALLER="$(pwd -P)"
+cd "$(dirname "$0")"
+if [ "$#" -eq 1 ] && [ "$1" = doctor ]; then
+    exec python3 -I scripts/installed.py doctor
+fi
+if [ ! -x .lake/build/bin/arta-lean ] || ! command -v lake >/dev/null; then
+    echo 'Arta Lean needs Lake and a built checker. Run ./arta-lean doctor in checker/.' >&2
+    exit 3
+fi
+exec lake env .lake/build/bin/arta-lean "$@"

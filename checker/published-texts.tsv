@@ -1,0 +1,7 @@
+# Role	Mode	Target	Path
+starter	M	Corpus.Axler.zero_smul	starters/zero_smul.arta
+starter	F	-	starters/First.lean
+fixture	M	Corpus.Axler.zero_smul	fixtures/ChangedHeading.arta
+fixture	F	-	fixtures/Draft.lean
+fixture	F	-	fixtures/Forms.lean
+fixture	F	-	fixtures/Wlog.lean

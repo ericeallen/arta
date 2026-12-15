@@ -20,6 +20,52 @@ namespace Arta
 
 open Lean
 
+/-- A required check that stops at a resource limit has no verdict. -/
+inductive ResourceLimit where
+  | heartbeats | recursionDepth | timeout
+  deriving BEq, ToJson, FromJson
+
+def ResourceLimit.code : ResourceLimit → String
+  | .heartbeats => "heartbeat-limit"
+  | .recursionDepth => "recursion-depth-limit"
+  | .timeout => "timeout"
+
+private def ResourceLimit.tag : ResourceLimit → Name
+  | .heartbeats => `runtime.maxHeartbeats
+  | .recursionDepth => `runtime.maxRecDepth
+  | .timeout => `arta.timeout
+
+def ResourceLimit.tagMessage (limit : ResourceLimit) (message : MessageData) : MessageData :=
+  .tagged limit.tag message
+
+def ResourceLimit.ofMessage? (message : MessageData) : Option ResourceLimit :=
+  if message.hasTag (fun tag => tag == ResourceLimit.tag .heartbeats || tag == `nested.runtime.maxHeartbeats) then
+    some .heartbeats
+  else if message.hasTag (fun tag => tag == ResourceLimit.tag .recursionDepth || tag == `nested.runtime.maxRecDepth) then
+    some .recursionDepth
+  else if message.hasTag (· == ResourceLimit.tag .timeout) then some .timeout
+  else none
+
+def ResourceLimit.ofException? (error : Exception) : Option ResourceLimit :=
+  ofMessage? error.toMessageData
+
+/-- Preserve a limit before converting an exception to a refusal or diagnostic string. -/
+def ResourceLimit.rethrow {m : Type → Type} [Monad m] [MonadExceptOf Exception m]
+    (error : Exception) : m Unit := do
+  if (ofException? error).isSome then throw error
+
+/-- Preserve kernel limits when crossing into Lean's elaborator diagnostics. -/
+def throwKernelError {m : Type → Type} {α : Type} [Monad m] [MonadError m] [MonadOptions m]
+    (error : Kernel.Exception) (operation : String := "") (options : Options := {}) : m α := do
+  let detail := error.toMessageData options
+  let message := if operation.isEmpty then detail else m!"{operation}: {detail}"
+  match error with
+  | .deterministicTimeout => throwError (ResourceLimit.heartbeats.tagMessage message)
+  | .deepRecursion => throwError (ResourceLimit.recursionDepth.tagMessage message)
+  | .excessiveMemory => throwError (MessageData.tagged `arta.kernelResource message)
+  | .interrupted => throwInterruptException
+  | _ => throwError message
+
 /-- `x` within `heartbeats` (raw heartbeats, not thousands), counted from its start, and never
 more than the declaration has left: `min heartbeats left`, where `left` is what the ambient
 `maxHeartbeats` leaves, or `heartbeats` itself where the ambient budget is unlimited (0). At least

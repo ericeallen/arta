@@ -23,7 +23,8 @@ attribute callbacks and native macro expansions. Local notation first has to
 reproduce in the current module. Imported notation carries that proof from
 its own defining module. -/
 def Replay.checkCommandReaders (replay : Replay) (readers : NameSet)
-    (imported : Array NotationOrigin) (localOrigins : Array NotationOrigin := #[]) : IO (Array NotationOrigin) := do
+    (imported : Array NotationOrigin) (localOrigins : Array NotationOrigin := #[]) :
+    HeadingReaderM (Array NotationOrigin) := do
   let mut generated := localOrigins
   for frame in replay.commands do
     let some tree := frame.info | continue
@@ -43,20 +44,20 @@ def Replay.checkCommandReaders (replay : Replay) (readers : NameSet)
       let refuse := fun (name owner : Name) => IO.userError
         s!"{replay.input.fileName}:{line}: command {kind} runs {name} from {owner} outside the trusted reader"
       let some (name, owner) := entries.find? (fun (_, mod) => !readers.contains mod) | continue
-      let some kindOwner := kindOwner | throw (refuse name owner)
+      let some kindOwner := kindOwner | throwThe IO.Error (refuse name owner)
       let origin : NotationOrigin := ⟨owner, kind, name⟩
-      unless origin.isActive kindOwner entries do throw (refuse name owner)
+      unless origin.isActive kindOwner entries do throwThe IO.Error (refuse name owner)
       if owner == frame.before.env.mainModule then
         unless generated.contains origin do
           discard <| replay.verifyNotationOrigin kind name
           generated := generated.push origin
-      else unless imported.contains origin do throw (refuse name owner)
+      else unless imported.contains origin do throwThe IO.Error (refuse name owner)
   return generated
 
 /-- Check every executable entry discovered in the compiled module, including
 an unused or scope-local notation. Return the pairs an importer can dispatch. -/
 def Replay.verifiedExports (replay : Replay) (moduleName : Name) (entries : Array BookRegistration) :
-    IO (Array NotationOrigin) := do
+    HeadingReaderM (Array NotationOrigin) := do
   let refuse (e : BookRegistration) := IO.userError
     s!"registration {e.handler} from {moduleName} has no verified declarative origin"
   let parsers := entries.filter (·.kind == .parser)
@@ -65,13 +66,13 @@ def Replay.verifiedExports (replay : Replay) (moduleName : Name) (entries : Arra
   let mut verified := #[]
   let mut used : NameSet := {}
   for p in parsers do
-    let #[m] := macros.filter (·.key == p.handler) | throw (refuse p)
+    let #[m] := macros.filter (·.key == p.handler) | throwThe IO.Error (refuse p)
     let related := unexpanders.filter (fun u => replay.isNotationAuxiliary p.handler m.handler u.handler)
     discard <| replay.verifyNotationOrigin p.handler m.handler (related.map (·.handler))
     used := related.foldl (fun s u => s.insert u.handler) (used.insert m.handler)
     verified := verified.push ⟨moduleName, p.handler, m.handler⟩
   for e in macros ++ unexpanders do
-    unless used.contains e.handler do throw (refuse e)
+    unless used.contains e.handler do throwThe IO.Error (refuse e)
   return verified
 
 end ArtaCore.Input.ModuleReplay

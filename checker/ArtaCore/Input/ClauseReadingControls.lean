@@ -138,10 +138,10 @@ elab "#boundary_operation_clauses" : command => liftTermElabM do
   checkText (some "no fact has the quoted formula")
     "an operation's claim ends `, a contradiction` with nothing it contradicts" interface
     (start ++ ", a contradiction\n    := this\n") goal ctx
-  checkText (some "outside this release's prototype: a claim link with a since clause (reasons)")
+  checkText (some "outside the indexed grammar: a claim link with a since clause (reasons)")
     "an operation's claim has `, since 0 = 1`" interface
     (start ++ ", since 0 = 1" ++ finish) goal ctx
-  checkText (some "outside this release's prototype: a claim link with a range (ranges)")
+  checkText (some "outside the indexed grammar: a claim link with a range (ranges)")
     "an operation's claim has a `for every` range" interface
     (start ++ " for every c : ℕ" ++ finish) goal ctx
   -- a claim that states the goal closes it.
@@ -242,7 +242,7 @@ elab "#boundary_unread_clauses" : command => liftTermElabM do
   let zeroEq ← mkEq (mkNatLit 0) (mkNatLit 0)
   let negated := "Theorem negated_premise\n  Then 0 = 0.\nProof\n  Suppose ¬ 0 = 0\n  Then 0 = 0\n    := rfl\n  This is a contradiction\n"
   checkText none "control: `Suppose ¬ G` read as a supposition for a contradiction" interface negated zeroEq
-  checkText (some "outside this release's prototype: supposing a case without a matching goal premise (case assumptions)")
+  checkText (some "outside the indexed grammar: supposing a case without a matching goal premise (case assumptions)")
     "`Now suppose ¬ G` where the goal has no such premise" interface
     (negated.replace "Suppose ¬" "Now suppose ¬") zeroEq
 #boundary_unread_clauses

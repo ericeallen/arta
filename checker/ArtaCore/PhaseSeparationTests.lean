@@ -110,7 +110,8 @@ elab "#phase_fixtures" : command => liftCoreM do
     (.forallE `val (Lean.mkConst ``Nat) (mkApp (Lean.mkConst pick [.param `u]) (.bvar 1)) .default) .implicit
   addDecl (.inductDecl [`u] 1 [{name := pick, type := pickType, ctors := [{name := pick ++ `mk, type := ctor}]}] false)
   compileDecls #[pick]
-  setEnv <| classExtension.addEntry (← getEnv) {name := pick, outParams := #[], outLevelParams := #[]}
+  setEnv <| classExtension.addEntry (log := .decl pick) (← getEnv)
+    {name := pick, outParams := #[], outLevelParams := #[]}
   let tag := `ArtaCore.PhaseSeparationTests.PhantomTag
   addDecl (.inductDecl [`u] 0 [{name := tag, type := .sort .zero, ctors := [{name := tag ++ `intro, type := Lean.mkConst tag [.param `u]}]}] false)
   compileDecls #[tag]

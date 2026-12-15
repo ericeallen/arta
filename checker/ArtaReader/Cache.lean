@@ -14,7 +14,7 @@ cached: every justification is elaborated and checked as before.
 An edit invalidates the results computed from the file after it, and a change to an imported
 module those of every file importing it.
 
-`arta check` and `arta certify`, the reader's checks, neither read nor write the cache, whatever the file sets
+`arta-lean check` and `arta certify`, the reader's checks, neither read nor write the cache, whatever the file sets
 `arta.cache` to. A result
 read back changes what is computed after it: the attempt that closed a goal is tried first the
 next time, the attempt that closes decides the proof term, and the term decides what the check
@@ -32,7 +32,7 @@ open Lean
 
 register_option arta.cache : String := {
   -- On by default, relative to the project root where Lake runs Lean, so that builds share it
-  -- however each passes its options; `arta check` and `arta certify` never use it (`cacheDisabled`).
+  -- however each passes its options; `arta-lean check` and `arta certify` never use it (`cacheDisabled`).
   defValue := ".lake/arta-cache"
   descr := "directory in which to cache the results ArtaReader computes; empty: off"
 }
@@ -57,7 +57,7 @@ def fingerprint : CoreM UInt64 := do
   importsFingerprint.set (some (file, hash))
   return hash
 
-/-- Set by `arta check` and `arta certify`, so neither reader reads nor writes the cache, whatever
+/-- Set by `arta-lean check` and `arta certify`, so neither reader reads nor writes the cache, whatever
 the file sets `arta.cache` to: process state, which no option the file sets reaches. -/
 initialize cacheDisabled : IO.Ref Bool ← IO.mkRef false
 

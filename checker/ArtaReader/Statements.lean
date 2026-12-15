@@ -8,7 +8,7 @@ import ArtaReader.ApplicationDomains
 
 A statement that holds with a degenerate witness may hold for a reason the text does not mean:
 "for every ε > 0 there is N with 1/N < ε" holds with N = 0, since Lean's 1/0 is 0, though the
-text means a positive N. `arta check` refuses such a statement, unless the
+text means a positive N. `arta-lean check` refuses such a statement, unless the
 theorem says the witness is the one it means: `@[degenerate_witness "why"]`.
 
 The check gives each of the first two existentials the statement leads with, once its binders
@@ -41,7 +41,7 @@ empty and full structures. Not 1, a common witness a small statement means. -/
 def degenerateWitnesses : List String := ["0", "∅", "Set.univ", "⊥", "⊤", "[]"]
 
 /-- `@[degenerate_witness "why"]`: the statement's degenerate witness is the one the text means,
-for the reason given, so that `arta check` does not refuse it. -/
+for the reason given, so that `arta-lean check` does not refuse it. -/
 syntax (name := degenerateWitnessAttr) "degenerate_witness " str : attr
 
 /-- The reason a theorem gives for its degenerate witness (`degenerate_witness`). -/
@@ -127,7 +127,7 @@ def junkWitnesses? (type : Expr) : TermElabM (Option (Array String)) := do
       fun _ => pure ()
     found.get
 
-/-- Why `arta check` refuses the theorem `name` of statement `type`, if it does: its statement
+/-- Why `arta-lean check` refuses the theorem `name` of statement `type`, if it does: its statement
 holds with a degenerate witness, and the theorem does not say the witness is meant. -/
 def junkWitnessFailure? (name : Name) (type : Expr) : TermElabM (Option MessageData) := do
   if (degenerateWitnessReason.getParam? (← getEnv) name).isSome then return none
@@ -161,8 +161,8 @@ derivation lemma (`Junk.derivationLemmas`, `@[junk_condition]`) or a closing tac
 (`Junk.closingTactics`), each within the budget `arta.junkValueHeartbeats`. A theorem's later premises count for an earlier one,
 since the theorem assumes them together, and so does a conjunct for its sibling; a binder's own
 type never counts for itself. An occurrence whose condition is not available is a finding: an
-error of `arta check`, unless it is acknowledged, inside `junk_ok "why" e` or in a declaration
-marked `@[junk_ok "why"]`, which `arta check` lists after its verdict for the fidelity read.
+error of `arta-lean check`, unless it is acknowledged, inside `junk_ok "why" e` or in a declaration
+marked `@[junk_ok "why"]`, which `arta-lean check` lists after its verdict for the fidelity read.
 
 A finding names the operation, the side it occurs on, and the condition missing. A hypothesis or a
 definition is a place a degenerate witness can satisfy; a conclusion is one that may hold only by
@@ -187,7 +187,7 @@ register_option arta.junkValueWalkHeartbeats : Nat := {
 }
 
 /-- `junk_ok "why" e` is `e`, whose junk values the text means, for the reason given: the
-junk-value check does not refuse the operations inside it, and `arta check` lists them. -/
+junk-value check does not refuse the operations inside it, and `arta-lean check` lists them. -/
 abbrev junkOk {α : Sort u} (_why : String) (a : α) : α := a
 
 /-- `junk_ok "why" e`: the junk values of the operations in `e` are meant, for the reason given
@@ -235,6 +235,7 @@ structure Finding where
   acknowledged : Option String
   /-- Why the check could not finish reading the declaration, if it could not. -/
   unfinished : Option String := none
+  resourceLimit : Option ResourceLimit := none
   /-- The conventions the declaration cites that cover the junk value, if they do: the operation is
   theirs, on their type, and its side condition holds in every case but their degenerate ones. -/
   conventions : Array String := #[]
@@ -255,8 +256,7 @@ def Finding.place (f : Finding) : String :=
   | .definition => s!"the definition of {decl}, which a degenerate witness can satisfy"
   | .conclusion => s!"a conclusion of {decl}, which may hold only by its junk value"
 
-/-- The finding as `arta check` reports it. -/
-def Finding.message (f : Finding) : String :=
+private def Finding.messageText (f : Finding) : String :=
   if let some why := f.unfinished then
     s!"the junk-value check could not finish reading {privateToUserName f.decl}: {why}"
   else if let some name := f.unusedConvention then
@@ -279,6 +279,13 @@ def Finding.message (f : Finding) : String :=
       in scope ({f.junk}){cited}. State the condition, or acknowledge the junk value: \
       `junk_ok \"why\"`"
 
+/-- The finding as a diagnostic, with the limit preserved when the check could not finish. -/
+def Finding.messageData (f : Finding) : MessageData :=
+  let message := toMessageData f.messageText
+  match f.resourceLimit with
+  | some limit => limit.tagMessage message
+  | none => message
+
 /-- What a finding is: a junk value a convention the declaration cites covers, one the text
 acknowledges, one it does neither for, a cited convention that covers none, or a declaration the
 check could not finish reading, which is a failure of the check, not a finding about the text. -/
@@ -299,7 +306,7 @@ def Finding.kind (f : Finding) : Finding.Kind :=
   else if f.acknowledged.isSome then .acknowledged
   else .unacknowledged
 
-/-- What `arta check` and `arta junk` do with an unacknowledged junk value (`--junk=MODE`):
+/-- What `arta-lean check` and `arta-lean dev junk` do with an unacknowledged junk value (`--junk=MODE`):
 fail on it, the default and what every regression test uses, or report it and pass, which the
 corpus tier uses until the corpus rewrite sorts its findings. The mode
 never excuses a declaration the check could not read or a missing application domain. -/
@@ -333,7 +340,7 @@ structure Closer where
   /-- Whether it is for goals with a coercion only, as `norm_cast` is. -/
   forCasts : Bool := false
 
-/-- What each closer has cost, by label: attempts, closures, and milliseconds; `arta junk`
+/-- What each closer has cost, by label: attempts, closures, and milliseconds; `arta-lean dev junk`
 reports it, so that the closers' order and budget are set from measurements. -/
 initialize closerCosts : IO.Ref (Std.HashMap String (Nat × Nat × Nat)) ← IO.mkRef {}
 
@@ -1342,7 +1349,7 @@ private def readFindings (name : Name) (cited : Array Name) (requiredOnly : Bool
         let finding : Finding := {
           decl := name, label := "the junk-value check", junk := "", side := .definition,
           occurrence := toString name, missing := "", acknowledged := none,
-          unfinished := some (shortText why) }
+          unfinished := some (shortText why), resourceLimit := ResourceLimit.ofException? e }
         found.modify (·.push finding)
   finally
     Core.setMessageLog log
@@ -1418,7 +1425,7 @@ def applicationDomainLinter : Linter where
     for name in names do
       unless Junk.isDomainChecked env name do continue
       for finding in ← liftTermElabM (Junk.findings name (requiredOnly := true)) do
-        logErrorAt command finding.message
+        logErrorAt command finding.messageData
     if command.isOfKind ``Lean.Parser.Command.example ||
         (command.isOfKind ``Lean.Parser.Command.declaration &&
           command[1].isOfKind ``Lean.Parser.Command.example) then
@@ -1440,7 +1447,7 @@ def applicationDomainLinter : Linter where
       for (name, exampleEnv) in examples do
         for finding in ← liftTermElabM
             (withEnv exampleEnv (Junk.findings name (requiredOnly := true))) do
-          logErrorAt command finding.message
+          logErrorAt command finding.messageData
 
 initialize Lean.Elab.Command.addLinter applicationDomainLinter
 
@@ -1460,12 +1467,12 @@ def elabJunkChecked (cmd : Syntax) : CommandElabM Unit := do
   let added := (← getEnv).constants.map₂.toList.map (·.1) |>.filter (!before.contains ·)
   let added := added.toArray.qsort (·.toString < ·.toString)
   for f in ← liftTermElabM (junkValueFindings added) do
-    if f.kind == .convention || f.kind == .acknowledged then logInfoAt cmd f.message
-    else logErrorAt cmd f.message
+    if f.kind == .convention || f.kind == .acknowledged then logInfoAt cmd f.messageData
+    else logErrorAt cmd f.messageData
 
 open Lean Elab Command in
 /-- `junk_checked cmd`: elaborate `cmd`, then run the junk-value check on the declarations it adds,
-reporting each finding as an error and each acknowledged one as information. `arta check`
+reporting each finding as an error and each acknowledged one as information. `arta-lean check`
 runs the check on every command without it. -/
 elab "junk_checked " cmd:command : command => elabJunkChecked cmd
 

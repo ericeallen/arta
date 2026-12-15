@@ -36,7 +36,7 @@ Proof
       We have j = 0
         := Subsingleton.elim _ _
       Then a j • e j = if j = 0 then a 0 else 0
-        := by rw [this, if_pos rfl]; ring
+        := by rw [this, ite_eq_left rfl]; ring
     Then (∑ j, a j • e j) = a 0 using sum_equal and sum_single
       := by rw [sum_equal (S := Finset.univ) (fun j _ ↦ this j), sum_single 0 (a 0)]
   We claim that (∀ x : F, ∃! a : Fin 1 → F, x = ∑ j, a j • e j)
@@ -202,10 +202,10 @@ Proof
       We consider the cases of k = j
       Case k = j
         Then a k • dualBasis v j (v k) = a j using dualBasis_apply
-          := by rw [dualBasis_apply ‹IsBasis v Set.univ›, this, if_pos rfl]; ring
+          := by rw [dualBasis_apply ‹IsBasis v Set.univ›, this, ite_eq_left rfl]; ring
       Case k ≠ j
         Then a k • dualBasis v j (v k) = 0 using dualBasis_apply
-          := by rw [dualBasis_apply ‹IsBasis v Set.univ›, if_neg this]; ring
+          := by rw [dualBasis_apply ‹IsBasis v Set.univ›, ite_eq_right this]; ring
     Hence dualBasis v j x = a j using sum_equal and sum_single
       := by rw [‹dualBasis v j x = ∑ k, a k • dualBasis v j (v k)›,
         sum_equal (S := Finset.univ) (fun k _ ↦ this k), sum_single j (a j)]
@@ -234,10 +234,10 @@ Proof
       We consider the cases of j = k
       Case j = k
         Then a j • dualBasis v j (v k) = a k using dualBasis_apply
-          := by rw [dualBasis_apply ‹IsBasis v Set.univ›, this, if_pos rfl]; ring
+          := by rw [dualBasis_apply ‹IsBasis v Set.univ›, this, ite_eq_left rfl]; ring
       Case j ≠ k
         Then a j • dualBasis v j (v k) = 0 using dualBasis_apply
-          := by rw [dualBasis_apply ‹IsBasis v Set.univ›, if_neg (by omega)]; ring
+          := by rw [dualBasis_apply ‹IsBasis v Set.univ›, ite_eq_right (by omega)]; ring
     We have (∑ j, a j • dualBasis v j) (v k) = a k using sum_equal and sum_single
       := by rw [‹(∑ j, a j • dualBasis v j) (v k) = ∑ j, a j • dualBasis v j (v k)›,
         sum_equal (S := Finset.univ) (fun j _ ↦ this j), sum_single k (a k)]
@@ -821,10 +821,10 @@ Proof
       We consider the cases of r = k
       Case r = k
         Then C r j • dualBasis v r (v k) = C k j using dualBasis_apply
-          := by rw [dualBasis_apply ‹IsBasis v Set.univ›, this, if_pos rfl]; ring
+          := by rw [dualBasis_apply ‹IsBasis v Set.univ›, this, ite_eq_left rfl]; ring
       Case r ≠ k
         Then C r j • dualBasis v r (v k) = 0 using dualBasis_apply
-          := by rw [dualBasis_apply ‹IsBasis v Set.univ›, if_neg (by omega)]; ring
+          := by rw [dualBasis_apply ‹IsBasis v Set.univ›, ite_eq_right (by omega)]; ring
     We have dualBasis w j (T (v k)) = C k j using sum_equal and sum_single
       := by rw [‹dualBasis w j (T (v k)) = ∑ r, C r j • dualBasis v r (v k)›,
         sum_equal (S := Finset.univ) (fun r _ ↦ this r), sum_single k (C k j)]
@@ -837,10 +837,10 @@ Proof
       We consider the cases of r = j
       Case r = j
         Then A r k • dualBasis w j (w r) = A j k using dualBasis_apply
-          := by rw [dualBasis_apply ‹IsBasis w Set.univ›, this, if_pos rfl]; ring
+          := by rw [dualBasis_apply ‹IsBasis w Set.univ›, this, ite_eq_left rfl]; ring
       Case r ≠ j
         Then A r k • dualBasis w j (w r) = 0 using dualBasis_apply
-          := by rw [dualBasis_apply ‹IsBasis w Set.univ›, if_neg this]; ring
+          := by rw [dualBasis_apply ‹IsBasis w Set.univ›, ite_eq_right this]; ring
     We have dualBasis w j (T (v k)) = A j k using sum_equal and sum_single
       := by rw [‹dualBasis w j (T (v k)) = ∑ r, A r k • dualBasis w j (w r)›,
         sum_equal (S := Finset.univ) (fun r _ ↦ this r), sum_single j (A j k)]

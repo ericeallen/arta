@@ -205,7 +205,7 @@ private partial def displayedFormula (source : String) (term : Syntax) : TermEla
   return .line (← sourceText source term)
 
 private def fail {α : Type} (stx : Syntax) (message : String) : ReadM α :=
-  throwError "pilot parser: {message}; syntax kind {stx.getKind} at byte {(stx.getPos?.getD 0).byteIdx}"
+  throwErrorAt stx "pilot parser: {message}; syntax kind {stx.getKind} at byte {(stx.getPos?.getD 0).byteIdx}"
 
 private partial def bare (stx : Syntax) : Syntax :=
   if stx.isOfKind ``Lean.Parser.Term.paren then bare stx[1] else stx
@@ -413,7 +413,9 @@ private def cite (source : String) (facts : Facts) (item : Syntax) : ReadM (Sum 
     let some name ← Arta.Numbering.resolve? number | fail item s!"unknown numbered citation {number}"
     return .inr name
   let name ← try resolveGlobalConstNoOverload item
-    catch error => fail item s!"cannot resolve citation `{spelling}`: {← error.toMessageData.toString}"
+    catch error =>
+      Arta.ResourceLimit.rethrow error
+      fail item s!"cannot resolve citation `{spelling}`: {← error.toMessageData.toString}"
   return .inr name
 
 private def reason (source : String) (facts : Facts) (nodes : Array Syntax)
@@ -600,6 +602,9 @@ private def afterComputedFact (label : FactLabel) (facts : Facts) (following : L
     label, following, facts, aliases := state.partAliases, hypotheses := state.inductionHypotheses }
   set {state with continuations := state.continuations.push ticket, goalDependent := true}
   return suppositionContinuationTicket state.continuations.size
+
+private def closingFormula (ref ending : Syntax) (formula : Written) : Written :=
+  if (Arta.endingOf ending).isNone then .bareEnding ref formula else formula
 
 mutual
 private partial def readBlock (source : String) (facts : Facts) (nodes : List Syntax) : ReadM Proof := do
@@ -1105,7 +1110,7 @@ private partial def readChain (source : String) (facts : Facts) (chain : Syntax)
     if rest.isEmpty then
       checkPartShow chain head[2]
       if ((optional head[2]).bind Arta.namingOfEnding?).isSome then discard <| claimName facts head
-      return .show r stated j
+      return .show r (closingFormula head head[2] stated) j
     if (Arta.endingOf head[2]).isSome then fail head "an explicit ending has following sentences"
     let label ← claimName facts head
     let written ← authoredClaim stated
@@ -1155,7 +1160,7 @@ private partial def readChain (source : String) (facts : Facts) (chain : Syntax)
   if rest.isEmpty then
     checkPartShow chain finalGroup
     if name.isSome then discard <| factName facts name head[0]
-    return .show r aggregate (.block body)
+    return .show r (closingFormula steps.back! finalGroup aggregate) (.block body)
   let label ← factName facts name head[0]
   return .have false r label (← authoredClaim aggregate) (.block body)
     (← if (← get).contextual then afterComputedFact label facts rest

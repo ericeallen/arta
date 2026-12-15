@@ -8,7 +8,7 @@ open Lean Meta Elab Term Command
 
 def c : Nat := 5
 def Family (k : Nat) := Fin (k + 1)
-def sing (n : Nat) : Set Nat := fun m => m = n
+def sing (n : Nat) : Set Nat := {m | m = n}
 theorem mem_sing (n : Nat) : n ∈ sing n := rfl
 
 private def orElim : Eliminator :=

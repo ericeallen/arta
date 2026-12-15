@@ -1,7 +1,7 @@
 import ArtaCore.Input.SectionOrigins
 
 /-! Exercise the observed command index on a real fixture built by Lake. -/
-open Lean ArtaCore.Input.ModuleReplay
+open Lean ArtaCore.Input ArtaCore.Input.ModuleReplay
 
 -- Only parse these commands. The exclusion is checked before their elaboration.
 run_cmd do
@@ -19,6 +19,29 @@ run_cmd do
     unless refused == excluded do throwError "unexpected verdict for {source}"
   logInfo "All twelve source commands received their expected verdict before elaboration."
 
+run_cmd Elab.Command.liftTermElabM do
+  let input := Parser.mkInputContext "" "<heading resource control>"
+  let state := Elab.Command.mkState (← getEnv)
+  let frame : CommandSnapshot := {
+    command := .missing, before := state, after := state, info := none, parserState := {} }
+  let replay : Replay := { input, commands := #[frame], addedAt := {} }
+  let written ← `(term| (rfl : (List.range 100).length = 100))
+  let check : Elab.Term.TermElabM Json := do
+    let proof ← Elab.Term.elabTerm written none
+    Elab.Term.synthesizeSyntheticMVarsNoPostponing
+    if (← instantiateMVars proof).hasMVar then throwError "control left metavariables"
+    return toJson true
+  let read := atCommand replay frame check
+  unless (← HeadingReaderM.runMeta read) == toJson true do
+    throwError "the unrestricted native reading rejected the control"
+  let response ← HeadingReply.capture <| atCommand replay frame <|
+    withTheReader Core.Context ({ · with maxHeartbeats := 1000 }) <| withCurrHeartbeats check
+  let received : HeadingReply ← IO.ofExcept (Json.parse (toJson response).compress >>= fromJson?)
+  let preserved ← tryCatchRuntimeEx (do
+    discard <| HeadingReaderM.runMeta received.result
+    return false) fun error => return Arta.ResourceLimit.ofException? error == some .heartbeats
+  unless preserved do throwError "the heading response lost the native reader's heartbeat limit"
+
 private def resolvesNat (state : Elab.Command.State) (input : Parser.InputContext)
     (text : String) : IO Bool := do
   let .ok term := Parser.runParserCategory state.env `term text | return false
@@ -29,9 +52,9 @@ private def resolvesNat (state : Elab.Command.State) (input : Parser.InputContex
     Elab.Term.withoutErrToSorry (Elab.Term.elabTerm term (some (mkConst ``Nat)))
   return (← EIO.toIO' (query context ref)).isOk && !(← ref.get).messages.hasErrors
 
-def main (args : List String) : IO Unit := do
+private def checkIndex (args : List String) : HeadingReaderM Unit := do
   let [source, setupFile, olean, first, last] := args
-    | throw <| IO.userError "expected source, setup, olean and two declaration names"
+    | throwThe IO.Error <| .userError "expected source, setup, olean and two declaration names"
   let input := Parser.mkInputContext (← IO.FS.readFile source) source
   let replay ← reproduce input (← ModuleSetup.load setupFile) olean
   let indexOf (target : Name) : IO Nat := do
@@ -44,10 +67,10 @@ def main (args : List String) : IO Unit := do
   let lastIndex ← indexOf last.toName
   let firstIndex ← indexOf first.toName
   unless firstIndex < lastIndex && (replay.addedAt.find? ``Nat).isNone do
-    throw <| IO.userError "the index confused source order or an imported constant"
+    throwThe IO.Error <| .userError "the index confused source order or an imported constant"
   for target in #[first.toName, last.toName] do
     unless (← replay.standingBinders target).isEmpty do
-      throw <| IO.userError s!"the fixture theorem {target} has no section variables"
+      throwThe IO.Error <| .userError s!"the fixture theorem {target} has no section variables"
   for (target, text, visible, universes) in [
       (`HeadingInput.afterward, "prefixNumber", false, false),
       (`HeadingInput.afterward, "number", false, false),
@@ -57,5 +80,11 @@ def main (args : List String) : IO Unit := do
     let declaration ← replay.theoremCommand target
     let state ← replay.declarationState declaration
     unless (← resolvesNat state input text) == visible && state.scopes.head!.opts.getBool `pp.universes == universes do
-      throw <| IO.userError s!"{target}: expected {text} to resolve = {visible}, pp.universes = {universes}"
+      throwThe IO.Error <| .userError s!"{target}: expected {text} to resolve = {visible}, pp.universes = {universes}"
     IO.println s!"{target}: {text} resolves = {visible}, pp.universes = {universes}"
+
+def main (args : List String) : IO Unit := do
+  match ← (checkIndex args).toBaseIO with
+  | .ok () => pure ()
+  | .error (.io error) => throw error
+  | .error (.limited limit) => throw <| IO.userError limit.message

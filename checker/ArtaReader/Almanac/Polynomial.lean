@@ -20,7 +20,7 @@ open Arta.Almanac.Ring
 
 -- The junk value a source relies on deliberately when it gives the zero polynomial a degree,
 -- `deg 0 = -∞` (`Arta.Junk.Convention`).
-register_junk_convention "total polynomial degree" for "Polynomial.degree" on _root_.Polynomial
+register_junk_convention "total polynomial degree" for "Polynomial.degree" on AddMonoidAlgebra
     at "x0 = 0"
   degree_of_zero : ∀ (S : Type) [Semiring S],
       _root_.Polynomial.degree (0 : _root_.Polynomial S) = ⊥ :=
@@ -295,7 +295,7 @@ theorem extended_derivatives (f : MvPolynomial (Fin m) K) (P : Fin m → K)
     Let i ∈ Fin m
     Then (extendPoint (n := n) P ∘ (fun i ↦ initialVariables i)) i = P i, as desired
       := by simp only [Function.comp_apply, initialVariables, Fin.castLE,
-          extendPoint, dif_pos i.isLt]
+          extendPoint, dite_eq_left i.isLt]
   Note that extendPoint (n := n) P ∘ (fun i ↦ initialVariables i) = P, and call this point
     := funext this
   Let i ∈ Fin m

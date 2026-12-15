@@ -10,7 +10,7 @@ import ArtaReader.IdentificationRegistry
 
 A book's proofs use only what its imports provide:
 
-> **Scope guarantee.** For a book `B`, `arta check` passes only if every constant in every
+> **Scope guarantee.** For a book `B`, `arta-lean check` passes only if every constant in every
 > declaration of `B` lies in `Scope(B)`, judged as its kind requires, and every proof the term
 > extracts from data comes from data in `Scope(B)`.
 
@@ -50,7 +50,7 @@ a variable, a constructor applied in the term, or a constant in scope that is no
 (the book's, a library's, the core's, or plumbing registered by name), applied to arguments that
 satisfy the same rule (`sourceOf`). Any other shape is refused.
 
-**Where it is checked.** `arta check` walks every declaration of a book (`judgeModule`), looking
+**Where it is checked.** `arta-lean check` walks every declaration of a book (`judgeModule`), looking
 through auxiliary declarations and reading primitive projections, which name no constant. Each
 justification is judged as it is elaborated too (`judgeJustification`), so that a refusal points at
 the justification that caused it; automation there sees only the core's rules, the chunks' and
@@ -1096,7 +1096,7 @@ def refusalsIn (proof : Expr) (claim? : Option Expr := none) (asMigrated : Bool 
     | some claim => claim.getUsedConstants
     | none => #[]
   -- The declaration's `@[transcribes]` is not known until it is declared: a transcribed library is
-  -- admitted here, and the walk of `arta check` holds it to the book's transcriptions.
+  -- admitted here, and the walk of `arta-lean check` holds it to the book's transcriptions.
   let judgement ← scope.judge { inTranscription := true } #[← instantiateMVars proof]
   let refusals := judgement.refusals.filter fun r =>
     match r.reason with
@@ -1115,7 +1115,7 @@ def unpermittedMessage (what : MessageData) (refusals : Array Refusal) : MetaM M
 
 /-! ## A book's declarations, judged where each is made
 
-`arta check` judges every declaration of a book from the environment (`judgeModule`), so that no
+`arta-lean check` judges every declaration of a book from the environment (`judgeModule`), so that no
 `#guard_msgs` hides one. The linter `arta.declarations` judges them in the build too, each where
 it is made, its type and value whole: a definition's proof fields `⟨3, double 3⟩`, a plain Lean
 theorem's term `:= double n`, a private helper's tactic block. A theorem whose proof is ArtaReader text is left to its
@@ -1124,7 +1124,7 @@ justifications, each judged where it is written (`judgeJustification`). -/
 register_option arta.declarations : String := {
   defValue := "error"
   descr := "judge a book's declarations in the build, where each is made, unless its proof is \
-    ArtaReader text: error (the default), or off for a text not yet rewritten to it; `arta check` \
+    ArtaReader text: error (the default), or off for a text not yet rewritten to it; `arta-lean check` \
     judges them whatever this says"
 }
 

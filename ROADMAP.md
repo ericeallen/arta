@@ -12,7 +12,8 @@ accepted, what must hold before it is tagged. The [status page](STATUS.md) says 
 | v0.3.0 | 2026-12-18 | Engine preview: `arta check` on exported proofs | yes |
 | v0.3.1 | — | Kernel input cleanup and the Definition | yes |
 | v0.4.0 | — | The Arta Lean MVP: your own theorems | no |
-| v0.4.1 | — | Importing Lean results into Arta Lean | no |
+| v0.4.1 | — | Fixes to both tracks | no |
+| v0.4.2 | — | Importing Lean results into Arta Lean | no |
 | v0.5.0 | — | Hardened Arta Lean, safe for strangers' files | no |
 | v0.6.0 | — | The engine reads written proofs | no |
 | v0.7.0 | — | Books as data | no |
@@ -26,7 +27,8 @@ v0.3.0 gets a date only by a revision of this page. From then on, if its criteri
 its date, a patch release of the previous one ships on that date with what has landed, and the release follows once its
 criteria hold. The status check fails when a date passes with neither its tag nor a new date.
 
-Arta Lean, in `checker/`, keeps working as v0.1.0 published it unless a release says otherwise.
+Arta Lean, in `checker/`, keeps working as v0.1.0 published it unless a release says otherwise. From v0.4.0, its
+command is `arta-lean`, and `./arta-check FILE T` still checks an indexed manuscript.
 
 ## v0.1.0: Arta Lean
 
@@ -74,18 +76,34 @@ Markdown.
 
 You write a theorem of your own and its proof in Arta, and check the file with Arta Lean's new command, `arta-lean`.
 `arta-lean new` writes a starter file. `arta-lean check` warns that it will run the file's code, runs the file's Lean,
-and then checks the proof's structure, its citations and its axioms. The eleven published proofs keep their own check,
-against the reviewed statement of each theorem. The release ships on the newest Lean release that Arta Lean has been
-ported to by then, with skills that help an AI assistant write and check Arta Lean proofs. If it is ready, the release
-also carries the first part of a book that writes a Lean proof of the Riemann hypothesis in Arta; otherwise that part
-follows in a later release.
+and then checks the proof's structure, its citations, the book's scope and its axioms. The eleven published proofs
+keep their own check, against the reviewed statement of each theorem, with `arta-lean check FILE --theorem T`. Every
+check reports its mode, what its verdict covers and the verdict, as text or as one JSON record. The release ships on
+Lean 4.36.0, the newest Lean release that Arta Lean has been ported to, with more of Axler's book in Arta and skills
+that help an AI assistant write and check Arta Lean proofs. The Arta edition of the Riemann hypothesis proof follows
+in a later release.
+The release records every text it publishes, with its bytes and its edition of the language, so that later releases
+of the engine read each one the same way or refuse it for a reason stated in advance.
 
-**Tagged when**, from fresh clones on macOS and on Linux, both starters check. A theorem that no book contains checks
-end to end, and is refused when its proof is broken, its book declaration is left out, it cites an unavailable fact or
+**Tagged when**, from fresh clones on macOS and on Linux, the author-file starter checks as written, and the
+indexed-manuscript starter checks once a proof body is written under its `Proof` line. A theorem that no book contains
+checks end to end, and is refused when its proof is broken, its book declaration is left out, it cites an unavailable fact or
 it adds an axiom. All eleven published proofs check, and a published proof is refused with its heading or its body
-changed. The checker's controls pass.
+changed. The checker's controls pass. The documents and the command's help state both tracks in the same words, and
+each check's text and JSON verdicts agree on its mode and scope.
 
-## v0.4.1: importing Lean results
+The skills ship in their first version in v0.4.0. A later v0.4 release measures how much they help. That release is
+tagged when, on the same tasks, an AI assistant's proofs score measurably better with the skills than without them,
+and no worse on any task.
+
+## v0.4.1: fixes to both tracks
+
+The engine gets the fixes deferred in the v0.3.1 release notes, including limits on reader and compiler work,
+clearer error messages and corrected instructions for rebuilding con-ron. Arta Lean bounds the memory used by
+`arta-lean replay` and states how much it needs in the README. The text record numbers free variables in the
+order they first appear.
+
+## v0.4.2: importing Lean results
 
 `arta-lean import` brings a new Lean development into Arta as a book that states its main theorems. Each statement is
 checked to have exactly its source theorem's type, and each proof is cited from the compiled development until it is

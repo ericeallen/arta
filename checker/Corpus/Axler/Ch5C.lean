@@ -75,7 +75,7 @@ Proof
   By 2.6, upTo v k j ∈ span (upTo v k)
     := (span_smallest (upTo v k)).2.1 j
   Hence v j ∈ span (upTo v k), as desired
-    := by simp only [upTo, if_pos ‹j ≤ k›] at this; exact this
+    := by simp only [upTo, ite_eq_left ‹j ≤ k›] at this; exact this
 
 Theorem initial_span_subset (nested initial parts have nested spans)
   Let n ∈ ℕ and v : Fin n → V and j, k ∈ Fin n.
@@ -91,14 +91,14 @@ Proof
       By initial_span_member, v i ∈ span (upTo v k)
         := initial_span_member v this
       Hence upTo v j i ∈ span (upTo v k), as desired
-        := by simp only [upTo, if_pos ‹i ≤ j›]; exact this
+        := by simp only [upTo, ite_eq_left ‹i ≤ j›]; exact this
     Case ¬ i ≤ j
       By 2.6, (span (upTo v k)) is a subspace of V
         := (span_smallest (upTo v k)).1
       By this and 1.34, 0 ∈ span (upTo v k)
         := ((subspace_iff _).mp this).1
       Hence upTo v j i ∈ span (upTo v k), as desired
-        := by simp only [upTo, if_neg ‹¬ i ≤ j›]; exact this
+        := by simp only [upTo, ite_eq_right ‹¬ i ≤ j›]; exact this
   By 2.6, (span (upTo v k)) is a subspace of V
     := (span_smallest (upTo v k)).1
   By 2.6, span (upTo v j) ⊆ span (upTo v k), as desired
@@ -248,7 +248,7 @@ Proof
         We consider the cases of j ≤ k
         Case j ≤ k
           Then ℳ(T, v) j k • v j = ℳ(T, v) j k • upTo v k j, as desired
-            := by simp only [upTo, if_pos this]
+            := by simp only [upTo, ite_eq_left this]
         Case ¬ j ≤ k
           Then k < j
             := by omega
@@ -274,14 +274,14 @@ Proof
           By initial_span_subset, T (v j) ∈ span (upTo v k)
             := initial_span_subset v ‹j ≤ k› this
           Hence T (upTo v k j) ∈ span (upTo v k), as desired
-            := by simp only [upTo, if_pos ‹j ≤ k›]; exact this
+            := by simp only [upTo, ite_eq_left ‹j ≤ k›]; exact this
         Case ¬ j ≤ k
           By 2.6, (span (upTo v k)) is a subspace of V
             := (span_smallest (upTo v k)).1
           By this and 1.34, 0 ∈ span (upTo v k)
             := ((subspace_iff _).mp this).1
           By 3.10, T (upTo v k j) ∈ span (upTo v k), as desired
-            := by simp only [upTo, if_neg ‹¬ j ≤ k›, linear_map_zero]; exact this
+            := by simp only [upTo, ite_eq_right ‹¬ j ≤ k›, linear_map_zero]; exact this
       By span_invariant_of_images, (span (upTo v k)) is invariant under T, as desired
         := span_invariant_of_images this
     Then (b) holds, proving that (a) implies (b)
@@ -308,10 +308,10 @@ Proof
         We consider the cases of i ≤ k
         Case i ≤ k
           Then a i • upTo v k i = b i • v i, as desired
-            := by simp only [upTo, b, if_pos this]
+            := by simp only [upTo, b, ite_eq_left this]
         Case ¬ i ≤ k
           By 1.30 and 1.31, a i • upTo v k i = b i • v i, as desired
-            := by simp only [upTo, b, if_neg this, smul_zero, zero_smul]
+            := by simp only [upTo, b, ite_eq_right this, smul_zero, zero_smul]
       Then T (v k) = ∑ i, b i • v i
         := by
           rw [‹T (v k) = ∑ i, a i • upTo v k i›]
@@ -327,7 +327,7 @@ Proof
       Then ℳ(T, v) j k = b j
         := congrFun this j
       Hence ℳ(T, v) j k = 0, as desired
-        := by rw [this]; exact if_neg (by omega)
+        := by rw [this]; exact ite_eq_right (by omega)
     Then (a) holds, proving that (c) implies (a)
       := this
 
@@ -518,10 +518,10 @@ Proof
             By the induction hypothesis, P m (v i) = 0
               := ‹m ≤ n → ∀ j : Fin n, j.val < m → P m (v j) = 0› (by omega) i this
             Hence P m (upTo v j i) = 0, as desired
-              := by simp only [upTo, if_pos ‹i ≤ j›]; exact this
+              := by simp only [upTo, ite_eq_left ‹i ≤ j›]; exact this
           Case ¬ i ≤ j
             By 3.10, P m (upTo v j i) = 0, as desired
-              := by simp only [upTo, if_neg ‹¬ i ≤ j›]; exact linear_map_zero (P m)
+              := by simp only [upTo, ite_eq_right ‹¬ i ≤ j›]; exact linear_map_zero (P m)
         By operator_zero_on_span, ∀ u ∈ span (upTo v j), P m u = 0, and call this hkill
           := operator_zero_on_span this
         By 5.39, hv and htri, ∀ i, (span (upTo v i)) is invariant under T
@@ -721,12 +721,12 @@ Proof
       By 2.6, before v k q ∈ span (before v k)
         := (span_smallest (before v k)).2.1 q
       Then upTo v j i ∈ span (before v k), as desired
-        := by rw [upTo, if_pos ‹i ≤ j›, ← ‹before v k q = v i›]; exact this
+        := by rw [upTo, ite_eq_left ‹i ≤ j›, ← ‹before v k q = v i›]; exact this
     Case ¬ i ≤ j
       By 2.6, 0 ∈ span (before v k)
         := (span_smallest (before v k)).1.2.2.1
       Then upTo v j i ∈ span (before v k), as desired
-        := by rw [upTo, if_neg ‹¬ i ≤ j›]; exact this
+        := by rw [upTo, ite_eq_right ‹¬ i ≤ j›]; exact this
   By 2.6, (span (before v k)) is a subspace of V
     := (span_smallest (before v k)).1
   By 2.6, span (upTo v j) ⊆ span (before v k), as desired
@@ -942,10 +942,10 @@ Proof
     We consider the cases of j ≤ k
     Case j ≤ k
       Then upTo b k j = upTo v k j, as desired
-        := by simp only [upTo, if_pos this]; exact rfl
+        := by simp only [upTo, ite_eq_left this]; exact rfl
     Case ¬ j ≤ k
       Then upTo b k j = upTo v k j, as desired
-        := by simp only [upTo, if_neg this]; exact rfl
+        := by simp only [upTo, ite_eq_right this]; exact rfl
   We claim that ∀ j, a j • upTo b k j = a j • upTo v k j
     Let j ∈ Fin n
     Then a j • upTo b k j = a j • upTo v k j, as desired
@@ -1057,12 +1057,12 @@ Proof
       By Arta.Almanac.FiniteSets.append_left, u j ∈ W
         := by rw [Arta.Almanac.FiniteSets.append_left] at this; exact this
       Then upTo u k j ∈ W
-        := by rw [upTo, if_pos ‹j ≤ k›]; exact this
+        := by rw [upTo, ite_eq_left ‹j ≤ k›]; exact this
     Case ¬ j ≤ k
       We have 0 ∈ W
         := ‹Subspace W›.2.2.1
       Then upTo u k j ∈ W
-        := by rw [upTo, if_neg ‹¬ j ≤ k›]; exact this
+        := by rw [upTo, ite_eq_right ‹¬ j ≤ k›]; exact this
   By 2.6, span (upTo u k) ⊆ span (upTo (Fin.append u v) (Fin.castAdd m k)), as desired
     := (span_smallest (upTo u k)).2.2 W ‹Subspace W› this
 

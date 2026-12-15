@@ -5,7 +5,7 @@ import Mathlib.LinearAlgebra.Pi
 import Mathlib.LinearAlgebra.Basis.Basic
 import Mathlib.Algebra.Module.Rat
 import Mathlib.Algebra.Algebra.Rat
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 
 attribute [local instance] Arta.Almanac.Reals.real_characteristic_zero
 
@@ -258,7 +258,7 @@ Proof
     Let j ∈ X
     The desired result follows from the definition of terms
       := by simp only [terms_def, Finset.sum_apply, Pi.smul_apply, smul_eq_mul,
-        mul_ite, mul_one, mul_zero, Finset.sum_ite_eq, Finset.mem_univ, if_true]
+        mul_ite, mul_one, mul_zero, Finset.sum_ite_eq, Finset.mem_univ, ite_true]
   We have ∑ i, terms i = x
     := funext this
   We have L x

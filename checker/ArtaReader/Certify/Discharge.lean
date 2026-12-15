@@ -430,23 +430,10 @@ def auxiliaryName (base : Name) : CoreM Name := do
   while env.contains (base.appendIndexAfter i) do i := i + 1
   return base.appendIndexAfter i
 
-/-- Resource exhaustion is operational failure, not evidence against a contextual claim.
-Kernel resource errors use a separate tag because Lean's `Exception.isRuntime` recognizes only
-elaborator heartbeat and recursion limits. -/
+/-- Resource exhaustion stops claim discharge. Kernel memory errors retain their separate tag. -/
 def isResourceFailure (error : Exception) : Bool :=
-  error.isRuntime || error.isInterrupt || match error with
-    | .error _ message => message.stripNestedTags.kind == `arta.kernelResource
-    | _ => false
-
-/-- Preserve the kernel's resource failures through claim discharge; ordinary kernel refusals
-remain logical failures. -/
-def throwKernelFailure {α : Type} (error : Kernel.Exception) : TermElabM α := do
-  let message := m!"kernel: {error.toMessageData (← getOptions)}"
-  match error with
-  | .interrupted => throwInterruptException
-  | .deterministicTimeout | .excessiveMemory | .deepRecursion =>
-    throw <| .error (← getRef) (.tagged `arta.kernelResource message)
-  | _ => throwError message
+  error.isInterrupt || (ResourceLimit.ofException? error).isSome ||
+    error.toMessageData.hasTag (· == `arta.kernelResource)
 
 /-- The kernel's verdict that `a` and `b` are definitionally equal in the scope: it type-checks
 the theorem `∀ Γ, a = b := fun Γ => rfl`, each definition of Γ a `let` in both, in a scratch
@@ -470,7 +457,7 @@ def kernelRfl (scope : Scope) (a b : Expr) (heartbeats : Option Nat) : TermElabM
     | none => core.maxHeartbeats
   match (← getEnv).addDeclCore maxHeartbeats.toUSize core.maxRecDepth.toUSize decl none with
   | .ok _ => pure ()
-  | .error e => throwKernelFailure e
+  | .error e => throwKernelError e "kernel" (← getOptions)
 
 /-- `conv Γ a b`, compared by the elaborator at `transparency`: the presentation, that
 `withTransparency t (isDefEq a b)` holds, which re-checks the transparency recorded; and the

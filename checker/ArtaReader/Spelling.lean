@@ -41,7 +41,7 @@ the node kinds it names, so `*` is refused as multiplication (`«term_*_»`) but
 or `simp [*]`, and `exists` is refused as Lean's ASCII `∃` but not as the word of "there exists".
 The linter `linter` runs them after every command, as ArtaReader's other parse-tree checks run, so a
 refusal neither stops elaboration nor hides the refusals after it, and each fails `lake build` and
-`arta check` alike. Text a command reads again from its source, as a structure's axioms and an
+`arta-lean check` alike. Text a command reads again from its source, as a structure's axioms and an
 inductive definition's clauses, is one atom in the command's parse tree; it is checked where it is
 read (`refusalsInRead`, from `Definitions.parseSource`). A file not yet respelled opts out with `set_option arta.spelling "off"`
 or `set_option arta.types "off"`.
@@ -264,7 +264,7 @@ def refusalsIn (stx : Syntax) : CommandElabM (Array (Syntax × String)) := do
   let rows := table.filter fun row => checks.contains row.check
   let refused := text.flatMap (refusals rows)
   -- The command's info trees, with what was elaborated asynchronously, as proofs are, in place:
-  -- the linter's already are; `arta check`, which reads the command itself, waits for them.
+  -- the linter's already are; `arta-lean check`, which reads the command itself, waits for them.
   let elaborated ← if refused.any (·.row.whereProposition) then
       pure (elaborations (← IO.wait (← getInfoState).substituteLazy).trees) else pure {}
   for r in refused do
@@ -296,7 +296,7 @@ def refusalsInRead (stx : Syntax) : CommandElabM (Array (Syntax × String)) := d
   return tabled
 
 /-- The refusals of the command `stx` (`refusalsIn`), with the options of a `set_option … in` it
-begins with: what the linter reports, and `arta check` reads from the parse tree. -/
+begins with: what the linter reports, and `arta-lean check` reads from the parse tree. -/
 def refusalsOf (stx : Syntax) : CommandElabM (Array (Syntax × String)) := do
   let found ← IO.mkRef #[]
   withSetOptionIn (fun stx => do found.set (← refusalsIn stx)) stx

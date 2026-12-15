@@ -31,8 +31,8 @@ through a chunk theorem's proof. A numbered theorem it reaches is checked in its
 walk stops there; so does a counterpart, and a chunk theorem the book declares as one stands for
 the result it states, its proof the library's (`arta_counterparts 4.4
 Arta.Almanac.Complex.absolute_triangle`: the triangle inequality for ℂ, by `norm_add_le`, which
-also states 6.17). `arta check` runs it over a file, against the counterparts its imports
-declare; `arta citations` runs it over a whole book, where every chapter's are in scope.
+also states 6.17). `arta-lean check` runs it over a file, against the counterparts its imports
+declare; `arta-lean dev citations` runs it over a whole book, where every chapter's are in scope.
 Book order is a whole-book property: a chapter's build cannot see what a later chapter declares.
 -/
 
@@ -122,7 +122,7 @@ structure Violation where
   holder : Option Name := none
   deriving Inhabited
 
-/-- The violation as `arta check` and `arta citations` print it. -/
+/-- The violation as `arta-lean check` and `arta-lean dev citations` print it. -/
 def Violation.text (v : Violation) : String :=
   let holder := match v.through, v.holder with
     | some through, some holder =>

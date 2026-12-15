@@ -372,7 +372,7 @@ theorem refsInto_of_subset : ∀ (e : Term) (acc : List Ref), (∀ x ∈ e.refs,
     simp only [refsInto]
     split
     · next hm =>
-      simp only [hm, if_true, List.mem_append] at h
+      simp only [hm, ite_true, List.mem_append] at h
       rw [refsInto_of_subset b acc (fun x m => h x (Or.inr m)),
         refsInto_of_subset t acc (fun x m => h x (Or.inl (Or.inl m))),
         refsInto_of_subset v acc (fun x m => h x (Or.inl (Or.inr m)))]
@@ -613,14 +613,14 @@ def containsValueWalk (value : Term) : (proof : Term) → Squash (ValueTable val
                 subst e
                 have yes : body.mentions 0 = true := by
                   rw [← testBit_looseMask, ← mask.1.2.1]; exact used
-                simp only [self, beqShared_eq, wt.1.2, wv.1.2, wb.1.2, containsValue, yes, if_true]) wv.2
+                simp only [self, beqShared_eq, wt.1.2, wv.1.2, wb.1.2, containsValue, yes, ite_true]) wv.2
           else
             .record key (self || wb.1.1)
               (by
                 subst e
                 have no : body.mentions 0 = false := by
                   rw [← testBit_looseMask, ← mask.1.2.1]; simpa using used
-                simp only [self, beqShared_eq, wb.1.2, containsValue, no, Bool.false_eq_true, if_false]) wb.2
+                simp only [self, beqShared_eq, wb.1.2, containsValue, no, Bool.false_eq_true, ite_false]) wb.2
         | e@(.proj _ _ body) =>
           let self := beqShared e value
           let wb := containsValueWalk value body (Squash.mk table)

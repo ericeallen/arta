@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.4.0
+
+- Add the `arta-lean` command for author books and indexed manuscripts, with
+  starter files and JSON verdicts.
+- Publish the Lean 4.36 edition and its frozen corpus. Build Axler chapters
+  1–6 by default and offer separate targets for later chapters, excerpts,
+  and research papers.
+- Apply the Definition's rules for bare proof endings and typed definitions
+  in indexed manuscripts.
+
 ## v0.3.1
 
 - Clean up interrupted kernel inputs and publish the Definition of Arta

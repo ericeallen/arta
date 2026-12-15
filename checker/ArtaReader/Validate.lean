@@ -305,6 +305,8 @@ def laterItems (items : List Syntax) (item : Syntax) : Nat :=
 
 /-- Record a mismatch, and go on. The message keeps the local context it mentions. -/
 def report (ref : Syntax) (message : MessageData) : ValidateM Unit := do
+  if (ResourceLimit.ofMessage? message).isSome then
+    throw <| .error ref message
   let message ← addMessageContext message
   modify (·.push { ref, message })
 
@@ -350,6 +352,7 @@ def checkRestatements (s : Syntax) (outer : LocalContext) (expected : Array (Nam
 
 /-- Preserve the existing source checks separately from mathematical correspondence. -/
 def reportPolicy (ref : Syntax) (message : MessageData) : ValidateM Unit := do
+  ResourceLimit.rethrow (.error ref message)
   let message ← addMessageContext message
   modify (·.push { ref, message, policy := true })
 
@@ -904,7 +907,7 @@ private def checkConstruction (s : Syntax) (expected recorded proof : Expr)
           else m!"it does not use {c}, one of its cited results")
       for name in written.getUsedConstants do
         let axioms ← collectAxioms name
-        -- A cited prerequisite is admitted, as `arta check` admits it, and reported there.
+        -- A cited prerequisite is admitted, as `arta-lean check` admits it, and reported there.
         unless axioms.all (Cited.isAdmissibleAxiom (← getEnv) ·) do
           throwError "it uses nonstandard axioms"
     -- Why, which the elaboration of the fill or one of the checks above says.
@@ -1303,6 +1306,9 @@ partial def walk (ss : List Syntax) (term target : Expr) (pending : Nat) :
         (Labels.withScope labels <|
           WordFormulas.withDesiredResult target (walkSentence s rest term target pending tag?)))
       fun e => do
+      if (ResourceLimit.ofException? e).isSome then
+        let ref := e.getRef
+        throw <| .error (if ref.getPos?.isSome then ref else s) e.toMessageData
       if (← e.toMessageData.toString) == abortTag then throw e
       abort s m!"validating this sentence failed: {e.toMessageData}"
 
@@ -4196,9 +4202,12 @@ partial def validate (block : Syntax) (type value : Expr) (sections : Array (Nam
       report inner m!"{sentenceInJustificationMessage}"
     try start value type
     catch e =>
+      ResourceLimit.rethrow e
       let message ← e.toMessageData.toString
       unless message == abortTag do
         report block m!"validation could not finish: {e.toMessageData}"
+    for finding in ← Junk.requiredDomainFindings type (some value) `«this theorem» do
+      reportPolicy block finding.messageData
   -- The remarks of the proof, whose facts need not be used.
   let remarks := Id.run do
     let mut found := #[]
@@ -4208,9 +4217,7 @@ partial def validate (block : Syntax) (type value : Expr) (sections : Array (Nam
           found := found.push (start, stop)
     return found
   let ((), mismatches) ← (run.run { remarks, blocks := ← IO.mkRef #[], record? }).run #[]
-  let domains ← Junk.requiredDomainFindings type (some value) `«this theorem»
-  return mismatches ++ domains.map (fun finding =>
-    { ref := block, message := m!"{finding.message}", policy := true })
+  return mismatches
 
 /-- Whether a declaration's proof is built from ArtaReader's rules (`Prerequisites.builtFromRules`). -/
 def builtFromRules (info : ConstantInfo) : Bool :=
@@ -4365,7 +4372,7 @@ partial def validateCommand (cmd : Syntax) : CommandElabM (Array Name × Array M
   return (names, mismatches)
 
 /-- `arta_validated theorem …`: elaborate the theorem, then validate its proof against
-its text, reporting each mismatch as an error. `arta check` validates every theorem
+its text, reporting each mismatch as an error. `arta-lean check` validates every theorem
 without it, from outside the file. A directive, not a word of the language, so a keyword.
 -/
 syntax (name := artaValidated) "arta_validated " command : command

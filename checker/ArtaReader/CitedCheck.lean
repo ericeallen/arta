@@ -8,8 +8,8 @@ A book may cite a result before it proves it, as Axler cites his own 4.8 in chap
 in chapter 4 (`ArtaReader.Theories`). The citation is a class, a hypothesis of every theorem that
 uses it, and a discharge later in the book installs an instance that proves it. Each module checks
 its own text; whether every such forward reference is in the end discharged is a fact about the
-whole book, and `arta citations ROOT [PREFIX]` checks it here, reading the built modules as
-`arta junk` does.
+whole book, and `arta-lean dev citations ROOT [PREFIX]` checks it here, reading the built modules as
+`arta-lean dev junk` does.
 
 **The book** is the modules under `PREFIX` (by default `ROOT`) that `ROOT` imports. Its **source
 keys** are those its modules declare, `arta_book source Axler2024`. A cited class is
@@ -372,7 +372,7 @@ def Report.summary (r : Report) : String :=
       {countOf r.theorems.size "theorem"} confirmed by instance synthesis"
   else s!"{countOf r.failures.size "error"}"
 
-/-- The report as `arta citations` prints it: a header, the in-book and external citations,
+/-- The report as `arta-lean dev citations` prints it: a header, the in-book and external citations,
 the theorems with their cited hypotheses and residuals, the failures and a verdict. -/
 def Report.lines (env : Environment) (r : Report) (includeVerdict : Bool := true) : Array String := Id.run do
   let names (ns : Array Name) : String :=
@@ -380,7 +380,7 @@ def Report.lines (env : Environment) (r : Report) (includeVerdict : Bool := true
   let sourceText := if r.sources.isEmpty then
       "the book declares no source key (`arta_book source KEY`), so every citation is external"
     else s!"the book's source key{if r.sources.size == 1 then "" else "s"}: {names r.sources}"
-  let mut out := #[s!"arta citations: {r.pfx}, {countOf r.modules.size "module"}, \
+  let mut out := #[s!"arta-lean dev citations: {r.pfx}, {countOf r.modules.size "module"}, \
     {countOf r.theorems.size "theorem"}; {sourceText}"]
   let status (c : ClassReport) : String :=
     let uses := if c.nonstandard.isEmpty then "" else
@@ -418,7 +418,7 @@ def Report.lines (env : Environment) (r : Report) (includeVerdict : Bool := true
   for f in r.failures do
     out := out.push s!"error: {f}"
   if includeVerdict then
-    out := out.push s!"arta citations: {if r.failures.isEmpty then "passes" else "fails"}: {r.summary}"
+    out := out.push s!"arta-lean dev citations: {if r.failures.isEmpty then "passes" else "fails"}: {r.summary}"
   return out
 
 end Arta.CitedCheck

@@ -2049,16 +2049,16 @@ What the item asserts is only that the case each pattern takes is the pattern: t
 (`walkDisjunction`), which the text does not say, so the relation does not require it, and trusts
 no judgment that a pattern is not convertible to an earlier disjunct. -/
 inductive NamedCases (J : Judgments) (Γ : Context) (disjuncts : List Term)
-    (branches : List Branch) (given : List Nat) (sentence : Sentence) (place : Place)
+    (branches : List Branch) («given» : List Nat) (sentence : Sentence) (place : Place)
     (previous? : Option Block) : List Nat → List Term → List Nat → Step → Prop where
   | nil {taken : List Nat} :
-      NamedCases J Γ disjuncts branches given sentence place previous? taken [] taken {}
+      NamedCases J Γ disjuncts branches «given» sentence place previous? taken [] taken {}
   | cons {taken taken' : List Nat} {k : Nat} {p d goal : Term} {ps : List Term} {c : Lean.Name}
       {binds : List Bind} {b : Bind} {proof : Skeleton} {s : Step} :
-      k ∈ given → k ∉ taken → disjuncts[k]? = some d → J.conv Γ p d →
+      k ∈ «given» → k ∉ taken → disjuncts[k]? = some d → J.conv Γ p d →
       branches[k]? = some (.mk c binds goal proof) → caseSupposition? binds = some b →
-      NamedCases J Γ disjuncts branches given sentence place previous? (k :: taken) ps taken' s →
-      NamedCases J Γ disjuncts branches given sentence place previous? taken (p :: ps) taken'
+      NamedCases J Γ disjuncts branches «given» sentence place previous? (k :: taken) ps taken' s →
+      NamedCases J Γ disjuncts branches «given» sentence place previous? taken (p :: ps) taken'
         ((disjunctCase Γ [] binds goal [sentence] proof place previous?).append s)
 
 /-- The cases `In each case, S` (or `In each remaining case`) takes of a disjunction, by number:
@@ -2085,20 +2085,20 @@ the end every case given has been taken. `previous?` is the block just
 completed before the items, the case's block of a `Case` just before them, which a replay
 beginning an item names, as "Case y ≤ x. Similarly, …" replays the case x ≤ y. -/
 inductive DisjunctItems (J : Judgments) (Γ : Context) (disjuncts : List Term)
-    (branches : List Branch) (given : List Nat) :
+    (branches : List Branch) («given» : List Nat) :
     List Nat → Bool → Option Block → Text → Step → Prop where
   | nil {taken : List Nat} {first : Bool} {previous? : Option Block} :
-      (∀ k ∈ given, k ∈ taken) →
-      DisjunctItems J Γ disjuncts branches given taken first previous? [] {}
+      (∀ k ∈ «given», k ∈ taken) →
+      DisjunctItems J Γ disjuncts branches «given» taken first previous? [] {}
   | case {taken : List Nat} {first : Bool} {previous? : Option Block} {k : Nat} {c : Lean.Name}
       {binds : List Bind} {b : Bind} {goal q : Term} {proof : Skeleton} {label? : Option Label}
       {names : List Lean.Name} {body items : Text} {s : Step} :
-      k ∈ given → k ∉ taken → (∀ k' ∈ given, k' ∉ taken → k ≤ k') →
+      k ∈ «given» → k ∉ taken → (∀ k' ∈ «given», k' ∉ taken → k ≤ k') →
       branches[k]? = some (.mk c binds goal proof) → caseSupposition? binds = some b →
       suppositionNames label? = some names →
-      DisjunctItems J Γ disjuncts branches given (k :: taken) false
+      DisjunctItems J Γ disjuncts branches «given» (k :: taken) false
         (some ⟨none, Γ.caseContext names binds, body⟩) items s →
-      DisjunctItems J Γ disjuncts branches given taken first previous?
+      DisjunctItems J Γ disjuncts branches «given» taken first previous?
         (moveSentence [] (.split (.case none [] label? [(none, q)] body)) :: items)
         (Step.append (Step.append { statements := [(Γ.caseContext names binds, q, b.type)] }
           (disjunctCase Γ names binds goal body proof (.block (items.length + 1) 0) previous?)) s)
@@ -2106,20 +2106,20 @@ inductive DisjunctItems (J : Judgments) (Γ : Context) (disjuncts : List Term)
       {lead : Option String} {reasons : List Reason} {m : Move} {cs : List Consequence}
       {patterns : List Term} {items : Text} {s t : Step} :
       patterns ≠ [] →
-      NamedCases J Γ disjuncts branches given (.mk frames lead reasons m cs)
+      NamedCases J Γ disjuncts branches «given» (.mk frames lead reasons m cs)
         (.from (items.length + 1)) previous? taken patterns taken' t →
-      DisjunctItems J Γ disjuncts branches given taken' false none items s →
-      DisjunctItems J Γ disjuncts branches given taken first previous?
+      DisjunctItems J Γ disjuncts branches «given» taken' false none items s →
+      DisjunctItems J Γ disjuncts branches «given» taken first previous?
         (.mk (.scope (.named patterns) :: frames) lead reasons m cs :: items) (t.append s)
   | each {taken : List Nat} {first remaining : Bool} {previous? : Option Block}
       {frames : List Frame} {lead : Option String} {reasons : List Reason} {m : Move}
       {cs : List Consequence} {items : Text} {s t : Step} :
-      remaining = !first → given.filter (· ∉ taken) ≠ [] →
+      remaining = !first → «given».filter (· ∉ taken) ≠ [] →
       EachCase Γ branches (.mk frames lead reasons m cs) (.from (items.length + 1)) previous?
-        (given.filter (· ∉ taken)) t →
-      DisjunctItems J Γ disjuncts branches given (taken ++ given.filter (· ∉ taken)) false none
+        («given».filter (· ∉ taken)) t →
+      DisjunctItems J Γ disjuncts branches «given» (taken ++ «given».filter (· ∉ taken)) false none
         items s →
-      DisjunctItems J Γ disjuncts branches given taken first previous?
+      DisjunctItems J Γ disjuncts branches «given» taken first previous?
         (.mk (.scope (.each remaining) :: frames) lead reasons m cs :: items) (t.append s)
 
 /-- The proposition `p` of `Classical.em p`, the proof of `p ∨ ¬ p` that the cases of a

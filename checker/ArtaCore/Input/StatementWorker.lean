@@ -8,20 +8,21 @@ namespace ArtaCore.Input
 open Lean Meta Elab Term ModuleReplay
 open scoped HeadingWire
 
-abbrev ReadStanding := Replay → Name → Interface → HeadingLayouts → IO (Array StandingBinder)
+abbrev ReadStanding := Replay → Name → Interface → HeadingLayouts → HeadingReaderM (Array StandingBinder)
 abbrev StandingPhrases := Environment → Name → Option (List String)
 
-private def noStanding (replay : Replay) (target : Name) (_ : Interface) (_ : HeadingLayouts) := do
+private def noStanding (replay : Replay) (target : Name) (_ : Interface) (_ : HeadingLayouts) :
+    HeadingReaderM (Array StandingBinder) := do
   let used ← replay.standingBinders target
-  if let some v := used[0]? then throw <| IO.userError s!"section variable {v.name} has no read Throughout sentence"
+  if let some v := used[0]? then throwThe IO.Error <| .userError s!"section variable {v.name} has no read Throughout sentence"
   return used
 
 private def partPlan (replay : Replay) (frame : CommandSnapshot) (request : HeadingRequest)
     (source : String) (descriptors : Array String) (count : Nat) (interface : Interface)
     (layouts : HeadingLayouts) (readers : NameSet) (standing : Array StandingBinder)
-    (rules : Array PartRule) : IO Parser.PartPlan := do
+    (rules : Array PartRule) : HeadingReaderM Parser.PartPlan := do
   let names ← replay.readStatement request.target (.command source) count interface layouts readers standing
-  let some compiled := frame.after.env.find? request.target | throw <| IO.userError s!"missing theorem {request.target}"
+  let some compiled := frame.after.env.find? request.target | throwThe IO.Error <| .userError s!"missing theorem {request.target}"
   atCommand replay frame do
     let i := Parser.withProseReading (Parser.headingInterfaceAt interface (← getEnv))
     let statement := (← parseHeadingPrefix source).1[5]

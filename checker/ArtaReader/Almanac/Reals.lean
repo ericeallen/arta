@@ -1,6 +1,6 @@
 import ArtaReader.Almanac.Naturals
 import ArtaReader.Almanac.Field
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 import Mathlib.Analysis.Real.Sqrt
 import Mathlib.Algebra.Order.Positive.Field
 import Mathlib.Data.Rat.Cast.CharZero
@@ -12,7 +12,7 @@ import Mathlib.Algebra.Order.Ring.Pow
 import Mathlib.Tactic.Linarith
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.Algebra.Order.Floor.Ring
-import Mathlib.Data.NNReal.Defs
+import Mathlib.Basic.NNReal.Defs
 
 namespace Arta.Almanac.Reals
 
@@ -858,15 +858,15 @@ Proof
   Case p
     We have a ⋅ (if p then b else c)
         = a ⋅ b, since p
-          := by simp only [if_pos ‹p›]
+          := by simp only [ite_eq_left ‹p›]
         = if p then a ⋅ b else a ⋅ c, since p
-          := by simp only [if_pos ‹p›]
+          := by simp only [ite_eq_left ‹p›]
   Case ¬ p
     We have a ⋅ (if p then b else c)
         = a ⋅ c, since ¬ p
-          := by simp only [if_neg ‹¬ p›]
+          := by simp only [ite_eq_right ‹¬ p›]
         = if p then a ⋅ b else a ⋅ c, since ¬ p
-          := by simp only [if_neg ‹¬ p›]
+          := by simp only [ite_eq_right ‹¬ p›]
 
 Theorem conditional_multiply
   Let p : Prop.
@@ -879,15 +879,15 @@ Proof
   Case p
     We have (if p then a else b) ⋅ c
         = a ⋅ c, since p
-          := by simp only [if_pos ‹p›]
+          := by simp only [ite_eq_left ‹p›]
         = if p then a ⋅ c else b ⋅ c, since p
-          := by simp only [if_pos ‹p›]
+          := by simp only [ite_eq_left ‹p›]
   Case ¬ p
     We have (if p then a else b) ⋅ c
         = b ⋅ c, since ¬ p
-          := by simp only [if_neg ‹¬ p›]
+          := by simp only [ite_eq_right ‹¬ p›]
         = if p then a ⋅ c else b ⋅ c, since ¬ p
-          := by simp only [if_neg ‹¬ p›]
+          := by simp only [ite_eq_right ‹¬ p›]
 
 Theorem rational_cast_equal
   Let a, b ∈ ℚ.

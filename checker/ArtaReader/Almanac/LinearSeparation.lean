@@ -163,7 +163,7 @@ Proof
     := by
       rw [combination_apply]
       simp only [Pi.single, Function.update_apply, Pi.zero_apply, ite_smul, one_smul, zero_smul]
-      simp only [Finset.sum_ite_eq', Finset.mem_univ, if_true]
+      simp only [Finset.sum_ite_eq', Finset.mem_univ, ite_true]
 
 end Combinations
 
@@ -304,7 +304,7 @@ Proof
   Because S ≠ ⊤, S < ⊤
     := lt_top_iff_ne_top.mpr (‹S ≠ ⊤›)
   Then there exists x such that x ∈ (⊤ : Submodule K A) ∧ x ∉ S
-    := SetLike.exists_of_lt this
+    := IsConcreteLE.exists_of_lt this
   Take x
   Thus x ∉ S, as desired
     := ‹x ∈ (⊤) ∧ x ∉ S›.2
@@ -366,7 +366,7 @@ Proof
     The desired result follows from the definition of Pi.single
       := by simp only [Finset.sum_apply, Pi.smul_apply, Pi.single,
         Function.update_apply, Pi.zero_apply, smul_eq_mul, mul_ite, mul_one,
-        mul_zero, Finset.sum_ite_eq, Finset.mem_univ, if_true]
+        mul_zero, Finset.sum_ite_eq, Finset.mem_univ, ite_true]
   Hence ∑ i, x i • Pi.single i (1 : ℚ) = x
     := funext this
 

@@ -118,16 +118,15 @@ def winnerPath? (attempts : Nat) : TacticM (Option System.FilePath) := do
   cachePath s!"winner of {attempts}" shown
 
 /-- Close the main goal by the first of `attempts` that closes it as the books in scope
-permit. If none does, report what the first unpermitted proof used, or else the last
-failure. A justification, which has no heartbeat budget, tries first the attempt that closed
+permit. If none does, report a resource limit, the first unpermitted proof, or the last failure,
+in that order. A justification, which has no heartbeat budget, tries first the attempt that closed
 the same goal before (`winnerPath?`); under a budget the order is never changed, since the
 shares depend on it, and the winner is not stored either, since another order could have closed
 the goal with another attempt. -/
 def firstAttempt (attempts : List (TacticM Unit)) : TacticM Unit := do
   let mut unpermitted : Option (Array Prerequisites.Refusal) := none
   let mut lastError : Option Exception := none
-  -- An attempt that ran out of its share is inconclusive: with more heartbeats it might close.
-  let mut timeout : Option Exception := none
+  let mut exhausted : Option Exception := none
   let attempts := attempts.toArray
   let goalHash ← if ← costLogOn then
       pure (toString (← Meta.ppGoal (← getMainGoal))).hash else pure 0
@@ -182,13 +181,12 @@ def firstAttempt (attempts : List (TacticM Unit)) : TacticM Unit := do
     | .failed error =>
       trace[arta.inspection] "attempt {i + 1} ({spent} heartbeats of {share / 1000}): fails: \
         {error.toMessageData}"
-      if error.isMaxHeartbeat then timeout := timeout <|> some error
+      if (ResourceLimit.ofException? error).isSome then exhausted := exhausted <|> some error
       lastError := some error
+  if let some error := exhausted then throw error
   if let some refusals := unpermitted then
     throwError (← Prerequisites.unpermittedMessage "inspection proves this only with a proof that"
       refusals)
-  -- Failing for want of heartbeats, inspection says so, as `grind` or `aesop` alone would.
-  if let some error := timeout then throw error
   match lastError with
   | some error => throw error
   | none => throwError "inspection had nothing to try"
@@ -249,9 +247,7 @@ def evidentEquations (background : Grind.ExtensionState) : MetaM SimpTheorems :=
 evaluation by `decide`, as a reader reads off the entries of a literal matrix: last, so that
 every step the attempts close is closed as before, and under a heartbeat budget of its own
 (`arta.decideHeartbeats`), which, as heartbeats count Lean's work, is deterministic. If both
-fail, the attempts' failure is the one reported. Running out of heartbeats is a failure like any
-other, of the attempts or of `decide`, though Lean throws it as a runtime exception, which a
-plain `catch` does not see. -/
+fail, keep the first resource limit, or report the attempts' failure. -/
 def orByEvaluation (attempts : TacticM Unit) : TacticM Unit := do
   let saved ← saveState
   tryCatchRuntimeEx attempts fun error => do
@@ -263,8 +259,10 @@ def orByEvaluation (attempts : TacticM Unit) : TacticM Unit := do
     tryCatchRuntimeEx
       (withTheReader Core.Context ({ · with maxHeartbeats := budget }) <|
         withCurrHeartbeats (evalTactic (← `(tactic| decide))))
-      fun _ => do
+      fun evaluationError => do
         failed.restore
+        ResourceLimit.rethrow error
+        ResourceLimit.rethrow evaluationError
         throw error
 
 /-- Inspection's attempts, each with its name, in the order `inspection` tries them, for the
@@ -306,8 +304,9 @@ def namedAttempts (stx : Syntax) : TacticM (List (String × TacticM Unit)) := do
     let saved ← saveState
     tryCatchRuntimeEx grind fun error => do
       saved.restore
-      -- `grind` ran out of heartbeats: if `aesop` then fails, the failure is inconclusive.
-      if error.isMaxHeartbeat then try aesop catch _ => throw error else aesop
+      tryCatchRuntimeEx aesop fun fallbackError => do
+        ResourceLimit.rethrow error
+        throw fallbackError
   let routine ← Prerequisites.simpLemmas
   -- The book's equations in a further attempt, not in the first: rewriting with them can
   -- reshape a fact that the first attempt's `grind` uses as it stands.
@@ -327,8 +326,7 @@ def namedAttempts (stx : Syntax) : TacticM (List (String × TacticM Unit)) := do
 0"; the depth is a resource, as the heartbeats are. -/
 def withAttemptDepth {α : Type} (x : TacticM α) : TacticM α := do
   let depth := max (maxRecDepth.get (← getOptions)) 8192
-  withTheReader Core.Context
-    (fun c => { c with maxRecDepth := depth, options := maxRecDepth.set c.options depth }) x
+  withSetOption maxRecDepth depth x
 
 @[tactic inspectionTactic] def evalInspection : Tactic := fun stx => do
   let attempts := (← namedAttempts stx).map (·.2)

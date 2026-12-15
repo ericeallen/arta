@@ -8,6 +8,55 @@ open Lean
 
 open scoped HeadingWire
 
+/-- A required native reading stopped at its configured limit. -/
+structure HeadingLimit where
+  kind : Arta.ResourceLimit
+  message : String
+  deriving ToJson, FromJson
+
+inductive HeadingFailure where
+  | io (error : IO.Error)
+  | limited (diagnostic : HeadingLimit)
+  deriving Inhabited
+
+abbrev HeadingReaderM := EIO HeadingFailure
+
+instance : MonadLift IO HeadingReaderM where
+  monadLift action := do
+    match ← action.toBaseIO with
+    | .ok value => return value
+    | .error error => throwThe HeadingFailure (.io error)
+
+instance : MonadExceptOf IO.Error HeadingReaderM where
+  throw error := throwThe HeadingFailure (.io error)
+  tryCatch body handle := try body catch error : HeadingFailure =>
+    match error with
+    | .io cause => handle cause
+    | .limited _ => throwThe HeadingFailure error
+
+inductive HeadingReply where
+  | read (value : Json)
+  | refused (message : String)
+  | limited (diagnostic : HeadingLimit)
+  deriving ToJson, FromJson
+
+def HeadingReply.capture (query : HeadingReaderM Json) : IO HeadingReply := do
+  match ← query.toBaseIO with
+  | .error (.io error) => return .refused (toString error)
+  | .error (.limited limit) => return .limited limit
+  | .ok value => return .read value
+
+def HeadingReply.result : HeadingReply → HeadingReaderM Json
+  | .read value => pure value
+  | .refused reason => throwThe IO.Error (.userError reason)
+  | .limited limit => throwThe HeadingFailure (.limited limit)
+
+def HeadingReaderM.runMeta {α : Type} (query : HeadingReaderM α) : MetaM α := do
+  match ← query.toBaseIO with
+  | .ok value => return value
+  | .error (.io error) => throwError "{error}"
+  | .error (.limited limit) => throwError (limit.kind.tagMessage (toMessageData limit.message))
+
 private structure ReaderEliminator where
   name : Name
   cases : Array (Name × Nat)

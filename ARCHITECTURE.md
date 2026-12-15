@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 Eric Allen
+SPDX-FileCopyrightText: 2024 Sheldon Axler
+SPDX-License-Identifier: Apache-2.0 AND CC-BY-NC-4.0
+-->
+
 # The Architecture of Arta
 
 Arta is a proof language in which the prose is the proof. An author writes a theorem and its proof as textbook
@@ -52,9 +58,10 @@ flowchart TD
 ## Arta Lean and the Arta engine
 
 Arta has two tracks, both in the public repository (Diagram 2). *Arta Lean* came first, to test the calculus on real
-proofs. It runs inside Lean with Mathlib loaded and checks written proofs of eleven theorems from Axler. Because a
-book's Lean code runs while it checks, as it would under `lake build`, Arta Lean is safe only on books one would compile
-anyway.
+proofs. It runs inside Lean with Mathlib loaded. Its command, `arta-lean check`, checks two kinds of file: a book of an
+author's own theorems, whose Lean it runs before checking each proof against its text, and a new proof of one of eleven
+indexed theorems from Axler, which it reads as data against the theorem's reviewed heading. Because Lean code runs
+while it checks, as it would under `lake build`, Arta Lean is safe only on files and books one would compile anyway.
 
 *The Arta engine* is built for strangers' proofs: checking runs no book code at all. Its trusted part imports nothing
 outside Lean's core: it reads formulas with its own fixed reader and treats every declaration and proof as inert data.
@@ -68,12 +75,13 @@ never reads it differently.
 | Running tactics | In-process | In a confined worker, results rechecked |
 | Checking the proof | Lean's kernel, in-process | Two independent kernels |
 | A book's code | Runs during checking | Never runs |
+| Command | `arta-lean check FILE [--theorem T]` | `arta check PAGE --theorem T --export FILE` |
 
 ```mermaid
 flowchart LR
     subgraph PUB["Public Arta repository"]
         direction TB
-        P["Arta Lean (checker/)<br/>Lean + Mathlib, in-process<br/>Checks 11 written proofs"]
+        P["Arta Lean (checker/)<br/>Lean + Mathlib, in-process<br/>Checks author books and 11 indexed proofs"]
         E["Examples (examples/)<br/>11 Axler proofs, HTML,<br/>checker records"]
         M["Metatheory (metatheory/)<br/>Soundness and outline theorems,<br/>mechanized in Lean"]
         ENG["The Arta engine (engine/)<br/>Trusted runtime with no<br/>external dependencies<br/>Checks 11 exported proofs"]
@@ -209,8 +217,8 @@ The [reading guide](engine/ArtaEngine/README.md) says what each part of the sour
 ## Releases
 
 The plan moves between the two tracks (Diagram 5). v0.3.0 brings the first of the already-written engine into use:
-the spine that reads a statement and checks an exported proof. The next three releases are Arta Lean's. v0.4.0, its
-MVP, checks theorems you state yourself; v0.4.1 imports the results of a compiled Lean development; and v0.5.0 makes
+the spine that reads a statement and checks an exported proof. v0.4.0, the Arta Lean MVP, checks theorems you state
+yourself. v0.4.1 fixes defects in both tracks. v0.4.2 imports the results of a compiled Lean development. v0.5.0 makes
 Arta Lean safe for strangers' files, with parts built once for both tracks. Then v0.6.0 brings in most of the rest of
 the engine: the sentence rules, closers, the full core and user-stated theorems. v0.7.0 makes books data. Book notation
 and the sentence forms that v0.6.0 does not read are not yet scheduled. The [roadmap](ROADMAP.md) gives each release's
@@ -232,7 +240,7 @@ flowchart LR
         C4C["Skills for AI assistants"]
     end
 
-    subgraph R41["v0.4.1<br/>Arta Lean imports Lean results"]
+    subgraph R41["v0.4.2<br/>Arta Lean imports Lean results"]
         C41A["arta-lean import"]
     end
 

@@ -27,7 +27,7 @@ private def requireRefusal (fragment : String) (action : TermElabM Unit) : TermE
 run_cmd liftTermElabM do
   let source := "Theorem grouped\n  Then (0 : ℕ) = 0.\nProof\n" ++
     "  Choose x, y ∈ ℕ such that x = y := ⟨0, 0, rfl⟩\n  Then (0 : ℕ) = 0, as desired := rfl\n"
-  requireRefusal (Parser.outsidePrototype "choice" "multiple witnesses in one Choose") do
+  requireRefusal (← (Parser.outsidePrototype "choice" "multiple witnesses in one Choose").toString) do
     discard <| Parser.parseProof source
 
 run_cmd liftTermElabM do
@@ -54,7 +54,7 @@ run_cmd liftTermElabM do
         "  Multiplying both sides of the equation above by 1, we get 0 = 0 := rfl\n"),
       ("pointwise choice", "a pointwise choice with an explicit prefix domain",
         "  For each k : ℕ, choose f k : ℕ such that f k = f k using h := h\n  Then 0 = 0 := rfl\n")] do
-    requireRefusal (Parser.outsidePrototype row form) do
+    requireRefusal (← (Parser.outsidePrototype row form).toString) do
       discard <| Parser.parseProof (header ++ body)
   logInfo "PROTOTYPE_FORMS: boundary clauses refused"
 
@@ -74,13 +74,13 @@ elab "#parser_controls" : command => liftTermElabM do
   for (heading, form) in [
       ("private Theorem concealed", "a theorem heading with declaration modifiers"),
       ("Theorem ranked.{u}", "explicit universe binders on a theorem heading")] do
-    requireRefusal ("outside this release's prototype: " ++ form ++ " (theorem headings)") do
+    requireRefusal ("outside the indexed grammar: " ++ form ++ " (theorem headings)") do
       discard <| Parser.parseProof (heading ++ body)
 
   let heading := "Theorem parser_optional_slot\n  Then 0 = 0.\nProof\n"
   for (suffix, message) in [
-      (", since 0 = 0", "outside this release's prototype: a claim link with a since clause (reasons)"),
-      (" for every c : ℕ", "outside this release's prototype: a claim link with a range (ranges)")] do
+      (", since 0 = 0", "outside the indexed grammar: a claim link with a since clause (reasons)"),
+      (" for every c : ℕ", "outside the indexed grammar: a claim link with a range (ranges)")] do
     for body in ["  We have 0 = 0", "  We have 0 = 0\n             := rfl\n            = 0"] do
       requireRefusal message do
         let _ ← Parser.parseProof (heading ++ body ++ suffix ++ "\n              := rfl\n")
@@ -89,9 +89,9 @@ elab "#parser_controls" : command => liftTermElabM do
 
   let statement := "Theorem multipart\n  the following hold:\n    (a) (0 : ℕ) = 0;\n    (b) (1 : ℕ) = 1.\n"
   let parts := statement ++ "Proof of (a)\n  Then 0 = 0 := rfl\nProof of (b)\n  Then 1 = 1"
-  requireRefusal "outside this release's prototype: the claim ending `completing the proof` (proof endings)" do
+  requireRefusal "outside the indexed grammar: the claim ending `completing the proof` (proof endings)" do
     discard <| Parser.parseProof (parts ++ ", completing the proof := rfl\n")
-  requireRefusal "outside this release's prototype: the sentence `This completes the proof` (proof endings)" do
+  requireRefusal "outside the indexed grammar: the sentence `This completes the proof` (proof endings)" do
     discard <| Parser.parseProof (parts ++ " := rfl\n  This completes the proof\n")
 
   let inductionSupposition (clause : String) :=
@@ -99,7 +99,7 @@ elab "#parser_controls" : command => liftTermElabM do
     clause ++ "\n  Then n = n, as desired := this\n"
   discard <| Parser.parseProof (inductionSupposition "")
   for values in ["all smaller values of n", "n - 1"] do
-    requireRefusal ("outside this release's prototype: a supposition that cites the strong " ++
+    requireRefusal ("outside the indexed grammar: a supposition that cites the strong " ++
         "induction hypothesis for smaller values (induction)") do
       discard <| Parser.parseProof (inductionSupposition (", and the desired result holds for " ++ values))
 
@@ -110,7 +110,7 @@ elab "#parser_controls" : command => liftTermElabM do
     let source := chainSource ++ if terminal then "" else "  Then 0 = 0 := this\n"
     let parsed ← Parser.parseProof source
     let (outer, body) ← match parsed.proof.tree with
-      | .show r (.chainFormula _) (.block body) => pure (r, body)
+      | .show r (.bareEnding _ (.chainFormula _)) (.block body) => pure (r, body)
       | .have false r _ (.chainFormula _) (.block body) _ => pure (r, body)
       | _ => throwError "chain control: sentence reason has no enclosing O-Block"
     unless (match outer.results with | .only #[n] => n == ``Eq.symm | _ => false) do

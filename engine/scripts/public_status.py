@@ -13,6 +13,7 @@ from enum import Enum
 import hashlib
 import os
 from io import StringIO
+from itertools import pairwise
 from pathlib import Path
 import re
 import stat
@@ -364,6 +365,7 @@ def replay_date(today: date) -> date:
 class History:
     current: str
     shipped: frozenset[str]
+    lean_release: str
     changelog: str
 
 
@@ -380,8 +382,7 @@ def history() -> History:
     # An editorial commit between publications has no changelog entry of its own.
     publications = set(git("log", "--first-parent", "--format=%H", f"{PROTOTYPE}..HEAD", "--",
                            str(STAMP), "engine/.compass-revision", *PROTOTYPE_PATHS).splitlines())
-    published: set[str] = set()
-    current = ""
+    published: dict[str, str] = {}
     sections: list[str] = []
     for line in git("log", "--first-parent", "--format=%H%x09%s", "HEAD").splitlines():
         commit, subject = line.split("\t", 1)
@@ -390,8 +391,7 @@ def history() -> History:
             raise ValueError(f"ambiguous release tags on {commit}: {', '.join(releases)}")
         if releases:
             tag = releases[0]
-            published.add(tag)
-            current = current or tag
+            published[tag] = commit
             sections.extend(("", f"## {tag}", ""))
         if commit not in publications and PROTOTYPE not in releases:
             continue
@@ -399,7 +399,14 @@ def history() -> History:
             sections.extend(("", "## Unreleased", ""))
         sections.append(f"- {subject}")
         if PROTOTYPE in releases:
-            return History(current, frozenset(published), "\n".join(["# Changelog", *sections, ""]))
+            # Compare release snapshots so code committed ahead of the tag still counts.
+            lean_release = next(
+                (newer for (newer, tip), (_, base) in pairwise(published.items())
+                 if prototype_change(base, tip) is PrototypeChange.CODE),
+                PROTOTYPE,
+            )
+            return History(next(iter(published)), frozenset(published), lean_release,
+                           "\n".join(["# Changelog", *sections, ""]))
     raise ValueError(f"public history must reach the prototype tag {PROTOTYPE}")
 
 
@@ -478,21 +485,32 @@ def feature_rows(run: Measurement, planned: set[str], shipped: frozenset[str]) -
     return rendered
 
 
-def status(run: Measurement, inventory: dict[str, Coverage], summary: str, features: list[str], replay: date) -> str:
+def status(run: Measurement, inventory: dict[str, Coverage], summary: str, features: list[str], replay: date,
+           releases: History) -> str:
     named_count = sum(case.named for case in inventory.values())
     submissions = sum(case.submissions for case in inventory.values())
     standalone_ids = sum(case.submissions > 0 for case in inventory.values())
-    match prototype_change(PROTOTYPE, "HEAD"):
-        case PrototypeChange.NONE:
-            lean_status = f"unchanged since {PROTOTYPE}"
-        case PrototypeChange.DOCUMENTATION:
-            lean_status = f"unchanged since {PROTOTYPE} apart from its documentation"
-        case PrototypeChange.CODE:
-            lean_status = f"changed since {PROTOTYPE}"
-        case unreachable:
-            assert_never(unreachable)
+    if releases.lean_release != PROTOTYPE:
+        lean_line = (f"Arta Lean's latest release is {releases.lean_release}. "
+                     f"The Arta Lean sources in this checkout were last replayed on {replay}.")
+    else:
+        match prototype_change(PROTOTYPE, "HEAD"):
+            case PrototypeChange.NONE:
+                lean_status = f"unchanged since {PROTOTYPE}"
+            case PrototypeChange.DOCUMENTATION:
+                lean_status = f"unchanged since {PROTOTYPE} apart from its documentation"
+            case PrototypeChange.CODE:
+                lean_status = f"changed since {PROTOTYPE}"
+            case unreachable:
+                assert_never(unreachable)
+        lean_line = f"Arta Lean is {lean_status}, last replayed on {replay}."
+    lean_checks = (
+        "Arta Lean checks author files and the text of the eleven published proofs, running the Lean code it checks."
+        if "v0.4.0" in releases.shipped
+        else "Arta Lean checks the text of the eleven published proofs."
+    )
     lines = [f"# {summary}", "", f"X-2 measured engine commit `{run.commit}` on {run.observed}.",
-             "", f"Arta Lean is {lean_status}, last replayed on {replay}.",
+             "", lean_line,
              "", "## Promised features", "",
              "A feature is checked today when every witness passed at both the component and the public command.",
              "", "| Feature | Status | Milestone | X-2 witnesses |", "| --- | --- | --- | --- |", *features,
@@ -504,7 +522,7 @@ def status(run: Measurement, inventory: dict[str, Coverage], summary: str, featu
                           ("Public command", Counter(o.public for o in run.cases.values()))):
         lines.append(f"| {label} | " + " | ".join(str(counts[s]) for s in VERDICTS) + " |")
     lines.extend(("", "## Known limits", "",
-                  "Arta Lean checks the text of the eleven published proofs. Checking a mathematical export "
+                  f"{lean_checks} Checking a mathematical export "
                   "alone leaves the written sentences and their citations unchecked.", "",
                   "The Host laws are assumptions whose consistency is unproven. "
                   "A permanent control closes each known route to False.", ""))
@@ -531,7 +549,8 @@ def pages(today: date) -> dict[Path, str]:
     features = feature_rows(run, planned, releases.shipped)
     summary = ("The engine provides `arta check`." if run.command_present else "The measured engine has no `arta check` yet.")
     block = f"**{releases.current}** · {summary} [Engine status](STATUS.md)"
-    return {Path("STATUS.md"): status(run, inventory, summary, features, replay_date(today)), Path("CHANGELOG.md"): releases.changelog,
+    return {Path("STATUS.md"): status(run, inventory, summary, features, replay_date(today), releases),
+            Path("CHANGELOG.md"): releases.changelog,
             Path("README.md"): readme(Path("README.md").read_bytes().decode(), block), Path("ROADMAP.md"): road}
 
 

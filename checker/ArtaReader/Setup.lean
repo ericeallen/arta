@@ -37,7 +37,7 @@ sees it, the setup of a ArtaReader book or chunk may hold nothing that changes w
 
 `refusalsOf` reads one command, in its scope, and gives each refusal with the modules it applies
 to (`Applies`): what a chunk may do that a book may not. The linter `linter` reports them in a
-book or chunk from its `arta_book` or `arta_chunk` on, and `arta check` reads them for
+book or chunk from its `arta_book` or `arta_chunk` on, and `arta-lean check` reads them for
 every command of the file, the setup above that line too, from the parse tree, so that no option
 or `#guard_msgs` hides one from the reader.
 -/
@@ -442,7 +442,7 @@ def refusalsOf (stx : Syntax) : CommandElabM (Array Refusal) := do
 
 /-- In a book or chunk, from its `arta_book` or `arta_chunk` on, each refusal of a command
 of its setup, as an error where it is (`refusalsOf`). The setup above that line, before the
-module is known to be one, is read by `arta check`. -/
+module is known to be one, is read by `arta-lean check`. -/
 def linter : Linter where
   name := `arta.setup
   run stx := do

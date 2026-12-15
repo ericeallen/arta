@@ -339,12 +339,11 @@ def Context.readWrittenUsing (c : Context) (reading : FormulaReading) (value : W
         let formula ← `(∀ $(mkIdent index):ident : $type, $(⟨body⟩):term)
         reading.statedSyntax c.interface c.signature c.telescope formula expected source.formula
           (pointwise := some source)
-  | .inductionSubject .. | .inductionEquation | .pointwiseRange .. | .caseSubject .. | .authoredClaim .. => throwError "unresolved surface claim"
+  | .inductionSubject .. | .inductionEquation | .pointwiseRange .. | .caseSubject ..
+  | .authoredClaim .. | .bareEnding .. => throwError "unresolved surface claim"
   | .typedDefinition type value =>
     let annotation ← reading.stated c.interface c.signature c.telescope type none c.referenceTelescope
     let term ← reading.stated c.interface c.signature c.telescope value (some annotation) c.referenceTelescope (formulaRoot := some false)
-    let inferred ← reading.infer c.interface c.signature c.telescope term
-    unless sameTerm annotation inferred do throwError "the definition's type is not the written type {annotation}"
     checkExpected term
   | .text source =>
     reading.stated c.interface c.signature c.telescope source expected c.referenceTelescope formulaRoot
@@ -426,7 +425,7 @@ def Context.readTypeUsing (c : Context) (reading : FormulaReading) (text : Writt
   modify fun st => { st with kernelCalls := st.kernelCalls + 1 }
   let reduced ← match Kernel.whnf env c.telescope ty with
     | .ok e => pure e
-    | .error error => throwError "{error.toMessageData {}}"
+    | .error error => Arta.throwKernelError error
   unless reduced.isSort do throwError "binder domain is not a type"
   return e
 
@@ -455,6 +454,15 @@ def Context.typed (c : Context) (e ty : Expr) : CheckM Unit :=
 def Context.defeq (c : Context) (a b : Expr) : CheckM Bool :=
   equivalent c.interface.ambient c.signature c.telescope a b
 
+/-- The host records reducibility on the imported environment. The unfolding
+predicate permits only definitions of the signature, even in that environment. -/
+def Context.withReducibleFormulas {α : Type} (c : Context) (action : MetaM α) : CheckM α :=
+  withReadingContext c.interface c.telescope <| liftM (m := MetaM) <|
+    withReducible <| withCanUnfoldPred (fun cfg info => do
+      if !c.signature.contains info.name || cfg.transparency == .none then return false
+      canUnfoldDefault { cfg with transparency := .reducible } info) <|
+    withoutModifyingState action
+
 def Context.whnf (c : Context) (e : Expr) : CheckM Expr := do
   let _ ← infer c.interface.ambient c.signature c.telescope e
   let env ← kernelEnv c.interface.ambient c.signature
@@ -463,7 +471,7 @@ def Context.whnf (c : Context) (e : Expr) : CheckM Expr := do
   | .ok out =>
     ensureScoped c.signature c.telescope out
     pure out
-  | .error ex => throwError "{ex.toMessageData {}}"
+  | .error ex => Arta.throwKernelError ex
 
 def Context.whnfUsing (c : Context) (reading : FormulaReading) (e : Expr) : CheckM Expr :=
   match reading with
@@ -1047,9 +1055,12 @@ partial def checkHave (c : Context) (remark : Bool) (r : Reason) (name : Name)
   let e ← ruleAppFull c ``Rule.note #[formula, goal, first.term, continuation]
   result c goal e (first.theory ++ body.theory)
 
-partial def checkShow (c : Context) (r : Reason) (text : Written) (j : Justification)
+partial def checkShow (c : Context) (r : Reason) (written : Written) (j : Justification)
     (goal : Expr) : CheckM Result := do
   c.beginJudgment goal
+  let (text, bare) := match written with
+    | .bareEnding ref formula => (formula, some ref)
+    | other => (other, none)
   if text matches .authoredClaim .contradictionGoal then
     let obligation := c.child 0
     let cited ← resolveCitations obligation r
@@ -1078,7 +1089,11 @@ partial def checkShow (c : Context) (r : Reason) (text : Written) (j : Justifica
         return proof
       pure (formula, {c.child 0 with producer := some trans})
     | _, _, _, _ => pure (← c.readWritten text (some (.sort .zero)), c.child 0)
-  unless ← c.defeq formula goal do throwError "Show states a different goal"
+  let equivalent ← c.defeq formula goal
+  if let some ref := bare then
+    unless equivalent && (← c.withReducibleFormulas (isDefEq formula goal)) do
+      throwErrorAt ref "Show states a different goal: the bare ending does not state the goal by reducible conversion"
+  else unless equivalent do throwError "Show states a different goal"
   let origin ← if text matches .currentGoal | .contradictionGoal then pure c.goalSource else c.formulaSource text formula
   let value ← checkObligation {obligation with goalSource := origin} r j formula
   result c goal value.term value.theory

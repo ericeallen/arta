@@ -1,6 +1,6 @@
 ACCEPTED
 Arta core derivation.
-Implementation commit: f15b2924fdb42d4de024513773ae0dbc8152c559
+Implementation commit: 57bb6353facee7a419cb60fa40a4d533472fd5f3
 The complete closed term was accepted as a theorem by Lean's kernel.
 The independent checker reconstructed the proof and compared its assembled
 type and value structurally up to bound names with that accepted artifact.
@@ -50,71 +50,71 @@ SOURCE_NODE #[0, 0, 1, 1, 1, 0, 1] LINE 138
 Successful recomputed judgments (postorder):
 
 #[0, 0, 0]: J-Closer rw
-Signature: 7258 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0]
+Signature: 7446 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0]
 Goal: ∑ k, ‖a k‖ ^ 2 = 0
 
 #[0, 0, 0]: O-Just
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0]
 Goal: ∑ k, ‖a k‖ ^ 2 = 0
 
 #[0, 0, 1, 0, 0, 0]: O-Just
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, k]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, k]
 Goal: 0 ≤ ‖a k‖ ^ 2
 
 #[0, 0, 1, 0, 0]: Show
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, k]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, k]
 Goal: 0 ≤ ‖a k‖ ^ 2
 
 #[0, 0, 1, 0]: Let
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1]
 Goal: ∀ (k : Fin m), 0 ≤ ‖a k‖ ^ 2
 
 #[0, 0, 1, 0]: O-Block
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1]
 Goal: ∀ (k : Fin m), 0 ≤ ‖a k‖ ^ 2
 
 #[0, 0, 1, 1, 0]: O-Just
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2]
 Goal: ∀ (k : Fin m), ‖a k‖ ^ 2 = 0
 
 #[0, 0, 1, 1, 1, 0, 0]: O-Just
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k]
 Goal: ‖a k‖ = 0
 
 #[0, 0, 1, 1, 1, 0, 1, 0]: O-Just
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k, artaParsed.4]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k, artaParsed.4]
 Goal: a k = 0
 
 #[0, 0, 1, 1, 1, 0, 1]: Show
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k, artaParsed.4]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k, artaParsed.4]
 Goal: a k = 0
 
 #[0, 0, 1, 1, 1, 0]: Have
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k]
 Goal: a k = 0
 
 #[0, 0, 1, 1, 1]: Let
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3]
 Goal: ∀ (k : Fin m), a k = 0
 
 #[0, 0, 1, 1]: Have
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2]
 Goal: ∀ (k : Fin m), a k = 0
 
 #[0, 0, 1]: Have
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1]
 Goal: ∀ (k : Fin m), a k = 0
 
 #[0, 0]: Have
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0]
 Goal: ∀ (k : Fin m), a k = 0
 
 #[0]: Suppose
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝, a]
 Goal: ∑ k, a k • e k = 0 → ∀ (k : Fin m), a k = 0
 
 #[]: Let
-Signature: 10688 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, m, e, h✝]
 Goal: LinIndep e
 
 Prop-valued instance arguments inserted by reading (H6):
@@ -128,9 +128,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143569)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143568)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143570))
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135437)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135436)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135438))
 
 Source: ∑ k, a k • e k = 0
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -141,9 +141,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143569)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143568)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143570))
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135437)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135436)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135438))
 
 Source: IsOrthonormal e
 Callee: @IsOrthonormal F V standing1✝
@@ -154,9 +154,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143569)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143568)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143570))
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135437)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135436)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135438))
 
 Source: (norm_sq_orthonormal_combination ‹IsOrthonormal e› a).symm
 Callee: @innerSpaceNorm F V
@@ -167,9 +167,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143569)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143568)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143570))
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135437)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135436)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135438))
 
 Source: (norm_sq_orthonormal_combination ‹IsOrthonormal e› a).symm
 Callee: @vectorAddCommGroup F V
@@ -180,9 +180,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143569)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143568)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143570))
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135437)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135436)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135438))
 
 Source: (norm_sq_orthonormal_combination ‹IsOrthonormal e› a).symm
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -193,9 +193,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143569)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143568)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143570))
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135437)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135436)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135438))
 
 Source: (norm_basic (0 : V)).1.mpr rfl
 Callee: @innerSpaceNorm F V
@@ -206,9 +206,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143569)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143568)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143570))
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135437)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135436)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135438))
 
 Source: (norm_basic (0 : V)).1.mpr rfl
 Callee: @innerSpaceNorm F V
@@ -219,9 +219,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143569)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143568)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143570))
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135437)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135436)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135438))
 
 Source: (norm_basic (0 : V)).1.mpr rfl
 Callee: @innerSpaceNorm F V
@@ -232,9 +232,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143569)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143568)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143570))
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135437)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135436)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135438))
 
 Source: (norm_basic (0 : V)).1.mpr rfl
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -245,9 +245,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143569)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143568)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143570))
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135437)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135436)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135438))
 
 Source: (norm_basic (0 : V)).1.mpr rfl
 Callee: @innerSpaceNorm F V
@@ -258,9 +258,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143569)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143568)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1143570))
+      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135437)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135436)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1135438))
 
 Source: sq_nonneg (‖a k‖)
 Callee: @sq_nonneg ℝ Real.semiring Real.linearOrder StarOrderedRing.toExistsAddOfLE Real.instIsOrderedRing.toPosMulMono

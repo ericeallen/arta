@@ -8,9 +8,10 @@ namespace ArtaCore.Input.ModuleReplay
 open Lean Elab
 open scoped HeadingWire
 
-def Replay.declaringFrame (replay : Replay) (target : Name) (readers : NameSet) : IO CommandSnapshot := do
+def Replay.declaringFrame (replay : Replay) (target : Name) (readers : NameSet) :
+    HeadingReaderM CommandSnapshot := do
   let declaration ← replay.theoremCommand target
-  let some frame := replay.commands[declaration.index]? | throw <| IO.userError s!"missing declaration of {target}"
+  let some frame := replay.commands[declaration.index]? | throwThe IO.Error <| .userError s!"missing declaration of {target}"
   let before ← replay.declarationState declaration
   HeadingOwners.check readers before.env declaration.command
   return {frame with before, command := declaration.command}
@@ -31,7 +32,7 @@ def Replay.withToolchainModules (replay : Replay) (setup : ModuleSetup) (verifie
       readers := readers.insert name
   return readers
 
-def readName (replay : Replay) (frame : CommandSnapshot) (query : NameReading) : IO Json := do
+def readName (replay : Replay) (frame : CommandSnapshot) (query : NameReading) : HeadingReaderM Json := do
   let scope := frame.before.scopes.head!
   match query with
   | .declaration name => return toJson (frame.before.env.contains name)
@@ -52,7 +53,7 @@ def readName (replay : Replay) (frame : CommandSnapshot) (query : NameReading) :
         let _ ← Term.elabTermEnsuringType stx (mkConst ty)
         Term.synthesizeSyntheticMVarsNoPostponing
         return toJson true
-    catch _ => return toJson false
+    catch _ : IO.Error => return toJson false
   | .nameApplication spelling =>
     let stx ← parse (← identifierText spelling)
     atCommand replay frame do

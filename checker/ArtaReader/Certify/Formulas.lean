@@ -294,7 +294,7 @@ def elaborate (inputs : Discharge.Inputs) (record : Validate.WalkRecord)
         -- An unresolved term hole would change the formula and must still refuse.
         if expr.hasExprMVar then throwError "the re-elaborated formula has term metavariables"
         for finding in ← Junk.requiredDomainFindings expr do
-          throwErrorAt slot.stx "{finding.message}"
+          throwErrorAt slot.stx finding.messageData
         let abstracted := expr.abstract bound
         match eraseShared scope.numbering abstracted with
         | .error why => throwError "{why}"
@@ -399,6 +399,7 @@ def check (block : Syntax) (slots : Slots.ProofSlots) (text : Text) (readings : 
             return .error (.formulas s!"{source}: source formula differs from the emitted term: {detail}")
           earlier := earlier.push (reading.ctx, result)
         catch e =>
+          ResourceLimit.rethrow e
           let source ← RoundTrip.quoted request.slot.stx
           return .error (.formulas s!"{source}: {← e.toMessageData.toString}")
       return .ok earlier

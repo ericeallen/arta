@@ -31,9 +31,6 @@ def theories : List Theory := [
       `Init.Data.Int.Linear,
       `Init.Data.Nat.Simproc,
       `Init.Grind.Offset,
-      `Init.Grind.ToInt,
-      `Init.Grind.ToIntLemmas,
-      `Init.GrindInstances.ToInt,
       `Init.Omega],
     lemmas := [
       `BitVec.isLt,

@@ -159,7 +159,7 @@ def conventionNames : Parser :=
 the conclusion `q`, which holds under the junk-value conventions it names, each registered by the
 Almanac (`register_junk_convention`), several joined by `and`. The junk-value check reads
 the result as for any other, and each junk value it finds must be one a cited convention covers:
-its operation, on its type, in its degenerate case. `arta check` lists the conventions with its
+its operation, on its type, in its degenerate case. `arta-lean check` lists the conventions with its
 verdict; they are no opt-out. -/
 syntax (name := conventionConclusion) withPosition(((&"Then" ", " &"under") <|> &"Under")
   conventionNames ", " sentenceTerm period) : arta_conclusion

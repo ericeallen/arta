@@ -208,7 +208,7 @@ def contradiction_lines(run: Run) -> list[int]:
 
 
 def checker_paragraph(example: Example, run: Run, commit: str, semantics: str) -> str:
-    paragraph = (f"The prototype checker in this release checked the proof at commit `{commit}`. "
+    paragraph = (f"Arta Lean checked the proof at commit `{commit}`. "
                  f"It implements the rules in [*The Core Semantics of Arta*]({semantics}), including "
                  "the ten proof constructs under their "
                  "printed names, each checked by its one rule, with no construct for proof by "
@@ -243,7 +243,7 @@ def parser_paragraph(run: Run) -> str:
     leaves = integer(run.record, "leaves")
     consumed = ("found no leaf records to consume" if leaves == 0 else
                 f"consumed its {grouped(leaves)} leaf record{'s' if leaves != 1 else ''}")
-    return ("A prototype parser in the same repository read `proof.arta.lean` as bytes, all "
+    return ("The Arta Lean manuscript parser read `proof.arta.lean` as bytes, all "
             f"{grouped(integer(run.record, 'inputBytes'))} of them, and produced the core proof from them: "
             "every formula and justification that the file writes is read from its slice of the file, and "
             "what the elaboration adds, such as the links that close a chain, `False` as the goal at a "
@@ -267,8 +267,8 @@ def record_text_paragraph(example: Example, commit: str) -> str:
                 "closer call and its closer-witness type checks, the consumed rule constant universe "
                 "records and written source strings with constant-occurrence universe vectors, with the input "
                 "file's digest and a header "
-                "that gives the kernel's verdict and its number of calls. It was written by the "
-                f"prototype at commit `{commit}` and copied byte for byte.")
+                "that gives the kernel's verdict and its number of calls. "
+                f"Arta Lean wrote it at commit `{commit}`, and the bundle preserves those bytes.")
     return ("`checker-record.txt` is the readable derivation of the parsed tree that was checked: every "
             "proof node with its rule and its written arguments, the line of each sentence in the library "
             "file from which the listing was taken, every successful judgment with its telescope and "
@@ -393,14 +393,14 @@ def trusted_reader(commit: str, runs: dict[str, Run], checker_readme: str) -> st
             f"correspondence package (`artaSemantics` in `checker/correspondence/`) at the checked commit `{commit}`. The Arta checker verifies each derivation "
             "against this reader. A defect in the reader's elaborators, notation, instances or initialization "
             "code can change how a formula reads.\n\n"
-            "From `checker/`, run `./arta-check <proof-file> <theorem-name>` to check a new proof; "
+            "From `checker/`, run `./arta-lean check FILE --theorem T` to check a new proof; "
             f"see [`{checker_readme}`]({checker_readme}) for build instructions, the per-theorem reviewed "
-            "interfaces, and the prototype's sentence and closer rules. "
+            "interfaces, and Arta Lean's sentence and closer rules. "
             "The checker takes the theorem and its interface from the committed index and verifies the "
             "corpus sources and their compiled imports before reading the proof. "
             f"The names in `Corpus.Axler` are {theorems}.\n\n"
             "The worked example gives a second proof of Theorem 6.28. From `checker/`, run "
-            "`./arta-check manuscripts/worked-6.28.arta.lean Corpus.Axler.orthonormal_length_dim`.\n\n"
+            "`./arta-lean check manuscripts/worked-6.28.arta.lean --theorem Corpus.Axler.orthonormal_length_dim`.\n\n"
             f"| Library | Pinned revision |\n| --- | --- |\n{rows}\n")
 
 
@@ -451,8 +451,8 @@ def index(runs: dict[str, Run], commit: str, directory: Path) -> str:
                         for example in EXAMPLES)
     return (
         "# Examples\n\n"
-        f"Eleven proofs written in Arta, each checked by a prototype checker of the core calculus whose "
-        f"rules [*The Core Semantics of Arta*]({semantics}) states. Two theorems about the "
+        f"Eleven proofs written in Arta and checked by Arta Lean using the rules in "
+        f"[*The Core Semantics of Arta*]({semantics}). Two theorems about the "
         f"calculus are proved in the [Lean metatheory]({metatheory}). "
         "Nine examples are proofs from Axler, *Linear Algebra Done Right*, fourth "
         "edition, including Bessel's inequality (6.26). The other two are auxiliary results from "
@@ -465,8 +465,8 @@ def index(runs: dict[str, Run], commit: str, directory: Path) -> str:
         "in the judgment list of `checker-record.txt`. The skeleton names the same child edges "
         "by role. `root` is `#[]`, and each child appends its zero-based index.\n\n"
         "## How they were checked\n\n"
-        f"The prototype checker in this release checked all eleven examples at commit `{commit}`. "
-        f"This tested prototype targets the rules that [*The Core Semantics of Arta*]({semantics}) prints: "
+        f"Arta Lean checked all eleven examples at commit `{commit}`. "
+        f"[*The Core Semantics of Arta*]({semantics}) gives the rules for "
         "the ten proof constructs under their printed names, each checked by its one rule. The core has no "
         "construct for proof by contradiction; `ordered_degrees_independent`, the one example that argues "
         "by contradiction, was checked with each of its suppositions for a contradiction elaborated, as "
@@ -478,7 +478,7 @@ def index(runs: dict[str, Run], commit: str, directory: Path) -> str:
         "of existential rules, definition equations and constructors from their carrier or exposed type. "
         "The independent artifact check refused "
         "missing or unused records. These checks establish these derivations, not a proof of general completeness. "
-        "A prototype parser in the same repository read each "
+        "The Arta Lean manuscript parser read each "
         f"`proof.arta.lean` as bytes, {grouped(total_bytes)} bytes in all, and produced its core proof: every "
         "formula and justification that the file writes is read from its slice of the file, and what the "
         "elaboration adds is shown in each `checker-record.txt`. The parser reads a bounded "
@@ -499,7 +499,7 @@ def index(runs: dict[str, Run], commit: str, directory: Path) -> str:
         "binder, citation or chain operator was edited. The source maps cover the "
         f"{total_nodes} proof-judgment nodes of the eleven core proofs.\n\n"
         "## Scope of the check\n\n"
-        "The release supplies the prototype parser and checker. They cover the fragment used by "
+        "The Arta Lean manuscript parser and checker cover the fragment used by "
         "the eleven proofs. The checker relies on the formula reader and on the declarations and "
         "closer theories listed below. A closer may search the environment. The checker confines "
         "the term it returns to the permitted declarations.\n")

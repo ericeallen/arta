@@ -297,7 +297,7 @@ def eliminatorCheck (sig : Signature) (Γ : Context) (target : Term) (induction 
 instance (Γ : Context) (on target : Term) (named : List Lean.Name) (erased : List Nat) :
     Decidable (Generalizes Γ on target named erased) := by
   unfold Generalizes
-  exact inferInstance
+  exact @instDecidableAnd _ _ inferInstance inferInstance
 
 /-- Whether an unfolding is to be made in the hypothesis named `name` (`AtPlace`). -/
 def atPlace : Option (List (Option Lean.Name)) → Lean.Name → Bool
@@ -618,7 +618,7 @@ def eachCase (Γ : Context) (branches : List Branch) (sentence : Sentence) (plac
 /-- The cases `In the cases p and q, S` takes (`NamedCases`), each pattern the case the
 certificate gives (`ks`), still to be given: the cases taken after, the step of each, `S` its
 proof, and the check that each case's disjunct is its pattern. -/
-def namedCases (Γ : Context) (disjuncts : List Term) (branches : List Branch) (given : List Nat)
+def namedCases (Γ : Context) (disjuncts : List Term) (branches : List Branch) («given» : List Nat)
     (sentence : Sentence) (place : Place) (previous? : Option Block) :
     List Nat → List Term → List Nat → Option (List Nat × Step × Check)
   | taken, [], _ => some (taken, {}, pass)
@@ -639,7 +639,7 @@ def namedCases (Γ : Context) (disjuncts : List Term) (branches : List Branch) (
 (`named`, consumed in the text's order), one at least; `In each case`, first, or `In each
 remaining case`, later, all those still to be given, of which there is one. -/
 def disjunctItems (Γ : Context) (disjuncts : List Term) (branches : List Branch)
-    (given : List Nat) :
+    («given» : List Nat) :
     List Nat → List Nat → Bool → Option Block → Text → Option (Step × Check)
   | _, taken, _, _, [] => some ({}, require (∀ k ∈ given, k ∈ taken))
   | named, taken, first, previous?, item :: items =>

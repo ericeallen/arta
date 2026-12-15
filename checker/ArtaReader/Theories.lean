@@ -48,7 +48,7 @@ nothing of it and is refused. For a notion, the theorem states its existence and
 chooses the witness.
 
 **A conjecture** is a `Prop` definition (`ArtaReader.Theorems`); this module records it as one, so
-that `arta check` reports the theorems that suppose it (`Suppose RH.`).
+that `arta-lean check` reports the theorems that suppose it (`Suppose RH.`).
 -/
 
 namespace Arta.Theories

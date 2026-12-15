@@ -45,11 +45,11 @@ def costLogOn {m : Type → Type} [Monad m] [MonadOptions m] : m Bool :=
 
 /-- What a file's logs, and the candidates a prover proposes for it, are kept under. -/
 inductive LogKey where
-  /-- The file's module, which `lake build`, `arta check`, and `lean` run from the package's
+  /-- The file's module, which `lake build`, `arta-lean check`, and `lean` run from the package's
   root name from the file's path: `Corpus.Axler.Ch3A` for `Corpus/Axler/Ch3A.lean`. -/
   | module (name : Name)
   /-- A file with no module's name: one outside the directory Lean runs in, which `lean` and
-  `arta check` name `_stdin`, as `lean` names standard input. Its path, made absolute, keeps
+  `arta-lean check` name `_stdin`, as `lean` names standard input. Its path, made absolute, keeps
   it apart from every other file, whatever its stem; standard input, which has no path, is kept
   under `<stdin>`, as one file whose runs append to one log. -/
   | path (file : System.FilePath)

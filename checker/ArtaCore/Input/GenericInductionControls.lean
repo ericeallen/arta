@@ -97,11 +97,11 @@ private def renameStep (proof : Proof) : TermElabM Proof := do
     | throwError "generic rename control: expected root Cases"
   let arms ← arms.mapM fun (caseName, names, body) => do
     if caseName != `more then return (caseName, names, body)
-    let .show reason (.text formula) (.term term) := body
+    let .show reason (.bareEnding ref (.text formula)) (.term term) := body
       | throwError "generic rename control: expected terminal claim"
     let names := names.map fun name =>
       if name == `k then `renamed else if name == `ihk then `ihrenamed else name
-    return (caseName, names, Proof.show reason (.text (formula.replace "k" "renamed"))
+    return (caseName, names, Proof.show reason (.bareEnding ref (.text (formula.replace "k" "renamed")))
       (.term (term.replace "k" "renamed")))
   return .cases targets principle parameters side arms
 

@@ -1,0 +1,3285 @@
+{
+  "editionChange": {
+    "baselineCommit": "af88ed02bddb0ebc6478c084998f3f860b371587",
+    "files": [
+      {
+        "path": "ArtaCore/Input/release-corpus.tsv",
+        "previousSha256": "7da4cbe5dcf2a368b24533afae1a00d0b3b3dc7c905209c684923e975ff4c48c",
+        "reason": "Refresh source and compiled import-closure fingerprints for the same 25 modules under the pinned toolchain.",
+        "sourceSha256": "325c7171b0eb0fe50219896fd87e348952e6840b8ff0e37a116cdc983c7fdd5d"
+      },
+      {
+        "path": "Corpus/Axler.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "2ba3d01497d6dbc594103a059d5cb7a2173b5987007158d2f4cb0b7894bf3b93"
+      },
+      {
+        "path": "Corpus/Axler/Ch1A.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "f7fa0a27dea63bde58dc67d88484e44f273e8a0f181314e6caabc26b05324d61"
+      },
+      {
+        "path": "Corpus/Axler/Ch1C.lean",
+        "previousSha256": "294cf7a986ad8158b7bdb9a6fa9c0914ee8c823a1cb496adfa5ce61c00e488e3",
+        "reason": "Use Lean's current ite branch lemma names in the proof justifications.",
+        "sourceSha256": "a6abe1f62a7a79eba786bd8fd39b8ae272c2124913f8b89345f64c899de035f5"
+      },
+      {
+        "path": "Corpus/Axler/Ch2A.lean",
+        "previousSha256": "d363390a87e798dd4f091e18765ab69fab3b55bd8a95154ccb52427ebac328a9",
+        "reason": "Use Lean's current ite branch lemma names in the proof justifications. The reader retains the deferred Theorem 4.8 as a local citation premise and excludes that premise from the concrete-instance lint.",
+        "sourceSha256": "eada9cc3d621ffa1f6fa0ca67024d1678586b2040a7eab6ec40f7368185d91a2"
+      },
+      {
+        "path": "Corpus/Axler/Ch3D.lean",
+        "previousSha256": "57863ba141dec46251002351e13cfcf6b7572b1624788933311f68ce1fc7d3da",
+        "reason": "Use membership extensionality terms for the two equalities of wrapped Mathlib sets.",
+        "sourceSha256": "fc7098fbc45af8a864ae0312043633fdf4ee1ca7920fa5a05b8ee7a69c055400"
+      },
+      {
+        "path": "Corpus/Axler/Ch3E.lean",
+        "previousSha256": "6694e6430c769d3f8501256b0c69f21ae0ac63f08e18c3e24d3f9794ad3dfd3c",
+        "reason": "Use membership extensionality for the wrapped Mathlib set in the quotient-map kernel proof.",
+        "sourceSha256": "9b2443b981197653afa873a6efa7c0eaf033247e41be4f81daf97bc8e5532f61"
+      },
+      {
+        "path": "Corpus/Axler/Ch3F.lean",
+        "previousSha256": "c8fb16a18f4cb602a6afcb46edf66bb159cde8a97d349ae19ef87fe9fdc28b51",
+        "reason": "Use Lean's current ite branch lemma names in the proof justifications.",
+        "sourceSha256": "308223af4fa9d3b98f5bf76ffddbe23ac4e2ec4e0f659806b1576cbe2fd70ac4"
+      },
+      {
+        "path": "Corpus/Axler/Ch4.lean",
+        "previousSha256": "c0c8093032ab7baf81cf115c96f187bcfd1ebdb92469f02329647942ca6f3df7",
+        "reason": "Use Lean's current ite branch lemma names in the proof justifications.",
+        "sourceSha256": "0fb05979e832ba07e6cc2cfcfd3c23a686eee28465de30489f5a53830a32cef6"
+      },
+      {
+        "path": "Corpus/Axler/Ch5A.lean",
+        "previousSha256": "bfbb52b7ef4cb55e881f05ded36d75fa1d4b0cc7e0efbcc310b0822d12fa6342",
+        "reason": "Use Lean's current ite branch lemma names in the proof justifications.",
+        "sourceSha256": "8e891718ded2948ff976f826d261709ebc39da982ca94373f48b5f5ede60862b"
+      },
+      {
+        "path": "Corpus/Axler/Ch5B.lean",
+        "previousSha256": "c75ce4dd795c276e9704fd099ee0e3382007fae2b71eee738dff0f192303b6be",
+        "reason": "Supply the minimal-polynomial existence and uniqueness witnesses directly.",
+        "sourceSha256": "2fffa909244ee557b1d2d0ea20c3f86031d0861d604378055936538d746d56cb"
+      },
+      {
+        "path": "Corpus/Axler/Ch5C.lean",
+        "previousSha256": "987a9b9ea1b236396e42ab17fffde5cc1cf5987c097ccaca88ec3e90a64ac13f",
+        "reason": "Use Lean's current ite branch lemma names in the proof justifications.",
+        "sourceSha256": "8115de49c68c29e4d6a6fe54076337e3e0c81dd49c42fa57e8cb36facb345296"
+      },
+      {
+        "path": "Corpus/Axler/Ch5D.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "fc583de7050289fa3639351b3278a0acfb9c7f058af40345f8277dbb1c70055b"
+      },
+      {
+        "path": "Corpus/Axler/Ch5E.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "6b9e3d8f09244393e4372f243606e909b681c2bdcffa30a5c0a5056bdca91e2e"
+      },
+      {
+        "path": "Corpus/Axler/Ch6B.lean",
+        "previousSha256": "541cb474b75f66203674e4fcd3b6d5dc9f26221c00fb17e0368f84e17fbc3b11",
+        "reason": "Use Lean's current ite branch lemma names in the proof justifications.",
+        "sourceSha256": "94b6333ab04083c51aa83a34f612a873568de6c97751e3799e308f83beb75d22"
+      },
+      {
+        "path": "Corpus/Axler/Ch6C.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "7273018aa8c6d819f176a34e51b3ce279ecbe4cdaab9b956a4173e4604edfed2"
+      },
+      {
+        "path": "Corpus/Axler/Ch7A.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "453b5f35d21e4ece022686f9b2719ee90a903786be08949866cf7851fc9f2c87"
+      },
+      {
+        "path": "Corpus/Axler/Ch7B.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "64c6abe7325c47f80a127f91af2324a3b4a61cd00345ea963f972d734bab4c75"
+      },
+      {
+        "path": "Corpus/Axler/Ch7C.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "c830734cc8c8a1ee202a168cabab177225eb514d0acec39d3de793da19f453ef"
+      },
+      {
+        "path": "Corpus/Axler/Ch7D.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "d99896c2f78cc8e1d583a3fe0d27a0de4a5c0266afc6c51ad93d9032b7b63129"
+      },
+      {
+        "path": "Corpus/Axler/Ch7E.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "8ff691ab2badc5580f8e06099ae65d83d7cdbf3ff5f0d0dd3ff891b9dc6cb62d"
+      },
+      {
+        "path": "Corpus/Axler/Ch7F.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "8c7dd2c9fd2f57dd9cd40380d5d5126a0fe9e20e96acbb6ec2d0bea1cc631d00"
+      },
+      {
+        "path": "Corpus/Axler/Ch8A.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "1970b3c423b360e5c91c1188f49bf6edb71a9ceddb832ad714eb6476688c79aa"
+      },
+      {
+        "path": "Corpus/Axler/Ch8B.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "0f15fb0c15ad605ba9ed1b7d27721f7f2b520c459cce71d7228ba683ddb46221"
+      },
+      {
+        "path": "Corpus/Axler/Ch8C.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "402eda94c6982aec36da8c134d9fb88591f77d65fcf4ece33ede74e266abda3c"
+      },
+      {
+        "path": "Corpus/Axler/Ch8D.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "dba93e1fd7f52c09a7f4ff1d6203afaec8d03496b7b4c940b301b3f5e6570147"
+      },
+      {
+        "path": "Corpus/Axler/Ch9A.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "66bcb03c16545dea8baa9f69f6d571f4d18de1b520dc7e36ad8be86c41ebb8e6"
+      },
+      {
+        "path": "Corpus/Axler/Ch9B.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "0f26294e6014a76d9b943f8b4858f0d264fb4200b80bf5729ef9d9a18b6b48dc"
+      },
+      {
+        "path": "Corpus/Axler/Ch9C.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "2e69db32582bdfad6f17d95c3ba3de0b6dec0cd3fc119a014ed3b97d1b1e7070"
+      },
+      {
+        "path": "Corpus/Axler/Ch9D.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "9ba9c678c480ed941c1aadd75c936069efdb2e25d18e55126934ec95c6c45850"
+      },
+      {
+        "path": "Corpus/Axler/Chapters1To6.lean",
+        "previousSha256": null,
+        "reason": "Publish the module selecting Axler chapters 1–6 for the default build.",
+        "sourceSha256": "a44744bee01bad2d65e157175ca341f2d7e0031280568d8b81d8457338b35480"
+      },
+      {
+        "path": "Corpus/Axler/Maps.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "4683662a47be30b503a682f35c0860f9c70605b0d087c447b7d44708aab9f90a"
+      },
+      {
+        "path": "Corpus/Axler/PolynomialFactors.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "5afcb0e52101b77407f73a58a099fa9d745b48ef143030e9f711373adb5b4ec0"
+      },
+      {
+        "path": "Corpus/Axler/QuotientSpaces.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "ca8cece482d68f2ac88dda3291cdf6fd8aa83cbe656468ca923e299f5a96757d"
+      },
+      {
+        "path": "Corpus/Axler/Scalars.lean",
+        "previousSha256": "30ebfac33e89df84258d4be4bb4a171a8ff2922234b8b2b56da46fe4faede0ca",
+        "reason": "Omit the unused constructor index so Lean does not attach an executable replacement to the heading input.",
+        "sourceSha256": "65ff98281edde108a273f3e137e186670ad1e453b00c5deaf04cdc730c95b2ed"
+      },
+      {
+        "path": "Corpus/Axler/TriangularMatrices.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "fb686780ecfaf19238b389908abc5d8baa20f28601c24615c60189e97ce55177"
+      },
+      {
+        "path": "Corpus/LinearAlgebraAndSequences/ComparisonSequences.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "5fc52bab0c69dd6886ef4500dc38a2139d4bf6b12628030c5c497fd1fca10caa"
+      },
+      {
+        "path": "Corpus/LinearAlgebraAndSequences/Diagonalizable.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "7ce1863a5b117ca1ecf029991166dc4041fddcbfc043eb83e0dbad9112df81eb"
+      },
+      {
+        "path": "Corpus/LinearAlgebraAndSequences/VectorSpace.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "3648ab9895418077a3d5f3028c4513a14ad8439521916aa016ea312653b16df5"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F049.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "c5889eab22e7c7b51b31fc06c57766479c33fd74d3087b6d53f12f7fe39cff3e"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F049AppendixA.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "f98952454a3b475568fd4252722f89169597ac5281816610127ed2ce41d417e8"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F049Corollary12.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "f33324ef9db48842761cb2308854e07e99be7da75a541a574caa049aa0e8ffa4"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F049Lemma21.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "5242cde9b7c663ad37e65f97d89989c15a24f4107dd18ee67f829687ed187c99"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F049Theorem11.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "e05082eb5625a814e59062cda859bd09508bc3ac8136fc3efad7ff988616f557"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "1ca8a99a39d5f96a2844f7ce4f44bdaad8ac89ccf5da89f2b7d0d1e41979997f"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Composition.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "b9bddf57f4c6dbfaca6bc70225605f0ef75a92a1c67e361e07a25dd270b50d9b"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Construction.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "6903c8c8c3d9474bea568822ae8cdaf08d548c7ab597e2e469367761c2401041"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Introduction.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "d04ee6343edfb2040ba6b9d1992f1f6976fa191dddabf89c0c2f86aaa2dbf60a"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Main.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "e08ebd5a7195020eab3da6a262d1ca82432df630205eb435adab981b1297d038"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Recurrences.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "378b2e40e0d8787b075893d42f6cf96dcfe09dcf4a4b44babc3866d371ff25d9"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Separation.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "c38ee6965740a5ecd388cc36511789f81836b9edb74611ce18b3f162395f65d3"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/Basic.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "ad53fac308eb32b1491162940491ff79a83ae7c4f7585ba308e20037a5f9af15"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/ComparisonSequences.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "33a68048181c510ec38864497eebd3f78eaa16e52d5f148501be752313f3f430"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/Composition.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "15dbb3d517ce4c37ffd143c987994f4fa3e52a38a1502c79d8b18bed8412b176"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/Construction.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "045c696ed9e6dc53875351046c4ee9994db599ed5512735ffcbdb3127bc9d54d"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/FiniteDepthError.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "ee6e0f8e078331efcc171f8ed2f08431d99fb0c41ad7ee0a6c8c11a2b73e58a2"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/FixedCoordinates.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "e1b7d72cc9bbc47ca4fb668d9d8ea019069104f8c59a47b30f3e00e86e2151ef"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/HammingBase.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "f17bb0a7f0dd17b43917942df2ab0cdeb32929f1bd2633afc011faf39afd66d3"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/InitialPredicates.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "fc9b28a30d826dff50d07eee20e4085f813d5cd65a009c18fc4425b8ffd457b1"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/Iterates.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "79a639f2738e343b11397166721e50c8e162423f924750838d53df291a69c79a"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/Labeling.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "cb78721f5fa2c59f5579654e22bed28407055a5f5d7e08787bb2d053784fe536"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/LabelingBounds.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "a97016689a338176b97d13a200e2a3c247854bfc9f9614061b741149ddd39906"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/LabelingConstraints.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "11bb468263c8ddc1ee1d48ebcf49d264782999030a2f885a94b8182756c9058f"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/LabelingEstimate.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "c25589daebb14bf887c18ee2a29401169815000ece743ce9b1a1a3fb927606f7"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/LabelingEvents.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "7b332257e6adfd36fa6f47f8ce8b4854ef9348f8672bc04d9456457c1419aa75"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/Model.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "0abb19e466d37941214b0eeb43b7f815306bb6859ef57f34c9cc91620a0fe183"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/Or.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "40ef23d0f0312a26c8ba57daf81c61da8ed49e02154789f5818f7e7f73a7e733"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/ParameterBounds.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "6afe7b9eb3ab7cb6037a4f275a52b0b70f2392b0262415f3e3ec4fd4aca2ace1"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/PowerAmplification.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "674372133f19ff25ea6c8ca67596e4136b7e962f2282e8381bd4dd621a93ce55"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/ProfileArithmetic.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "daa0793ba83858dd47a144feb9f0d2184f6eafcfd9ee6d0c52c50f00903b2064"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/QuantitativeProfiles.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "216da365028193b436f741017105903f227bea4b8f36703aa6b564a79c169f4d"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/Recursive.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "97ab9a107354b274052fd787a1151661fe7e1f02365f03e225f75f048949ea13"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveBlocks.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "c516bbf86bc1e2c8af7ef572556e698ac7b3d32fc95e76dbb4b7d36d2fef5a7b"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveCandidates.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "e1356e59e3c47ade89410a8687d904cf8103360d1f7cefae28b568acddeaae12"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveChildren.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "b34633a4384b091a8afca1f6a2de114fbb29c43ce96bfe7ddbafe482514fcc5a"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveDefinitions.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "2558b67d42054aa3df520aa8cd3341c3fc246472b8998158130631959d4d2675"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveFailures.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "5d68cb8c55197125b2e26733c29b0335c8bd51a07b7aaf68e50c55bf0d296537"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveFlips.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "4515c937f59ea0e678377c441d43f820f8b99026743dfae110db73d11a751733"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveJointZero.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "de4417fc8dcd51d2766ea9b7f330691f2ff51c1896aad99bd5391f00f61f3035"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveOne.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "a49a538848ffc73f0c6fed474f6b6302aaa5bddd3e6b54ec61b987b8835093e9"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveProfiles.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "53e07c5a973ffb201ca64521f4aa8b43431dd705d322d18504bad3eb3af07186"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveRepair.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "532923e8ae6d5578a2cc34c9112313d69414aab35c5d4f90946ec2d0cadda501"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveSets.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "b49000d361a0927c3a58470b1e78c22f72b324644b351e0679a5738a63926b94"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveZero.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "20df86c3d0e1b8f8910be4589221c97bd3e39de9abaaffe9e2e4d329f5379076"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/Reindex.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "a7210bca377568656ea8ce1146226e24257ef8c3768026bdef9a92d8fa0978a0"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/ScalarBounds.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "f9953a01448ce612781d9100ca0f8b06701338df02687d6e8f9bb611c690f8a1"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/SeparationArithmetic.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "b07bfd178369bafe26020bfa855c82cee6c7bedd4637bfe5d1307675162f92ee"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/Tournament.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "d397d71a7542f377f71b782c6ee411bca5fbad4fd7dc3217a326a87179b5ddb7"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/TournamentCounts.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "bf91fa36b39d5c0f3d64466811a6faba79d362b6f7ecd6939d7d7f14e0ba6d31"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/TournamentCyclic.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "8b5029642a430b61e362919e20c7aaf40a36348e06cb765286b8ce17bd09fd25"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/Tower.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "b6fb57ba90ff97961c5882a1cc7849a3878ba0af4a2eb344fdf4e469356beb5d"
+      },
+      {
+        "path": "Corpus/OpenAIMath/F132Support/TowerProfiles.lean",
+        "previousSha256": null,
+        "reason": "Publish this book source or supporting module in the Lean 4.36 corpus.",
+        "sourceSha256": "f821792d4ec4dc310d32180afa9657de8d39e8ac1317c540bfbd6a653cecc044"
+      },
+      {
+        "path": "fixtures/ChangedHeading.arta",
+        "previousSha256": null,
+        "reason": "Publish this indexed fixture for Arta Lean.",
+        "sourceSha256": "9fe1cb4040cea6b7162c304ac719e5487ddcf029c82dd2ec6e83977979d3c7c0"
+      },
+      {
+        "path": "fixtures/Draft.lean",
+        "previousSha256": null,
+        "reason": "Publish this author fixture for Arta Lean.",
+        "sourceSha256": "fc3c1bca3acac74b3737b2476c9aa54a33ea47416a203c7de3adf6aa9291352e"
+      },
+      {
+        "path": "fixtures/Forms.lean",
+        "previousSha256": null,
+        "reason": "Publish this author fixture for Arta Lean.",
+        "sourceSha256": "6cf739a53632a573ab7281ee506b7153079fb46f4dc6442aad384995c616087a"
+      },
+      {
+        "path": "fixtures/Wlog.lean",
+        "previousSha256": null,
+        "reason": "Publish this author fixture for Arta Lean.",
+        "sourceSha256": "a4b41815ef0af4d0536afff996013665ab1826aa1baed8e8e8d535e7b3abf1f6"
+      },
+      {
+        "path": "starters/First.lean",
+        "previousSha256": null,
+        "reason": "Publish this author starter for Arta Lean.",
+        "sourceSha256": "2f425a6c169932694fc565cfa8a050daecccb374166f6eeebeb81e0fdf1b0084"
+      },
+      {
+        "path": "starters/zero_smul.arta",
+        "previousSha256": null,
+        "reason": "Publish this indexed starter for Arta Lean.",
+        "sourceSha256": "50f836a7de5825ddec4c3a3424006e74c888b0d6eb94d04bd883c0119a0109e8"
+      }
+    ],
+    "languageEdition": "arta-lean-4.36"
+  },
+  "entries": [
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Chapters1To6",
+        "Corpus.Axler.Ch7A",
+        "Corpus.Axler.Ch7B",
+        "Corpus.Axler.Ch7C",
+        "Corpus.Axler.Ch7D",
+        "Corpus.Axler.Ch7E",
+        "Corpus.Axler.Ch7F",
+        "Corpus.Axler.Ch8A",
+        "Corpus.Axler.Ch8B",
+        "Corpus.Axler.Ch8C",
+        "Corpus.Axler.Ch8D",
+        "Corpus.Axler.Ch9A",
+        "Corpus.Axler.Ch9B",
+        "Corpus.Axler.Ch9C",
+        "Corpus.Axler.Ch9D",
+        "Corpus.Axler.Counterparts",
+        "Mathlib.Analysis.CStarAlgebra.Spectrum",
+        "Mathlib.Analysis.Convex.StrictConvexSpace",
+        "Mathlib.Analysis.InnerProductSpace.SingularValues",
+        "Mathlib.Analysis.InnerProductSpace.TensorProduct",
+        "Mathlib.Analysis.InnerProductSpace.Trace",
+        "Mathlib.LinearAlgebra.Eigenspace.Triangularizable",
+        "Mathlib.LinearAlgebra.Matrix.FiniteDimensional",
+        "Mathlib.LinearAlgebra.Matrix.Gershgorin",
+        "Mathlib.LinearAlgebra.Matrix.IsDiag",
+        "Mathlib.LinearAlgebra.QuadraticForm.IsometryEquiv",
+        "Mathlib.LinearAlgebra.Vandermonde",
+        "Mathlib.RingTheory.Flat.Domain",
+        "Mathlib.RingTheory.Polynomial.DegreeLT"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler.lean",
+      "role": "book",
+      "sourceSha256": "2ba3d01497d6dbc594103a059d5cb7a2173b5987007158d2f4cb0b7894bf3b93",
+      "standingContext": {
+        "path": "Corpus/Axler.lean",
+        "sourceSha256": "2ba3d01497d6dbc594103a059d5cb7a2173b5987007158d2f4cb0b7894bf3b93"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Identifications",
+        "ArtaReader.Almanac.FiniteSets"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch1A.lean",
+      "role": "book",
+      "sourceSha256": "f7fa0a27dea63bde58dc67d88484e44f273e8a0f181314e6caabc26b05324d61",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch1A.lean",
+        "sourceSha256": "f7fa0a27dea63bde58dc67d88484e44f273e8a0f181314e6caabc26b05324d61"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Scalars",
+        "ArtaReader.Almanac.Sets",
+        "ArtaReader.Almanac.RingIdentities"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch1B.lean",
+      "role": "book",
+      "sourceSha256": "b45ec840099a2db282d89557def29901f2ffb1fd8f6018aefb83ba970ae61e1e",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch1B.lean",
+        "sourceSha256": "b45ec840099a2db282d89557def29901f2ffb1fd8f6018aefb83ba970ae61e1e"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Operations",
+        "ArtaReader.Almanac.LeanLibrary.Fin",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch1C.lean",
+      "role": "book",
+      "sourceSha256": "a6abe1f62a7a79eba786bd8fd39b8ae272c2124913f8b89345f64c899de035f5",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch1C.lean",
+        "sourceSha256": "a6abe1f62a7a79eba786bd8fd39b8ae272c2124913f8b89345f64c899de035f5"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Lists",
+        "Corpus.Axler.Identifications",
+        "ArtaReader.Almanac.IntegerArithmetic",
+        "ArtaReader.Almanac.PolynomialFunctions.FromRootBound"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch2A.lean",
+      "role": "book",
+      "sourceSha256": "eada9cc3d621ffa1f6fa0ca67024d1678586b2040a7eab6ec40f7368185d91a2",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch2A.lean",
+        "sourceSha256": "eada9cc3d621ffa1f6fa0ca67024d1678586b2040a7eab6ec40f7368185d91a2"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch2A",
+        "Corpus.Axler.Lists",
+        "ArtaReader.Almanac.FiniteFamilies"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch2B.lean",
+      "role": "book",
+      "sourceSha256": "d374a7177c99b27e8de3afa86284e2502bc377b04027f10547477ebc16f47f84",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch2B.lean",
+        "sourceSha256": "d374a7177c99b27e8de3afa86284e2502bc377b04027f10547477ebc16f47f84"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch2B"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch2C.lean",
+      "role": "book",
+      "sourceSha256": "a2db72e8fb9b4109c56a6cf7bf40e36ba363472da1f24964d01b1f9939829f1f",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch2C.lean",
+        "sourceSha256": "a2db72e8fb9b4109c56a6cf7bf40e36ba363472da1f24964d01b1f9939829f1f"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch2C",
+        "ArtaReader.Almanac.Functions"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch3A.lean",
+      "role": "book",
+      "sourceSha256": "40dda8eb45b9be3f911e8438d5437e81a1aa61967370efd07be2bf18e2549ad2",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch3A.lean",
+        "sourceSha256": "40dda8eb45b9be3f911e8438d5437e81a1aa61967370efd07be2bf18e2549ad2"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3A"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch3B.lean",
+      "role": "book",
+      "sourceSha256": "433e09c4db615e6bed824ab2557906275b015d09b4eda757ff45e47089bded03",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch3B.lean",
+        "sourceSha256": "433e09c4db615e6bed824ab2557906275b015d09b4eda757ff45e47089bded03"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3B"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch3C.lean",
+      "role": "book",
+      "sourceSha256": "9580f2d8b5b786c5d3abb8f6509d4091ed207e947b2339700bba3c2cdc7de4dc",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch3C.lean",
+        "sourceSha256": "9580f2d8b5b786c5d3abb8f6509d4091ed207e947b2339700bba3c2cdc7de4dc"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3C"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch3D.lean",
+      "role": "book",
+      "sourceSha256": "fc7098fbc45af8a864ae0312043633fdf4ee1ca7920fa5a05b8ee7a69c055400",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch3D.lean",
+        "sourceSha256": "fc7098fbc45af8a864ae0312043633fdf4ee1ca7920fa5a05b8ee7a69c055400"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3D",
+        "Corpus.Axler.QuotientCarriers"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch3E.lean",
+      "role": "book",
+      "sourceSha256": "9b2443b981197653afa873a6efa7c0eaf033247e41be4f81daf97bc8e5532f61",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch3E.lean",
+        "sourceSha256": "9b2443b981197653afa873a6efa7c0eaf033247e41be4f81daf97bc8e5532f61"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3E",
+        "ArtaReader.Almanac.LeanLibrary.List"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch3F.lean",
+      "role": "book",
+      "sourceSha256": "308223af4fa9d3b98f5bf76ffddbe23ac4e2ec4e0f659806b1576cbe2fd70ac4",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch3F.lean",
+        "sourceSha256": "308223af4fa9d3b98f5bf76ffddbe23ac4e2ec4e0f659806b1576cbe2fd70ac4"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch2C",
+        "ArtaReader.Almanac.OrderedArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.List",
+        "ArtaReader.Almanac.PolynomialFunctions.Factors",
+        "ArtaReader.Almanac.PolynomialFunctions.RealOrComplex",
+        "ArtaReader.Almanac.FiniteFamilies"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch4.lean",
+      "role": "book",
+      "sourceSha256": "0fb05979e832ba07e6cc2cfcfd3c23a686eee28465de30489f5a53830a32cef6",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch4.lean",
+        "sourceSha256": "0fb05979e832ba07e6cc2cfcfd3c23a686eee28465de30489f5a53830a32cef6"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3D",
+        "Corpus.Axler.Subspaces",
+        "Corpus.Axler.Ch4"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch5A.lean",
+      "role": "book",
+      "sourceSha256": "8e891718ded2948ff976f826d261709ebc39da982ca94373f48b5f5ede60862b",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch5A.lean",
+        "sourceSha256": "8e891718ded2948ff976f826d261709ebc39da982ca94373f48b5f5ede60862b"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch5A",
+        "Corpus.Axler.Ch3E",
+        "Corpus.Axler.Ch3F",
+        "ArtaReader.Almanac.OrderedArithmetic",
+        "ArtaReader.Almanac.PolynomialFunctions.ConditionalFactorization"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch5B.lean",
+      "role": "book",
+      "sourceSha256": "2fffa909244ee557b1d2d0ea20c3f86031d0861d604378055936538d746d56cb",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch5B.lean",
+        "sourceSha256": "2fffa909244ee557b1d2d0ea20c3f86031d0861d604378055936538d746d56cb"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch5B"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch5C.lean",
+      "role": "book",
+      "sourceSha256": "8115de49c68c29e4d6a6fe54076337e3e0c81dd49c42fa57e8cb36facb345296",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch5C.lean",
+        "sourceSha256": "8115de49c68c29e4d6a6fe54076337e3e0c81dd49c42fa57e8cb36facb345296"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch5C"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch5D.lean",
+      "role": "book",
+      "sourceSha256": "fc583de7050289fa3639351b3278a0acfb9c7f058af40345f8277dbb1c70055b",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch5D.lean",
+        "sourceSha256": "fc583de7050289fa3639351b3278a0acfb9c7f058af40345f8277dbb1c70055b"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch5D"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch5E.lean",
+      "role": "book",
+      "sourceSha256": "6b9e3d8f09244393e4372f243606e909b681c2bdcffa30a5c0a5056bdca91e2e",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch5E.lean",
+        "sourceSha256": "6b9e3d8f09244393e4372f243606e909b681c2bdcffa30a5c0a5056bdca91e2e"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3E",
+        "Corpus.Axler.Ch3F",
+        "Corpus.Axler.Ch4",
+        "ArtaReader.Almanac.Reals",
+        "ArtaReader.Almanac.OrderedArithmetic"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch6A.lean",
+      "role": "book",
+      "sourceSha256": "0483e61d0c333d39c0510a0c174c22a9f6f3ddd9d93293a2a7021980deb00ce6",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch6A.lean",
+        "sourceSha256": "0483e61d0c333d39c0510a0c174c22a9f6f3ddd9d93293a2a7021980deb00ce6"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch5C",
+        "Corpus.Axler.InnerCarriers",
+        "ArtaReader.Almanac.OrderedArithmetic"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch6B.lean",
+      "role": "book",
+      "sourceSha256": "94b6333ab04083c51aa83a34f612a873568de6c97751e3799e308f83beb75d22",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch6B.lean",
+        "sourceSha256": "94b6333ab04083c51aa83a34f612a873568de6c97751e3799e308f83beb75d22"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch6B"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch6C.lean",
+      "role": "book",
+      "sourceSha256": "7273018aa8c6d819f176a34e51b3ce279ecbe4cdaab9b956a4173e4604edfed2",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch6C.lean",
+        "sourceSha256": "7273018aa8c6d819f176a34e51b3ce279ecbe4cdaab9b956a4173e4604edfed2"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch6C",
+        "Corpus.Axler.Ch5D"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch7A.lean",
+      "role": "book",
+      "sourceSha256": "453b5f35d21e4ece022686f9b2719ee90a903786be08949866cf7851fc9f2c87",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch7A.lean",
+        "sourceSha256": "453b5f35d21e4ece022686f9b2719ee90a903786be08949866cf7851fc9f2c87"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch7A"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch7B.lean",
+      "role": "book",
+      "sourceSha256": "64c6abe7325c47f80a127f91af2324a3b4a61cd00345ea963f972d734bab4c75",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch7B.lean",
+        "sourceSha256": "64c6abe7325c47f80a127f91af2324a3b4a61cd00345ea963f972d734bab4c75"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch7B"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch7C.lean",
+      "role": "book",
+      "sourceSha256": "c830734cc8c8a1ee202a168cabab177225eb514d0acec39d3de793da19f453ef",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch7C.lean",
+        "sourceSha256": "c830734cc8c8a1ee202a168cabab177225eb514d0acec39d3de793da19f453ef"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch7C"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch7D.lean",
+      "role": "book",
+      "sourceSha256": "d99896c2f78cc8e1d583a3fe0d27a0de4a5c0266afc6c51ad93d9032b7b63129",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch7D.lean",
+        "sourceSha256": "d99896c2f78cc8e1d583a3fe0d27a0de4a5c0266afc6c51ad93d9032b7b63129"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch7D"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch7E.lean",
+      "role": "book",
+      "sourceSha256": "8ff691ab2badc5580f8e06099ae65d83d7cdbf3ff5f0d0dd3ff891b9dc6cb62d",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch7E.lean",
+        "sourceSha256": "8ff691ab2badc5580f8e06099ae65d83d7cdbf3ff5f0d0dd3ff891b9dc6cb62d"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch7E",
+        "ArtaReader.Almanac.ExtendedReals",
+        "ArtaReader.Almanac.Volume"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch7F.lean",
+      "role": "book",
+      "sourceSha256": "8c7dd2c9fd2f57dd9cd40380d5d5126a0fe9e20e96acbb6ec2d0bea1cc631d00",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch7F.lean",
+        "sourceSha256": "8c7dd2c9fd2f57dd9cd40380d5d5126a0fe9e20e96acbb6ec2d0bea1cc631d00"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.PolynomialFactors",
+        "ArtaReader.Almanac.LeanLibrary.Int"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch8A.lean",
+      "role": "book",
+      "sourceSha256": "1970b3c423b360e5c91c1188f49bf6edb71a9ceddb832ad714eb6476688c79aa",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch8A.lean",
+        "sourceSha256": "1970b3c423b360e5c91c1188f49bf6edb71a9ceddb832ad714eb6476688c79aa"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.TriangularMatrices"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch8B.lean",
+      "role": "book",
+      "sourceSha256": "0f15fb0c15ad605ba9ed1b7d27721f7f2b520c459cce71d7228ba683ddb46221",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch8B.lean",
+        "sourceSha256": "0f15fb0c15ad605ba9ed1b7d27721f7f2b520c459cce71d7228ba683ddb46221"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch8B"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch8C.lean",
+      "role": "book",
+      "sourceSha256": "402eda94c6982aec36da8c134d9fb88591f77d65fcf4ece33ede74e266abda3c",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch8C.lean",
+        "sourceSha256": "402eda94c6982aec36da8c134d9fb88591f77d65fcf4ece33ede74e266abda3c"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch8C",
+        "Corpus.Axler.Ch6B"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch8D.lean",
+      "role": "book",
+      "sourceSha256": "dba93e1fd7f52c09a7f4ff1d6203afaec8d03496b7b4c940b301b3f5e6570147",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch8D.lean",
+        "sourceSha256": "dba93e1fd7f52c09a7f4ff1d6203afaec8d03496b7b4c940b301b3f5e6570147"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch7D",
+        "Corpus.Axler.Ch5D"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch9A.lean",
+      "role": "book",
+      "sourceSha256": "66bcb03c16545dea8baa9f69f6d571f4d18de1b520dc7e36ad8be86c41ebb8e6",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch9A.lean",
+        "sourceSha256": "66bcb03c16545dea8baa9f69f6d571f4d18de1b520dc7e36ad8be86c41ebb8e6"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch9A"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch9B.lean",
+      "role": "book",
+      "sourceSha256": "0f26294e6014a76d9b943f8b4858f0d264fb4200b80bf5729ef9d9a18b6b48dc",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch9B.lean",
+        "sourceSha256": "0f26294e6014a76d9b943f8b4858f0d264fb4200b80bf5729ef9d9a18b6b48dc"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch9B",
+        "Corpus.Axler.Ch8D",
+        "Corpus.Axler.Ch7F"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch9C.lean",
+      "role": "book",
+      "sourceSha256": "2e69db32582bdfad6f17d95c3ba3de0b6dec0cd3fc119a014ed3b97d1b1e7070",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch9C.lean",
+        "sourceSha256": "2e69db32582bdfad6f17d95c3ba3de0b6dec0cd3fc119a014ed3b97d1b1e7070"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch9C"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Ch9D.lean",
+      "role": "book",
+      "sourceSha256": "9ba9c678c480ed941c1aadd75c936069efdb2e25d18e55126934ec95c6c45850",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch9D.lean",
+        "sourceSha256": "9ba9c678c480ed941c1aadd75c936069efdb2e25d18e55126934ec95c6c45850"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch1A",
+        "Corpus.Axler.Ch1B",
+        "Corpus.Axler.Ch1C",
+        "Corpus.Axler.Ch2A",
+        "Corpus.Axler.Ch2B",
+        "Corpus.Axler.Ch2C",
+        "Corpus.Axler.Lists",
+        "Corpus.Axler.Ch3A",
+        "Corpus.Axler.Ch3B",
+        "Corpus.Axler.Ch3C",
+        "Corpus.Axler.Ch3D",
+        "Corpus.Axler.Ch3E",
+        "Corpus.Axler.QuotientSpaces",
+        "Corpus.Axler.Ch3F",
+        "Corpus.Axler.Maps",
+        "Corpus.Axler.Ch4",
+        "Corpus.Axler.Ch5A",
+        "Corpus.Axler.Ch5B",
+        "Corpus.Axler.Ch5C",
+        "Corpus.Axler.Ch5D",
+        "Corpus.Axler.Ch5E",
+        "Corpus.Axler.Ch6A",
+        "Corpus.Axler.Ch6B",
+        "Corpus.Axler.Ch6C"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Chapters1To6.lean",
+      "role": "book",
+      "sourceSha256": "a44744bee01bad2d65e157175ca341f2d7e0031280568d8b81d8457338b35480",
+      "standingContext": {
+        "path": "Corpus/Axler/Chapters1To6.lean",
+        "sourceSha256": "a44744bee01bad2d65e157175ca341f2d7e0031280568d8b81d8457338b35480"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Counterparts.lean",
+      "role": "book",
+      "sourceSha256": "3aecd6c23d187ff7e73a7b337d9a7b8f5c69587f469b8a954b13200ffd2151d5",
+      "standingContext": {
+        "path": "Corpus/Axler/Counterparts.lean",
+        "sourceSha256": "3aecd6c23d187ff7e73a7b337d9a7b8f5c69587f469b8a954b13200ffd2151d5"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Scalars"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Identifications.lean",
+      "role": "book",
+      "sourceSha256": "4263aa9bed411d3ad6655b4175c58f98cb7bab0c4d2177a82a8b10d81d9d644e",
+      "standingContext": {
+        "path": "Corpus/Axler/Identifications.lean",
+        "sourceSha256": "4263aa9bed411d3ad6655b4175c58f98cb7bab0c4d2177a82a8b10d81d9d644e"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch6A"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/InnerCarriers.lean",
+      "role": "book",
+      "sourceSha256": "bde56c345916ab9664c18a6fe749a29a8c39a6561a4cc3691c5d262a9cf1e40d",
+      "standingContext": {
+        "path": "Corpus/Axler/InnerCarriers.lean",
+        "sourceSha256": "bde56c345916ab9664c18a6fe749a29a8c39a6561a4cc3691c5d262a9cf1e40d"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Spaces",
+        "ArtaReader.Almanac.IntegerArithmetic"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Lists.lean",
+      "role": "book",
+      "sourceSha256": "d7888752ed1dbc68427f988aa4c73f4107557f3c736b2443e731cf39ec7e5e5a",
+      "standingContext": {
+        "path": "Corpus/Axler/Lists.lean",
+        "sourceSha256": "d7888752ed1dbc68427f988aa4c73f4107557f3c736b2443e731cf39ec7e5e5a"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3A"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Maps.lean",
+      "role": "book",
+      "sourceSha256": "4683662a47be30b503a682f35c0860f9c70605b0d087c447b7d44708aab9f90a",
+      "standingContext": {
+        "path": "Corpus/Axler/Maps.lean",
+        "sourceSha256": "4683662a47be30b503a682f35c0860f9c70605b0d087c447b7d44708aab9f90a"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch1B",
+        "ArtaReader.Almanac.FiniteSums"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Operations.lean",
+      "role": "book",
+      "sourceSha256": "140b93258223064ab9b057eeb0aac012e1675a7001b5942d8632a473f37f7ec3",
+      "standingContext": {
+        "path": "Corpus/Axler/Operations.lean",
+        "sourceSha256": "140b93258223064ab9b057eeb0aac012e1675a7001b5942d8632a473f37f7ec3"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch5E",
+        "ArtaReader.Almanac.PolynomialFunctions.Factors"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/PolynomialFactors.lean",
+      "role": "book",
+      "sourceSha256": "5afcb0e52101b77407f73a58a099fa9d745b48ef143030e9f711373adb5b4ec0",
+      "standingContext": {
+        "path": "Corpus/Axler/PolynomialFactors.lean",
+        "sourceSha256": "5afcb0e52101b77407f73a58a099fa9d745b48ef143030e9f711373adb5b4ec0"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3B",
+        "Corpus.Axler.Subspaces"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/QuotientCarriers.lean",
+      "role": "book",
+      "sourceSha256": "9522ae804f9529cd70ae2bf717380a9f664133402735722e43351c9ff7279114",
+      "standingContext": {
+        "path": "Corpus/Axler/QuotientCarriers.lean",
+        "sourceSha256": "9522ae804f9529cd70ae2bf717380a9f664133402735722e43351c9ff7279114"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3E"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/QuotientSpaces.lean",
+      "role": "book",
+      "sourceSha256": "ca8cece482d68f2ac88dda3291cdf6fd8aa83cbe656468ca923e299f5a96757d",
+      "standingContext": {
+        "path": "Corpus/Axler/QuotientSpaces.lean",
+        "sourceSha256": "ca8cece482d68f2ac88dda3291cdf6fd8aa83cbe656468ca923e299f5a96757d"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader.Almanac.RealOrComplex"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Scalars.lean",
+      "role": "book",
+      "sourceSha256": "65ff98281edde108a273f3e137e186670ad1e453b00c5deaf04cdc730c95b2ed",
+      "standingContext": {
+        "path": "Corpus/Axler/Scalars.lean",
+        "sourceSha256": "65ff98281edde108a273f3e137e186670ad1e453b00c5deaf04cdc730c95b2ed"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch1C"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Spaces.lean",
+      "role": "book",
+      "sourceSha256": "1c00b4793db00b8e59bdd7a69c8e4bff02168d73e7ba0317267bdc5b937b340a",
+      "standingContext": {
+        "path": "Corpus/Axler/Spaces.lean",
+        "sourceSha256": "1c00b4793db00b8e59bdd7a69c8e4bff02168d73e7ba0317267bdc5b937b340a"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch2C"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/Subspaces.lean",
+      "role": "book",
+      "sourceSha256": "da9ae5af6edd0327a95cf75ef39296ca2ff3609d13a6db094fa939c29a7048f7",
+      "standingContext": {
+        "path": "Corpus/Axler/Subspaces.lean",
+        "sourceSha256": "da9ae5af6edd0327a95cf75ef39296ca2ff3609d13a6db094fa939c29a7048f7"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch8A"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/Axler/TriangularMatrices.lean",
+      "role": "book",
+      "sourceSha256": "fb686780ecfaf19238b389908abc5d8baa20f28601c24615c60189e97ce55177",
+      "standingContext": {
+        "path": "Corpus/Axler/TriangularMatrices.lean",
+        "sourceSha256": "fb686780ecfaf19238b389908abc5d8baa20f28601c24615c60189e97ce55177"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader.Almanac.Reals",
+        "ArtaReader.Almanac.FiniteSums",
+        "ArtaReader.Almanac.OrderedArithmetic",
+        "ArtaReader.Almanac.IntegerArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/LinearAlgebraAndSequences/ComparisonSequences.lean",
+      "role": "book",
+      "sourceSha256": "5fc52bab0c69dd6886ef4500dc38a2139d4bf6b12628030c5c497fd1fca10caa",
+      "standingContext": {
+        "path": "Corpus/LinearAlgebraAndSequences/ComparisonSequences.lean",
+        "sourceSha256": "5fc52bab0c69dd6886ef4500dc38a2139d4bf6b12628030c5c497fd1fca10caa"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.LinearAlgebraAndSequences.VectorSpace",
+        "ArtaReader.Almanac.Matrix",
+        "ArtaReader.Almanac.RingIdentities"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/LinearAlgebraAndSequences/Diagonalizable.lean",
+      "role": "book",
+      "sourceSha256": "7ce1863a5b117ca1ecf029991166dc4041fddcbfc043eb83e0dbad9112df81eb",
+      "standingContext": {
+        "path": "Corpus/LinearAlgebraAndSequences/Diagonalizable.lean",
+        "sourceSha256": "7ce1863a5b117ca1ecf029991166dc4041fddcbfc043eb83e0dbad9112df81eb"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader.Almanac.RealOrComplex",
+        "ArtaReader.Almanac.Sets",
+        "ArtaReader.Almanac.RingIdentities"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/LinearAlgebraAndSequences/VectorSpace.lean",
+      "role": "book",
+      "sourceSha256": "3648ab9895418077a3d5f3028c4513a14ad8439521916aa016ea312653b16df5",
+      "standingContext": {
+        "path": "Corpus/LinearAlgebraAndSequences/VectorSpace.lean",
+        "sourceSha256": "3648ab9895418077a3d5f3028c4513a14ad8439521916aa016ea312653b16df5"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F049Lemma21",
+        "Corpus.OpenAIMath.F049Theorem11",
+        "Corpus.OpenAIMath.F049Corollary12",
+        "Corpus.OpenAIMath.F049AppendixA"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F049.lean",
+      "role": "book",
+      "sourceSha256": "c5889eab22e7c7b51b31fc06c57766479c33fd74d3087b6d53f12f7fe39cff3e",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F049.lean",
+        "sourceSha256": "c5889eab22e7c7b51b31fc06c57766479c33fd74d3087b6d53f12f7fe39cff3e"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F049Theorem11",
+        "ArtaReader.Almanac.RingIdentities",
+        "ArtaReader.Almanac.LeanLibrary.Fin",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F049AppendixA.lean",
+      "role": "book",
+      "sourceSha256": "f98952454a3b475568fd4252722f89169597ac5281816610127ed2ce41d417e8",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F049AppendixA.lean",
+        "sourceSha256": "f98952454a3b475568fd4252722f89169597ac5281816610127ed2ce41d417e8"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F049Theorem11",
+        "ArtaReader.Almanac.RingIdentities",
+        "ArtaReader.Almanac.IntegerArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.Fin",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F049Corollary12.lean",
+      "role": "book",
+      "sourceSha256": "f33324ef9db48842761cb2308854e07e99be7da75a541a574caa049aa0e8ffa4",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F049Corollary12.lean",
+        "sourceSha256": "f33324ef9db48842761cb2308854e07e99be7da75a541a574caa049aa0e8ffa4"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader.Almanac.Algebra",
+        "ArtaReader.Almanac.RingIdentities",
+        "ArtaReader.Almanac.LeanLibrary.Fin",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F049Lemma21.lean",
+      "role": "book",
+      "sourceSha256": "5242cde9b7c663ad37e65f97d89989c15a24f4107dd18ee67f829687ed187c99",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F049Lemma21.lean",
+        "sourceSha256": "5242cde9b7c663ad37e65f97d89989c15a24f4107dd18ee67f829687ed187c99"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F049Lemma21",
+        "ArtaReader.Almanac.Complex",
+        "ArtaReader.Almanac.Polynomial"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F049Theorem11.lean",
+      "role": "book",
+      "sourceSha256": "e05082eb5625a814e59062cda859bd09508bc3ac8136fc3efad7ff988616f557",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F049Theorem11.lean",
+        "sourceSha256": "e05082eb5625a814e59062cda859bd09508bc3ac8136fc3efad7ff988616f557"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Introduction",
+        "Corpus.OpenAIMath.F132Construction",
+        "Corpus.OpenAIMath.F132Recurrences",
+        "Corpus.OpenAIMath.F132Separation",
+        "Corpus.OpenAIMath.F132Composition",
+        "Corpus.OpenAIMath.F132Main"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132.lean",
+      "role": "book",
+      "sourceSha256": "1ca8a99a39d5f96a2844f7ce4f44bdaad8ac89ccf5da89f2b7d0d1e41979997f",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132.lean",
+        "sourceSha256": "1ca8a99a39d5f96a2844f7ce4f44bdaad8ac89ccf5da89f2b7d0d1e41979997f"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Introduction",
+        "Corpus.OpenAIMath.F132Support.Iterates",
+        "Corpus.OpenAIMath.F132Support.PowerAmplification",
+        "ArtaReader.Almanac.Limits",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Composition.lean",
+      "role": "book",
+      "sourceSha256": "b9bddf57f4c6dbfaca6bc70225605f0ef75a92a1c67e361e07a25dd270b50d9b",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Composition.lean",
+        "sourceSha256": "b9bddf57f4c6dbfaca6bc70225605f0ef75a92a1c67e361e07a25dd270b50d9b"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.Labeling",
+        "Corpus.OpenAIMath.F132Support.InitialPredicates",
+        "Corpus.OpenAIMath.F132Support.Tower",
+        "ArtaReader.Almanac.OrderedArithmetic",
+        "ArtaReader.Almanac.IntegerArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Construction.lean",
+      "role": "book",
+      "sourceSha256": "6903c8c8c3d9474bea568822ae8cdaf08d548c7ab597e2e469367761c2401041",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Construction.lean",
+        "sourceSha256": "6903c8c8c3d9474bea568822ae8cdaf08d548c7ab597e2e469367761c2401041"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Main",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Introduction.lean",
+      "role": "book",
+      "sourceSha256": "d04ee6343edfb2040ba6b9d1992f1f6976fa191dddabf89c0c2f86aaa2dbf60a",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Introduction.lean",
+        "sourceSha256": "d04ee6343edfb2040ba6b9d1992f1f6976fa191dddabf89c0c2f86aaa2dbf60a"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader.Almanac.Limits",
+        "ArtaReader",
+        "Corpus.OpenAIMath.F132Support.Construction",
+        "Corpus.OpenAIMath.F132Support.Labeling",
+        "Corpus.OpenAIMath.F132Support.ParameterBounds",
+        "Corpus.OpenAIMath.F132Support.Iterates",
+        "Corpus.OpenAIMath.F132Support.PowerAmplification",
+        "Corpus.OpenAIMath.F132Support.SeparationArithmetic",
+        "Corpus.OpenAIMath.F132Support.FiniteDepthError",
+        "ArtaReader.Almanac.OrderedArithmetic",
+        "ArtaReader.Almanac.IntegerArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Main.lean",
+      "role": "book",
+      "sourceSha256": "e08ebd5a7195020eab3da6a262d1ca82432df630205eb435adab981b1297d038",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Main.lean",
+        "sourceSha256": "e08ebd5a7195020eab3da6a262d1ca82432df630205eb435adab981b1297d038"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Construction",
+        "Corpus.OpenAIMath.F132Support.TowerProfiles"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Recurrences.lean",
+      "role": "book",
+      "sourceSha256": "378b2e40e0d8787b075893d42f6cf96dcfe09dcf4a4b44babc3866d371ff25d9",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Recurrences.lean",
+        "sourceSha256": "378b2e40e0d8787b075893d42f6cf96dcfe09dcf4a4b44babc3866d371ff25d9"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Recurrences",
+        "Corpus.OpenAIMath.F132Support.Construction",
+        "Corpus.OpenAIMath.F132Support.ParameterBounds"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Separation.lean",
+      "role": "book",
+      "sourceSha256": "c38ee6965740a5ecd388cc36511789f81836b9edb74611ce18b3f162395f65d3",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Separation.lean",
+        "sourceSha256": "c38ee6965740a5ecd388cc36511789f81836b9edb74611ce18b3f162395f65d3"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader",
+        "Corpus.OpenAIMath.F132Support.Model",
+        "ArtaReader.Almanac.FiniteSums",
+        "ArtaReader.Almanac.IntegerArithmetic"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/Basic.lean",
+      "role": "book",
+      "sourceSha256": "ad53fac308eb32b1491162940491ff79a83ae7c4f7585ba308e20037a5f9af15",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/Basic.lean",
+        "sourceSha256": "ad53fac308eb32b1491162940491ff79a83ae7c4f7585ba308e20037a5f9af15"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader.Almanac.Reals",
+        "ArtaReader.Almanac.FiniteSums",
+        "ArtaReader",
+        "ArtaReader.Almanac.OrderedArithmetic",
+        "ArtaReader.Almanac.IntegerArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/ComparisonSequences.lean",
+      "role": "book",
+      "sourceSha256": "33a68048181c510ec38864497eebd3f78eaa16e52d5f148501be752313f3f430",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/ComparisonSequences.lean",
+        "sourceSha256": "33a68048181c510ec38864497eebd3f78eaa16e52d5f148501be752313f3f430"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.Basic",
+        "ArtaReader",
+        "ArtaReader.Almanac.Functions",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/Composition.lean",
+      "role": "book",
+      "sourceSha256": "15dbb3d517ce4c37ffd143c987994f4fa3e52a38a1502c79d8b18bed8412b176",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/Composition.lean",
+        "sourceSha256": "15dbb3d517ce4c37ffd143c987994f4fa3e52a38a1502c79d8b18bed8412b176"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.InitialPredicates",
+        "Corpus.OpenAIMath.F132Support.TowerProfiles",
+        "Corpus.OpenAIMath.F132Support.QuantitativeProfiles",
+        "Corpus.OpenAIMath.F132Support.Or",
+        "Corpus.OpenAIMath.F132Support.Reindex",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/Construction.lean",
+      "role": "book",
+      "sourceSha256": "045c696ed9e6dc53875351046c4ee9994db599ed5512735ffcbdb3127bc9d54d",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/Construction.lean",
+        "sourceSha256": "045c696ed9e6dc53875351046c4ee9994db599ed5512735ffcbdb3127bc9d54d"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader",
+        "Corpus.OpenAIMath.F132Support.ComparisonSequences"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/FiniteDepthError.lean",
+      "role": "book",
+      "sourceSha256": "ee6e0f8e078331efcc171f8ed2f08431d99fb0c41ad7ee0a6c8c11a2b73e58a2",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/FiniteDepthError.lean",
+        "sourceSha256": "ee6e0f8e078331efcc171f8ed2f08431d99fb0c41ad7ee0a6c8c11a2b73e58a2"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader.Almanac.FiniteSets"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/FixedCoordinates.lean",
+      "role": "book",
+      "sourceSha256": "e1b7d72cc9bbc47ca4fb668d9d8ea019069104f8c59a47b30f3e00e86e2151ef",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/FixedCoordinates.lean",
+        "sourceSha256": "e1b7d72cc9bbc47ca4fb668d9d8ea019069104f8c59a47b30f3e00e86e2151ef"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.Model",
+        "Corpus.OpenAIMath.F132Support.Basic",
+        "ArtaReader",
+        "ArtaReader.Almanac.Combinatorics"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/HammingBase.lean",
+      "role": "book",
+      "sourceSha256": "f17bb0a7f0dd17b43917942df2ab0cdeb32929f1bd2633afc011faf39afd66d3",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/HammingBase.lean",
+        "sourceSha256": "f17bb0a7f0dd17b43917942df2ab0cdeb32929f1bd2633afc011faf39afd66d3"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.HammingBase",
+        "Corpus.OpenAIMath.F132Support.RecursiveProfiles",
+        "Corpus.OpenAIMath.F132Support.Basic",
+        "ArtaReader",
+        "ArtaReader.Almanac.OrderedArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.Fin",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/InitialPredicates.lean",
+      "role": "book",
+      "sourceSha256": "fc9b28a30d826dff50d07eee20e4085f813d5cd65a009c18fc4425b8ffd457b1",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/InitialPredicates.lean",
+        "sourceSha256": "fc9b28a30d826dff50d07eee20e4085f813d5cd65a009c18fc4425b8ffd457b1"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.Composition",
+        "Corpus.OpenAIMath.F132Support.Reindex",
+        "ArtaReader",
+        "ArtaReader.Almanac.Reals",
+        "ArtaReader.Almanac.OrderedArithmetic"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/Iterates.lean",
+      "role": "book",
+      "sourceSha256": "79a639f2738e343b11397166721e50c8e162423f924750838d53df291a69c79a",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/Iterates.lean",
+        "sourceSha256": "79a639f2738e343b11397166721e50c8e162423f924750838d53df291a69c79a"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.LabelingEvents",
+        "Corpus.OpenAIMath.F132Support.LabelingEstimate",
+        "Corpus.OpenAIMath.F132Support.TournamentCyclic",
+        "ArtaReader",
+        "ArtaReader.Almanac.FiniteSets",
+        "ArtaReader.Almanac.ElementaryFunctions",
+        "ArtaReader.Almanac.OrderedArithmetic",
+        "ArtaReader.Almanac.IntegerArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/Labeling.lean",
+      "role": "book",
+      "sourceSha256": "cb78721f5fa2c59f5579654e22bed28407055a5f5d7e08787bb2d053784fe536",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/Labeling.lean",
+        "sourceSha256": "cb78721f5fa2c59f5579654e22bed28407055a5f5d7e08787bb2d053784fe536"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader",
+        "ArtaReader.Almanac.FiniteSets",
+        "ArtaReader.Almanac.ElementaryFunctions",
+        "ArtaReader.Almanac.Reals",
+        "ArtaReader.Almanac.OrderedArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/LabelingBounds.lean",
+      "role": "book",
+      "sourceSha256": "a97016689a338176b97d13a200e2a3c247854bfc9f9614061b741149ddd39906",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/LabelingBounds.lean",
+        "sourceSha256": "a97016689a338176b97d13a200e2a3c247854bfc9f9614061b741149ddd39906"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader",
+        "ArtaReader.Almanac.FiniteSets",
+        "ArtaReader.Almanac.ElementaryFunctions",
+        "Corpus.OpenAIMath.F132Support.TournamentCounts"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/LabelingConstraints.lean",
+      "role": "book",
+      "sourceSha256": "11bb468263c8ddc1ee1d48ebcf49d264782999030a2f885a94b8182756c9058f",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/LabelingConstraints.lean",
+        "sourceSha256": "11bb468263c8ddc1ee1d48ebcf49d264782999030a2f885a94b8182756c9058f"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.LabelingBounds",
+        "ArtaReader",
+        "ArtaReader.Almanac.FiniteSets",
+        "ArtaReader.Almanac.ElementaryFunctions",
+        "ArtaReader.Almanac.IntegerArithmetic"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/LabelingEstimate.lean",
+      "role": "book",
+      "sourceSha256": "c25589daebb14bf887c18ee2a29401169815000ece743ce9b1a1a3fb927606f7",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/LabelingEstimate.lean",
+        "sourceSha256": "c25589daebb14bf887c18ee2a29401169815000ece743ce9b1a1a3fb927606f7"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.LabelingConstraints",
+        "Corpus.OpenAIMath.F132Support.FixedCoordinates",
+        "ArtaReader",
+        "ArtaReader.Almanac.FiniteSets",
+        "ArtaReader.Almanac.ElementaryFunctions",
+        "ArtaReader.Almanac.IntegerArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.Fin",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/LabelingEvents.lean",
+      "role": "book",
+      "sourceSha256": "7b332257e6adfd36fa6f47f8ce8b4854ef9348f8672bc04d9456457c1419aa75",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/LabelingEvents.lean",
+        "sourceSha256": "7b332257e6adfd36fa6f47f8ce8b4854ef9348f8672bc04d9456457c1419aa75"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader.Almanac.FiniteSets"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/Model.lean",
+      "role": "book",
+      "sourceSha256": "0abb19e466d37941214b0eeb43b7f815306bb6859ef57f34c9cc91620a0fe183",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/Model.lean",
+        "sourceSha256": "0abb19e466d37941214b0eeb43b7f815306bb6859ef57f34c9cc91620a0fe183"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.Composition",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/Or.lean",
+      "role": "book",
+      "sourceSha256": "40ef23d0f0312a26c8ba57daf81c61da8ed49e02154789f5818f7e7f73a7e733",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/Or.lean",
+        "sourceSha256": "40ef23d0f0312a26c8ba57daf81c61da8ed49e02154789f5818f7e7f73a7e733"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.ScalarBounds",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/ParameterBounds.lean",
+      "role": "book",
+      "sourceSha256": "6afe7b9eb3ab7cb6037a4f275a52b0b70f2392b0262415f3e3ec4fd4aca2ace1",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/ParameterBounds.lean",
+        "sourceSha256": "6afe7b9eb3ab7cb6037a4f275a52b0b70f2392b0262415f3e3ec4fd4aca2ace1"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.Iterates",
+        "ArtaReader",
+        "ArtaReader.Almanac.ElementaryFunctions"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/PowerAmplification.lean",
+      "role": "book",
+      "sourceSha256": "674372133f19ff25ea6c8ca67596e4136b7e962f2282e8381bd4dd621a93ce55",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/PowerAmplification.lean",
+        "sourceSha256": "674372133f19ff25ea6c8ca67596e4136b7e962f2282e8381bd4dd621a93ce55"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader.Almanac.Reals",
+        "ArtaReader",
+        "ArtaReader.Almanac.OrderedArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/ProfileArithmetic.lean",
+      "role": "book",
+      "sourceSha256": "daa0793ba83858dd47a144feb9f0d2184f6eafcfd9ee6d0c52c50f00903b2064",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/ProfileArithmetic.lean",
+        "sourceSha256": "daa0793ba83858dd47a144feb9f0d2184f6eafcfd9ee6d0c52c50f00903b2064"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.ProfileArithmetic",
+        "Corpus.OpenAIMath.F132Support.ComparisonSequences",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/QuantitativeProfiles.lean",
+      "role": "book",
+      "sourceSha256": "216da365028193b436f741017105903f227bea4b8f36703aa6b564a79c169f4d",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/QuantitativeProfiles.lean",
+        "sourceSha256": "216da365028193b436f741017105903f227bea4b8f36703aa6b564a79c169f4d"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.RecursiveBlocks",
+        "Corpus.OpenAIMath.F132Support.RecursiveOne",
+        "Corpus.OpenAIMath.F132Support.RecursiveZero",
+        "Corpus.OpenAIMath.F132Support.RecursiveJointZero",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/Recursive.lean",
+      "role": "book",
+      "sourceSha256": "97ab9a107354b274052fd787a1151661fe7e1f02365f03e225f75f048949ea13",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/Recursive.lean",
+        "sourceSha256": "97ab9a107354b274052fd787a1151661fe7e1f02365f03e225f75f048949ea13"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.RecursiveDefinitions",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/RecursiveBlocks.lean",
+      "role": "book",
+      "sourceSha256": "c516bbf86bc1e2c8af7ef572556e698ac7b3d32fc95e76dbb4b7d36d2fef5a7b",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveBlocks.lean",
+        "sourceSha256": "c516bbf86bc1e2c8af7ef572556e698ac7b3d32fc95e76dbb4b7d36d2fef5a7b"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.RecursiveRepair",
+        "ArtaReader",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/RecursiveCandidates.lean",
+      "role": "book",
+      "sourceSha256": "e1356e59e3c47ade89410a8687d904cf8103360d1f7cefae28b568acddeaae12",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveCandidates.lean",
+        "sourceSha256": "e1356e59e3c47ade89410a8687d904cf8103360d1f7cefae28b568acddeaae12"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.RecursiveDefinitions",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/RecursiveChildren.lean",
+      "role": "book",
+      "sourceSha256": "b34633a4384b091a8afca1f6a2de114fbb29c43ce96bfe7ddbafe482514fcc5a",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveChildren.lean",
+        "sourceSha256": "b34633a4384b091a8afca1f6a2de114fbb29c43ce96bfe7ddbafe482514fcc5a"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.RecursiveProfiles",
+        "Corpus.OpenAIMath.F132Support.Tournament",
+        "ArtaReader",
+        "ArtaReader.Almanac.LeanLibrary.Fin",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/RecursiveDefinitions.lean",
+      "role": "book",
+      "sourceSha256": "2558b67d42054aa3df520aa8cd3341c3fc246472b8998158130631959d4d2675",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveDefinitions.lean",
+        "sourceSha256": "2558b67d42054aa3df520aa8cd3341c3fc246472b8998158130631959d4d2675"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.RecursiveSets",
+        "Corpus.OpenAIMath.F132Support.TournamentCounts",
+        "ArtaReader.Almanac.Combinatorics",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/RecursiveFailures.lean",
+      "role": "book",
+      "sourceSha256": "5d68cb8c55197125b2e26733c29b0335c8bd51a07b7aaf68e50c55bf0d296537",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveFailures.lean",
+        "sourceSha256": "5d68cb8c55197125b2e26733c29b0335c8bd51a07b7aaf68e50c55bf0d296537"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.RecursiveDefinitions",
+        "Corpus.OpenAIMath.F132Support.Basic",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/RecursiveFlips.lean",
+      "role": "book",
+      "sourceSha256": "4515c937f59ea0e678377c441d43f820f8b99026743dfae110db73d11a751733",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveFlips.lean",
+        "sourceSha256": "4515c937f59ea0e678377c441d43f820f8b99026743dfae110db73d11a751733"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.RecursiveZero",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/RecursiveJointZero.lean",
+      "role": "book",
+      "sourceSha256": "de4417fc8dcd51d2766ea9b7f330691f2ff51c1896aad99bd5391f00f61f3035",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveJointZero.lean",
+        "sourceSha256": "de4417fc8dcd51d2766ea9b7f330691f2ff51c1896aad99bd5391f00f61f3035"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.RecursiveSets",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/RecursiveOne.lean",
+      "role": "book",
+      "sourceSha256": "a49a538848ffc73f0c6fed474f6b6302aaa5bddd3e6b54ec61b987b8835093e9",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveOne.lean",
+        "sourceSha256": "a49a538848ffc73f0c6fed474f6b6302aaa5bddd3e6b54ec61b987b8835093e9"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader",
+        "Corpus.OpenAIMath.F132Support.Model",
+        "ArtaReader.Almanac.IntegerArithmetic"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/RecursiveProfiles.lean",
+      "role": "book",
+      "sourceSha256": "53e07c5a973ffb201ca64521f4aa8b43431dd705d322d18504bad3eb3af07186",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveProfiles.lean",
+        "sourceSha256": "53e07c5a973ffb201ca64521f4aa8b43431dd705d322d18504bad3eb3af07186"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.RecursiveFailures",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/RecursiveRepair.lean",
+      "role": "book",
+      "sourceSha256": "532923e8ae6d5578a2cc34c9112313d69414aab35c5d4f90946ec2d0cadda501",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveRepair.lean",
+        "sourceSha256": "532923e8ae6d5578a2cc34c9112313d69414aab35c5d4f90946ec2d0cadda501"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader.Almanac.FiniteSets",
+        "Corpus.OpenAIMath.F132Support.RecursiveFlips",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/RecursiveSets.lean",
+      "role": "book",
+      "sourceSha256": "b49000d361a0927c3a58470b1e78c22f72b324644b351e0679a5738a63926b94",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveSets.lean",
+        "sourceSha256": "b49000d361a0927c3a58470b1e78c22f72b324644b351e0679a5738a63926b94"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.RecursiveCandidates",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/RecursiveZero.lean",
+      "role": "book",
+      "sourceSha256": "20df86c3d0e1b8f8910be4589221c97bd3e39de9abaaffe9e2e4d329f5379076",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/RecursiveZero.lean",
+        "sourceSha256": "20df86c3d0e1b8f8910be4589221c97bd3e39de9abaaffe9e2e4d329f5379076"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader",
+        "Corpus.OpenAIMath.F132Support.Basic",
+        "ArtaReader.Almanac.Functions"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/Reindex.lean",
+      "role": "book",
+      "sourceSha256": "a7210bca377568656ea8ce1146226e24257ef8c3768026bdef9a92d8fa0978a0",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/Reindex.lean",
+        "sourceSha256": "a7210bca377568656ea8ce1146226e24257ef8c3768026bdef9a92d8fa0978a0"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader",
+        "Corpus.OpenAIMath.F132Support.ComparisonSequences",
+        "ArtaReader.Almanac.Reals"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/ScalarBounds.lean",
+      "role": "book",
+      "sourceSha256": "f9953a01448ce612781d9100ca0f8b06701338df02687d6e8f9bb611c690f8a1",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/ScalarBounds.lean",
+        "sourceSha256": "f9953a01448ce612781d9100ca0f8b06701338df02687d6e8f9bb611c690f8a1"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.Basic",
+        "ArtaReader.Almanac.Limits",
+        "ArtaReader",
+        "ArtaReader.Almanac.OrderedArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/SeparationArithmetic.lean",
+      "role": "book",
+      "sourceSha256": "b07bfd178369bafe26020bfa855c82cee6c7bedd4637bfe5d1307675162f92ee",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/SeparationArithmetic.lean",
+        "sourceSha256": "b07bfd178369bafe26020bfa855c82cee6c7bedd4637bfe5d1307675162f92ee"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader",
+        "ArtaReader.Almanac.FiniteSums",
+        "ArtaReader.Almanac.Combinatorics",
+        "ArtaReader.Almanac.FiniteSets",
+        "ArtaReader.Almanac.IntegerArithmetic"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/Tournament.lean",
+      "role": "book",
+      "sourceSha256": "d397d71a7542f377f71b782c6ee411bca5fbad4fd7dc3217a326a87179b5ddb7",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/Tournament.lean",
+        "sourceSha256": "d397d71a7542f377f71b782c6ee411bca5fbad4fd7dc3217a326a87179b5ddb7"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.Tournament",
+        "ArtaReader.Almanac.FiniteSets",
+        "ArtaReader",
+        "ArtaReader.Almanac.FiniteSums",
+        "ArtaReader.Almanac.OrderedArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/TournamentCounts.lean",
+      "role": "book",
+      "sourceSha256": "bf91fa36b39d5c0f3d64466811a6faba79d362b6f7ecd6939d7d7f14e0ba6d31",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/TournamentCounts.lean",
+        "sourceSha256": "bf91fa36b39d5c0f3d64466811a6faba79d362b6f7ecd6939d7d7f14e0ba6d31"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.Tournament",
+        "ArtaReader.Almanac.Group",
+        "ArtaReader",
+        "ArtaReader.Almanac.FiniteSums",
+        "ArtaReader.Almanac.LeanLibrary.Fin",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/TournamentCyclic.lean",
+      "role": "book",
+      "sourceSha256": "8b5029642a430b61e362919e20c7aaf40a36348e06cb765286b8ce17bd09fd25",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/TournamentCyclic.lean",
+        "sourceSha256": "8b5029642a430b61e362919e20c7aaf40a36348e06cb765286b8ce17bd09fd25"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.Recursive",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/Tower.lean",
+      "role": "book",
+      "sourceSha256": "b6fb57ba90ff97961c5882a1cc7849a3878ba0af4a2eb344fdf4e469356beb5d",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/Tower.lean",
+        "sourceSha256": "b6fb57ba90ff97961c5882a1cc7849a3878ba0af4a2eb344fdf4e469356beb5d"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.OpenAIMath.F132Support.Tower",
+        "Corpus.OpenAIMath.F132Support.RecursiveChildren",
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "Corpus/OpenAIMath/F132Support/TowerProfiles.lean",
+      "role": "book",
+      "sourceSha256": "f821792d4ec4dc310d32180afa9657de8d39e8ac1317c540bfbd6a653cecc044",
+      "standingContext": {
+        "path": "Corpus/OpenAIMath/F132Support/TowerProfiles.lean",
+        "sourceSha256": "f821792d4ec4dc310d32180afa9657de8d39e8ac1317c540bfbd6a653cecc044"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Scalars",
+        "ArtaReader.Almanac.Sets",
+        "ArtaReader.Almanac.RingIdentities"
+      ],
+      "interfaceSha256": "8680ee6637b1023f12b613316896624fc4aecec6bc0cb6c64ded1118c34f0cbf",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "fixtures/ChangedHeading.arta",
+      "role": "fixture",
+      "sourceSha256": "9fe1cb4040cea6b7162c304ac719e5487ddcf029c82dd2ec6e83977979d3c7c0",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch1B.lean",
+        "sourceSha256": "b45ec840099a2db282d89557def29901f2ffb1fd8f6018aefb83ba970ae61e1e"
+      },
+      "target": "Corpus.Axler.zero_smul"
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "fixtures/Draft.lean",
+      "role": "fixture",
+      "sourceSha256": "fc3c1bca3acac74b3737b2476c9aa54a33ea47416a203c7de3adf6aa9291352e",
+      "standingContext": {
+        "path": "fixtures/Draft.lean",
+        "sourceSha256": "fc3c1bca3acac74b3737b2476c9aa54a33ea47416a203c7de3adf6aa9291352e"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader",
+        "ArtaReader.Almanac.LeanLibrary.Nat"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "fixtures/Forms.lean",
+      "role": "fixture",
+      "sourceSha256": "6cf739a53632a573ab7281ee506b7153079fb46f4dc6442aad384995c616087a",
+      "standingContext": {
+        "path": "fixtures/Forms.lean",
+        "sourceSha256": "6cf739a53632a573ab7281ee506b7153079fb46f4dc6442aad384995c616087a"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader",
+        "Mathlib.Tactic.WLOG"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "fixtures/Wlog.lean",
+      "role": "fixture",
+      "sourceSha256": "a4b41815ef0af4d0536afff996013665ab1826aa1baed8e8e8d535e7b3abf1f6",
+      "standingContext": {
+        "path": "fixtures/Wlog.lean",
+        "sourceSha256": "a4b41815ef0af4d0536afff996013665ab1826aa1baed8e8e8d535e7b3abf1f6"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch5C",
+        "Corpus.Axler.InnerCarriers",
+        "ArtaReader.Almanac.OrderedArithmetic"
+      ],
+      "interfaceSha256": "f1d9ea4d27895bca89d69c5d1eb5e20de3f80a92c829385fc00d83d11ef1939e",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "manuscripts/bessel_6_26/proof.arta.lean",
+      "role": "manuscript",
+      "sourceSha256": "4ad28826cfc12d58f38bf120cd0257e78b599ac5300cb18a1d8a2ab7b12e3655",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch6B.lean",
+        "sourceSha256": "94b6333ab04083c51aa83a34f612a873568de6c97751e3799e308f83beb75d22"
+      },
+      "target": "Corpus.Axler.bessel"
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch2C",
+        "ArtaReader.Almanac.Functions"
+      ],
+      "interfaceSha256": "72846aa6c862815f9b67dac690417778583854262c1d8958e9b341a212779dd7",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "manuscripts/linear_map_zero/proof.arta.lean",
+      "role": "manuscript",
+      "sourceSha256": "883c9630b722a7ab3a18c642b183fc1bddffce05aa2a8cf2e63eb931ff40eb48",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch3A.lean",
+        "sourceSha256": "40dda8eb45b9be3f911e8438d5437e81a1aa61967370efd07be2bf18e2549ad2"
+      },
+      "target": "Corpus.Axler.linear_map_zero"
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3E",
+        "Corpus.Axler.Ch3F",
+        "Corpus.Axler.Ch4",
+        "ArtaReader.Almanac.Reals",
+        "ArtaReader.Almanac.OrderedArithmetic"
+      ],
+      "interfaceSha256": "9d757bfd20f6e2a3bffda38b81615df2be9dac7f30ad1362ff2459c0988c04af",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "manuscripts/norm_basic/proof.arta.lean",
+      "role": "manuscript",
+      "sourceSha256": "a977626a233cc2c6b80f41f84c2d2be2a918a7e62787b9b5ba19c0f3a6169412",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch6A.lean",
+        "sourceSha256": "0483e61d0c333d39c0510a0c174c22a9f6f3ddd9d93293a2a7021980deb00ce6"
+      },
+      "target": "Corpus.Axler.norm_basic"
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch2C",
+        "ArtaReader.Almanac.OrderedArithmetic",
+        "ArtaReader.Almanac.LeanLibrary.List",
+        "ArtaReader.Almanac.PolynomialFunctions.Factors",
+        "ArtaReader.Almanac.PolynomialFunctions.RealOrComplex",
+        "ArtaReader.Almanac.FiniteFamilies"
+      ],
+      "interfaceSha256": "00630a3de9078eea81cb1bf44f0019ddbb55ceb10432a56b74f80d3b45624b2a",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "manuscripts/ordered_degrees_independent/proof.arta.lean",
+      "role": "manuscript",
+      "sourceSha256": "4688b0d23757275af27b53266fdd74f0a6ed2ae12e6b7444b0a4aff18336a69d",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch4.lean",
+        "sourceSha256": "0fb05979e832ba07e6cc2cfcfd3c23a686eee28465de30489f5a53830a32cef6"
+      },
+      "target": "Corpus.Axler.ordered_degrees_independent"
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3E",
+        "Corpus.Axler.Ch3F",
+        "Corpus.Axler.Ch4",
+        "ArtaReader.Almanac.Reals",
+        "ArtaReader.Almanac.OrderedArithmetic"
+      ],
+      "interfaceSha256": "5321e229aa468d837c76bc30238ca594ed345a2d7ca0bc629fc4588ffbce5a09",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "manuscripts/orthogonality_zero/proof.arta.lean",
+      "role": "manuscript",
+      "sourceSha256": "82e2f6d3b6cb9371dd331148fef907344b673d8e2a4631dd4714b48645da6136",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch6A.lean",
+        "sourceSha256": "0483e61d0c333d39c0510a0c174c22a9f6f3ddd9d93293a2a7021980deb00ce6"
+      },
+      "target": "Corpus.Axler.orthogonality_zero"
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch5C",
+        "Corpus.Axler.InnerCarriers",
+        "ArtaReader.Almanac.OrderedArithmetic"
+      ],
+      "interfaceSha256": "04c1a510f15edb65c991d2c2d58793645e45d88624d33308a773c13833d576e6",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "manuscripts/orthonormal_length_dim/proof.arta.lean",
+      "role": "manuscript",
+      "sourceSha256": "1ae605e7513613fdfd4e44ca850c7c93516e8550227e190379a9cded85c8b4ef",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch6B.lean",
+        "sourceSha256": "94b6333ab04083c51aa83a34f612a873568de6c97751e3799e308f83beb75d22"
+      },
+      "target": "Corpus.Axler.orthonormal_length_dim"
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch5C",
+        "Corpus.Axler.InnerCarriers",
+        "ArtaReader.Almanac.OrderedArithmetic"
+      ],
+      "interfaceSha256": "679458d640ec8c9e5c0fa3332efbe1a0748790529a742d2afbcbd1991249a0b1",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "manuscripts/orthonormal_linIndep/proof.arta.lean",
+      "role": "manuscript",
+      "sourceSha256": "a1c50e2bc956cd49a5bd45c23e1af993c10878111013dd2052f254daa190ad42",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch6B.lean",
+        "sourceSha256": "94b6333ab04083c51aa83a34f612a873568de6c97751e3799e308f83beb75d22"
+      },
+      "target": "Corpus.Axler.orthonormal_linIndep"
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3E",
+        "Corpus.Axler.Ch3F",
+        "Corpus.Axler.Ch4",
+        "ArtaReader.Almanac.Reals",
+        "ArtaReader.Almanac.OrderedArithmetic"
+      ],
+      "interfaceSha256": "9db1e3dfb9f3296d20685cca36ad4f46082942b9d9332b53fb4982745d185e37",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "manuscripts/parallelogram/proof.arta.lean",
+      "role": "manuscript",
+      "sourceSha256": "65f70da83f8dbeef6951f11673bb460ffee503ad609aaacb4ca1ac598a168818",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch6A.lean",
+        "sourceSha256": "0483e61d0c333d39c0510a0c174c22a9f6f3ddd9d93293a2a7021980deb00ce6"
+      },
+      "target": "Corpus.Axler.parallelogram"
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch3E",
+        "Corpus.Axler.Ch3F",
+        "Corpus.Axler.Ch4",
+        "ArtaReader.Almanac.Reals",
+        "ArtaReader.Almanac.OrderedArithmetic"
+      ],
+      "interfaceSha256": "4002eaad8e9ef2694e598f4b879bd6d532d39c79da4a06d9094f4b7455828a82",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "manuscripts/pythagoras/proof.arta.lean",
+      "role": "manuscript",
+      "sourceSha256": "0368b5c811168326d11c8f543df5b869bee4da9c85594e7bf73842cf860c7d7b",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch6A.lean",
+        "sourceSha256": "0483e61d0c333d39c0510a0c174c22a9f6f3ddd9d93293a2a7021980deb00ce6"
+      },
+      "target": "Corpus.Axler.pythagoras"
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Lists",
+        "Corpus.Axler.Identifications",
+        "ArtaReader.Almanac.IntegerArithmetic",
+        "ArtaReader.Almanac.PolynomialFunctions.FromRootBound"
+      ],
+      "interfaceSha256": "0d228f2132957394db63d4007b3f77e3ddf2943e769f257682f1bf39f0217921",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "manuscripts/scalar_neg_smul/proof.arta.lean",
+      "role": "manuscript",
+      "sourceSha256": "c81940f0d65b5d76dc3b65a9f9ede83523796b337dc9d78c772275ad2f6924b4",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch2A.lean",
+        "sourceSha256": "eada9cc3d621ffa1f6fa0ca67024d1678586b2040a7eab6ec40f7368185d91a2"
+      },
+      "target": "Corpus.Axler.scalar_neg_smul"
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Ch5C",
+        "Corpus.Axler.InnerCarriers",
+        "ArtaReader.Almanac.OrderedArithmetic"
+      ],
+      "interfaceSha256": "04c1a510f15edb65c991d2c2d58793645e45d88624d33308a773c13833d576e6",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "manuscripts/worked-6.28.arta.lean",
+      "role": "fixture",
+      "sourceSha256": "e0fd518b4f0767ac963943b23dd71e1ffcccc6ade6dd3c27eadc757120d89571",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch6B.lean",
+        "sourceSha256": "94b6333ab04083c51aa83a34f612a873568de6c97751e3799e308f83beb75d22"
+      },
+      "target": "Corpus.Axler.orthonormal_length_dim"
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Scalars",
+        "ArtaReader.Almanac.Sets",
+        "ArtaReader.Almanac.RingIdentities"
+      ],
+      "interfaceSha256": "8680ee6637b1023f12b613316896624fc4aecec6bc0cb6c64ded1118c34f0cbf",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "manuscripts/zero_smul/proof.arta.lean",
+      "role": "manuscript",
+      "sourceSha256": "05fbe9596fe5551f42f545ff3887f08680181b5c25fce266b412932e507ab993",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch1B.lean",
+        "sourceSha256": "b45ec840099a2db282d89557def29901f2ffb1fd8f6018aefb83ba970ae61e1e"
+      },
+      "target": "Corpus.Axler.zero_smul"
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "ArtaReader"
+      ],
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "F",
+      "path": "starters/First.lean",
+      "role": "starter",
+      "sourceSha256": "2f425a6c169932694fc565cfa8a050daecccb374166f6eeebeb81e0fdf1b0084",
+      "standingContext": {
+        "path": "starters/First.lean",
+        "sourceSha256": "2f425a6c169932694fc565cfa8a050daecccb374166f6eeebeb81e0fdf1b0084"
+      }
+    },
+    {
+      "dEdition": {
+        "definitionCommit": "3d5140cba",
+        "languageEdition": "arta-lean-4.36"
+      },
+      "imports": [
+        "Corpus.Axler.Scalars",
+        "ArtaReader.Almanac.Sets",
+        "ArtaReader.Almanac.RingIdentities"
+      ],
+      "interfaceSha256": "8680ee6637b1023f12b613316896624fc4aecec6bc0cb6c64ded1118c34f0cbf",
+      "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
+      "leanToolchain": "leanprover/lean4:v4.36.0",
+      "mode": "M",
+      "path": "starters/zero_smul.arta",
+      "role": "starter",
+      "sourceSha256": "50f836a7de5825ddec4c3a3424006e74c888b0d6eb94d04bd883c0119a0109e8",
+      "standingContext": {
+        "path": "Corpus/Axler/Ch1B.lean",
+        "sourceSha256": "b45ec840099a2db282d89557def29901f2ffb1fd8f6018aefb83ba970ae61e1e"
+      },
+      "target": "Corpus.Axler.zero_smul"
+    }
+  ],
+  "schemaVersion": 1
+}

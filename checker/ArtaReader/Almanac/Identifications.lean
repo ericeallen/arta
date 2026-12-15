@@ -1,7 +1,7 @@
 import ArtaReader.Almanac.IdentificationLaws
 import ArtaReader.Almanac.Logic
 import Mathlib.Algebra.Order.Monoid.WithTop
-import Mathlib.Data.Complex.BigOperators
+import Mathlib.Basic.Complex.BigOperators
 import Mathlib.Analysis.Complex.Norm
 import Mathlib.Algebra.BigOperators.Group.List.Basic
 
@@ -53,6 +53,6 @@ arta_plumbing "complex conjugation as a ring homomorphism"
   starRingEnd
 
 arta_plumbing "adjoining a bottom preserves the ordered additive monoid structure"
-  WithBot.isOrderedAddMonoid
+  WithBot.instIsOrderedAddMonoid
 
 end Arta.Almanac.Identifications

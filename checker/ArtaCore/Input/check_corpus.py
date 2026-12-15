@@ -7,8 +7,9 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import TypeVar
 
 
@@ -33,10 +34,16 @@ def source_bytes(root: Path, name: str, digest: str) -> bytes:
     return data
 
 
-def verify(root: Path, sysroot: Path, module: str, olean: Path, manifest: str, pins_text: str) -> tuple[str, str]:
-    entries = manifest_entries(manifest)
-    if module not in entries:
-        raise ValueError(f"unlisted declaring module {module}")
+@dataclass(frozen=True)
+class ImportClosure:
+    setup: str
+    digest: str
+    corpus: frozenset[str]
+
+
+def checked_imports(root: Path, sysroot: Path, module: str, olean: Path,
+                    entries: Collection[str], pins_text: str) -> ImportClosure:
+    """Measure the installed import closure for both release generation and verification."""
     build = root / ".lake/build"
     library = build / "lib/lean"
     relative = module_path(module)
@@ -81,16 +88,25 @@ def verify(root: Path, sysroot: Path, module: str, olean: Path, manifest: str, p
                 if path not in allowed or path.resolve(strict=True) != path:
                     raise ValueError(f"foreign artifact for {name}")
         imports.append(f"{name} {owner}\n")
-    if hashlib.sha256("".join(imports).encode()).hexdigest() != entries[module][1]:
-        raise ValueError(f"the compiled import closure of {module} changed")
     git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     for package in sorted(used_packages):
         revision = subprocess.check_output(["git", "rev-parse", "--verify", "HEAD"],
-                                           cwd=packages / package, env=git_env, text=True).strip()
+                                           cwd=packages / package, env=git_env, text=True, timeout=30).strip()
         if revision != revisions[package]:
             raise ValueError(f"the release pin for {package} differs")
+    return ImportClosure(setup_text, hashlib.sha256("".join(imports).encode()).hexdigest(), frozenset(corpus))
+
+
+def verify(root: Path, sysroot: Path, module: str, olean: Path, manifest: str, pins_text: str) -> tuple[str, str]:
+    entries = manifest_entries(manifest)
+    if module not in entries:
+        raise ValueError(f"unlisted declaring module {module}")
+    closure = checked_imports(root, sysroot, module, olean, entries, pins_text)
+    if closure.digest != entries[module][1]:
+        raise ValueError(f"the compiled import closure of {module} changed")
+    library = root / ".lake/build/lib/lean"
     declaring_source = ""
-    for name in sorted(corpus):
+    for name in sorted(closure.corpus):
         stem = module_path(name)
         source = root / stem.with_suffix(".lean")
         data = source_bytes(root, name, entries[name][0])
@@ -100,7 +116,7 @@ def verify(root: Path, sysroot: Path, module: str, olean: Path, manifest: str, p
         inputs = [key for key, _ in trace["inputs"] if key.endswith(".lean")]
         if inputs != [str(source)]:
             raise ValueError(f"the recorded source of {name} differs")
-    return declaring_source, setup_text
+    return declaring_source, closure.setup
 
 
 Result = TypeVar("Result")
@@ -108,7 +124,7 @@ Result = TypeVar("Result")
 
 def tracked_text(root: Path, file: str) -> str:
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    result = subprocess.run(["git", "show", f"HEAD:./{file}"], cwd=root, env=env, text=True, capture_output=True)
+    result = subprocess.run(["git", "show", f"HEAD:./{file}"], cwd=root, env=env, text=True, capture_output=True, timeout=30)
     if result.returncode:
         raise ValueError(f"cannot read committed {file}. Run the checker from a Git clone of the release.")
     return result.stdout
@@ -131,10 +147,12 @@ def after_corpus_check(root: Path, driver: Callable[[Path], Result]) -> Result:
         # Query the installed compiler only after the source check. No import or Lake configuration
         # is needed to locate its sysroot. Verify each compiled setup before starting any driver.
         env = {**git_env, "ELAN_TOOLCHAIN": toolchain.strip()}
-        sysroot = Path(subprocess.check_output(["lean", "--print-prefix"], cwd=root, env=env, text=True).strip()).resolve()
+        sysroot = Path(subprocess.check_output(["lean", "--print-prefix"], cwd=root, env=env, text=True, timeout=30).strip()).resolve()
         library = root / ".lake/build/lib/lean"
         for name in entries:
             verify(root, sysroot, name, library / module_path(name).with_suffix(".olean"), manifest, pins)
+    except TimeoutError:
+        raise
     except (OSError, ValueError, KeyError, IndexError, TypeError, subprocess.CalledProcessError) as exc:
         raise ValueError(f"outside this release's checked corpus: {exc}") from exc
     return driver(sysroot)

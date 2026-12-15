@@ -47,27 +47,35 @@ def runOne (name : String) (target : Name)
     (origins : Array Nat) (before after : String)
     (mutationError : String := "Show states a different goal")
     (keepGoalBinders : Nat := 0) (input : ReleaseInput := .published) (includeStudy : Bool := false) : TermElabM Unit := do
-  input.verifyTarget target
   let start ← IO.monoMsNow
   let directory := s!".cache/prototype/6ab/{name}"
+  let record := s!"{directory}/checker-record.json"
   let source ← IO.FS.readFile s!"{directory}/proof.arta.lean"
-  let info ← getConstInfo target
-  let sourceInterface ← FrozenInterface.forTarget target includeStudy
-  let stage ← IO.mkRef "parse"
+  let stage ← IO.mkRef "startup"
   let fields ← IO.mkRef ([("proof", toJson name), ("coreRevision", toJson "1.0"),
-    ("inputBytes", toJson source.utf8ByteSize), ("checkedSource", toJson source), ("interfaceSeeds", toJson (sourceInterface.rootNames.map Name.toString))] : List (String × Json))
+    ("inputBytes", toJson source.utf8ByteSize), ("checkedSource", toJson source)] : List (String × Json))
   let add := fun entries => fields.modify (· ++ entries)
   let checkpoint := fun next => do
     stage.set next
+    unless input.isPublished do
+      writeManuscriptRecord record (("stage", toJson next) :: (← fields.get))
     progress s!"Proof {name}: {next}"
-  try
+  tryCatchRuntimeEx (do
+    checkpoint "startup"
+    input.verifyTarget target
+    let info ← getConstInfo target
+    let sourceInterface ← FrozenInterface.forTarget target includeStudy
+    add [("interfaceSeeds", toJson (sourceInterface.rootNames.map Name.toString))]
     forallBoundedTelescope info.type (some (binderCount info.type - keepGoalBinders)) fun _ goal => do
       let scope ← theoremHeadingScope target (← getLCtx)
       let env ← getEnv
+      checkpoint "parse"
       -- The proof reads the theorem's binders under the names its heading gives them, read only
       -- once the heading has passed the interface's kind screen.
       let ctx ← try sourceInterface.headingTelescope (← parseStatement source scope.closure) (← getLCtx) scope
-        catch _ => getLCtx
+        catch error =>
+          Arta.ResourceLimit.rethrow error
+          getLCtx
       withLCtx ctx #[] <| withNewLocalInstances
           (ctx.foldl (init := #[]) fun xs d => xs.push d.toExpr) 0 do
         let parsed ← sourceInterface.parseProof source goal scope
@@ -89,7 +97,9 @@ def runOne (name : String) (target : Name)
           let headingFailure ← try
             checkedInterface.verifyHeading (← parseStatement changedHeading scope.closure) ctx goal scope
             pure none
-          catch error => pure (some (← error.toMessageData.toString))
+          catch error =>
+            Arta.ResourceLimit.rethrow error
+            pure (some (← error.toMessageData.toString))
           let some headingFailure := headingFailure | throwError "negated heading accepted"
           unless (headingFailure.splitOn "parsed heading differs").length > 1 do
             throwError "unexpected heading mutation error: {headingFailure}"
@@ -106,12 +116,12 @@ def runOne (name : String) (target : Name)
         match env.addDeclCore 0 0 (.thmDecl {
             name := `ArtaCore.Examples.Accepted ++ Name.mkSimple name,
             levelParams := info.levelParams, type := info.type, value := acceptedValue }) none with
-        | .error error => throwError "kernel refused: {error.toMessageData {}}"
+        | .error error => Arta.throwKernelError error "kernel refused"
         | .ok _ => pure ()
         add [("kernelChecked", toJson true)]
+        checkpoint "independent core check"
         let leaves := measurements.generatedLeaves.map fun (path, term) => { path, term : Leaf }
         let c ← c.withInterface checkedInterface leaves measurements parsed.proof goal
-        checkpoint "independent core check"
         let (_, read) ← c.check parsed.proof goal info.type acceptedValue
         checkpoint "surface check"
         let proof ← sourceInterface.checkedProof ctx parsed read.judgments scope
@@ -132,7 +142,9 @@ def runOne (name : String) (target : Name)
           let (_, mutated) ← c.checkCandidate mutant.proof goal info.type acceptedValue
           discard <| sourceInterface.checkedProof ctx mutant mutated.judgments scope
           pure none
-        catch error => pure (some (← error.toMessageData.toString))
+        catch error =>
+          Arta.ResourceLimit.rethrow error
+          pure (some (← error.toMessageData.toString))
         let some failure := failure | throwError "changed body accepted"
         unless (failure.splitOn mutationError).length > 1 do
           throwError "unexpected body mutation error: {failure}"
@@ -151,11 +163,10 @@ def runOne (name : String) (target : Name)
         c.fuzz sourceInterface name proof goal info.type acceptedValue parsed scope
         checkpoint "complete"
     add [("elapsedMs", toJson ((← IO.monoMsNow) - start)), ("stage", toJson (← stage.get))]
-    IO.FS.writeFile s!"{directory}/checker-record.json" (Json.mkObj (← fields.get)).pretty
-  catch error =>
-    add [("elapsedMs", toJson ((← IO.monoMsNow) - start)), ("failedStage", toJson (← stage.get)),
-      ("error", toJson (← error.toMessageData.toString))]
-    IO.FS.writeFile s!"{directory}/checker-record.json" (Json.mkObj (← fields.get)).pretty
+    writeManuscriptRecord record (← fields.get)) fun error => do
+    add [("elapsedMs", toJson ((← IO.monoMsNow) - start))]
+    add (← manuscriptFailure source (← stage.get) error)
+    writeManuscriptRecord record (← fields.get)
     throw error
 
 def checkOrthonormalLinIndep (input : ReleaseInput := .published) : TermElabM Unit := do

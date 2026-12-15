@@ -4,9 +4,9 @@ import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.NormNum.Ineq
 import Mathlib.Algebra.Order.Star.Real
 import Mathlib.Algebra.Order.Ring.Star
-import Mathlib.Data.Real.Star
-import Mathlib.Data.Int.Star
-import Mathlib.Data.Rat.Star
+import Mathlib.Basic.Real.Star
+import Mathlib.Algebra.Order.Star.Int
+import Mathlib.Algebra.Order.Star.Rat
 import Mathlib.Algebra.Order.Archimedean.Real.Basic
 
 /-!
@@ -69,7 +69,8 @@ arta_plumbing "one is not zero in a nontrivial ring" NeZero.one
 -- `nlinarith` and `positivity` multiply and add inequalities by the monotonicity a strictly ordered
 -- ring's instance gives.
 arta_plumbing "a strictly ordered ring is monotone"
-  IsStrictOrderedRing.toMulPosStrictMono, IsRightCancelAdd.addRightStrictMono_of_addRightMono
+  IsStrictOrderedRing.toMulPosStrictMono, IsOrderedAddMonoid.toAddRightMono,
+  IsRightCancelAdd.addRightStrictMono_of_addRightMono
 -- `grind`'s order and linear-arithmetic solvers (`Init.Grind.Order`, `Init.Grind.Ordered`, this
 -- theory's modules) state their lemmas over Lean's order classes. Over a Mathlib order they reach
 -- them through Mathlib's instances, each a field of the type's own order restated: `lt_iff` is

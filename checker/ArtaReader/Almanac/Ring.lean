@@ -184,15 +184,15 @@ Proof
   Case p
     We have (if p then a else b) ⋅ c
         = a ⋅ c, since p
-          := by simp only [if_pos ‹p›]
+          := by simp only [ite_eq_left ‹p›]
         = if p then a ⋅ c else b ⋅ c, since p
-          := by simp only [if_pos ‹p›]
+          := by simp only [ite_eq_left ‹p›]
   Case ¬ p
     We have (if p then a else b) ⋅ c
         = b ⋅ c, since ¬ p
-          := by simp only [if_neg ‹¬ p›]
+          := by simp only [ite_eq_right ‹¬ p›]
         = if p then a ⋅ c else b ⋅ c, since ¬ p
-          := by simp only [if_neg ‹¬ p›]
+          := by simp only [ite_eq_right ‹¬ p›]
 
 Theorem rational_mul_ite
   Let p : Prop.
@@ -205,15 +205,15 @@ Proof
   Case p
     We have a ⋅ (if p then b else c)
         = a ⋅ b, since p
-          := by simp only [if_pos ‹p›]
+          := by simp only [ite_eq_left ‹p›]
         = if p then a ⋅ b else a ⋅ c, since p
-          := by simp only [if_pos ‹p›]
+          := by simp only [ite_eq_left ‹p›]
   Case ¬ p
     We have a ⋅ (if p then b else c)
         = a ⋅ c, since ¬ p
-          := by simp only [if_neg ‹¬ p›]
+          := by simp only [ite_eq_right ‹¬ p›]
         = if p then a ⋅ b else a ⋅ c, since ¬ p
-          := by simp only [if_neg ‹¬ p›]
+          := by simp only [ite_eq_right ‹¬ p›]
 
 
 

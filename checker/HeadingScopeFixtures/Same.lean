@@ -12,6 +12,8 @@ instance basePick : Pick := ⟨0⟩
 
 @[instance_reducible] def altPick : Pick := ⟨1⟩
 
+-- The test needs instance selection at each use, even when a global Pick exists.
+set_option linter.concreteInstances false in
 def picked [Pick] : Nat := Pick.value
 
 /-- Elaborated here: `picked` resolves to `basePick`. -/

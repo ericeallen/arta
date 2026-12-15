@@ -1,4 +1,5 @@
 import Lean
+import ArtaReader.Budget
 import ArtaReader.Rules
 import ArtaReader.Cases
 import ArtaReader.Certify.Erase
@@ -793,19 +794,17 @@ partial def walkGlued (e : Expr) : ExtractM Node := do
   refuse m!"`{ruleName r}` is applied inside a term the extraction does not read, \
     {e.getAppFn.constName?.getD `fun}:{indentExpr e}"
 
-/-- `Without loss of generality, suppose p`: Mathlib's `wlog` term, `Or.casesOn` of `p ∨ ¬ p`, its
-first case the branch under the supposition, a function of the context's variables and the
-supposition applied to them, which marks `Rule.withoutLoss`; its second the reduction, which
-uses the branch at other values. The reduction is read as the function of the branch it is, the
-branch's statement its premise, the `let`s of what `wlog` reverted kept. -/
+/-- `Without loss of generality, suppose p`: Mathlib's `wlog` splits on `p`.
+The positive case applies the branch marked by `Rule.withoutLoss` to the context's variables
+and the supposition. The negative case can use the branch at other values. Read the reduction
+as a function whose premise is the positive branch's statement, keeping the reverted `let`s. -/
 partial def walkWlog (e : Expr) : ExtractM Node := do
   let e := e.consumeMData
-  unless e.isAppOfArity ``Or.casesOn 6 do
-    refuse m!"`Without loss of generality` is not Mathlib's `wlog`, `Or.casesOn` of the \
-      supposition or its negation:{indentExpr e}"
-  let reduction := e.getArg! 5
+  let some (positive, reduction) := e.getAppFn.constName?.bind (fun head =>
+      ArtaSemantics.wlogBranches head e.getAppArgs.toList)
+    | refuse m!"`Without loss of generality` does not split on the supposition or its negation:{indentExpr e}"
   let marked (x : Expr) : Bool := x.isLambda && !x.hasLooseBVars && telescopeOf? ``Rule.withoutLoss x
-  let some branch := (e.getArg! 4).find? marked
+  let some branch := positive.find? marked
     | refuse m!"`wlog`'s case under the supposition has no branch marked `Rule.withoutLoss`"
   -- The statement the branch proves, every variable it binds generalized, its `let`s kept.
   let rec statementOf (x : Expr) (xs : Array Expr) : MetaM Expr := do
@@ -1586,7 +1585,9 @@ wrong extraction is caught. -/
 def check (type value : Expr) (mutate? : Option (Skeleton → Skeleton) := none) :
     MetaM Verdict := do
   let (levels, node, reads, body) ← try extract type value
-    catch e => return .refused (← e.toMessageData.toString)
+    catch e =>
+      ResourceLimit.rethrow e
+      return .refused (← e.toMessageData.toString)
   let skeleton := (mutate?.getD id) node.skeleton
   let kinds := skeleton.nodes.map (·.kind)
   -- The erasure, its variables numbered as the extraction's context numbers them.

@@ -235,7 +235,7 @@ private def equationOperation (reading : FormulaReading) (i : Interface) (sig : 
         modify fun st => { st with kernelCalls := st.kernelCalls + 1 }
         match Kernel.whnf env ctx d.type with
         | .ok e => pure e
-        | .error ex => throwError "{ex.toMessageData {}}"
+        | .error ex => Arta.throwKernelError ex
     if reduced.isAppOfArity ``Eq 3 then equation := some (d, reduced)
   let some (d, equality) := equation | do
     if operand.isSome then throwError "surface: the cited fact is not an equation"

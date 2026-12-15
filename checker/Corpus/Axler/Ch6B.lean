@@ -29,7 +29,7 @@ Theorem orthonormal_norm
   Then ‖e k‖ = 1.
 Proof
   We have ⟪e k, e k⟫ = 1
-    := by rw [‹IsOrthonormal e› k k, if_pos rfl]
+    := by rw [‹IsOrthonormal e› k k, ite_eq_left rfl]
   We have ‖e k‖ ^ 2 = 1 ^ 2
     := by rw [norm_sq_real, this, ← real_cast_one, real_part_cast]; ring
   We have 0 ≤ ‖e k‖
@@ -49,11 +49,11 @@ Proof
     Case j = k
       Then ⟪a j • e j, e k⟫ = a k
         := by rw [inner_smul_first, ‹IsOrthonormal e› j k,
-          if_pos this, this]; ring
+          ite_eq_left this, this]; ring
     Case j ≠ k
       Then ⟪a j • e j, e k⟫ = 0
         := by rw [inner_smul_first, ‹IsOrthonormal e› j k,
-          if_neg this]; ring
+          ite_eq_right this]; ring
   We have (∑ j, ⟪a j • e j, e k⟫) = ∑ j, if j = k then a k else 0
     := sum_equal (S := Finset.univ) (fun j _ ↦ this j)
   Then ⟪∑ j, a j • e j, e k⟫ = a k, as desired
@@ -95,7 +95,7 @@ Proof
           := by omega
         Then ⟪c j.castSucc • b j.castSucc, c (Fin.last n) • b (Fin.last n)⟫ = 0
           := by rw [inner_smul_first, inner_basic.2.2.2.2,
-            ‹IsOrthonormal b› j.castSucc (Fin.last n), if_neg this]; ring
+            ‹IsOrthonormal b› j.castSucc (Fin.last n), ite_eq_right this]; ring
       We have (∑ j : Fin n,
           ⟪c j.castSucc • b j.castSucc, c (Fin.last n) • b (Fin.last n)⟫) = 0
         := by rw [sum_equal (S := Finset.univ) (fun j _ ↦ this j), sum_zero Finset.univ]
@@ -335,10 +335,10 @@ Proof
     We consider the cases of j ≤ k
     Case j ≤ k
       By 2.6, upTo v k j ∈ span v
-        := by rw [upTo, if_pos this]; exact (span_smallest v).2.1 j
+        := by rw [upTo, ite_eq_left this]; exact (span_smallest v).2.1 j
     Case ¬ j ≤ k
       By 2.6, upTo v k j ∈ span v
-        := by rw [upTo, if_neg this]; exact (span_smallest v).1.2.2.1
+        := by rw [upTo, ite_eq_right this]; exact (span_smallest v).1.2.2.1
   By 2.6, (span v) is a subspace of V
     := (span_smallest v).1
   By 2.6, span (upTo v k) ⊆ span v, as desired
@@ -352,7 +352,7 @@ Proof
   By 2.6, upTo v k j ∈ span (upTo v k)
     := (span_smallest (upTo v k)).2.1 j
   Then v j ∈ span (upTo v k), as desired
-    := by rw [upTo, if_pos ‹j ≤ k›] at this; exact this
+    := by rw [upTo, ite_eq_left ‹j ≤ k›] at this; exact this
 
 Theorem span_equal_of_initial_spans
   Let n ∈ ℕ and v, e : Fin n → V.
@@ -428,7 +428,7 @@ Proof
     We have j ≤ Fin.last n
       := show j.val ≤ n from by omega
     Then upTo v (Fin.last n) j = v j
-      := by rw [upTo, if_pos this]
+      := by rw [upTo, ite_eq_left this]
   Thus upTo v (Fin.last n) = v, as desired
     := funext this
 
@@ -440,7 +440,7 @@ Proof
   We have ¬ Fin.last n ≤ k.castSucc
     := show ¬ n ≤ k.val from by omega
   We have upTo v k.castSucc (Fin.last n) ∈ span (upTo p k)
-    := by rw [upTo, if_neg this]; exact (span_smallest (upTo p k)).1.2.2.1
+    := by rw [upTo, ite_eq_right this]; exact (span_smallest (upTo p k)).1.2.2.1
   We claim that ∀ j : Fin n, upTo v k.castSucc j.castSucc ∈ span (upTo p k)
     Let j ∈ Fin n
     We consider the cases of j ≤ k
@@ -450,12 +450,12 @@ Proof
       We have v j.castSucc ∈ span (upTo p k)
         := member_span_upTo p ‹j ≤ k›
       Then upTo v k.castSucc j.castSucc ∈ span (upTo p k)
-        := by rw [upTo, if_pos ‹j.castSucc ≤ k.castSucc›]; exact this
+        := by rw [upTo, ite_eq_left ‹j.castSucc ≤ k.castSucc›]; exact this
     Case ¬ j ≤ k
       We have ¬ j.castSucc ≤ k.castSucc
         := this
       Then upTo v k.castSucc j.castSucc ∈ span (upTo p k)
-        := by rw [upTo, if_neg this]; exact (span_smallest (upTo p k)).1.2.2.1
+        := by rw [upTo, ite_eq_right this]; exact (span_smallest (upTo p k)).1.2.2.1
   We have ∀ j, upTo v k.castSucc j ∈ span (upTo p k)
     := Fin.lastCases ‹upTo v k.castSucc (Fin.last n) ∈ span (upTo p k)› this
   By 2.6, (span (upTo p k)) is a subspace of V
@@ -471,10 +471,10 @@ Proof
       We have v j.castSucc ∈ span (upTo v k.castSucc)
         := member_span_upTo v this
       Then upTo p k j ∈ span (upTo v k.castSucc)
-        := by rw [upTo, if_pos ‹j ≤ k›]; exact this
+        := by rw [upTo, ite_eq_left ‹j ≤ k›]; exact this
     Case ¬ j ≤ k
       Then upTo p k j ∈ span (upTo v k.castSucc)
-        := by rw [upTo, if_neg this]; exact (span_smallest (upTo v k.castSucc)).1.2.2.1
+        := by rw [upTo, ite_eq_right this]; exact (span_smallest (upTo v k.castSucc)).1.2.2.1
   By 2.6, (span (upTo v k.castSucc)) is a subspace of V
     := (span_smallest (upTo v k.castSucc)).1
   By 2.6, span (upTo p k) ⊆ span (upTo v k.castSucc)
@@ -511,7 +511,7 @@ Proof
       := by omega
     We have ⟪b j.castSucc, b (Fin.last n)⟫ = if j.castSucc = Fin.last n then 1 else 0,
         and call this last_column
-      := by simp only [b]; rw [snoc_castSucc, snoc_last, if_neg this,
+      := by simp only [b]; rw [snoc_castSucc, snoc_last, ite_eq_right this,
         inner_conjugate_symmetry, ‹∀ j, ⟪w, e j⟫ = 0› j, conjugate_zero]
     We claim that ∀ k : Fin n,
         ⟪b j.castSucc, b k.castSucc⟫ = if j.castSucc = k.castSucc then 1 else 0
@@ -529,7 +529,7 @@ Proof
   We have ⟪b (Fin.last n), b (Fin.last n)⟫ = if Fin.last n = Fin.last n then 1 else 0,
       and call this last_entry
     := by simp only [b]; rw [snoc_last, ← norm_sq_eq_inner, ‹‖w‖ = 1›,
-      real_cast_one, if_true]; ring
+      real_cast_one, ite_true]; ring
   We claim that ∀ k : Fin n,
       ⟪b (Fin.last n), b k.castSucc⟫ = if Fin.last n = k.castSucc then 1 else 0
     Let k ∈ Fin n
@@ -538,7 +538,7 @@ Proof
     We have Fin.last n ≠ k.castSucc
       := by omega
     Then ⟪b (Fin.last n), b k.castSucc⟫ = if Fin.last n = k.castSucc then 1 else 0
-      := by simp only [b]; rw [snoc_last, snoc_castSucc, if_neg this, ‹∀ j, ⟪w, e j⟫ = 0› k]
+      := by simp only [b]; rw [snoc_last, snoc_castSucc, ite_eq_right this, ‹∀ j, ⟪w, e j⟫ = 0› k]
   By last_entry, ∀ k, ⟪b (Fin.last n), b k⟫ = if Fin.last n = k then 1 else 0
     := Fin.lastCases last_entry this
   By initial_rows, b is orthonormal, as desired
@@ -810,7 +810,7 @@ Proof
         := by omega
       We have ⟪Fin.append e w (Fin.castAdd n k), f j⟫ = 0
         := by rw [append_left, ← ‹Fin.castAdd n i = j›,
-          ‹f (Fin.castAdd n i) = e i›, ‹IsOrthonormal e› k i, if_neg this]
+          ‹f (Fin.castAdd n i) = e i›, ‹IsOrthonormal e› k i, ite_eq_right this]
       Hence ⟪Fin.append e w (Fin.castAdd n k), f j⟫ / ‖f j‖ ^ 2 = 0
         := by rw [this]; ring
       Then (⟪Fin.append e w (Fin.castAdd n k), f j⟫ / ‖f j‖ ^ 2) • f j = 0

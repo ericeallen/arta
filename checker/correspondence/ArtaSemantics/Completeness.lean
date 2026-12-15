@@ -63,7 +63,7 @@ theorem convClaimWithin_accepts {cap : Transparency} {Γ : Context} {a b : Term}
 
 theorem require_accepts {p : Prop} [Decidable p] (h : p) : Accepts J (require p) := by
   unfold require
-  rw [if_pos h]
+  rw [ite_eq_left h]
   exact pass_accepts
 
 theorem both_accepts {a b : Check} (ha : Accepts J a) (hb : Accepts J b) :
@@ -98,13 +98,13 @@ theorem definitionCited?_complete {Γ : Context} {x : Lean.Name} {r : Ref}
   | equation found kind => simp [definitionCited?, found, kind]
   | property notDefined found =>
     unfold definitionCited?
-    rw [if_pos notDefined, found]
+    rw [ite_eq_left notDefined, found]
   | library notDefined noProperty found =>
     unfold definitionCited?
-    rw [if_pos notDefined, noProperty, found]
+    rw [ite_eq_left notDefined, noProperty, found]
   | definition notDefined noProperty noLibrary mem =>
     unfold definitionCited?
-    rw [if_pos notDefined, noProperty, noLibrary, if_pos mem]
+    rw [ite_eq_left notDefined, noProperty, noLibrary, ite_eq_left mem]
 
 /-! ## Reasons -/
 
@@ -190,12 +190,12 @@ theorem reasonCheck_complete {group : Option InductionGroup} {Γ argument : Cont
   | .word .clearly, h => ⟨.none, trust_accepts h⟩
   | .word .recall, h => by
     cases cites with
-    | true => exact ⟨.none, by simp only [reasonCheck, if_true]; exact pass_accepts⟩
+    | true => exact ⟨.none, by simp only [reasonCheck, ite_true]; exact pass_accepts⟩
     | false =>
       rcases h with ⟨e, mem, isFact, conv⟩ | never
       · obtain ⟨i, found⟩ := List.getElem?_of_mem mem
         refine ⟨.recall i, ?_⟩
-        simp only [reasonCheck, Bool.false_eq_true, if_false, found]
+        simp only [reasonCheck, Bool.false_eq_true, ite_false, found]
         exact both_accepts (require_accepts isFact) (convClaim_accepts conv)
       · cases never
   | .word .restatement, ⟨restates, mentions⟩ => by
@@ -558,7 +558,7 @@ theorem partsAssign_complete :
     obtain ⟨splits, rest'⟩ := partsAssign_complete rest
     refine ⟨partText.length :: splits, ?_⟩
     subst more
-    simp only [partsAssign, partLabel_complete label, if_true, List.drop_left',
+    simp only [partsAssign, partLabel_complete label, ite_true, List.drop_left',
       List.take_left', rest', Option.map_some]
   | _, _, _, _, _, _, _, _, _, .last label =>
     ⟨[], by simp only [partsAssign, partLabel_complete label]; rfl⟩
@@ -583,7 +583,7 @@ theorem namedCases_complete {Γ : Context} {disjuncts : List Term} {branches : L
     obtain ⟨ks, c, length, rest', accepts⟩ := namedCases_complete rest
     refine ⟨k :: ks, _, by simp [length], ?_, both_accepts (convClaim_accepts conv) accepts⟩
     simp only [namedCases, found, branch]
-    rw [if_pos ⟨given', untaken, by simp [isFact]⟩]
+    rw [ite_eq_left ⟨given', untaken, by simp [isFact]⟩]
     simp only [rest', Option.map_some]
 
 /-- In a list in increasing order, the first element with a property is the least. -/
@@ -627,12 +627,12 @@ theorem disjunctItems_complete {Γ : Context} {disjuncts : List Term} {branches 
     obtain ⟨named, c', rest', accepts'⟩ := disjunctItems_complete sorted rest
     refine ⟨ks ++ named, _, ?_, both_accepts accepts accepts'⟩
     simp only [disjunctItems, ← length, List.take_left', List.drop_left', cases', nonempty,
-      if_false, rest', Option.map_some]
+      ite_false, rest', Option.map_some]
   | _, _, _, _, _, .each remaining nonempty each rest => by
     obtain ⟨named, c, rest', accepts⟩ := disjunctItems_complete sorted rest
     refine ⟨named, _, ?_, accepts⟩
     simp only [disjunctItems, eachCase_complete each, rest']
-    rw [if_pos ⟨remaining, nonempty⟩]
+    rw [ite_eq_left ⟨remaining, nonempty⟩]
 
 /-- The branches a proof gives are in increasing order. -/
 theorem givenBranches_sorted (branches : List Branch) :
@@ -648,10 +648,10 @@ theorem omittedCheck_complete {Γ : Context} :
     by_cases omitted : proof.isOmitted = true
     · rcases each _ (List.mem_cons_self ..) omitted with impossible | holds
       · refine ⟨false :: ws, ?_⟩
-        simp only [omittedCheck, omitted, if_true, List.headD_cons, Bool.false_eq_true, if_false]
+        simp only [omittedCheck, omitted, ite_true, List.headD_cons, Bool.false_eq_true, ite_false]
         exact both_accepts (trust_accepts (t := .evident _ .falsity) impossible) accepts
       · refine ⟨true :: ws, ?_⟩
-        simp only [omittedCheck, omitted, if_true, List.headD_cons]
+        simp only [omittedCheck, omitted, ite_true, List.headD_cons]
         exact both_accepts (trust_accepts (t := .evident _ goal) holds) accepts
     · refine ⟨false :: ws, ?_⟩
       simp only [omittedCheck, omitted]
@@ -1145,7 +1145,7 @@ theorem checkRow_complete {R : Replayable} {Γ : Context} {G : Term} {text : Tex
     refine ⟨.shown, _, ?_, all_accepts fun (p : Term × Term) mem =>
       trust_accepts (J := J) (t := .implication _ p.1 p.2) (shown p mem)⟩
     simp only [checkRow, shownRow, named]
-    rw [if_pos ⟨two, completing⟩]
+    rw [ite_eq_left ⟨two, completing⟩]
   | lead => exact ⟨.lead, pass, by simp [checkRow, leadRow], pass_accepts⟩
   | statedMotive firstFact jValue three facts =>
     exact ⟨.statedMotive, pass,
@@ -1247,7 +1247,7 @@ theorem discharges_accepts : ∀ {R : Replayable} {Γ : Context} {φ : Term} {di
       simp only [dischargeCheck]
       exact require_accepts trivial⟩
   | _, _, _, _, _, .draft => ⟨none, fun _ _ _ _ _ => by
-      simp only [dischargeCheck, Bool.false_eq_true, if_false]
+      simp only [dischargeCheck, Bool.false_eq_true, ite_false]
       exact pass_accepts⟩
   | _, _, _, _, _, .inspection evident => ⟨none, fun _ _ _ _ _ => by
       simp only [dischargeCheck]
@@ -1557,9 +1557,9 @@ theorem Certificate.check_of_checkDerivation {sig : Signature} {aux : Auxiliarie
     List.all_eq_true.2 fun a mem => by
       obtain ⟨c, _, rfl⟩ := List.mem_map.1 mem
       exact suits c
-  rw [if_pos ⟨rfl, wellFormed⟩]
+  rw [ite_eq_left ⟨rfl, wellFormed⟩]
   simp only [found]
-  rw [if_pos ⟨fun c mem => ⟨⟨c, how c⟩, List.mem_map_of_mem mem, rfl⟩, fun a mem => by
+  rw [ite_eq_left ⟨fun c mem => ⟨⟨c, how c⟩, List.mem_map_of_mem mem, rfl⟩, fun a mem => by
     obtain ⟨c, mem', rfl⟩ := List.mem_map.1 mem
     exact mem'⟩]
 

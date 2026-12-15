@@ -1,5 +1,5 @@
 import ArtaReader.Almanac.Reals
-import Mathlib.Data.ENNReal.Real
+import Mathlib.Basic.ENNReal.Real
 import Mathlib.Topology.Instances.ENNReal.Lemmas
 -- extended nonnegative sums, including the value infinity.
 import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
@@ -57,7 +57,7 @@ Theorem sum_exists
   Then Summable f.
 Proof
   Then Summable f, as desired
-    := ENNReal.summable
+    := CompleteLattice.summable
 
 
 

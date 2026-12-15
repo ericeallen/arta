@@ -1,7 +1,7 @@
 # The Arta engine
 
 The engine will implement the whole of Arta. This directory is a snapshot of its source at the published commit, a
-Lean 4 project separate from [Arta Lean](../checker/README.md), on a newer Lean release. Its command, `arta check`,
+Lean 4 project separate from [Arta Lean](../checker/README.md), with its own Lean toolchain. Its command, `arta check`,
 checks an exported proof of any of the eleven published theorems; [below](#installing-and-running-arta-check) is how to
 install and run it. The [status page](../STATUS.md) says what it checks at each release.
 

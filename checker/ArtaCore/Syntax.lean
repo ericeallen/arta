@@ -38,6 +38,8 @@ inductive Written where
   | text (source : String)
   /-- A surface claim whose Have mark or contradiction witness comes from its checked telescope. -/
   | authoredClaim (formula : Written)
+  /-- A final written claim or chain with no explicit ending. Core Show is unchanged. -/
+  | bareEnding (ref : Syntax) (formula : Written)
   /-- Both parts of an explicitly typed local definition are written. -/
   | typedDefinition (type value : String)
   /-- The source of S16, before applying any coercion to its subject. -/
@@ -75,7 +77,7 @@ inductive Written where
   deriving Inhabited
 
 def Written.chainSource? : Written → Option (Array String × Option DisplayedFormula)
-  | .authoredClaim formula => formula.chainSource?
+  | .authoredClaim formula | .bareEnding _ formula => formula.chainSource?
   | .chainFormula links => some (links, none)
   | .displayedChain first later none => some (#[first.spelling] ++ later, some first)
   | _ => none

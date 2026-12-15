@@ -179,11 +179,14 @@ private def contextualClaim (context : Context) (name : Name) (formula : Written
   : CheckM (Context × Expr)).run' {}
 
 /-- C6 uses the equation exposed by this block's goal. A direct reading takes precedence. -/
-private def closesBySymmetry (context : Context) (stated goal : Expr) : CheckM Bool := do
-  if ← matchesReading context stated goal then return false
-  let equation ← context.whnfUsing .provisional goal
+private def closesBySymmetry (context : Context) (stated goal : Expr) (bare : Bool) : CheckM Bool := do
+  let convertible (a b : Expr) := if bare then context.withReducibleFormulas (isDefEq a b)
+    else matchesReading context a b
+  if ← convertible stated goal then return false
+  let equation ← if bare then context.withReducibleFormulas (Meta.whnf goal)
+    else context.whnfUsing .provisional goal
   let some (type, lhs, rhs) := equation.eq? | return false
-  matchesReading context stated (mkApp3 equation.getAppFn type rhs lhs)
+  convertible stated (mkApp3 equation.getAppFn type rhs lhs)
 
 private def contextualDefine (context : Context) (name : Name) (term : Written) : TermElabM Context := (do
   let value ← context.readWrittenUsing .provisional term (formulaRoot := some false)
@@ -251,14 +254,18 @@ partial def lowerContextualProof {σ : Type}
     let latest ← (resolveFactUsing .provisional context .this).run' {}
     let refs := cited.set! 0 (.label (context.telescope.get! latest.fvarId!).userName)
     return .show {reason with facts := .only refs} (.authoredClaim .contradictionGoal) syntaxWitness
-  | .show reason formula justification =>
+  | .show reason written justification =>
+    let (formula, bare) := match written with
+      | .bareEnding _ formula => (formula, true)
+      | other => (other, false)
     -- A final claim still has written prose to check when its justification is a term.
     -- Its universe levels remain open until the artifact supplies the occurrence record.
     let type ← if formula matches .currentGoal then pure goal else
       context.readWrittenUsing .provisional formula (some (.sort .zero)) |>.run' {}
     let origin ← if formula matches .currentGoal then pure context.goalSource else (context.formulaSource formula type).run' {}
-    let shown := Proof.show reason formula (← lowerContextualObligation resolve {context with goalSource := origin} type justification)
-    if !(formula matches .currentGoal) && (← (closesBySymmetry context type goal).run' {}) then
+    let shown := Proof.show reason written (← lowerContextualObligation resolve {context with goalSource := origin} type justification)
+    if !(formula matches .currentGoal) && !(bare && formula.isChainFormula) &&
+        (← (closesBySymmetry context type goal bare).run' {}) then
       return .suffices {facts := .only #[], results := .only #[]} formula (.term "Eq.symm") shown
     return shown
   | .suffices reason formula justification rest =>

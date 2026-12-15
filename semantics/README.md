@@ -3,6 +3,19 @@
 Eric Allen\
 Two Sigma
 
+<!-- BEGIN ARTA TRACKS -->
+Arta has two tracks. Arta Lean checks by running your file's Lean, so it is for authors you trust. The Arta engine
+reads the text against a fixed grammar and runs none of the author's code, so it is safe for strangers' proofs.
+
+- **Arta Lean** checks a file of theorems and proofs that you write, with `arta-lean check FILE`, and a new proof of
+  one of eleven indexed theorems from Axler, with `arta-lean check FILE --theorem T`. Arta Lean is for cooperative
+  authors. Checking an author file runs its Lean code. Use only files you trust.
+- **The Arta engine** checks an exported Lean proof of one of the same eleven theorems against its statement page,
+  with `arta check PAGE --theorem T --export FILE`. It does not read written proofs yet.
+
+[How to use each track](../README.md#arta-lean-and-the-arta-engine)
+<!-- END ARTA TRACKS -->
+
 ## 1. Introduction
 
 In Arta, an author writes a proof for Lean 4 [[7]](#ref-7) in the sentences of a textbook. The author can give the *justification* of a claim on a line beginning with `:=`, which the rendered page folds away, or as an indented proof. Lean's kernel checks the term assembled from the sentences and their justifications. The Arta checker also checks the citations and connectives. For example, “By 6.12” requires that the result numbered 6.12 occur in the term that justifies the sentence, and “Hence” requires that some fact already in scope occur in it.
@@ -437,7 +450,7 @@ In case analysis, the telescope of entries to copy holds both the definition and
 
 A reason gives a lower bound on what occurs in that term. For example, any fact in scope can meet the condition on $`\mathsf{hence}`$. Even a redundant mention of a cited fact meets the occurrence test, which we decide by inspecting this term. To show that the fact is dispensable, one could exhibit another proof that omits it. The surface language also requires the occurrence test on the normalized term. For example, pruning an unused local definition removes a fact mentioned only in its definiens.
 
-**In Bessel's proof.** The reason of “Hence $`\langle\!\langle w, u\rangle\!\rangle = 0`$” is $`(\mathsf{hence}; \emptyset; \emptyset)`$, and it is met because $`h_2`$ occurs in the term that `simp only` returns. The reason of the last chain is $`(\mathsf{plain}; \emptyset; \mathtt{pythagoras})`$, and it is met by the term of the whole block, in which `pythagoras` occurs through link $`b_1`$. The reason of link $`b_3`$ cites `norm_sq_orthonormal_combination`, which occurs in its term. The [example's README](../examples/bessel_6_26/README.md) records altered copies of the file that a prototype checker refused. In two of them, a reason cites a result absent from the term of its obligation. In the first, line 24 reads “using 6.12”; the term of $`b_3`$ does not mention `pythagoras`, so the reason of $`b_3`$ is not met. In the second, line 20 reads “By `inner_sub_first`”; that result occurs in the term of $`a_1`$, but not in the block of the last chain. With “By 6.24” at line 20, in contrast, the chain's reason is met, through $`b_3`$.
+**In Bessel's proof.** The reason of “Hence $`\langle\!\langle w, u\rangle\!\rangle = 0`$” is $`(\mathsf{hence}; \emptyset; \emptyset)`$, and it is met because $`h_2`$ occurs in the term that `simp only` returns. The reason of the last chain is $`(\mathsf{plain}; \emptyset; \mathtt{pythagoras})`$, and it is met by the term of the whole block, in which `pythagoras` occurs through link $`b_1`$. The reason of link $`b_3`$ cites `norm_sq_orthonormal_combination`, which occurs in its term. The [example's README](../examples/bessel_6_26/README.md) records altered copies of the file that Arta Lean refused. In two of them, a reason cites a result absent from the term of its obligation. In the first, line 24 reads “using 6.12”; the term of $`b_3`$ does not mention `pythagoras`, so the reason of $`b_3`$ is not met. In the second, line 20 reads “By `inner_sub_first`”; that result occurs in the term of $`a_1`$, but not in the block of the last chain. With “By 6.24” at line 20, in contrast, the chain's reason is met, through $`b_3`$.
 
 **References.** A sentence refers to a fact by a label; by $`\mathsf{this}`$, the last fact of the telescope that is not the equation of a definition; or by a quotation $`\text{‹}\varphi\text{›}`$, the last fact whose formula is the reading of $`\varphi`$ up to bound names and binder visibility. Thus `‹∀ x : Nat, x = x›` also quotes a fact stated as `∀ {x : Nat}, x = x`. A reference is resolved in the telescope of its sentence, and nothing is unfolded to resolve it. A marked fact is skipped by $`\mathsf{this}`$ only: it still counts as a fact for $`\mathsf{hence}`$, and the brackets of a closer may name it. In Bessel's proof, $`\text{‹}v = u + w\text{›}`$ at line 21 resolves to $`h_1`$.
 
@@ -1016,7 +1029,7 @@ Finally the checker closes the statement and $e$ over the starting telescope. It
 
 **What the kernel checks.** The kernel checks each read or supplied term where the rule requires it, including a closer's term in its restricted telescope and signature. It decides the $`\equiv`$ and $`\searrow`$ premises and checks the closed term at the statement. The Arta checker inspects terms and parse trees to decide the reasons, the “free in” premises, and the conditions $`\mathrm{raw}`$ and $`\mathrm{stated}`$. It also checks where arguments come from (H6). In a stated term, each non-instance proof argument must be a fact of the telescope whose formula is exactly the argument's type. The checker limits instance resolution to the instances offered by $L$.
 
-The released Bessel example records a run of the prototype in [`../checker/`](../checker/README.md), whose parser covers the theorem and proof forms used in the examples. The file [`checker-record.json`](../examples/bessel_6_26/checker-record.json) reports 18,250 kernel calls and agreement between the reconstructed term and the declaration that the kernel accepted. Replaying the run requires that prototype and the imported libraries.
+The released Bessel example records a run of Arta Lean, in [`../checker/`](../checker/README.md), whose parser for indexed manuscripts covers the theorem and proof forms used in the examples. The file [`checker-record.json`](../examples/bessel_6_26/checker-record.json) reports 18,250 kernel calls and agreement between the reconstructed term and the declaration that the kernel accepted. Replaying the run requires that version of Arta Lean and the imported libraries.
 
 **The trusted base.** The verdict depends on six things. The first two are (1) Lean's kernel and its three standard axioms and (2) the host reader, including the notations, coercions, instances and term elaborators exported by the imports. The reader determines which expression a written formula denotes.
 

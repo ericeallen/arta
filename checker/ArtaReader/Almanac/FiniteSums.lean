@@ -1,6 +1,6 @@
 import ArtaReader.Almanac.FiniteSets
 import ArtaReader.Almanac.Reals
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 import Mathlib.Algebra.Order.BigOperators.GroupWithZero.List
 import Mathlib.Algebra.BigOperators.Finsupp.Basic
 import Mathlib.Data.Finsupp.Defs
@@ -108,7 +108,7 @@ Proof
   Because ∀ a ∈ U, ∀ b ∈ U, a + b ∈ U, ∀ a b, a ∈ U → b ∈ U → a + b ∈ U
     := fun a b ha hb ↦ (‹∀ a ∈ U, ∀ b ∈ U, a + b ∈ U›) a ha b hb
   Because 0 ∈ U ∧ (∀ i ∈ S, g i ∈ U), ∑ i ∈ S, g i ∈ U, as desired, since ∀ a b, a ∈ U → b ∈ U → a + b ∈ U
-    := Finset.sum_induction g U (‹∀ a b, a ∈ U → b ∈ U → a + b ∈ U›)
+    := Finset.sum_induction g (Membership.mem U) (‹∀ a b, a ∈ U → b ∈ U → a + b ∈ U›)
       (‹0 ∈ U ∧ (∀ i ∈ S, g i ∈ U)›).1 (‹0 ∈ U ∧ (∀ i ∈ S, g i ∈ U)›).2
 
 Theorem sum_filter_nonzero
@@ -512,7 +512,7 @@ Proof
   We claim that ∀ j : Fin m, g j.val = f j
     Let j ∈ Fin m
     Then g j.val = f j
-      := dif_pos j.isLt
+      := dite_eq_left j.isLt
   We have (∑ j, f j) = ∑ i ∈ range m, g i, and call this hwhole
     := by
       rw [← Fin.sum_univ_eq_sum_range]
@@ -525,7 +525,7 @@ Proof
     Then f (Arta.Almanac.FiniteSets.takeIndex v k i) = g i.val
       := by
         unfold g
-        rw [dif_pos ‹i.val < m›]
+        rw [dite_eq_left ‹i.val < m›]
         exact rfl
   We have (∑ i, f (Arta.Almanac.FiniteSets.takeIndex v k i)) =
       ∑ i : Fin (((List.ofFn v).take k.val).length), g i.val, and call this hterms
@@ -554,7 +554,7 @@ Proof
         g i = 0, since ∀ j, k < j → f j = 0
       := by
         unfold g
-        rw [dif_pos (‹k.val < i ∧ i < m›).2]
+        rw [dite_eq_left (‹k.val < i ∧ i < m›).2]
         exact (‹∀ j, k < j → f j = 0›) ⟨i, (‹k.val < i ∧ i < m›).2⟩ (‹k.val < i ∧ i < m›).1
   We have (∑ i ∈ range m, g i) = ∑ i ∈ range (k.val + 1), g i
     := (Finset.sum_subset ‹range (k.val + 1) ⊆ range m› this).symm
@@ -646,10 +646,10 @@ Proof
     We consider the cases of j.val < m
     Case j.val < m
       Then Arta.Almanac.FiniteSets.padFinite a n j ⋅ f j.val = g j.val
-        := by simp only [Arta.Almanac.FiniteSets.padFinite, g, dif_pos ‹j.val < m›]
+        := by simp only [Arta.Almanac.FiniteSets.padFinite, g, dite_eq_left ‹j.val < m›]
     Case ¬ j.val < m
       Then Arta.Almanac.FiniteSets.padFinite a n j ⋅ f j.val = g j.val
-        := by simp only [Arta.Almanac.FiniteSets.padFinite, g, dif_neg ‹¬ j.val < m›, zero_mul]
+        := by simp only [Arta.Almanac.FiniteSets.padFinite, g, dite_eq_right ‹¬ j.val < m›, zero_mul]
   We have (∑ j : Fin n, Arta.Almanac.FiniteSets.padFinite a n j ⋅ f j.val) =
       ∑ j ∈ range n, g j, and call this hwhole
     := by rw [← Fin.sum_univ_eq_sum_range g n]; exact Finset.sum_congr rfl (fun j _ ↦ this j)
@@ -659,13 +659,13 @@ Proof
     We have ¬ j < m
       := by simp only [Finset.mem_range] at *; exact ‹¬ j < m›
     Then g j = 0
-      := dif_neg this
+      := dite_eq_right this
   Because m ≤ n, range m ⊆ range n
     := Finset.range_mono (‹m ≤ n›)
   We have (∑ j ∈ range n, g j) = ∑ j ∈ range m, g j, and call this htrim
     := (Finset.sum_subset this ‹∀ j ∈ range n, j ∉ range m → g j = 0›).symm
   We have (∑ j ∈ range m, g j) = ∑ j : Fin m, a j ⋅ f j.val
-    := by rw [← Fin.sum_univ_eq_sum_range g m]; exact Finset.sum_congr rfl (fun j _ ↦ dif_pos j.isLt)
+    := by rw [← Fin.sum_univ_eq_sum_range g m]; exact Finset.sum_congr rfl (fun j _ ↦ dite_eq_left j.isLt)
   Then (∑ j : Fin n, Arta.Almanac.FiniteSets.padFinite a n j ⋅ f j.val) =
       ∑ j : Fin m, a j ⋅ f j.val using hwhole and htrim
     := by rw [hwhole, htrim, this]
@@ -793,7 +793,7 @@ Proof
   We have k ≠ 0
     := Fin.val_ne_iff.mp (by simp only [Fin.val_zero]; omega)
   We have g k = f k
-    := if_neg this
+    := ite_eq_right this
   We claim that ∀ i : Fin (n + 1),
       (if i = k then 0 else g i) = if k.val < i.val then f i else 0
     Let i ∈ Fin (n + 1)
@@ -802,19 +802,19 @@ Proof
       We have ¬ k.val < i.val
         := by rw [this]; omega
       Then 0 = if k.val < i.val then f i else 0
-        := (if_neg this).symm
+        := (ite_eq_right this).symm
     Case ¬ i = k
       We consider the cases of i = 0
       Case i = 0
         We have ¬ k.val < i.val
           := by rw [this]; simp only [Fin.val_zero]; omega
         Then g i = if k.val < i.val then f i else 0
-          := by rw [if_neg this]; exact if_pos ‹i = 0›
+          := by rw [ite_eq_right this]; exact ite_eq_left ‹i = 0›
       Case ¬ i = 0
         We consider the cases of k.val < i.val
         Case k.val < i.val
           Then g i = f i
-            := if_neg ‹i ≠ 0›
+            := ite_eq_right ‹i ≠ 0›
         Case ¬ k.val < i.val
           We have i.val ≠ (0 : Fin (n + 1)).val
             := Fin.val_ne_iff.mpr ‹i ≠ 0›
@@ -829,7 +829,7 @@ Proof
           Then f i = 0
             := (‹∀ i, 0 < i.val → i.val < k.val → f i = 0›) i ‹0 < i.val› ‹i.val < k.val›
           Then g i = 0
-            := by rw [← this]; exact if_neg ‹i ≠ 0›
+            := by rw [← this]; exact ite_eq_right ‹i ≠ 0›
   By sum_equal, (∑ i, if i = k then 0 else g i) =
       ∑ i, if k.val < i.val then f i else 0
     := sum_equal (S := Finset.univ) (fun i _ ↦ this i)
@@ -1070,7 +1070,7 @@ Theorem fin_reverse_difference
   Then (i - j).val = n - (j - i).val.
 Proof
   Because j - i ≠ 0, (i - j).val = n - (j - i).val, as desired
-    := by rw [← neg_sub j i, Fin.val_neg, if_neg (‹j - i ≠ 0›)]
+    := by rw [← neg_sub j i, Fin.val_neg, ite_eq_right (‹j - i ≠ 0›)]
 
 /-- The interval `(a, b]` of `Fin n` has `b - a` elements. -/
 Theorem fin_interval_card
@@ -1318,7 +1318,7 @@ Proof
           F i = G i, since ∀ k : Fin m, ∀ j : Fin n, k.val = j.val → f k = g j
         := by
           unfold F G
-          rw [dif_pos (‹i < m ∧ i < n›).1, dif_pos (‹i < m ∧ i < n›).2]
+          rw [dite_eq_left (‹i < m ∧ i < n›).1, dite_eq_left (‹i < m ∧ i < n›).2]
           exact (‹∀ i : Fin m, ∀ j : Fin n, i.val = j.val → f i = g j›)
             ⟨i, (‹i < m ∧ i < n›).1⟩ ⟨i, (‹i < m ∧ i < n›).2⟩ rfl
     Case i < m ∧ ¬ i < n
@@ -1328,8 +1328,8 @@ Proof
           F i = G i, since ∀ k : Fin m, n ≤ k.val → f k = 0
         := by
           unfold F G
-          rw [dif_pos (‹i < m ∧ ¬ i < n›).1,
-            dif_neg (‹i < m ∧ ¬ i < n›).2]
+          rw [dite_eq_left (‹i < m ∧ ¬ i < n›).1,
+            dite_eq_right (‹i < m ∧ ¬ i < n›).2]
           exact (‹∀ i : Fin m, n ≤ i.val → f i = 0›)
             ⟨i, (‹i < m ∧ ¬ i < n›).1⟩ ‹n ≤ i›
     Case i < n ∧ ¬ i < m
@@ -1339,23 +1339,23 @@ Proof
           F i = G i, since ∀ j : Fin n, m ≤ j.val → g j = 0
         := by
           unfold F G
-          rw [dif_neg (‹i < n ∧ ¬ i < m›).2,
-            dif_pos (‹i < n ∧ ¬ i < m›).1]
+          rw [dite_eq_right (‹i < n ∧ ¬ i < m›).2,
+            dite_eq_left (‹i < n ∧ ¬ i < m›).1]
           exact ((‹∀ j : Fin n, m ≤ j.val → g j = 0›)
             ⟨i, (‹i < n ∧ ¬ i < m›).1⟩ ‹m ≤ i›).symm
     Case ¬ i < m ∧ ¬ i < n
       By the definitions of F and G, F i
           = 0
-            := by rw [F_def]; exact dif_neg (‹¬ i < m ∧ ¬ i < n›).1
+            := by rw [F_def]; exact dite_eq_right (‹¬ i < m ∧ ¬ i < n›).1
           = G i
-            := by rw [G_def]; simp only [dif_neg (‹¬ i < m ∧ ¬ i < n›).2]
+            := by rw [G_def]; simp only [dite_eq_right (‹¬ i < m ∧ ¬ i < n›).2]
   We have (∑ i ∈ range (max m n), F i) = ∑ i ∈ range (max m n), G i,
       and call this hcommon
     := Finset.sum_congr rfl (fun i _ ↦ this i)
   We claim that ∀ i : Fin m, F i.val = f i
     Let i ∈ Fin m
     Then F i.val = f i
-      := dif_pos i.isLt
+      := dite_eq_left i.isLt
   We have (∑ i, f i) = ∑ i : Fin m, F i.val, and call this hfTerms
     := (Finset.sum_congr rfl (fun i _ ↦ this i)).symm
   We have (∑ i, f i) = ∑ i ∈ range m, F i, and call this hfSum using hfTerms
@@ -1363,7 +1363,7 @@ Proof
   We claim that ∀ j : Fin n, G j.val = g j
     Let j ∈ Fin n
     Then G j.val = g j
-      := dif_pos j.isLt
+      := dite_eq_left j.isLt
   We have (∑ j, g j) = ∑ j : Fin n, G j.val, and call this hgTerms
     := (Finset.sum_congr rfl (fun j _ ↦ this j)).symm
   We have (∑ j, g j) = ∑ j ∈ range n, G j, and call this hgSum using hgTerms
@@ -1374,7 +1374,7 @@ Proof
     We have ¬ i < m
       := mt Finset.mem_range.mpr ‹i ∉ range m›
     Then F i = 0
-      := dif_neg this
+      := dite_eq_right this
   We have (∑ i ∈ range m, F i) = ∑ i ∈ range (max m n), F i,
       and call this hfExtended
     := Finset.sum_subset (by simp) (fun i _ hi ↦ this i hi)
@@ -1384,7 +1384,7 @@ Proof
     We have ¬ j < n
       := mt Finset.mem_range.mpr ‹j ∉ range n›
     Then G j = 0
-      := dif_neg this
+      := dite_eq_right this
   We have (∑ j ∈ range n, G j) = ∑ j ∈ range (max m n), G j,
       and call this hgExtended
     := Finset.sum_subset (by simp) (fun j _ hj ↦ this j hj)
@@ -1571,7 +1571,7 @@ Proof
   Then (∑ j ∈ Finset.univ.filter (fun j ↦ j < k.castSucc), f j) =
       ∑ j ∈ Finset.univ.filter (fun j ↦ j < k), f j.castSucc, as desired
     := by simp only [Finset.sum_filter, Fin.sum_univ_castSucc, Fin.castSucc_lt_castSucc_iff,
-      this, if_false, add_zero]
+      this, ite_false, add_zero]
 
 Theorem sum_filter_last
   Let n ∈ ℕ and f : Fin (n + 1) → A.
@@ -1581,7 +1581,7 @@ Proof
   Then (∑ j ∈ Finset.univ.filter (fun j ↦ j < Fin.last n), f j) =
       ∑ j : Fin n, f j.castSucc, as desired
     := by simp only [Finset.sum_filter, Fin.sum_univ_castSucc, Fin.castSucc_lt_last,
-      if_true, lt_self_iff_false, if_false, add_zero]
+      ite_true, lt_self_iff_false, ite_false, add_zero]
 
 end InitialSum
 
@@ -2060,7 +2060,7 @@ Proof
     Then (∑ r : Fin (d l), ∑ t : Fin (d l),
         C l r t) = 0, as desired
       := by simp only [C,‹∀ l, l ≠ k → ∀ t : Fin (d l), finSigmaFinEquiv ⟨k, s⟩ ≠ finSigmaFinEquiv ⟨l, t⟩› l this,
-        and_false, if_false, Finset.sum_const_zero]
+        and_false, ite_false, Finset.sum_const_zero]
   By sum_only, (∑ l, ∑ r : Fin (d l), ∑ t : Fin (d l),
       C l r t) =
       ∑ r : Fin (d k), ∑ t : Fin (d k),
@@ -2074,7 +2074,7 @@ Proof
         C k r t) =
         if i = finSigmaFinEquiv ⟨k, r⟩ then B k r s else 0, as desired
       := by simp only [C, finSigmaFinEquiv.injective.eq_iff, Sigma.mk.inj_iff, heq_eq_eq,
-        ite_and, Finset.sum_ite_irrel, Finset.sum_ite_eq, Finset.mem_univ, if_true, Finset.sum_const_zero]
+        ite_and, Finset.sum_ite_irrel, Finset.sum_ite_eq, Finset.mem_univ, ite_true, Finset.sum_const_zero]
   Then (∑ l, ∑ r : Fin (d l), ∑ t : Fin (d l), C l r t) =
       ∑ r : Fin (d k), if i = finSigmaFinEquiv ⟨k, r⟩ then B k r s else 0, as desired
     := by
@@ -2114,7 +2114,7 @@ Proof
   We claim that ∀ r, (∑ i, h i (g i r)) = h (e r) (b r)
     Let r ∈ Y
     Then (∑ i, h i (g i r)) = h (e r) (b r), as desired
-      := by simp only [g, apply_ite, ‹∀ i, h i 0 = 0›, Finset.sum_ite_eq', Finset.mem_univ, if_true]
+      := by simp only [g, apply_ite, ‹∀ i, h i 0 = 0›, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
   Then (∑ i, h i (∑ r, g i r)) = ∑ r, h (e r) (b r), as desired
     := by
       rw [‹(∑ i, h i (∑ r, g i r)) = ∑ i, ∑ r, h i (g i r)›,
@@ -2212,7 +2212,7 @@ Proof
       Then a = b, a contradiction
         := ‹i.val = a ∧ i.val = b›.1.symm.trans ‹i.val = a ∧ i.val = b›.2
     Thus (∑ i : Fin n, if i.val = a ∧ i.val = b then x else 0) = 0
-      := by simp only [this, if_false, Finset.sum_const_zero]
+      := by simp only [this, ite_false, Finset.sum_const_zero]
 
 end CoordinateSums
 
@@ -2331,20 +2331,20 @@ Proof
         Then i + j ≠ k
           := by omega
         Then (if i + j = k then f i j else 0) = 0
-          := if_neg this
+          := ite_eq_right this
       We have i + (k - i) = k
         := by omega
       By outside_entry, (∑ j ∈ Finset.range (m + 1), if i + j = k then f i j else 0) = f i (k - i)
         := by
           rw [Finset.sum_eq_single_of_mem (k - i) ‹k - i ∈ Finset.range (m + 1)› outside_entry]
-          exact if_pos this
+          exact ite_eq_left this
     Case ¬ i ≤ k
       We claim that (∀ j ∈ Finset.range (m + 1), (if i + j = k then f i j else 0) = 0)
         Let j ∈ Finset.range (m + 1)
         We have i + j ≠ k
           := by omega
         Then (if i + j = k then f i j else 0) = 0
-          := if_neg this
+          := ite_eq_right this
       Then (∑ j ∈ Finset.range (m + 1), if i + j = k then f i j else 0) = 0
         := Finset.sum_eq_zero this
   By inner_sum and sum_equal,
@@ -2907,7 +2907,7 @@ theorem paired_indicator {I J K R : Type*} [DecidableEq I] [DecidableEq J] [Deci
           := Prod.ext ‹(e i).1 = (e j).1› this
         This is a contradiction
       Hence (1 : R) ⋅ (if (e i).2 = (e j).2 then 1 else 0) = 0
-        := by rw [if_neg this]; exact mul_zero _
+        := by rw [ite_eq_right this]; exact mul_zero _
     Case ¬ (e i).1 = (e j).1
       Then (0 : R) ⋅ (if (e i).2 = (e j).2 then 1 else 0) = 0
         := zero_mul _
@@ -2948,7 +2948,7 @@ Proof
     Choose k ∈ Fin m such that e i k ≠ e j k
       := this
     We have (if e i k = e j k then (1 : R) else 0) = 0
-      := if_neg this
+      := ite_eq_right this
     We have k ∈ Finset.univ
       := Finset.mem_univ k
     Hence (∏ k, if e i k = e j k then (1 : R) else 0) = 0
@@ -3043,7 +3043,7 @@ Theorem product_monotone
   Then (∏ k, a k) ≤ ∏ k, b k.
 Proof
   Because ∀ k, 0 ≤ a k, (∏ k, a k) ≤ ∏ k, b k, as desired, since ∀ k, a k ≤ b k
-    := Finset.prod_le_prod (fun k _ ↦ (‹∀ k, 0 ≤ a k›) k) (fun k _ ↦ (‹∀ k, a k ≤ b k›) k)
+    := Finset.prod_le_prod₀ (fun k _ ↦ (‹∀ k, 0 ≤ a k›) k) (fun k _ ↦ (‹∀ k, a k ≤ b k›) k)
 
 Theorem product_enumeration
   Let X be a set.

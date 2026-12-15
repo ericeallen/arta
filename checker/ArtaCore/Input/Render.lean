@@ -33,7 +33,7 @@ private def writtenText : Written → String
   | .factType fact => s!"[type of {fact}]"
   | .pointwiseRange _ range => range
   | .pointwiseProperty _ index _ property => s!"∀ {index}, {property}"
-  | .authoredClaim value => writtenText value
+  | .authoredClaim value | .bareEnding _ value => writtenText value
   | .typedDefinition type value => s!"({value} : {type})"
   | .caseSubject _ arm => arm
   | .text source => source

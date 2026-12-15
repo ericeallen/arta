@@ -8,7 +8,7 @@ import ArtaReader.ProsePhrases
 /-!
 # Strict prose in visible ArtaReader text
 
-These migration findings are warnings in `arta check` by default. Strict mode also
+These migration findings are warnings in `arta-lean check` by default. Strict mode also
 rejects them during elaboration. Justifications and syntax quotations are not reader text.
 -/
 

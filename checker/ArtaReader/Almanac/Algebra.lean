@@ -431,7 +431,7 @@ theorem quotient_coefficient {ι : Type*} (I : _root_.Ideal (MvPolynomial ι K))
 /-- Expose the standard semiring to instance search for nested polynomial quotients. -/
 noncomputable instance (priority := high) polynomialQuotientSemiring {ι : Type*}
     (I : _root_.Ideal (MvPolynomial ι K)) : Semiring (_root_.Polynomial (MvPolynomial ι K ⧸ I)) :=
-  @CommSemiring.toSemiring _ (@CommRing.toCommSemiring _ _root_.Polynomial.commRing)
+  @CommSemiring.toSemiring _ (@CommRing.toCommSemiring _ AddMonoidAlgebra.commRing)
 
 /-- Taking a coefficient quotient commutes with adjoining one indeterminate. -/
 theorem quotient_stages_unique {n : ℕ}
@@ -620,13 +620,13 @@ theorem quotient_generator_zero {ι : Type*} (r : MvPolynomial ι K) :
 theorem quotient_two_linear_relation (h x y : K) :
     let I : _root_.Ideal (MvPolynomial (Fin 2) K) :=
       _root_.Ideal.span {MvPolynomial.C h * MvPolynomial.X 1 -
-        MvPolynomial.C y * MvPolynomial.X 0 - MvPolynomial.C x}
+                        MvPolynomial.C y * MvPolynomial.X 0 - MvPolynomial.C x}
     algebraMap K (MvPolynomial (Fin 2) K ⧸ I) h * _root_.Ideal.Quotient.mk I (MvPolynomial.X 1) -
       algebraMap K (MvPolynomial (Fin 2) K ⧸ I) y * _root_.Ideal.Quotient.mk I (MvPolynomial.X 0) =
       algebraMap K (MvPolynomial (Fin 2) K ⧸ I) x := by
   Define I : _root_.Ideal (MvPolynomial (Fin 2) K) =
     _root_.Ideal.span {MvPolynomial.C h ⋅ MvPolynomial.X 1 -
-      MvPolynomial.C y ⋅ MvPolynomial.X 0 - MvPolynomial.C x}
+                      MvPolynomial.C y ⋅ MvPolynomial.X 0 - MvPolynomial.C x}
   Note that _root_.Ideal.Quotient.mk I
       (MvPolynomial.C h ⋅ MvPolynomial.X 1 -
         MvPolynomial.C y ⋅ MvPolynomial.X 0 - MvPolynomial.C x) = 0
@@ -964,12 +964,12 @@ arta_plumbing "Prop-valued instances"
   NonUnitalAlgSemiHomClass.toDistribMulActionSemiHomClass, NonUnitalAlgSemiHomClass.toMulHomClass,
   SemilinearMapClass.toAddHomClass
 arta_plumbing "data that holds proofs"
-  AddMonoidAlgebra.instMul, AlgEquiv.instFunLike, AlgEquiv.symm, AlgEquiv.toAlgHom, AlgEquiv.trans,
+  AddMonoidAlgebra.instMul, AddMonoidAlgebra.zero, AlgEquiv.instFunLike, AlgEquiv.symm,
+  AlgEquiv.toAlgHom, AlgEquiv.trans,
   AlgHom.funLike, Derivation.instAdd, Derivation.instFunLike, Derivation.instSMul,
   Derivation.instSub, Finsupp.instAdd, Ideal.Quotient.mk, Ideal.Quotient.mkₐ, Ideal.map, Ideal.span,
   MvPolynomial.C, MvPolynomial.X, MvPolynomial.aeval, MvPolynomial.pderiv, Polynomial.C,
-  Polynomial.X, Polynomial.instAdd, Polynomial.instMul, Polynomial.instNatCast, Polynomial.instNeg,
-  Polynomial.instOne, Polynomial.instSub, Polynomial.map, Submodule.instTop
+  Polynomial.X, Polynomial.map, Submodule.instTop
 -- END scope plumbing
 
 end Arta.Almanac.Algebra

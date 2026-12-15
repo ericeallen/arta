@@ -99,13 +99,13 @@ run_cmd liftTermElabM do
   for (sentence, proof) in [("Choose z : ℕ such that z = 0", "⟨0, rfl⟩"),
       ("there is z ∈ ℕ such that z = 0", "⟨0, rfl⟩"), ("If (1 : ℕ) = 0, then (2 : ℕ) = 2", "rfl")] do
     refuses i sentence goal ("  Remark: " ++ sentence ++ " := " ++ proof ++ finish)
-      "outside this release's prototype: a non-claim Remark (remarks)"
+      "outside the indexed grammar: a non-claim Remark (remarks)"
 
 run_cmd liftTermElabM do
   let i ← fixture
   refuses i "justified Take" "∃ z : ℕ, z = 0"
     "  Take 0 := rfl\n  Then (0 : ℕ) = 0 := rfl"
-    "outside this release's prototype: Take with a justification (witness justifications)"
+    "outside the indexed grammar: Take with a justification (witness justifications)"
 
 private def uniqueWitness (take : String) : String :=
   "  It suffices to show ∃! z : ℕ, z = 0 := fun h ↦ Exists.elim h (fun z hz ↦ Exists.intro z (And.left hz))\n  " ++

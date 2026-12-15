@@ -379,11 +379,11 @@ Proof
   Case i.val < k.val
     Then ((List.ofFn v).eraseIdx k.val).get i = v (eraseIndex v k i), as desired
       := by simp only [List.get_eq_getElem, List.getElem_eraseIdx,
-        dif_pos ‹i.val < k.val›, List.getElem_ofFn, eraseIndex, if_pos ‹i.val < k.val›]
+        dite_eq_left ‹i.val < k.val›, List.getElem_ofFn, eraseIndex, ite_eq_left ‹i.val < k.val›]
   Case ¬ i.val < k.val
     Then ((List.ofFn v).eraseIdx k.val).get i = v (eraseIndex v k i), as desired
       := by simp only [List.get_eq_getElem, List.getElem_eraseIdx,
-        dif_neg ‹¬ i.val < k.val›, List.getElem_ofFn, eraseIndex, if_neg ‹¬ i.val < k.val›]
+        dite_eq_right ‹¬ i.val < k.val›, List.getElem_ofFn, eraseIndex, ite_eq_right ‹¬ i.val < k.val›]
 
 Theorem eraseIndex_ne
   Let m ∈ ℕ and v : Fin m → A and k ∈ Fin m.
@@ -393,10 +393,10 @@ Proof
   We consider the cases of i.val < k.val
   Case i.val < k.val
     Then eraseIndex v k i ≠ k, as desired
-      := by simp only [ne_eq, Fin.ext_iff, eraseIndex, if_pos ‹i.val < k.val›]; omega
+      := by simp only [ne_eq, Fin.ext_iff, eraseIndex, ite_eq_left ‹i.val < k.val›]; omega
   Case ¬ i.val < k.val
     Then eraseIndex v k i ≠ k, as desired
-      := by simp only [ne_eq, Fin.ext_iff, eraseIndex, if_neg ‹¬ i.val < k.val›]; omega
+      := by simp only [ne_eq, Fin.ext_iff, eraseIndex, ite_eq_right ‹¬ i.val < k.val›]; omega
 
 Theorem ofFn_eraseIdx_index
   Let m ∈ ℕ and v : Fin m → A and k ∈ Fin m.
@@ -428,7 +428,7 @@ Proof
     Hence eraseIndex v k i = j
       := by
         rw [Fin.ext_iff]
-        simp only [eraseIndex, if_pos ‹i.val < k.val›]
+        simp only [eraseIndex, ite_eq_left ‹i.val < k.val›]
         exact ‹i.val = j.val›
     By get_eraseIndex, ((List.ofFn v).eraseIdx k.val).get i = v j, as desired
       := by rw [get_eraseIndex, ‹eraseIndex v k i = j›]
@@ -447,7 +447,7 @@ Proof
     Hence eraseIndex v k i = j
       := by
         rw [Fin.ext_iff]
-        simp only [eraseIndex, if_neg ‹¬ i.val < k.val›]
+        simp only [eraseIndex, ite_eq_right ‹¬ i.val < k.val›]
         exact ‹i.val + 1 = j.val›
     By get_eraseIndex, ((List.ofFn v).eraseIdx k.val).get i = v j, as desired
       := by rw [get_eraseIndex, ‹eraseIndex v k i = j›]
@@ -463,7 +463,7 @@ Proof
     Because i.val = j.val, ((List.ofFn v).eraseIdx k.val).get i = v (k.succAbove j), as desired, since i.val < k.val
       := by
         simp only [List.get_eq_getElem, List.getElem_eraseIdx,
-          dif_pos ‹i.val < k.val›, List.getElem_ofFn]
+          dite_eq_left ‹i.val < k.val›, List.getElem_ofFn]
         rw [Fin.succAbove_of_castSucc_lt k j
           (show j.castSucc < k from by simp only [Fin.lt_def, Fin.val_castSucc]; omega)]
         simp only [(‹i.val = j.val›)]
@@ -472,7 +472,7 @@ Proof
     Because i.val = j.val, ((List.ofFn v).eraseIdx k.val).get i = v (k.succAbove j), as desired, since ¬ i.val < k.val
       := by
         simp only [List.get_eq_getElem, List.getElem_eraseIdx,
-          dif_neg ‹¬ i.val < k.val›, List.getElem_ofFn]
+          dite_eq_right ‹¬ i.val < k.val›, List.getElem_ofFn]
         rw [Fin.succAbove_of_le_castSucc k j
           (show k ≤ j.castSucc from by simp only [Fin.le_def, Fin.val_castSucc]; omega)]
         simp only [(‹i.val = j.val›)]
@@ -672,7 +672,7 @@ Proof
   By takeIndex_lt, takeIndex v k i < k
     := takeIndex_lt (v := v) (k := k) i
   Then extendTakeCoeff v k b (takeIndex v k i) = b i, as desired
-    := dif_pos this
+    := dite_eq_left this
 
 Theorem extendTakeCoeff_at_boundary
   Let m ∈ ℕ and v : Fin m → A and k ∈ Fin m.
@@ -680,7 +680,7 @@ Theorem extendTakeCoeff_at_boundary
   Then extendTakeCoeff v k b k = 0.
 Proof
   Then extendTakeCoeff v k b k = 0, as desired
-    := dif_neg (by omega)
+    := dite_eq_right (by omega)
 
 Theorem extendTakeCoeff_after
   Let m ∈ ℕ and v : Fin m → A and k, j ∈ Fin m.
@@ -689,7 +689,7 @@ Theorem extendTakeCoeff_after
   Then extendTakeCoeff v k b j = 0.
 Proof
   Because k < j, extendTakeCoeff v k b j = 0, as desired
-    := dif_neg (‹k < j›).asymm
+    := dite_eq_right (‹k < j›).asymm
 
 end PaddingCoefficients
 
@@ -1106,17 +1106,17 @@ def fixedCoordinatesEquiv (s : Finset α) (v : α → β) :
   toFun f i := f.val i.val
   invFun f := ⟨fun i ↦ if h : i ∈ s then v i else f ⟨i,h⟩, by
     intro i hi
-    simp only [dif_pos hi]⟩
+    simp only [dite_eq_left hi]⟩
   left_inv f := by
     apply Subtype.ext
     funext i
     by_cases hi : i ∈ s
-    · simp only [dif_pos hi]
+    · simp only [dite_eq_left hi]
       exact (f.property i hi).symm
-    · simp only [dif_neg hi]
+    · simp only [dite_eq_right hi]
   right_inv f := by
     funext i
-    simp only [dif_neg i.property]
+    simp only [dite_eq_right i.property]
 
 @[junk_condition]
 Theorem card_le_type
@@ -1885,7 +1885,7 @@ Theorem tuple_fiber_card
 Proof
   We have (Finset.univ.filter (fun k ↦ (List.Vector.ofFn f).get k = a)).card =
       (List.Vector.ofFn f).toList.count a
-    := Fin.card_filter_univ_eq_vector_get_eq_count a (List.Vector.ofFn f)
+    := (List.Vector.count_toList a (List.Vector.ofFn f)).symm
   Then (Finset.univ.filter (fun k ↦ f k = a)).card = (List.ofFn f).count a, as desired
     := by simp only [List.Vector.get_ofFn, List.Vector.toList_ofFn] at this; exact this
 

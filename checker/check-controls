@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
-# Run from the checker package after lake build.
+# Build the prerequisites and run the checker controls.
 set -euo pipefail
+# Lean can otherwise report a panic and still exit successfully.
+export LEAN_ABORT_ON_PANIC=1
 cd "$(dirname "$0")"
-lake build --wfail ArtaHeadingFixtures +ArtaCore.Input.CorpusFixtureControls +ArtaCore.ControlFuzzer +Corpus.Axler.Counterparts
+lake build --wfail ArtaCore ArtaHeadingFixtures +ArtaCore.Input.CorpusFixtureControls +ArtaCore.ControlFuzzer +Corpus.Axler.Counterparts \
+  arta-lean +Corpus.Axler.Ch7A
+python3 -m unittest -v Corpus.test_ch7b
 python3 -m unittest ArtaCore.Examples.test_check_release ArtaCore.Input.test_check_corpus
 flags=(-DautoImplicit=false -DwarningAsError=true -DmaxHeartbeats=1000000)
+# A compile error in the standalone heading reader closes its pipe before it reads the setup.
+lake env lean -DwarningAsError=true ArtaCore/Input/CheckHeadingBuild.lean
+lake env lean "${flags[@]}" ArtaReader/Certify/ResourceControls.lean
+lake env lean "${flags[@]}" ArtaCore/Input/KernelResourceControls.lean
 for source in ArtaCore/{RecordFuzzerTests,HostTests,RawTests,RuleTests,SurfaceTests,ArtifactBoundaryTests,QuotedReadingTests,ConformanceTests,CompletenessTests,ExtraUniverseTests,UniverseConstraintTests,CasesUniverseRecordTests,ConstantInstanceUsageTests,RecordedUniverseTests,ReadingSealTests,ReadingRecordTests,NativeReadingTests,InterfacePremiseTests,PremiseShapeControls,UniverseSolverTests,CompletenessSweep,PhaseSeparationTests,InstanceReadingControls}.lean \
-    ArtaCore/Input/{CloserControls,GeneralControls,LocationTests,ParserControls,PrintedFormsControls,SentenceBoundaryControls,HeadingReadingControls,ClauseReadingControls,ElaborationScreenControls,HeadingOwnershipControls,RegistrationControls,StandingReadingControls,VisibleTruthControls,DeclarationContextControls,HeadingClosureControls,HeadingLocalScopeControls,HeadingTextControls,WrittenUniverseControls,ReadingPremiseControls,CaptureControls,PartReadingControls,NameControls,SurfaceConformanceControls,ArgumentEndControls,ContextualInductionControls,GenericInductionControls,FrozenControls,ContradictionControls,ExtensionControls,PhraseControls,InductionControls,CopyControls,PartsControls}.lean; do
+    ArtaCore/Input/{CloserControls,GeneralControls,LocationTests,ParserControls,PrintedFormsControls,SentenceBoundaryControls,HeadingReadingControls,ClauseReadingControls,ElaborationScreenControls,HeadingOwnershipControls,RegistrationControls,CitationLinterControls,StandingReadingControls,VisibleTruthControls,DeclarationContextControls,HeadingClosureControls,HeadingLocalScopeControls,HeadingTextControls,WrittenUniverseControls,ReadingPremiseControls,CaptureControls,PartReadingControls,NameControls,SurfaceConformanceControls,ArgumentEndControls,ContextualInductionControls,GenericInductionControls,FrozenControls,ContradictionControls,ExtensionControls,PhraseControls,InductionControls,CopyControls,PartsControls}.lean; do
   echo "Checking $source" >&2
   ARTA_RECORD_FUZZ=readings lake env lean "${flags[@]}" "$source"
 done

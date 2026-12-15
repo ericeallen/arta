@@ -173,7 +173,7 @@ private def elaborated? (stx : Syntax) (proposition : Bool) : TermElabM (Option 
 private def convertible (left right : Expr) : TermElabM Bool := do
   match Kernel.isDefEq (← getEnv) (← getLCtx) left right with
   | .ok result => return result
-  | .error error => throwError "parts: kernel conversion failed: {error.toMessageData {}}"
+  | .error error => Arta.throwKernelError error "parts: kernel conversion failed"
 
 /-- How a heading's text that is read as a formula is checked: the semantics
 ("Written terms") makes every formula a book writes `stated`, so a part a heading names
@@ -205,7 +205,9 @@ private def kindRefusal (screen : PartScreen) (text : String) : TermElabM String
   try
     (NativeReading.checkKinds screen.interface stx).run' {}
     return ""
-  catch error => return s!"; as a formula, it is not one a book may write: {← error.toMessageData.toString}"
+  catch error =>
+    Arta.ResourceLimit.rethrow error
+    return s!"; as a formula, it is not one a book may write: {← error.toMessageData.toString}"
 
 private def selectPart? (screen : PartScreen) (parts : Array Arta.ProofParts.Part) (descriptor : String) :
     TermElabM (Option Nat) := do

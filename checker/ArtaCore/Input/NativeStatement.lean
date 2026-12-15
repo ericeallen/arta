@@ -39,12 +39,13 @@ inductive HeadingText where
 its parameter and conclusion binder names. The split point
 comes from the theorem sequent: its conclusion can itself be universal. -/
 def Replay.readStatement (replay : Replay) (target : Name) (text : HeadingText) (binderCount : Nat)
-    (interface : Interface) (declarations : HeadingLayouts) (readers : NameSet) (standing : Array StandingBinder) : IO HeadingBinders := do
+    (interface : Interface) (declarations : HeadingLayouts) (readers : NameSet)
+    (standing : Array StandingBinder) : HeadingReaderM HeadingBinders := do
   let declaration ← replay.theoremCommand target
-  let some frame := replay.commands[declaration.index]? | throw <| IO.userError s!"missing command for {target}"
+  let some frame := replay.commands[declaration.index]? | throwThe IO.Error <| .userError s!"missing command for {target}"
   let before ← replay.declarationState declaration
   HeadingOwners.check readers before.env declaration.command
-  let some compiled := frame.after.env.find? target | throw <| IO.userError s!"missing compiled theorem {target}"
+  let some compiled := frame.after.env.find? target | throwThe IO.Error <| .userError s!"missing compiled theorem {target}"
   atCommand replay {frame with before, command := declaration.command} do
     let i := Parser.withProseReading (Parser.headingInterfaceAt interface (← getEnv))
     let statement ← match text with

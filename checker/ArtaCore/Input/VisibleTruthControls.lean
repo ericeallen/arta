@@ -188,12 +188,14 @@ elab "#visible_truth" : command => liftTermElabM do
       "@Exists ℕ ((fun p : ℕ → Prop ↦ p) (fun _ ↦ False))"] do
     checkText none s!"authored predicate application {formula}" wrapped
       s!"Theorem wrapped\n  Then {formula}.\nProof\n  Then 0 = 0 := rfl\n" (← readProp formula) (headingOnly := true)
+  -- Check all four spellings against the same goal, including the legacy letFun form.
+  let existential ← readProp "∃ _ : True, (0 : ℕ) = 0"
   for formula in ["Exists ((fun h ↦ (0 : ℕ) = 0) : True → Prop)",
       "Exists (show True → Prop from fun h ↦ (0 : ℕ) = 0)",
       "(show (True → Prop) → Prop from @Exists True) (fun h ↦ (0 : ℕ) = 0)",
       "letFun (@Exists True) (fun q ↦ q) (fun h ↦ (0 : ℕ) = 0)"] do
     checkText (some "may not be True") s!"wrapped domain {formula}" wrapped
-      s!"Theorem wrapped\n  Then {formula}.\nProof\n  Then 0 = 0 := rfl\n" (← readProp formula) (headingOnly := true)
+      s!"Theorem wrapped\n  Then {formula}.\nProof\n  Then 0 = 0 := rfl\n" existential (headingOnly := true)
   for (expected, formula) in [
       (refused, "Arta.Equivalent (show List Prop from List.cons (¬ False) List.nil)"),
       (refused, "∀ ps : List Prop, Arta.Equivalent (List.cons (¬ False) ps)"),
@@ -317,8 +319,8 @@ elab "#visible_truth" : command => liftTermElabM do
     let premise ← readProp s!"∀ k : {domain}, ∃ v : Nat, {property}"
     withOptions (·.setBool `artaCore.compareNative true) do
       checkText result label interface (choice domain property name claim indexValue) zeroEq (← atHypothesis premise)
-  for (spelling, hidden) in [("True", "T"), ("False", "F")] do
-    choiceTest refused s!"choice writes {spelling} only in its property" "Nat" hidden "x" spelling "0"
+  for (spelling, aliasName) in [("True", "T"), ("False", "F")] do
+    choiceTest refused s!"choice writes {spelling} only in its property" "Nat" aliasName "x" spelling "0"
   choiceTest none "an arrow is the entire index type" "Nat → Nat" "v = v" "x" "x k = x k" "(fun n ↦ n)"
   choiceTest none "the index type precedes the function" "Index" "v = v" "Index" "Index k = Index k" "(0 : Nat)"
   choiceTest (some "written applied") "unapplied function in a property" "Nat" "ignoreFunction v" "x"

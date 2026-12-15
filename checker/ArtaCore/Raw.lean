@@ -647,7 +647,7 @@ private partial def auditReading (i : Interface) (sig : Signature)
     modify fun st => { st with kernelCalls := st.kernelCalls + 1 }
     let fnType ← match Kernel.whnf env ctx fnType with
       | .ok ty => pure ty
-      | .error ex => throwError "{ex.toMessageData {}}"
+      | .error ex => Arta.throwKernelError ex
     let .forallE _ domain _ binder := fnType | throwError "reading: application head is not a function"
     if ← proposition i.ambient sig ctx domain then
       if binder.isInstImplicit then

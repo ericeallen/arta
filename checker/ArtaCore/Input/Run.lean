@@ -137,7 +137,7 @@ elab "#core_produce " name:str : command => liftTermElabM <| withTheReader Core.
       value := closedValue
     }
     match env.addDeclCore 0 0 accepted none with
-    | .error ex => throwError "producer's completed artifact rejected by kernel: {ex.toMessageData {}}"
+    | .error ex => Arta.throwKernelError ex "producer's completed artifact rejected by kernel"
     | .ok _ => pure ()
     logInfo m!"PRODUCED {name}, leaves {measurements.generatedLeaves.size}, kernel calls {measurements.kernelCalls}, elapsed ms {(← IO.monoMsNow) - start}"
     let some roots := frozenInput name | throwError "pilot has no declared interface"

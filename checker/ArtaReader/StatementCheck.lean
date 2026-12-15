@@ -128,7 +128,7 @@ def conclusionType (conclusion : Syntax) : TermElabM Expr :=
 /-- The proof of a noted fact `fact`, the proposition `p`, read here: its justification elaborated as
 a proof of `p` within what the book permits (`Prerequisites.judgeJustification`), and refused unless
 it is one, admits nothing, uses each result and hypothesis `By` cites, and uses nothing the book does
-not permit. Where the text writes no justification, an admitted proof, which `arta check` refuses
+not permit. Where the text writes no justification, an admitted proof, which `arta-lean check` refuses
 as an unjustified sentence; since a statement means the same whatever proves its noted facts, the
 comparison is unaffected. -/
 def notedProof (fact : Preamble.NotedFact) (p : Expr) : TermElabM Expr := do
@@ -366,7 +366,9 @@ def check (body : Syntax) (type : Expr) (sections : Array Expr) (uids : Array Na
   if let some problem := Preamble.openingProblem? (← getFileMap).source body then
     return #[problem]
   let (stated, count) ← try statementType body
-    catch e => return #[(body, m!"the validator could not read the statement: {e.toMessageData}")]
+    catch e =>
+      ResourceLimit.rethrow e
+      return #[(body, m!"the validator could not read the statement: {e.toMessageData}")]
   -- The theorem's leading parameters beyond the statement's are the section variables it
   -- includes, by name, in the section's order: anonymous instance variables, `[Field F]
   -- [AddCommGroup V]`, all have the name `inst`, so each is the next variable of its name.

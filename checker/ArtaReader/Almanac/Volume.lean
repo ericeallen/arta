@@ -613,7 +613,7 @@ Proof
     Let k ∈ Fin n
     Then u k + ∑ i, (r i ⋅ a i) ⋅ (if i = k then 1 else 0) = Pi.map affine a k, as desired
       := by simp only [mul_ite, mul_one, mul_zero, Finset.sum_ite_eq', Finset.mem_univ,
-          if_true, Pi.map_apply, affine, add_comm]
+          ite_true, Pi.map_apply, affine, add_comm]
   Thus frameBox u r (fun i k ↦ if i = k then 1 else 0) = rectangle u r, as desired
     := by rw [frameBox, this]; exact ‹Pi.map affine '' rectangle 0 (fun _ ↦ 1) = rectangle u r›
 
@@ -713,10 +713,10 @@ Proof
     Case i ∈ I
       Then ENNReal.ofReal (∏ k, r i k ⋅ s k) = C ⋅ cost i, as desired
         := by rw [Finset.prod_mul_distrib, mul_comm, ENNReal.ofReal_mul ‹0 ≤ ∏ k, s k›];
-              simp only [cost, if_pos ‹i ∈ I›, C]
+              simp only [cost, ite_eq_left ‹i ∈ I›, C]
     Case i ∉ I
       Then 0 = C ⋅ cost i, as desired
-        := by simp only [cost, if_neg ‹i ∉ I›, mul_zero]
+        := by simp only [cost, ite_eq_right ‹i ∉ I›, mul_zero]
   We have (∑' i, if i ∈ I then ENNReal.ofReal (∏ k, r i k ⋅ s k) else 0) = ∑' i, C ⋅ cost i
     := tsum_congr this
   Thus (∑' i, if i ∈ I then ENNReal.ofReal (∏ k, r i k ⋅ s k) else 0) =

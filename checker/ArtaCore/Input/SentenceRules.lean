@@ -3,9 +3,9 @@ import ArtaCore.Syntax
 namespace ArtaCore.Input.Parser
 open Lean
 
-/-- Report which surface rule would read a form beyond the release prototype. -/
-def outsidePrototype (row form : String) : String :=
-  s!"outside this release's prototype: {form} ({row})"
+/-- Report which surface rule would read a form beyond the indexed grammar. -/
+def outsidePrototype (row form : String) : MessageData :=
+  .tagged `arta.unsupported m!"outside the indexed grammar: {form} ({row})"
 
 /-- Enter one writable sentence binder in its lexical scope. Formula binders are
 handled by the host reader and generated labels have no writable spelling. -/

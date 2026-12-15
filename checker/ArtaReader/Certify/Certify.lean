@@ -85,6 +85,7 @@ structure Verdict where
   name : Name
   stage : Stage
   why : String := ""
+  resourceLimit : Option ResourceLimit := none
   /-- Refusal caused by an admission, for the CLI to avoid repeating its root diagnostic. -/
   admission : Bool := false
   /-- The validator's mismatches on the same proof. -/
@@ -241,10 +242,10 @@ def assemble (name : Name) (block : Syntax) (type value : Expr) (sections : Arra
       name, stage := .walk, admission := true
       why := "the actual source proof contains an admission" }
   progress name "walk and slots"
-  -- The walk, its record, and the slots. An exception in them, a timeout among them, is this
-  -- theorem's verdict, as `check` reports it at its command, and the file's run goes on.
+  -- Ordinary exceptions retain their stage. Resource limits reach the reporting boundary.
   let slots : String ⊕ Slots.ProofSlots ←
     tryCatchRuntimeEx (.inr <$> Slots.proofSlots name block type value sections) fun e => do
+      ResourceLimit.rethrow e
       return .inl (← e.toMessageData.toString)
   let slots ← match slots with
     | .inl why => return .error { name, stage := .walk, why := s!"an exception: {why}" }
@@ -265,11 +266,15 @@ def assemble (name : Name) (block : Syntax) (type value : Expr) (sections : Arra
     progress name "extraction and embedding"
     -- The extraction, checked.
     let (levels, node, sourceReads, body) ← try extract type value
-      catch e => return .error { measured with stage := .extract, why := ← e.toMessageData.toString }
+      catch e =>
+        ResourceLimit.rethrow e
+        return .error { measured with stage := .extract, why := ← e.toMessageData.toString }
     progress name "extracted; metadata check"
     let skeleton := node.skeleton
     try Metadata.check skeleton
-    catch e => return .error { measured with stage := .extract, why := ← e.toMessageData.toString }
+    catch e =>
+      ResourceLimit.rethrow e
+      return .error { measured with stage := .extract, why := ← e.toMessageData.toString }
     progress name "kernel erasure"
     let term ← match eraseShared (Numbering.of levels) body with
       | .error why => return .error { measured with stage := .extract, why }
@@ -375,13 +380,19 @@ def checkCandidateMetadata (assembled : Assembly) (candidate : Candidate) :
   -- finite allowances. Each check still refuses on its own resource failure.
   progress base.name "candidate eliminator metadata"
   try withCurrHeartbeats <| Metadata.check skeleton
-  catch e => return .error { base with stage := .extract, why := ← e.toMessageData.toString }
+  catch e =>
+    ResourceLimit.rethrow e
+    return .error { base with stage := .extract, why := ← e.toMessageData.toString }
   progress base.name "candidate branch values"
   try withCurrHeartbeats <| Metadata.checkCaseValues assembled.sourceReads skeleton
-  catch e => return .error { base with stage := .extract, why := ← e.toMessageData.toString }
+  catch e =>
+    ResourceLimit.rethrow e
+    return .error { base with stage := .extract, why := ← e.toMessageData.toString }
   progress base.name "candidate restated binders"
   try withCurrHeartbeats <| Metadata.checkRestatedBindings assembled.sourceReads skeleton
-  catch e => return .error { base with stage := .extract, why := ← e.toMessageData.toString }
+  catch e =>
+    ResourceLimit.rethrow e
+    return .error { base with stage := .extract, why := ← e.toMessageData.toString }
   progress base.name "candidate environment declarations"
   match ← withCurrHeartbeats <| Declarations.check aux assembled.kernelTerm with
   | .error why => return .error { base with stage := .readings, why }
@@ -434,7 +445,9 @@ def verify (assembled : Assembly) (candidate : Candidate) : TermElabM Verdict :=
           let inputs ← Inputs.ofSlots slots (readings.map (·.ctx))
           let result ← Formulas.check block slots text readings inputs
           return .ok (inputs, result))
-        (fun error => return .error (← operationalMessage error))
+        (fun error => do
+          ResourceLimit.rethrow error
+          return .error (← operationalMessage error))
     match source with
     | .error why =>
       return { base with
@@ -449,7 +462,9 @@ def verify (assembled : Assembly) (candidate : Candidate) : TermElabM Verdict :=
         let started ← IO.monoMsNow
         let discharged ← tryCatchRuntimeEx
           (Except.ok <$> Inputs.dischargeClaimsDetailed inputs claims base.name)
-          fun e => return .error (← operationalMessage e)
+          fun e => do
+            ResourceLimit.rethrow e
+            return .error (← operationalMessage e)
         let elapsed := (← IO.monoMsNow) - started
         if let some scopes := inputs.scopes then
           let { contexts, entries, built, termsAsked, termsBuilt, .. } ← scopes.get
@@ -609,6 +624,7 @@ where
           return {
             name
             stage := .operational
+            resourceLimit := ResourceLimit.ofException? error
             why := "certification could not complete: " ++ why })
     return #[verdict]
 

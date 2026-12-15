@@ -207,7 +207,7 @@ Proof
     We have ¬ j.val < m + 1
       := by omega
     Then b j = 0
-      := dif_neg this
+      := dite_eq_right this
   We claim that ∀ i : Fin (m + 1), ∀ j : Fin (n + 1), i.val = j.val → a i = b j
     Let i ∈ Fin (m + 1)
     Let j ∈ Fin (n + 1)
@@ -216,7 +216,7 @@ Proof
       := by omega
     Define t = (⟨j.val, ‹j.val < m + 1›⟩ : Fin (m + 1))
     We have b j = a t
-      := dif_pos ‹j.val < m + 1›
+      := dite_eq_left ‹j.val < m + 1›
     We have t = i
       := Fin.ext ‹i.val = j.val›.symm
     Then a i = b j

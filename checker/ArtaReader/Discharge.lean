@@ -465,12 +465,12 @@ structure UnjustifiedObligation where
 /-- The obligations discharged without a justification, drafted or admitted, once `arta
 check` has set it to `some #[]`; `none`, as in a build or the editor, records nothing. It is
 process state, not a message or an option, so that nothing the file does with messages or
-options, as `#guard_msgs` swallowing a draft's warning, hides an obligation from `arta check`.
+options, as `#guard_msgs` swallowing a draft's warning, hides an obligation from `arta-lean check`.
 It is not restored when elaboration backtracks: an obligation drafted in an attempt that is then
-abandoned still counts, which can only make `arta check` stricter. -/
+abandoned still counts, which can only make `arta-lean check` stricter. -/
 initialize unjustifiedObligations : IO.Ref (Option (Array UnjustifiedObligation)) ← IO.mkRef none
 
-/-- Record, where `arta check` asks for it, that the obligation of the sentence `ref` is
+/-- Record, where `arta-lean check` asks for it, that the obligation of the sentence `ref` is
 discharged without a justification, by the draft `draft?` if one was found. -/
 def recordUnjustified (ref : Syntax) (draft? : Option String := none) : CoreM Unit := do
   let position? := ref.getPos? <|> (← getRef).getPos?
@@ -647,7 +647,7 @@ link's proof beyond proving it, as "Hence" that it uses the latest fact. With
 `arta.admitObligations` set, the obligation is admitted; in a module whose phase is
 `statements`, it is admitted if it has no justification, and a justification it has is checked.
 An obligation drafted or admitted rather than justified is recorded for
-`arta check` (`unjustifiedObligations`), which fails it.
+`arta-lean check` (`unjustifiedObligations`), which fails it.
 -/
 def discharge (ref : Syntax) (claim : Expr) (cited : Array Syntax)
     (justification? : Option Syntax) (indent : Nat) (hints : Array Syntax := #[])

@@ -101,10 +101,10 @@ Proof
       We consider the cases of j = k
       Case j = k
         Then a j • v j = v k
-          := by simp only [a, this, if_true, VectorSpace.multiplicative_identity]
+          := by simp only [a, this, ite_true, VectorSpace.multiplicative_identity]
       Case j ≠ k
         Then a j • v j = 0 using zero_smul
-          := by simp only [a, if_neg this, zero_smul]
+          := by simp only [a, ite_eq_right this, zero_smul]
     We have v k = ∑ j, a j • v j using sum_single and sum_equal
       := by rw [sum_equal (S := Finset.univ) (fun j _ ↦ this j), sum_single k (v k)]
     Then v k ∈ span v
@@ -594,7 +594,7 @@ Proof
     We have j ≠ k
       := by omega
     We have c j = 0 using extendTakeCoeff_after
-      := by simp only [c, extendTakeCoeff_after (v := u) b ‹k < j›, if_neg this]; ring
+      := by simp only [c, extendTakeCoeff_after (v := u) b ‹k < j›, ite_eq_right this]; ring
     By 1.30, c j • u j = 0
       := by rw [this]; exact zero_smul (u j)
   We have (∑ j, c j • u j) =
@@ -608,13 +608,13 @@ Proof
     We have takeIndex u k i ≠ k
       := by omega
     We have c (takeIndex u k i) = b i using extendTakeCoeff_at_takeIndex
-      := by simp only [c, extendTakeCoeff_at_takeIndex (v := u) (b := b), if_neg this]; ring
+      := by simp only [c, extendTakeCoeff_at_takeIndex (v := u) (b := b), ite_eq_right this]; ring
     We have before u k i = u (takeIndex u k i) using get_takeIndex
       := get_takeIndex (v := u) (i := i)
     Then c (takeIndex u k i) • u (takeIndex u k i) = b i • before u k i
       := by rw [‹c (takeIndex u k i) = b i›, this]
   We have c k = -1 using extendTakeCoeff_at_boundary
-    := by simp only [c, extendTakeCoeff_at_boundary (v := u) b, if_true]; ring
+    := by simp only [c, extendTakeCoeff_at_boundary (v := u) b, ite_true]; ring
   We have (∑ j, c j • u j) = 0 using sum_equal and 1.32
     := by
       rw [‹(∑ j, c j • u j) =

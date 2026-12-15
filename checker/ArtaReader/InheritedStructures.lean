@@ -38,14 +38,23 @@ structure Derivations where
   byClass : NameMap (DiscrTree Derivation) := {}
   deriving Inhabited
 
+/-- A field such as `Set.Mem ?U` can reduce to any value once its receiver is
+    known. In a discrimination path an unapplied projection has exactly one
+    child. Collapse that subtree when the receiver is a wildcard. -/
+private def wildcardUnresolvedProjections : List DiscrTree.Key → List DiscrTree.Key
+  | .proj _ _ 0 :: .star :: rest => .star :: wildcardUnresolvedProjections rest
+  | key :: rest => key :: wildcardUnresolvedProjections rest
+  | [] => []
+
 initialize registry : SimpleScopedEnvExtension Derivation Derivations ←
   registerSimpleScopedEnvExtension {
     initial := {}
-    addEntry := fun state entry => {
-      entries := state.entries.push entry
-      byClass := state.byClass.insert entry.resultClass
-        ((state.byClass.find? entry.resultClass).getD {} |>.insertKeyValue entry.resultKeys entry)
-    }
+    -- Imported and newly registered constructors build the same in-memory index.
+    addEntry := fun state decl =>
+      let entry := { decl with resultKeys := (wildcardUnresolvedProjections decl.resultKeys.toList).toArray }
+      { entries := state.entries.push entry
+        byClass := state.byClass.insert entry.resultClass
+          ((state.byClass.find? entry.resultClass).getD {} |>.insertKeyValue entry.resultKeys entry) }
   }
 
 initialize registerBuiltinAttribute {
@@ -586,8 +595,11 @@ def elabInherited : TermElab := fun stx expected => do
   let types ← requests start (includingAssigned := result matches .error _)
   let mut values ← if types.isEmpty then pure #[] else needed types
   if result matches .error _ then
-    for value in ← statedValues do
-      unless values.contains value do values := values.push value
+    -- Local instance search tries the last installed value first. Keep values
+    -- supplied by the stated facts in context order, even when the index also
+    -- found one of them for a particular request.
+    let stated ← statedValues
+    values := values.filter (!stated.contains ·) ++ stated
   trace[Arta.inheritance] "{types.size} failed requests, {values.size} inherited structures"
   if values.isEmpty then
     match result with

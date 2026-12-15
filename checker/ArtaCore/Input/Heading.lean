@@ -64,7 +64,7 @@ def verifiedHeadingBinders (i : Interface) (statement : Syntax) (ctx : Telescope
   -- Instance results cached under one reader state must not answer in another.
   Meta.resetSynthInstanceCache
   try
-    let binders ← verifyHeadingIn (withProseReading i) statement ctx goal scope
+    let binders ← withRef statement <| verifyHeadingIn (withProseReading i) statement ctx goal scope
     return binders.conclusion
   finally Meta.resetSynthInstanceCache
 

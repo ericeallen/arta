@@ -170,7 +170,7 @@ Proof
         Then (U j) is a subspace of V
           := ‹∀ k, Subspace (U k)› j
         By 1.34, w j ∈ U j
-          := by simp only [w, if_neg ‹¬ j = k›]; exact ((subspace_iff (U j)).mp this).1
+          := by simp only [w, ite_eq_right ‹¬ j = k›]; exact ((subspace_iff (U j)).mp this).1
     We have v = ∑ j, w j using sum_single
       := (sum_single k v).symm
     Then v ∈ sum_space U

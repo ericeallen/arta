@@ -2,6 +2,8 @@ import Lake
 open Lake DSL
 
 package arta where
+  -- Books and reader extensions rely on Lean's full, transitive import visibility.
+  allowNonModules := true
   leanOptions := #[
     ⟨`pp.unicode.fun, true⟩,
     ⟨`autoImplicit, false⟩,
@@ -9,7 +11,7 @@ package arta where
     ⟨`weak.linter.mathlibStandardSet, false⟩
   ]
 
-require "leanprover-community" / "mathlib" @ git "v4.33.0"
+require "leanprover-community" / "mathlib" @ git "v4.36.0"
 require artaSemantics from "correspondence"
 
 @[default_target]
@@ -20,44 +22,54 @@ lean_lib ArtaCliLib where
   roots := #[`ArtaCli]
 
 @[default_target]
-lean_exe arta where
+lean_exe «arta-lean» where
   root := `ArtaMain
   supportInterpreter := true
 
--- Only the chapters in the checked corpus may supply theorem headings.
+-- The indexed reader selects its heading inputs separately in release-corpus.tsv.
+def bookOptions : Array LeanOption :=
+  #[⟨`arta.justification.structural, "error"⟩, ⟨`arta.formula.proofs, true⟩]
+
+@[default_target]
+lean_lib Corpus.Axler.Chapters1To6 where
+  leanOptions := bookOptions
+
 lean_lib Corpus.Axler where
-  globs := #[
-    .one `Corpus.Axler.Counterparts,
-    .one `Corpus.Axler.Ch1B,
-    .one `Corpus.Axler.Ch1C,
-    .one `Corpus.Axler.Ch2A,
-    .one `Corpus.Axler.Ch2B,
-    .one `Corpus.Axler.Ch2C,
-    .one `Corpus.Axler.Ch3A,
-    .one `Corpus.Axler.Ch3B,
-    .one `Corpus.Axler.Ch3C,
-    .one `Corpus.Axler.Ch3D,
-    .one `Corpus.Axler.Ch3E,
-    .one `Corpus.Axler.Ch3F,
-    .one `Corpus.Axler.Ch4,
-    .one `Corpus.Axler.Ch5A,
-    .one `Corpus.Axler.Ch5B,
-    .one `Corpus.Axler.Ch5C,
-    .one `Corpus.Axler.Ch6A,
-    .one `Corpus.Axler.Ch6B,
-    .one `Corpus.Axler.Identifications,
-    .one `Corpus.Axler.InnerCarriers,
-    .one `Corpus.Axler.Lists,
-    .one `Corpus.Axler.Operations,
-    .one `Corpus.Axler.QuotientCarriers,
-    .one `Corpus.Axler.Scalars,
-    .one `Corpus.Axler.Spaces,
-    .one `Corpus.Axler.Subspaces]
-  leanOptions := #[⟨`arta.justification.structural, "error"⟩, ⟨`arta.formula.proofs, true⟩]
+  globs := #[.andSubmodules `Corpus.Axler]
+  leanOptions := bookOptions
+
+lean_lib Corpus.LinearAlgebraAndSequences where
+  globs := #[.submodules `Corpus.LinearAlgebraAndSequences]
+  leanOptions := bookOptions
+
+lean_lib Corpus.OpenAIMath where
+  globs := #[.submodules `Corpus.OpenAIMath]
+  leanOptions := bookOptions
+
+-- Lake cannot infer these dependencies from the proof driver's include_str expressions.
+input_file releaseCorpus where
+  path := "ArtaCore/Input/release-corpus.tsv"
+
+input_file corpusVerifier where
+  path := "ArtaCore/Input/check_corpus.py"
+
+input_file releaseDependencyPins where
+  path := "lake-manifest.json"
+
+input_file headingReplaySource where
+  path := "ArtaCore/Input/CheckHeadingBuild.lean"
+
+input_file releaseTheorems where
+  path := "ArtaCore/Examples/release-theorems.tsv"
+
+input_file corpusCounterparts where
+  path := "Corpus/Axler/Counterparts.lean"
 
 -- The checker's proof driver and the fresh processes used to read a heading.
 @[default_target]
 lean_lib ArtaCore where
+  needs := #[releaseCorpus, corpusVerifier, releaseDependencyPins, headingReplaySource,
+    releaseTheorems, corpusCounterparts]
   leanOptions := #[⟨`maxHeartbeats, 1000000⟩]
 
 lean_lib ArtaHeadingFixtures where
