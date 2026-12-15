@@ -175,7 +175,7 @@ check must end within 20 seconds, which covers both of the supervisor's 5-second
 with no verdict at the kernel, and the stand-in and its checker must be gone. The first stand-in
 ignores TERM and has no checker, so only KILL stops it. The second runs its checker in a process
 group of its own and stops it on TERM, as `arta-kernel` does, so the checker outlives the check
-unless the kernel receives TERM before KILL. -/
+unless the kernel receives TERM before KILL. Neither kernel cleans up its input copy. -/
 private def kernelStopControls : IO Unit := do
   let stand_ins := [
     ("a kernel that ignores TERM", "trap '' TERM\necho \"$$ $$\" > \"$1.tmp\"\nmv \"$1.tmp\" \"$1\"\nexec sleep 45\n"),
@@ -190,9 +190,13 @@ private def kernelStopControls : IO Unit := do
       try
         let marker := dir / "pids"
         executable (dir / "stand-in.sh") ("#!/bin/sh\n" ++ body)
-        -- The supervisor gives the kernel its own arguments; this wrapper passes the marker instead.
+        -- Leave the copy for the engine to reclaim if the kernel is killed before it can clean up.
         let kernel := dir / "kernel.sh"
-        executable kernel s!"#!/bin/sh\nexec '{dir / "stand-in.sh"}' '{marker}'\n"
+        let copied := dir / "copied-input"
+        executable kernel ("#!/bin/sh\nset -eu\nfixture=$(dirname \"$0\")\nfor input do :; done\n" ++
+          "copy=$(mktemp \"${TMPDIR:-/tmp}/arta-driver-copy.XXXXXX\")\n" ++
+          "printf '%s' \"$copy\" > \"$fixture/copied-input\"\ncp \"$input\" \"$copy\"\n" ++
+          "exec \"$fixture/stand-in.sh\" \"$fixture/pids\"\n")
         let statement := dir / "statement.arta"
         IO.FS.writeFile statement "unread: the fixture backend shapes the fixture heading\n"
         let proof := dir / "solution.ndjson"
@@ -205,7 +209,10 @@ private def kernelStopControls : IO Unit := do
           IO.sleep 20
         let [kernelPid, checker] := (← IO.FS.readFile marker).trimAscii.toString.splitOn " "
           | throw (IO.userError s!"{what}: unreadable pids")
+        let copy : System.FilePath := ⟨← IO.FS.readFile copied⟩
         try
+          unless (← IO.FS.readFile copy) == "[]\n" do
+            throw (IO.userError s!"{what}: the stand-in did not copy the input before TERM")
           discard <| IO.Process.output { cmd := "/bin/kill", args := #["-TERM", toString (← IO.Process.getPID)] }
           let interrupted ← IO.monoMsNow
           while !(← IO.hasFinished checking) do
@@ -224,7 +231,16 @@ private def kernelStopControls : IO Unit := do
             if (← IO.monoMsNow) - stopped > 3000 then
               throw (IO.userError s!"{what}: its checker {checker} outlived the interrupted check")
             IO.sleep 20
+          -- The copy is in the interrupted check's own work directory, which goes as that check ends.
+          if ← copy.pathExists then
+            throw (IO.userError s!"{what}: the interrupted kernel's input copy survived its check: {copy}")
+          let nextKernel := dir / "next-kernel.sh"
+          executable nextKernel "#!/bin/sh\nprintf 'no verdict\\n'\nexit 2\n"
+          let next ← check (fixtureBackend .pass none) nextKernel request []
+          unless next.verdict == .noVerdict && (next.json.getObjValAs? String "stage").toOption == some "kernel" do
+            throw (IO.userError s!"{what}: the next check did not reach the kernel: {next.line}")
         finally
+          if ← copy.pathExists then IO.FS.removeFile copy
           discard <| IO.Process.output { cmd := "/bin/kill", args := #["-KILL", "--", s!"-{checker}"] }
       finally
         IO.Process.setCurrentDir home

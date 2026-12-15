@@ -157,7 +157,9 @@ Linux requires bubblewrap and returns no verdict if it cannot establish confinem
 
 ## Build and test
 
-Run from the repository root in the separate `engine/kernel` package. It builds
+Run from the engine root (the top-level `engine/` directory in the public
+repository, or the root of the development repository) in the separate
+`engine/kernel` package. It builds
 the Arta executable `arta-kernel` and the C launcher `arta-exec`. The regression runner also uses the
 launcher to record and recover checker groups on both platforms. The link audit checks the executable's objects, archives and dynamic dependencies
 against the combined driver and comparator allowlist.
@@ -228,7 +230,7 @@ since `build_checkers.py` checks Lean's and rustc's commits. rustup's
 archives at <https://static.rust-lang.org/dist/2026-09-17/>, which each
 archive's `install.sh --prefix=DIR` also installs.
 
-From the repository root on macOS, with elan, rustup and Command Line Tools for
+From the engine root on macOS, with elan, rustup and Command Line Tools for
 Xcode 16.2 installed:
 
 ```bash
@@ -259,7 +261,7 @@ engine/gate.py lake -d engine/kernel env python3 engine/kernel/build_checkers.py
 engine/gate.py lake -d engine/kernel env bash engine/kernel/build.sh
 ```
 
-`build.sh` uses this checkout's staged or previously installed
+`build.sh` uses the engine root's staged or previously installed
 `.cache/arta-kernel/bin/con-agua`; an explicit `CON_AGUA` names another
 executable. It verifies the digest before use.
 
@@ -276,7 +278,7 @@ revision's commit time. The stage always runs as linux/amd64, so every host runs
 the same programs on the same inputs: an x86-64 host natively, Docker Desktop
 on Apple silicon under emulation, and an arm64 Linux host once QEMU is
 registered for amd64 executables. Builds with Docker Desktop on Apple silicon
-give the digest above. From the repository root, with Docker's default builder,
+give the digest above. From the engine root, with Docker's default builder,
 BuildKit:
 
 ```bash
@@ -332,7 +334,7 @@ con-ron and con-leche have no pinned digest: using them trusts the release's
 publisher. A rebuild with the toolchains above reproduces con-leche byte for
 byte. con-ron records its build time and a linker UUID that depends on the
 build directory, so a rebuild matches it except in those bytes and the code
-signature over them. From the repository root, with the downloaded files in
+signature over them. From the engine root, with the downloaded files in
 `$ASSETS`:
 
 ```bash

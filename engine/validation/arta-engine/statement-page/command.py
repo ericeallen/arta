@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from shlex import quote
 from shutil import copy2
 import signal
 import subprocess
@@ -307,6 +308,166 @@ def private_installation(work: Path, reader: Path, fixture: Path) -> Path:
     return binary
 
 
+def check_work_recovery(work: Path, reader: Path, fixture: Path, proof: Path) -> None:
+    """A second check preserves live work and reclaims it once its driver dies."""
+    print("Checking temporary input recovery after a driver crash", flush=True)
+    binary = private_installation(work, reader, fixture)
+    installation = binary.parent.parent
+    (installation / "public-check-book" / fixture.name / "challenge.ndjson").symlink_to(fixture / "challenge.ndjson")
+    kernel = installation / "arta-kernel/bin/arta-kernel"
+    kernel.unlink()
+    marker = work / "input-copied"
+    pending = work / "input-copy-pending"
+    try_write = work / "try-late-snapshot"
+    attempted = work / "late-snapshot-result"
+    kernel.write_text(
+        '#!/bin/sh\nset -eu\nfor input do :; done\n'
+        'copy=$(mktemp "$TMPDIR/replay-input.XXXXXX")\n'
+        'cp "$input" "$copy"\n'
+        f'printf \'%s\\n%s\\n\' "$$" "$copy" > {quote(str(pending))}\n'
+        f'mv {quote(str(pending))} {quote(str(marker))}\n'
+        f'i=0; while [ ! -f {quote(str(try_write))} ] && [ "$i" -lt 600 ]; do sleep .1; i=$((i+1)); done\n'
+        'if (printf "late copy" > "$TMPDIR/later.ndjson") 2>/dev/null; then result=written; else result=blocked; fi\n'
+        f'printf "%s" "$result" > {quote(str(pending))}\n'
+        f'mv {quote(str(pending))} {quote(str(attempted))}\n'
+    )
+    kernel.chmod(0o700)
+    manifest = kernel.parent.parent / "installed.json"
+    recorded: dict[str, str] = json.loads(manifest.read_text())
+    recorded[kernel.name] = hashlib.sha256(kernel.read_bytes()).hexdigest()
+    manifest.write_text(json.dumps(recorded))
+    tmp = work / "temp files"
+    tmp.mkdir(mode=0o700)
+    env = {"TMPDIR": tmp.name}
+    root = tmp.resolve() / f"arta-check-{os.geteuid()}"
+
+    def start_check(remaining: set[str]) -> None:
+        """A check that stops at its arguments leaves only the runs named in `remaining`."""
+        completed = subprocess.run([reader, "check"], cwd=work, env=env, capture_output=True, timeout=10)
+        record = read_record(completed.stdout, completed.returncode).fields
+        if (record["verdict"], record["stage"]) != ("refused", "arguments"):
+            raise ValueError(f"the recovery check did not reach argument parsing: {record}, {completed.stderr!r}")
+        left = {entry.name for entry in root.iterdir()}
+        if left != remaining:
+            raise ValueError(f"the check left {sorted(left)} where {sorted(remaining)} should remain")
+
+    pid = None
+    with TemporaryFile() as diagnostic, subprocess.Popen(
+        [binary, "check", fixture / "statement.arta", "--export", proof],
+        cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=diagnostic,
+    ) as driver:
+        try:
+            deadline = monotonic() + 120
+            while not marker.is_file():
+                if driver.poll() is not None or monotonic() >= deadline:
+                    raise ValueError(f"the kernel did not copy an input: {os.pread(diagnostic.fileno(), 8192, 0)!r}")
+                sleep(0.02)
+            pid_text, path = marker.read_text().splitlines()
+            pid, copied = int(pid_text), Path(path)
+            run_dir = root / copied.relative_to(root).parts[0]
+            if not (run_dir / ".owner").is_file() or copied.stat().st_size != proof.stat().st_size:
+                raise ValueError("the input copy is missing from the owned run")
+            outside = work / "outside"
+            outside.mkdir()
+            witness = outside / "keep"
+            witness.write_text("outside the temporary tree")
+            (run_dir / "link").symlink_to(outside, target_is_directory=True)
+            orphan = root / "run-ORPHAN"
+            orphan.mkdir()
+            (orphan / "copy").write_text("interrupted before creating the owner file")
+            retired = root / "dead-CRASH1"
+            retired.mkdir()
+            (retired / "copy").write_text("interrupted during removal")
+            owned = root / "dead-CRASH2"
+            owned.mkdir()
+            (owned / ".owner").touch()
+            (owned / "copy").write_text("interrupted after the rename, before the owner file went")
+            # A run beside a retired tree of the same suffix: renaming the run fails until the
+            # retired tree is gone. Several pairs, since readdir's order is the file system's.
+            for suffix in ("PAIR01", "PAIR02", "PAIR03", "PAIR04", "PAIR05", "PAIR06"):
+                for prefix in ("run-", "dead-"):
+                    (root / (prefix + suffix)).mkdir()
+                    (root / (prefix + suffix) / "copy").write_text("left by an earlier check")
+
+            start_check({run_dir.name})
+            if not copied.is_file():
+                raise ValueError("startup removed live work")
+            driver.kill()
+            driver.wait(timeout=10)
+            if not copied.is_file():
+                raise ValueError("the crash did not leave a copy for startup recovery")
+            os.kill(pid, 0)
+            start_check(set())
+            if run_dir.exists() or witness.read_text() != "outside the temporary tree":
+                raise ValueError("startup did not reclaim the abandoned run without following its symlink")
+            os.kill(pid, 0)
+            try_write.touch()
+            deadline = monotonic() + 5
+            while not attempted.is_file():
+                if monotonic() >= deadline:
+                    raise ValueError("the orphan kernel did not attempt its next snapshot")
+                sleep(0.02)
+            if attempted.read_text() != "blocked":
+                raise ValueError("the orphan kernel could still write to the reclaimed run")
+        finally:
+            if driver.poll() is None:
+                driver.terminate()
+                driver.wait(timeout=15)
+            if pid is not None and not attempted.is_file():
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+
+def check_work_locations(work: Path, reader: Path) -> None:
+    """A check refuses temporary work that others could replace, and passes through directories it
+    may only search: an execute-only TMPDIR ancestor or working directory."""
+    print("Checking where temporary work may go", flush=True)
+    owned = f"arta-check-{os.geteuid()}"
+
+    def start_check(tmp: Path, cwd: Path, refused: bool) -> None:
+        completed = subprocess.run([reader, "check"], cwd=cwd, env={"TMPDIR": str(tmp)}, capture_output=True,
+                                   timeout=10)
+        record = read_record(completed.stdout, completed.returncode).fields
+        expected = ("no verdict", "installation") if refused else ("refused", "arguments")
+        if (record["verdict"], record["stage"]) != expected:
+            raise ValueError(f"TMPDIR {tmp} from {cwd}: expected {expected}, got {record}, {completed.stderr!r}")
+        if refused and b"preparing temporary work" not in completed.stderr:
+            raise ValueError(f"TMPDIR {tmp} was refused for another reason: {completed.stderr!r}")
+        if not refused and any((tmp / owned).iterdir()):
+            raise ValueError(f"the check left work in {tmp / owned}")
+
+    shared = work / "shared"
+    shared.mkdir()
+    shared.chmod(0o775)
+    start_check(shared, work, refused=True)
+    shared.chmod(0o1777)
+    start_check(shared, work, refused=False)
+    readable = work / "readable"
+    # With umask 0002, a group-writable TMPDIR would cause refusal before the work-root checks.
+    readable.mkdir(mode=0o700)
+    (readable / owned).mkdir()
+    (readable / owned).chmod(0o755)
+    start_check(readable, work, refused=True)
+    linked = work / "linked"
+    linked.mkdir(mode=0o700)
+    elsewhere = work / "elsewhere"
+    elsewhere.mkdir(mode=0o700)
+    (linked / owned).symlink_to(elsewhere, target_is_directory=True)
+    start_check(linked, work, refused=True)
+    if any(elsewhere.iterdir()):
+        raise ValueError("the check followed a symlinked work root")
+    search_only = work / "search-only"
+    (search_only / "tmp").mkdir(mode=0o700, parents=True)
+    search_only.chmod(0o100)
+    try:
+        start_check(search_only / "tmp", work, refused=False)
+        start_check(work / "shared", search_only, refused=False)
+    finally:
+        search_only.chmod(0o700)
+
+
 def main(write_answers: bool) -> None:
     compiler = build_compiler(os.environ)
     fixture = BOOK / "parallelogram"
@@ -319,7 +480,12 @@ def main(write_answers: bool) -> None:
         work = Path(launcher_work)
         startup_header(work)
         answers.append(answer("startup failure", 2, check_startup_failure(work, compiler), {}))
-        check_panic(work, reader, source, published_export(work), compiler)
+        proof = published_export(work)
+        check_panic(work, reader, source, proof, compiler)
+        with TemporaryDirectory(dir=work) as recovery:
+            check_work_recovery(Path(recovery), reader, fixture, proof)
+        with TemporaryDirectory(dir=work) as locations:
+            check_work_locations(Path(locations), reader)
     with TemporaryDirectory() as temporary:
         work = Path(temporary)
         proof = published_export(work)

@@ -69,6 +69,7 @@ run it.
 | --- | --- |
 | [`examples/`](examples/README.md) | The eleven proofs, each with its rendered page and checker records |
 | [`checker/`](checker/README.md) | Arta Lean's checker |
+| [`docs/definition/`](docs/definition/1-introduction.md) | *The Definition of Arta*, the language specification |
 | [`semantics/`](semantics/README.md) | *The Core Semantics of Arta*: the rules of the calculus that sentences elaborate into |
 | [`metatheory/`](metatheory/README.md) | Lean proofs of the calculus's soundness and of the outline theorem, which ties each sentence to its subterm |
 | [`engine/`](engine/README.md) | The Arta engine: its source, with a [reading guide](engine/ArtaEngine/README.md), `arta check` and its controls |

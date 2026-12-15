@@ -1,6 +1,7 @@
 # Trusted Arta runtime
 
-Build from the repository root. The standalone Lake package has no package dependencies.
+Build from the engine root: the top-level `engine/` directory in the public repository, or the root
+of the development repository. The standalone Lake package has no package dependencies.
 
 ```sh
 engine/gate.py lake -d engine/runtime build --wfail ArtaEngine
@@ -65,15 +66,15 @@ it opens any input, and it reads no proof text.
 ### Installing the book
 
 The command reads each registered theorem's files from `.cache/public-check-book`. A release
-carries them as an asset, `arta-v0.3.0-public-check-book.tar.xz`: for each theorem, the files
+carries them as an asset, `arta-v0.3.1-public-check-book.tar.xz`. It includes, for each theorem, the files
 `book.json` pins, and four that the command does not read: a sample statement page
 (`statement.arta`) and exported proof (`solution.ndjson`) to check, the page's context without its
 theorem (`context.arta`), and the theorem's name (`target.txt`). The release's `SHA256SUMS` lists
-the asset's SHA-256 with those of the release's other files. From the root of this checkout:
+the asset's SHA-256 with those of the release's other files. From the engine root:
 
 ```sh
-release=https://github.com/ericeallen/arta/releases/download/v0.3.0
-asset=arta-v0.3.0-public-check-book.tar.xz
+release=https://github.com/ericeallen/arta/releases/download/v0.3.1
+asset=arta-v0.3.1-public-check-book.tar.xz
 mkdir -p .cache/release-asset .cache/public-check-book
 (cd .cache/release-asset &&
   curl -fL --fail-early -O "$release/$asset" -O "$release/SHA256SUMS" &&
@@ -93,8 +94,13 @@ asset, not in the repository.
 ### Running it
 
 With the runtime built, the [kernel installed](../kernel/README.md) and the book in place, run the
-command from a directory where it can write its output. Here `root` is the absolute path to this
-checkout.
+command from a directory where it can write its output. Here `root` is the absolute path to the
+engine root.
+
+Each check owns a private run directory under `${TMPDIR:-/tmp}/arta-check-UID`. At startup it reclaims
+abandoned runs in that directory. Use a local temporary directory whose path other users cannot
+replace. The launcher refuses an existing `arta-check-UID` directory that is a symbolic link, is owned
+by another user or is open to group or others. The directories above it need only search permission.
 
 If the statement is not a regular file, `arta check` leaves it unopened and gives
 no verdict at statement input (exit 2). It refuses regular statement files larger

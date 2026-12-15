@@ -10,6 +10,7 @@ accepted, what must hold before it is tagged. The [status page](STATUS.md) says 
 | v0.1.0 | 2026-12-04 | Arta Lean | yes |
 | v0.2.0 | 2026-12-09 | The engine in the open | yes |
 | v0.3.0 | 2026-12-18 | Engine preview: `arta check` on exported proofs | yes |
+| v0.3.1 | — | Kernel input cleanup and the Definition | no |
 | v0.4.0 | — | The Arta Lean MVP: your own theorems | no |
 | v0.4.1 | — | Importing Lean results into Arta Lean | no |
 | v0.5.0 | — | Hardened Arta Lean, safe for strangers' files | no |
@@ -56,14 +57,18 @@ it, and what it trusts. The release also publishes the engine's controls, the te
 it must refuse. [`run_public_controls.sh`](engine/validation/arta-engine/run_public_controls.sh) runs them. The status
 page records what the engine's regression suite measured at the published commit.
 
-*The Definition of Arta*, the language's specification, is not in this release. It publishes next, as Markdown in this
-repository: with v0.4.0, or with a v0.3.x patch release if one comes first.
-
 **Tagged when**, from a fresh clone of the tag with no credentials, with the trusted runtime compiled from source and
 its store of compiled modules off, `arta check` accepts an exported proof of each of the eleven theorems. It refuses a
 statement page with a changed heading, and an export that proves another theorem. The regression cases for the preview
 all pass with none pending, the regression suite records no failed case, and the release notes say exactly what is
 checked.
+
+## v0.3.1: kernel input cleanup and the Definition
+
+`arta check` reclaims the temporary inputs left by an interrupted check. The installation guide says where to run
+its commands and that checking an exported proof needs no Mathlib build.
+[*The Definition of Arta*](docs/definition/1-introduction.md), the language specification, is published here as
+Markdown.
 
 ## v0.4.0: the Arta Lean MVP
 

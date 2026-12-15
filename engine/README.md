@@ -34,7 +34,9 @@ checked, set `ARTA_RUNTIME_OBJECTS=off`; Lake's own build outputs and Mathlib's 
 
 `arta check` takes a statement page and an exported proof, and replays the proof against the registered statement. It
 runs from three things under this directory's `.cache/`: the kernel that replays proofs, the trusted runtime, and the
-book of registered statements. Besides what the build needs, installing them needs:
+book of registered statements. Installing them doesn't need the build above: the kernel and the runtime are separate
+Lake packages with no dependencies, so `arta check` needs neither Mathlib nor the three libraries. Besides the
+prerequisites listed for the build, installing them needs:
 
 - Lean 4.35.0 and Rust nightly-2026-09-17, which build the kernel's cross-checkers, con-ron and con-leche, from their
   pinned sources. The build checks each toolchain's revision.

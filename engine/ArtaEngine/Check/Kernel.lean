@@ -193,7 +193,8 @@ and waits for their normal completion. The kernels read the retained solution it
 bytes they replay are the bytes its record binds. The export route has no closer capability. -/
 def checkExport (binary : FilePath) (files : ExportFiles) (run : FilePath) (solution : SolutionExport) :
     IO (Result Unit) := do
-  IO.FS.withTempDir fun work => do
+  IO.FS.withTempDir fun stage => do
+    let work ← IO.FS.realPath stage
     let headings := work / "headings.json"
     let challenge := work / "challenge.ndjson"
     let solutionFile := run / solution.file
@@ -207,7 +208,7 @@ def checkExport (binary : FilePath) (files : ExportFiles) (run : FilePath) (solu
         pure #["--host", host.toString]
     supervise {
       cmd := "/usr/bin/env", inheritEnv := false, cwd := some work,
-      args := #["-i", "PATH=/usr/bin:/bin", "LEAN_ABORT_ON_PANIC=1", "LEAN_NUM_THREADS=2",
+      args := #["-i", "PATH=/usr/bin:/bin", "LEAN_ABORT_ON_PANIC=1", "LEAN_NUM_THREADS=2", s!"TMPDIR={work}",
         binary.toString, "--export"] ++ hostArgs ++ #[headings.toString, challenge.toString, solutionFile.toString] }
 
 end ArtaEngine.Check

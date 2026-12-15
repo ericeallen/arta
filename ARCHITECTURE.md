@@ -194,9 +194,8 @@ The core calculus is mechanized in Lean over an abstract host theory, with two t
 derivation assembles a term of the goal's type. *The outline theorem*: at every sentence, the term contains a subterm
 proving that sentence's claim, every cited reason is used, and every closer stays within the facts it was allowed.
 Both rest on the Host laws, and neither covers the reader, the runtime or the kernels; those are what the trust
-boundary covers. *The Definition of Arta*, published next as Markdown in this repository, states the language
-normatively, with its rules printed from the metatheory: where the engine and the Definition disagree, the engine is
-wrong.
+boundary covers. [*The Definition of Arta*](docs/definition/1-introduction.md) states the language normatively, with its rules
+printed from the metatheory. Where the engine and the Definition disagree, the Definition governs.
 
 ## Where the code is
 
