@@ -2,7 +2,7 @@
 
 X-2 measured engine commit `5009b8c48478bb06006cae045b40820255416fc7` on 2026-12-15.
 
-Arta Lean is unchanged since v0.1.0, last replayed on 2026-12-14.
+Arta Lean's latest release is v0.4.0. The Arta Lean sources in this checkout were last replayed on 2026-12-15.
 
 ## Promised features
 
@@ -24,6 +24,6 @@ The catalog includes 401 named cases and controls. The standalone suite has 105 
 
 ## Known limits
 
-Arta Lean checks the text of the eleven published proofs. Checking a mathematical export alone leaves the written sentences and their citations unchecked.
+Arta Lean checks author files and the text of the eleven published proofs, running the Lean code it checks. Checking a mathematical export alone leaves the written sentences and their citations unchecked.
 
 The Host laws are assumptions whose consistency is unproven. A permanent control closes each known route to False.
