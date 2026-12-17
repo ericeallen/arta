@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a manuscript of a published theorem, or replay all eleven published examples."""
+"""Check a manuscript of an indexed theorem, or replay every published proof."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def select_theorem(name: str, index: str, modules: str) -> TheoremEntry:
         if name in (entry.target, entry.target.rsplit(".", 1)[-1]):
             return entry
     raise UnknownTheorem(f"outside this release's checked corpus: {name}. "
-                         "This release checks new proofs of its eleven published theorems.")
+                         "This release checks new proofs of its indexed theorems, which `arta-lean theorems` lists.")
 
 
 def release_index() -> tuple[str, str]:
@@ -110,7 +110,7 @@ def check_published(sysroot: Path, run: Path) -> None:
     for example in EXAMPLES:
         proof = ROOT / "manuscripts" / example.name / "proof.arta.lean"
         records.append((example, prepare_proof(prototype, example, proof.read_bytes())))
-    print("Checking the eleven published proofs and their heading and body controls.", flush=True)
+    print("Checking every published proof and its heading and body controls.", flush=True)
     run_driver(sysroot, run, Path(__file__).with_name("Published.lean"))
     for example, record in records:
         require_verdict(record, published=True)

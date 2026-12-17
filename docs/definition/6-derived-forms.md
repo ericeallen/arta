@@ -46,7 +46,7 @@ translation:
 - `this` is the latest fact that is not a definition's equation. A reason W that cites it requires
   each local definition introduced after that fact to occur in the obligation's formula or, when
   the justification is a block, in a formula some sentence of the block proves;
-- ‹φ› is the latest fact whose formula is φ's reading up to bound names, without unfolding;
+- ‹φ› is the latest fact whose formula is φ's reading up to bound names, without unfolding;[^formula]
 - a name is the entry so named, and a number the result the book numbers so;
 - `the induction hypothesis` is the hypothesis of the innermost arm of an induction, when that arm
   has exactly one, and `the equation above` the latest fact, not a definition's equation, whose
@@ -491,6 +491,11 @@ inequalities, `Taking` and `Replacing`; other binder predicates in `Let`; `Defin
 an untyped `Choose`; simultaneous induction and `We consider how f x was computed`; `Now suppose`
 as a new case; `Without loss of generality` and `Similarly`; and the other frames, such as `It
 remains to show`. Appendix E records those planned for coming releases.
+
+[^formula]: Known nonconformance: Arta Lean's manuscript reader resolves ‹φ› structurally without
+    unfolding, as this rule requires. Arta Lean's book reader through v0.4.1 hands ‹φ› to Lean's
+    `assumption`, which compares facts up to unfolding, newest first. It can choose a newer fact
+    than the one written, or run out of time before it reaches that fact.
 
 [^equation]: Known nonconformance: Arta Lean resolves `the equation above` only as an
     operation's operand ([Chapter 6, §6.7](#67-operations)), where it finds an equation by unfolding only definitions that are

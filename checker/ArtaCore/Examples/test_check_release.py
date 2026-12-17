@@ -41,7 +41,8 @@ class ReleaseTheoremIndex(unittest.TestCase):
 
     def test_external_and_nonexample_theorems_have_no_interface(self) -> None:
         for name in ("ExternalBook.example", "Corpus.Axler.norm_coe_ne_zero"):
-            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "eleven published theorems"):
+            with self.subTest(name=name), self.assertRaisesRegex(
+                    ValueError, "new proofs of its indexed theorems, which `arta-lean theorems` lists"):
                 select_theorem(name, self.index, self.modules)
 
     def test_timed_out_driver_preserves_its_checkpoint(self) -> None:

@@ -1,11 +1,11 @@
 # Reproducing the Arta Lean release
 
-Work in a clean Git checkout of the candidate. Build [Arta Lean](../README.md)
-from its published sources. Only use inputs you trust. Checking a book runs its
-Lean code. The [Arta engine](../../engine/README.md) has its own installation and checks.
+This guide is for checking a release candidate. Work in a clean Git checkout of the candidate, and build
+[Arta Lean](../README.md) from its published sources. Use only inputs you trust: checking a book runs its Lean code.
+The [Arta engine](../../engine/README.md) has its own installation and checks.
 
-From `checker/`, with the dependencies in the Arta Lean build instructions installed,
-set `scan_policy` to the absolute path of the private release policy file outside the checkout and run
+You need the dependencies in [the Arta Lean build instructions](../README.md#build), and the private release policy
+file, outside the checkout. From `checker/`, set `scan_policy` to the policy file's absolute path and run
 
 ```sh
 lake build --wfail
@@ -21,72 +21,74 @@ python3 -m scripts.check_licenses
 python3 -m scripts.public_scan --arta-lean --policy "$scan_policy"
 ```
 
-The two-track check renders the root README's two-track block from the
-segments `scripts/tracks.py` holds, and compares the README and every copy
-with the rendering byte for byte. It also checks the block's commands and
-warning against `./arta-lean --help`, so it runs after the build. To change
-the block, edit `BLOCK` in `scripts/tracks.py` and run
-`python3 -m scripts.tracks --write`.
+**The two-track check** (`scripts.tracks`) renders the root README's two-track block from the segments that
+`scripts/tracks.py` holds. It compares the README and every copy with the rendering byte for byte, and checks the
+block's commands and warning against `./arta-lean --help`, so it runs after the build. To change the block, edit
+`BLOCK` in `scripts/tracks.py` and run `python3 -m scripts.tracks --write`.
 
-The module inventory keeps the selection and order committed in
-`ArtaCore/Input/release-corpus.tsv`. After rebuilding changed chapters or
-dependencies, omit `--check` to print a candidate inventory. Review the diff
-and rebuild after changing the file. Lean embeds it at compile time.
+**The module inventory** (`scripts.corpus_manifest`) keeps the selection and order committed in
+`ArtaCore/Input/release-corpus.tsv`. After rebuilding changed chapters or dependencies, omit `--check` to print a
+candidate inventory. Review the diff, and rebuild after changing the file, because Lean embeds it at compile time.
 
-The bundle check replays the manuscripts and their altered headings and bodies.
-It regenerates the examples with release-relative links and compares all 89
-files with `../examples/`. Only implementation revisions and the five measured
-runtimes may differ. To generate a new set, follow the Arta Lean bundle
-instructions and add `--for-release` to the replay command.
+**The bundle check** (`scripts.compare_bundles`) replays the published proofs with their changed-heading and
+changed-body controls. It regenerates the examples with release-relative links and compares all 89 files with
+`../examples/`. Only implementation revisions and the five measured runtimes may differ. To generate a new set, follow
+[the Arta Lean bundle instructions](../README.md#reproduce-the-bundles) and add `--for-release` to the replay command.
 
-The license check runs REUSE (installed or via uv) on the repository and
-checks the individual SPDX assignments. The Arta Lean scan checks paths,
-text and the contents of the comparison archives in `checker/`, `examples/`,
-`semantics/` and `metatheory/`. Omit `--arta-lean` to scan all tracked files,
+**The license check** (`scripts.check_licenses`) runs REUSE, installed or through uv, on the repository, and checks
+the individual SPDX assignments.
+
+**The Arta Lean scan** (`scripts.public_scan --arta-lean`) checks paths, text and the contents of the comparison
+archives in `checker/`, `examples/`, `semantics/` and `metatheory/`. Omit `--arta-lean` to scan all tracked files,
 including the engine and root documents. Review any matches before distribution.
 
-The scan and bundle comparison read the same UTF-8 policy format. To form
-the case-insensitive regular expression, both commands skip blank lines and
-lines whose first non-whitespace character is `#`, then join the remaining
-lines without separators. Both reject an empty expression, the `(?x)` verbose
-flag and patterns that match the empty string. A missing policy fails both
-commands with `no policy`.
+### The policy file
 
-To exempt a content line, start a policy line at column one with
-`# exact-line: ` and follow it with the full line to exempt. Both commands
-compare bytes after trimming trailing ASCII whitespace from the policy entry
-and the scanned line. Each path and each other content line still
-goes through the regular expression. Empty entries and line separators
-within entries are invalid. An initial byte-order mark is allowed only in
-a policy without exemptions. On success, each command reports the SHA-256
-of the original policy bytes, including comments and directives.
+The scan and the bundle comparison read the same policy format, in UTF-8.
+
+- **The expression.** Both commands skip blank lines and lines whose first non-whitespace character is `#`. They join
+  the remaining lines without separators into one case-insensitive regular expression. Both reject an empty
+  expression, the `(?x)` verbose flag, and patterns that match the empty string. A missing policy fails both commands
+  with `no policy`.
+- **Exemptions.** To exempt a content line, start a policy line at column one with `# exact-line: ` and follow it with
+  the full line to exempt. Both commands compare bytes after trimming trailing ASCII whitespace from the policy entry
+  and from the scanned line. Each path, and each content line that is not exempt, still goes through the regular
+  expression. Empty entries and line separators within entries are invalid.
+- **Byte-order mark.** An initial byte-order mark is allowed only in a policy without exemptions.
+- **Output.** On success, each command reports the SHA-256 of the original policy bytes, including comments and
+  directives.
 
 ## Checking the two modes
 
-Arta Lean is for cooperative authors. Checking an author file runs its Lean code.
-Use only files you trust. The Arta engine reads a fixed grammar without running
-author code. For supported statements, use `arta check PAGE --theorem T --export FILE`.
+Arta Lean is for cooperative authors. Checking an author file runs its Lean code. Use only files you trust. The Arta
+engine reads a fixed grammar without running author code. For an indexed theorem, use
+`arta check PAGE --theorem T --export FILE`.
 
-From `checker/`, `./arta-lean new First.lean` writes a complete book.
-Run `./arta-lean check First.lean` to check it. This needs the installed
-imports and no Git lookup. The explicit draft command
-`./arta-lean check fixtures/Draft.lean --not-a-book` reports **scope unchecked**.
-A draft cannot establish book scope. The WLOG example is also a draft. It
-imports a Mathlib tactic directly. Author-file extensions such as nested
-tactics do not establish that the Arta engine supports a proof.
+**An author file.** From `checker/`, run
 
-In a Lean 4.36 book module that supplies indexed headings, put
-`set_option genCtorIdx false in` immediately before an `inductive`
-declaration. This keeps Lean from attaching a constructor-index executable
-replacement, which the indexed heading reader refuses.
+```sh
+./arta-lean new First.lean
+./arta-lean check First.lean
+```
 
-For an indexed manuscript, use a Git checkout. Run
-`./arta-lean new MyProof.arta --theorem zero_smul`, add the body from
-`manuscripts/zero_smul/proof.arta.lean` after the supplied heading and
-`Proof`, then run `./arta-lean check MyProof.arta --theorem zero_smul`.
-The verdict covers the selected theorem alone. The release replay also
-requires Git. Run `./arta-lean replay` to check all eleven examples and
-their mutations.
+`new` writes a complete book, and `check` checks it. This needs the installed imports and no Git lookup.
+
+**A draft.** `./arta-lean check fixtures/Draft.lean --not-a-book` reports **scope unchecked**. A draft cannot establish
+book scope. The WLOG example, `fixtures/Wlog.lean`, is also a draft, because it imports a Mathlib tactic directly.
+Author-file extensions, such as nested tactics, are no evidence that the Arta engine supports a proof.
+
+In a Lean 4.36 book module that supplies indexed headings, put `set_option genCtorIdx false in` immediately before an
+`inductive` declaration. This keeps Lean from attaching an executable replacement for the constructor index,
+which the reader of indexed headings refuses.
+
+**An indexed manuscript.** Use a Git checkout.
+
+1. Run `./arta-lean new MyProof.arta --theorem zero_smul`.
+2. After the heading and `Proof` that it supplies, add the body from `manuscripts/zero_smul/proof.arta.lean`.
+3. Run `./arta-lean check MyProof.arta --theorem zero_smul`. The verdict covers the selected theorem alone.
+
+The release replay also requires Git. `./arta-lean replay` checks every published proof again, with its
+changed-heading and changed-body controls.
 
 ### Check records
 
@@ -112,9 +114,8 @@ Use `scripts.frozen_corpus` after combining the books, starters and fixtures.
 It uses the Git file list and reads the installed bytes. Run it in a clean
 candidate checkout. It does not need compiled books.
 
-The theorem index selects the eleven manuscripts. The worked 6.28 example
-and all Lean files under `Corpus/` are included automatically. The bundle
-check covers the copies and original listings in `../examples/`.
+The theorem index selects the published proofs. The worked 6.28 example and all Lean files under `Corpus/` are
+included automatically. The bundle check covers the copies and original listings in `../examples/`.
 
 Track the remaining published inputs in `checker/published-texts.tsv`.
 Each row contains four tab-separated fields in this order.

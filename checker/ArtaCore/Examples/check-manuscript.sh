@@ -19,7 +19,7 @@ expect_refusal() {
 }
 # The gate must reject these names even before opening any manuscript.
 for name in ExternalBook.example Corpus.Axler.norm_coe_ne_zero; do
-  expect_refusal 'This release checks new proofs of its eleven published theorems' "$work/absent" "$name"
+  expect_refusal 'This release checks new proofs of its indexed theorems' "$work/absent" "$name"
 done
 "${checker[@]}" "$proof" Corpus.Axler.orthonormal_length_dim
 "${checker[@]}" manuscripts/scalar_neg_smul/proof.arta.lean Corpus.Axler.scalar_neg_smul

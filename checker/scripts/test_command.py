@@ -68,7 +68,7 @@ class Command(unittest.TestCase):
         self.assertIn("checker/README.md", self.invoke(0, "explain", FIRST).stdout)
         self.assertIn("Indexed manuscripts", self.invoke(0, "vocabulary").stdout)
         self.assertIn("Theorem reflexive", self.invoke(0, "dev", "erase", FIRST).stdout)
-        self.assertIn("11 indexed targets", self.invoke(0, "doctor").stdout)
+        self.assertIn("ready for every indexed theorem", self.invoke(0, "doctor").stdout)
 
     def test_citations_command_names_itself(self) -> None:
         result = self.invoke(0, "dev", "citations", "Corpus.Axler.Counterparts")

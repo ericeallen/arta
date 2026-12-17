@@ -297,7 +297,7 @@ class Tree(unittest.TestCase):
         # Indented code inside a block quote.
         (END_OF_BLOCK, END_OF_BLOCK + '\n>     arta"-lean" verify FILE\n'),
         # The program named in prose through a character entity.
-        ("`arta-lean check FILE`,", "`arta-lean check FILE` (or arta&#45;lean verify FILE),"),
+        ("`arta-lean check FILE`.", "`arta-lean check FILE` (or arta&#45;lean verify FILE)."),
         # A no-break space, which the shell keeps inside a word.
         (INDEXED, "`arta-lean check FILE --theorem T`"),
         # A line separator, which the shell keeps inside a word, in a fenced block.
@@ -315,9 +315,9 @@ class Tree(unittest.TestCase):
         (INDEXED, "\n\n      $(printf '%s-%s' arta lean) verify FILE\n\n  "),
         (INDEXED, "<code>$(printf '%s-%s' arta lean) verify FILE</code>"),
         (INDEXED, '`arta-lean check "FILE" --theorem T`'),
-        ("from Axler,", "from Axler &amp; Lang,"),
-        ("from Axler,", "from Axler ~ Lang,"),
-        ("from Axler,", "from Axler, "),
+        ("been reviewed,", "been reviewed &amp; kept,"),
+        ("been reviewed,", "been reviewed ~ kept,"),
+        ("been reviewed,", "been reviewed, "),
     )
 
     def test_a_hand_edit_to_the_block_fails_even_in_every_copy(self) -> None:
@@ -333,7 +333,7 @@ class Tree(unittest.TestCase):
         for target in tracks.TARGETS:
             with self.subTest(target=str(target.path)):
                 self.setUp()
-                self.edit(target.path, "Axler", "Axlex")
+                self.edit(target.path, "reviewed", "reviewex")
                 status, errors = self.run_main()
                 self.assertEqual(status, 1)
                 self.assertIn(str(target.path), errors)
@@ -348,7 +348,7 @@ class Tree(unittest.TestCase):
 
     def test_write_writes_the_readme_and_every_copy(self) -> None:
         for path in (tracks.SOURCE, *(target.path for target in tracks.TARGETS)):
-            self.edit(path, "Axler", "Lang")
+            self.edit(path, "reviewed", "kept")
         self.assertEqual(self.run_main("--write")[0], 0)
         self.assertEqual(self.run_main(), (0, ""))
         self.assertIn(f"{BEGIN}\n{readme_block()}{END}", self.text(tracks.SOURCE))

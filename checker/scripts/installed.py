@@ -60,7 +60,8 @@ def doctor() -> int:
             failed = True
     try:
         after_corpus_check(ROOT, lambda _: None)
-        print(f"Git and installed corpus ready for {len(indexed_theorems(*release_index()))} indexed targets and replay.")
+        indexed_theorems(*release_index())  # Refuses an index entry outside the checked corpus.
+        print("Git and installed corpus ready for every indexed theorem and the replay.")
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"Indexed manuscripts and replay require Git and the built corpus: {error}", file=sys.stderr)
         failed = True

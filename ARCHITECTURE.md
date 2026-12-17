@@ -59,8 +59,8 @@ flowchart TD
 
 Arta has two tracks, both in the public repository (Diagram 2). *Arta Lean* came first, to test the calculus on real
 proofs. It runs inside Lean with Mathlib loaded. Its command, `arta-lean check`, checks two kinds of file: a book of an
-author's own theorems, whose Lean it runs before checking each proof against its text, and a new proof of one of eleven
-indexed theorems from Axler, which it reads as data against the theorem's reviewed heading. Because Lean code runs
+author's own theorems, whose Lean it runs before checking each proof against its text, and a new proof of an indexed
+theorem from Axler, which it reads as data against the theorem's reviewed heading. Because Lean code runs
 while it checks, as it would under `lake build`, Arta Lean is safe only on files and books one would compile anyway.
 
 *The Arta engine* is built for strangers' proofs: checking runs no book code at all. Its trusted part imports nothing
@@ -81,10 +81,10 @@ never reads it differently.
 flowchart LR
     subgraph PUB["Public Arta repository"]
         direction TB
-        P["Arta Lean (checker/)<br/>Lean + Mathlib, in-process<br/>Checks author books and 11 indexed proofs"]
-        E["Examples (examples/)<br/>11 Axler proofs, HTML,<br/>checker records"]
+        P["Arta Lean (checker/)<br/>Lean + Mathlib, in-process<br/>Checks author books and<br/>new proofs of indexed theorems"]
+        E["Examples (examples/)<br/>Published Axler proofs, HTML,<br/>checker records"]
         M["Metatheory (metatheory/)<br/>Soundness and outline theorems,<br/>mechanized in Lean"]
-        ENG["The Arta engine (engine/)<br/>Trusted runtime with no<br/>external dependencies<br/>Checks 11 exported proofs"]
+        ENG["The Arta engine (engine/)<br/>Trusted runtime with no<br/>external dependencies<br/>Checks exported proofs<br/>of the indexed theorems"]
         STAT["Status pages<br/>README, STATUS, ROADMAP"]
     end
     PRIV["Development repository<br/>engine source and tests"]
@@ -157,7 +157,7 @@ derivation against the metatheory's rules.
 
 **Books are theories.** The engine is meant to be book-agnostic: a book defines its own notions, and Mathlib has no
 special place. Today the reader still names about thirty notions from its first book, Axler's. In v0.7.0 those move
-into each book's pinned data, and three books must then read with data changes only: Axler's, the GRH project's
+into each book's pinned data, and three books must then read with data changes only: Axler's, a Lean project's
 statement of the Riemann hypothesis, and a small book with primitive notions of its own.
 
 ## One check, from invocation to verdict
@@ -202,8 +202,8 @@ The core calculus is mechanized in Lean over an abstract host theory, with two t
 derivation assembles a term of the goal's type. *The outline theorem*: at every sentence, the term contains a subterm
 proving that sentence's claim, every cited reason is used, and every closer stays within the facts it was allowed.
 Both rest on the Host laws, and neither covers the reader, the runtime or the kernels; those are what the trust
-boundary covers. [*The Definition of Arta*](docs/definition/1-introduction.md) states the language normatively, with its rules
-printed from the metatheory. Where the engine and the Definition disagree, the Definition governs.
+boundary covers. [*The Definition of Arta*](docs/definition/1-introduction.md) states the language normatively, with its
+rules printed from the metatheory. Where the engine and the Definition disagree, the Definition governs.
 
 ## Where the code is
 
@@ -218,16 +218,18 @@ The [reading guide](engine/ArtaEngine/README.md) says what each part of the sour
 
 The plan moves between the two tracks (Diagram 5). v0.3.0 brings the first of the already-written engine into use:
 the spine that reads a statement and checks an exported proof. v0.4.0, the Arta Lean MVP, checks theorems you state
-yourself. v0.4.1 fixes defects in both tracks. v0.4.2 imports the results of a compiled Lean development. v0.5.0 makes
-Arta Lean safe for strangers' files, with parts built once for both tracks. Then v0.6.0 brings in most of the rest of
-the engine: the sentence rules, closers, the full core and user-stated theorems. v0.7.0 makes books data. Book notation
-and the sentence forms that v0.6.0 does not read are not yet scheduled. The [roadmap](ROADMAP.md) gives each release's
-criteria, and its date once it has one.
+yourself. v0.4.1 clarifies the documentation. v0.4.2 removes final periods from statement sentences and carries engine
+fixes. v0.4.3 adds book rendering and skills for agents. v0.4.4 imports the results of a compiled Lean development.
+v0.5.0 brings Arta Lean into sync with the Definition, closing the known nonconformances and the justification issue
+(Arta Lean is still for files you trust). Then v0.6.0 brings in most of the rest of the engine: the sentence rules,
+closers, the full core and user-stated theorems. v0.7.0 makes books data. Hardened Arta Lean follows v0.5.0 and has no
+release number yet; book notation and the sentence forms that v0.6.0 does not read are also not yet scheduled. The
+[roadmap](ROADMAP.md) gives each release's criteria, and its date once it has one.
 
 ```mermaid
 flowchart LR
     subgraph R3["v0.3.0 (Dec 18, 2026)<br/>The engine checks Lean proofs"]
-        C3A["arta check: 11 Axler theorems"]
+        C3A["arta check: the indexed Axler theorems"]
         C3B["Statement pages + readback"]
         C3C["Fixed reader (headings)"]
         C3D["Audited trusted runtime"]
@@ -240,16 +242,19 @@ flowchart LR
         C4C["Skills for AI assistants"]
     end
 
-    subgraph R41["v0.4.2<br/>Arta Lean imports Lean results"]
-        C41A["arta-lean import"]
+    subgraph R43["v0.4.3<br/>Rendering your book and skills for agents"]
+        C43A["arta-lean render (HTML pages)"]
+        C43B["Style skill, generated references"]
     end
 
-    subgraph R5["v0.5.0<br/>Hardened Arta Lean"]
-        C5A["Whole file parsed against a fixed grammar"]
-        C5B["Bounded, sandboxed check"]
-        C5C["Standard axioms + kernel replay"]
-        C5D["Statement comparison + print-back"]
-        C5E["Parts shared with the engine"]
+    subgraph R44["v0.4.4<br/>Arta Lean imports Lean results"]
+        C44A["arta-lean import"]
+    end
+
+    subgraph R5["v0.5.0<br/>Arta Lean in sync with the Definition"]
+        C5A["Manuscript and book readers match the Definition"]
+        C5B["Known nonconformances and justification issue closed"]
+        C5C["Conformance suite passes with no Arta Lean allowance"]
     end
 
     subgraph R6["v0.6.0<br/>The engine reads written proofs"]
@@ -264,8 +269,8 @@ flowchart LR
         C7A["Axler, the Riemann hypothesis, a book with its own notions"]
     end
 
-    LATER["Not yet scheduled<br/>Book notation, remaining sentence forms"]
+    LATER["Not yet scheduled<br/>Hardened Arta Lean, book notation, remaining sentence forms"]
 
-    R3 --> R4 --> R41 --> R5 --> R6 --> R7
+    R3 --> R4 --> R43 --> R44 --> R5 --> R6 --> R7
     R7 -.-> LATER
 ```

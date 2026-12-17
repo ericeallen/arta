@@ -12,9 +12,11 @@ accepted, what must hold before it is tagged. The [status page](STATUS.md) says 
 | v0.3.0 | 2026-12-18 | Engine preview: `arta check` on exported proofs | yes |
 | v0.3.1 | — | Kernel input cleanup and the Definition | yes |
 | v0.4.0 | — | The Arta Lean MVP: your own theorems | yes |
-| v0.4.1 | — | Fixes to both tracks | no |
-| v0.4.2 | — | Importing Lean results into Arta Lean | no |
-| v0.5.0 | — | Hardened Arta Lean, safe for strangers' files | no |
+| v0.4.1 | — | Clearer documentation | no |
+| v0.4.2 | — | Statements without final periods, and engine fixes | no |
+| v0.4.3 | — | Rendering your book, and skills for agents | no |
+| v0.4.4 | — | Importing Lean results into Arta Lean | no |
+| v0.5.0 | — | Arta Lean in sync with the Definition | no |
 | v0.6.0 | — | The engine reads written proofs | no |
 | v0.7.0 | — | Books as data | no |
 
@@ -32,9 +34,9 @@ command is `arta-lean`, and `./arta-check FILE T` still checks an indexed manusc
 
 ## v0.1.0: Arta Lean
 
-Arta Lean's checker and its eleven examples, with the semantics document and the metatheory.
+Arta Lean's checker and its examples, with the semantics document and the metatheory.
 
-**Tagged when** the checker builds from a fresh clone, replays the eleven published proofs and the worked proof of
+**Tagged when** the checker builds from a fresh clone, replays every published proof and the worked proof of
 Theorem 6.28, passes its controls, and refuses the published proof of Bessel's inequality with its last citation changed
 from 6.24 to 6.12.
 
@@ -46,13 +48,13 @@ and the changelog.
 
 **Tagged when** only the paths listed for export are published, Arta Lean's files are unchanged, and a scan for
 credentials and private references finds nothing. From a fresh clone with no credentials, the engine's libraries build
-by the commands in its README, Arta Lean replays its eleven proofs, and the generated pages (status, changelog, the
+by the commands in its README, Arta Lean replays every published proof, and the generated pages (status, changelog, the
 README's status line and the Shipped column) are regenerated at the tagged commit and pass their check there.
 
 ## v0.3.0: engine preview
 
-`arta check` in export mode. For each of the eleven published theorems, it reads a statement page, requires its heading
-to state the registered theorem exactly, and replays an exported proof of that theorem through `arta-kernel`, whose two
+`arta check` in export mode. For each indexed theorem, it reads a statement page, requires its heading to state the
+registered theorem exactly, and replays an exported proof of that theorem through `arta-kernel`, whose two
 independent checkers each check every declaration. It does not read proof text, so its record says that Arta's rules
 were not checked. [The engine's README](engine/README.md#installing-and-running-arta-check) says how to install and run
 it, and what it trusts. The release also publishes the engine's controls, the tests that show each check refusing what
@@ -60,7 +62,7 @@ it must refuse. [`run_public_controls.sh`](engine/validation/arta-engine/run_pub
 page records what the engine's regression suite measured at the published commit.
 
 **Tagged when**, from a fresh clone of the tag with no credentials, with the trusted runtime compiled from source and
-its store of compiled modules off, `arta check` accepts an exported proof of each of the eleven theorems. It refuses a
+its store of compiled modules off, `arta check` accepts an exported proof of each indexed theorem. It refuses a
 statement page with a changed heading, and an export that proves another theorem. The regression cases for the preview
 all pass with none pending, the regression suite records no failed case, and the release notes say exactly what is
 checked.
@@ -76,19 +78,18 @@ Markdown.
 
 You write a theorem of your own and its proof in Arta, and check the file with Arta Lean's new command, `arta-lean`.
 `arta-lean new` writes a starter file. `arta-lean check` warns that it will run the file's code, runs the file's Lean,
-and then checks the proof's structure, its citations, the book's scope and its axioms. The eleven published proofs
-keep their own check, against the reviewed statement of each theorem, with `arta-lean check FILE --theorem T`. Every
-check reports its mode, what its verdict covers and the verdict, as text or as one JSON record. The release ships on
-Lean 4.36.0, the newest Lean release that Arta Lean has been ported to, with more of Axler's book in Arta and skills
-that help an AI assistant write and check Arta Lean proofs. The Arta edition of the Riemann hypothesis proof follows
-in a later release.
-The release records every text it publishes, with its bytes and its edition of the language, so that later releases
-of the engine read each one the same way or refuse it for a reason stated in advance.
+and then checks the proof's structure, its citations, the book's scope and its axioms. The published proofs keep their
+own check, against the reviewed statement of each theorem, with `arta-lean check FILE --theorem T`. Every check reports
+its mode, what its verdict covers and the verdict, as text or as one JSON record. The release ships on Lean 4.36.0, the
+newest Lean release that Arta Lean has been ported to, with more of Axler's book in Arta and skills that help an AI
+assistant write and check Arta Lean proofs. The Arta edition of the Riemann hypothesis proof follows in a later release.
+The release records every text it publishes, with its bytes and its edition of the language, so that later releases of
+the engine read each one the same way or refuse it for a reason stated in advance.
 
 **Tagged when**, from fresh clones on macOS and on Linux, the author-file starter checks as written, and the
 indexed-manuscript starter checks once a proof body is written under its `Proof` line. A theorem that no book contains
 checks end to end, and is refused when its proof is broken, its book declaration is left out, it cites an unavailable fact or
-it adds an axiom. All eleven published proofs check, and a published proof is refused with its heading or its body
+it adds an axiom. Every published proof checks, and a published proof is refused with its heading or its body
 changed. The checker's controls pass. The documents and the command's help state both tracks in the same words, and
 each check's text and JSON verdicts agree on its mode and scope.
 
@@ -96,29 +97,51 @@ The skills ship in their first version in v0.4.0. A later v0.4 release measures 
 tagged when, on the same tasks, an AI assistant's proofs score measurably better with the skills than without them,
 and no worse on any task.
 
-## v0.4.1: fixes to both tracks
+## v0.4.1: clearer documentation
 
-The engine gets the fixes deferred in the v0.3.1 release notes, including limits on reader and compiler work,
-clearer error messages and corrected instructions for rebuilding con-ron. Arta Lean bounds the memory used by
-`arta-lean replay` and states how much it needs in the README. The text record numbers free variables in the
-order they first appear.
+The READMEs, guides and skills are rewritten for a reader checking a theorem of their own, with build requirements
+before the commands, step-by-step instructions and the lists of forms and options broken out into tables. User-facing
+documents and messages no longer count the indexed theorems. The checker's README documents definitions and worded
+phrases and notes a known justification issue, and *The Definition of Arta* records the statement-period transition and
+the `‹φ›` nonconformance through v0.4.1. What Arta Lean builds and checks does not change.
 
-## v0.4.2: importing Lean results
+## v0.4.2: statements without final periods, and engine fixes
+
+Statement sentences lose their final period, matching *The Definition of Arta*, with a converter for books written for
+v0.4.0 and v0.4.1. The engine pack is rebuilt, including the fix for an install path that contains an equals sign.
+Arta Lean bounds the memory used by `arta-lean replay` and states how much it needs in the README, and the text record
+numbers free variables in the order they first appear. Arta Lean refuses the known justification issue where the hidden
+step quotes a fact; where it names a hypothesis, the issue stays open until v0.5.0. *The Definition of Arta* carries a
+footnote at each rule where Arta Lean differs from it.
+
+## v0.4.3: rendering your book, and skills for agents
+
+A documented `arta-lean render` turns a checked book of your own into HTML pages.
+
+The plugin adds its third skill, `arta-style`, for choosing among accepted spellings and making a proof read like its
+source, alongside `arta-lean` and `arta-transcription` updated for v0.4.2's language (no statement periods, a book in its
+own Lake project, and definitions and worded predicates) and the promoted book-author commands `arta-lean certify` and
+`arta-lean citations`. The skills' vocabulary, error catalog, starters, command help and indexed-manuscript form and
+closer summaries are generated from the built checker and checked against drift, and every fenced example in the skills
+is checked against the checker.
+
+The measured evaluation that the v0.4.0 notes deferred, on tasks run with and without the skills, follows this release
+as work of its own.
+
+## v0.4.4: importing Lean results
 
 `arta-lean import` brings a new Lean development into Arta as a book that states its main theorems. Each statement is
 checked to have exactly its source theorem's type, and each proof is cited from the compiled development until it is
 written in Arta.
 
-## v0.5.0: hardened Arta Lean
+## v0.5.0: Arta Lean in sync with the Definition
 
-Arta Lean becomes safe to run on strangers' files. Before Lean reads a file, Arta Lean parses all of it against a fixed
-grammar, Arta's sentence forms and a fixed part of Lean's term language, and refuses every command that runs code or
-changes how later text parses. The file is then checked in a bounded, sandboxed process. Its proofs may use only Lean's
-three standard axioms, and an independent kernel replays them. A registered theorem's statement is compared with the
-registered one, and a theorem you state is printed back for you to confirm. The parts the engine needs as well (the
-parser, the statement comparison and kernel replay, the axioms check, and the supervisor that bounds each process) are
-built once, for both tracks. Hardened Arta Lean is about as safe as the engine, but it is not the engine: its reading
-still depends on Lean, its trusted base for reading is not small, and its checking is not metered.
+Arta Lean reads *The Definition of Arta* as written. Both of its readers, the one for manuscripts and the one for books,
+read every form the Definition gives with the meaning it states, and the footnotes that record differences through
+v0.4.x are gone. The Definition in turn states what a justification may contain, and the known justification issue is
+closed. Arta Lean is still for files you trust: it is not yet safe to run on strangers' files.
+
+**Tagged when** the conformance suite passes with no allowance for Arta Lean.
 
 ## v0.6.0: the engine reads written proofs
 
@@ -144,6 +167,17 @@ built in: what it still knows about Axler's book moves into that book's pinned d
 Riemann hypothesis in a Lean project built on Mathlib, and a small book with primitive notions of its own.
 
 ## Not yet scheduled
+
+Hardened Arta Lean follows v0.5.0 and has no release number yet.
+
+Arta Lean becomes safe to run on strangers' files. Before Lean reads a file, Arta Lean parses all of it against a fixed
+grammar, Arta's sentence forms and a fixed part of Lean's term language, and refuses every command that runs code or
+changes how later text parses. The file is then checked in a bounded, sandboxed process. Its proofs may use only Lean's
+three standard axioms, and an independent kernel replays them. A registered theorem's statement is compared with the
+registered one, and a theorem you state is printed back for you to confirm. The parts the engine needs as well (the
+parser, the statement comparison and kernel replay, the axioms check, and the supervisor that bounds each process) are
+built once, for both tracks. Hardened Arta Lean is about as safe as the engine, but it is not the engine: its reading
+still depends on Lean, its trusted base for reading is not small, and its checking is not metered.
 
 Book notation (lists indexed from 1, bracketed lists and matrices, products by juxtaposition, quantifiers in words) and
 the sentence forms that v0.6.0 does not read are not yet scheduled. Earlier versions of this page planned them for

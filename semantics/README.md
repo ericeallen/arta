@@ -7,11 +7,11 @@ Two Sigma
 Arta has two tracks. Arta Lean checks by running your file's Lean, so it is for authors you trust. The Arta engine
 reads the text against a fixed grammar and runs none of the author's code, so it is safe for strangers' proofs.
 
-- **Arta Lean** checks a file of theorems and proofs that you write, with `arta-lean check FILE`, and a new proof of
-  one of eleven indexed theorems from Axler, with `arta-lean check FILE --theorem T`. Arta Lean is for cooperative
-  authors. Checking an author file runs its Lean code. Use only files you trust.
-- **The Arta engine** checks an exported Lean proof of one of the same eleven theorems against its statement page,
-  with `arta check PAGE --theorem T --export FILE`. It does not read written proofs yet.
+- **Arta Lean** checks a file of theorems and proofs that you write, with `arta-lean check FILE`. It also checks a
+  new proof of an indexed theorem, one whose statement has been reviewed, with `arta-lean check FILE --theorem T`.
+  Arta Lean is for cooperative authors. Checking an author file runs its Lean code. Use only files you trust.
+- **The Arta engine** checks an exported Lean proof of an indexed theorem against its statement page, with
+  `arta check PAGE --theorem T --export FILE`. It checks no other theorems. It does not read written proofs yet.
 
 [How to use each track](../README.md#arta-lean-and-the-arta-engine)
 <!-- END ARTA TRACKS -->

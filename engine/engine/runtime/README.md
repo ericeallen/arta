@@ -51,8 +51,8 @@ checks anything, and the revision, with whether any declared input differed from
 
 ## Checking an exported proof
 
-`arta check` checks a proof of one of the theorems the preview registers: the eleven published
-theorems from Axler's *Linear Algebra Done Right*, which `book.json` lists.
+`arta check` checks a proof of one of the theorems the preview registers: the indexed theorems
+from Axler's *Linear Algebra Done Right*, which `book.json` lists.
 
 ```text
 arta check STATEMENT [--theorem NAME] [--require-unconditional] --export FILE
@@ -164,7 +164,7 @@ stage gives no verdict in that stage. Every other class is assigned where the fa
   verdict, and `admission` keeps its class. The reader inside it refuses whenever it fails, except
   when its work allowance runs out, which gives no verdict. So a form the reader does not support,
   or a fault inside it, is refused where it should give no verdict. This errs only toward refusal,
-  and the eleven registered statements read without meeting it.
+  and every registered statement reads without meeting it.
 - **The book** (`Book.lean`): a page that is not UTF-8, that names an unregistered theorem, or
   whose title or interface differs from the registered one is refused. A page with assumptions, a
   page that the registered contexts read with different failures, and a statement the command

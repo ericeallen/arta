@@ -310,9 +310,10 @@ privileged container, since bubblewrap nests namespaces. Inside it,
 which [`rust-linux.sha256`](rust-linux.sha256) pins, the two source archives,
 and Cargo's `registry/cache` and `registry/index` from an online build.
 
-**The release's executables.** Each release attaches the checker executables,
-with their SHA-256 in its `SHA256SUMS`: `con-agua-macos-x86_64` and
-`con-agua-linux-x86_64`, which are executables `check_link.py` lists, and
+**The release's executables.** A release that changes the checkers attaches
+the checker executables, with their SHA-256 in its `SHA256SUMS`. v0.3.1 is
+the latest that does, and later releases leave them on its release page.
+They are `con-agua-macos-x86_64` and `con-agua-linux-x86_64`, which are executables `check_link.py` lists, and
 `con-ron-macos-arm64`, `con-leche-macos-arm64` and their
 `checkers-macos-arm64.json`, the publisher's `build_checkers.py` build for
 Apple silicon of the pinned sources. Beside them, also in `SHA256SUMS`, is

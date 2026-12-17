@@ -1,6 +1,6 @@
 ---
 name: arta-lean
-description: Writes, checks and fixes proofs in Arta Lean, the Lean-embedded track of the Arta proof language (`import ArtaReader`, `arta_book`, sentences such as `Let`, `Suppose` and `Then … := …`), with `arta-lean check`. Use when writing a theorem and its proof, fixing a file that `arta-lean check` refuses, checking one of the eleven indexed theorems with `--theorem`, or reading an Arta Lean verdict or diagnostic.
+description: Writes, checks and fixes proofs in Arta Lean, the Lean-embedded track of the Arta proof language (`import ArtaReader`, `arta_book`, sentences such as `Let`, `Suppose` and `Then … := …`), with `arta-lean check`. Use when writing a theorem and its proof, fixing a file that `arta-lean check` refuses, writing a new proof of an indexed theorem with `--theorem`, or reading an Arta Lean verdict or diagnostic.
 ---
 
 # Writing and checking a proof in Arta Lean
@@ -14,11 +14,11 @@ the proof and that the words are true of it: "Hence" uses a fact just establishe
 Arta has two tracks. Arta Lean checks by running your file's Lean, so it is for authors you trust. The Arta engine
 reads the text against a fixed grammar and runs none of the author's code, so it is safe for strangers' proofs.
 
-- **Arta Lean** checks a file of theorems and proofs that you write, with `arta-lean check FILE`, and a new proof of
-  one of eleven indexed theorems from Axler, with `arta-lean check FILE --theorem T`. Arta Lean is for cooperative
-  authors. Checking an author file runs its Lean code. Use only files you trust.
-- **The Arta engine** checks an exported Lean proof of one of the same eleven theorems against its statement page,
-  with `arta check PAGE --theorem T --export FILE`. It does not read written proofs yet.
+- **Arta Lean** checks a file of theorems and proofs that you write, with `arta-lean check FILE`. It also checks a
+  new proof of an indexed theorem, one whose statement has been reviewed, with `arta-lean check FILE --theorem T`.
+  Arta Lean is for cooperative authors. Checking an author file runs its Lean code. Use only files you trust.
+- **The Arta engine** checks an exported Lean proof of an indexed theorem against its statement page, with
+  `arta check PAGE --theorem T --export FILE`. It checks no other theorems. It does not read written proofs yet.
 <!-- END ARTA TRACKS -->
 
 Run every command from the release's `checker/` directory as `./arta-lean …`, after the build that
@@ -29,7 +29,7 @@ its README describes. `./arta-lean doctor` says whether the build is ready.
 | You are asked to | Write | Check with |
 | --- | --- | --- |
 | Prove a theorem you or the user states | An author file: `import ArtaReader`, a namespace, `arta_book`, theorems with proofs | `./arta-lean check FILE --json` |
-| Write a new proof of one of the eleven indexed theorems (`./arta-lean theorems`) | An indexed manuscript: the copied heading, `Proof`, and sentences only | `./arta-lean check FILE --theorem T --json` |
+| Write a new proof of an indexed theorem, one whose statement has been reviewed (`./arta-lean theorems` lists them) | An indexed manuscript: the copied heading, `Proof`, and sentences only | `./arta-lean check FILE --theorem T --json` |
 | Try an idea in a file that is not yet a book | A draft: an author file without `arta_book` | `./arta-lean check FILE --not-a-book --json`, whose scope is unchecked |
 
 Never mix the two kinds. An indexed manuscript refuses `import`, `namespace`, tactic blocks and the
@@ -87,22 +87,49 @@ end FirstBook
   `Theorem identity (cited: Basics, Theorem 1)`. A book that transcribes a source names it:
   `arta_book source Axler2024`. Never prove a cited result, and never add an `axiom`: only Lean's
   standard axioms pass.
-- A justification cites; the reasoning belongs in the text. It is a term applying a result to
-  stated facts and values (`identity n`, `(‹a = b›).symm`), a tuple `⟨…⟩`, a `fun` passing a
-  result's arguments, or `by` with citation steps (`rw [h]`, `simp [h]`, `exact t`, `unfold f`)
-  and at most one closing tactic in Lean's syntax (`by linarith [h]`, `by omega`). A closing
-  tactic that is a registered procedure (`omega`, `linarith`, `nlinarith`, `positivity`, `ring`,
-  `norm_num`) needs the Almanac chunk that declares it (`by omega` needs
-  `import ArtaReader.Almanac.IntegerArithmetic`); the refusal names it. `gcongr` and
-  `field_simp` are procedures too, but no shipped chunk declares them, so a book refuses them
-  (only a `--not-a-book` draft accepts them): cite the results the step uses instead. `simp`,
-  `simp_all`, `assumption` and `decide` are not procedures and need no chunk. `cases`,
-  `induction`, `by_cases`, `have`, `calc`, `intro`,
-  `constructor` and `refine` are refused: write the step as a sentence. The check requires each cited fact to occur in the justification's term.
+- A justification cites; the reasoning belongs in the text. It is one of:
+  - a term that applies a result to stated facts and values (`identity n`, `(‹a = b›).symm`);
+  - a tuple `⟨…⟩`;
+  - a `fun` that passes a result's arguments;
+  - `by` with citation steps (`rw [h]`, `simp [h]`, `exact t`, `unfold f`) and at most one
+    closing tactic in Lean's syntax (`by linarith [h]`, `by omega`).
+
+  The check requires each cited fact to occur in the justification's term.
+- What a closing tactic needs:
+  - `simp`, `simp_all`, `assumption` and `decide` are not procedures and need no chunk.
+  - `omega`, `linarith`, `nlinarith`, `positivity`, `ring` and `norm_num` are registered
+    procedures. Each needs the Almanac chunk that declares it, and the refusal names the chunk:
+    `by omega` needs `import ArtaReader.Almanac.IntegerArithmetic`.
+  - `gcongr` and `field_simp` are procedures too, but no shipped chunk declares them, so a book
+    refuses them; only a `--not-a-book` draft accepts them. Cite the results the step uses
+    instead.
+- `cases`, `induction`, `by_cases`, `have`, `calc`, `intro`, `constructor` and `refine` are
+  refused: write the step as a sentence.
 - Author files also accept `Because p, q` and `Since p, q`, `, which implies that q`, `Take`
   with several witnesses and a justification, `We consider the cases of n` with `Case 0` and
   `Case m + 1`, `Similarly, q`, and `Without loss of generality` (which needs a Mathlib tactic, so
   the file is a draft).
+- Define a notion, then use it in words. In `checker/Corpus/Axler/Ch3D.lean`, Definition 3.69 is
+  the heading `Definition 3.69 Isomorphism (isomorphism)`, `Let` sentences for `V`, `W` and `T`,
+  and the defining sentence `T is an isomorphism iff T is invertible.` Afterwards write
+  `T is an isomorphism` in statements, in `Suppose`, `Choose … such that` and `By` sentences, and
+  as the fact reference `‹T is an isomorphism›`; `T is not an isomorphism` needs no definition.
+  - In a phrase `Definition`, `Let` introduces what the phrase is about, `Suppose` takes typeclass
+    hypotheses only, and the defining sentence joins the phrase to its meaning with `iff` or
+    `if and only if`, never a bare `if`.
+  - `x is a N` also makes `N` a noun for `Let`, singular and plural: `Let a and b be bases.` A
+    plural that only adds `s` needs nothing; give any other as one word,
+    `v is a basis (plural bases) iff …`.
+  - `attribute [local phrase "M is a commutative monoid"] CommMonoid` gives a phrase to a class or
+    constant already in scope; each hole in the pattern must match the constant's parameter name
+    (`M` for `CommMonoid` and `AddCommMonoid`). After it, `Let M be a commutative monoid.` and
+    `Suppose M is a commutative monoid.` are statement sentences ending in a period: `Let`
+    introduces `M` itself, whereas `Suppose` needs the variable introduced first, as in
+    `checker/ArtaReader/Almanac/FiniteFamilies.lean` (`variable {A B : Type*}` then
+    `Throughout, suppose A is an additive commutative monoid.`). Put a Lean command or a
+    docstring between the attribute line and the next `Theorem` or `Definition` heading. It
+    declares no plural.
+  - Only author files accept `Definition`.
 - `--prose-strict` makes the five prose findings errors: a visible `False`, a closing with no
   reason, a proof name in the text, a raw predicate where a phrase applies, and a
   `By definition` that hides a hypothesis. Use it before calling a file finished.

@@ -1,16 +1,16 @@
 # The Arta engine
 
-The engine will implement the whole of Arta. This directory is a snapshot of its source at the published commit, a
+The engine will implement the whole of Arta. This directory is a snapshot of its source at the published commit: a
 Lean 4 project separate from [Arta Lean](../checker/README.md), with its own Lean toolchain. Its command, `arta check`,
-checks an exported proof of any of the eleven published theorems; [below](#installing-and-running-arta-check) is how to
-install and run it. The [status page](../STATUS.md) says what it checks at each release.
+checks an exported proof of an indexed theorem, and of no other theorem;
+[below](#installing-and-running-arta-check) is how to install and run it. The [status page](../STATUS.md) says what it
+checks at each release.
 
 ## Build
 
-You need Git, elan and Python 3.11 or later (on macOS, check that `python3` on your PATH is not the Xcode tools' older
-one), and a C compiler: on macOS the Xcode command-line tools, on Linux the usual build tools. The build is tested on
-macOS on Apple silicon, not yet on Linux. From the
-root of a clone:
+You need Git, elan, Python 3.11 or later and a C compiler: on macOS the Xcode command-line tools, on Linux the usual
+build tools. On macOS, check that `python3` on your PATH is not the Xcode tools' older one. The build is tested on
+macOS on Apple silicon, not yet on Linux. From the root of a clone:
 
 ```sh
 cd engine
@@ -23,10 +23,15 @@ Name the three libraries: the default targets include code this snapshot leaves 
 Lean worker. On a machine with a Lean build gate of its own, it hands the build to that gate instead, and the gate's
 rules apply.
 
-The trusted runtime keeps a store of the modules it has compiled, in `~/.cache`, and reuses a module's compiled outputs
-when its source and compiled imports, the compiler commands and environment, the Lean revision and toolchain path, and
-the operating system's name and architecture are all unchanged. Other inputs, such as an operating-system update, don't
-invalidate the store. After each successful build it prunes the store to about 3 GiB, though entries the build used,
+The trusted runtime keeps a store of the modules it has compiled, in `~/.cache`. It reuses a module's compiled outputs
+when all of these are unchanged:
+
+- the module's source and compiled imports;
+- the compiler commands and environment;
+- the Lean revision and toolchain path;
+- the operating system's name and architecture.
+
+Other inputs, such as an operating-system update, don't invalidate the store. After each successful build it prunes the store to about 3 GiB, though entries the build used,
 and staging less than a day old, can take it past that. To compile each trusted module from source, as a release is
 checked, set `ARTA_RUNTIME_OBJECTS=off`; Lake's own build outputs and Mathlib's cache stay in use.
 
@@ -48,10 +53,14 @@ prerequisites listed for the build, installing them needs:
 - On Linux, bubblewrap: the kernel runs each checker inside it, and gives no verdict without it.
 - curl, and about 1.3 GiB of disk for the book and its download.
 
-From this directory, with `CON_AGUA_BUILD` naming the directory that holds the built con-agua `checker`, and
-`LEAN_435_ROOT` and `RUST_NIGHTLY_ROOT` naming the two toolchains' installations (with elan and rustup,
-`~/.elan/toolchains/leanprover--lean4---v4.35.0` and `~/.rustup/toolchains/nightly-2026-09-17-` followed by the
-host's platform):
+From this directory, set three variables:
+
+- `CON_AGUA_BUILD`: the directory that holds the built con-agua `checker`;
+- `LEAN_435_ROOT`: the Lean 4.35.0 installation, with elan `~/.elan/toolchains/leanprover--lean4---v4.35.0`;
+- `RUST_NIGHTLY_ROOT`: the Rust nightly installation, with rustup `~/.rustup/toolchains/nightly-2026-09-17-` followed
+  by the host's platform.
+
+Then run:
 
 ```sh
 mkdir -p .cache/arta-kernel/bin

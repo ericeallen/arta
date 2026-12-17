@@ -137,13 +137,14 @@ BLOCK: Final = (
                          "author's code, so it is safe for strangers' proofs."),)),
     Paragraph("- ", (Prose("**Arta Lean** checks a file of theorems and proofs that you write, with "),
                      Command(("check", "FILE")),
-                     Prose(", and a new proof of one of eleven indexed theorems from Axler, with "),
+                     Prose(". It also checks a new proof of an indexed theorem, one whose statement has "
+                           "been reviewed, with "),
                      Command(("check", "FILE", "--theorem", "T")),
                      Prose(". "), MainWarning())),
-    Paragraph("- ", (Prose("**The Arta engine** checks an exported Lean proof of one of the same eleven theorems "
-                           "against its statement page, with "),
+    Paragraph("- ", (Prose("**The Arta engine** checks an exported Lean proof of an indexed theorem against its "
+                           "statement page, with "),
                      EngineCommand(),
-                     Prose(". It does not read written proofs yet."))),
+                     Prose(". It checks no other theorems. It does not read written proofs yet."))),
 )
 
 # Joins a command's words while lines are filled, so that no line breaks inside a code span. No

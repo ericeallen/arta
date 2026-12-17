@@ -40,7 +40,7 @@ The Lean 4.36.0 toolchain and its kernel (commit `611c117bfaf7b7ae1cfcf246ce6fba
 
 From `checker/`, run `./arta-lean check FILE --theorem T` to check a new proof; see [`../../checker/README.md`](../../checker/README.md) for build instructions, the per-theorem reviewed interfaces, and Arta Lean's sentence and closer rules. The checker takes the theorem and its interface from the committed index and verifies the corpus sources and their compiled imports before reading the proof. The names in `Corpus.Axler` are `zero_smul`, `scalar_neg_smul`, `linear_map_zero`, `ordered_degrees_independent`, `pythagoras`, `norm_basic`, `orthogonality_zero`, `parallelogram`, `orthonormal_linIndep`, `bessel`, `orthonormal_length_dim`.
 
-The worked example gives a second proof of Theorem 6.28. From `checker/`, run `./arta-lean check manuscripts/worked-6.28.arta.lean --theorem Corpus.Axler.orthonormal_length_dim`.
+The worked example gives a second proof of Theorem 6.28. From `checker/`, run `./arta-lean check manuscripts/worked-6.28.arta.lean --theorem orthonormal_length_dim`.
 
 | Library | Pinned revision |
 | --- | --- |

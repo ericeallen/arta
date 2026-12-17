@@ -1,6 +1,6 @@
 # Examples
 
-Eleven proofs written in Arta and checked by Arta Lean using the rules in [*The Core Semantics of Arta*](../semantics/README.md). Two theorems about the calculus are proved in the [Lean metatheory](../metatheory/README.md). Nine examples are proofs from Axler, *Linear Algebra Done Right*, fourth edition, including Bessel's inequality (6.26). The other two are auxiliary results from the transcription, written in the book's setting.
+These are the published proofs: proofs written in Arta and checked by Arta Lean using the rules in [*The Core Semantics of Arta*](../semantics/README.md). Two theorems about the calculus are proved in the [Lean metatheory](../metatheory/README.md). Most are proofs from Axler, *Linear Algebra Done Right*, fourth edition, including Bessel's inequality (6.26). The two exceptions, `scalar_neg_smul` and `ordered_degrees_independent`, are auxiliary results from the transcription, written in the book's setting.
 
 - [`zero_smul`](zero_smul/README.md): Theorem 1.30, the number 0 times a vector.
 - [`scalar_neg_smul`](scalar_neg_smul/README.md): `(-a) • x = -(a • x)`; the listing gives no theorem number.
@@ -18,19 +18,38 @@ Eleven proofs written in Arta and checked by Arta Lean using the rules in [*The 
 
 Each folder contains the original listing (`original.lean`), the checked manuscript (`proof.arta.lean`) and its rendering (`rendered.html`). The README lists every changed justification and the outcome of each control. `checker-record.txt` gives the derivation and `checker-record.json` records the verdicts. `source-map.tsv` identifies the sentence for each proof node. `closers.txt` lists the closers, their theories, and the eliminators.
 
-The six examples `zero_smul`, `scalar_neg_smul`, `linear_map_zero`, `ordered_degrees_independent`, `pythagoras` and `bessel_6_26` have the parser's detailed record and JSON comparison with an earlier hand-built tree. The other five have the admission driver's compact record and JSON. Both describe the tree parsed from the published bytes. To trace a sentence, look up its line in `source-map.tsv` and find that integer path in the judgment list of `checker-record.txt`. The skeleton names the same child edges by role. `root` is `#[]`, and each child appends its zero-based index.
+The examples `zero_smul`, `scalar_neg_smul`, `linear_map_zero`, `ordered_degrees_independent`, `pythagoras` and `bessel_6_26` have the parser's detailed record, and a JSON comparison with an earlier hand-built tree. The others have the compact record and JSON of the driver that checked them. Both describe the tree parsed from the published bytes.
+
+To trace a sentence, look up its line in `source-map.tsv`, and find that integer path in the judgment list of `checker-record.txt`. The skeleton names the same child edges by role. `root` is `#[]`, and each child appends its zero-based index.
 
 ## How they were checked
 
-Arta Lean checked all eleven examples at commit `57bb6353facee7a419cb60fa40a4d533472fd5f3`. [*The Core Semantics of Arta*](../semantics/README.md) gives the rules for the ten proof constructs under their printed names, each checked by its one rule. The core has no construct for proof by contradiction; `ordered_degrees_independent`, the one example that argues by contradiction, was checked with each of its suppositions for a contradiction elaborated, as that document prescribes, into a `suffices` step that cites the library's classical result `of_not_not`, followed by a plain `suppose`. Written-reading records supply only universe-level vectors, one per constant occurrence, including repeated occurrences. The checker completed native reading with its defaults, instances, coercions and postponed syntax before applying vectors to residual universe levels; already fixed levels had to agree after normalization. It computed the shared levels of existential rules, definition equations and constructors from their carrier or exposed type. The independent artifact check refused missing or unused records. These checks establish these derivations, not a proof of general completeness. The Arta Lean manuscript parser read each `proof.arta.lean` as bytes, 15,387 bytes in all, and produced its core proof: every formula and justification that the file writes is read from its slice of the file, and what the elaboration adds is shown in each `checker-record.txt`. The parser reads a bounded fragment of the language, the theorem and proof forms that these examples use, and it reads a theorem with its heading, not a whole book. For each example the heading's name and statement were checked against the theorem in the imported interface, the checker checked the tree, and Lean's kernel accepted the complete closed term as a theorem. An independent check reread the tree and compared the type and value it reconstructed, structurally up to bound names, with that accepted declaration, and a surface check confirmed that each sentence's citations and its `Hence` are used where the sentence says. Every example was accepted.
+Arta Lean checked every example at commit `57bb6353facee7a419cb60fa40a4d533472fd5f3`, and accepted each one. For each example:
 
-Altered copies of the files were refused: for each example, a copy with its proof changed in one place (a formula, so that a sentence no longer states its goal, or a citation, so that it names a result outside the proof's signature or one the justification does not use) and a copy with a conclusion of its heading negated. For Bessel's inequality, a copy whose chain leads with a citation that the chain does not use was refused as well. Each example's README names its altered copies and the checker's messages.
+- The Arta Lean manuscript parser read `proof.arta.lean` as bytes and produced its core proof. Every formula and justification that the file writes is read from its slice of the file, and `checker-record.txt` shows what the elaboration adds. The files hold 15,387 bytes in all.
+- The heading's name and statement were checked against the theorem in the imported interface.
+- The checker checked the tree, and Lean's kernel accepted the complete closed term as a theorem.
+- An independent check reread the tree, and compared the type and value it reconstructed, structurally up to bound names, with that accepted declaration.
+- A surface check confirmed that each sentence's citations and its `Hence` are used where the sentence says.
 
-Across the eleven examples, 39 justifications were rewritten and no prose, formula, binder, citation or chain operator was edited. The source maps cover the 144 proof-judgment nodes of the eleven core proofs.
+The parser reads a bounded fragment of the language, the theorem and proof forms that these examples use, and it reads a theorem with its heading, not a whole book.
+
+[*The Core Semantics of Arta*](../semantics/README.md) gives the rules for the ten proof constructs under their printed names, each checked by its one rule. The core has no construct for proof by contradiction. `ordered_degrees_independent`, the one example that argues by contradiction, was checked with each of its suppositions for a contradiction elaborated, as that document prescribes, into a `suffices` step that cites the library's classical result `of_not_not`, followed by a plain `suppose`.
+
+Written-reading records supply only universe-level vectors, one per constant occurrence, including repeated occurrences. The checker completed native reading with its defaults, instances, coercions and postponed syntax before applying vectors to residual universe levels; already fixed levels had to agree after normalization. It computed the shared levels of existential rules, definition equations and constructors from their carrier or exposed type. The independent artifact check refused missing or unused records. These checks establish these derivations, not a proof of general completeness.
+
+Altered copies of the files were refused. For each example, these two copies were refused:
+
+- a copy with its proof changed in one place: a formula, so that a sentence no longer states its goal, or a citation, so that it names a result outside the proof's signature or one the justification does not use;
+- a copy with a conclusion of its heading negated.
+
+For Bessel's inequality, a copy whose chain leads with a citation that the chain does not use was refused as well. Each example's README names its altered copies and the checker's messages.
+
+Across the examples, 39 justifications were rewritten, and no prose, formula, binder, citation or chain operator was edited. The source maps cover the 144 proof-judgment nodes of the core proofs.
 
 ## Scope of the check
 
-The Arta Lean manuscript parser and checker cover the fragment used by the eleven proofs. The checker relies on the formula reader and on the declarations and closer theories listed below. A closer may search the environment. The checker confines the term it returns to the permitted declarations.
+The Arta Lean manuscript parser and checker cover the fragment that these proofs use. The checker relies on the formula reader and on the declarations and closer theories listed below. A closer may search the environment. The checker confines the term it returns to the permitted declarations.
 
 ## Trusted reader
 
@@ -38,7 +57,7 @@ The Lean 4.36.0 toolchain and its kernel (commit `611c117bfaf7b7ae1cfcf246ce6fba
 
 From `checker/`, run `./arta-lean check FILE --theorem T` to check a new proof; see [`../checker/README.md`](../checker/README.md) for build instructions, the per-theorem reviewed interfaces, and Arta Lean's sentence and closer rules. The checker takes the theorem and its interface from the committed index and verifies the corpus sources and their compiled imports before reading the proof. The names in `Corpus.Axler` are `zero_smul`, `scalar_neg_smul`, `linear_map_zero`, `ordered_degrees_independent`, `pythagoras`, `norm_basic`, `orthogonality_zero`, `parallelogram`, `orthonormal_linIndep`, `bessel`, `orthonormal_length_dim`.
 
-The worked example gives a second proof of Theorem 6.28. From `checker/`, run `./arta-lean check manuscripts/worked-6.28.arta.lean --theorem Corpus.Axler.orthonormal_length_dim`.
+The worked example gives a second proof of Theorem 6.28. From `checker/`, run `./arta-lean check manuscripts/worked-6.28.arta.lean --theorem orthonormal_length_dim`.
 
 | Library | Pinned revision |
 | --- | --- |

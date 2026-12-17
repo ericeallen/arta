@@ -45,11 +45,11 @@ each release changed.
 Arta has two tracks. Arta Lean checks by running your file's Lean, so it is for authors you trust. The Arta engine
 reads the text against a fixed grammar and runs none of the author's code, so it is safe for strangers' proofs.
 
-- **Arta Lean** checks a file of theorems and proofs that you write, with `arta-lean check FILE`, and a new proof of
-  one of eleven indexed theorems from Axler, with `arta-lean check FILE --theorem T`. Arta Lean is for cooperative
-  authors. Checking an author file runs its Lean code. Use only files you trust.
-- **The Arta engine** checks an exported Lean proof of one of the same eleven theorems against its statement page,
-  with `arta check PAGE --theorem T --export FILE`. It does not read written proofs yet.
+- **Arta Lean** checks a file of theorems and proofs that you write, with `arta-lean check FILE`. It also checks a
+  new proof of an indexed theorem, one whose statement has been reviewed, with `arta-lean check FILE --theorem T`.
+  Arta Lean is for cooperative authors. Checking an author file runs its Lean code. Use only files you trust.
+- **The Arta engine** checks an exported Lean proof of an indexed theorem against its statement page, with
+  `arta check PAGE --theorem T --export FILE`. It checks no other theorems. It does not read written proofs yet.
 <!-- END ARTA TRACKS -->
 
 Arta Lean, in `checker/`, is the track to write proofs in today. The engine, in `engine/`, will implement the whole
@@ -58,50 +58,88 @@ text Arta Lean has published the same way, or refuse it for a reason stated in a
 
 ## Writing and checking a proof with Arta Lean
 
-You need Git, elan (the Lean toolchain manager) and Python 3.10 or later; on macOS, the Xcode command-line tools; and
-on Linux, a C compiler. From the root of a clone, build Arta Lean once:
+You need:
+
+- Git, and on macOS the Xcode command-line tools, or on Linux a C compiler;
+- [elan](https://github.com/leanprover/elan), the Lean toolchain manager, which its README says how to install;
+- Python 3.10 or later, first on your `PATH` as `python3`. The `python3` that comes with the Xcode tools is 3.9, and
+  with it `./arta-lean` stops at a `SyntaxError`;
+- about 13 GiB of free disk: 3 GiB for the Lean toolchain that elan downloads, and 9.4 GiB for the build and the
+  archives it downloads.
+
+Clone the repository, whose `main` branch is the latest release, and build Arta Lean once:
 
 ```sh
-cd checker
+git clone https://github.com/ericeallen/arta
+cd arta/checker
 lake exe cache get
 LEAN_NUM_THREADS=2 lake build
 ./arta-lean doctor
 ```
 
-The default build includes the checker, the eleven examples' dependencies, and Axler chapters 1–6.
-[The checker's guide](checker/README.md#build) gives the installation details and links to the optional book targets.
-`doctor` reports the Lean toolchain, the free disk space, and whether each kind of check is ready.
+The first build took 13 minutes on Apple silicon. It builds the checker, what the examples need, and Axler chapters
+1–6. `doctor` reports the Lean toolchain, the free disk space, and whether each kind of check is
+ready. [The checker's guide](checker/README.md#build) gives the installation details and the optional book targets.
 
-Arta Lean checks two kinds of file, and a check never switches from one to the other:
+### A book of your own
 
-- **An author file** is a book of your own: `import ArtaReader`, a namespace, the `arta_book` command, and theorems
-  stated and proved in Arta. `./arta-lean new MyBook.lean` writes a small one to start from, and
-  `./arta-lean check MyBook.lean` checks it. Lean runs the file, then Arta Lean checks every proof's structure, its
-  citations, the book's scope and its axioms. A file without `arta_book` is a draft: `--not-a-book` checks it, and the
-  verdict says **scope unchecked**.
-- **An indexed manuscript** is a new proof of one of the eleven indexed theorems. `./arta-lean theorems` lists them.
-  `./arta-lean new MyProof.arta --theorem zero_smul` copies the theorem's published heading and its `Proof` line;
-  you write the sentences below it, and `./arta-lean check MyProof.arta --theorem zero_smul` checks the heading
-  against the reviewed theorem, has Lean's kernel check the proof, and checks that the sentences reconstruct it.
-  Indexed manuscripts and `./arta-lean replay`, which rechecks the eleven published proofs, need a Git clone.
+```sh
+./arta-lean new MyBook.lean
+./arta-lean check MyBook.lean
+```
 
-Run `./arta-check manuscripts/worked-6.28.arta.lean orthonormal_length_dim` to check a second proof of Theorem 6.28.
+`new` writes a small book that checks as it stands: `import ArtaReader`, a namespace, the `arta_book` command, and
+one theorem stated and proved in Arta. Replace the theorem with your own, and add more. `check` has Lean run the
+file, and then checks every proof's structure, its citations, the book's scope and its axioms.
 
-Each check prints the mode, what the verdict covers, the verdict and each reason, with its line when it has one. With
-`--json` it prints one record instead, for programs; a command that fails before checking, as before the build, prints
-none. [The checker's guide](checker/README.md) shows both kinds of file, the sentence forms each accepts, the verdicts
-and every command.
+A file without `arta_book` is a draft. `./arta-lean check MyBook.lean --not-a-book` checks it, and the verdict says
+**scope unchecked**.
+
+### A new proof of an indexed theorem
+
+An indexed theorem is one whose statement has been reviewed, so a passing check says that your proof proves that
+theorem. `./arta-lean theorems` lists them; today they come from Axler's book.
+
+```sh
+./arta-lean new MyProof.arta --theorem zero_smul
+```
+
+`new` copies the theorem's published heading and its `Proof` line. Write the proof's sentences below that line, and
+then check the file:
+
+```sh
+./arta-lean check MyProof.arta --theorem zero_smul
+```
+
+`check` compares the heading with the reviewed theorem, has Lean's kernel check the proof, and checks that the
+sentences reconstruct it. A file with nothing under `Proof` is refused. [`worked-6.28.arta.lean`](checker/manuscripts/worked-6.28.arta.lean) is a finished one, a second
+proof of Theorem 6.28:
+
+```sh
+./arta-lean check manuscripts/worked-6.28.arta.lean --theorem orthonormal_length_dim
+```
+
+These checks need a Git clone. So does `./arta-lean replay`, which checks every published proof again.
+
+### What a check prints
+
+Each check prints its mode, what its verdict covers, the verdict, and each reason, with its line when it has one. A
+check never switches from one kind of file to the other. With `--json` it prints one JSON record for a program to
+read. A command that fails before it checks anything, as it does before the build, prints no record.
+
+[The checker's guide](checker/README.md) shows both kinds of file, the sentence forms each accepts, the verdicts and
+every command.
 
 ## Checking an exported proof with the Arta engine
 
-[The engine's README](engine/README.md#installing-and-running-arta-check) says how to install `arta check` and run it
-on an exported Lean proof of one of the eleven theorems, and what it trusts.
+[The engine's README](engine/README.md#installing-and-running-arta-check) says how to install `arta check`, how to
+run it on an exported Lean proof of an indexed theorem, and what it trusts.
 
 ## What is here
 
 | Path | Contents |
 | --- | --- |
-| [`examples/`](examples/README.md) | The eleven proofs, each with its rendered page and checker records |
+| [`examples/`](examples/README.md) | Published proofs, each with its rendered page and the checker's records |
 | [`checker/`](checker/README.md) | Arta Lean: the `arta-lean` command, its books and the indexed manuscripts |
 | [`plugins/`](plugins/) | Skills for [writing and checking proofs](plugins/arta/skills/arta-lean/SKILL.md) and [transcribing a source](plugins/arta/skills/arta-transcription/SKILL.md) |
 | [`docs/definition/`](docs/definition/1-introduction.md) | *The Definition of Arta*, the language specification |

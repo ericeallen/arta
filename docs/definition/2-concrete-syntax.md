@@ -89,7 +89,10 @@ written `By h, φ`. A part's label, such as (a), may stand before its first sent
 ([Chapter 6, §6.13](6-derived-forms.md#613-parts-and-frames)); the label is not part of the sentence.
 
 **No sentence ends with a period.** A statement concludes `Then T 0 = 0`, with no period after it,
-and a claim in a proof ends with its justification.[^period] Layout delimits sentences ([Chapter 2, §2.4](#24-layout)), so none needs a terminator.
+and a claim in a proof ends with its justification; v0.3.x statement pages, v0.4.0 and v0.4.1
+still require a period at the end of a statement sentence, and from v0.4.2 a statement sentence
+that ends with one gets the same verdict as a proof sentence that does.[^period] Layout delimits
+sentences ([Chapter 2, §2.4](#24-layout)), so none needs a terminator.
 
 ## 2.4 Layout
 
@@ -185,9 +188,9 @@ position admits: a closing claim takes no naming clause, for example.
     as a bare formula, without Then, so a statement sentence such as `x + 0 = x.` may begin with a
     name. Its grammar for proofs begins every sentence with a word.
 
-[^period]: The statement pages released with version 0.3.0 end their statement sentences with a
-    period, which the engine and Arta Lean at commit 31dd5d414 both require there. From 0.4.0
-    a statement sentence that ends with one receives the same verdict as a proof sentence that does.
+[^period]: The v0.3.x statement pages, v0.4.0 and v0.4.1 require a period at the end of a statement
+    sentence, which the engine and Arta Lean at commit 31dd5d414 both require there. From v0.4.2 a
+    statement sentence that ends with one gets the same verdict as a proof sentence that does.
 
 [^tabs]: Known nonconformance: Arta Lean reads proofs with its host's lexer, which refuses a
     tab between tokens or in indentation. The engine treats a tab as whitespace, and a line that

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the eleven checked examples in the release's format.
+"""Write the checked examples in the release's format.
 
 The manuscript notes describe each proof and its two altered copies. Read all
 counts, verdicts, source locations and justification edits from the replay.
@@ -400,7 +400,7 @@ def trusted_reader(commit: str, runs: dict[str, Run], checker_readme: str) -> st
             "corpus sources and their compiled imports before reading the proof. "
             f"The names in `Corpus.Axler` are {theorems}.\n\n"
             "The worked example gives a second proof of Theorem 6.28. From `checker/`, run "
-            "`./arta-lean check manuscripts/worked-6.28.arta.lean --theorem Corpus.Axler.orthonormal_length_dim`.\n\n"
+            "`./arta-lean check manuscripts/worked-6.28.arta.lean --theorem orthonormal_length_dim`.\n\n"
             f"| Library | Pinned revision |\n| --- | --- |\n{rows}\n")
 
 
@@ -451,63 +451,68 @@ def index(runs: dict[str, Run], commit: str, directory: Path) -> str:
                         for example in EXAMPLES)
     return (
         "# Examples\n\n"
-        f"Eleven proofs written in Arta and checked by Arta Lean using the rules in "
+        "These are the published proofs: proofs written in Arta and checked by Arta Lean using the rules in "
         f"[*The Core Semantics of Arta*]({semantics}). Two theorems about the "
         f"calculus are proved in the [Lean metatheory]({metatheory}). "
-        "Nine examples are proofs from Axler, *Linear Algebra Done Right*, fourth "
-        "edition, including Bessel's inequality (6.26). The other two are auxiliary results from "
-        "the transcription, written in the book's setting.\n\n"
+        "Most are proofs from Axler, *Linear Algebra Done Right*, fourth edition, including Bessel's "
+        "inequality (6.26). The two exceptions, `scalar_neg_smul` and `ordered_degrees_independent`, are "
+        "auxiliary results from the transcription, written in the book's setting.\n\n"
         f"{listing}\n\n## What each folder holds\n\n{holds}\n\n"
-        f"The six examples {PARSER_RECORD_EXAMPLES} have the parser's detailed record and JSON "
-        "comparison with an earlier hand-built tree. The other five have the admission driver's "
-        "compact record and JSON. Both describe the tree parsed from the published bytes. "
-        "To trace a sentence, look up its line in `source-map.tsv` and find that integer path "
+        f"The examples {PARSER_RECORD_EXAMPLES} have the parser's detailed record, and a JSON "
+        "comparison with an earlier hand-built tree. The others have the compact record and JSON of the "
+        "driver that checked them. Both describe the tree parsed from the published bytes.\n\n"
+        "To trace a sentence, look up its line in `source-map.tsv`, and find that integer path "
         "in the judgment list of `checker-record.txt`. The skeleton names the same child edges "
         "by role. `root` is `#[]`, and each child appends its zero-based index.\n\n"
         "## How they were checked\n\n"
-        f"Arta Lean checked all eleven examples at commit `{commit}`. "
+        f"Arta Lean checked every example at commit `{commit}`, and accepted each one. For each example:\n\n"
+        "- The Arta Lean manuscript parser read `proof.arta.lean` as bytes and produced its core proof. "
+        "Every formula and justification that the file writes is read from its slice of the file, and "
+        "`checker-record.txt` shows what the elaboration adds. The files hold "
+        f"{grouped(total_bytes)} bytes in all.\n"
+        "- The heading's name and statement were checked against the theorem in the imported interface.\n"
+        "- The checker checked the tree, and Lean's kernel accepted the complete closed term as a theorem.\n"
+        "- An independent check reread the tree, and compared the type and value it reconstructed, "
+        "structurally up to bound names, with that accepted declaration.\n"
+        "- A surface check confirmed that each sentence's citations and its `Hence` are used where the "
+        "sentence says.\n\n"
+        "The parser reads a bounded fragment of the language, the theorem and proof forms that these "
+        "examples use, and it reads a theorem with its heading, not a whole book.\n\n"
         f"[*The Core Semantics of Arta*]({semantics}) gives the rules for "
         "the ten proof constructs under their printed names, each checked by its one rule. The core has no "
-        "construct for proof by contradiction; `ordered_degrees_independent`, the one example that argues "
+        "construct for proof by contradiction. `ordered_degrees_independent`, the one example that argues "
         "by contradiction, was checked with each of its suppositions for a contradiction elaborated, as "
         "that document prescribes, into a `suffices` step that cites the library's classical result "
-        "`of_not_not`, followed by a plain `suppose`. Written-reading records supply only universe-level vectors, "
+        "`of_not_not`, followed by a plain `suppose`.\n\n"
+        "Written-reading records supply only universe-level vectors, "
         "one per constant occurrence, including repeated occurrences. The checker completed native reading "
         "with its defaults, instances, coercions and postponed syntax before applying vectors to residual "
         "universe levels; already fixed levels had to agree after normalization. It computed the shared levels "
         "of existential rules, definition equations and constructors from their carrier or exposed type. "
         "The independent artifact check refused "
-        "missing or unused records. These checks establish these derivations, not a proof of general completeness. "
-        "The Arta Lean manuscript parser read each "
-        f"`proof.arta.lean` as bytes, {grouped(total_bytes)} bytes in all, and produced its core proof: every "
-        "formula and justification that the file writes is read from its slice of the file, and what the "
-        "elaboration adds is shown in each `checker-record.txt`. The parser reads a bounded "
-        "fragment of the language, the theorem and proof forms that these examples use, and it reads a "
-        "theorem with its heading, not a whole book. For each example the heading's name and statement were "
-        "checked against the theorem in the imported interface, the checker checked the tree, and Lean's "
-        "kernel accepted the complete closed term as a theorem. An independent check reread the tree and "
-        "compared the type and value it reconstructed, structurally up to bound names, with that accepted "
-        "declaration, and a surface check confirmed that each sentence's citations and its `Hence` are used "
-        "where the sentence says. Every example was accepted.\n\n"
-        "Altered copies of the files were refused: for each example, a copy with its proof changed in "
-        "one place (a formula, so that a sentence no longer states its goal, or a citation, so that it names a "
-        "result outside the proof's signature or one the justification does not use) and a copy with a "
-        "conclusion of its heading negated. For Bessel's inequality, a copy whose chain leads with a "
+        "missing or unused records. These checks establish these derivations, not a proof of general "
+        "completeness.\n\n"
+        "Altered copies of the files were refused. For each example, these two copies were refused:\n\n"
+        "- a copy with its proof changed in one place: a formula, so that a sentence no longer states its "
+        "goal, or a citation, so that it names a result outside the proof's signature or one the "
+        "justification does not use;\n"
+        "- a copy with a conclusion of its heading negated.\n\n"
+        "For Bessel's inequality, a copy whose chain leads with a "
         "citation that the chain does not use was refused as well. Each example's README names its altered "
         "copies and the checker's messages.\n\n"
-        f"Across the eleven examples, {total_edits} justifications were rewritten and no prose, formula, "
+        f"Across the examples, {total_edits} justifications were rewritten, and no prose, formula, "
         "binder, citation or chain operator was edited. The source maps cover the "
-        f"{total_nodes} proof-judgment nodes of the eleven core proofs.\n\n"
+        f"{total_nodes} proof-judgment nodes of the core proofs.\n\n"
         "## Scope of the check\n\n"
-        "The Arta Lean manuscript parser and checker cover the fragment used by "
-        "the eleven proofs. The checker relies on the formula reader and on the declarations and "
+        "The Arta Lean manuscript parser and checker cover the fragment that these proofs use. The checker "
+        "relies on the formula reader and on the declarations and "
         "closer theories listed below. A closer may search the environment. The checker confines "
         "the term it returns to the permitted declarations.\n")
 
 
 def write(output: Path, commit: str, notes: dict[str, dict[str, str]], prototype: Path = PROTOTYPE,
           *, for_release: bool = False) -> None:
-    require(set(notes) == {example.name for example in EXAMPLES}, "expected notes for all eleven proofs")
+    require(set(notes) == {example.name for example in EXAMPLES}, "expected notes for every published proof")
     if output.exists() and any(output.iterdir()):
         raise ValueError(f"choose an empty bundle output directory: {output}")
     runs: dict[str, Run] = {}

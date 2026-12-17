@@ -13,11 +13,11 @@ audit trail. Read the `arta-lean` skill first for the language and the check.
 Arta has two tracks. Arta Lean checks by running your file's Lean, so it is for authors you trust. The Arta engine
 reads the text against a fixed grammar and runs none of the author's code, so it is safe for strangers' proofs.
 
-- **Arta Lean** checks a file of theorems and proofs that you write, with `arta-lean check FILE`, and a new proof of
-  one of eleven indexed theorems from Axler, with `arta-lean check FILE --theorem T`. Arta Lean is for cooperative
-  authors. Checking an author file runs its Lean code. Use only files you trust.
-- **The Arta engine** checks an exported Lean proof of one of the same eleven theorems against its statement page,
-  with `arta check PAGE --theorem T --export FILE`. It does not read written proofs yet.
+- **Arta Lean** checks a file of theorems and proofs that you write, with `arta-lean check FILE`. It also checks a
+  new proof of an indexed theorem, one whose statement has been reviewed, with `arta-lean check FILE --theorem T`.
+  Arta Lean is for cooperative authors. Checking an author file runs its Lean code. Use only files you trust.
+- **The Arta engine** checks an exported Lean proof of an indexed theorem against its statement page, with
+  `arta check PAGE --theorem T --export FILE`. It checks no other theorems. It does not read written proofs yet.
 <!-- END ARTA TRACKS -->
 
 In this release a transcription is an Arta Lean author file: a book of one file, checked with
@@ -34,11 +34,15 @@ In this release a transcription is an Arta Lean author file: a book of one file,
   Never hide a hypothesis in a Lean section variable: the check refuses it.
 - **Side conditions.** Lean makes every operation total with a junk value (`1/0 = 0`, `5 - 7 = 0`
   in `ℕ`, `log 0 = 0`). The source's reader supplies the side condition silently, so the text must
-  state it: every division and inverse, natural subtraction, `log`, `sqrt`, `tsum`, integral,
-  derivative, limit, and every choice made at a degenerate input carries its condition, as a
-  premise of the statement or inside the definition it appears in. Where the source relies on a
-  junk value on purpose, cite the convention (`Then, under total real division, q.`). The check
-  fails on an unacknowledged junk value unless you pass `--junk=report`, which only lists them.
+  state it, as a premise of the statement or inside the definition it appears in. These carry
+  their conditions:
+  - every division and inverse, and natural subtraction;
+  - `log`, `sqrt`, `tsum`, integrals, derivatives and limits;
+  - every choice made at a degenerate input.
+
+  Where the source relies on a junk value on purpose, cite the convention
+  (`Then, under total real division, q`). The check fails on an unacknowledged junk value unless
+  you pass `--junk=report`, which only lists them.
 - **Steps.** One sentence per step the source writes, in its order and, as far as Lean allows,
   its words: "hence", "since" and "consequently" become the matching claim words. Write a step
   Lean needs that the source leaves implicit as a sentence of its own, and keep these rare. What
@@ -71,8 +75,7 @@ The source's citations are the book's assumptions. Do not prove what the source 
 When the source is a Lean library, declare it with `transcribing` and mark each result with the
 library theorem it restates. Only on this route does the check compare each statement with the
 library's and hold each proof to the library's order; source keys, citations and counterparts do
-not. This
-book transcribes two results of Lean's list library and checks as it stands:
+not. This book transcribes two results of Lean's list library and checks as it stands:
 
 ```lean
 import ArtaReader

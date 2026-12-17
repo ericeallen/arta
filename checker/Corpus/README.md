@@ -5,8 +5,9 @@ you trust. The [Arta engine](../../engine/README.md) has its own input
 language and checks.
 
 From `checker/`, the [default installation](../README.md#build) builds the
-reader and Axler chapters 1–6. Build the rest of Axler, the separate excerpts
-and the research papers using their own Lake targets.
+reader and Axler chapters 1–6. The rest of Axler, the separate excerpts and
+the research papers each have a Lake target of their own. Build them, then
+check a book:
 
 ```sh
 LEAN_NUM_THREADS=2 lake build --wfail Corpus.Axler
@@ -21,11 +22,13 @@ LEAN_NUM_THREADS=2 lake build --wfail Corpus.OpenAIMath
 To build one paper and its imports, run `LEAN_NUM_THREADS=2 lake build +Corpus.OpenAIMath.F049`
 or `LEAN_NUM_THREADS=2 lake build +Corpus.OpenAIMath.F132`.
 
-Check the file containing `arta_book`. For example, [F049.lean](OpenAIMath/F049.lean)
-only imports the four parts of the paper. Each part declares its own book
-and gets its own verdict. The commands above use the default junk-value
-check, which fails on an unacknowledged use. With `--junk=report` the
-reader lists those uses and lets them pass.
+Check a file that contains `arta_book`. [F049.lean](OpenAIMath/F049.lean),
+for example, only imports the four parts of the paper: each part declares
+its own book and gets its own verdict.
+
+The commands above use the default junk-value check, which fails on an
+unacknowledged use of a junk value. With `--junk=report`, the reader lists
+those uses and lets them pass.
 
 ## Linear algebra
 

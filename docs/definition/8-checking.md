@@ -169,7 +169,7 @@ A check decides that a proof proves the challenge. It does not decide the follow
 6. *Failure on fewer resources*: no verdict for an exhausted resource says nothing about the proof,
    and the same request with more resources may be accepted.
 
-[^qualified]: Known nonconformance under [Chapter 8, §8.1](#81-verdicts). The engine at e739a5fbb checks only the eleven
+[^qualified]: Known nonconformance under [Chapter 8, §8.1](#81-verdicts). The engine at e739a5fbb checks only the
     theorems registered with its installation, all from Axler's book. No registered page has an
     import, a hole or a conjecture. The engine refuses a page that adds one. Chapter 7 permits all
     three, so a conforming check that cannot handle the addition gives no verdict. The engine

@@ -19,11 +19,11 @@ Both theorems are proved in Lean for an abstract host. The scope notes state the
 Arta has two tracks. Arta Lean checks by running your file's Lean, so it is for authors you trust. The Arta engine
 reads the text against a fixed grammar and runs none of the author's code, so it is safe for strangers' proofs.
 
-- **Arta Lean** checks a file of theorems and proofs that you write, with `arta-lean check FILE`, and a new proof of
-  one of eleven indexed theorems from Axler, with `arta-lean check FILE --theorem T`. Arta Lean is for cooperative
-  authors. Checking an author file runs its Lean code. Use only files you trust.
-- **The Arta engine** checks an exported Lean proof of one of the same eleven theorems against its statement page,
-  with `arta check PAGE --theorem T --export FILE`. It does not read written proofs yet.
+- **Arta Lean** checks a file of theorems and proofs that you write, with `arta-lean check FILE`. It also checks a
+  new proof of an indexed theorem, one whose statement has been reviewed, with `arta-lean check FILE --theorem T`.
+  Arta Lean is for cooperative authors. Checking an author file runs its Lean code. Use only files you trust.
+- **The Arta engine** checks an exported Lean proof of an indexed theorem against its statement page, with
+  `arta check PAGE --theorem T --export FILE`. It checks no other theorems. It does not read written proofs yet.
 
 [How to use each track](../README.md#arta-lean-and-the-arta-engine)
 <!-- END ARTA TRACKS -->
@@ -40,11 +40,11 @@ With Python 3, `tar`, `patch` and the pinned Lean toolchain installed, run the d
 lake build
 ```
 
-Lake compiles the library and regressions with warnings as errors. It compares the result with the calculus before the readability rewrite, checking direct imports, each declaration’s home module, definition bodies, binder visibility, theorem statements and axiom dependencies. Each change must appear in the reviewed list with its reason. The historical comparison accounts for changes to names, notation, branch records and the Cases premise implied by option alignment. Lean verifies the record and premise round trips. [Reviewed changes](comparison/changes.tsv) · [Representation changes](comparison/transport.py) · [Round trips](comparison/RecordIso.lean)
+Lake compiles the library and regressions with warnings as errors. It then compares the result with a reference copy of the calculus as it stood before its definitions were rewritten for readability. The comparison checks direct imports, each declaration’s home module, definition bodies, binder visibility, theorem statements and axiom dependencies, and each change must appear in the reviewed list with its reason. The historical comparison accounts for changes to names, notation, branch records and the Cases premise implied by option alignment. Lean verifies the record and premise round trips. [Reviewed changes](comparison/changes.tsv) · [Representation changes](comparison/transport.py) · [Round trips](comparison/RecordIso.lean)
 
 The second reference is the calculus with the repaired universe scope. The build extracts that archive, applies the field changes to its copy of `Arta/Host.lean`, and checks the type, definition body where applicable, and axiom dependencies of every listed declaration. Both reference packages use fresh sources on each run and can reuse their compiled artifacts. [Host field changes](comparison/host-fields.patch) · [Comparison](comparison/Compare.lean)
 
-Every default build runs `checkGenerated`, even with warm caches. It regenerates all four pages in a temporary directory and compares the Markdown filenames under `generated/` and every byte of each page. Both printer targets scan this metatheory package, including its generated pages and the Lean sources in its two archives, for local filesystem paths and private references. An explicit `lake build Arta` checks only the library. A document that quotes these pages supplies its own link definitions and checks its copies separately. [Release check](scripts/check_release_paths.py)
+Every default build runs `checkGenerated`, even with warm caches. It regenerates all four pages in a temporary directory, and compares the Markdown filenames under `generated/` and every byte of each page. Both printer targets also scan this metatheory package for local filesystem paths and private references: its sources, its generated pages, and the Lean sources in its two archives. An explicit `lake build Arta` checks only the library. A document that quotes these pages supplies its own link definitions and checks its copies separately. [Release check](scripts/check_release_paths.py)
 
 To update the pages after editing a declaration or its documentation, run both commands.
 

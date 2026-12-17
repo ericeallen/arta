@@ -505,9 +505,9 @@ def status(run: Measurement, inventory: dict[str, Coverage], summary: str, featu
                 assert_never(unreachable)
         lean_line = f"Arta Lean is {lean_status}, last replayed on {replay}."
     lean_checks = (
-        "Arta Lean checks author files and the text of the eleven published proofs, running the Lean code it checks."
+        "Arta Lean checks author files and the text of every published proof, running the Lean code it checks."
         if "v0.4.0" in releases.shipped
-        else "Arta Lean checks the text of the eleven published proofs."
+        else "Arta Lean checks the text of every published proof."
     )
     lines = [f"# {summary}", "", f"X-2 measured engine commit `{run.commit}` on {run.observed}.",
              "", lean_line,
