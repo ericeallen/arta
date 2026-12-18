@@ -60,6 +60,10 @@ outer binder visibility differed from the declared visibility for 127 spellings.
 The two export orders in the regression fixture both recovered the original
 conventions. Regression controls (`validation/arta-engine/calling-conventions/Controls.lean`)
 
+The two commands in this section need `validation/arta-engine/calling-conventions/`,
+and the pointer below needs `validation/arta-engine/step0b/README.md`; the public
+repository includes neither, so they cannot run there.
+
 From the repository root, with the pinned Lean toolchain on `PATH`, run
 
 ```bash

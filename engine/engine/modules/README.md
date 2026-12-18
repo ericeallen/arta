@@ -9,6 +9,11 @@ From the repository root, run
 engine/gate.py lake -d engine/kernel env bash engine/modules/build.sh --controls
 ```
 
+In the public repository this command fails partway through the controls: it tries to
+compile `validation/arta-engine/modules/AxiomControls.lean`, which the public repository
+does not include, and stops before the remaining controls run. The build and the controls
+that run before it pass.
+
 The worker consumes one positional JSON request on standard input. A development
 lists chapters in dependency order, starting with the foundation. Each chapter
 supplies its direct import indices, ordered pairs of earlier owner and exported

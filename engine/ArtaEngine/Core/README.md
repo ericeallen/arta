@@ -193,6 +193,7 @@ parsed header, before reading the file's commands.
 
 Run `bash ArtaEngine/Core/controls/check.sh` at the repository root for the budget, provenance,
 hash, Ch6A and trusted-build controls. The repository suite runs with `bash tests/run.sh`.
+That suite is not part of the public repository, whose `engine/tests/` holds only `steps.sh`.
 
 Take needs one-layer matching, reduction, substitution and application. Its proof reads in premise
 order and uses the public term operations.
