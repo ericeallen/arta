@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.1
+
+- Explain Arta Lean to a reader checking a theorem of their own
+
 ## v0.4.0
 
 - Check author books and indexed manuscripts with `arta-lean`, on Lean 4.36
