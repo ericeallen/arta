@@ -2,6 +2,7 @@
 
 ## v0.4.1
 
+- Restore the statement period in the transcription skill and clarify the checker guide
 - Explain Arta Lean to a reader checking a theorem of their own
 
 ## v0.4.0
