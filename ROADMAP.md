@@ -100,10 +100,11 @@ and no worse on any task.
 ## v0.4.1: clearer documentation
 
 The READMEs, guides and skills are rewritten for a reader checking a theorem of their own, with build requirements
-before the commands, step-by-step instructions and the lists of forms and options broken out into tables. User-facing
-documents and messages no longer count the indexed theorems. The checker's README documents definitions and worded
-phrases and notes a known justification issue, and *The Definition of Arta* records the statement-period transition and
-the `‹φ›` nonconformance through v0.4.1. What Arta Lean builds and checks does not change.
+before the commands, step-by-step instructions and the sentence forms, options, closing tactics, verdicts and commands
+broken out into lists and tables. User-facing documents and messages no longer count the indexed theorems. The
+checker's README documents definitions and worded phrases and notes a known justification issue, and *The Definition of
+Arta* records the statement-period transition and the `‹φ›` nonconformance through v0.4.1. What Arta Lean builds and
+checks does not change.
 
 ## v0.4.2: statements without final periods, and engine fixes
 

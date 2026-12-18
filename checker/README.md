@@ -196,12 +196,14 @@ well:
 - `Similarly`;
 - justifications written as tactic blocks (`:= by …`).
 
-The two kinds of file spell justifications differently, so a justification moved from one to the other must be
-rewritten. An author file writes Lean's tactic inside `by`, as in `:= by omega`. An indexed manuscript writes its
-closer without `by`, as in `:= omega [h]`.
+The two kinds of file spell tactics and closers differently, so a tactic or closer justification moved from one to the
+other must be rewritten; plain term justifications, such as `:= this` or a lemma application, work in both. An author
+file writes Lean's tactic inside `by`, as in `:= by omega`. An indexed manuscript writes its closer without `by`, as in
+`:= omega [h]`.
 
-[`fixtures/Forms.lean`](fixtures/Forms.lean) shows each of these forms, and `./arta-lean vocabulary` lists the
-sentence forms and reserved words. `Without loss of generality` needs Mathlib's tactic, so
+[`fixtures/Forms.lean`](fixtures/Forms.lean) shows each of these sentence forms,
+[`Corpus/Axler/Ch1B.lean`](Corpus/Axler/Ch1B.lean) (line 107) shows tactic blocks, and `./arta-lean vocabulary` lists
+the sentence forms and reserved words. `Without loss of generality` needs Mathlib's tactic, so
 [`fixtures/Wlog.lean`](fixtures/Wlog.lean) is a draft. The Arta engine is not committed to forms that only author
 files accept.
 

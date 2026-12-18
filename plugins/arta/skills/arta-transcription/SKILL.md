@@ -41,7 +41,7 @@ In this release a transcription is an Arta Lean author file: a book of one file,
   - every choice made at a degenerate input.
 
   Where the source relies on a junk value on purpose, cite the convention
-  (`Then, under total real division, q`). The check fails on an unacknowledged junk value unless
+  (`Then, under total real division, q.`). The check fails on an unacknowledged junk value unless
   you pass `--junk=report`, which only lists them.
 - **Steps.** One sentence per step the source writes, in its order and, as far as Lean allows,
   its words: "hence", "since" and "consequently" become the matching claim words. Write a step
