@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.2
+
+- Write statement sentences without a final period
+
 ## v0.4.1
 
 - Restore the statement period in the transcription skill and clarify the checker guide

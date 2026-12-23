@@ -14,7 +14,7 @@ today.
 | v0.3.1 | 2026-12-14 | Kernel input cleanup and the Definition | yes |
 | v0.4.0 | 2026-12-15 | The Arta Lean MVP: your own theorems | yes |
 | v0.4.1 | 2026-12-18 | Clearer documentation | yes |
-| v0.4.2 | — | Statements without final periods, and engine fixes | no |
+| v0.4.2 | — | Statements without final periods, and engine fixes | yes |
 | v0.4.3 | — | Rendering your book, and skills for agents | no |
 | v0.4.4 | — | Importing Lean results into Arta Lean | no |
 | v0.5.0 | — | Arta Lean in sync with the Definition | no |
