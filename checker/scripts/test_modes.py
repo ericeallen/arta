@@ -33,6 +33,23 @@ def require_fresh_build() -> str:
     return head
 
 
+def replace_heading_line(source: str, old: str, new: str) -> str:
+    """Replace the one heading line `old` (ending in its newline) and leave every proof unchanged.
+
+    Without a statement period, a heading line is a prefix of the proof line that restates it
+    (`  Then n = n` and `  Then n = n, as desired`), so the anchor runs through the newline and
+    must match exactly once, before the `Proof` that follows it.
+    """
+    if not old.endswith("\n") or source.count(old) != 1:
+        raise AssertionError(f"expected one heading line {old!r}, found {source.count(old)}")
+    at = source.index(old)
+    proof = source.index("\nProof\n", at)
+    changed = source.replace(old, new)
+    if changed[proof + len(new) - len(old):] != source[proof:]:
+        raise AssertionError(f"replacing {old!r} changed a proof")
+    return changed
+
+
 def self_use() -> str:
     # Production sees all constants. Only the independent core check excludes
     # the target. Apply it at its own goal, with no intervening facts to use.
@@ -166,7 +183,7 @@ class Modes(unittest.TestCase):
                  "line 6: this book imports `Mathlib.Data.Nat.Notation`, which is neither a ArtaReader book nor a chunk"),
                 (FORMS, "Case m + 1", "Case 0", "line 27: this case names none of the rules open here: succ"),
                 (FORMS, "a, b, c ∈", "a, b, 0 ∈", "line 51: unexpected token; expected identifier"),
-                (FORMS, "Then a = a ∧ b = b.", r"Then a = a /\ b = b.",
+                (FORMS, "Then a = a ∧ b = b\n", "Then a = a /\\ b = b\n",
                  r"line 33: `/\` is refused: Arta text writes each symbol one way"),
                 (FORMS, "Similarly, b = b", "Similarly, a = a", "line 38: this replay changes nothing"),
                 (FORMS, "Take 1, 1", "Take 1, 1, 1", "line 45: `Take` supplies 3 witnesses, but after 2"),

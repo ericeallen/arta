@@ -26,18 +26,18 @@ def baseBlock {M L : ℕ} (j : Fin M) : Finset (Fin M × Fin L) :=
   Finset.univ.filter fun p ↦ p.1 = j
 
 Lemma mem_baseBlock
-  Let M, L ∈ ℕ.
-  Let j : Fin M.
-  Let p : Fin M × Fin L.
-  Then p ∈ baseBlock j ↔ p.1 = j.
+  Let M, L ∈ ℕ
+  Let j : Fin M
+  Let p : Fin M × Fin L
+  Then p ∈ baseBlock j ↔ p.1 = j
 Proof
   By the definition of baseBlock, p ∈ baseBlock j ↔ p.1 = j, as desired
     := by simp only [baseBlock, member_filter, member_univ, true_and]
 
 Lemma baseBlock_card
-  Let M, L ∈ ℕ.
-  Let j : Fin M.
-  Then (baseBlock (L := L) j).card = L.
+  Let M, L ∈ ℕ
+  Let j : Fin M
+  Then (baseBlock (L := L) j).card = L
 Proof
   We claim that ∀ p ∈ baseBlock (L := L) j, p.2 ∈ Finset.univ
     Let p ∈ baseBlock (L := L) j
@@ -67,10 +67,10 @@ Proof
     := by rw [card_univ_fin] at this; exact this
 
 Lemma baseBlock_nonempty
-  Let M, L ∈ ℕ.
-  Suppose 0 < L.
-  Let j : Fin M.
-  Then (baseBlock (L := L) j) is nonempty.
+  Let M, L ∈ ℕ
+  Suppose 0 < L
+  Let j : Fin M
+  Then (baseBlock (L := L) j) is nonempty
 Proof
   By baseBlock_card, (baseBlock (L := L) j).card = L
     := baseBlock_card (M := M) (L := L) (j := j)
@@ -80,8 +80,8 @@ Proof
     := (Arta.Almanac.FiniteSets.card_positive (baseBlock (L := L) j)).mp this
 
 Lemma baseBlock_disjoint
-  Let M, L ∈ ℕ.
-  Then Pairwise fun i j : Fin M ↦ Disjoint (baseBlock (L := L) i) (baseBlock j).
+  Let M, L ∈ ℕ
+  Then Pairwise fun i j : Fin M ↦ Disjoint (baseBlock (L := L) i) (baseBlock j)
 Proof
   Let i, j ∈ Fin M
   Suppose i ≠ j
@@ -97,9 +97,9 @@ Proof
     := (Arta.Almanac.FiniteSums.disjoint_iff (baseBlock (L := L) i) (baseBlock j)).mpr this
 
 Lemma flip_zero_baseBlock
-  Let M, L ∈ ℕ.
-  Let j : Fin M.
-  Then flip (fun _ : Fin M × Fin L ↦ false) (baseBlock j) = blockCenter j.
+  Let M, L ∈ ℕ
+  Let j : Fin M
+  Then flip (fun _ : Fin M × Fin L ↦ false) (baseBlock j) = blockCenter j
 Proof
   We claim that ∀ p : Fin M × Fin L, flip (fun _ ↦ false) (baseBlock j) p = blockCenter j p
     Let p ∈ Fin M × Fin L
@@ -118,9 +118,9 @@ Proof
     := funext this
 
 Lemma hammingDist_zero_blockCenter
-  Let M, L ∈ ℕ.
-  Let j : Fin M.
-  Then hammingDist (fun _ : Fin M × Fin L ↦ false) (blockCenter j) = L.
+  Let M, L ∈ ℕ
+  Let j : Fin M
+  Then hammingDist (fun _ : Fin M × Fin L ↦ false) (blockCenter j) = L
 Proof
   We claim that ∀ p : Fin M × Fin L, p ∈ (Finset.univ.filter fun p ↦ false ≠ blockCenter j p) ↔ p ∈ baseBlock j
     Let p ∈ Fin M × Fin L
@@ -134,10 +134,10 @@ Proof
     := by rw [hammingDist, this, baseBlock_card (L := L)]
 
 Lemma hammingDist_blockCenter
-  Let M, L ∈ ℕ.
-  Let i, j : Fin M.
-  Suppose i ≠ j.
-  Then hammingDist (blockCenter (L := L) i) (blockCenter j) = 2 ⋅ L.
+  Let M, L ∈ ℕ
+  Let i, j : Fin M
+  Suppose i ≠ j
+  Then hammingDist (blockCenter (L := L) i) (blockCenter j) = 2 ⋅ L
 Proof
   We claim that ∀ p : Fin M × Fin L, p ∈ (Finset.univ.filter fun p ↦ blockCenter i p ≠ blockCenter j p) ↔ p ∈ baseBlock i ∪ baseBlock j
     Let p ∈ Fin M × Fin L
@@ -175,8 +175,8 @@ def initialFamily (d M : ℕ) : Fin (d + 1) → (Fin M × Fin (d + 2) → Bool) 
   fun q ↦ ballPredicate blockCenter (d - q.val)
 
 Lemma initialFamily_nested
-  Let d, M ∈ ℕ.
-  Then NestedFamily (initialFamily d M).
+  Let d, M ∈ ℕ
+  Then NestedFamily (initialFamily d M)
 Proof
   We claim that ∀ q q' : Fin (d + 1), ∀ x, q ≤ q' → initialFamily d M q' x = true → initialFamily d M q x = true
     Let q, q' ∈ Fin (d + 1)
@@ -192,9 +192,9 @@ Proof
     := ⟨fun {q q' x} ↦ this q q' x⟩
 
 Lemma initialFamily_zero
-  Let d, M ∈ ℕ.
-  Let q : Fin (d + 1).
-  Then initialFamily d M q (fun _ ↦ false) = false.
+  Let d, M ∈ ℕ
+  Let q : Fin (d + 1)
+  Then initialFamily d M q (fun _ ↦ false) = false
 Proof
   We have d - q.val ≤ d
     := by omega
@@ -213,10 +213,10 @@ Proof
     := by simp [initialFamily, ballPredicate, this]
 
 Lemma initialFamily_baseBlock
-  Let d, M ∈ ℕ.
-  Let q : Fin (d + 1).
-  Let j : Fin M.
-  Then initialFamily d M q (flip (fun _ ↦ false) (baseBlock j)) = true.
+  Let d, M ∈ ℕ
+  Let q : Fin (d + 1)
+  Let j : Fin M
+  Then initialFamily d M q (flip (fun _ ↦ false) (baseBlock j)) = true
 Proof
   By flip_zero_baseBlock, flip (fun _ : Fin M × Fin (d + 2) ↦ false) (baseBlock j) = blockCenter j
     := flip_zero_baseBlock (M := M) (L := d + 2) (j := j)
@@ -230,8 +230,8 @@ Proof
     := by rw [initialFamily, ‹flip (fun _ : Fin M × Fin (d + 2) ↦ false) (baseBlock j) = blockCenter j›]; exact this
 
 Lemma initialFamily_side_zero
-  Let d, M ∈ ℕ.
-  Then sideSensitivity (initialFamily d M) false ≤ d + 2.
+  Let d, M ∈ ℕ
+  Then sideSensitivity (initialFamily d M) false ≤ d + 2
 Proof
   We claim that ∀ q : Fin (d + 1), ∀ a b : Fin M, a ≠ b → 2 ⋅ ((d - q.val) + 1) < hammingDist (blockCenter (L := d + 2) a) (blockCenter b)
     Let q ∈ Fin (d + 1)
@@ -256,8 +256,8 @@ Proof
     := sideSensitivity_le (F := initialFamily d M) (b := false) (B := d + 2) this
 
 Lemma initialFamily_side_one
-  Let d, M ∈ ℕ.
-  Then sideSensitivity (initialFamily d M) true ≤ (d + 2) ⋅ M.
+  Let d, M ∈ ℕ
+  Then sideSensitivity (initialFamily d M) true ≤ (d + 2) ⋅ M
 Proof
   By finite_fin_product_card, Fintype.card (Fin M × Fin (d + 2)) = M ⋅ (d + 2)
     := finite_fin_product_card M (d + 2)
@@ -273,9 +273,9 @@ Proof
     := sideSensitivity_le (F := initialFamily d M) (b := true) (B := (d + 2) ⋅ M) this
 
 Lemma initialFamily_joint
-  Let d, M ∈ ℕ.
-  Let b ∈ Bool.
-  Then jointSensitivity (initialFamily d M) b = 0.
+  Let d, M ∈ ℕ
+  Let b ∈ Bool
+  Then jointSensitivity (initialFamily d M) b = 0
 Proof
   We claim that ∀ q q' : Fin (d + 1), ∀ x, q < q' → initialFamily d M q x = b → initialFamily d M q' x = b → jointSensitivityAt (initialFamily d M q) (initialFamily d M q') x ≤ 0
     Let q, q' ∈ Fin (d + 1)
@@ -327,9 +327,9 @@ Proof
     := by omega
 
 Lemma nearestDistance_blockCenter_zero
-  Let M, L ∈ ℕ.
-  Suppose NeZero M.
-  Then nearestDistance (blockCenter (M := M) (L := L)) (fun _ ↦ false) = L.
+  Let M, L ∈ ℕ
+  Suppose NeZero M
+  Then nearestDistance (blockCenter (M := M) (L := L)) (fun _ ↦ false) = L
 Proof
   By hammingDist_zero_blockCenter, ∀ c : Fin M, hammingDist (fun _ : Fin M × Fin L ↦ false) (blockCenter c) = L
     := fun c ↦ hammingDist_zero_blockCenter (L := L) (j := c)

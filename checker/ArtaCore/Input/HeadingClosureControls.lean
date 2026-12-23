@@ -25,7 +25,7 @@ private def checkHeading (refusal : Option String) (label : String) (interface :
   | some expected, none => logError m!"{label}: accepted, expected {expected}"
 
 private def heading (name statement : String) : String :=
-  s!"Theorem {name}\n  Then {statement}.\nProof\n  Then 0 = 0, as desired\n    := rfl\n"
+  s!"Theorem {name}\n  Then {statement}\nProof\n  Then 0 = 0, as desired\n    := rfl\n"
 
 run_cmd liftTermElabM do
   for name in [``pkTheorem, ``altTheorem, ``baseTheorem, ``oneTheorem, ``dfltTheorem, ``sumTheorem] do
@@ -57,11 +57,11 @@ elab "#heading_overloads" : command => liftTermElabM do
   checkHeading (some "Ambiguous term") "two permitted interpretations stay ambiguous" wider
     (heading "names" "operand = operand") goal {}
   withLocalDeclD `x (Lean.mkConst ``Allowed.Carrier) fun x => do
-    let statement ← Parser.parseStatement "Theorem binder\n  Let x : Carrier.\n  Then x = x.\n"
+    let statement ← Parser.parseStatement "Theorem binder\n  Let x : Carrier\n  Then x = x\n"
     Parser.verifyHeading i statement (← getLCtx) (← mkEq x x)
     logInfo "CLOSURE_ACCEPTED/signature selects the binder domain"
   withLocalDeclD `operand (Lean.mkConst ``Nat) fun x => do
-    let statement ← Parser.parseStatement "Theorem shadow\n  Let operand : Nat.\n  Then operand = operand.\n"
+    let statement ← Parser.parseStatement "Theorem shadow\n  Let operand : Nat\n  Then operand = operand\n"
     Parser.verifyHeading i statement (← getLCtx) (← mkEq x x)
     logInfo "CLOSURE_ACCEPTED/heading binder shadows both global interpretations"
 

@@ -21,12 +21,12 @@ def childLift {J I : Type} (j : J) (A : Finset I) : Finset (J × I) :=
   A.map ⟨fun a ↦ (j, a), fun _ _ H ↦ congrArg (fun p : J × I ↦ p.2) H⟩
 
 Lemma mem_childLift
-  Let J be a set.
-  Let I be a set.
-  Let j ∈ J.
-  Let A : Finset I.
-  Let p : J × I.
-  Then p ∈ childLift j A ↔ p.1 = j ∧ p.2 ∈ A.
+  Let J be a set
+  Let I be a set
+  Let j ∈ J
+  Let A : Finset I
+  Let p : J × I
+  Then p ∈ childLift j A ↔ p.1 = j ∧ p.2 ∈ A
 Proof
   First suppose p ∈ childLift j A
     By member_map, ∃ a, a ∈ A ∧ (j, a) = p, and call this preimage
@@ -44,11 +44,11 @@ Proof
       := (member_map _ _ _).mpr ⟨p.2, ‹p.1 = j ∧ p.2 ∈ A›.2, this⟩
 
 Lemma childLift_card
-  Let J be a set.
-  Let I be a set.
-  Let j ∈ J.
-  Let A : Finset I.
-  Then (childLift j A).card = A.card.
+  Let J be a set
+  Let I be a set
+  Let j ∈ J
+  Let A : Finset I
+  Then (childLift j A).card = A.card
 Proof
   By card_map, (childLift j A).card = A.card, as desired
     := card_map _ _
@@ -69,35 +69,35 @@ def childJointChanges {k r H : ℕ} {I : Type} [Fintype I]
     F q' (flip (recursiveChild x j c) {a}) ≠ F q' (recursiveChild x j c))
 
 Lemma member_childChanges
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let F : Fin H → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let j : Fin k.
-  Let c : Fin r.
-  Let p : (Fin k × Fin r) × I.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let F : Fin H → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let j : Fin k
+  Let c : Fin r
+  Let p : (Fin k × Fin r) × I
   Then p ∈ childChanges F q x j c ↔ p.1 = (j, c) ∧
-      F q (flip (recursiveChild x j c) {p.2}) ≠ F q (recursiveChild x j c).
+      F q (flip (recursiveChild x j c) {p.2}) ≠ F q (recursiveChild x j c)
 Proof
   By the definition of childChanges and mem_childLift, p ∈ childChanges F q x j c ↔ p.1 = (j, c) ∧ F
       q (flip (recursiveChild x j c) {p.2}) ≠ F q (recursiveChild x j c), as desired
     := by simp only [childChanges, mem_childLift, member_filter, member_univ, true_and]
 
 Lemma member_childJointChanges
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let F : Fin H → (I → Bool) → Bool.
-  Let q, q' : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let j : Fin k.
-  Let c : Fin r.
-  Let p : (Fin k × Fin r) × I.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let F : Fin H → (I → Bool) → Bool
+  Let q, q' : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let j : Fin k
+  Let c : Fin r
+  Let p : (Fin k × Fin r) × I
   Then p ∈ childJointChanges F q q' x j c ↔ p.1 = (j, c) ∧
       F q (flip (recursiveChild x j c) {p.2}) ≠ F q (recursiveChild x j c) ∧
-      F q' (flip (recursiveChild x j c) {p.2}) ≠ F q' (recursiveChild x j c).
+      F q' (flip (recursiveChild x j c) {p.2}) ≠ F q' (recursiveChild x j c)
 Proof
   By the definition of childJointChanges and mem_childLift,
       p ∈ childJointChanges F q q' x j c ↔ p.1 = (j, c) ∧
@@ -106,31 +106,31 @@ Proof
     := by simp only [childJointChanges, mem_childLift, member_filter, member_univ, true_and]
 
 Lemma childChanges_card
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let F : Fin H → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let j : Fin k.
-  Let c : Fin r.
-  Then (childChanges F q x j c).card = sensitivityAt (F q) (recursiveChild x j c).
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let F : Fin H → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let j : Fin k
+  Let c : Fin r
+  Then (childChanges F q x j c).card = sensitivityAt (F q) (recursiveChild x j c)
 Proof
   By childLift_card,
       (childChanges F q x j c).card = sensitivityAt (F q) (recursiveChild x j c), as desired
     := childLift_card _ _
 
 Lemma childJointChanges_card
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let F : Fin H → (I → Bool) → Bool.
-  Let q, q' : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let j : Fin k.
-  Let c : Fin r.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let F : Fin H → (I → Bool) → Bool
+  Let q, q' : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let j : Fin k
+  Let c : Fin r
   Then (childJointChanges F q q' x j c).card =
-        jointSensitivityAt (F q) (F q') (recursiveChild x j c).
+        jointSensitivityAt (F q) (F q') (recursiveChild x j c)
 Proof
   By childLift_card, (childJointChanges F q q' x j c).card =
       jointSensitivityAt (F q) (F q') (recursiveChild x j c), as desired
@@ -139,25 +139,25 @@ Proof
 export Arta.Almanac.FiniteSets (card_biUnion_le_mul)
 
 Lemma rowClause_joint_flip_change
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q, q' : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i, j : Fin k.
-  Let c : Fin r.
-  Let a ∈ I.
-  Suppose rowClause T label F q (flip x {((j, c), a)}) i ≠ rowClause T label F q x i.
-  Suppose rowClause T label F q' (flip x {((j, c), a)}) i ≠ rowClause T label F q' x i.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q, q' : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i, j : Fin k
+  Let c : Fin r
+  Let a ∈ I
+  Suppose rowClause T label F q (flip x {((j, c), a)}) i ≠ rowClause T label F q x i
+  Suppose rowClause T label F q' (flip x {((j, c), a)}) i ≠ rowClause T label F q' x i
   Then (j = i ∧ F (Fin.last H) (flip (recursiveChild x j c) {a}) ≠
         F (Fin.last H) (recursiveChild x j c)) ∨
       (T.Adj i j ∧ c = label i j ∧
         F (gateIndex q) (flip (recursiveChild x j c) {a}) ≠
           F (gateIndex q) (recursiveChild x j c) ∧
         F (gateIndex q') (flip (recursiveChild x j c) {a}) ≠
-          F (gateIndex q') (recursiveChild x j c)).
+          F (gateIndex q') (recursiveChild x j c))
 Proof
   By rowClause_flip_change, (j = i ∧ F (Fin.last H) (flip (recursiveChild x j c) {a}) ≠
       F (Fin.last H) (recursiveChild x j c)) ∨

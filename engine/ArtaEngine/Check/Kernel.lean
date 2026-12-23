@@ -206,9 +206,12 @@ def checkExport (binary : FilePath) (files : ExportFiles) (run : FilePath) (solu
         let host := work / "host.ndjson"
         IO.FS.writeBinFile host bytes
         pure #["--host", host.toString]
+    -- The installation pins arta-exec beside the kernel. Its explicit separator keeps
+    -- a path containing '=' out of the environment, and exec preserves the supervised pid.
     supervise {
-      cmd := "/usr/bin/env", inheritEnv := false, cwd := some work,
-      args := #["-i", "PATH=/usr/bin:/bin", "LEAN_ABORT_ON_PANIC=1", "LEAN_NUM_THREADS=2", s!"TMPDIR={work}",
-        binary.toString, "--export"] ++ hostArgs ++ #[headings.toString, challenge.toString, solutionFile.toString] }
+      cmd := (binary.withFileName "arta-exec").toString, inheritEnv := false, cwd := some work,
+      args := #["PATH", "/usr/bin:/bin", "LEAN_ABORT_ON_PANIC", "1", "LEAN_NUM_THREADS", "2",
+        "TMPDIR", work.toString, "--", binary.toString, "--export"] ++ hostArgs ++
+        #[headings.toString, challenge.toString, solutionFile.toString] }
 
 end ArtaEngine.Check

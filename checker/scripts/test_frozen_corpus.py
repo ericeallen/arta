@@ -61,9 +61,18 @@ class FrozenCorpus(unittest.TestCase):
         with patch.object(sys, "argv", ["frozen_corpus", "--edition", record["languageEdition"], "--check"]):
             frozen_corpus.main()
 
+    def test_release_documents_name_the_manifest_edition_and_the_definition_pin(self) -> None:
+        record = json.loads((ROOT / frozen_corpus.OUTPUT).read_bytes())["editionChange"]
+        pin = frozen_corpus.DEFINITION_COMMIT
+        notice = (ROOT / "EDITION-v0.4.2.md").read_text()
+        self.assertIn(f"The language edition is `{record['languageEdition']}`. Its Definition pin is `{pin}`.",
+                      notice)
+        self.assertIn(f"uses the Definition at `{pin}`", (ROOT / "RELEASE-RECORD-v0.4.2.md").read_text())
+
     def test_check_with_only_public_history(self) -> None:
         # Fetch the tree alone so the release cannot borrow its development history.
-        public = "af88ed02bddb0ebc6478c084998f3f860b371587"
+        record = json.loads((ROOT / frozen_corpus.OUTPUT).read_bytes())["editionChange"]
+        public, edition = record["baselineCommit"], record["languageEdition"]
         env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory).resolve()
@@ -78,7 +87,7 @@ class FrozenCorpus(unittest.TestCase):
                           "commit-tree", tree, "-p", public, "-m", "Release")
             git("checkout", "-q", "--detach", release)
             subprocess.run([sys.executable, "-B", "-m", "scripts.frozen_corpus",
-                            "--edition", "arta-lean-4.36", "--check"],
+                            "--edition", edition, "--check"],
                            cwd=repo / "checker", env=env, check=True, timeout=180)
 
     def test_first_publication_of_starters_and_fixtures(self) -> None:
@@ -140,7 +149,8 @@ class FrozenCorpus(unittest.TestCase):
         self.assertEqual(by_path["fixtures/bad.arta.lean"]["interfaceSha256"], starter["interfaceSha256"])
         for name, row in by_path.items():
             self.assertEqual(row["sourceSha256"], hashlib.sha256(self.files[name]).hexdigest())
-            self.assertEqual(row["dEdition"], {"definitionCommit": "3d5140cba", "languageEdition": "test"})
+            self.assertEqual(row["dEdition"],
+                             {"definitionCommit": frozen_corpus.DEFINITION_COMMIT, "languageEdition": "test"})
             self.assertEqual(row["leanToolchain"], self.files["lean-toolchain"].decode().strip())
             self.assertEqual(row["lakeManifestSha256"], hashlib.sha256(self.files["lake-manifest.json"]).hexdigest())
             self.assertEqual("target" in row, row["mode"] == "M")

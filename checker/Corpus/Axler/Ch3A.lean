@@ -11,26 +11,26 @@ namespace Corpus.Axler
 arta_book source Axler2024
 
 Definition 3.1 LinearMap (linear map)
-  Let F be ℝ or ℂ.
-  Let V and W be vector spaces over F.
+  Let F be ℝ or ℂ
+  Let V and W be vector spaces over F
   A linear map from V to W is a function T : V → W such that
     (additivity) for all u, v ∈ V, T (u + v) = T u + T v;
-    (homogeneity) for all a ∈ F and v ∈ V, T (a • v) = a • T v.
+    (homogeneity) for all a ∈ F and v ∈ V, T (a • v) = a • T v
 
-Throughout, let F be ℝ or ℂ.
-Throughout, let V be a vector space over F.
-Throughout, let W be a vector space over F.
+Throughout, let F be ℝ or ℂ
+Throughout, let V be a vector space over F
+Throughout, let W be a vector space over F
 
 Definition 3.2 linear_maps (ℒ(V, W))
-  Define linear_maps = LinearMap V W.
+  Define linear_maps = LinearMap V W
 
 Definition 3.2(b) linear_operators (ℒ(V))
-  Define linear_operators = LinearMap V V.
+  Define linear_operators = LinearMap V V
 
 Theorem linear_map_ext
-  Let S and T be linear maps from V to W.
-  Suppose ∀ v : V, S v = T v.
-  Then S = T.
+  Let S and T be linear maps from V to W
+  Suppose ∀ v : V, S v = T v
+  Then S = T
 Proof
   We have S.toFun = T.toFun
     := funext ‹∀ v : V, S v = T v›
@@ -39,7 +39,7 @@ Proof
       T.toFun T.additivity T.homogeneity).mpr this
 
 Definition 3.3 map_zero (zero linear map)
-  Define map_zero to be the unique T ∈ LinearMap V W such that ∀ v : V, T v = 0.
+  Define map_zero to be the unique T ∈ LinearMap V W such that ∀ v : V, T v = 0
 Proof of existence and uniqueness
   We claim that (∀ u v : V, (0 : W) = 0 + 0)
     Let u, v ∈ V
@@ -69,7 +69,7 @@ noncomputable instance mapZero {F : RealOrComplex} {V W : Type*}
   ⟨_root_.Corpus.Axler.map_zero⟩
 
 Definition 3.3(b) I (identity operator)
-  Define I : LinearMap V V by I v = v.
+  Define I : LinearMap V V by I v = v
 Proof of (additivity)
   Let u, v ∈ V
   Then u + v = u + v, as desired
@@ -84,15 +84,15 @@ section IdentitySpecifications
 variable [Arta.Standing.Scalars V F]
 
 Theorem map_id_spec
-  Let v ∈ V.
-  Then I v = v.
+  Let v ∈ V
+  Then I v = v
 Proof
   Then I v = v, as desired
     := rfl
 
 Theorem map_id_unique
-  Let T be a linear map from V to V.
-  Then (∀ v : V, T v = v) → T = I.
+  Let T be a linear map from V to V
+  Then (∀ v : V, T v = v) → T = I
 Proof
   Suppose ∀ v : V, T v = v
   By linear_map_ext, T = I, as desired
@@ -105,8 +105,8 @@ attribute [eqns I_apply map_id_spec map_id_unique] I
 end
 
 Theorem combination_add
-  Let n ∈ ℕ and v : Fin n → V and a, b : Fin n → F.
-  Then (∑ k, (a k + b k) • v k) = (∑ k, a k • v k) + ∑ k, b k • v k.
+  Let n ∈ ℕ and v : Fin n → V and a, b : Fin n → F
+  Then (∑ k, (a k + b k) • v k) = (∑ k, a k • v k) + ∑ k, b k • v k
 Proof
   We claim that (∀ k : Fin n, (a k + b k) • v k = a k • v k + b k • v k)
     Let k ∈ Fin n
@@ -116,8 +116,8 @@ Proof
     := by rw [sum_equal (S := Finset.univ) (fun k _ ↦ this k), sum_add_distrib]
 
 Theorem combination_smul
-  Let n ∈ ℕ and v : Fin n → V and a : Fin n → F and b ∈ F.
-  Then (∑ k, (b ⋅ a k) • v k) = b • ∑ k, a k • v k.
+  Let n ∈ ℕ and v : Fin n → V and a : Fin n → F and b ∈ F
+  Then (∑ k, (b ⋅ a k) • v k) = b • ∑ k, a k • v k
 Proof
   By 1.31, b • (0 : V) = 0
     := smul_zero b
@@ -131,8 +131,8 @@ Proof
         ‹b • (0 : V) = 0› (fun x y ↦ VectorSpace.distributivity_over_vectors b x y)]
 
 Theorem combination_coordinate
-  Let n ∈ ℕ and v : Fin n → V and k ∈ Fin n.
-  Then (∑ j, (if j = k then 1 else 0) • v j) = v k.
+  Let n ∈ ℕ and v : Fin n → V and k ∈ Fin n
+  Then (∑ j, (if j = k then 1 else 0) • v j) = v k
 Proof
   We claim that (∀ j : Fin n, (if j = k then 1 else 0) • v j = if j = k then v k else 0)
     Let j ∈ Fin n
@@ -147,9 +147,9 @@ Proof
     := by rw [sum_equal (S := Finset.univ) (fun j _ ↦ this j), sum_single k (v k)]
 
 Theorem 3.4 linear_map_lemma (linear map lemma)
-  Let n ∈ ℕ and v : Fin n → V and w : Fin n → W.
-  Suppose v is a basis of V.
-  Then ∃! T : LinearMap V W, ∀ k, T (v k) = w k.
+  Let n ∈ ℕ and v : Fin n → V and w : Fin n → W
+  Suppose v is a basis of V
+  Then ∃! T : LinearMap V W, ∀ k, T (v k) = w k
 Proof
   By 2.28, ∀ x : V, ∃! a : Fin n → F, x = ∑ k, a k • v k
     := (isBasis_iff_unique v).mp ‹IsBasis v Set.univ›
@@ -234,9 +234,9 @@ Proof
       := linear_map_ext this
 
 Definition 3.5 map_add (addition of linear maps)
-  Let S and T be linear maps from V to W.
+  Let S and T be linear maps from V to W
   Define S + T to be the unique R ∈ LinearMap V W such that
-    ∀ v : V, R v = S v + T v.
+    ∀ v : V, R v = S v + T v
 Proof of existence and uniqueness
   We claim that (∀ u v : V, S (u + v) + T (u + v) = (S u + T u) + (S v + T v))
     Let u, v ∈ V
@@ -266,10 +266,10 @@ Proof of existence and uniqueness
       := linear_map_ext this
 
 Definition 3.5(b) map_smul (scalar multiplication of linear maps)
-  Let a ∈ F.
-  Let T be a linear map from V to W.
+  Let a ∈ F
+  Let T be a linear map from V to W
   Define a • T to be the unique R ∈ LinearMap V W such that
-    ∀ v : V, R v = a • T v.
+    ∀ v : V, R v = a • T v
 Proof of existence and uniqueness
   We claim that (∀ u v : V, a • T (u + v) = a • T u + a • T v)
     Let u, v ∈ V
@@ -305,32 +305,32 @@ noncomputable instance mapSMul {F : RealOrComplex} {V W : Type*}
   ⟨map_smul⟩
 
 Theorem map_zero_apply
-  Let v ∈ V.
-  Then (0 : LinearMap V W) v = 0.
+  Let v ∈ V
+  Then (0 : LinearMap V W) v = 0
 Proof
   Then (0 : LinearMap V W) v = 0
     := map_zero_spec v
 
 Theorem map_add_apply
-  Let S and T be linear maps from V to W.
-  Let v ∈ V.
-  Then (S + T) v = S v + T v.
+  Let S and T be linear maps from V to W
+  Let v ∈ V
+  Then (S + T) v = S v + T v
 Proof
   Then (S + T) v = S v + T v
     := map_add_spec S T v
 
 Theorem map_smul_apply
-  Let a ∈ F.
-  Let T be a linear map from V to W.
-  Let v ∈ V.
-  Then (a • T) v = a • T v.
+  Let a ∈ F
+  Let T be a linear map from V to W
+  Let v ∈ V
+  Then (a • T) v = a • T v
 Proof
   Then (a • T) v = a • T v
     := map_smul_spec a T v
 
 Theorem 3.6 linear_maps_vector_space (ℒ(V, W) is a vector space)
   (LinearMap V W), with the additive identity, addition and scalar multiplication,
-    is a vector space over F.
+    is a vector space over F
 Proof
   We claim that (∀ S T : LinearMap V W, S + T = T + S)
     Let S, T ∈ LinearMap V W
@@ -413,10 +413,10 @@ Proof
       ‹∀ a : F, ∀ S T : LinearMap V W, a • (S + T) = a • S + a • T›, this⟩
 
 Definition 3.7 map_comp (product of linear maps)
-  Let U be a vector space over F.
-  Let S be a linear map from V to W.
-  Let T be a linear map from U to V.
-  Define map_comp S T : LinearMap U W by map_comp S T u = S (T u).
+  Let U be a vector space over F
+  Let S be a linear map from V to W
+  Let T be a linear map from U to V
+  Define map_comp S T : LinearMap U W by map_comp S T u = S (T u)
 Proof of (additivity)
   Let u, v ∈ U
   Then S (T (u + v)) = S (T u) + S (T v), as desired
@@ -434,21 +434,21 @@ noncomputable instance (priority := 1100) mapHMul {F : RealOrComplex} {U V W : T
   hMul := map_comp
 
 Theorem map_comp_spec
-  Let U be a vector space over F.
-  Let S be a linear map from V to W.
-  Let T be a linear map from U to V.
-  Let u ∈ U.
-  Then (S ⋅ T) u = S (T u).
+  Let U be a vector space over F
+  Let S be a linear map from V to W
+  Let T be a linear map from U to V
+  Let u ∈ U
+  Then (S ⋅ T) u = S (T u)
 Proof
   Then (S ⋅ T) u = S (T u), as desired
     := rfl
 
 Theorem map_comp_unique
-  Let U be a vector space over F.
-  Let S be a linear map from V to W.
-  Let T be a linear map from U to V.
-  Let R be a linear map from U to W.
-  Then (∀ u : U, R u = S (T u)) → R = S ⋅ T.
+  Let U be a vector space over F
+  Let S be a linear map from V to W
+  Let T be a linear map from U to V
+  Let R be a linear map from U to W
+  Then (∀ u : U, R u = S (T u)) → R = S ⋅ T
 Proof
   Suppose ∀ u : U, R u = S (T u)
   By linear_map_ext, R = S ⋅ T, as desired
@@ -459,8 +459,8 @@ attribute [eqns map_comp_apply map_comp_spec map_comp_unique] map_comp
 end
 
 Theorem 3.8 map_product_laws (algebraic properties of products of linear maps)
-  Let U be a vector space over F.
-  Let X be a vector space over F.
+  Let U be a vector space over F
+  Let X be a vector space over F
   Then the following hold:
     (associativity) ∀ R : LinearMap W X, ∀ S : LinearMap V W,
       ∀ T : LinearMap U V, (R ⋅ S) ⋅ T = R ⋅ (S ⋅ T);
@@ -470,7 +470,7 @@ Theorem 3.8 map_product_laws (algebraic properties of products of linear maps)
       (S₁ + S₂) ⋅ T = S₁ ⋅ T + S₂ ⋅ T;
     (distributivity on the other side) ∀ S : LinearMap V W,
       ∀ T₁ T₂ : LinearMap U V,
-      S ⋅ (T₁ + T₂) = S ⋅ T₁ + S ⋅ T₂.
+      S ⋅ (T₁ + T₂) = S ⋅ T₁ + S ⋅ T₂
 Proof
   We claim that (∀ R : LinearMap W X, ∀ S : LinearMap V W,
       ∀ T : LinearMap U V, (R ⋅ S) ⋅ T = R ⋅ (S ⋅ T))
@@ -539,16 +539,16 @@ noncomputable instance operatorMonoid {F : RealOrComplex} {V : Type*} [VectorSpa
   npow_succ _ _ := rfl
 
 Theorem operator_composition_apply
-  Let S and T be linear maps from V to V.
-  Let v ∈ V.
-  Then (S ⋅ T) v = S (T v).
+  Let S and T be linear maps from V to V
+  Let v ∈ V
+  Then (S ⋅ T) v = S (T v)
 Proof
   Then (S ⋅ T) v = S (T v), as desired
     := rfl
 
 Theorem 3.10 linear_map_zero (linear maps take 0 to 0)
-  Let T be a linear map from V to W.
-  Then T 0 = 0.
+  Let T be a linear map from V to W
+  Then T 0 = 0
 Proof
   Define z = T 0
   We have z = T (0 + 0)
@@ -562,9 +562,9 @@ Proof
       VectorSpace.additive_identity] at this; exact this.symm
 
 Theorem linear_map_sub
-  Let T be a linear map from V to W.
-  Let u, v ∈ V.
-  Then T (u - v) = T u - T v.
+  Let T be a linear map from V to W
+  Let u, v ∈ V
+  Then T (u - v) = T u - T v
 Proof
   We have T (u - v) = T u + T (-v)
     := LinearMap.additivity T u (-v)
@@ -574,9 +574,9 @@ Proof
     := by rw [‹T (u - v) = T u + T (-v)›]; exact congrArg (fun x : W ↦ T u + x) this
 
 Theorem linear_map_combination
-  Let T be a linear map from V to W.
-  Let n ∈ ℕ and v : Fin n → V and a : Fin n → F.
-  Then T (∑ k, a k • v k) = ∑ k, a k • T (v k).
+  Let T be a linear map from V to W
+  Let n ∈ ℕ and v : Fin n → V and a : Fin n → F
+  Then T (∑ k, a k • v k) = ∑ k, a k • T (v k)
 Proof
   By 3.10, T 0 = 0
     := linear_map_zero T

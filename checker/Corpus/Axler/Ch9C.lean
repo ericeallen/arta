@@ -19,22 +19,22 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, we apply polynomial functions to operators.
+Throughout, we apply polynomial functions to operators
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 -- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂".
-Throughout, we think of ℝ as a subfield of ℂ.
+Throughout, we think of ℝ as a subfield of ℂ
 -- LADR 1.6, line 731: "𝐅 stands for either 𝐑 or 𝐂", together with 1.1.
-Throughout, we think of ℝ as a subfield of F.
+Throughout, we think of ℝ as a subfield of F
 -- LADR 2.11, lines 1952 and 1955: "degree −∞" and "−∞ < 𝑚".
-Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}.
-Throughout, let V be a vector space over F.
+Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}
+Throughout, let V be a vector space over F
 
 Theorem one_basis_representation
-  Let U ⊆ V and e : Fin 1 → V.
-  Suppose e is a basis of U.
-  Let v ∈ U.
-  Then ∃ a : F, v = a • e 0.
+  Let U ⊆ V and e : Fin 1 → V
+  Suppose e is a basis of U
+  Let v ∈ U
+  Then ∃ a : F, v = a • e 0
 Proof
   We have v ∈ span e
     := by rw [‹IsBasis e U›.2]; exact ‹v ∈ U›
@@ -45,11 +45,11 @@ Proof
     := by rw [‹v = ∑ k, a k • e k›]; exact Arta.Almanac.FiniteSums.sum_one _
 
 Theorem one_basis_scalar_unique
-  Let U ⊆ V and e : Fin 1 → V.
-  Suppose e is a basis of U.
-  Let a, b ∈ F.
-  Suppose a • e 0 = b • e 0.
-  Then a = b.
+  Let U ⊆ V and e : Fin 1 → V
+  Suppose e is a basis of U
+  Let a, b ∈ F
+  Suppose a • e 0 = b • e 0
+  Then a = b
 Proof
   By scalar_sub_smul and sub_eq_zero, (a - b) • e 0 = 0
     := by rw [scalar_sub_smul a b (e 0)]; exact (sub_eq_zero _ _).mpr ‹a • e 0 = b • e 0›
@@ -63,12 +63,12 @@ Proof
     := by rw [this, ‹a - b = 0›]; ring
 
 Theorem homogeneous_on_a_line
-  Let U ⊆ V.
-  Suppose dim U = 1.
-  Let g : V → V.
-  Suppose ∀ v ∈ U, g v ∈ U.
-  Suppose ∀ a : F, ∀ v : V, g (a • v) = a • g v.
-  Then ∃! d : F, ∀ v ∈ U, g v = d • v.
+  Let U ⊆ V
+  Suppose dim U = 1
+  Let g : V → V
+  Suppose ∀ v ∈ U, g v ∈ U
+  Suppose ∀ a : F, ∀ v : V, g (a • v) = a • g v
+  Then ∃! d : F, ∀ v ∈ U, g v = d • v
 Proof
   By 2.35, ((U is finite-dimensional) ∧ ∃ e : Fin 1 → V, e is a basis of U) ∨
       (¬ (U is finite-dimensional) ∧ 1 = 0)
@@ -101,9 +101,9 @@ Proof
       := one_basis_scalar_unique (a := c) (b := d) ‹IsBasis e U› this
 
 Theorem multilinear_form_ext
-  Let m ∈ ℕ and α, β ∈ MultilinearForm (V := V) m.
-  Suppose ∀ v : Fin m → V, α v = β v.
-  Then α = β.
+  Let m ∈ ℕ and α, β ∈ MultilinearForm (V := V) m
+  Suppose ∀ v : Fin m → V, α v = β v
+  Then α = β
 Proof
   We have α.toFun = β.toFun
     := funext ‹∀ v : Fin m → V, α v = β v›
@@ -112,11 +112,11 @@ Proof
       β.toFun β.additivity_in_each_slot β.homogeneity_in_each_slot).mpr this
 
 Theorem multilinear_pullback
-  Let W be a vector space over F.
-  Let m ∈ ℕ and α ∈ MultilinearForm (V := W) m.
-  Let T be a linear map from V to W.
+  Let W be a vector space over F
+  Let m ∈ ℕ and α ∈ MultilinearForm (V := W) m
+  Let T be a linear map from V to W
   Then ∃ β : MultilinearForm m,
-    ∀ v : Fin m → V, β v = α (fun k ↦ T (v k)).
+    ∀ v : Fin m → V, β v = α (fun k ↦ T (v k))
 Proof
   Define f = fun v : Fin m → V ↦ α (fun k ↦ T (v k))
   We claim that ∀ u : Fin m → V, ∀ k : Fin m, ∀ v w : V,
@@ -149,10 +149,10 @@ Proof
     := ‹∀ v : Fin m → V, β v = f v›
 
 Definition 9.40 alternatingPullback (composition of a multilinear form and an operator)
-  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m.
-  Let T be a linear map from V to V.
+  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m
+  Let T be a linear map from V to V
   Define alternatingPullback α T to be the unique β ∈ MultilinearForm (V := V) m such that
-    ∀ v : Fin m → V, β v = α (fun k ↦ T (v k)).
+    ∀ v : Fin m → V, β v = α (fun k ↦ T (v k))
 Proof of existence and uniqueness
   Define f = fun v : Fin m → V ↦ α (fun k ↦ T (v k))
   Choose β ∈ MultilinearForm (V := V) m such that
@@ -171,11 +171,11 @@ Proof of existence and uniqueness
       := multilinear_form_ext this
 
 Theorem alternatingPullback_alternating (9.40 pullback is alternating)
-  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m.
-  Let T be a linear map from V to V.
-  Suppose 0 < m.
-  Suppose α is an alternating multilinear form.
-  Then (alternatingPullback α T) is an alternating multilinear form.
+  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m
+  Let T be a linear map from V to V
+  Suppose 0 < m
+  Suppose α is an alternating multilinear form
+  Then (alternatingPullback α T) is an alternating multilinear form
 Proof
   By definition, it suffices to show that ∀ v : Fin m → V,
     (∃ j k : Fin m, j ≠ k ∧ v j = v k) → alternatingPullback α T v = 0
@@ -191,10 +191,10 @@ Proof
     := by rw [alternatingPullback_spec α T v]; exact this
 
 Theorem alternatingPullback_smul
-  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m.
-  Let T be a linear map from V to V.
-  Let a ∈ F.
-  Then alternatingPullback (a • α) T = a • alternatingPullback α T.
+  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m
+  Let T be a linear map from V to V
+  Let a ∈ F
+  Then alternatingPullback (a • α) T = a • alternatingPullback α T
 Proof
   We claim that ∀ v : Fin m → V, alternatingPullback (a • α) T v = (a • alternatingPullback α T) v
     Let v ∈ Fin m → V
@@ -205,9 +205,9 @@ Proof
     := multilinear_form_ext this
 
 Theorem finite_dimension_positive
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Then 0 < dim V.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Then 0 < dim V
 Proof
   Suppose not
   We have dim V = 0
@@ -239,9 +239,9 @@ Proof
   This is a contradiction
 
 Theorem determinant_degree_zero
-  Let T be a linear map from V to V.
+  Let T be a linear map from V to V
   Then ∃! d : F, ∀ α : MultilinearForm 0,
-    (α is an alternating multilinear form) → alternatingPullback α T = d • α.
+    (α is an alternating multilinear form) → alternatingPullback α T = d • α
 Proof
   We claim that ∀ α : MultilinearForm 0, alternatingPullback α T = (1 : F) • α
     Let α ∈ MultilinearForm (V := V) 0
@@ -301,13 +301,13 @@ Proof
       := by rw [ScalarField.multiplicative_commutativity d 1, ScalarField.multiplicative_identity] at this; exact this.symm
 
 Definition 9.41 det (determinant of an operator)
-  Let T be a linear map from V to V.
+  Let T be a linear map from V to V
   Define det T to be the unique d ∈ F such that
     ((V is finite-dimensional) →
       ∀ α : MultilinearForm (dim V),
         (α is an alternating multilinear form) →
         alternatingPullback α T = d • α) ∧
-    (¬ (V is finite-dimensional) → d = 0).
+    (¬ (V is finite-dimensional) → d = 0)
 Proof of existence and uniqueness
   We consider the cases of V is finite-dimensional
   Case V is finite-dimensional
@@ -389,9 +389,9 @@ Proof of existence and uniqueness
         := this.2 ‹¬ IsFiniteDimensional V›
 
 Definition matrixOperator (operator associated with a matrix)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
   Define matrixOperator A to be the unique T ∈ LinearMap (Fin n → F) (Fin n → F) such that
-    ∀ v : Fin n → F, T v = matrix_vec A v.
+    ∀ v : Fin n → F, T v = matrix_vec A v
 Proof of existence and uniqueness
   We claim that ∀ u v : Fin n → F, matrix_vec A (u + v) = matrix_vec A u + matrix_vec A v
     Let u, v ∈ Fin n → F
@@ -419,13 +419,13 @@ Proof of existence and uniqueness
       := linear_map_ext this
 
 Definition 9.43 matrixDet (determinant of a matrix)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Define matrixDet A = det (matrixOperator A).
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Define matrixDet A = det (matrixOperator A)
 
 Theorem coordinate_nonzero
-  Let n ∈ ℕ.
-  Suppose 0 < n.
-  Then (Set.univ : Set (Fin n → F)) ≠ {0}.
+  Let n ∈ ℕ
+  Suppose 0 < n
+  Then (Set.univ : Set (Fin n → F)) ≠ {0}
 Proof
   Suppose (Set.univ : Set (Fin n → F)) = {0}
   By dimension_zero, dim (Set.univ : Set (Fin n → F)) = 0
@@ -436,13 +436,13 @@ Proof
     := ‹0 < n›
 
 Theorem normalized_alternating_form
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose n = dim V.
-  Suppose e is a basis of V.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose n = dim V
+  Suppose e is a basis of V
   Then ∃ α : MultilinearForm n,
-    (α is an alternating multilinear form) ∧ α e = 1.
+    (α is an alternating multilinear form) ∧ α e = 1
 Proof
   By 9.37, dim (alternating_multilinear_forms (V := V) n) = 1
     := by
@@ -486,13 +486,13 @@ Proof
     := ⟨‹α is an alternating multilinear form›, this⟩
 
 Theorem determinant_on_form
-  Suppose V is finite-dimensional.
-  Let n ∈ ℕ.
-  Suppose n = dim V.
-  Let α ∈ MultilinearForm (V := V) n.
-  Suppose α is an alternating multilinear form.
-  Let T be a linear map from V to V.
-  Then alternatingPullback α T = det T • α.
+  Suppose V is finite-dimensional
+  Let n ∈ ℕ
+  Suppose n = dim V
+  Let α ∈ MultilinearForm (V := V) n
+  Suppose α is an alternating multilinear form
+  Let T be a linear map from V to V
+  Then alternatingPullback α T = det T • α
 Proof
   By 9.41, ∀ β : MultilinearForm (dim V),
       (β is an alternating multilinear form) → alternatingPullback β T = det T • β
@@ -504,8 +504,8 @@ Proof
     := this α ‹α is an alternating multilinear form›
 
 Theorem matrixOperator_standard_basis
-  Let n ∈ ℕ and A : Fin n → Fin n → F and k ∈ Fin n.
-  Then matrixOperator A (fun j ↦ if j = k then 1 else 0) = col A k.
+  Let n ∈ ℕ and A : Fin n → Fin n → F and k ∈ Fin n
+  Then matrixOperator A (fun j ↦ if j = k then 1 else 0) = col A k
 Proof
   We claim that ∀ j : Fin n,
       matrixOperator A (fun i ↦ if i = k then 1 else 0) j = A j k
@@ -519,11 +519,11 @@ Proof
     := funext this
 
 Theorem normalized_form_is_determinant
-  Let n ∈ ℕ and α ∈ MultilinearForm (V := Fin n → F) n.
-  Suppose α is an alternating multilinear form.
-  Suppose α (fun k j : Fin n ↦ if j = k then 1 else 0) = 1.
-  Let v : Fin n → Fin n → F.
-  Then α v = matrixDet (fun j k ↦ v k j).
+  Let n ∈ ℕ and α ∈ MultilinearForm (V := Fin n → F) n
+  Suppose α is an alternating multilinear form
+  Suppose α (fun k j : Fin n ↦ if j = k then 1 else 0) = 1
+  Let v : Fin n → Fin n → F
+  Then α v = matrixDet (fun j k ↦ v k j)
 Proof
   Define A = fun j k ↦ v k j
   Define e = fun k j : Fin n ↦ if j = k then (1 : F) else 0
@@ -545,11 +545,11 @@ Proof
       multilinear_smul_apply, ‹α e = 1›] at this; rw [matrixDet, this]; ring
 
 Theorem 9.45 determinant_alternating (determinant is an alternating multilinear form)
-  Let n ∈ ℕ.
-  Suppose 0 < n.
+  Let n ∈ ℕ
+  Suppose 0 < n
   Then ∃ α : MultilinearForm (V := Fin n → F) n,
     (α is an alternating multilinear form) ∧
-      ∀ v : Fin n → Fin n → F, α v = matrixDet (fun j k ↦ v k j).
+      ∀ v : Fin n → Fin n → F, α v = matrixDet (fun j k ↦ v k j)
 Proof
   Define e = fun k j : Fin n ↦ if j = k then (1 : F) else 0
   By coordinate_dimension, (Set.univ : Set (Fin n → F)) is finite-dimensional ∧
@@ -573,9 +573,9 @@ Proof
     := ⟨‹(α is an alternating multilinear form) ∧ α e = 1›.1, this⟩
 
 Theorem 9.46 determinant_formula (formula for determinant of a matrix)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Suppose 0 < n.
-  Then matrixDet A = ∑ σ : Permutation n, permutationSign σ.val ⋅ ∏ k, A (σ.val k) k.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Suppose 0 < n
+  Then matrixDet A = ∑ σ : Permutation n, permutationSign σ.val ⋅ ∏ k, A (σ.val k) k
 Proof
   Define e = fun k j : Fin n ↦ if j = k then (1 : F) else 0
   By coordinate_dimension, (Set.univ : Set (Fin n → F)) is finite-dimensional ∧
@@ -606,8 +606,8 @@ Proof
       ScalarField.multiplicative_identity] at coordinateFormula; exact coordinateFormula
 
 Theorem permutation_identity_sign
-  Let n ∈ ℕ.
-  Then permutationSign (id : Fin n → Fin n) = 1.
+  Let n ∈ ℕ
+  Then permutationSign (id : Fin n → Fin n) = 1
 Proof
   We claim that ∀ p : Fin n × Fin n, ¬ (p.1 < p.2 ∧ p.2 < p.1)
     Let p ∈ Fin n × Fin n
@@ -622,11 +622,11 @@ Proof
     := by rw [this]; norm_num
 
 Theorem 9.48 determinant_upper_triangular (determinant of an upper-triangular matrix)
-  Let n ∈ ℕ and A : Fin n → Fin n → F and μ : Fin n → F.
-  Suppose 0 < n.
-  Suppose A is upper triangular.
-  Suppose ∀ k, A k k = μ k.
-  Then matrixDet A = ∏ k, μ k.
+  Let n ∈ ℕ and A : Fin n → Fin n → F and μ : Fin n → F
+  Suppose 0 < n
+  Suppose A is upper triangular
+  Suppose ∀ k, A k k = μ k
+  Then matrixDet A = ∏ k, μ k
 Proof
   We have (id : Fin n → Fin n) is a permutation
     := ⟨fun _ _ h ↦ h, fun k ↦ ⟨k, rfl⟩⟩
@@ -670,9 +670,9 @@ Proof
     := ‹matrixDet A = ∏ k, A k k›.trans this
 
 Theorem alternatingPullback_comp
-  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m.
-  Let S and T be linear maps from V to V.
-  Then alternatingPullback α (S ⋅ T) = alternatingPullback (alternatingPullback α S) T.
+  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m
+  Let S and T be linear maps from V to V
+  Then alternatingPullback α (S ⋅ T) = alternatingPullback (alternatingPullback α S) T
 Proof
   We claim that ∀ v : Fin m → V,
       alternatingPullback α (S ⋅ T) v = alternatingPullback (alternatingPullback α S) T v
@@ -689,9 +689,9 @@ Proof
     := multilinear_form_ext this
 
 Theorem determinant_composition
-  Suppose V is finite-dimensional.
-  Let S and T be linear maps from V to V.
-  Then det (S ⋅ T) = det S ⋅ det T.
+  Suppose V is finite-dimensional
+  Let S and T be linear maps from V to V
+  Then det (S ⋅ T) = det S ⋅ det T
 Proof
   We claim that ∀ α : MultilinearForm (dim V),
       (α is an alternating multilinear form) →
@@ -716,8 +716,8 @@ Proof
       this⟩).symm
 
 Theorem matrixOperator_comp
-  Let n ∈ ℕ and A, B : Fin n → Fin n → F.
-  Then matrixOperator (matrix_product A B) = matrixOperator A ⋅ matrixOperator B.
+  Let n ∈ ℕ and A, B : Fin n → Fin n → F
+  Then matrixOperator (matrix_product A B) = matrixOperator A ⋅ matrixOperator B
 Proof
   We claim that ∀ k : Fin n, matrixOperator A (col B k) = col (matrix_product A B) k
     Let k ∈ Fin n
@@ -746,14 +746,14 @@ Proof
     := (matrixOperator_unique (matrix_product A B) (matrixOperator A ⋅ matrixOperator B) this).symm
 
 Theorem determinant_evaluation
-  Suppose V is finite-dimensional.
-  Let n ∈ ℕ.
-  Suppose n = dim V.
-  Let α ∈ MultilinearForm (V := V) n.
-  Suppose α is an alternating multilinear form.
-  Let T be a linear map from V to V.
-  Let v : Fin n → V.
-  Then α (fun k ↦ T (v k)) = det T ⋅ α v.
+  Suppose V is finite-dimensional
+  Let n ∈ ℕ
+  Suppose n = dim V
+  Let α ∈ MultilinearForm (V := V) n
+  Suppose α is an alternating multilinear form
+  Let T be a linear map from V to V
+  Let v : Fin n → V
+  Then α (fun k ↦ T (v k)) = det T ⋅ α v
 Proof
   By determinant_on_form, alternatingPullback α T = det T • α
     := determinant_on_form ‹IsFiniteDimensional V›
@@ -764,8 +764,8 @@ Proof
     := by rw [alternatingPullback_spec, multilinear_smul_apply] at this; exact this
 
 Theorem determinant_identity
-  Suppose V is finite-dimensional.
-  Then det (I (V := V)) = 1.
+  Suppose V is finite-dimensional
+  Then det (I (V := V)) = 1
 Proof
   We claim that (∀ α : MultilinearForm (V := V) (dim V),
       (α is an alternating multilinear form) → alternatingPullback α I = (1 : F) • α)
@@ -796,9 +796,9 @@ Proof
       this⟩).symm
 
 Theorem singleton_independent
-  Let v ∈ V.
-  Suppose v ≠ 0.
-  Then (fun _ : Fin 1 ↦ v) is linearly independent.
+  Let v ∈ V
+  Suppose v ≠ 0
+  Then (fun _ : Fin 1 ↦ v) is linearly independent
 Proof
   By definition, it suffices to show that ∀ a : Fin 1 → F,
       (∑ k, a k • v) = 0 → ∀ k, a k = 0
@@ -821,11 +821,11 @@ Proof
     := by rw [this]; exact ‹a 0 = 0›
 
 Theorem determinant_nonzero_injective
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose det T ≠ 0.
-  Then T is injective.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose det T ≠ 0
+  Then T is injective
 Proof
   We claim that ∀ v : V, T v = 0 → v = 0
     Let v ∈ V
@@ -885,9 +885,9 @@ Proof
     := (injective_iff_null T).mpr this
 
 Theorem map_sub_apply
-  Let S and T be linear maps from V to V.
-  Let v ∈ V.
-  Then (S - T) v = S v - T v.
+  Let S and T be linear maps from V to V
+  Let v ∈ V
+  Then (S - T) v = S v - T v
 Proof
   We have (S - T) v = S v + (-T) v
     := map_add_apply S (-T) v
@@ -897,8 +897,8 @@ Proof
     := by rw [‹(S - T) v = S v + (-T) v›, this]; exact rfl
 
 Theorem null_sub_subset
-  Let S and T be linear maps from V to V.
-  Then null (S - T) ⊆ null (T - S).
+  Let S and T be linear maps from V to V
+  Then null (S - T) ⊆ null (T - S)
 Proof
   Let v ∈ null (S - T)
   By map_sub_apply, S v - T v = 0
@@ -911,8 +911,8 @@ Proof
     := this
 
 Theorem null_sub_comm
-  Let S and T be linear maps from V to V.
-  Then null (S - T) = null (T - S).
+  Let S and T be linear maps from V to V
+  Then null (S - T) = null (T - S)
 Proof
   By null_sub_subset, null (S - T) ⊆ null (T - S)
     := null_sub_subset S T
@@ -922,9 +922,9 @@ Proof
     := Arta.Almanac.Sets.subset_antisymm ‹null (S - T) ⊆ null (T - S)› this
 
 Theorem invertible_iff_trivial_null
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Then (T is invertible) ↔ null T = {0}.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Then (T is invertible) ↔ null T = {0}
 Proof
   By 3.65, (T is invertible) ↔ T is injective
     := (invertible_injective_surjective ‹IsFiniteDimensional V›
@@ -933,11 +933,11 @@ Proof
     := by rw [this]; exact injective_iff_null T
 
 Theorem inverse_map_apply
-  Let W be a vector space over F.
-  Let S be a linear map from V to W.
-  Suppose S is invertible.
-  Let v ∈ V.
-  Then inverse S (S v) = v.
+  Let W be a vector space over F
+  Let S be a linear map from V to W
+  Suppose S is invertible
+  Let v ∈ V
+  Then inverse S (S v) = v
 Proof
   By 3.61, inverse S ⋅ S = I
     := ((inverse_spec S).1 ‹IsInvertible S›).1
@@ -945,13 +945,13 @@ Proof
     := congrArg (fun R : LinearMap V V ↦ R v) this
 
 Theorem pullback_is_alternating
-  Let W be a vector space over F.
-  Let m ∈ ℕ and α ∈ MultilinearForm (V := W) m.
-  Let β ∈ MultilinearForm (V := V) m.
-  Let S be a linear map from V to W.
-  Suppose α is an alternating multilinear form.
-  Suppose ∀ v : Fin m → V, β v = α (fun k ↦ S (v k)).
-  Then β is an alternating multilinear form.
+  Let W be a vector space over F
+  Let m ∈ ℕ and α ∈ MultilinearForm (V := W) m
+  Let β ∈ MultilinearForm (V := V) m
+  Let S be a linear map from V to W
+  Suppose α is an alternating multilinear form
+  Suppose ∀ v : Fin m → V, β v = α (fun k ↦ S (v k))
+  Then β is an alternating multilinear form
 Proof
   By definition, it suffices to show that ∀ v : Fin m → V,
       (∃ j k : Fin m, j ≠ k ∧ v j = v k) → β v = 0
@@ -968,14 +968,14 @@ Proof
 
 section FiniteDimensional
 
-Throughout, suppose V is finite-dimensional.
-Throughout, suppose V ≠ {0}.
+Throughout, suppose V is finite-dimensional
+Throughout, suppose V ≠ {0}
 
 Theorem 9.49 determinant_multiplicative (determinant is multiplicative)
   the following hold:
     (a) ∀ S T : LinearMap V V, det (S ⋅ T) = det S ⋅ det T;
     (b) ∀ n : ℕ, 0 < n → ∀ A B : Fin n → Fin n → F,
-      matrixDet (matrix_product A B) = matrixDet A ⋅ matrixDet B.
+      matrixDet (matrix_product A B) = matrixDet A ⋅ matrixDet B
 Proof
   We claim that ∀ S T : LinearMap V V, det (S ⋅ T) = det S ⋅ det T
     Let S, T ∈ LinearMap V V
@@ -996,9 +996,9 @@ Proof
     := ⟨‹∀ S T : LinearMap V V, det (S ⋅ T) = det S ⋅ det T›, this⟩
 
 Theorem 9.50 invertible_iff_det_ne_zero (invertibility and nonzero determinant)
-  Let T be a linear map from V to V.
+  Let T be a linear map from V to V
   Then (T is invertible ↔ det T ≠ 0) ∧
-    ((T is invertible) → det T ≠ 0 ∧ det (inverse T) = (det T)⁻¹).
+    ((T is invertible) → det T ≠ 0 ∧ det (inverse T) = (det T)⁻¹)
 Proof
   We claim that (T is invertible) → det T ≠ 0 ∧ det (inverse T) = (det T)⁻¹,
       and call this inverseDeterminant
@@ -1042,9 +1042,9 @@ Proof
     := ⟨this, inverseDeterminant⟩
 
 Theorem 9.51 eigenvalue_iff_det_zero (eigenvalues and determinants)
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Then μ is an eigenvalue of T ↔ det (μ • I - T) = 0.
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Then μ is an eigenvalue of T ↔ det (μ • I - T) = 0
 Proof
   By 5.7, μ is an eigenvalue of T ↔ ¬ ((T - μ • I) is invertible)
     := (eigenvalue_conditions ‹IsFiniteDimensional V› T μ).iff
@@ -1060,13 +1060,13 @@ Proof
     := by inspection
 
 Theorem 9.52 determinant_similarity (determinant is a similarity invariant)
-  Let W be a vector space over F.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to V.
-  Let S be a linear map from W to V.
-  Suppose S is invertible.
-  Then det ((inverse S ⋅ T) ⋅ S) = det T.
+  Let W be a vector space over F
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to V
+  Let S be a linear map from W to V
+  Suppose S is invertible
+  Then det ((inverse S ⋅ T) ⋅ S) = det T
 Proof
   By 3.70, dim W = dim V
     := (isomorphic_iff ‹IsFiniteDimensional W›
@@ -1126,10 +1126,10 @@ Proof
       this⟩).symm
 
 Theorem 9.53 determinant_matrix (determinant of an operator equals determinant of its matrix)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Then det T = matrixDet ℳ(T, e).
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Then det T = matrixDet ℳ(T, e)
 Proof
   Define f = fun k j : Fin n ↦ if j = k then (1 : F) else 0
   By coordinate_basis, f is a basis of (Set.univ : Set (Fin n → F)), and call this standardBasis
@@ -1221,16 +1221,16 @@ Proof
 end FiniteDimensional
 
 Theorem eigenvalue_diagonal_product
-  Let W be a vector space over ℂ.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from W to W.
-  Let m ∈ ℕ and μ : Fin m → ℂ.
-  Suppose μ lists the distinct eigenvalues of T.
-  Let n ∈ ℕ and v : Fin n → W.
-  Suppose (v is a basis of W) ∧ (ℳ(T, v)) is upper triangular.
-  Let g : ℂ → ℂ.
-  Then (∏ i, g (ℳ(T, v) i i)) = ∏ k, g (μ k) ^ eigenvalueMultiplicity T (μ k).
+  Let W be a vector space over ℂ
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from W to W
+  Let m ∈ ℕ and μ : Fin m → ℂ
+  Suppose μ lists the distinct eigenvalues of T
+  Let n ∈ ℕ and v : Fin n → W
+  Suppose (v is a basis of W) ∧ (ℳ(T, v)) is upper triangular
+  Let g : ℂ → ℂ
+  Then (∏ i, g (ℳ(T, v) i i)) = ∏ k, g (μ k) ^ eigenvalueMultiplicity T (μ k)
 Proof
   Define a = fun i ↦ ℳ(T, v) i i
   We claim that ∀ i, (a i) is an eigenvalue of T
@@ -1269,13 +1269,13 @@ Proof
     := grouped.trans this
 
 Theorem 9.55 determinant_eigenvalues (complex determinant equals product of eigenvalues)
-  Let W be a vector space over ℂ.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from W to W.
-  Let m ∈ ℕ and μ : Fin m → ℂ.
-  Suppose μ lists the distinct eigenvalues of T.
-  Then det T = ∏ k, (μ k) ^ eigenvalueMultiplicity T (μ k).
+  Let W be a vector space over ℂ
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from W to W
+  Let m ∈ ℕ and μ : Fin m → ℂ
+  Suppose μ lists the distinct eigenvalues of T
+  Then det T = ∏ k, (μ k) ^ eigenvalueMultiplicity T (μ k)
 Proof
   Choose n ∈ ℕ such that ∃ v : Fin n → W,
       v is a basis of W ∧ (ℳ(T, v)) is upper triangular using 5.47
@@ -1300,10 +1300,10 @@ Proof
       exact ‹(∏ i, a i) = ∏ k, μ k ^ eigenvalueMultiplicity T (μ k)›
 
 Theorem row_permutation_product
-  Let n ∈ ℕ and σ : Fin n → Fin n.
-  Suppose σ is a permutation.
+  Let n ∈ ℕ and σ : Fin n → Fin n
+  Suppose σ is a permutation
   Then ∃ α : MultilinearForm (V := Fin n → F) n,
-    ∀ u : Fin n → Fin n → F, α u = ∏ i, u (σ i) i.
+    ∀ u : Fin n → Fin n → F, α u = ∏ i, u (σ i) i
 Proof
   Define evaluate = fun (i : Fin n) (v : Fin n → F) ↦ v i
   Define f = fun u : Fin n → Fin n → F ↦ ∏ i, u (σ i) i
@@ -1346,11 +1346,11 @@ Proof
     := ⟨⟨f, additive, homogeneous⟩, fun _ ↦ rfl⟩
 
 Theorem multilinear_sum_apply
-  Let I be a set.
-  Let n ∈ ℕ.
-  Suppose Fintype I.
-  Let α : I → MultilinearForm (V := V) n and u : Fin n → V.
-  Then (∑ i, α i) u = ∑ i, α i u.
+  Let I be a set
+  Let n ∈ ℕ
+  Suppose Fintype I
+  Let α : I → MultilinearForm (V := V) n and u : Fin n → V
+  Then (∑ i, α i) u = ∑ i, α i u
 Proof
   Define evaluate = fun β : MultilinearForm n ↦ β u
   By multilinear_zero_apply, evaluate 0 = 0
@@ -1362,10 +1362,10 @@ Proof
     := Arta.Almanac.FiniteSums.sum_map Finset.univ (f := evaluate) α ‹evaluate 0 = 0› this
 
 Theorem row_determinant_form
-  Let n ∈ ℕ.
-  Suppose 0 < n.
+  Let n ∈ ℕ
+  Suppose 0 < n
   Then ∃ α : MultilinearForm (V := Fin n → F) n,
-    ∀ u : Fin n → Fin n → F, α u = matrixDet u.
+    ∀ u : Fin n → Fin n → F, α u = matrixDet u
 Proof
   We claim that (∀ σ : Permutation n, ∃ β : MultilinearForm (V := Fin n → F) n,
       ∀ u : Fin n → Fin n → F, β u = ∏ i, u (σ.val i) i)
@@ -1394,12 +1394,12 @@ Proof
     := by rw [‹α u = ∑ σ, terms σ u›, this, determinant_formula u ‹0 < n›]
 
 Theorem determinant_equal_rows
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Suppose 0 < n.
-  Let j, k ∈ Fin n.
-  Suppose j ≠ k.
-  Suppose A j = A k.
-  Then matrixDet A = 0.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Suppose 0 < n
+  Let j, k ∈ Fin n
+  Suppose j ≠ k
+  Suppose A j = A k
+  Then matrixDet A = 0
 Proof
   By coordinate_dimension, (Set.univ : Set (Fin n → F)) is finite-dimensional
     := (coordinate_dimension n).1
@@ -1429,9 +1429,9 @@ Proof
     := by norm_num
 
 Theorem determinant_transpose
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Suppose 0 < n.
-  Then matrixDet (transpose A) = matrixDet A.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Suppose 0 < n
+  Then matrixDet (transpose A) = matrixDet A
 Proof
   Choose α ∈ MultilinearForm (V := Fin n → F) n such that
       ∀ u : Fin n → Fin n → F, α u = matrixDet u using row_determinant_form
@@ -1467,9 +1467,9 @@ Proof
     := by rw [← this]; exact ‹∀ u : Fin n → Fin n → F, α u = matrixDet u› A
 
 Theorem dual_nonzero
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Then (Set.univ : Set (Dual (V := V))) ≠ {0}.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Then (Set.univ : Set (Dual (V := V))) ≠ {0}
 Proof
   Suppose (Set.univ : Set (Dual (V := V))) = {0}
   By dimension_zero, dim (Set.univ : Set (Dual (V := V))) = 0
@@ -1481,9 +1481,9 @@ Proof
   This is a contradiction
 
 Theorem determinant_conjugate
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Suppose 0 < n.
-  Then matrixDet (fun j k ↦ star (A j k)) = star (matrixDet A).
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Suppose 0 < n
+  Then matrixDet (fun j k ↦ star (A j k)) = star (matrixDet A)
 Proof
   Define B = fun j k ↦ star (A j k)
   Define terms = fun σ : Permutation n ↦ permutationSign σ.val ⋅ ∏ k, A (σ.val k) k
@@ -1503,11 +1503,11 @@ Proof
       (‹star (∑ σ, terms σ) = ∑ σ, star (terms σ)›.trans this).symm
 
 Theorem 9.56 determinant_transpose_dual_adjoint (determinant of transpose, dual, or adjoint)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
   Then the following hold:
     (a) ∀ n : ℕ, 0 < n → ∀ A : Fin n → Fin n → F, matrixDet (transpose A) = matrixDet A;
-    (b) ∀ T : LinearMap V V, det (dualMap T) = det T.
+    (b) ∀ T : LinearMap V V, det (dualMap T) = det T
 Proof
   We claim that ∀ n : ℕ, 0 < n → ∀ A : Fin n → Fin n → F, matrixDet (transpose A) = matrixDet A, and call this transposeResult
     Let n ∈ ℕ
@@ -1544,11 +1544,11 @@ Proof
     := ⟨transposeResult, dualResult⟩
 
 Theorem 9.56(c) determinant_adjoint (determinant of adjoint)
-  Let W be an inner product space over F.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from W to W.
-  Then det (adjoint T) = star (det T).
+  Let W be an inner product space over F
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from W to W
+  Then det (adjoint T) = star (det T)
 Proof
   Choose n ∈ ℕ such that ∃ e : Fin n → W,
       IsOrthonormalBasis W e using 6.35
@@ -1576,20 +1576,20 @@ Proof
 
 
 Theorem alternating_matrix_operations
-  Let n ∈ ℕ.
-  Suppose 0 < n.
-  Let α ∈ MultilinearForm (V := Fin n → F) n.
-  Suppose α is an alternating multilinear form.
-  Let g : (Fin n → Fin n → F) → F.
-  Suppose ∀ u : Fin n → Fin n → F, α u = g u.
-  Let u : Fin n → Fin n → F.
+  Let n ∈ ℕ
+  Suppose 0 < n
+  Let α ∈ MultilinearForm (V := Fin n → F) n
+  Suppose α is an alternating multilinear form
+  Let g : (Fin n → Fin n → F) → F
+  Suppose ∀ u : Fin n → Fin n → F, α u = g u
+  Let u : Fin n → Fin n → F
   Then the following hold:
     (a) (∃ j k : Fin n, j ≠ k ∧ u j = u k) → g u = 0;
     (b) ∀ j k : Fin n, j ≠ k → g u = -g (fun r c ↦ u (Equiv.swap j k r) c);
     (c) ∀ k : Fin n, ∀ a : F,
       g (fun r c ↦ if r = k then a ⋅ u r c else u r c) = a ⋅ g u;
     (d) ∀ j k : Fin n, j ≠ k → ∀ a : F,
-      g (fun r c ↦ if r = k then u r c + a ⋅ u j c else u r c) = g u.
+      g (fun r c ↦ if r = k then u r c + a ⋅ u j c else u r c) = g u
 Proof
   We claim that (∃ j k : Fin n, j ≠ k ∧ u j = u k) → g u = 0, and call this repeated
     Suppose ∃ j k : Fin n, j ≠ k ∧ u j = u k
@@ -1672,8 +1672,8 @@ Proof
     := ⟨repeated, swapped, scaled, added⟩
 
 Theorem 9.57 determinant_row_column_operations (helpful results in evaluating determinants)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Suppose 0 < n.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Suppose 0 < n
   Then the following hold:
     (a) (∃ j k : Fin n, j ≠ k ∧ (col A j = col A k ∨ row A j = row A k)) → matrixDet A = 0;
     (b) ∀ j k : Fin n, j ≠ k →
@@ -1685,7 +1685,7 @@ Theorem 9.57 determinant_row_column_operations (helpful results in evaluating de
     (d) ∀ j k : Fin n, j ≠ k → ∀ a : F,
       matrixDet (fun r c ↦ if c = k then A r c + a ⋅ A r j else A r c) = matrixDet A;
     (e) ∀ j k : Fin n, j ≠ k → ∀ a : F,
-      matrixDet (fun r c ↦ if r = k then A r c + a ⋅ A j c else A r c) = matrixDet A.
+      matrixDet (fun r c ↦ if r = k then A r c + a ⋅ A j c else A r c) = matrixDet A
 Proof
   Choose α ∈ MultilinearForm (V := Fin n → F) n such that
       (α is an alternating multilinear form) ∧
@@ -1757,14 +1757,14 @@ Proof
 
 section InnerProducts
 
-Throughout, let W be an inner product space over F.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose W ≠ {0}.
+Throughout, let W be an inner product space over F
+Throughout, suppose W is finite-dimensional
+Throughout, suppose W ≠ {0}
 
 Theorem 9.58 unitary_determinant_norm (unitary operators have determinant of absolute value one)
-  Let S be a linear map from W to W.
-  Suppose S is unitary.
-  Then ‖det S‖ = 1.
+  Let S be a linear map from W to W
+  Suppose S is unitary
+  Then ‖det S‖ = 1
 Proof
   Choose n ∈ ℕ such that ∃ e : Fin n → W,
       IsOrthonormalBasis W e using 6.35
@@ -1797,9 +1797,9 @@ Proof
     := by nlinarith
 
 Theorem 9.59 positive_determinant (positive operators have nonnegative determinant)
-  Let T be a linear map from W to W.
-  Suppose T is positive.
-  Then im (det T) = 0 ∧ 0 ≤ re (det T).
+  Let T be a linear map from W to W
+  Suppose T is positive
+  Then im (det T) = 0 ∧ 0 ≤ re (det T)
 Proof
   We have T is positive ↔ ∃ n : ℕ, ∃ e : Fin n → W,
       IsOrthonormalBasis W e ∧ (ℳ(T, e)) is diagonal ∧
@@ -1849,11 +1849,11 @@ Proof
     := by rw [‹det T = ∏ k, ℳ(T, e) k k›]; exact this
 
 Theorem 9.60 determinant_singularValues (absolute determinant is the product of singular values)
-  Let T be a linear map from W to W.
+  Let T be a linear map from W to W
   Then im (det (adjoint T ⋅ T)) = 0 ∧
     0 ≤ re (det (adjoint T ⋅ T)) ∧
     ‖det T‖ = √(re (det (adjoint T ⋅ T))) ∧
-    √(re (det (adjoint T ⋅ T))) = ∏ k, singularValues T k.
+    √(re (det (adjoint T ⋅ T))) = ∏ k, singularValues T k
 Proof
   By determinant_composition and 9.56(c),
       det (adjoint T ⋅ T) = star (det T) ⋅ det T,
@@ -1925,13 +1925,13 @@ Proof
 end InnerProducts
 
 Theorem singular_image_volume_zero
-  Let U be an inner product space over ℝ.
-  Suppose U is finite-dimensional.
-  Suppose U ≠ {0}.
-  Let T be a linear map from U to U.
-  Suppose ¬ (T is invertible).
-  Let Ω ⊆ U.
-  Then volume (T '' Ω) = 0.
+  Let U be an inner product space over ℝ
+  Suppose U is finite-dimensional
+  Suppose U ≠ {0}
+  Let T be a linear map from U to U
+  Suppose ¬ (T is invertible)
+  Let Ω ⊆ U
+  Then volume (T '' Ω) = 0
 Proof
   By singular_positive_list, choose s ∈ Fin (dim (range T)) → ℝ such that
       s lists the positive singular values of T, and call this positiveValues
@@ -2044,11 +2044,11 @@ Proof
     := by rw [this, zeroProduct]; exact Arta.Almanac.ExtendedReals.of_real_zero_multiply _
 
 Theorem 9.61 determinant_volume (an operator changes volume by the absolute value of its determinant)
-  Let n ∈ ℕ.
-  Suppose 0 < n.
-  Let T be a linear map from (Fin n → ℝ) to (Fin n → ℝ).
-  Let Ω ⊆ (Fin n → ℝ).
-  Then volume (T '' Ω) = ENNReal.ofReal ‖det T‖ ⋅ volume Ω.
+  Let n ∈ ℕ
+  Suppose 0 < n
+  Let T be a linear map from (Fin n → ℝ) to (Fin n → ℝ)
+  Let Ω ⊆ (Fin n → ℝ)
+  Then volume (T '' Ω) = ENNReal.ofReal ‖det T‖ ⋅ volume Ω
 Proof
   By coordinate_dimension, (Set.univ : Set (Fin n → ℝ)) is finite-dimensional
     := (coordinate_dimension (F := ℝ) n).1
@@ -2087,8 +2087,8 @@ Proof
             exact (Arta.Almanac.ExtendedReals.of_real_zero_multiply _).symm
 
 Theorem combination_subtract
-  Let n ∈ ℕ and e : Fin n → V and a, b : Fin n → F.
-  Then (∑ k, (a k - b k) • e k) = (∑ k, a k • e k) - ∑ k, b k • e k.
+  Let n ∈ ℕ and e : Fin n → V and a, b : Fin n → F
+  Then (∑ k, (a k - b k) • e k) = (∑ k, a k • e k) - ∑ k, b k • e k
 Proof
   We claim that ∀ k, (a k - b k) • e k = a k • e k - b k • e k
     Let k ∈ Fin n
@@ -2100,8 +2100,8 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_subtract Finset.univ _ _
 
 Theorem combination_coordinate_scalar
-  Let n ∈ ℕ and e : Fin n → V and k ∈ Fin n and z ∈ F.
-  Then (∑ j, (if j = k then z else 0) • e j) = z • e k.
+  Let n ∈ ℕ and e : Fin n → V and k ∈ Fin n and z ∈ F
+  Then (∑ j, (if j = k then z else 0) • e j) = z • e k
 Proof
   We claim that ∀ j, (if j = k then z else 0) • e j = if j = k then z • e k else 0
     Let j ∈ Fin n
@@ -2118,11 +2118,11 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_single k (z • e k)
 
 Theorem matrix_shift
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Let z ∈ F.
-  Then ℳ(z • I - T, e) = fun j k ↦ (if j = k then z else 0) - ℳ(T, e) j k.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Let z ∈ F
+  Then ℳ(z • I - T, e) = fun j k ↦ (if j = k then z else 0) - ℳ(T, e) j k
 Proof
   Define S = z • I (V := V) - T
   Define B = fun j k ↦ (if j = k then z else 0) - ℳ(T, e) j k
@@ -2148,15 +2148,15 @@ Proof
 
 section ComplexCharacteristic
 
-Throughout, let W be a vector space over ℂ.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose W ≠ {0}.
+Throughout, let W be a vector space over ℂ
+Throughout, suppose W is finite-dimensional
+Throughout, suppose W ≠ {0}
 
 Theorem 9.62 det_shift_eigenvalues (complex characteristic polynomial equals determinant of the shifted operator)
-  Let T be a linear map from W to W.
-  Let m ∈ ℕ and μ : Fin m → ℂ.
-  Suppose μ lists the distinct eigenvalues of T.
-  Then ∀ z : ℂ, det (z • I - T) = ∏ k, (z - μ k) ^ eigenvalueMultiplicity T (μ k).
+  Let T be a linear map from W to W
+  Let m ∈ ℕ and μ : Fin m → ℂ
+  Suppose μ lists the distinct eigenvalues of T
+  Then ∀ z : ℂ, det (z • I - T) = ∏ k, (z - μ k) ^ eigenvalueMultiplicity T (μ k)
 Proof
   Choose n ∈ ℕ such that ∃ e : Fin n → W,
       e is a basis of W ∧ (ℳ(T, e)) is upper triangular using 5.47
@@ -2204,12 +2204,12 @@ Proof
 end ComplexCharacteristic
 
 Definition 9.63 determinantCharacteristicPolynomial (characteristic polynomial)
-  Let T be a linear map from V to V.
-  Define determinantCharacteristicPolynomial T = fun z : F ↦ det (z • I - T).
+  Let T be a linear map from V to V
+  Define determinantCharacteristicPolynomial T = fun z : F ↦ det (z • I - T)
 
 Theorem matrixOperator_coordinates
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Then ℳ(matrixOperator A, col (identity_matrix n)) = A.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Then ℳ(matrixOperator A, col (identity_matrix n)) = A
 Proof
   By matrix_linear_action, choose S ∈ LinearMap (Fin n → F) (Fin n → F) such that
       (∀ v, S v = matrix_vec A v) ∧ ℳ(S, col (identity_matrix n)) = A,
@@ -2221,13 +2221,13 @@ Proof
     := by rw [← this]; exact representation.2
 
 Theorem shifted_permutation_coefficients
-  Let n ∈ ℕ and A : Fin n → Fin n → F and σ ∈ Permutation n.
-  Suppose σ.val ≠ id.
+  Let n ∈ ℕ and A : Fin n → Fin n → F and σ ∈ Permutation n
+  Suppose σ.val ≠ id
   Then ∃ a : Fin (n + 1) → F,
     (∀ z : F, permutationSign σ.val ⋅
       (∏ k, ((if σ.val k = k then z else 0) - A (σ.val k) k)) =
       ∑ j, a j ⋅ z ^ j.val) ∧ a (Fin.last n) = 0 ∧
-      ∀ j : Fin (n + 1), j.val + 1 = n → a j = 0.
+      ∀ j : Fin (n + 1), j.val + 1 = n → a j = 0
 Proof
   By Arta.Almanac.FiniteSums.bijection_moves_up, choose i ∈ Fin n such that i < σ.val i
     := Arta.Almanac.FiniteSums.bijection_moves_up σ.property ‹σ.val ≠ id›
@@ -2334,12 +2334,12 @@ Proof
     := ⟨expansion, ‹a (Fin.last n) = 0›, this⟩
 
 Theorem matrix_shift_coefficients
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Suppose 0 < n.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Suppose 0 < n
   Then ∃ a : Fin (n + 1) → F,
     (∀ z : F, matrixDet (fun j k ↦ (if j = k then z else 0) - A j k) =
       ∑ j, a j ⋅ z ^ j.val) ∧ a (Fin.last n) = 1 ∧
-      ∀ j : Fin (n + 1), j.val + 1 = n → a j = -(∑ k, A k k).
+      ∀ j : Fin (n + 1), j.val + 1 = n → a j = -(∑ k, A k k)
 Proof
   We have (id : Fin n → Fin n) is a permutation
     := ⟨fun _ _ h ↦ h, fun k ↦ ⟨k, rfl⟩⟩
@@ -2446,9 +2446,9 @@ Proof
     := ⟨expansion, ‹b (Fin.last n) = 1›, this⟩
 
 Theorem matrixDet_scalar
-  Let n ∈ ℕ and A : Fin n → Fin n → F and c ∈ F.
-  Suppose 0 < n.
-  Then matrixDet (fun j k ↦ c ⋅ A j k) = c ^ n ⋅ matrixDet A.
+  Let n ∈ ℕ and A : Fin n → Fin n → F and c ∈ F
+  Suppose 0 < n
+  Then matrixDet (fun j k ↦ c ⋅ A j k) = c ^ n ⋅ matrixDet A
 Proof
   We claim that ∀ σ : Permutation n,
       permutationSign σ.val ⋅ (∏ k, c ⋅ A (σ.val k) k) =
@@ -2469,9 +2469,9 @@ Proof
       ← Arta.Almanac.FiniteSums.mul_sum, ← determinant_formula A ‹0 < n›]
 
 Theorem basis_vector_coordinates
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Then ∃ L : LinearMap V (Fin n → F), ∀ v, L v = vectorMatrix v e.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Then ∃ L : LinearMap V (Fin n → F), ∀ v, L v = vectorMatrix v e
 Proof
   Define standard = col (identity_matrix (F := F) n)
   By 3.4, ∃! L : LinearMap V (Fin n → F), ∀ k, L (e k) = standard k
@@ -2499,8 +2499,8 @@ Proof
     := by rw [this]; exact Arta.Almanac.FiniteSums.coordinate_sum (vectorMatrix v e)
 
 Theorem complexified_matrix_action
-  Let n ∈ ℕ and f : F →+* ℂ and A : Fin n → Fin n → F and x ∈ Fin n → F.
-  Then matrix_vec (fun j k ↦ f (A j k)) (fun k ↦ f (x k)) = fun j ↦ f (matrix_vec A x j).
+  Let n ∈ ℕ and f : F →+* ℂ and A : Fin n → Fin n → F and x ∈ Fin n → F
+  Then matrix_vec (fun j k ↦ f (A j k)) (fun k ↦ f (x k)) = fun j ↦ f (matrix_vec A x j)
 Proof
   It suffices to show that ∀ j, matrix_vec (F := ℂ) (fun j k ↦ f (A j k)) (fun k ↦ f (x k)) j =
       f (matrix_vec A x j)
@@ -2518,9 +2518,9 @@ Proof
     := this.symm
 
 Theorem matrixDet_embedding
-  Let n ∈ ℕ and f : F →+* ℂ and A : Fin n → Fin n → F.
-  Suppose 0 < n.
-  Then f (matrixDet A) = matrixDet (fun j k ↦ f (A j k)).
+  Let n ∈ ℕ and f : F →+* ℂ and A : Fin n → Fin n → F
+  Suppose 0 < n
+  Then f (matrixDet A) = matrixDet (fun j k ↦ f (A j k))
 Proof
   Define term = fun σ : Permutation n ↦ permutationSign σ.val ⋅ ∏ k, A (σ.val k) k
   We claim that ∀ σ : Permutation n,
@@ -2539,10 +2539,10 @@ Proof
     := by rw (transparency := .default) [determinant_formula A ‹0 < n›, this, determinant_formula (F := ℂ) _ ‹0 < n›]; exact rfl
 
 Theorem complex_matrix_characteristic
-  Let n ∈ ℕ and A : Fin n → Fin n → ℂ.
-  Suppose 0 < n.
+  Let n ∈ ℕ and A : Fin n → Fin n → ℂ
+  Suppose 0 < n
   Then ∀ z : ℂ, characteristicPolynomial (matrixOperator A) z =
-    matrixDet (fun j k ↦ (if j = k then z else 0) - A j k).
+    matrixDet (fun j k ↦ (if j = k then z else 0) - A j k)
 Proof
   Define S : LinearMap (F := ℂ) (Fin n → ℂ) (Fin n → ℂ) = matrixOperator A
   We have (Set.univ : Set (Fin n → ℂ)) is finite-dimensional, and call this finiteSpace using coordinate_dimension
@@ -2570,10 +2570,10 @@ Proof
       matrix_shift S ‹IsBasis (col (identity_matrix (F := ℂ) n)) Set.univ› z, matrixOperator_coordinates]; exact rfl
 
 Theorem embedded_linear_combination
-  Let n, m ∈ ℕ and f : F →+* ℂ.
-  Let L be a linear map from V to (Fin n → F).
-  Let a : Fin m → F and v : Fin m → V and j ∈ Fin n.
-  Then f (L (∑ i, a i • v i) j) = ∑ i, f (a i) ⋅ f (L (v i) j).
+  Let n, m ∈ ℕ and f : F →+* ℂ
+  Let L be a linear map from V to (Fin n → F)
+  Let a : Fin m → F and v : Fin m → V and j ∈ Fin n
+  Then f (L (∑ i, a i • v i) j) = ∑ i, f (a i) ⋅ f (L (v i) j)
 Proof
   Define images = fun i ↦ L (v i)
   By linear_map_combination, L (∑ i, a i • v i) = ∑ i, a i • L (v i)
@@ -2586,15 +2586,15 @@ Proof
 
 section CharacteristicPolynomials
 
-Throughout, suppose V is finite-dimensional.
-Throughout, suppose V ≠ {0}.
+Throughout, suppose V is finite-dimensional
+Throughout, suppose V ≠ {0}
 
 @[junk_condition]
 Theorem determinant_characteristic_polynomial
-  Let T be a linear map from V to V.
-  Let q : F → F.
-  Suppose q = determinantCharacteristicPolynomial T.
-  Then q is a polynomial.
+  Let T be a linear map from V to V
+  Let q : F → F
+  Suppose q = determinantCharacteristicPolynomial T
+  Then q is a polynomial
 Proof
   Define n = dim V
   By basis_at_dimension, choose e ∈ Fin n → V such that e is a basis of V,
@@ -2634,10 +2634,10 @@ section
 open Corpus.Axler hiding Injective
 open Arta.Almanac.Functions
 Theorem 9.64 cayley_hamilton_real_or_complex (Cayley–Hamilton theorem)
-  Let T be a linear map from V to V.
-  Let q : F → F.
-  Suppose q = determinantCharacteristicPolynomial T.
-  Then q(T) = 0.
+  Let T be a linear map from V to V
+  Let q : F → F
+  Suppose q = determinantCharacteristicPolynomial T
+  Then q(T) = 0
 Proof
   By determinant_characteristic_polynomial, q is a polynomial
     := determinant_characteristic_polynomial ‹IsFiniteDimensional V› ‹V ≠ {0}›
@@ -2848,14 +2848,14 @@ Proof
 end
 
 Theorem 9.65 characteristicPolynomial_coefficients (characteristic polynomial, trace, and determinant)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ.
-  Suppose n = dim V.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ
+  Suppose n = dim V
   Then (determinantCharacteristicPolynomial T) is a polynomial ∧
     degree (determinantCharacteristicPolynomial T) = n ∧
     polynomialCoefficient (determinantCharacteristicPolynomial T) n = 1 ∧
     polynomialCoefficient (determinantCharacteristicPolynomial T) 0 = (-1) ^ n ⋅ det T ∧
-    ∀ k : ℕ, n = k + 1 → polynomialCoefficient (determinantCharacteristicPolynomial T) k = -trace T.
+    ∀ k : ℕ, n = k + 1 → polynomialCoefficient (determinantCharacteristicPolynomial T) k = -trace T
 Proof
   By basis_at_dimension, choose e ∈ Fin n → V such that e is a basis of V,
       and call this basis
@@ -2942,8 +2942,8 @@ Proof
 end CharacteristicPolynomials
 
 Theorem coordinate_norm_bound
-  Let n ∈ ℕ and x ∈ Fin n → F and k ∈ Fin n.
-  Then ‖x k‖ ≤ ‖x‖.
+  Let n ∈ ℕ and x ∈ Fin n → F and k ∈ Fin n
+  Then ‖x k‖ ≤ ‖x‖
 Proof
   Define e = col (identity_matrix (F := F) n)
   By coordinate_basis_orthonormal, e is orthonormal
@@ -2965,9 +2965,9 @@ Proof
     := by rw [this, Arta.Almanac.Reals.multiply_one] at innerBound; exact innerBound
 
 Theorem 9.66 hadamard (Hadamard's inequality)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Suppose 0 < n.
-  Then ‖matrixDet A‖ ≤ ∏ k, ‖col A k‖.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Suppose 0 < n
+  Then ‖matrixDet A‖ ≤ ∏ k, ‖col A k‖
 Proof
   We have (Set.univ : Set (Fin n → F)) is finite-dimensional, and call this finiteSpace using coordinate_dimension
     := (coordinate_dimension n).1
@@ -3050,10 +3050,10 @@ Proof
       := by rw [‹‖matrixDet A‖ = ∏ k, ‖R k k‖›]; exact this
 
 Theorem newton_coefficients
-  Let n ∈ ℕ and β : Fin n → F and k ∈ Fin n.
+  Let n ∈ ℕ and β : Fin n → F and k ∈ Fin n
   Then ∃ b : Fin n → F,
     (∀ z : F, (∏ i : Fin k.val, (z - β (Arta.Almanac.FiniteSets.lowerIndex k i))) =
-      ∑ j, b j ⋅ z ^ j.val) ∧ b k = 1 ∧ ∀ j, k < j → b j = 0.
+      ∑ j, b j ⋅ z ^ j.val) ∧ b k = 1 ∧ ∀ j, k < j → b j = 0
 Proof
   Define μ = fun i : Fin k.val ↦ β (Arta.Almanac.FiniteSets.lowerIndex k i)
   By linear_factors_coefficients, choose a ∈ Fin (k.val + 1) → F such that
@@ -3083,10 +3083,10 @@ Proof
     := ⟨expansion, ‹b k = 1›, this⟩
 
 Theorem 9.67 vandermonde_determinant (determinant of Vandermonde matrix)
-  Let n ∈ ℕ and β : Fin n → F.
-  Suppose 1 < n.
+  Let n ∈ ℕ and β : Fin n → F
+  Suppose 1 < n
   Then matrixDet (fun j k ↦ (β j) ^ k.val) =
-    ∏ p ∈ Finset.univ.filter (fun p : Fin n × Fin n ↦ p.1 < p.2), (β p.2 - β p.1).
+    ∏ p ∈ Finset.univ.filter (fun p : Fin n × Fin n ↦ p.1 < p.2), (β p.2 - β p.1)
 Proof
   We have 0 < n
     := by omega

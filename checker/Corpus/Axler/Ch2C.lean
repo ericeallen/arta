@@ -12,14 +12,14 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
-Throughout, let V be a vector space over F.
+Throughout, let F be ℝ or ℂ
+Throughout, let V be a vector space over F
 
 Theorem 2.34 basis_length_eq (basis length does not depend on basis)
-  Suppose V is finite-dimensional.
-  Let m, n ∈ ℕ and u : Fin m → V and v : Fin n → V.
-  Suppose u is a basis of V and v is a basis of V.
-  Then m = n.
+  Suppose V is finite-dimensional
+  Let m, n ∈ ℕ and u : Fin m → V and v : Fin n → V
+  Suppose u is a basis of V and v is a basis of V
+  Then m = n
 Proof
   Thus u is linearly independent ∧ v spans V
     := ⟨‹IsBasis u V›.1, ‹IsBasis v V›.2⟩
@@ -33,10 +33,10 @@ Proof
     := by omega
 
 Definition 2.35 dim (dimension)
-  Let U ⊆ V.
+  Let U ⊆ V
   Define dim U to be the unique d ∈ ℕ such that
     ((U is finite-dimensional) ∧ ∃ v : Fin d → V, v is a basis of U) ∨
-    (¬ (U is finite-dimensional) ∧ d = 0).
+    (¬ (U is finite-dimensional) ∧ d = 0)
 Proof of existence and uniqueness
   We consider the cases of U is finite-dimensional
   Case U is finite-dimensional
@@ -81,9 +81,9 @@ Proof of existence and uniqueness
         := by inspection
 
 Theorem dim_eq_length
-  Let U ⊆ V and m ∈ ℕ and v ∈ Fin m → V.
-  Suppose v is a basis of U.
-  Then dim U = m.
+  Let U ⊆ V and m ∈ ℕ and v ∈ Fin m → V
+  Suppose v is a basis of U
+  Then dim U = m
 Proof
   Thus U is finite-dimensional
     := ⟨m, v, ‹IsBasis v U›.2⟩
@@ -91,10 +91,10 @@ Proof
     := dim_unique U m (Or.inl ⟨this, v, ‹IsBasis v U›⟩)
 
 Theorem 2.37 dim_le (dimension of a subspace)
-  Suppose V is finite-dimensional.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Then dim U ≤ dim V.
+  Suppose V is finite-dimensional
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Then dim U ≤ dim V
 Proof
   By 2.25, U is finite-dimensional
     := subspace_finite_dimensional ‹IsFiniteDimensional V› ‹Subspace U›
@@ -118,10 +118,10 @@ Proof
     := by rw [this, ‹dim U = m›]; exact ‹m ≤ n›
 
 Theorem 2.38 isBasis_of_linIndep (linearly independent list of the right length is a basis)
-  Suppose V is finite-dimensional.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose n = dim V and v is linearly independent.
-  Then v is a basis of V.
+  Suppose V is finite-dimensional
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose n = dim V and v is linearly independent
+  Then v is a basis of V
 Proof
   Choose k ∈ ℕ such that ∃ w : Fin k → V,
       (the list v 0, …, v (n - 1), w 0, …, w (k - 1)) is a basis of V using 2.32
@@ -142,11 +142,11 @@ Proof
     := by rw [← this]; exact ‹IsBasis (Fin.append v w) V›
 
 Theorem 2.39 eq_univ_of_dim_eq (subspace of full dimension equals the whole space)
-  Suppose V is finite-dimensional.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose dim U = dim V.
-  Then U = Set.univ.
+  Suppose V is finite-dimensional
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose dim U = dim V
+  Then U = Set.univ
 Proof
   By 2.25, U is finite-dimensional
     := subspace_finite_dimensional ‹IsFiniteDimensional V› ‹Subspace U›
@@ -169,10 +169,10 @@ Proof
     := ‹IsBasis u U›.2.symm.trans this
 
 Theorem 2.42 isBasis_of_span (spanning list of the right length is a basis)
-  Suppose V is finite-dimensional.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v spans V and n = dim V.
-  Then v is a basis of V.
+  Suppose V is finite-dimensional
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v spans V and n = dim V
+  Then v is a basis of V
 Proof
   Choose r ∈ ℕ such that ∃ e : Fin r → Fin n,
       e is strictly increasing ∧ (v ∘ e) is a basis of V using 2.30
@@ -194,9 +194,9 @@ Proof
     := by rw [← this]; exact ‹StrictMono e ∧ IsBasis (v ∘ e) V›.2
 
 Theorem basis_vectors_mem
-  Let U ⊆ V and m ∈ ℕ and v ∈ Fin m → V.
-  Suppose v is a basis of U.
-  Then ∀ i, v i ∈ U.
+  Let U ⊆ V and m ∈ ℕ and v ∈ Fin m → V
+  Suppose v is a basis of U
+  Then ∀ i, v i ∈ U
 Proof
   Let i ∈ Fin m
   By 2.6, v i ∈ span v
@@ -205,14 +205,14 @@ Proof
     := by rw [← ‹IsBasis v U›.2]; exact this
 
 Theorem linIndep_append_coefficients
-  Let m, n ∈ ℕ.
-  Let u ∈ Fin m → V.
-  Let w ∈ Fin n → V.
-  Suppose (the list u 0, …, u (m - 1), w 0, …, w (n - 1)) is linearly independent.
-  Let a ∈ Fin m → F.
-  Let b ∈ Fin n → F.
-  Suppose (∑ i, a i • u i) + ∑ i, b i • w i = 0.
-  Then (∀ i, a i = 0) ∧ (∀ i, b i = 0).
+  Let m, n ∈ ℕ
+  Let u ∈ Fin m → V
+  Let w ∈ Fin n → V
+  Suppose (the list u 0, …, u (m - 1), w 0, …, w (n - 1)) is linearly independent
+  Let a ∈ Fin m → F
+  Let b ∈ Fin n → F
+  Suppose (∑ i, a i • u i) + ∑ i, b i • w i = 0
+  Then (∀ i, a i = 0) ∧ (∀ i, b i = 0)
 Proof
   We have ∑ i, (the list a 0, …, a (m - 1), b 0, …, b (n - 1)) i •
       (the list u 0, …, u (m - 1), w 0, …, w (n - 1)) i = 0 using sum_append_coefficients
@@ -231,11 +231,11 @@ Proof
     := ⟨‹∀ i, a i = 0›, this⟩
 
 Theorem 2.43 dim_sum (dimension of a sum)
-  Suppose V is finite-dimensional.
-  Let V₁, V₂ ⊆ V.
-  Suppose V₁ is a subspace of V and V₂ is a subspace of V.
+  Suppose V is finite-dimensional
+  Let V₁, V₂ ⊆ V
+  Suppose V₁ is a subspace of V and V₂ is a subspace of V
   Then dim (sum_space ![V₁, V₂]) =
-    dim V₁ + (dim V₂ : ℤ) - dim (V₁ ∩ V₂).
+    dim V₁ + (dim V₂ : ℤ) - dim (V₁ ∩ V₂)
 Proof
   We claim that ((V₁ ∩ V₂) is a subspace of V)
     By 1.34, 0 ∈ V₁

@@ -16,31 +16,31 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 -- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
 -- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
-Throughout, we think of ℝ as a subfield of F.
+Throughout, we think of ℝ as a subfield of F
 
 Definition 6.1 realDotProduct (dot product)
-  Let n ∈ ℕ and x, y : Fin n → ℝ.
-  Define realDotProduct x y = ∑ k, x k ⋅ y k.
+  Let n ∈ ℕ and x, y : Fin n → ℝ
+  Define realDotProduct x y = ∑ k, x k ⋅ y k
 
 section InnerProducts
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Definition 6.2 IsInnerProduct (inner product)
-  Let p : V → V → F.
+  Let p : V → V → F
   p is an inner product on V iff
     (∀ v : V, im (p v v) = 0 ∧ 0 ≤ re (p v v)) ∧
     (∀ v : V, p v v = 0 ↔ v = 0) ∧
     (∀ u v w : V, p (u + v) w = p u w + p v w) ∧
     (∀ a : F, ∀ u v : V, p (a • u) v = a ⋅ p u v) ∧
-    ∀ u v : V, p u v = star (p v u).
+    ∀ u v : V, p u v = star (p v u)
 
 Example 6.3 euclidean_isInnerProduct (Euclidean inner product)
-  Let n ∈ ℕ.
-  Then (fun x y : Fin n → F ↦ ∑ k, x k ⋅ star (y k)) is an inner product on (Fin n → F).
+  Let n ∈ ℕ
+  Then (fun x y : Fin n → F ↦ ∑ k, x k ⋅ star (y k)) is an inner product on (Fin n → F)
 Proof
   We claim that ∀ x : Fin n → F,
       im (∑ k, x k ⋅ star (x k)) = 0 ∧ 0 ≤ re (∑ k, x k ⋅ star (x k))
@@ -151,9 +151,9 @@ Proof
     := ⟨positive, definite, additive, homogeneous, this⟩
 
 Example 6.3(b) weighted_isInnerProduct (weighted Euclidean inner product)
-  Let n ∈ ℕ and c : Fin n → ℝ.
-  Suppose ∀ k, 0 < c k.
-  Then (fun x y : Fin n → F ↦ ∑ k, c k ⋅ x k ⋅ star (y k)) is an inner product on (Fin n → F).
+  Let n ∈ ℕ and c : Fin n → ℝ
+  Suppose ∀ k, 0 < c k
+  Then (fun x y : Fin n → F ↦ ∑ k, c k ⋅ x k ⋅ star (y k)) is an inner product on (Fin n → F)
 Proof
   We claim that ∀ k, 0 ≤ c k
     Let k : Fin n
@@ -307,13 +307,13 @@ Proof
 end InnerProducts
 
 Definition 6.4 InnerProductSpace (inner product space)
-  Let F : outParam RealOrComplex.
+  Let F : outParam RealOrComplex
   An inner product space over F is a vector space V over F together with
     an inner product, written ⟪u, v⟫ ∈ F, for u, v ∈ V,
   such that
-    (inner product laws) (fun u v ↦ ⟪u, v⟫) is an inner product on V.
+    (inner product laws) (fun u v ↦ ⟪u, v⟫) is an inner product on V
 
-Throughout, let V be an inner product space over F.
+Throughout, let V be an inner product space over F
 
 @[junk_condition]
 theorem inner_self_nonnegative (v : V) : 0 ≤ re ⟪v, v⟫ := by
@@ -321,29 +321,29 @@ theorem inner_self_nonnegative (v : V) : 0 ≤ re ⟪v, v⟫ := by
     := (InnerProductSpace.inner_product_laws.1 v).2
 
 Theorem inner_definite
-  Let v ∈ V.
-  Then ⟪v, v⟫ = 0 ↔ v = 0.
+  Let v ∈ V
+  Then ⟪v, v⟫ = 0 ↔ v = 0
 Proof
   Then ⟪v, v⟫ = 0 ↔ v = 0, as desired
     := InnerProductSpace.inner_product_laws.2.1 v
 
 Theorem inner_add_first
-  Let u, v, w ∈ V.
-  Then ⟪u + v, w⟫ = ⟪u, w⟫ + ⟪v, w⟫.
+  Let u, v, w ∈ V
+  Then ⟪u + v, w⟫ = ⟪u, w⟫ + ⟪v, w⟫
 Proof
   Then ⟪u + v, w⟫ = ⟪u, w⟫ + ⟪v, w⟫, as desired
     := InnerProductSpace.inner_product_laws.2.2.1 u v w
 
 Theorem inner_smul_first
-  Let a ∈ F and u, v ∈ V.
-  Then ⟪a • u, v⟫ = a ⋅ ⟪u, v⟫.
+  Let a ∈ F and u, v ∈ V
+  Then ⟪a • u, v⟫ = a ⋅ ⟪u, v⟫
 Proof
   Then ⟪a • u, v⟫ = a ⋅ ⟪u, v⟫, as desired
     := InnerProductSpace.inner_product_laws.2.2.2.1 a u v
 
 Theorem inner_conjugate_symmetry
-  Let u, v ∈ V.
-  Then ⟪u, v⟫ = star ⟪v, u⟫.
+  Let u, v ∈ V
+  Then ⟪u, v⟫ = star ⟪v, u⟫
 Proof
   Then ⟪u, v⟫ = star ⟪v, u⟫, as desired
     := InnerProductSpace.inner_product_laws.2.2.2.2 u v
@@ -354,7 +354,7 @@ Theorem 6.6 inner_basic (basic properties of an inner product)
     (b) ∀ v : V, ⟪0, v⟫ = 0;
     (c) ∀ v : V, ⟪v, 0⟫ = 0;
     (d) ∀ u v w : V, ⟪u, v + w⟫ = ⟪u, v⟫ + ⟪u, w⟫;
-    (e) ∀ a : F, ∀ u v : V, ⟪u, a • v⟫ = star a ⋅ ⟪u, v⟫.
+    (e) ∀ a : F, ∀ u v : V, ⟪u, a • v⟫ = star a ⋅ ⟪u, v⟫
 Proof of (a)
   Let v ∈ V
   Choose T : LinearMap V F such that ∀ u : V, T u = ⟪u, v⟫
@@ -398,8 +398,8 @@ Proof of (e)
                        := by rw [← inner_conjugate_symmetry]
 
 Theorem inner_sub_first
-  Let u, w, v ∈ V.
-  Then ⟪u - w, v⟫ = ⟪u, v⟫ - ⟪w, v⟫.
+  Let u, w, v ∈ V
+  Then ⟪u - w, v⟫ = ⟪u, v⟫ - ⟪w, v⟫
 Proof
   We have u - w = u + -w
     := rfl
@@ -407,8 +407,8 @@ Proof
     := by rw [this, inner_add_first, ← neg_one_smul w, inner_smul_first]; ring
 
 Theorem inner_sub_second
-  Let u, v, w ∈ V.
-  Then ⟪u, v - w⟫ = ⟪u, v⟫ - ⟪u, w⟫.
+  Let u, v, w ∈ V
+  Then ⟪u, v - w⟫ = ⟪u, v⟫ - ⟪u, w⟫
 Proof
   We have v - w = v + -w
     := rfl
@@ -417,9 +417,9 @@ Proof
       inner_basic.2.2.2.2, conjugate_neg_one]; ring
 
 Theorem inner_sum_first
-  Let X be a set.
-  Let S : Finset X and u : X → V and v ∈ V.
-  Then ⟪∑ k ∈ S, u k, v⟫ = ∑ k ∈ S, ⟪u k, v⟫.
+  Let X be a set
+  Let S : Finset X and u : X → V and v ∈ V
+  Then ⟪∑ k ∈ S, u k, v⟫ = ∑ k ∈ S, ⟪u k, v⟫
 Proof
   By 6.6, ⟪0, v⟫ = 0
     := inner_basic.2.1 v
@@ -428,9 +428,9 @@ Proof
       (fun x y ↦ inner_add_first x y v)
 
 Theorem inner_sum_second
-  Let X be a set.
-  Let S : Finset X and v ∈ V and u : X → V.
-  Then ⟪v, ∑ k ∈ S, u k⟫ = ∑ k ∈ S, ⟪v, u k⟫.
+  Let X be a set
+  Let S : Finset X and v ∈ V and u : X → V
+  Then ⟪v, ∑ k ∈ S, u k⟫ = ∑ k ∈ S, ⟪v, u k⟫
 Proof
   By 6.6, ⟪v, 0⟫ = 0
     := inner_basic.2.2.1 v
@@ -439,16 +439,16 @@ Proof
       (fun x y ↦ inner_basic.2.2.2.1 v x y)
 
 Definition 6.7 vectorNorm (norm)
-  Let v ∈ V.
-  Define vectorNorm v = √(re ⟪v, v⟫).
+  Let v ∈ V
+  Define vectorNorm v = √(re ⟪v, v⟫)
 
 noncomputable instance (priority := 1100) innerSpaceNorm {F : RealOrComplex} {V : Type*}
     [Arta.Standing.Scalars V F] [InnerProductSpace V F] : Norm V :=
   ⟨vectorNorm⟩
 
 Theorem norm_nonnegative
-  Let v ∈ V.
-  Then 0 ≤ ‖v‖.
+  Let v ∈ V
+  Then 0 ≤ ‖v‖
 Proof
   We have 0 ≤ re ⟪v, v⟫
     := inner_self_nonnegative v
@@ -456,8 +456,8 @@ Proof
     := Arta.Almanac.Reals.square_root_nonnegative this
 
 Theorem norm_sq_real
-  Let v ∈ V.
-  Then ‖v‖ ^ 2 = re ⟪v, v⟫.
+  Let v ∈ V
+  Then ‖v‖ ^ 2 = re ⟪v, v⟫
 Proof
   We have 0 ≤ re ⟪v, v⟫
     := inner_self_nonnegative v
@@ -465,8 +465,8 @@ Proof
     := Arta.Almanac.Reals.square_root_squared this
 
 Theorem norm_sq_eq_inner
-  Let v ∈ V.
-  Then ‖v‖ ^ 2 = ⟪v, v⟫.
+  Let v ∈ V
+  Then ‖v‖ ^ 2 = ⟪v, v⟫
 Proof
   We have im ⟪v, v⟫ = 0
     := (InnerProductSpace.inner_product_laws.1 v).1
@@ -476,10 +476,10 @@ Proof
     := by rw [← real_cast_power, norm_sq_real]; exact this
 
 Theorem 6.9 norm_basic (basic properties of the norm)
-  Let v ∈ V.
+  Let v ∈ V
   Then the following hold:
     (a) ‖v‖ = 0 ↔ v = 0;
-    (b) ∀ a : F, ‖a • v‖ = ‖a‖ ⋅ ‖v‖.
+    (b) ∀ a : F, ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 Proof of (a)
   We have 0 ≤ re ⟪v, v⟫
     := inner_self_nonnegative v
@@ -530,13 +530,13 @@ theorem norm_sq_ne_zero (v : V) (hv : v ≠ 0) : (‖v‖ : F) ^ 2 ≠ 0 := by
     := nonzero_power 2 this
 
 Definition 6.10 IsOrthogonal (orthogonal)
-  Let u, v ∈ V.
-  u is orthogonal to v iff ⟪u, v⟫ = 0.
+  Let u, v ∈ V
+  u is orthogonal to v iff ⟪u, v⟫ = 0
 
 Theorem 6.11 orthogonality_zero (orthogonality and zero)
   the following hold:
     (a) ∀ v : V, 0 is orthogonal to v;
-    (b) ∀ v : V, v is orthogonal to v ↔ v = 0.
+    (b) ∀ v : V, v is orthogonal to v ↔ v = 0
 Proof of (a)
   Let v ∈ V
   By 6.6, 0 is orthogonal to v, as desired
@@ -547,9 +547,9 @@ Proof of (b)
     := inner_definite v
 
 Theorem 6.12 pythagoras (Pythagorean theorem)
-  Let u, v ∈ V.
-  Suppose u is orthogonal to v.
-  Then ‖u + v‖ ^ 2 = ‖u‖ ^ 2 + ‖v‖ ^ 2.
+  Let u, v ∈ V
+  Suppose u is orthogonal to v
+  Then ‖u + v‖ ^ 2 = ‖u‖ ^ 2 + ‖v‖ ^ 2
 Proof
   We have ⟪u, v⟫ = 0
     := ‹IsOrthogonal u v›
@@ -566,11 +566,11 @@ Proof
       (by rw [real_cast_power, real_cast_sum, real_cast_power, real_cast_power]; exact this)
 
 Theorem 6.13 orthogonal_decomposition (an orthogonal decomposition)
-  Let u, v ∈ V.
-  Suppose v ≠ 0.
-  Let c ∈ F and w ∈ V.
-  Suppose c = ⟪u, v⟫ / ‖v‖ ^ 2 and w = u - c • v.
-  Then u = c • v + w ∧ w is orthogonal to v.
+  Let u, v ∈ V
+  Suppose v ≠ 0
+  Let c ∈ F and w ∈ V
+  Suppose c = ⟪u, v⟫ / ‖v‖ ^ 2 and w = u - c • v
+  Then u = c • v + w ∧ w is orthogonal to v
 Proof
   By 6.9, ‖v‖ = 0 ↔ v = 0
     := (norm_basic v).1
@@ -590,15 +590,15 @@ Proof
     := ⟨‹u = c • v + w›, this⟩
 
 Theorem inner_norm_symmetry
-  Let u, v ∈ V.
-  Then ‖⟪u, v⟫‖ = ‖⟪v, u⟫‖.
+  Let u, v ∈ V
+  Then ‖⟪u, v⟫‖ = ‖⟪v, u⟫‖
 Proof
   Then ‖⟪u, v⟫‖ = ‖⟪v, u⟫‖, as desired
     := by rw [inner_conjugate_symmetry u v, scalar_norm_conjugate]
 
 Theorem inner_multiple_norm
-  Let a ∈ F and v ∈ V.
-  Then ‖⟪a • v, v⟫‖ = ‖a • v‖ ⋅ ‖v‖.
+  Let a ∈ F and v ∈ V
+  Then ‖⟪a • v, v⟫‖ = ‖a • v‖ ⋅ ‖v‖
 Proof
   We have 0 ≤ ‖v‖
     := norm_nonnegative v
@@ -612,10 +612,10 @@ Proof
                          := by rw [(norm_basic v).2 a]; ring
 
 Theorem 6.14 cauchy_schwarz (Cauchy–Schwarz inequality)
-  Let u, v ∈ V.
+  Let u, v ∈ V
   Then ‖⟪u, v⟫‖ ≤ ‖u‖ ⋅ ‖v‖ ∧
     (‖⟪u, v⟫‖ = ‖u‖ ⋅ ‖v‖ ↔
-      (∃ a : F, u = a • v) ∨ ∃ a : F, v = a • u).
+      (∃ a : F, u = a • v) ∨ ∃ a : F, v = a • u)
 Proof
   We consider the cases of v = 0
   Case v = 0
@@ -712,10 +712,10 @@ Proof
       := ⟨inequality, this⟩
 
 Theorem real_multiple_of_real_inner
-  Let u, v ∈ V and a ∈ F.
-  Suppose u = a • v.
-  Suppose re ⟪u, v⟫ = ‖u‖ ⋅ ‖v‖.
-  Then ∃ r : ℝ, 0 ≤ r ∧ u = (r : F) • v.
+  Let u, v ∈ V and a ∈ F
+  Suppose u = a • v
+  Suppose re ⟪u, v⟫ = ‖u‖ ⋅ ‖v‖
+  Then ∃ r : ℝ, 0 ≤ r ∧ u = (r : F) • v
 Proof
   We consider the cases of v = 0
   Case v = 0
@@ -749,9 +749,9 @@ Proof
         by rw [‹u = a • v›, ← ‹RCLike.re a = ‖a‖›, ‹RCLike.re a = a›]⟩
 
 Theorem norm_add_real_multiple
-  Let r ∈ ℝ and v ∈ V.
-  Suppose 0 ≤ r.
-  Then ‖(r : F) • v + v‖ = ‖(r : F) • v‖ + ‖v‖.
+  Let r ∈ ℝ and v ∈ V
+  Suppose 0 ≤ r
+  Then ‖(r : F) • v + v‖ = ‖(r : F) • v‖ + ‖v‖
 Proof
   We have (r : F) • v + v = ((r + 1 : ℝ) : F) • v
     := by rw [real_cast_sum, real_cast_one, VectorSpace.distributivity_over_scalars,
@@ -764,11 +764,11 @@ Proof
       scalar_norm_real ‹0 ≤ r + 1›, scalar_norm_real ‹0 ≤ r›]; ring
 
 Theorem 6.17 triangle_inequality (triangle inequality)
-  Let u, v ∈ V.
+  Let u, v ∈ V
   Then ‖u + v‖ ≤ ‖u‖ + ‖v‖ ∧
     (‖u + v‖ = ‖u‖ + ‖v‖ ↔
       (∃ a : ℝ, 0 ≤ a ∧ u = (a : F) • v) ∨
-      ∃ a : ℝ, 0 ≤ a ∧ v = (a : F) • u).
+      ∃ a : ℝ, 0 ≤ a ∧ v = (a : F) • u)
 Proof
   We have ‖u + v‖ ^ 2 = re ⟪u + v, u + v⟫
                         := norm_sq_real _
@@ -845,8 +845,8 @@ Proof
     := ⟨inequality, this⟩
 
 Theorem 6.21 parallelogram (parallelogram equality)
-  Let u, v ∈ V.
-  Then ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 = 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2).
+  Let u, v ∈ V
+  Then ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 = 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2)
 Proof
   We have ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 =
                                       ⟪u + v, u + v⟫ + ⟪u - v, u - v⟫

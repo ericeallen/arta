@@ -15,7 +15,7 @@ arta_book source Axler2024
 namespace Identifications
 
 Theorem realComplex
-  ℝ is a subfield of ℂ via _root_.Complex.ofReal.
+  ℝ is a subfield of ℂ via _root_.Complex.ofReal
 Proof
   Then ℝ is a subfield of ℂ via _root_.Complex.ofReal
     := ⟨(fun _ _ h ↦ Arta.Almanac.Complex.real_cast_injective h),
@@ -23,15 +23,15 @@ Proof
       Arta.Almanac.Complex.real_cast_add, Arta.Almanac.Complex.real_cast_multiply⟩
 
 Theorem realScalar
-  Let F : RealOrComplex.
-  Then ℝ is a subfield of F via (realScalarInclusion F).
+  Let F : RealOrComplex
+  Then ℝ is a subfield of F via (realScalarInclusion F)
 Proof
   Then ℝ is a subfield of F via (realScalarInclusion F)
     := ⟨(fun a b h ↦ (Arta.Almanac.RealOrComplex.real_cast_injective a b).mp h),
       realScalar_zero F, realScalar_one F, realScalar_add F, realScalar_mul F⟩
 
 Theorem naturalDegree
-  ℕ is an ordered submonoid of ℕ ∪ {-∞} via degreeInclusion.
+  ℕ is an ordered submonoid of ℕ ∪ {-∞} via degreeInclusion
 Proof
   Then ℕ is an ordered submonoid of ℕ ∪ {-∞} via degreeInclusion
     := ⟨(fun _ _ h ↦ Arta.Almanac.FiniteSets.withBot_coe_injective h),

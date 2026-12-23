@@ -26,27 +26,27 @@ def recursiveChild {k r : ℕ} {I : Type}
 def gateIndex {H : ℕ} (q : Fin H) : Fin (H + 1) := (Fin.rev q).castSucc
 
 Lemma gateIndex_lt_last
-  Let H ∈ ℕ.
-  Let q : Fin H.
-  Then gateIndex q < Fin.last H.
+  Let H ∈ ℕ
+  Let q : Fin H
+  Then gateIndex q < Fin.last H
 Proof
   By fin_reverse_lt_last, gateIndex q < Fin.last H, as desired
     := fin_reverse_lt_last q
 
 Lemma gateIndex_antitone
-  Let H ∈ ℕ.
-  Let q, q' : Fin H.
-  Suppose q ≤ q'.
-  Then gateIndex q' ≤ gateIndex q.
+  Let H ∈ ℕ
+  Let q, q' : Fin H
+  Suppose q ≤ q'
+  Then gateIndex q' ≤ gateIndex q
 Proof
   By fin_reverse_antitone, gateIndex q' ≤ gateIndex q, as desired
     := fin_reverse_antitone ‹q ≤ q'›
 
 Lemma gateIndex_strictAnti
-  Let H ∈ ℕ.
-  Let q, q' : Fin H.
-  Suppose q < q'.
-  Then gateIndex q' < gateIndex q.
+  Let H ∈ ℕ
+  Let q, q' : Fin H
+  Suppose q < q'
+  Then gateIndex q' < gateIndex q
 Proof
   By fin_reverse_strict, gateIndex q' < gateIndex q, as desired
     := fin_reverse_strict ‹q < q'›
@@ -63,17 +63,17 @@ def recursiveFamily {k r H : ℕ} {I : Type} (T : Tournament k)
   decide (∃ i, rowClause T label F q x i = true)
 
 Lemma rowClause_eq_true_iff
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i : Fin k.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i : Fin k
   Then rowClause T label F q x i = true ↔
         (∀ c, F (Fin.last H) (recursiveChild x i c) = true) ∧
-        ∀ j, T.Adj i j → F (gateIndex q) (recursiveChild x j (label i j)) = false.
+        ∀ j, T.Adj i j → F (gateIndex q) (recursiveChild x j (label i j)) = false
 Proof
   By the definition of rowClause, rowClause T label F q x i = true ↔ (∀ c, F (Fin.last H)
       (recursiveChild x i c) = true) ∧ ∀ j, T.Adj i j → F (gateIndex q) (recursiveChild x j (label i
@@ -81,46 +81,46 @@ Proof
     := by simp only [rowClause, decide_eq_true_eq]
 
 Lemma recursiveFamily_eq_true_iff
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Then recursiveFamily T label F q x = true ↔ ∃ i, rowClause T label F q x i = true.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Then recursiveFamily T label F q x = true ↔ ∃ i, rowClause T label F q x i = true
 Proof
   By the definition of recursiveFamily, recursiveFamily T label F q x = true ↔ ∃ i, rowClause T
       label F q x i = true, as desired
     := by simp only [recursiveFamily, decide_eq_true_eq]
 
 Lemma recursiveFamily_eq_false_iff
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Then recursiveFamily T label F q x = false ↔ ∀ i, rowClause T label F q x i = false.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Then recursiveFamily T label F q x = false ↔ ∀ i, rowClause T label F q x i = false
 Proof
   By the definition of recursiveFamily, recursiveFamily T label F q x = false ↔ ∀ i, rowClause T
       label F q x i = false, as desired
     := by simp only [recursiveFamily, decide_eq_false_iff_not, not_exists, Bool.not_eq_true]
 
 Lemma rowClause_nested
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Let q, q' : Fin H.
-  Suppose q ≤ q'.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i : Fin k.
-  Suppose rowClause T label F q' x i = true.
-  Then rowClause T label F q x i = true.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Let q, q' : Fin H
+  Suppose q ≤ q'
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i : Fin k
+  Suppose rowClause T label F q' x i = true
+  Then rowClause T label F q x i = true
 Proof
   We have (∀ c, F (Fin.last H) (recursiveChild x i c) = true) ∧
       ∀ j, T.Adj i j → F (gateIndex q') (recursiveChild x j (label i j)) = false,
@@ -141,13 +141,13 @@ Proof
     := (rowClause_eq_true_iff T label F q x i).mpr ⟨‹∀ c, F (Fin.last H) (recursiveChild x i c) = true›, this⟩
 
 Lemma recursiveFamily_nested
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Then NestedFamily (recursiveFamily T label F).
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Then NestedFamily (recursiveFamily T label F)
 Proof
   We claim that ∀ (q q' : Fin H) (x : ((Fin k × Fin r) × I) → Bool), q ≤ q' →
       recursiveFamily T label F q' x = true → recursiveFamily T label F q x = true
@@ -165,15 +165,15 @@ Proof
     := ⟨fun {_ _ _} ↦ this _ _ _⟩
 
 Lemma recursiveFamily_zero
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose 0 < r.
-  Suppose ∀ q, F q (fun _ ↦ false) = false.
-  Let q : Fin H.
-  Then recursiveFamily T label F q (fun _ ↦ false) = false.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose 0 < r
+  Suppose ∀ q, F q (fun _ ↦ false) = false
+  Let q : Fin H
+  Then recursiveFamily T label F q (fun _ ↦ false) = false
 Proof
   We claim that ∀ i, rowClause T label F q (fun _ ↦ false) i = false
     Let i : Fin k
@@ -197,10 +197,10 @@ Proof
     := (recursiveFamily_eq_false_iff T label F q (fun _ ↦ false)).mpr this
 
 Lemma recursive_coordinates_card
-  Let k, r ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Then Fintype.card ((Fin k × Fin r) × I) = k ⋅ r ⋅ Fintype.card I.
+  Let k, r ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Then Fintype.card ((Fin k × Fin r) × I) = k ⋅ r ⋅ Fintype.card I
 Proof
   By card_product_type and card_fin, Fintype.card ((Fin k × Fin r) × I) = k ⋅ r ⋅ Fintype.card I, as
       desired

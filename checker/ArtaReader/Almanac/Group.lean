@@ -16,7 +16,7 @@ Definition MultiplicativeGroup (group)
   such that
     (associativity) for all a, b, c ∈ G, (a ⋅ b) ⋅ c = a ⋅ (b ⋅ c);
     (identity) for all a ∈ G, 1 ⋅ a = a;
-    (inverse) for all a ∈ G, a⁻¹ ⋅ a = 1.
+    (inverse) for all a ∈ G, a⁻¹ ⋅ a = 1
 
 /-- Local installation preserves a carrier's existing algebraic instances. -/
 @[standing_adaptor, instance_reducible]
@@ -26,7 +26,7 @@ def toMathlib {G : Type*} [MultiplicativeGroup G] : _root_.Group G :=
 
 Definition AbelianGroup (commutative group)
   A commutative group is a group G such that
-    (commutativity) for all a, b ∈ G, a ⋅ b = b ⋅ a.
+    (commutativity) for all a, b ∈ G, a ⋅ b = b ⋅ a
 
 @[standing_adaptor, instance_reducible]
 def toCommGroup {G : Type*} [AbelianGroup G] : CommGroup G :=
@@ -41,7 +41,7 @@ Definition AdditiveGroup (additive commutative group)
     (associativity) for all a, b, c ∈ A, (a + b) + c = a + (b + c);
     (commutativity) for all a, b ∈ A, a + b = b + a;
     (identity) for all a ∈ A, 0 + a = a;
-    (inverse) for all a ∈ A, -a + a = 0.
+    (inverse) for all a ∈ A, -a + a = 0
 
 @[standing_adaptor, instance_reducible]
 def toAddCommGroup {A : Type*} [AdditiveGroup A] : AddCommGroup A :=
@@ -50,19 +50,19 @@ def toAddCommGroup {A : Type*} [AdditiveGroup A] : AddCommGroup A :=
 
 section Multiplicative
 
-Throughout, let G be a group.
+Throughout, let G be a group
 
 Theorem mul_left_cancel
-  Let a, b, c ∈ G.
-  Suppose a ⋅ b = a ⋅ c.
-  Then b = c.
+  Let a, b, c ∈ G
+  Suppose a ⋅ b = a ⋅ c
+  Then b = c
 Proof
   Because a ⋅ b = a ⋅ c, b = c, as desired
     := _root_.mul_left_cancel (‹a ⋅ b = a ⋅ c›)
 
 Theorem inverse_product
-  Let a, b ∈ G.
-  Then (a ⋅ b)⁻¹ = b⁻¹ ⋅ a⁻¹.
+  Let a, b ∈ G
+  Then (a ⋅ b)⁻¹ = b⁻¹ ⋅ a⁻¹
 Proof
   Then (a ⋅ b)⁻¹ = b⁻¹ ⋅ a⁻¹, as desired
     := mul_inv_rev a b
@@ -71,11 +71,11 @@ end Multiplicative
 
 section Commutative
 
-Throughout, let G be a commutative group.
+Throughout, let G be a commutative group
 
 Theorem mul_commutative
-  Let a, b ∈ G.
-  Then a ⋅ b = b ⋅ a.
+  Let a, b ∈ G
+  Then a ⋅ b = b ⋅ a
 Proof
   Then a ⋅ b = b ⋅ a, as desired
     := _root_.mul_comm a b
@@ -84,12 +84,12 @@ end Commutative
 
 section Additive
 
-Throughout, let A be an additive commutative group.
+Throughout, let A be an additive commutative group
 
 Theorem add_left_cancel
-  Let a, b, c ∈ A.
-  Suppose a + b = a + c.
-  Then b = c.
+  Let a, b, c ∈ A
+  Suppose a + b = a + c
+  Then b = c
 Proof
   Because a + b = a + c, b = c, as desired
     := _root_.add_left_cancel (‹a + b = a + c›)

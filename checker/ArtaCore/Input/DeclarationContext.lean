@@ -96,27 +96,58 @@ private def compiledInput (mod : Name) : IO CompiledInput := do
 open scoped HeadingWire
 
 private abbrev ReaderProcess := IO.Process.Child {stdin := .piped, stdout := .piped}
+private abbrev ClosedReader := IO.Process.Child {stdin := .null, stdout := .piped}
 
-private def receive (worker : ReaderProcess) : HeadingReaderM Json := do
-  let line ← worker.stdout.getLine
-  if line.isEmpty then throwThe IO.Error <| .userError s!"the declaring module's heading reader exited with code {← worker.wait}"
-  let response : HeadingReply ← IO.ofExcept (Json.parse line >>= fromJson?)
-  response.result
+private def readerShutdownGraceMs : Nat := 2000
+private def readerKillWaitMs : Nat := 5000
 
-private def send (worker : ReaderProcess) (message : Json) : HeadingReaderM Json := do
-  worker.stdin.putStrLn message.compress
-  worker.stdin.flush
-  receive worker
+private def detachStdin (child : ReaderProcess) : IO ClosedReader := do
+  let (_, closed) ← child.takeStdin
+  return closed
+
+private structure OwnedReader where
+  mod : Name
+  process : Std.Mutex (Option ReaderProcess)
 
 private structure ReadModule where
   hash : Lake.Hash
   olean : System.FilePath
   registrations : Array BookRegistration
   origins : Array ModuleReplay.NotationOrigin
-  process : Std.Mutex ReaderProcess
+  owned : OwnedReader
 
-private def startModule (data : ModuleReadingInput) (paths : SearchPath) (hash : Lake.Hash) :
-    HeadingReaderM ReadModule := do
+private structure ReaderRegistry where
+  modules : NameMap ReadModule := {}
+  children : Array OwnedReader := #[]
+
+/-- Start one heading reader process and immediately record it with the module cache so
+`closeModuleReaders` owns it on every exit path, including failed initialization or
+temporary-script removal. -/
+private def spawnReader (mod : Name) (cmd : String) (args : Array String)
+    (cwd : Option System.FilePath) (env : Array (String × Option String)) :
+    Std.AtomicT ReaderRegistry HeadingReaderM OwnedReader := do
+  let child ← IO.Process.spawn { cmd, args, cwd, stdin := .piped, stdout := .piped, env }
+  let process ← Std.Mutex.new (some child)
+  let owned : OwnedReader := { mod, process }
+  modify fun state => { state with children := state.children.push owned }
+  return owned
+
+private def send (owned : OwnedReader) (message : Json) : HeadingReaderM Json :=
+  owned.process.atomically do
+    let some worker ← get
+      | throwThe IO.Error <| .userError "the declaring module's heading reader has been closed"
+    worker.stdin.putStrLn message.compress
+    worker.stdin.flush
+    let line ← worker.stdout.getLine
+    if line.isEmpty then
+      let code ← worker.wait
+      set (none : Option ReaderProcess)
+      throwThe IO.Error <| .userError s!"the declaring module's heading reader exited with code {code}"
+    let response : HeadingReply ← IO.ofExcept (Json.parse line >>= fromJson?)
+    response.result
+
+private def startModule (mod : Name) (data : ModuleReadingInput) (paths : SearchPath) (hash : Lake.Hash) :
+    Std.AtomicT ReaderRegistry HeadingReaderM ReadModule := do
   let (reader, preparation) := if data.readers.contains `ArtaReader.Standing then
       ("StandingWorker", " ArtaCore.Input.prepareStanding")
     else if data.readers.contains `ArtaReader.Theorems then
@@ -128,34 +159,27 @@ private def startModule (data : ModuleReadingInput) (paths : SearchPath) (hash :
   IO.FS.withTempFile fun handle script => do
     handle.putStr s!"import ArtaCore.Input.{reader}\ndef main : IO Unit := ArtaCore.Input.serveHeadings{preparation}\n"
     handle.flush
-    let child ← IO.Process.spawn {
-      cmd := lib.toString, args := shared ++ plugins ++ #["--run", script.toString], cwd := some releaseCheckout,
-      stdin := .piped, stdout := .piped,
-      env := #[("LEAN_PATH", some paths.toString), ("LEAN_SRC_PATH", none), ("GIT_DIR", none), ("GIT_WORK_TREE", none)] }
-    let (initialized, ()) ← tryFinally' (do
-      let origins ← IO.ofExcept (fromJson? (← send child (toJson data)))
-      let process ← Std.Mutex.new child
-      pure {hash, olean := data.olean, registrations := data.registrations, origins, process : ReadModule})
-      fun result => do
-      if result.isNone then
-        try child.kill catch _ : IO.Error => pure ()
-        discard <| child.wait
-    return initialized
+    let owned ← spawnReader mod lib.toString (shared ++ plugins ++ #["--run", script.toString])
+      (some releaseCheckout)
+      #[("LEAN_PATH", some paths.toString), ("LEAN_SRC_PATH", none), ("GIT_DIR", none), ("GIT_WORK_TREE", none)]
+    let origins ← IO.ofExcept (fromJson? (← send owned (toJson data)))
+    return { hash, olean := data.olean, registrations := data.registrations, origins, owned }
 
-private initialize moduleReaders : EnvExtension (Option (Std.Mutex (NameMap ReadModule))) ←
+private initialize moduleReaders : EnvExtension (Option (Std.Mutex ReaderRegistry)) ←
   registerEnvExtension (some <$> Std.Mutex.new {})
 
 /-- A prerequisite that exports an executable registration is authenticated in
 its own frontend first. An import cycle cannot supply its own provenance. -/
 private partial def readModule (mod : Name) (seen : NameSet)
-    (expected : Option System.FilePath := none) : StateT (NameMap ReadModule) HeadingReaderM ReadModule := do
+    (expected : Option System.FilePath := none) :
+    Std.AtomicT ReaderRegistry HeadingReaderM ReadModule := do
   if seen.contains mod then throwThe IO.Error <| .userError s!"cycle in the compiled inputs of {mod}"
   let input ← compiledInput mod
   let {setup, olean, hash, ..} := input
   if let some file := expected then
     unless (← IO.FS.realPath olean) == (← IO.FS.realPath file) do
       throwThe IO.Error <| .userError s!"the origin of a registration from {mod} has a different compiled input"
-  if let some stored := (← get).find? mod then
+  if let some stored := (← get).modules.find? mod then
     unless stored.hash == hash && stored.olean == olean do
       throwThe IO.Error <| .userError s!"the module {mod} was rebuilt after loading its headings"
     return stored
@@ -183,18 +207,17 @@ private partial def readModule (mod : Name) (seen : NameSet)
     registrations := own
     layouts := toJson frozenReadings.layouts
     partRules := importedPartRules }
-  let reader ← startModule data paths hash
-  modify (·.insert mod reader)
+  let reader ← startModule mod data paths hash
+  modify fun state => { state with modules := state.modules.insert mod reader }
   return reader
 
 structure HeadingClosure where
   private mk ::
   target : Name
-  private process : Std.Mutex ReaderProcess
+  private reader : OwnedReader
 
 private def HeadingClosure.request (c : HeadingClosure) (q : HeadingQuery) : MetaM Json :=
-  HeadingReaderM.runMeta <| c.process.atomically do
-    send (← get) (toJson ({target := c.target, query := q} : HeadingRequest))
+  HeadingReaderM.runMeta <| send c.reader (toJson ({target := c.target, query := q} : HeadingRequest))
 
 def HeadingClosure.declares (c : HeadingClosure) (n : Name) : MetaM Bool := do
   IO.ofExcept (fromJson? (← c.request (.name (.declaration n))))
@@ -237,17 +260,96 @@ def theoremClosure (target : Name) : MetaM HeadingClosure := do
   let some idx := env.getModuleIdxFor? target | throwError "outside this release's checked corpus: {target} has no declaring module"
   let mod := env.header.moduleNames[idx.toNat]!
   let some cache := moduleReaders.getState env | throwError "heading closure: module cache is unavailable"
-  let reader ← HeadingReaderM.runMeta <| cache.atomically do
-    let (reader, updated) ← (readModule mod {}).run (← get)
-    set updated
-    return reader
+  let reader ← HeadingReaderM.runMeta <| cache.atomically (readModule mod {})
   let loaded ← getConstInfo target
   let compiled ← readModuleDataParts #[reader.olean]
   unless compiled.any (fun (part, _) => part.constants.any fun decl =>
       decl.name == target && decl.levelParams == loaded.levelParams && decl.type.equal loaded.type) do
     throwError "heading closure: the loaded declaration {target} differs from its verified compiled module"
-  let closure : HeadingClosure := ⟨target, reader.process⟩
+  let closure : HeadingClosure := ⟨target, reader.owned⟩
   discard <| closure.request .declaration
   return closure
+
+/-- Pending reader handle during bounded shutdown.
+`pid` is queried lazily only on error after `takeStdin`, because Lean 4.36's `Child.pid`
+retains a reference to the `Child` value (which would keep `stdin` open if called earlier). -/
+private structure PendingReader where
+  mod : Name
+  pid : Unit → UInt32
+  tryWait : IO (Option UInt32)
+  kill : IO Unit
+  checkExitCode : Bool
+
+private def waitReadersUntil (pending : Array PendingReader) (deadline : Nat) :
+    IO (Array PendingReader × Array String) := do
+  let mut remaining := pending
+  let mut errors : Array String := #[]
+  while !remaining.isEmpty do
+    let mut stillAlive : Array PendingReader := #[]
+    for entry in remaining do
+      try
+        match ← entry.tryWait with
+        | some code =>
+          if entry.checkExitCode && code != 0 then
+            errors := errors.push s!"heading reader {entry.mod} (pid {entry.pid ()}) exited with code {code}"
+        | none =>
+          stillAlive := stillAlive.push entry
+      catch e : IO.Error =>
+        errors := errors.push s!"waiting for heading reader {entry.mod} (pid {entry.pid ()}): {e}"
+    remaining := stillAlive
+    if remaining.isEmpty then break
+    let now ← IO.monoMsNow
+    if now >= deadline then break
+    IO.sleep (UInt32.ofNat (min 20 (deadline - now)))
+  return (remaining, errors)
+
+private def closeReadersIO (readers : Array OwnedReader) : IO Unit := do
+  let mut graceful : Array PendingReader := #[]
+  let mut immediateKill : Array PendingReader := #[]
+  let mut errors : Array String := #[]
+  for owned in readers do
+    let worker? ← owned.process.atomically do
+      let current ← get
+      set (none : Option ReaderProcess)
+      return current
+    if let some worker := worker? then
+      try
+        let closed ← detachStdin worker
+        graceful := graceful.push {
+          mod := owned.mod, pid := fun () => closed.pid,
+          tryWait := closed.tryWait, kill := closed.kill, checkExitCode := true }
+      catch e : IO.Error =>
+        errors := errors.push s!"closing stdin for heading reader {owned.mod} (pid {worker.pid}): {e}"
+        immediateKill := immediateKill.push {
+          mod := owned.mod, pid := fun () => worker.pid,
+          tryWait := worker.tryWait, kill := worker.kill, checkExitCode := false }
+  let (afterGrace, graceErrors) ←
+    if graceful.isEmpty then pure (#[], #[])
+    else waitReadersUntil graceful ((← IO.monoMsNow) + readerShutdownGraceMs)
+  errors := errors ++ graceErrors
+  let toKill := afterGrace.map (fun e => { e with checkExitCode := false }) ++ immediateKill
+  if !toKill.isEmpty then
+    for entry in afterGrace do
+      errors := errors.push s!"heading reader {entry.mod} (pid {entry.pid ()}) did not exit on EOF and was killed"
+    for entry in toKill do
+      try entry.kill
+      catch _ : IO.Error => pure ()
+    let (survivors, killErrors) ← waitReadersUntil toKill ((← IO.monoMsNow) + readerKillWaitMs)
+    errors := errors ++ killErrors
+    for entry in survivors do
+      errors := errors.push s!"heading reader {entry.mod} (pid {entry.pid ()}) remained alive after kill"
+  unless errors.isEmpty do
+    throw <| IO.userError ("failed to close heading readers: " ++ String.intercalate "; " errors.toList)
+
+/-- Shut down every recorded heading reader process and wait for them to exit within a bounded wait.
+Close every stdin handle before waiting on any child so inherited pipe
+descriptors cannot block an earlier reader's EOF. -/
+def closeModuleReaders : CoreM Unit := do
+  let some cache := moduleReaders.getState (← getEnv) | return
+  let readers ← cache.atomically do
+    let current ← get
+    set ({} : ReaderRegistry)
+    return current.children
+  closeReadersIO readers
 
 end ArtaCore.Input.Parser

@@ -3,7 +3,7 @@
  "structurallyEqual": false,
  "stage": "complete",
  "recordedWitnesses": 2,
- "recordCommit": "57bb6353facee7a419cb60fa40a4d533472fd5f3",
+ "recordCommit": "d19c46b7e7d2f3825cde1cb9a915d212dd34405d",
  "record": "scalar_neg_smul.record.txt",
  "proofNodes": 4,
  "proof": "scalar_neg_smul",
@@ -18,8 +18,8 @@
  "kernelCalls": 4111,
  "judgments": 10,
  "inputSha256":
- "c81940f0d65b5d76dc3b65a9f9ede83523796b337dc9d78c772275ad2f6924b4",
- "inputBytes": 451,
+ "174223d2c2f47a2df276c136bab1502e2ce533fa99ecc1af4f734a74562bea72",
+ "inputBytes": 449,
  "headingMutationRejected": true,
  "headingMutationError":
  "parsed heading differs from the frozen theorem type: ∀ (a : F.carrier) (x : V),\n  ¬-a • x = -(a • x) versus ∀ (a : F.carrier) (x : V), -a • x = -(a • x)",

@@ -73,10 +73,10 @@ engine/gate.py lake -d engine/runtime build --wfail ArtaEngine
 
 The first four commands install the kernel under `.cache/arta-kernel/` ([its README](engine/kernel/README.md)). Instead
 of building the checkers, you can install the executables the release attaches (on Linux and Intel macOS, con-agua
-alone), checked against its `SHA256SUMS`, as the kernel's README shows: the kernel's build still checks con-agua's
-digest, but con-ron and con-leche are then the publisher's builds. The last command builds the trusted runtime as
-`.cache/arta-runtime/arta` ([its README](engine/runtime/README.md)). Then unpack the book from the release's asset and
-check a proof, as the runtime's README shows in [Installing the book](engine/runtime/README.md#installing-the-book) and
+alone), checked against its `SHA256SUMS`, as the kernel's README shows: the kernel's build checks the digest of each of
+the three. The last command builds the trusted runtime as `.cache/arta-runtime/arta`
+([its README](engine/runtime/README.md)). Then unpack the book from the release's asset and check a proof, as the
+runtime's README shows in [Installing the book](engine/runtime/README.md#installing-the-book) and
 [Running it](engine/runtime/README.md#running-it). That README also says what a check's record and exit status mean,
 exactly what the command checks, and its known limits.
 
@@ -128,5 +128,5 @@ the export it is given. The reader parses the page itself, so nothing in the pag
 read the export as data; and the replay admits no axiom beyond the foundation's `propext`, `Classical.choice` and
 `Quot.sound`, and refuses `sorryAx`.
 
-The rules assume a set of laws about Lean, the Host laws, whose consistency is unproven. A permanent control closes
-each known route to False.
+The rules assume a set of laws about Lean, the Host laws. As published, these laws contradict one another; the repair is
+planned for v0.4.3. No verdict of `arta check` rests on them, because its kernels check every accepted proof.

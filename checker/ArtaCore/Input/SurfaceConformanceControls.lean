@@ -74,7 +74,7 @@ elab "#local_definition_conformance" : command => liftTermElabM do
 elab "#global_definition_conformance" : command => liftTermElabM do
   let interface ← fixture
   let initial ← getLCtx
-  let text := "Theorem equation_citation\n  Then definedZero = 0.\nProof\n  By definedZero, definedZero = 0, as desired\n    := definedZero_equation\n"
+  let text := "Theorem equation_citation\n  Then definedZero = 0\nProof\n  By definedZero, definedZero = 0, as desired\n    := definedZero_equation\n"
   let context : Context := { interface, signature := interface.signature, telescope := initial, leaves := #[] }
   let goal ← context.readWritten "definedZero = 0" (some (.sort .zero)) |>.run' {}
   let parsed ← Parser.parseProof text (some (interface, goal))
@@ -92,7 +92,7 @@ elab "#suppose_not_conformance" : command => liftTermElabM do
     for (name, statement, introduction, goal) in #[
         ("direct", "p", "", p),
         ("after_suppose", "p → p", "  Suppose p\n", Expr.forallE `h p p .default)] do
-      let text := s!"Theorem {name}\n  Then {statement}.\nProof\n{introduction}  Suppose not\n  We have p\n    := hp\n  This is a contradiction\n"
+      let text := s!"Theorem {name}\n  Then {statement}\nProof\n{introduction}  Suppose not\n  We have p\n    := hp\n  This is a contradiction\n"
       let parsed ← Parser.parseProof text (some (interface, goal))
       Parser.validateControlSurface interface initial parsed (← check interface parsed.proof goal)
     logInfo "F10_SUPPOSE_NOT_ACCEPTED: direct contradiction and after an implication supposition"

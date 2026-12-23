@@ -9,29 +9,29 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 Definition 3.59 IsInvertible (invertible linear map)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let T be a linear map from V to W.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let T be a linear map from V to W
   T is invertible iff
     ∃ S : LinearMap (F := F) W V,
-      S ⋅ T = I ∧ T ⋅ S = I (V := W).
+      S ⋅ T = I ∧ T ⋅ S = I (V := W)
 
 Definition 3.59(b) IsInverse (inverse of a linear map)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let S be a linear map from W to V.
-  Let T be a linear map from V to W.
-  S is an inverse of T iff S ⋅ T = I ∧ T ⋅ S = I (V := W).
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let S be a linear map from W to V
+  Let T be a linear map from V to W
+  S is an inverse of T iff S ⋅ T = I ∧ T ⋅ S = I (V := W)
 
 Theorem 3.60 unique_inverse (inverse is unique)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let T be a linear map from V to W.
-  Suppose T is invertible.
-  Then ∃! S : LinearMap (F := F) W V, S is an inverse of T.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let T be a linear map from V to W
+  Suppose T is invertible
+  Then ∃! S : LinearMap (F := F) W V, S is an inverse of T
 Proof
   Choose S ∈ LinearMap W V such that
       S ⋅ T = I ∧ T ⋅ S = I (V := W)
@@ -54,11 +54,11 @@ Proof
       := linear_map_ext this
 
 Definition 3.61 inverse (inverse)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let T be a linear map from V to W.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let T be a linear map from V to W
   Define inverse T to be the unique S ∈ LinearMap (F := F) W V such that
-    ((T is invertible) → S is an inverse of T) ∧ (¬ (T is invertible) → S = 0).
+    ((T is invertible) → S is an inverse of T) ∧ (¬ (T is invertible) → S = 0)
 Proof of existence and uniqueness
   We consider the cases of T is invertible
   Case T is invertible
@@ -95,10 +95,10 @@ Proof of existence and uniqueness
         := this.2 ‹¬ IsInvertible T›
 
 Theorem 3.63 invertible_iff (invertibility iff injectivity and surjectivity)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let T be a linear map from V to W.
-  Then (T is invertible) ↔ (T : V → W) is injective ∧ (T : V → W) is surjective.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let T be a linear map from V to W
+  Then (T is invertible) ↔ (T : V → W) is injective ∧ (T : V → W) is surjective
 Proof
   First suppose T is invertible
     We have (inverse T) is an inverse of T using 3.61
@@ -169,10 +169,10 @@ Proof
       := ⟨‹S ⋅ T = I›, this⟩
 
 Theorem dimension_zero_iff
-  Let V be a vector space over F.
-  Let U ⊆ V.
-  Suppose U is a subspace of V and U is finite-dimensional.
-  Then dim U = 0 ↔ U = {0}.
+  Let V be a vector space over F
+  Let U ⊆ V
+  Suppose U is a subspace of V and U is finite-dimensional
+  Then dim U = 0 ↔ U = {0}
 Proof
   First suppose dim U = 0
     Choose n ∈ ℕ such that ∃ u : Fin n → V, u is a basis of U using finite_basis
@@ -203,9 +203,9 @@ Proof
       := by rw [this]; exact dimension_zero
 
 Theorem range_eq_univ
-  Let V and W be vector spaces over F.
-  Let T be a linear map from V to W.
-  Then (T : V → W) is surjective ↔ range T = Set.univ.
+  Let V and W be vector spaces over F
+  Let T be a linear map from V to W
+  Then (T : V → W) is surjective ↔ range T = Set.univ
 Proof
   First suppose T is surjective
     Then range T = Set.univ, as desired using Arta.Almanac.Sets.eq_univ_of_forall
@@ -218,11 +218,11 @@ Proof
       := this
 
 Theorem injective_iff_surjective
-  Let V and W be vector spaces over F.
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Suppose dim V = dim W.
-  Let T be a linear map from V to W.
-  Then (T : V → W) is injective ↔ (T : V → W) is surjective.
+  Let V and W be vector spaces over F
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Suppose dim V = dim W
+  Let T be a linear map from V to W
+  Then (T : V → W) is injective ↔ (T : V → W) is surjective
 Proof
   By 3.21, dim V = dim (null T) + dim (range T)
     := (fundamental_theorem ‹IsFiniteDimensional V› T).2
@@ -257,15 +257,15 @@ Proof
       := (injective_iff_null T).mpr this
 
 Theorem 3.65 invertible_injective_surjective (injectivity is equivalent to surjectivity)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Suppose dim V = dim W.
-  Let T be a linear map from V to W.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Suppose dim V = dim W
+  Let T be a linear map from V to W
   Then the following are equivalent:
     (a) T is invertible;
     (b) (T : V → W) is injective;
-    (c) (T : V → W) is surjective.
+    (c) (T : V → W) is surjective
 Proof
   We have T is injective ↔ T is surjective using injective_iff_surjective
     := injective_iff_surjective ‹IsFiniteDimensional V›
@@ -285,13 +285,13 @@ Proof
     := ⟨this, ‹Function.Injective (fun v ↦ T v) ↔ Function.Surjective (fun v ↦ T v)›, trivial⟩
 
 Theorem right_inverse_of_left_inverse
-  Let V and W be vector spaces over F.
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Suppose dim V = dim W.
-  Let S be a linear map from W to V.
-  Let T be a linear map from V to W.
-  Suppose S ⋅ T = I (V := V).
-  Then T ⋅ S = I (V := W).
+  Let V and W be vector spaces over F
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Suppose dim V = dim W
+  Let S be a linear map from W to V
+  Let T be a linear map from V to W
+  Suppose S ⋅ T = I (V := V)
+  Then T ⋅ S = I (V := W)
 Proof
   We claim that (T is injective)
     Let u, v ∈ V
@@ -322,13 +322,13 @@ Proof
     := by rw [this]; exact ‹IsInverse (inverse T) T›.2
 
 Theorem 3.68 comp_eq_id_iff (ST = I iff TS = I on vector spaces of the same dimension)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Suppose dim V = dim W.
-  Let S be a linear map from W to V.
-  Let T be a linear map from V to W.
-  Then S ⋅ T = I (V := V) ↔ T ⋅ S = I (V := W).
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Suppose dim V = dim W
+  Let S be a linear map from W to V
+  Let T be a linear map from V to W
+  Then S ⋅ T = I (V := V) ↔ T ⋅ S = I (V := W)
 Proof
   First suppose S ⋅ T = I
     By right_inverse_of_left_inverse, T ⋅ S = I (V := W), as desired
@@ -340,22 +340,22 @@ Proof
         ‹IsFiniteDimensional V› ‹dim V = dim W›.symm (S := T) (T := S) this
 
 Definition 3.69 Isomorphism (isomorphism)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let T be a linear map from V to W.
-  T is an isomorphism iff T is invertible.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let T be a linear map from V to W
+  T is an isomorphism iff T is invertible
 
 Definition 3.69(b) Isomorphic (isomorphic vector spaces)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Define Isomorphic = ∃ T : LinearMap (F := F) V W, T is an isomorphism.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Define Isomorphic = ∃ T : LinearMap (F := F) V W, T is an isomorphism
 
 Theorem invertible_dimension
-  Let V and W be vector spaces over F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Suppose T is invertible.
-  Then W is finite-dimensional ∧ dim V = dim W.
+  Let V and W be vector spaces over F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Suppose T is invertible
+  Then W is finite-dimensional ∧ dim V = dim W
 Proof
   By 3.63, T is injective ∧ T is surjective
     := (invertible_iff T).mp ‹IsInvertible T›
@@ -370,9 +370,9 @@ Proof
     := by rw [‹null T = {0}›, dimension_zero, Nat.zero_add, ‹range T = Set.univ›] at this; exact this
 
 Theorem basis_of_dimension
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Then ∃ v : Fin (dim V) → V, v is a basis of V.
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Then ∃ v : Fin (dim V) → V, v is a basis of V
 Proof
   Choose n ∈ ℕ such that ∃ v : Fin n → V, v is a basis of V using finite_basis
     := finite_basis ‹IsFiniteDimensional V›
@@ -384,10 +384,10 @@ Proof
     := by rw [this]; exact ⟨v, ‹IsBasis v Set.univ›⟩
 
 Theorem 3.70 isomorphic_iff (dimension shows whether vector spaces are isomorphic)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Then Isomorphic (V := V) (W := W) ↔ dim V = dim W.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Then Isomorphic (V := V) (W := W) ↔ dim V = dim W
 Proof
   First suppose Isomorphic (V := V) (W := W)
     Choose T ∈ LinearMap V W such that T is an isomorphism
@@ -454,12 +454,12 @@ Proof
       := (invertible_iff T).mpr ⟨this, ‹Function.Surjective (fun v ↦ T v)›⟩
 
 Definition matrix_map (3.71 the map taking each linear map to its matrix)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let m, n ∈ ℕ and v : Fin n → V and w : Fin m → W.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let m, n ∈ ℕ and v : Fin n → V and w : Fin m → W
   Define matrix_map v w to be the unique R ∈
     LinearMap (F := F) (LinearMap (F := F) V W) (Fin m → Fin n → F) such that
-      ∀ T : LinearMap (F := F) V W, R T = matrixOf T v w.
+      ∀ T : LinearMap (F := F) V W, R T = matrixOf T v w
 Proof of existence and uniqueness
   We claim that (∀ S T : LinearMap V W, matrixOf (S + T) v w = matrixOf S v w + matrixOf T v w)
     Let S, T ∈ LinearMap V W
@@ -501,11 +501,11 @@ Proof of existence and uniqueness
       := linear_map_ext this
 
 Theorem 3.71 matrix_isomorphism (ℒ(V, W) and 𝐅ᵐ˒ⁿ are isomorphic)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let m, n ∈ ℕ and v : Fin n → V and w : Fin m → W.
-  Suppose v is a basis of V and w is a basis of W.
-  Then (matrix_map v w) is an isomorphism.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let m, n ∈ ℕ and v : Fin n → V and w : Fin m → W
+  Suppose v is a basis of V and w is a basis of W
+  Then (matrix_map v w) is an isomorphism
 Proof
   We claim that ((matrix_map v w) is injective)
     Let S, T ∈ LinearMap V W
@@ -540,9 +540,9 @@ Proof
       ⟨‹Function.Injective (fun T ↦ matrix_map v w T)›, this⟩
 
 Theorem zero_space_dimension
-  Let V be a vector space over F.
-  Suppose ∀ x : V, x = 0.
-  Then V is finite-dimensional ∧ dim V = 0.
+  Let V be a vector space over F
+  Suppose ∀ x : V, x = 0
+  Then V is finite-dimensional ∧ dim V = 0
 Proof
   Define e = fun i : Fin 0 ↦ (Fin.elim0 i : V)
   We claim that (e is linearly independent)
@@ -564,9 +564,9 @@ Proof
     := ⟨⟨0, e, this.2⟩, dim_eq_length this⟩
 
 Theorem matrix_dimension
-  Let m, n ∈ ℕ.
+  Let m, n ∈ ℕ
   Then (Set.univ : Set (Fin m → Fin n → F)) is finite-dimensional ∧
-    dim (Set.univ : Set (Fin m → Fin n → F)) = m ⋅ n.
+    dim (Set.univ : Set (Fin m → Fin n → F)) = m ⋅ n
 Proof
   We consider the cases of m = 0 ∨ n = 0
   Case m = 0 ∨ n = 0
@@ -596,12 +596,12 @@ Proof
       := (dim_matrix (by omega) (by omega)).2
 
 Theorem 3.72 dim_linear_maps (dim ℒ(V, W) = (dim V)(dim W))
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Suppose V is finite-dimensional and W is finite-dimensional.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Suppose V is finite-dimensional and W is finite-dimensional
   Then (Set.univ : Set (LinearMap (F := F) V W)) is finite-dimensional ∧
     dim (Set.univ : Set (LinearMap (F := F) V W)) =
-      dim V ⋅ dim W.
+      dim V ⋅ dim W
 Proof
   Choose v ∈ Fin (dim V) → V such that v is a basis of V
       using basis_of_dimension
@@ -636,11 +636,11 @@ Proof
     := ⟨‹IsFiniteDimensional (Set.univ : Set (LinearMap (F := F) V W))›, this⟩
 
 Definition 3.73 vectorMatrix (matrix of a vector)
-  Let V be a vector space over F.
-  Let n ∈ ℕ and x ∈ V and v : Fin n → V.
+  Let V be a vector space over F
+  Let n ∈ ℕ and x ∈ V and v : Fin n → V
   Define vectorMatrix x v to be the unique b ∈ (Fin n → F) such that
     ((v is a basis of V) → x = ∑ k, b k • v k) ∧
-    (¬ (v is a basis of V) → b = 0).
+    (¬ (v is a basis of V) → b = 0)
 Proof of existence and uniqueness
   We consider the cases of v is a basis of V
   Case v is a basis of V
@@ -680,20 +680,20 @@ Proof of existence and uniqueness
         := this.2 ‹¬ IsBasis v Set.univ›
 
 Theorem vectorMatrix_equation
-  Let V be a vector space over F.
-  Let n ∈ ℕ and x ∈ V and v : Fin n → V.
-  Suppose v is a basis of V.
-  Then x = ∑ k, vectorMatrix x v k • v k.
+  Let V be a vector space over F
+  Let n ∈ ℕ and x ∈ V and v : Fin n → V
+  Suppose v is a basis of V
+  Then x = ∑ k, vectorMatrix x v k • v k
 Proof
   By 3.73, x = ∑ k, vectorMatrix x v k • v k
     := (vectorMatrix_spec x v).1 ‹IsBasis v Set.univ›
 
 Theorem vectorMatrix_characterization
-  Let V be a vector space over F.
-  Let n ∈ ℕ and x ∈ V and v : Fin n → V and b : Fin n → F.
-  Suppose v is a basis of V.
-  Suppose x = ∑ k, b k • v k.
-  Then b = vectorMatrix x v.
+  Let V be a vector space over F
+  Let n ∈ ℕ and x ∈ V and v : Fin n → V and b : Fin n → F
+  Suppose v is a basis of V
+  Suppose x = ∑ k, b k • v k
+  Then b = vectorMatrix x v
 Proof
   We have x = ∑ k, vectorMatrix x v k • v k using vectorMatrix_equation
     := vectorMatrix_equation (x := x) ‹IsBasis v Set.univ›
@@ -704,14 +704,14 @@ Proof
       ‹x = ∑ k, vectorMatrix x v k • v k›
 
 Theorem 3.75 col_matrixOf (column k of ℳ(T) equals ℳ(Tvₖ))
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let m, n ∈ ℕ.
-  Let T be a linear map from V to W.
-  Let v : Fin n → V and w : Fin m → W.
-  Suppose v is a basis of V and w is a basis of W.
-  Let k ∈ Fin n.
-  Then col (matrixOf T v w) k = vectorMatrix (T (v k)) w.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let m, n ∈ ℕ
+  Let T be a linear map from V to W
+  Let v : Fin n → V and w : Fin m → W
+  Suppose v is a basis of V and w is a basis of W
+  Let k ∈ Fin n
+  Then col (matrixOf T v w) k = vectorMatrix (T (v k)) w
 Proof
   We have T (v k) = ∑ j, matrixOf T v w j k • w j using matrixOf_equation
     := matrixOf_equation T ‹IsBasis v Set.univ› ‹IsBasis w Set.univ› k
@@ -719,15 +719,15 @@ Proof
     := vectorMatrix_characterization (x := T (v k)) (v := w) ‹IsBasis w Set.univ› this
 
 Theorem 3.76 matrixOf_mulVec (linear maps act like matrix multiplication)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let m, n ∈ ℕ.
-  Let T be a linear map from V to W.
-  Let x ∈ V.
-  Let v : Fin n → V and w : Fin m → W.
-  Suppose v is a basis of V and w is a basis of W.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let m, n ∈ ℕ
+  Let T be a linear map from V to W
+  Let x ∈ V
+  Let v : Fin n → V and w : Fin m → W
+  Suppose v is a basis of V and w is a basis of W
   Then vectorMatrix (T x) w =
-    matrix_vec (matrixOf T v w) (vectorMatrix x v).
+    matrix_vec (matrixOf T v w) (vectorMatrix x v)
 Proof
   We have x = ∑ k, vectorMatrix x v k • v k using vectorMatrix_equation
     := vectorMatrix_equation (x := x) (v := v) ‹IsBasis v Set.univ›
@@ -750,13 +750,13 @@ Proof
     := (vectorMatrix_characterization (x := T x) (v := w) ‹IsBasis w Set.univ› this).symm
 
 Theorem basis_image_injective
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let T be a linear map from V to W.
-  Let U ⊆ V and n ∈ ℕ and b : Fin n → V.
-  Suppose b is a basis of U.
-  Suppose (T : V → W) is injective.
-  Then (fun k ↦ T (b k)) is a basis of {y : W | ∃ x ∈ U, y = T x}.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let T be a linear map from V to W
+  Let U ⊆ V and n ∈ ℕ and b : Fin n → V
+  Suppose b is a basis of U
+  Suppose (T : V → W) is injective
+  Then (fun k ↦ T (b k)) is a basis of {y : W | ∃ x ∈ U, y = T x}
 Proof
   Define c = fun k ↦ T (b k)
   We claim that (c is linearly independent)
@@ -804,13 +804,13 @@ Proof
     := ⟨‹LinIndep c›, this⟩
 
 Theorem dimension_image_injective
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let T be a linear map from V to W.
-  Let U ⊆ V.
-  Suppose U is finite-dimensional.
-  Suppose (T : V → W) is injective.
-  Then dim U = dim {y : W | ∃ x ∈ U, y = T x}.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let T be a linear map from V to W
+  Let U ⊆ V
+  Suppose U is finite-dimensional
+  Suppose (T : V → W) is injective
+  Then dim U = dim {y : W | ∃ x ∈ U, y = T x}
 Proof
   Choose n ∈ ℕ such that ∃ b : Fin n → V, b is a basis of U using finite_basis
     := finite_basis ‹IsFiniteDimensional U›
@@ -824,14 +824,14 @@ Proof
     := by rw [dim_eq_length ‹IsBasis b U›, this]
 
 Theorem 3.78 dim_range_eq_colRank (dimension of range T equals column rank of ℳ(T))
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Let m, n ∈ ℕ.
-  Let T be a linear map from V to W.
-  Let v : Fin n → V and w : Fin m → W.
-  Suppose v is a basis of V and w is a basis of W.
-  Then dim (range T) = colRank (matrixOf T v w).
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Let m, n ∈ ℕ
+  Let T be a linear map from V to W
+  Let v : Fin n → V and w : Fin m → W
+  Suppose v is a basis of V and w is a basis of W
+  Then dim (range T) = colRank (matrixOf T v w)
 Proof
   Define e = fun j : Fin m ↦ fun i : Fin m ↦ if i = j then (1 : F) else 0
   Define reconstruct = fun a : Fin m → F ↦ ∑ j, a j • w j
@@ -950,14 +950,14 @@ Proof
       congrArg dim ‹{y : Fin m → F | ∃ x ∈ range T, y = C x} = span (col (matrixOf T v w))›
 
 Definition 3.79 identity_matrix (identity matrix)
-  Let n ∈ ℕ.
-  Define identity_matrix n = fun j k : Fin n ↦ if j = k then (1 : F) else 0.
+  Let n ∈ ℕ
+  Define identity_matrix n = fun j k : Fin n ↦ if j = k then (1 : F) else 0
 
 Theorem matrixOf_identity
-  Let V be a vector space over F.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is a basis of V.
-  Then matrixOf (I (V := V)) v v = identity_matrix n.
+  Let V be a vector space over F
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is a basis of V
+  Then matrixOf (I (V := V)) v v = identity_matrix n
 Proof
   We claim that (∀ k, I (v k) = ∑ j, identity_matrix n j k • v j)
     Let k ∈ Fin n
@@ -968,8 +968,8 @@ Proof
       ‹IsBasis v Set.univ› ‹IsBasis v Set.univ› this).symm
 
 Theorem matrix_product_identity
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Then matrix_product A (identity_matrix n) = A ∧ matrix_product (identity_matrix n) A = A.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Then matrix_product A (identity_matrix n) = A ∧ matrix_product (identity_matrix n) A = A
 Proof
   We claim that (∀ j k : Fin n, matrix_product A (identity_matrix n) j k = A j k)
     Let j, k ∈ Fin n
@@ -1000,9 +1000,9 @@ Proof
     := ⟨‹matrix_product A (identity_matrix n) = A›, this⟩
 
 Theorem matrix_product_associativity
-  Let m, n, p, q ∈ ℕ.
-  Let A : Fin m → Fin n → F and B : Fin n → Fin p → F and C : Fin p → Fin q → F.
-  Then matrix_product (matrix_product A B) C = matrix_product A (matrix_product B C).
+  Let m, n, p, q ∈ ℕ
+  Let A : Fin m → Fin n → F and B : Fin n → Fin p → F and C : Fin p → Fin q → F
+  Then matrix_product (matrix_product A B) C = matrix_product A (matrix_product B C)
 Proof
   We claim that (∀ j : Fin m, ∀ k : Fin q,
       matrix_product (matrix_product A B) C j k = matrix_product A (matrix_product B C) j k)
@@ -1037,16 +1037,16 @@ Proof
     := Arta.Almanac.Functions.equal_two_variables this
 
 Definition 3.80 IsInvertibleMatrix (invertible matrix)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
   A is an invertible matrix iff
     ∃ B : Fin n → Fin n → F,
-      matrix_product A B = identity_matrix n ∧ matrix_product B A = identity_matrix n.
+      matrix_product A B = identity_matrix n ∧ matrix_product B A = identity_matrix n
 
 Theorem matrix_inverse_pair_unique
-  Let n ∈ ℕ and A, B, C : Fin n → Fin n → F.
-  Suppose matrix_product B A = identity_matrix n.
-  Suppose matrix_product A C = identity_matrix n.
-  Then B = C.
+  Let n ∈ ℕ and A, B, C : Fin n → Fin n → F
+  Suppose matrix_product B A = identity_matrix n
+  Suppose matrix_product A C = identity_matrix n
+  Then B = C
 Proof
   We have B = matrix_product B (identity_matrix n) using matrix_product_identity
     := (matrix_product_identity B).1.symm
@@ -1060,11 +1060,11 @@ Proof
     := by rw [this]; exact (matrix_product_identity C).2
 
 Definition 3.80(b) matrixInverse (inverse of a matrix)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
   Define matrixInverse A to be the unique B ∈ (Fin n → Fin n → F) such that
     ((A is an invertible matrix) →
       matrix_product A B = identity_matrix n ∧ matrix_product B A = identity_matrix n) ∧
-    (¬ (A is an invertible matrix) → B = 0).
+    (¬ (A is an invertible matrix) → B = 0)
 Proof of existence and uniqueness
   We consider the cases of A is an invertible matrix
   Case A is an invertible matrix
@@ -1112,9 +1112,9 @@ Proof of existence and uniqueness
         := this.2 ‹¬ IsInvertibleMatrix A›
 
 Theorem matrixInverse_characterization
-  Let n ∈ ℕ and A, B : Fin n → Fin n → F.
-  Suppose matrix_product A B = identity_matrix n ∧ matrix_product B A = identity_matrix n.
-  Then matrixInverse A = B.
+  Let n ∈ ℕ and A, B : Fin n → Fin n → F
+  Suppose matrix_product A B = identity_matrix n ∧ matrix_product B A = identity_matrix n
+  Then matrixInverse A = B
 Proof
   We have A is an invertible matrix
     := ⟨B, ‹matrix_product A B = identity_matrix n ∧ matrix_product B A = identity_matrix n›⟩
@@ -1126,29 +1126,29 @@ Proof
       ‹matrix_product A B = identity_matrix n ∧ matrix_product B A = identity_matrix n›.1
 
 Theorem 3.81 matrixOf_comp_bases (matrix of product of linear maps)
-  Let U be a vector space over F.
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let m, n, p ∈ ℕ.
-  Let T be a linear map from U to V.
-  Let S be a linear map from V to W.
-  Let u : Fin m → U and v : Fin n → V and w : Fin p → W.
+  Let U be a vector space over F
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let m, n, p ∈ ℕ
+  Let T be a linear map from U to V
+  Let S be a linear map from V to W
+  Let u : Fin m → U and v : Fin n → V and w : Fin p → W
   Suppose u is a basis of U, v is a basis of V,
-    and w is a basis of W.
-  Then matrixOf (S ⋅ T) u w = matrix_product (matrixOf S v w) (matrixOf T u v).
+    and w is a basis of W
+  Then matrixOf (S ⋅ T) u w = matrix_product (matrixOf S v w) (matrixOf T u v)
 Proof
   By 3.43, matrixOf (S ⋅ T) u w =
       matrix_product (matrixOf S v w) (matrixOf T u v), as desired
     := matrixOf_comp T S ‹IsBasis u Set.univ› ‹IsBasis v Set.univ› ‹IsBasis w Set.univ›
 
 Theorem 3.82 matrixOf_id_inverse (matrix of identity operator with respect to two bases)
-  Let V be a vector space over F.
-  Let n ∈ ℕ and u, v : Fin n → V.
-  Suppose u is a basis of V and v is a basis of V.
+  Let V be a vector space over F
+  Let n ∈ ℕ and u, v : Fin n → V
+  Suppose u is a basis of V and v is a basis of V
   Then (matrixOf (I (V := V)) u v) is an invertible matrix ∧
     (matrixOf (I (V := V)) v u) is an invertible matrix ∧
     matrixInverse (matrixOf (I (V := V)) u v) = matrixOf (I (V := V)) v u ∧
-    matrixInverse (matrixOf (I (V := V)) v u) = matrixOf (I (V := V)) u v.
+    matrixInverse (matrixOf (I (V := V)) v u) = matrixOf (I (V := V)) u v
 Proof
   We have I (V := V) ⋅ I (V := V) = I
     := rfl
@@ -1203,14 +1203,14 @@ Proof
           identity_matrix n›⟩
 
 Theorem 3.84 change_of_basis (change-of-basis formula)
-  Let V be a vector space over F.
-  Let n ∈ ℕ.
-  Let T be a linear map from V to V.
-  Let u, v : Fin n → V.
-  Suppose u is a basis of V and v is a basis of V.
+  Let V be a vector space over F
+  Let n ∈ ℕ
+  Let T be a linear map from V to V
+  Let u, v : Fin n → V
+  Suppose u is a basis of V and v is a basis of V
   Then matrixOf T u u = matrix_product
     (matrix_product (matrixInverse (matrixOf (I (V := V)) u v)) (matrixOf T v v))
-    (matrixOf (I (V := V)) u v).
+    (matrixOf (I (V := V)) u v)
 Proof
   We have matrixOf T u u =
       matrix_product (matrixOf I v u) (matrixOf T u v) using 3.81
@@ -1238,12 +1238,12 @@ Proof
       (matrixOf (I (V := V)) u v)]; exact this
 
 Theorem 3.86 matrixOf_inverse (matrix of inverse equals inverse of matrix)
-  Let V be a vector space over F.
-  Let n ∈ ℕ.
-  Let T be a linear map from V to V.
-  Let v : Fin n → V.
-  Suppose v is a basis of V and T is invertible.
-  Then matrixOf (inverse T) v v = matrixInverse (matrixOf T v v).
+  Let V be a vector space over F
+  Let n ∈ ℕ
+  Let T be a linear map from V to V
+  Let v : Fin n → V
+  Suppose v is a basis of V and T is invertible
+  Then matrixOf (inverse T) v v = matrixInverse (matrixOf T v v)
 Proof
   We have inverse T ⋅ T = I ∧ T ⋅ inverse T = I using 3.61
     := (inverse_spec T).1 ‹IsInvertible T›

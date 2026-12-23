@@ -18,19 +18,19 @@ namespace Paper320
 
 /-- No position among the next a positions of an odd cycle is the starting vertex. -/
 Lemma cyclic_loopless
-  Let a ∈ ℕ.
-  Let i : Fin (2⋅a+1).
-  Then ¬ (0 < (i-i).val ∧ (i-i).val ≤ a).
+  Let a ∈ ℕ
+  Let i : Fin (2⋅a+1)
+  Then ¬ (0 < (i-i).val ∧ (i-i).val ≤ a)
 Proof
   By Arta.Almanac.FiniteSums.subtract_self, ¬ (0 < (i-i).val ∧ (i-i).val ≤ a), as desired
     := by simp only [Arta.Almanac.FiniteSums.subtract_self, Fin.val_zero]; omega
 
 /-- Exactly one direction between distinct positions lies in the next half of an odd cycle. -/
 Lemma cyclic_edge_compl
-  Let a ∈ ℕ.
-  Let i, j : Fin (2⋅a+1).
-  Suppose i ≠ j.
-  Then (0 < (j-i).val ∧ (j-i).val ≤ a) ↔ ¬ (0 < (i-j).val ∧ (i-j).val ≤ a).
+  Let a ∈ ℕ
+  Let i, j : Fin (2⋅a+1)
+  Suppose i ≠ j
+  Then (0 < (j-i).val ∧ (j-i).val ≤ a) ↔ ¬ (0 < (i-j).val ∧ (i-j).val ≤ a)
 Proof
   By Arta.Almanac.FiniteSums.subtraction_ne_zero, j-i ≠ 0, and call this nonzeroDifference
     := Arta.Almanac.FiniteSums.subtraction_ne_zero ‹i ≠ j›.symm
@@ -48,9 +48,9 @@ def cyclicTournament (a : ℕ) : Tournament (2*a+1) where
   edge_compl := cyclic_edge_compl
 
 Lemma cyclicTournament_outdegree
-  Let a ∈ ℕ.
-  Let i : Fin (2⋅a+1).
-  Then (Finset.univ.filter ((cyclicTournament a).Adj i)).card = a.
+  Let a ∈ ℕ
+  Let i : Fin (2⋅a+1)
+  Then (Finset.univ.filter ((cyclicTournament a).Adj i)).card = a
 Proof
   Let z : Fin (2⋅a+1) = 0
   Let b : Fin (2⋅a+1) = ⟨a, by omega⟩

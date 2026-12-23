@@ -69,42 +69,42 @@ elab "#reading_premises" : command => liftTermElabM do
   -- `q` binds its own `d`.
   let allZero ← withLocalDeclD `x nat fun x => mkForallFVars #[x] zeroEq
   checkText r9 "`q` binds its own `d`" interface
-    "Theorem m1\n  Then ∀ x : ℕ, 0 = 0.\nProof\n  We have 0 = 0\n    := rfl\n  Let d = 5\n  By this, ∀ d : ℕ, 0 = 0, as desired\n    := fun _ ↦ this\n" allZero
+    "Theorem m1\n  Then ∀ x : ℕ, 0 = 0\nProof\n  We have 0 = 0\n    := rfl\n  Let d = 5\n  By this, ∀ d : ℕ, 0 = 0, as desired\n    := fun _ ↦ this\n" allZero
   checkText r9 "control: `q` binds `y`" interface
-    "Theorem m1c\n  Then ∀ x : ℕ, 0 = 0.\nProof\n  We have 0 = 0\n    := rfl\n  Let d = 5\n  By this, ∀ y : ℕ, 0 = 0, as desired\n    := fun _ ↦ this\n" allZero
+    "Theorem m1c\n  Then ∀ x : ℕ, 0 = 0\nProof\n  We have 0 = 0\n    := rfl\n  Let d = 5\n  By this, ∀ y : ℕ, 0 = 0, as desired\n    := fun _ ↦ this\n" allZero
   -- R9, (M2): the latest fact is the heading's unnamed supposition.
   let (ctxH, _) ← (addVariable {} `h zeroEq).run' {}
   checkText r9 "latest fact an unnamed heading supposition" interface
-    "Theorem m2\n  Suppose 0 = 0.\n  Then 0 = 0.\nProof\n  Let d = 5\n  By this, 0 = 0, as desired\n    := this\n" zeroEq ctxH
+    "Theorem m2\n  Suppose 0 = 0\n  Then 0 = 0\nProof\n  Let d = 5\n  By this, 0 = 0, as desired\n    := this\n" zeroEq ctxH
   checkText none "control (positive): `q` mentions d" interface
-    "Theorem m2p\n  Suppose 0 = 0.\n  Then 5 = 5.\nProof\n  Let d = 5\n  By this, d = 5, as desired\n    := Eq.trans (congrArg (fun _ ↦ d) this) rfl\n" (← mkEq (mkNatLit 5) (mkNatLit 5)) ctxH
+    "Theorem m2p\n  Suppose 0 = 0\n  Then 5 = 5\nProof\n  Let d = 5\n  By this, d = 5, as desired\n    := Eq.trans (congrArg (fun _ ↦ d) this) rfl\n" (← mkEq (mkNatLit 5) (mkNatLit 5)) ctxH
   -- R9, (M2b): the latest fact is the membership `Let x ∈ S` supposes.
   let setNat := mkApp (Lean.mkConst ``Set [0]) nat
   let (ctxS, s) ← (addVariable {} `S setNat).run' {}
   let memberGoal ← withLCtx ctxS #[] <| withLocalDeclD `x nat fun x => do
     mkForallFVars #[x] (.forallE `hx (← mkAppM ``Membership.mem #[s, x]) zeroEq .default)
   checkText r9 "latest fact the membership `Let x ∈ S` supposes" interface
-    "Theorem m2b\n  Let S : Set ℕ.\n  Then ∀ x ∈ S, 0 = 0.\nProof\n  Let x ∈ S\n  Let d = 5\n  By this, 0 = 0, as desired\n    := zero_of this\n" memberGoal ctxS
+    "Theorem m2b\n  Let S : Set ℕ\n  Then ∀ x ∈ S, 0 = 0\nProof\n  Let x ∈ S\n  Let d = 5\n  By this, 0 = 0, as desired\n    := zero_of this\n" memberGoal ctxS
   checkText none "control: no definition in between" interface
-    "Theorem m2bc\n  Let S : Set ℕ.\n  Then ∀ x ∈ S, 0 = 0.\nProof\n  Let x ∈ S\n  By this, 0 = 0, as desired\n    := zero_of this\n" memberGoal ctxS
+    "Theorem m2bc\n  Let S : Set ℕ\n  Then ∀ x ∈ S, 0 = 0\nProof\n  Let x ∈ S\n  By this, 0 = 0, as desired\n    := zero_of this\n" memberGoal ctxS
   -- (M3, M3b): `using this` names the latest fact.
   checkText r9 "`q using this` past `Let d = 5`" interface
-    "Theorem m3\n  Then 0 = 0.\nProof\n  We have 0 = 0\n    := rfl\n  Let d = 5\n  Then 0 = 0, as desired using this\n    := this\n" zeroEq
+    "Theorem m3\n  Then 0 = 0\nProof\n  We have 0 = 0\n    := rfl\n  Let d = 5\n  Then 0 = 0, as desired using this\n    := this\n" zeroEq
   checkText none "an intermediate claim `q using this`" interface
-    "Theorem m3b\n  Then 0 = 0.\nProof\n  We have 0 = 0\n    := rfl\n  We have 0 = 0 using this\n    := this\n  Then 0 = 0, as desired\n    := this\n" zeroEq
+    "Theorem m3b\n  Then 0 = 0\nProof\n  We have 0 = 0\n    := rfl\n  We have 0 = 0 using this\n    := this\n  Then 0 = 0, as desired\n    := this\n" zeroEq
   -- A shape not tried: the latest fact is the hypothesis a heading `Let`'s `such that` states.
   let (ctxN, n) ← (addVariable {} `n nat).run' {}
   let nEq ← withLCtx ctxN #[] <| mkEq n (mkNatLit 0)
   let (ctxNH, _) ← (addVariable ctxN `h nEq).run' {}
   checkText r9 "S13 latest fact a heading `Let`'s `such that`" interface
-    "Theorem s13\n  Let n ∈ ℕ such that n = 0.\n  Then 0 = 0.\nProof\n  Let d = 5\n  By this, 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) this\n" zeroEq ctxNH
+    "Theorem s13\n  Let n ∈ ℕ such that n = 0\n  Then 0 = 0\nProof\n  Let d = 5\n  By this, 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) this\n" zeroEq ctxNH
   checkText none "S13 control: no definition in between" interface
-    "Theorem s13c\n  Let n ∈ ℕ such that n = 0.\n  Then 0 = 0.\nProof\n  By this, 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) this\n" zeroEq ctxNH
+    "Theorem s13c\n  Let n ∈ ℕ such that n = 0\n  Then 0 = 0\nProof\n  By this, 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) this\n" zeroEq ctxNH
   -- V4, the restated fact found through a name a later claim shadows.
   let p := Lean.mkConst ``P
   let q := Lean.mkConst ``Q
   let (ctxP, _) ← (addVariable {} `h p).run' {}
-  let heading := "  Suppose P, and call this h.\n  Then Q.\n"
+  let heading := "  Suppose P, and call this h\n  Then Q\n"
   checkText (some "earlier binder `h`") "the restated `h : P` is shadowed by a later `h`" interface
     s!"Theorem r1\n{heading}Proof\n  By h, we have Q, and call this h\n    := h\n  We have P\n    := ‹P›\n  By h, Q, as desired\n    := h\n" q ctxP
   checkText (some "unused") "control: the later claim is named `k`" interface
@@ -115,7 +115,7 @@ elab "#reading_premises" : command => liftTermElabM do
   let twoEq ← mkEq two two
   let (typedCtx, _) ← (addVariable {} `h (← mkEq (mkNatLit 0) (mkNatLit 0))).run' {}
   let claim (fact statement witness goal : String) :=
-    s!"Theorem restated\n  Suppose {fact}, and call this h.\n  Then {goal}.\nProof\n  We have {statement} := {witness}\n  By h, {goal}, as desired := h\n"
+    s!"Theorem restated\n  Suppose {fact}, and call this h\n  Then {goal}\nProof\n  We have {statement} := {witness}\n  By h, {goal}, as desired := h\n"
   checkText none "identical sealed formulas with different spelling" interface
     (claim "(0 : ℕ) = 0" "0 = 0" "rfl" "0 = 0") zeroEq typedCtx
   let onePlus ← mkEq (mkNatAdd (mkNatLit 1) (mkNatLit 1)) two
@@ -129,7 +129,7 @@ elab "#reading_premises" : command => liftTermElabM do
   let cEq ← mkEq cc cc
   let (ctxC, _) ← (addVariable {} `hc cEq).run' {}
   let allC ← withLocalDeclD `y nat fun y => mkForallFVars #[y] cEq
-  let headingC := "  Suppose c = c, and call this hc.\n  Then ∀ y : ℕ, c = c.\n"
+  let headingC := "  Suppose c = c, and call this hc\n  Then ∀ y : ℕ, c = c\n"
   checkText (some "unused") "`c = c` after `Let c ∈ ℕ`, unused" interface
     s!"Theorem r2\n{headingC}Proof\n  Let c ∈ ℕ\n  We have c = c\n    := rfl\n  By hc, ArtaCore.Input.ReadingPremiseControls.c = ArtaCore.Input.ReadingPremiseControls.c, as desired\n    := hc\n" allC ctxC
   checkText none "control: no shadowing, `c = c` restates the heading's fact" interface
@@ -139,9 +139,9 @@ elab "#reading_premises" : command => liftTermElabM do
   let xEq ← withLCtx ctxX #[] <| mkEq x (mkNatLit 0)
   let (ctxXH, _) ← (addVariable ctxX `h1 xEq).run' {}
   checkText (some "earlier binder `x`") "`x = 0` after `Let x = 0`, unused" interface
-    "Theorem p3\n  Let x ∈ ℕ.\n  Suppose x = 0, and call this h1.\n  Then 0 = 0.\nProof\n  Let x = 0\n  We have x = 0\n    := Eq.refl 0\n  By h1, 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) h1\n" zeroEq ctxXH
+    "Theorem p3\n  Let x ∈ ℕ\n  Suppose x = 0, and call this h1\n  Then 0 = 0\nProof\n  Let x = 0\n  We have x = 0\n    := Eq.refl 0\n  By h1, 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) h1\n" zeroEq ctxXH
   checkText none "control: no definition rebinds `x`" interface
-    "Theorem p3c\n  Let x ∈ ℕ.\n  Suppose x = 0, and call this h1.\n  Then 0 = 0.\nProof\n  We have x = 0\n    := h1\n  By h1, 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) h1\n" zeroEq ctxXH
+    "Theorem p3c\n  Let x ∈ ℕ\n  Suppose x = 0, and call this h1\n  Then 0 = 0\nProof\n  We have x = 0\n    := h1\n  By h1, 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) h1\n" zeroEq ctxXH
 
   -- A chain's fact stood in the parser's list under its first link, so an
   -- unused claim spelled as that link was taken to restate the chain's fact `a = c`.
@@ -154,7 +154,7 @@ elab "#reading_premises" : command => liftTermElabM do
     return (c5, (a, c)) : CheckM _).run' {}
   let acEq ← withLCtx ctxABC #[] <| mkEq abc.1 abc.2
   let chain (final : String) :=
-    "Theorem p3c\n  Let a, b, c ∈ ℕ.\n  Suppose a = b.\n  Suppose b = c.\n  Then a = c.\nProof\n" ++
+    "Theorem p3c\n  Let a, b, c ∈ ℕ\n  Suppose a = b\n  Suppose b = c\n  Then a = c\nProof\n" ++
     "  We have a = b\n              := ‹a = b›\n            = c\n              := ‹b = c›\n" ++
     "  We have a = b\n    := ‹a = b›\n" ++ final
   checkText (some "unused") "(2) an unused claim spelled as a chain's first link" interface
@@ -166,8 +166,8 @@ elab "#reading_premises" : command => liftTermElabM do
   -- have the same left side and still fail to contradict the earlier hypothesis.
   let b := (ctxABC.findFromUserName? `b).get!.toExpr
   let chainContradiction (endName : String) (extraLink : Bool) :=
-    "Theorem chain_contradiction\n  Let a, b, c ∈ ℕ.\n  Suppose a = b.\n  Suppose b = c.\n" ++
-    s!"  Suppose a ≠ {endName}.\n  Then 0 = 0.\nProof\n" ++
+    "Theorem chain_contradiction\n  Let a, b, c ∈ ℕ\n  Suppose a = b\n  Suppose b = c\n" ++
+    s!"  Suppose a ≠ {endName}\n  Then 0 = 0\nProof\n" ++
     "  We have a = b\n              := ‹a = b›\n" ++
     (if extraLink then "            = b\n              := Eq.refl b\n" else "") ++
     "            = c\n              := ‹b = c›\n  This is a contradiction\n"

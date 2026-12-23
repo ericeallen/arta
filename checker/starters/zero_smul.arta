@@ -1,3 +1,3 @@
 Theorem 1.30 zero_smul (the number 0 times a vector)
-  For all v ∈ V, 0 • v = 0.
+  For all v ∈ V, 0 • v = 0
 Proof

@@ -1,6 +1,7 @@
 import ArtaReader.IdentificationProof
 import ArtaReader.Definitions
 import ArtaReader.Validate
+import ArtaReader.SkippedKernel
 
 /-!
 # Identifications by defined relations
@@ -29,6 +30,7 @@ private partial def clauseProofs (proof : Expr) : MetaM (Array Expr) := do
   return #[proof]
 
 private def addTheorem (name : Name) (value : Expr) : Term.TermElabM Unit := do
+  refuseSkippedKernel
   let value ← Term.levelMVarToParam (← instantiateMVars value)
   let type ← instantiateMVars (← inferType value)
   if value.hasExprMVar || type.hasExprMVar || value.hasFVar || type.hasFVar || value.hasSorry then
@@ -111,21 +113,22 @@ partial def indexInstances : CommandElab := fun cmd => do
 
 attribute [identification_index] indexInstances
 
-/-- Read the declared wording as tokens up to its sentence's period, keeping the original
-source syntax. No part of the phrase is a hard-coded type name or reserved word. -/
+/-- Read the declared wording as tokens up to its sentence's layout stop (`c.endPos`), keeping the
+original source syntax. No part of the phrase is a hard-coded type name or reserved word. -/
 def identificationWording : Parser :=
   node `Arta.Identification.identificationWording {
     fn := fun c s => Id.run do
       let mut s := s
       let start := s.pos
       while !c.atEnd s.pos do
+        if c.quotDepth > 0 && String.Pos.Raw.get c.inputString s.pos == ')' then
+          break
         let next := tokenFn [] c s
         if next.hasError then return next
-        if next.stxStack.back.isAtom && next.stxStack.back.getAtomVal == "." then
-          return if s.pos == start then s.mkError "expected a declared identification" else s
-        if next.pos == s.pos then return s.mkError "expected an identification followed by a period"
+        if next.pos == s.pos then return s.mkError "expected a declared identification"
         s := next
-      return s.mkError "expected a period after the identification" }
+      if s.pos == start then return s.mkError "expected a declared identification"
+      return s }
 
 open PrettyPrinter.Formatter Syntax.MonadTraverser in
 @[combinator_formatter identificationWording] def identificationWording.formatter :
@@ -145,11 +148,73 @@ open PrettyPrinter.Parenthesizer Syntax.MonadTraverser in
 
 attribute [run_parser_attribute_hooks] identificationWording
 
-/-- `Throughout, we think of X as a <defined term> of Y.`: adopt the unique ArtaReader-proved
+/-- Whether a registered relation's phrase starts with the words `words` begin with, up to its
+first hole: then a failure to read the adoption is in a term, not in the relation's words. -/
+private def namesRegisteredWords (env : Environment) (openDecls : List OpenDecl)
+    (words : Array String) : Bool :=
+  let relations := relations.getState env
+  (Phrases.complementPhrases env openDecls).any fun phrase =>
+    relations.contains phrase.constant &&
+      let leading := (phrase.parts.toList.drop 1).takeWhile (· matches .word _)
+      leading.length ≤ words.size && (leading.zip words.toList).all fun
+        | (.word w, token) => w == token
+        | _ => false
+
+/-- Return ascending split indices `i` in `(0, toks.size)` where `toks[0..i)` already forms a
+complete registered identification `<subject> as <relationWords>` in context `c`, used to detect
+a second top-level command joined onto the end of raw wording. Checks registered relations, `"as"`,
+subject parsing, and leading relation words once up front so long non-matching inputs stay linear. -/
+def completeIdentificationSplits (c : ParserContext) (toks : Array (String.Pos.Raw × String)) :
+    Array Nat := Id.run do
+  let rels := relations.getState c.env
+  if rels.isEmpty || toks.size < 3 then return #[]
+  let some split := toks.findIdx? (·.2 == "as") | return #[]
+  if split == 0 || split + 2 ≥ toks.size then return #[]
+  let restWords := (toks.extract (split + 1) toks.size).map Prod.snd
+  let mut minLeading := restWords.size + 1
+  for phrase in Phrases.complementPhrases c.env c.openDecls do
+    if rels.contains phrase.constant then
+      let leading := (phrase.parts.toList.drop 1).takeWhile (· matches .word _)
+      if leading.length ≤ restWords.size && ((leading.zip restWords.toList).all fun
+          | (.word w, token) => w == token
+          | _ => false) then
+        if leading.length < minLeading then
+          minLeading := leading.length
+  if minLeading > restWords.size then return #[]
+  let pmctx : ParserModuleContext := {
+    env := c.env
+    options := c.options
+    currNamespace := c.currNamespace
+    openDecls := c.openDecls }
+  let subjectText := " ".intercalate ((toks.extract 0 split).toList.map Prod.snd)
+  let subjParser := andthenFn (categoryParser `term 0).fn (andthenFn whitespace eoiFn)
+  let subjState := subjParser.run (mkInputContext subjectText "<ident-prefix-subject>") pmctx
+    (getTokenTable c.env) (mkParserState subjectText)
+  if subjState.hasError then return #[]
+  let phraseParser := andthenFn Phrases.phraseBodyFn (andthenFn whitespace eoiFn)
+  let mut splits : Array Nat := #[]
+  let mut phraseBuf := "is"
+  for idx in [0:restWords.size - 1] do
+    phraseBuf := phraseBuf ++ " " ++ restWords[idx]!
+    let len := idx + 1
+    if len ≥ minLeading then
+      let phraseText := phraseBuf ++ " via _"
+      let phraseState := phraseParser.run (mkInputContext phraseText "<ident-prefix-phrase>") pmctx
+        (getTokenTable c.env) (mkParserState phraseText)
+      if !phraseState.hasError then
+        splits := splits.push (split + 1 + len)
+  return splits
+
+/-- `Throughout, we think of X as a <defined term> of Y`: adopt the unique ArtaReader-proved
 instance of the defined relation via a specific injective map, scoped to this section,
 namespace or file. The definition's equations normalize that map; other clauses are facts. -/
-syntax (name := adoptIdentification) Standing.throughoutWord ", " &"we" &"think" &"of"
-  identificationWording "." : command
+@[command_parser] def adoptIdentification := leading_parser
+  Preamble.guardedBookBoundary
+    (Standing.throughoutWord >> symbol ", " >> nonReservedSymbol "we" >>
+      nonReservedSymbol "think" >> nonReservedSymbol "of")
+    (Standing.throughoutWord >> symbol ", " >> nonReservedSymbol "we" >>
+      nonReservedSymbol "think" >> nonReservedSymbol "of" >> identificationWording)
+    (some completeIdentificationSplits)
 
 /-- The identification relations registered here, each with its phrase if one is in force:
 "`M is an ordered submonoid of N via f` (Arta.Almanac.Identifications.orderedSubmonoid)". -/
@@ -173,18 +238,6 @@ private def notARelation (wording : String) : CommandElabM MessageData := do
       with `arta_identification`"
   return m!"{head}. The registered identification relations are:\
     {String.join (registered.map (s!"\n  " ++ ·))}"
-
-/-- Whether a registered relation's phrase starts with the words `words` begin with, up to its
-first hole: then a failure to read the adoption is in a term, not in the relation's words. -/
-private def namesRegisteredWords (env : Environment) (openDecls : List OpenDecl)
-    (words : Array String) : Bool :=
-  let relations := relations.getState env
-  (Phrases.complementPhrases env openDecls).any fun phrase =>
-    relations.contains phrase.constant &&
-      let leading := (phrase.parts.toList.drop 1).takeWhile (· matches .word _)
-      leading.length ≤ words.size && (leading.zip words.toList).all fun
-        | (.word w, token) => w == token
-        | _ => false
 
 /-- Read the adoption `subjectText as relationWords` as the proposition `subjectText is
 relationWords via _`. A wording that no registered relation's phrase begins with is refused as
@@ -401,7 +454,7 @@ private def sameStatement (recorded current : Expr) : TermElabM Bool := do
 @[command_elab adoptIdentification] def elabAdoptIdentification : CommandElab := fun stx => do
   let tokens := stx[5].getArgs.map Layout.tokenText
   let some split := tokens.findIdx? (· == "as")
-    | throwError "write `Throughout, we think of X as a <defined term> of Y.`"
+    | throwError "write `Throughout, we think of X as a <defined term> of Y`"
   let subject := " ".intercalate (tokens.extract 0 split).toList
   let relationWords := tokens.extract (split + 1) tokens.size
   let proposition ← parseProposition subject relationWords

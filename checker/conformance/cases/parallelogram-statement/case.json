@@ -1,0 +1,210 @@
+{
+ "schema": "arta-case/1",
+ "id": "parallelogram-statement",
+ "edition": {
+  "definitionCommit": "70caea691",
+  "languageEdition": "arta-lean-4.36-layout"
+ },
+ "clause": "7.2 headings and statements; 5.2 Rd-written",
+ "book": "Corpus.Axler",
+ "theorem": "Corpus.Axler.parallelogram",
+ "imports": [
+  "Corpus.Axler.Ch3E",
+  "Corpus.Axler.Ch3F",
+  "Corpus.Axler.Ch4",
+  "ArtaReader.Almanac.Reals",
+  "ArtaReader.Almanac.OrderedArithmetic"
+ ],
+ "standingScope": "Corpus/Axler/Ch6A.lean",
+ "interface": "ab22ae33486d9ae13439409a73becb030a27937a5d9004b5b1d636d9fa6277c7",
+ "text": "manuscripts/parallelogram/proof.arta.lean",
+ "textSha256": "3d5fa36c1dfbd8ab137b27f72a535ef99eef585330a2562d8b75b2f931d46575",
+ "proofRegion": null,
+ "counterexample": null,
+ "sharedContext": true,
+ "runs": [
+  {
+   "side": "artaLean",
+   "invocation": {
+    "kind": "indexed",
+    "junk": null,
+    "proseStrict": null
+   },
+   "pageForm": null,
+   "outcome": "accepted",
+   "stages": [
+    {
+     "name": "selection",
+     "status": "completed"
+    },
+    {
+     "name": "parse",
+     "status": "completed"
+    },
+    {
+     "name": "heading",
+     "status": "completed"
+    },
+    {
+     "name": "produce",
+     "status": "completed"
+    },
+    {
+     "name": "kernel",
+     "status": "completed"
+    },
+    {
+     "name": "independent core check",
+     "status": "completed"
+    },
+    {
+     "name": "surface check",
+     "status": "completed"
+    }
+   ],
+   "diagnostics": [],
+   "lastGoodPrefix": null
+  },
+  {
+   "side": "engine",
+   "invocation": {
+    "kind": "export",
+    "junk": null,
+    "proseStrict": null
+   },
+   "pageForm": "bookEntryHeading",
+   "outcome": "accepted",
+   "stages": [
+    {
+     "name": "kernel",
+     "status": "completed"
+    },
+    {
+     "name": "statement page",
+     "status": "completed"
+    }
+   ],
+   "diagnostics": [],
+   "lastGoodPrefix": null
+  }
+ ],
+ "expected": {
+  "reading": {
+   "statement": {
+    "span": {
+     "start": 0,
+     "end": 145
+    },
+    "readings": [
+     {
+      "span": {
+       "start": 67,
+       "end": 68
+      },
+      "mode": "stated",
+      "expected": null,
+      "term": {
+       "any": null
+      },
+      "scope": {
+       "witness": null,
+       "binders": []
+      }
+     },
+     {
+      "span": {
+       "start": 76,
+       "end": 145
+      },
+      "mode": "stated",
+      "expected": {
+       "sort": "zero"
+      },
+      "term": {
+       "any": null
+      },
+      "scope": {
+       "witness": null,
+       "binders": []
+      }
+     }
+    ],
+    "binders": [
+     {
+      "id": "F",
+      "name": "F",
+      "kind": "variable",
+      "type": {
+       "any": null
+      },
+      "value": null,
+      "equationFor": null,
+      "visibility": "implicit",
+      "reachableByName": true
+     },
+     {
+      "id": "V",
+      "name": "V",
+      "kind": "variable",
+      "type": {
+       "any": null
+      },
+      "value": null,
+      "equationFor": null,
+      "visibility": "implicit",
+      "reachableByName": true
+     },
+     {
+      "id": "innerSpace",
+      "name": null,
+      "kind": "variable",
+      "type": {
+       "any": null
+      },
+      "value": null,
+      "equationFor": null,
+      "visibility": "instance",
+      "reachableByName": true
+     },
+     {
+      "id": "u",
+      "name": "u",
+      "kind": "variable",
+      "type": {
+       "read": {
+        "start": 67,
+        "end": 68
+       }
+      },
+      "value": null,
+      "equationFor": null,
+      "visibility": "explicit",
+      "reachableByName": true
+     },
+     {
+      "id": "v",
+      "name": "v",
+      "kind": "variable",
+      "type": {
+       "read": {
+        "start": 67,
+        "end": 68
+       }
+      },
+      "value": null,
+      "equationFor": null,
+      "visibility": "explicit",
+      "reachableByName": true
+     }
+    ],
+    "conclusion": {
+     "read": {
+      "start": 76,
+      "end": 145
+     }
+    }
+   },
+   "proof": null
+  }
+ }
+}

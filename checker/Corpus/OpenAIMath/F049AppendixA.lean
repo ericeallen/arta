@@ -13,20 +13,20 @@ namespace Corpus.OpenAIMath.F049Book
 arta_book
 
 Definition bezout_coefficients (A.1)
-  Let A be a commutative ring.
-  Let x, s ∈ A.
-  Define α(x, s) = 1 + 2 ⋅ s ^ 2 ⋅ x + 4 ⋅ s ^ 5.
+  Let A be a commutative ring
+  Let x, s ∈ A
+  Define α(x, s) = 1 + 2 ⋅ s ^ 2 ⋅ x + 4 ⋅ s ^ 5
 
 Definition beta
-  Let A be a commutative ring.
-  Let x, y, s ∈ A.
-  Define β(x, y, s) = (3 ⋅ s ^ 3 - 3 ⋅ s ⋅ y) ⋅ (1 + 2 ⋅ s ^ 2 ⋅ x) - 4 ⋅ s ^ 4 ⋅ y ^ 2.
+  Let A be a commutative ring
+  Let x, y, s ∈ A
+  Define β(x, y, s) = (3 ⋅ s ^ 3 - 3 ⋅ s ⋅ y) ⋅ (1 + 2 ⋅ s ^ 2 ⋅ x) - 4 ⋅ s ^ 4 ⋅ y ^ 2
 
 Lemma certificate (A.2)
-  Let A be a commutative ring.
-  Let h, x, y, s ∈ A.
+  Let A be a commutative ring
+  Let h, x, y, s ∈ A
   Then α(x, s) ⋅ h + β(x, y, s) ⋅ y - 1 =
-    (1 + 2 ⋅ s ^ 2 ⋅ x) ⋅ (h - 1 - p x y s) - 4 ⋅ s ^ 4 ⋅ (x ^ 2 + y ^ 3 - s ⋅ h).
+    (1 + 2 ⋅ s ^ 2 ⋅ x) ⋅ (h - 1 - p x y s) - 4 ⋅ s ^ 4 ⋅ (x ^ 2 + y ^ 3 - s ⋅ h)
 Proof
   By the definition of p, α(x, s) ⋅ h + β(x, y, s) ⋅ y - 1 =
       (1 + 2 ⋅ s ^ 2 ⋅ x) ⋅ (h - 1 - p x y s) - 4 ⋅ s ^ 4 ⋅ (x ^ 2 + y ^ 3 - s ⋅ h),
@@ -35,10 +35,10 @@ Proof
       simp only [bezout_coefficients, beta, p]; ring
 
 Lemma appendix_bezout
-  Let A be a commutative ring.
-  Let h, x, y, s ∈ A.
-  Suppose h - 1 - p x y s = 0 and x ^ 2 + y ^ 3 - s ⋅ h = 0.
-  Then α(x, s) ⋅ h + β(x, y, s) ⋅ y = 1.
+  Let A be a commutative ring
+  Let h, x, y, s ∈ A
+  Suppose h - 1 - p x y s = 0 and x ^ 2 + y ^ 3 - s ⋅ h = 0
+  Then α(x, s) ⋅ h + β(x, y, s) ⋅ y = 1
 Proof
   By certificate, α(x, s) ⋅ h + β(x, y, s) ⋅ y = 1, as desired
     := by
@@ -47,30 +47,30 @@ Proof
         4 ⋅ s ^ 4 ⋅ ‹x ^ 2 + y ^ 3 - s ⋅ h = 0›
 
 Definition inverse_u
-  Let A be a commutative ring.
-  Let h, x, β, T ∈ A.
-  Define U(h, x, β, T) = h ⋅ T - β ⋅ x.
+  Let A be a commutative ring
+  Let h, x, β, T ∈ A
+  Define U(h, x, β, T) = h ⋅ T - β ⋅ x
 
 Definition inverse_g
-  Let A be a commutative ring.
-  Let x, y, α, T ∈ A.
-  Define G(x, y, α, T) = y ⋅ T + α ⋅ x.
+  Let A be a commutative ring
+  Let x, y, α, T ∈ A
+  Define G(x, y, α, T) = y ⋅ T + α ⋅ x
 
 Definition inverse_w
-  Let A be a commutative ring.
-  Let h, y, s, α, β, u, g ∈ A.
+  Let A be a commutative ring
+  Let h, y, s, α, β, u, g ∈ A
   Define W(h, y, s, α, β, u, g) =
-    α ⋅ (1 + β ⋅ y) ⋅ (y + u ^ 2) + β ^ 2 ⋅ (s - h ⋅ g ^ 2 + 2 ⋅ u ⋅ y ⋅ g).
+    α ⋅ (1 + β ⋅ y) ⋅ (y + u ^ 2) + β ^ 2 ⋅ (s - h ⋅ g ^ 2 + 2 ⋅ u ⋅ y ⋅ g)
 
 Lemma inverse_relations
-  Let A be a commutative ring.
-  Let h, x, y, s, α, β, T ∈ A.
-  Suppose x ^ 2 + y ^ 3 = h ⋅ s and α ⋅ h + β ⋅ y = 1.
+  Let A be a commutative ring
+  Let h, x, y, s, α, β, T ∈ A
+  Suppose x ^ 2 + y ^ 3 = h ⋅ s and α ⋅ h + β ⋅ y = 1
   Then let u := U(h, x, β, T)
        let g := G(x, y, α, T)
        let w := W(h, y, s, α, β, u, g)
        u ^ 3 + h ⋅ (g - u ⋅ w) = x ∧ -u ^ 2 + h ⋅ w = y ∧
-         S h u (g - u ⋅ w) w = s.
+         S h u (g - u ⋅ w) w = s
 Proof
   Define u = U(h, x, β, T)
   Define g = G(x, y, α, T)
@@ -115,10 +115,10 @@ Proof
     := ⟨‹u ^ 3 + h ⋅ (g - u ⋅ w) = x›, ‹-u ^ 2 + h ⋅ w = y›, this⟩
 
 Lemma inverse_parameter
-  Let A be a commutative ring.
-  Let h, x, y, α, β, T ∈ A.
-  Suppose α ⋅ h + β ⋅ y = 1.
-  Then α ⋅ U(h, x, β, T) + β ⋅ G(x, y, α, T) = T.
+  Let A be a commutative ring
+  Let h, x, y, α, β, T ∈ A
+  Suppose α ⋅ h + β ⋅ y = 1
+  Then α ⋅ U(h, x, β, T) + β ⋅ G(x, y, α, T) = T
 Proof
   Because α ⋅ h + β ⋅ y = 1, α ⋅ U(h, x, β, T) + β ⋅ G(x, y, α, T) = T, as desired
     := by
@@ -126,13 +126,13 @@ Proof
         T ⋅ ‹α ⋅ h + β ⋅ y = 1›
 
 Lemma original_reconstruction
-  Let A be a commutative ring.
-  Let h, x, y, s, α, β, u, v, w ∈ A.
+  Let A be a commutative ring
+  Let h, x, y, s, α, β, u, v, w ∈ A
   Suppose α ⋅ h + β ⋅ y = 1, u ^ 3 + h ⋅ v = x,
-    -u ^ 2 + h ⋅ w = y and S h u v w = s.
+    -u ^ 2 + h ⋅ w = y and S h u v w = s
   Then let T := α ⋅ u + β ⋅ (v + u ⋅ w)
        U(h, x, β, T) = u ∧ G(x, y, α, T) = v + u ⋅ w ∧
-         W(h, y, s, α, β, u, v + u ⋅ w) = w.
+         W(h, y, s, α, β, u, v + u ⋅ w) = w
 Proof
   Define T = α ⋅ u + β ⋅ (v + u ⋅ w)
   Define g = v + u ⋅ w
@@ -172,51 +172,51 @@ Proof
 
 Definition coordinate_polynomials (A.3)
   Define Φ =
-    (![x + s ^ 3, y - s ^ 2, α(x, s) ⋅ X 1 + β(x, y, s) ⋅ (X 2 + X 1 ⋅ X 3)] : Fin 3 → R).
+    (![x + s ^ 3, y - s ^ 2, α(x, s) ⋅ X 1 + β(x, y, s) ⋅ (X 2 + X 1 ⋅ X 3)] : Fin 3 → R)
 
 Definition reconstructed_s
-  Define s' = (X 0 ^ 2 + X 1 ^ 3 : MvPolynomial (Fin 3) ℂ).
+  Define s' = (X 0 ^ 2 + X 1 ^ 3 : MvPolynomial (Fin 3) ℂ)
 
 Definition reconstructed_x
-  Define x' = X 0 - s' ^ 3.
+  Define x' = X 0 - s' ^ 3
 
 Definition reconstructed_y
-  Define y' = X 1 + s' ^ 2.
+  Define y' = X 1 + s' ^ 2
 
 Definition reconstructed_h
-  Define h' = 1 + p x' y' s'.
+  Define h' = 1 + p x' y' s'
 
 Definition reconstructed_alpha
-  Define α' = α(x', s').
+  Define α' = α(x', s')
 
 Definition reconstructed_beta
-  Define β' = β(x', y', s').
+  Define β' = β(x', y', s')
 
 Definition reconstructed_u (A.4)
-  Define u' = U(h', x', β', X 2).
+  Define u' = U(h', x', β', X 2)
 
 Definition reconstructed_g
-  Define g' = G(x', y', α', X 2).
+  Define g' = G(x', y', α', X 2)
 
 Definition reconstructed_w
-  Define w' = W(h', y', s', α', β', u', g').
+  Define w' = W(h', y', s', α', β', u', g')
 
 Definition reconstructed_v
-  Define v' = g' - u' ⋅ w'.
+  Define v' = g' - u' ⋅ w'
 
 Definition inverse_polynomials
-  Define Ψ = (![h', u', v', w'] : Fin 4 → MvPolynomial (Fin 3) ℂ).
+  Define Ψ = (![h', u', v', w'] : Fin 4 → MvPolynomial (Fin 3) ℂ)
 
 Definition coordinate_map
-  Let z : Fin 4 → ℂ.
-  Define φ z = fun i ↦ eval z (Φ i).
+  Let z : Fin 4 → ℂ
+  Define φ z = fun i ↦ eval z (Φ i)
 
 Definition inverse_map
-  Let Q : Fin 3 → ℂ.
-  Define ψ Q = fun j ↦ eval Q (Ψ j).
+  Let Q : Fin 3 → ℂ
+  Define ψ Q = fun j ↦ eval Q (Ψ j)
 
 Lemma substituted_coordinates
-  aeval Ψ F = 0 ∧ ∀ i, aeval Ψ (Φ i) = X i.
+  aeval Ψ F = 0 ∧ ∀ i, aeval Ψ (Φ i) = X i
 Proof
   Note that h' - 1 - p x' y' s' = 0
     := by
@@ -265,9 +265,9 @@ Proof
     := ⟨‹aeval Ψ F = 0›, forall_successor.mpr this⟩
 
 Lemma reconstructed_coordinates
-  Let z : Fin 4 → ℂ.
-  Suppose eval z F = 0.
-  Then ∀ j, eval (φ z) (Ψ j) = z j.
+  Let z : Fin 4 → ℂ
+  Suppose eval z F = 0
+  Then ∀ j, eval (φ z) (Ψ j) = z j
 Proof
   Define h = z 0
   Define u = z 1
@@ -358,7 +358,7 @@ Proof
 
 Theorem explicit_coordinates
   (∀ Q : Fin 3 → ℂ, eval (ψ Q) F = 0 ∧ φ (ψ Q) = Q) ∧
-    ∀ z : Fin 4 → ℂ, eval z F = 0 → ψ (φ z) = z.
+    ∀ z : Fin 4 → ℂ, eval z F = 0 → ψ (φ z) = z
 Proof
   We claim that ∀ Q : Fin 3 → ℂ, eval (ψ Q) F = 0 ∧ φ (ψ Q) = Q
     Let Q : Fin 3 → ℂ

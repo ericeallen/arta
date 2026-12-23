@@ -10,29 +10,29 @@ arta_book source Axler2024
 
 section Forms
 
-Throughout, let F be ℝ or ℂ.
-Throughout, let V be a vector space over F.
+Throughout, let F be ℝ or ℂ
+Throughout, let V be a vector space over F
 
 Definition 9.24 vectorPower (power of a vector space)
-  Let m ∈ ℕ.
-  Define vectorPower m = Fin m → V.
+  Let m ∈ ℕ
+  Define vectorPower m = Fin m → V
 
 Definition 9.25 MultilinearForm (multilinear form)
-  Let m ∈ ℕ.
+  Let m ∈ ℕ
   A multilinear form of degree m on V is a function α : (Fin m → V) → F such that
     (additivity in each slot) for all u ∈ (Fin m → V) and k ∈ Fin m and v, w ∈ V,
       α (Function.update u k (v + w)) = α (Function.update u k v) + α (Function.update u k w);
     (homogeneity in each slot) for all u ∈ (Fin m → V) and k ∈ Fin m and a ∈ F and v ∈ V,
-      α (Function.update u k (a • v)) = a ⋅ α (Function.update u k v).
+      α (Function.update u k (a • v)) = a ⋅ α (Function.update u k v)
 
 Definition multilinear_forms (9.25 set of multilinear forms)
-  Let m ∈ ℕ.
-  Define multilinear_forms m = MultilinearForm (V := V) m.
+  Let m ∈ ℕ
+  Define multilinear_forms m = MultilinearForm (V := V) m
 
 Theorem multilinear_ext
-  Let m ∈ ℕ and α, β ∈ MultilinearForm (V := V) m.
-  Suppose ∀ v : Fin m → V, α v = β v.
-  Then α = β.
+  Let m ∈ ℕ and α, β ∈ MultilinearForm (V := V) m
+  Suppose ∀ v : Fin m → V, α v = β v
+  Then α = β
 Proof
   We have α.toFun = β.toFun
     := funext ‹∀ v : Fin m → V, α v = β v›
@@ -42,9 +42,9 @@ Proof
       β.homogeneity_in_each_slot).mpr this
 
 Definition multilinear_zero (zero multilinear form)
-  Let m ∈ ℕ.
+  Let m ∈ ℕ
   Define multilinear_zero m to be the unique α ∈ MultilinearForm (V := V) m such that
-    ∀ v : Fin m → V, α v = 0.
+    ∀ v : Fin m → V, α v = 0
 Proof of existence and uniqueness
   We claim that ∀ u : Fin m → V, ∀ k : Fin m, ∀ v w : V, (0 : F) = 0 + 0
     Let u ∈ Fin m → V
@@ -79,9 +79,9 @@ noncomputable instance multilinearZero {F : RealOrComplex} {V : Type*} [VectorSp
   ⟨_root_.Corpus.Axler.multilinear_zero m⟩
 
 Definition multilinear_add (addition of multilinear forms)
-  Let m ∈ ℕ and α, β ∈ MultilinearForm (V := V) m.
+  Let m ∈ ℕ and α, β ∈ MultilinearForm (V := V) m
   Define α + β to be the unique γ ∈ MultilinearForm (V := V) m such that
-    ∀ v : Fin m → V, γ v = α v + β v.
+    ∀ v : Fin m → V, γ v = α v + β v
 Proof of existence and uniqueness
   We claim that ∀ u : Fin m → V, ∀ k : Fin m, ∀ v w : V,
       α (Function.update u k (v + w)) + β (Function.update u k (v + w)) =
@@ -123,9 +123,9 @@ Proof of existence and uniqueness
       := multilinear_ext this
 
 Definition multilinear_smul (scalar multiplication of multilinear forms)
-  Let m ∈ ℕ and a ∈ F and α ∈ MultilinearForm (V := V) m.
+  Let m ∈ ℕ and a ∈ F and α ∈ MultilinearForm (V := V) m
   Define a • α to be the unique β ∈ MultilinearForm (V := V) m such that
-    ∀ v : Fin m → V, β v = a ⋅ α v.
+    ∀ v : Fin m → V, β v = a ⋅ α v
 Proof of existence and uniqueness
   We claim that ∀ u : Fin m → V, ∀ k : Fin m, ∀ v w : V,
       a ⋅ α (Function.update u k (v + w)) =
@@ -168,30 +168,30 @@ noncomputable instance multilinearSMul {F : RealOrComplex} {V : Type*} [VectorSp
     SMul F (MultilinearForm (V := V) m) := ⟨multilinear_smul⟩
 
 Theorem multilinear_zero_apply
-  Let m ∈ ℕ and v : Fin m → V.
-  Then (0 : MultilinearForm m) v = 0.
+  Let m ∈ ℕ and v : Fin m → V
+  Then (0 : MultilinearForm m) v = 0
 Proof
   Then (0 : MultilinearForm m) v = 0
     := multilinear_zero_spec m v
 
 Theorem multilinear_add_apply
-  Let m ∈ ℕ and α, β ∈ MultilinearForm (V := V) m and v : Fin m → V.
-  Then (α + β) v = α v + β v.
+  Let m ∈ ℕ and α, β ∈ MultilinearForm (V := V) m and v : Fin m → V
+  Then (α + β) v = α v + β v
 Proof
   Then (α + β) v = α v + β v
     := multilinear_add_spec α β v
 
 Theorem multilinear_smul_apply
-  Let m ∈ ℕ and a ∈ F and α ∈ MultilinearForm (V := V) m and v : Fin m → V.
-  Then (a • α) v = a ⋅ α v.
+  Let m ∈ ℕ and a ∈ F and α ∈ MultilinearForm (V := V) m and v : Fin m → V
+  Then (a • α) v = a ⋅ α v
 Proof
   Then (a • α) v = a ⋅ α v
     := multilinear_smul_spec a α v
 
 Theorem multilinear_forms_vector_space (multilinear forms form a vector space)
-  Let m ∈ ℕ.
+  Let m ∈ ℕ
   Then (MultilinearForm (V := V) m), with the additive identity, addition and scalar multiplication,
-    is a vector space over F.
+    is a vector space over F
 Proof
   We claim that (∀ β γ : MultilinearForm (V := V) m, β + γ = γ + β)
     Let β, γ ∈ MultilinearForm (V := V) m
@@ -272,18 +272,18 @@ Proof
       ‹∀ a : F, ∀ β γ : MultilinearForm m, a • (β + γ) = a • β + a • γ›, this⟩
 
 Definition 9.27 IsAlternatingMultilinear (alternating multilinear form)
-  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m.
+  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m
   α is an alternating multilinear form iff
-    ∀ v : Fin m → V, (∃ j k : Fin m, j ≠ k ∧ v j = v k) → α v = 0.
+    ∀ v : Fin m → V, (∃ j k : Fin m, j ≠ k ∧ v j = v k) → α v = 0
 
 Definition alternating_multilinear_forms (9.27 set of alternating multilinear forms)
-  Let m ∈ ℕ.
+  Let m ∈ ℕ
   Define alternating_multilinear_forms m =
-    {α : MultilinearForm (V := V) m | α is an alternating multilinear form}.
+    {α : MultilinearForm (V := V) m | α is an alternating multilinear form}
 
 Theorem alternating_multilinear_subspace (alternating forms form a subspace)
-  Let m ∈ ℕ.
-  Then (alternating_multilinear_forms (V := V) m) is a subspace of (MultilinearForm (V := V) m).
+  Let m ∈ ℕ
+  Then (alternating_multilinear_forms (V := V) m) is a subspace of (MultilinearForm (V := V) m)
 Proof
   We claim that (0 : MultilinearForm (V := V) m) ∈ alternating_multilinear_forms m
     Let v ∈ Fin m → V
@@ -318,8 +318,8 @@ Proof
 
 
 Theorem multilinear_zero_slot
-  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m and v : Fin m → V and k ∈ Fin m.
-  Then α (Function.update v k 0) = 0.
+  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m and v : Fin m → V and k ∈ Fin m
+  Then α (Function.update v k 0) = 0
 Proof
   We have α (Function.update v k ((0 : F) • (0 : V))) = 0 ⋅ α (Function.update v k 0)
     := MultilinearForm.homogeneity_in_each_slot α v k 0 0
@@ -327,9 +327,9 @@ Proof
     := by rw [zero_smul, Arta.Almanac.RealOrComplex.zero_mul] at this; exact this
 
 Theorem multilinear_combination_slot
-  Let m, n ∈ ℕ and α ∈ MultilinearForm (V := V) m and v : Fin m → V and k ∈ Fin m.
-  Let a : Fin n → F and w : Fin n → V.
-  Then α (Function.update v k (∑ j, a j • w j)) = ∑ j, a j ⋅ α (Function.update v k (w j)).
+  Let m, n ∈ ℕ and α ∈ MultilinearForm (V := V) m and v : Fin m → V and k ∈ Fin m
+  Let a : Fin n → F and w : Fin n → V
+  Then α (Function.update v k (∑ j, a j • w j)) = ∑ j, a j ⋅ α (Function.update v k (w j))
 Proof
   Define slot = fun x : V ↦ α (Function.update v k x)
   By multilinear_zero_slot, α (Function.update v k 0) = 0
@@ -348,8 +348,8 @@ Proof
           exact sum_equal (S := Finset.univ) (fun j _ ↦ this j)
 
 Theorem multilinear_tail
-  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) (m + 1) and x ∈ V.
-  Then ∃ β : MultilinearForm m, ∀ v : Fin m → V, β v = α (Fin.cons (α := fun _ ↦ V) x v).
+  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) (m + 1) and x ∈ V
+  Then ∃ β : MultilinearForm m, ∀ v : Fin m → V, β v = α (Fin.cons (α := fun _ ↦ V) x v)
 Proof
   We claim that (∀ u : Fin m → V, ∀ k : Fin m, ∀ v w : V,
       α (Fin.cons (α := fun _ ↦ V) x (Function.update u k (v + w))) =
@@ -379,9 +379,9 @@ Proof
         α (Fin.cons (α := fun _ ↦ V) x (Function.update u k v)) + α (Fin.cons (α := fun _ ↦ V) x (Function.update u k w))›, this⟩, fun _ ↦ rfl⟩
 
 Theorem multilinear_cons_combination
-  Let m, n ∈ ℕ and α ∈ MultilinearForm (V := V) (m + 1) and v : Fin m → V.
-  Let e : Fin n → V and a : Fin n → F.
-  Then α (Fin.cons (α := fun _ ↦ V) (∑ j, a j • e j) v) = ∑ j, a j ⋅ α (Fin.cons (α := fun _ ↦ V) (e j) v).
+  Let m, n ∈ ℕ and α ∈ MultilinearForm (V := V) (m + 1) and v : Fin m → V
+  Let e : Fin n → V and a : Fin n → F
+  Then α (Fin.cons (α := fun _ ↦ V) (∑ j, a j • e j) v) = ∑ j, a j ⋅ α (Fin.cons (α := fun _ ↦ V) (e j) v)
 Proof
   By multilinear_combination_slot, α (Function.update (Fin.cons (α := fun _ ↦ V) 0 v) 0 (∑ j, a j • e j)) =
       ∑ j, a j ⋅ α (Function.update (Fin.cons (α := fun _ ↦ V) 0 v) 0 (e j))
@@ -401,10 +401,10 @@ Proof
           exact sum_equal (S := Finset.univ) (fun j _ ↦ this j)
 
 Theorem multilinear_expansion
-  Let n ∈ ℕ and e : Fin n → V and m ∈ ℕ.
+  Let n ∈ ℕ and e : Fin n → V and m ∈ ℕ
   Then ∀ α : MultilinearForm m, ∀ b : Fin n → Fin m → F,
     α (fun k ↦ ∑ j, b j k • e j) =
-      ∑ r : Fin m → Fin n, (∏ k, b (r k) k) ⋅ α (fun k ↦ e (r k)).
+      ∑ r : Fin m → Fin n, (∏ k, b (r k) k) ⋅ α (fun k ↦ e (r k))
 Proof
   We use induction on m
   Case 0
@@ -475,11 +475,11 @@ Proof
       := by rw [this]; exact (sum_tuple_cons terms).symm
 
 Theorem 9.28 alternating_apply_dependent (alternating multilinear forms and linear dependence)
-  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m and v : Fin m → V.
-  Suppose 0 < m.
-  Suppose α is an alternating multilinear form.
-  Suppose v is linearly dependent.
-  Then α v = 0.
+  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m and v : Fin m → V
+  Suppose 0 < m
+  Suppose α is an alternating multilinear form
+  Suppose v is linearly dependent
+  Then α v = 0
 Proof
   Choose k ∈ Fin m such that v k ∈ span (before v k) using 2.19
     := (linear_dependence_lemma ‹LinDep v›).1
@@ -511,10 +511,10 @@ Proof
 
 
 Theorem 9.29 alternating_zero_of_degree_gt_dim (no nonzero alternating forms above dimension)
-  Suppose V is finite-dimensional.
-  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m.
-  Suppose dim V < m.
-  Then (α is an alternating multilinear form) ↔ α = 0.
+  Suppose V is finite-dimensional
+  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m
+  Suppose dim V < m
+  Then (α is an alternating multilinear form) ↔ α = 0
 Proof
   First suppose α is an alternating multilinear form
     Choose e ∈ Fin (dim V) → V such that e is a basis of V
@@ -545,12 +545,12 @@ Proof
 
 
 Theorem 9.30 alternating_swap (swapping input vectors in an alternating multilinear form)
-  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m and v : Fin m → V.
-  Suppose 0 < m.
-  Suppose α is an alternating multilinear form.
-  Let j, k ∈ Fin m.
-  Suppose j ≠ k.
-  Then α (Function.update (Function.update v j (v k)) k (v j)) = -α v.
+  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m and v : Fin m → V
+  Suppose 0 < m
+  Suppose α is an alternating multilinear form
+  Let j, k ∈ Fin m
+  Suppose j ≠ k
+  Then α (Function.update (Function.update v j (v k)) k (v j)) = -α v
 Proof
   We claim that ∀ x : V, α (Function.update (Function.update v j x) k x) = 0
     Let x ∈ V
@@ -592,25 +592,25 @@ Proof
 end Forms
 
 Definition 9.31 IsPermutation (permutation)
-  Let m ∈ ℕ and j : Fin m → Fin m.
-  j is a permutation iff j is a bijection.
+  Let m ∈ ℕ and j : Fin m → Fin m
+  j is a permutation iff j is a bijection
 
 Definition permutations (9.31 set of permutations)
-  Let m ∈ ℕ.
-  Define permutations m = {j : Fin m → Fin m | j is a permutation}.
+  Let m ∈ ℕ
+  Define permutations m = {j : Fin m → Fin m | j is a permutation}
 
 abbrev Permutation (m : ℕ) := {j : Fin m → Fin m // IsPermutation j}
 
 noncomputable instance {m : ℕ} : Fintype (Permutation m) := Subtype.fintype _
 
 Definition 9.32 permutationSign (sign of a permutation)
-  Let m ∈ ℕ and j : Fin m → Fin m.
+  Let m ∈ ℕ and j : Fin m → Fin m
   Define permutationSign j = (-1) ^
-    (Finset.univ.filter (fun p : Fin m × Fin m ↦ p.1 < p.2 ∧ j p.2 < j p.1)).card.
+    (Finset.univ.filter (fun p : Fin m × Fin m ↦ p.1 < p.2 ∧ j p.2 < j p.1)).card
 
 Theorem permutationSign_identity
-  Let m ∈ ℕ.
-  Then permutationSign (fun k : Fin m ↦ k) = 1.
+  Let m ∈ ℕ
+  Then permutationSign (fun k : Fin m ↦ k) = 1
 Proof
   We claim that ∀ p ∈ (Finset.univ : Finset (Fin m × Fin m)), ¬ (p.1 < p.2 ∧ p.2 < p.1)
     Let p ∈ (Finset.univ : Finset (Fin m × Fin m))
@@ -623,14 +623,14 @@ Proof
     := by rw [permutationSign, this, Arta.Almanac.FiniteSets.card_empty]; norm_num
 
 Definition pairDisorder
-  Let m ∈ ℕ and σ : Fin m → Fin m and p, q ∈ Fin m.
-  Define pairDisorder σ p q = if (p < q ↔ σ p < σ q) then (0 : ℤ) else 1.
+  Let m ∈ ℕ and σ : Fin m → Fin m and p, q ∈ Fin m
+  Define pairDisorder σ p q = if (p < q ↔ σ p < σ q) then (0 : ℤ) else 1
 
 Theorem pairDisorder_symmetric
-  Let m ∈ ℕ and σ : Fin m → Fin m.
-  Suppose σ is a permutation.
-  Let p, q ∈ Fin m.
-  Then pairDisorder σ p q = pairDisorder σ q p.
+  Let m ∈ ℕ and σ : Fin m → Fin m
+  Suppose σ is a permutation
+  Let p, q ∈ Fin m
+  Then pairDisorder σ p q = pairDisorder σ q p
 Proof
   We have σ p = σ q ↔ p = q
     := ‹IsPermutation σ›.1.eq_iff
@@ -638,10 +638,10 @@ Proof
     := by simp only [pairDisorder, Fin.lt_def, Fin.ext_iff] at *; omega
 
 Theorem pairDisorder_count
-  Let m ∈ ℕ and σ : Fin m → Fin m.
-  Suppose σ is a permutation.
+  Let m ∈ ℕ and σ : Fin m → Fin m
+  Suppose σ is a permutation
   Then (∑ p, ∑ q, pairDisorder σ p q) =
-    2 ⋅ (Finset.univ.filter (fun p : Fin m × Fin m ↦ p.1 < p.2 ∧ σ p.2 < σ p.1)).card.
+    2 ⋅ (Finset.univ.filter (fun p : Fin m × Fin m ↦ p.1 < p.2 ∧ σ p.2 < σ p.1)).card
 Proof
   Define inverted = fun p q : Fin m ↦ p < q ∧ σ q < σ p
   Define I = fun p q : Fin m ↦ if p < q ∧ σ q < σ p then (1 : ℤ) else 0
@@ -669,12 +669,12 @@ Proof
     := by omega
 
 Theorem 9.34 permutationSign_swap (swapping two entries in a permutation)
-  Let m ∈ ℕ and σ : Fin m → Fin m.
-  Suppose 0 < m.
-  Suppose σ is a permutation.
-  Let j, k ∈ Fin m.
-  Suppose j ≠ k.
-  Then permutationSign (Function.update (Function.update σ j (σ k)) k (σ j)) = -permutationSign σ.
+  Let m ∈ ℕ and σ : Fin m → Fin m
+  Suppose 0 < m
+  Suppose σ is a permutation
+  Let j, k ∈ Fin m
+  Suppose j ≠ k
+  Then permutationSign (Function.update (Function.update σ j (σ k)) k (σ j)) = -permutationSign σ
 Proof
   Define τ = Function.update (Function.update σ j (σ k)) k (σ j)
   Define δ = fun p q : Fin m ↦ pairDisorder τ p q - pairDisorder σ p q
@@ -829,16 +829,16 @@ Proof
 
 section FormPermutations
 
-Throughout, let F be ℝ or ℂ.
-Throughout, let V be a vector space over F.
+Throughout, let F be ℝ or ℂ
+Throughout, let V be a vector space over F
 
 Theorem 9.35 alternating_permute (permutations and alternating multilinear forms)
-  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m and v : Fin m → V.
-  Suppose 0 < m.
-  Suppose α is an alternating multilinear form.
-  Let σ : Fin m → Fin m.
-  Suppose σ is a permutation.
-  Then α (fun k ↦ v (σ k)) = permutationSign σ ⋅ α v.
+  Let m ∈ ℕ and α ∈ MultilinearForm (V := V) m and v : Fin m → V
+  Suppose 0 < m
+  Suppose α is an alternating multilinear form
+  Let σ : Fin m → Fin m
+  Suppose σ is a permutation
+  Then α (fun k ↦ v (σ k)) = permutationSign σ ⋅ α v
 Proof
   Define P = fun τ : Equiv.Perm (Fin m) ↦
     α (fun k ↦ v (τ k)) = permutationSign (fun k ↦ τ k) ⋅ α v
@@ -889,15 +889,15 @@ Proof
 
 
 Theorem 9.36 alternating_coordinate_formula (formula for dimension-degree alternating forms)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let n ∈ ℕ and e, v : Fin n → V and b : Fin n → Fin n → F.
-  Suppose n = dim V.
-  Suppose e is a basis of V.
-  Suppose ∀ k, v k = ∑ j, b j k • e j.
-  Let α ∈ MultilinearForm (V := V) n.
-  Suppose α is an alternating multilinear form.
-  Then α v = α e ⋅ ∑ σ : Permutation n, permutationSign σ.val ⋅ ∏ k, b (σ.val k) k.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let n ∈ ℕ and e, v : Fin n → V and b : Fin n → Fin n → F
+  Suppose n = dim V
+  Suppose e is a basis of V
+  Suppose ∀ k, v k = ∑ j, b j k • e j
+  Let α ∈ MultilinearForm (V := V) n
+  Suppose α is an alternating multilinear form
+  Then α v = α e ⋅ ∑ σ : Permutation n, permutationSign σ.val ⋅ ∏ k, b (σ.val k) k
 Proof
   By bilinear_basis_positive, 0 < n
     := bilinear_basis_positive ‹IsBasis e Set.univ› ‹V ≠ {0}›
@@ -937,15 +937,15 @@ Proof
 
 
 Theorem alternating_proportional
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let n ∈ ℕ and e : Fin n → V and α, β ∈ MultilinearForm (V := V) n and c ∈ F.
-  Suppose n = dim V.
-  Suppose e is a basis of V.
-  Suppose α is an alternating multilinear form.
-  Suppose β is an alternating multilinear form.
-  Suppose β e = c ⋅ α e.
-  Then β = c • α.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let n ∈ ℕ and e : Fin n → V and α, β ∈ MultilinearForm (V := V) n and c ∈ F
+  Suppose n = dim V
+  Suppose e is a basis of V
+  Suppose α is an alternating multilinear form
+  Suppose β is an alternating multilinear form
+  Suppose β e = c ⋅ α e
+  Then β = c • α
 Proof
   We claim that ∀ v : Fin n → V, β v = (c • α) v
     Let v ∈ Fin n → V
@@ -973,14 +973,14 @@ Proof
     := multilinear_ext this
 
 Theorem alternating_nonzero_generates
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let n ∈ ℕ and α, β ∈ MultilinearForm (V := V) n.
-  Suppose n = dim V.
-  Suppose α is an alternating multilinear form.
-  Suppose β is an alternating multilinear form.
-  Suppose α ≠ 0.
-  Then ∃ c : F, β = c • α.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let n ∈ ℕ and α, β ∈ MultilinearForm (V := V) n
+  Suppose n = dim V
+  Suppose α is an alternating multilinear form
+  Suppose β is an alternating multilinear form
+  Suppose α ≠ 0
+  Then ∃ c : F, β = c • α
 Proof
   Choose f ∈ Fin (dim V) → V such that f is a basis of V
       using basis_at_dimension
@@ -1022,9 +1022,9 @@ Proof
       ‹n = dim V› ‹IsBasis e Set.univ› ‹IsAlternatingMultilinear α› ‹IsAlternatingMultilinear β› this
 
 Theorem signed_multilinear_form
-  Let n ∈ ℕ and φ : Fin n → Dual.
+  Let n ∈ ℕ and φ : Fin n → Dual
   Then ∃ α : MultilinearForm n, ∀ v : Fin n → V,
-    α v = ∑ σ : Permutation n, permutationSign σ.val ⋅ ∏ k, φ (σ.val k) (v k).
+    α v = ∑ σ : Permutation n, permutationSign σ.val ⋅ ∏ k, φ (σ.val k) (v k)
 Proof
   Define form = fun v : Fin n → V ↦ ∑ σ : Permutation n, permutationSign σ.val ⋅ ∏ k, φ (σ.val k) (v k)
   We have ∀ v : Fin n → V, form v = ∑ σ : Permutation n, permutationSign σ.val ⋅ ∏ k, φ (σ.val k) (v k), and call this formula
@@ -1083,10 +1083,10 @@ Proof
     := by rw [‹∀ v : Fin n → V, α v = form v› v, formula v]
 
 Theorem signed_form_alternating
-  Let n ∈ ℕ and φ : Fin n → Dual (V := V) and α ∈ MultilinearForm (V := V) n.
-  Suppose 0 < n.
-  Suppose ∀ v : Fin n → V, α v = ∑ σ : Permutation n, permutationSign σ.val ⋅ ∏ k, φ (σ.val k) (v k).
-  Then α is an alternating multilinear form.
+  Let n ∈ ℕ and φ : Fin n → Dual (V := V) and α ∈ MultilinearForm (V := V) n
+  Suppose 0 < n
+  Suppose ∀ v : Fin n → V, α v = ∑ σ : Permutation n, permutationSign σ.val ⋅ ∏ k, φ (σ.val k) (v k)
+  Then α is an alternating multilinear form
 Proof
   Let v ∈ Fin n → V
   Suppose ∃ j k : Fin n, j ≠ k ∧ v j = v k
@@ -1151,10 +1151,10 @@ Proof
     := (equal_negative_iff_zero _).mp this
 
 Theorem signed_form_basis_value
-  Let n ∈ ℕ and e : Fin n → V and φ : Fin n → Dual (V := V) and α ∈ MultilinearForm (V := V) n.
-  Suppose ∀ j k, φ j (e k) = if k = j then 1 else 0.
-  Suppose ∀ v : Fin n → V, α v = ∑ σ : Permutation n, permutationSign σ.val ⋅ ∏ k, φ (σ.val k) (v k).
-  Then α e = 1.
+  Let n ∈ ℕ and e : Fin n → V and φ : Fin n → Dual (V := V) and α ∈ MultilinearForm (V := V) n
+  Suppose ∀ j k, φ j (e k) = if k = j then 1 else 0
+  Suppose ∀ v : Fin n → V, α v = ∑ σ : Permutation n, permutationSign σ.val ⋅ ∏ k, φ (σ.val k) (v k)
+  Then α e = 1
 Proof
   We have (fun i : Fin n ↦ i) is a bijection, and call this identityBijective using bijective_identity
     := bijective_identity (Fin n)
@@ -1199,9 +1199,9 @@ Proof
     := by rw [this]; exact sum_single_value identity 1
 
 Theorem 9.37 dim_alternating_top_forms (top-degree alternating forms have dimension one)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Then dim (alternating_multilinear_forms (V := V) (dim V)) = 1.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Then dim (alternating_multilinear_forms (V := V) (dim V)) = 1
 Proof
   Define n = dim V
   Choose e ∈ Fin n → V such that e is a basis of V using basis_at_dimension
@@ -1270,13 +1270,13 @@ Proof
     := dim_eq_length this
 
 Theorem 9.39 alternating_nonzero_iff_independent (alternating top-degree forms and independence)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let n ∈ ℕ and α ∈ MultilinearForm (V := V) n and e : Fin n → V.
-  Suppose n = dim V.
-  Suppose α is an alternating multilinear form.
-  Suppose α ≠ 0.
-  Then α e ≠ 0 ↔ e is linearly independent.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let n ∈ ℕ and α ∈ MultilinearForm (V := V) n and e : Fin n → V
+  Suppose n = dim V
+  Suppose α is an alternating multilinear form
+  Suppose α ≠ 0
+  Then α e ≠ 0 ↔ e is linearly independent
 Proof
   Choose f ∈ Fin (dim V) → V such that f is a basis of V
       using basis_at_dimension

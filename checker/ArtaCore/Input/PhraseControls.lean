@@ -26,7 +26,7 @@ private def formula (source : String) : TermElabM Expr := do
   instantiateMVars (← elabTermAndSynthesize stx (some (.sort .zero)))
 
 private def source (phrase spelling : String) : String :=
-  s!"Theorem phrase_control\n  Then {spelling}.\nProof\n  We have {phrase}\n    := phraseFact\n  Then {spelling}, as desired\n    := this\n"
+  s!"Theorem phrase_control\n  Then {spelling}\nProof\n  We have {phrase}\n    := phraseFact\n  Then {spelling}, as desired\n    := this\n"
 
 private def check (interface : Interface) (text : String) (goal : Expr) : TermElabM Unit := do
   let parsed ← Parser.parseProof text (some (interface, goal))

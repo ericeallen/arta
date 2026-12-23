@@ -1,8 +1,8 @@
 Theorem 6.9 norm_basic (basic properties of the norm)
-  Let v ∈ V.
+  Let v ∈ V
   Then the following hold:
     (a) ‖v‖ = 0 ↔ v = 0;
-    (b) ∀ a : F, ‖a • v‖ = ‖a‖ ⋅ ‖v‖.
+    (b) ∀ a : F, ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 Proof of (a)
   We have 0 ≤ re ⟪v, v⟫
     := inner_self_nonnegative v

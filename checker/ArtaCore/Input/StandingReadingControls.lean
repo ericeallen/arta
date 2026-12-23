@@ -17,16 +17,16 @@ private def readStanding (i : Interface) (text : String) : TermElabM (Array Arta
 run_cmd liftTermElabM do
   let i ← interfaceFromRoots (← getEnv) (NameSet.ofList [``True, ``False, ``And, ``Not]) #[] #[]
   withLocalDeclD `p (.sort .zero) fun p => do
-    let (params, telescope) ← readStanding i "Throughout, suppose p, and call this hp."
+    let (params, telescope) ← readStanding i "Throughout, suppose p, and call this hp"
     unless params.size == 1 && params[0]!.name.getId == `hp && telescope.bindingDomain! == p do
       throwError "the standing hypothesis does not have its written name and domain"
     for (source, reason) in #[
-        ("Throughout, suppose False, and call this hF.", "may not be False"),
-        ("Throughout, suppose True, and call this hT.", "may not be True"),
-        ("Throughout, suppose p ∧ True.", "may not be True"),
-        ("Throughout, suppose p, and call this p.", "still in scope"),
-        ("Throughout, let x : Prop.", "this Throughout binding (standing binders)"),
-        ("Throughout, suppose p, and p.", "several Throughout suppositions (standing binders)")] do
+        ("Throughout, suppose False, and call this hF", "may not be False"),
+        ("Throughout, suppose True, and call this hT", "may not be True"),
+        ("Throughout, suppose p ∧ True", "may not be True"),
+        ("Throughout, suppose p, and call this p", "still in scope"),
+        ("Throughout, let x : Prop", "this Throughout binding (standing binders)"),
+        ("Throughout, suppose p, and p", "several Throughout suppositions (standing binders)")] do
       let failure ← try
         discard <| readStanding i source
         pure none
@@ -43,7 +43,7 @@ run_cmd liftTermElabM do
   for name in #[Name.anonymous, .str (.num (.str .anonymous "a.b") 7) "a.«b»", ← mkFreshUserName `binder] do
     unless headingNameFromJson (headingNameJson name) == .ok name do
       throwError "the transported name changed a component of {name}"
-  let input := Lean.Parser.mkInputContext "Throughout, let F be ℝ or ℂ." "<standing control>"
+  let input := Lean.Parser.mkInputContext "Throughout, let F be ℝ or ℂ" "<standing control>"
   let parser := Lean.Parser.andthenFn Lean.Parser.whitespace (Lean.Parser.categoryParser `command 0).fn
   let context : Lean.Parser.ParserModuleContext := {
     env

@@ -14,18 +14,18 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
-Throughout, let V be a vector space over F.
+Throughout, let F be ℝ or ℂ
+Throughout, let V be a vector space over F
 
 Definition 2.26 IsBasis (basis)
-  Let m ∈ ℕ and v : Fin m → V and U ⊆ V.
+  Let m ∈ ℕ and v : Fin m → V and U ⊆ V
   v is a basis of U (plural bases) iff
-    v is linearly independent ∧ v spans U.
+    v is linearly independent ∧ v spans U
 
 Theorem 2.28 isBasis_iff_unique (criterion for basis)
-  Let n ∈ ℕ and v : Fin n → V.
+  Let n ∈ ℕ and v : Fin n → V
   Then (v is a basis of V) ↔
-    ∀ u : V, ∃! a : Fin n → F, u = ∑ k, a k • v k.
+    ∀ u : V, ∃! a : Fin n → F, u = ∑ k, a k • v k
 Proof
   First suppose v is a basis of V
     Let u ∈ V
@@ -92,9 +92,9 @@ Proof
       := ⟨this, ‹Spans v Set.univ›⟩
 
 Theorem span_kept
-  Let n, r ∈ ℕ and v : Fin n → V and e : Fin r → Fin n.
-  Suppose for all j ∈ Fin n, j ∉ Set.range e → v j ∈ span (before v j).
-  Then span (v ∘ e) = span v.
+  Let n, r ∈ ℕ and v : Fin n → V and e : Fin r → Fin n
+  Suppose for all j ∈ Fin n, j ∉ Set.range e → v j ∈ span (before v j)
+  Then span (v ∘ e) = span v
 Proof
   We claim that (for all t ∈ ℕ, ∀ j : Fin n, j.val = t → v j ∈ span (v ∘ e))
     Let t ∈ ℕ
@@ -146,12 +146,12 @@ Proof
     := Arta.Almanac.Sets.subset_antisymm this ‹span v ⊆ span (v ∘ e)›
 
 Theorem reduce_to_basis_in
-  Let U ⊆ V and n ∈ ℕ and v : Fin n → V.
-  Suppose v spans U.
+  Let U ⊆ V and n ∈ ℕ and v : Fin n → V
+  Suppose v spans U
   Then ∃ r : ℕ, ∃ e : Fin r → Fin n,
     e is strictly increasing ∧
     (∀ j, j ∈ Set.range e ↔ v j ∉ span (before v j)) ∧
-    (v ∘ e) is a basis of U.
+    (v ∘ e) is a basis of U
 Proof
   Define kept = fun j : Fin n ↦ v j ∉ span (before v j)
   Choose r ∈ ℕ such that ∃ e : Fin r → Fin n,
@@ -217,10 +217,10 @@ Proof
       this, ‹Spans B U›⟩
 
 Theorem 2.30 spanning_contains_basis (every spanning list contains a basis)
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v spans V.
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v spans V
   Then ∃ m : ℕ, ∃ e : Fin m → Fin n,
-    e is strictly increasing ∧ (v ∘ e) is a basis of V.
+    e is strictly increasing ∧ (v ∘ e) is a basis of V
 Proof
   Choose m ∈ ℕ such that ∃ e : Fin m → Fin n,
       e is strictly increasing ∧
@@ -240,9 +240,9 @@ Proof
       ‹StrictMono e ∧ (∀ j, j ∈ Set.range e ↔ v j ∉ span (before v j)) ∧ IsBasis (v ∘ e) Set.univ›.2.2⟩
 
 Theorem finite_basis
-  Let U ⊆ V.
-  Suppose U is finite-dimensional.
-  Then ∃ m : ℕ, ∃ v : Fin m → V, v is a basis of U.
+  Let U ⊆ V
+  Suppose U is finite-dimensional
+  Then ∃ m : ℕ, ∃ v : Fin m → V, v is a basis of U
 Proof
   Choose n ∈ ℕ such that ∃ w : Fin n → V, w spans U
     := ‹IsFiniteDimensional U›
@@ -266,18 +266,18 @@ Proof
       ‹StrictMono e ∧ (∀ j, j ∈ Set.range e ↔ w j ∉ span (before w j)) ∧ IsBasis (w ∘ e) U›.2.2⟩
 
 Theorem 2.31 exists_basis (basis of finite-dimensional vector space)
-  Suppose V is finite-dimensional.
-  Then ∃ m : ℕ, ∃ v : Fin m → V, v is a basis of V.
+  Suppose V is finite-dimensional
+  Then ∃ m : ℕ, ∃ v : Fin m → V, v is a basis of V
 Proof
   By finite_basis, ∃ m : ℕ, ∃ v : Fin m → V, v is a basis of V, as desired
     := finite_basis (U := Set.univ) ‹IsFiniteDimensional V›
 
 Theorem basis_of_eq_comp_equiv
-  Let U ⊆ V and r, s ∈ ℕ and u : Fin s → V and v : Fin r → V.
-  Let e : Fin s ≃ Fin r.
-  Suppose v is a basis of U.
-  Suppose u = v ∘ e.
-  Then u is a basis of U.
+  Let U ⊆ V and r, s ∈ ℕ and u : Fin s → V and v : Fin r → V
+  Let e : Fin s ≃ Fin r
+  Suppose v is a basis of U
+  Suppose u = v ∘ e
+  Then u is a basis of U
 Proof
   We claim that (u is linearly independent)
     Let a ∈ Fin s → F
@@ -330,13 +330,13 @@ Proof
     := ⟨‹LinIndep u›, this⟩
 
 Theorem extend_basis_in
-  Let U ⊆ V.
-  Suppose U is finite-dimensional.
-  Let m ∈ ℕ and u : Fin m → V.
-  Suppose u is linearly independent.
-  Suppose ∀ k, u k ∈ U.
+  Let U ⊆ V
+  Suppose U is finite-dimensional
+  Let m ∈ ℕ and u : Fin m → V
+  Suppose u is linearly independent
+  Suppose ∀ k, u k ∈ U
   Then ∃ n : ℕ, ∃ w : Fin n → V,
-    (the list u 0, …, u (m - 1), w 0, …, w (n - 1)) is a basis of U.
+    (the list u 0, …, u (m - 1), w 0, …, w (n - 1)) is a basis of U
 Proof
   Choose n ∈ ℕ such that ∃ w : Fin n → V, w spans U
     := ‹IsFiniteDimensional U›
@@ -410,11 +410,11 @@ Proof
     := ⟨r', w', this⟩
 
 Theorem 2.32 extend_to_basis (every linearly independent list extends to a basis)
-  Suppose V is finite-dimensional.
-  Let m ∈ ℕ and u : Fin m → V.
-  Suppose u is linearly independent.
+  Suppose V is finite-dimensional
+  Let m ∈ ℕ and u : Fin m → V
+  Suppose u is linearly independent
   Then ∃ n : ℕ, ∃ w : Fin n → V,
-    (the list u 0, …, u (m - 1), w 0, …, w (n - 1)) is a basis of V.
+    (the list u 0, …, u (m - 1), w 0, …, w (n - 1)) is a basis of V
 Proof
   We claim that (for all k ∈ Fin m, u k ∈ V)
     Let k ∈ Fin m
@@ -426,11 +426,11 @@ Proof
       ‹LinIndep u› this
 
 Theorem 2.33 exists_direct_complement (every subspace of V is part of a direct sum equal to V)
-  Suppose V is finite-dimensional.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
+  Suppose V is finite-dimensional
+  Let U ⊆ V
+  Suppose U is a subspace of V
   Then ∃ W : Set V, (W is a subspace of V) ∧
-    sum_space ![U, W] = Set.univ ∧ (![U, W] is a direct sum).
+    sum_space ![U, W] = Set.univ ∧ (![U, W] is a direct sum)
 Proof
   By 2.25, U is finite-dimensional
     := subspace_finite_dimensional ‹IsFiniteDimensional V› ‹Subspace U›

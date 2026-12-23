@@ -11,45 +11,45 @@ namespace Corpus.Axler
 arta_book source Axler2024
 
 Definition 9.68 BilinearFunctional (bilinear functional)
-  Let F be ℝ or ℂ.
-  Let V and W be vector spaces over F.
+  Let F be ℝ or ℂ
+  Let V and W be vector spaces over F
   A bilinear functional on V and W is a function β : V → W → F such that
     (additivity in the first slot) for all u, v ∈ V and w ∈ W, β (u + v) w = β u w + β v w;
     (homogeneity in the first slot) for all a ∈ F and v ∈ V and w ∈ W, β (a • v) w = a ⋅ β v w;
     (additivity in the second slot) for all v ∈ V and u, w ∈ W, β v (u + w) = β v u + β v w;
-    (homogeneity in the second slot) for all a ∈ F and v ∈ V and w ∈ W, β v (a • w) = a ⋅ β v w.
+    (homogeneity in the second slot) for all a ∈ F and v ∈ V and w ∈ W, β v (a • w) = a ⋅ β v w
 
 Definition IsLinearInFirstSlot (linearity in the first slot)
-  Let F be ℝ or ℂ.
-  Let X and U be vector spaces over F.
-  Let Z be a set.
-  Let g : X → Z → U.
+  Let F be ℝ or ℂ
+  Let X and U be vector spaces over F
+  Let Z be a set
+  Let g : X → Z → U
   g is linear in the first slot iff
     (∀ u v : X, ∀ w : Z, g (u + v) w = g u w + g v w) ∧
-    ∀ a : F, ∀ v : X, ∀ w : Z, g (a • v) w = a • g v w.
+    ∀ a : F, ∀ v : X, ∀ w : Z, g (a • v) w = a • g v w
 
 Definition IsLinearInSecondSlot (linearity in the second slot)
-  Let F be ℝ or ℂ.
-  Let Y and U be vector spaces over F.
-  Let Z be a set.
-  Let g : Z → Y → U.
+  Let F be ℝ or ℂ
+  Let Y and U be vector spaces over F
+  Let Z be a set
+  Let g : Z → Y → U
   g is linear in the second slot iff
     (∀ v : Z, ∀ u w : Y, g v (u + w) = g v u + g v w) ∧
-    ∀ a : F, ∀ v : Z, ∀ w : Y, g v (a • w) = a • g v w.
+    ∀ a : F, ∀ v : Z, ∀ w : Y, g v (a • w) = a • g v w
 
 section BinaryTensors
 
-Throughout, let F be ℝ or ℂ.
-Throughout, let V be a vector space over F.
-Throughout, let W be a vector space over F.
+Throughout, let F be ℝ or ℂ
+Throughout, let V be a vector space over F
+Throughout, let W be a vector space over F
 
 Definition bilinear_functionals (9.68 vector space of bilinear functionals)
-  Define bilinear_functionals = BilinearFunctional V W.
+  Define bilinear_functionals = BilinearFunctional V W
 
 Theorem bilinear_functional_ext
-  Let α, β ∈ BilinearFunctional V W.
-  Suppose ∀ v : V, ∀ w : W, α v w = β v w.
-  Then α = β.
+  Let α, β ∈ BilinearFunctional V W
+  Suppose ∀ v : V, ∀ w : W, α v w = β v w
+  Then α = β
 Proof
   We have α.toFun = β.toFun using Arta.Almanac.Functions.equal_two_variables
     := Arta.Almanac.Functions.equal_two_variables ‹∀ v : V, ∀ w : W, α v w = β v w›
@@ -61,7 +61,7 @@ Proof
 
 Definition functional_zero (zero bilinear functional)
   Define functional_zero to be the unique β ∈ BilinearFunctional V W such that
-    ∀ v : V, ∀ w : W, β v w = 0.
+    ∀ v : V, ∀ w : W, β v w = 0
 Proof of existence and uniqueness
   We claim that (∀ u v : V, ∀ w : W, (0 : F) = (0 : F) + (0 : F))
     Let u, v ∈ V
@@ -103,9 +103,9 @@ noncomputable instance functionalZero {F : RealOrComplex} {V W : Type*}
   ⟨_root_.Corpus.Axler.functional_zero⟩
 
 Definition functional_add (addition of bilinear functionals)
-  Let α, β ∈ BilinearFunctional V W.
+  Let α, β ∈ BilinearFunctional V W
   Define α + β to be the unique γ ∈ BilinearFunctional V W such that
-    ∀ v : V, ∀ w : W, γ v w = α v w + β v w.
+    ∀ v : V, ∀ w : W, γ v w = α v w + β v w
 Proof of existence and uniqueness
   Define f = fun (v : V) (w : W) ↦ α v w + β v w
   We claim that (∀ u v : V, ∀ w : W, α (u + v) w + β (u + v) w = (α u w + β u w) + (α v w + β v w))
@@ -153,9 +153,9 @@ Proof of existence and uniqueness
       := bilinear_functional_ext this
 
 Definition functional_smul (scalar multiplication of bilinear functionals)
-  Let a ∈ F and α ∈ BilinearFunctional V W.
+  Let a ∈ F and α ∈ BilinearFunctional V W
   Define a • α to be the unique β ∈ BilinearFunctional V W such that
-    ∀ v : V, ∀ w : W, β v w = a ⋅ α v w.
+    ∀ v : V, ∀ w : W, β v w = a ⋅ α v w
 Proof of existence and uniqueness
   Define f = fun (v : V) (w : W) ↦ a ⋅ α v w
   We claim that (∀ u v : V, ∀ w : W, a ⋅ α (u + v) w = (a ⋅ α u w) + (a ⋅ α v w))
@@ -209,29 +209,29 @@ noncomputable instance functionalSMul {F : RealOrComplex} {V W : Type*}
     [VectorSpace V F] [VectorSpace W F] : SMul F (BilinearFunctional V W) := ⟨functional_smul⟩
 
 Theorem functional_zero_apply
-  Let v ∈ V and w ∈ W.
-  Then (0 : BilinearFunctional V W) v w = 0.
+  Let v ∈ V and w ∈ W
+  Then (0 : BilinearFunctional V W) v w = 0
 Proof
   The desired result follows from the definition of functional_zero
     := functional_zero_spec v w
 
 Theorem functional_add_apply
-  Let α, β ∈ BilinearFunctional V W and v ∈ V and w ∈ W.
-  Then (α + β) v w = α v w + β v w.
+  Let α, β ∈ BilinearFunctional V W and v ∈ V and w ∈ W
+  Then (α + β) v w = α v w + β v w
 Proof
   The desired result follows from the definition of functional_add
     := functional_add_spec α β v w
 
 Theorem functional_smul_apply
-  Let a ∈ F and α ∈ BilinearFunctional V W and v ∈ V and w ∈ W.
-  Then (a • α) v w = a ⋅ α v w.
+  Let a ∈ F and α ∈ BilinearFunctional V W and v ∈ V and w ∈ W
+  Then (a • α) v w = a ⋅ α v w
 Proof
   The desired result follows from the definition of functional_smul
     := functional_smul_spec a α v w
 
 Theorem bilinear_functionals_vector_space (bilinear functionals form a vector space)
   (BilinearFunctional V W), with the additive identity, addition and scalar multiplication,
-    is a vector space over F.
+    is a vector space over F
 Proof
   We claim that (∀ α β : BilinearFunctional V W, α + β = β + α)
     Let α, β ∈ BilinearFunctional V W
@@ -356,13 +356,13 @@ Proof
       ‹∀ a : F, ∀ α β : BilinearFunctional V W, a • (α + β) = a • α + a • β›, this⟩
 
 Theorem bilinear_function_left_combination
-  Let U be a vector space over F.
-  Let Z be a set.
-  Let g : V → Z → U.
-  Suppose ∀ u v : V, ∀ w : Z, g (u + v) w = g u w + g v w.
-  Suppose ∀ a : F, ∀ v : V, ∀ w : Z, g (a • v) w = a • g v w.
-  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and w ∈ Z.
-  Then g (∑ k, a k • e k) w = ∑ k, a k • g (e k) w.
+  Let U be a vector space over F
+  Let Z be a set
+  Let g : V → Z → U
+  Suppose ∀ u v : V, ∀ w : Z, g (u + v) w = g u w + g v w
+  Suppose ∀ a : F, ∀ v : V, ∀ w : Z, g (a • v) w = a • g v w
+  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and w ∈ Z
+  Then g (∑ k, a k • e k) w = ∑ k, a k • g (e k) w
 Proof
   Note that g is linear in the first slot
     := ⟨‹∀ u v : V, ∀ w : Z, g (u + v) w = g u w + g v w›,
@@ -386,13 +386,13 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun k _ ↦ this k)
 
 Theorem bilinear_function_right_combination
-  Let U be a vector space over F.
-  Let Z be a set.
-  Let g : Z → W → U.
-  Suppose ∀ v : Z, ∀ u w : W, g v (u + w) = g v u + g v w.
-  Suppose ∀ a : F, ∀ v : Z, ∀ w : W, g v (a • w) = a • g v w.
-  Let n ∈ ℕ and e : Fin n → W and a : Fin n → F and w ∈ Z.
-  Then g w (∑ k, a k • e k) = ∑ k, a k • g w (e k).
+  Let U be a vector space over F
+  Let Z be a set
+  Let g : Z → W → U
+  Suppose ∀ v : Z, ∀ u w : W, g v (u + w) = g v u + g v w
+  Suppose ∀ a : F, ∀ v : Z, ∀ w : W, g v (a • w) = a • g v w
+  Let n ∈ ℕ and e : Fin n → W and a : Fin n → F and w ∈ Z
+  Then g w (∑ k, a k • e k) = ∑ k, a k • g w (e k)
 Proof
   Note that g is linear in the second slot
     := ⟨‹∀ v : Z, ∀ u w : W, g v (u + w) = g v u + g v w›,
@@ -416,27 +416,27 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun k _ ↦ this k)
 
 Theorem bilinear_left_combination
-  Let β ∈ BilinearFunctional V W.
-  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and w ∈ W.
-  Then β (∑ k, a k • e k) w = ∑ k, a k ⋅ β (e k) w.
+  Let β ∈ BilinearFunctional V W
+  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and w ∈ W
+  Then β (∑ k, a k • e k) w = ∑ k, a k ⋅ β (e k) w
 Proof
   By bilinear_function_left_combination, the desired result holds
     := bilinear_function_left_combination β.additivity_in_the_first_slot β.homogeneity_in_the_first_slot e a w
 
 Theorem bilinear_right_combination
-  Let β ∈ BilinearFunctional V W.
-  Let n ∈ ℕ and e : Fin n → W and a : Fin n → F and w ∈ V.
-  Then β w (∑ k, a k • e k) = ∑ k, a k ⋅ β w (e k).
+  Let β ∈ BilinearFunctional V W
+  Let n ∈ ℕ and e : Fin n → W and a : Fin n → F and w ∈ V
+  Then β w (∑ k, a k • e k) = ∑ k, a k ⋅ β w (e k)
 Proof
   By bilinear_function_right_combination, the desired result holds
     := bilinear_function_right_combination β.additivity_in_the_second_slot β.homogeneity_in_the_second_slot e a w
 
 Theorem bilinear_basis_expansion
-  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W.
-  Suppose e is a basis of V.
-  Suppose f is a basis of W.
-  Let β ∈ BilinearFunctional V W and v ∈ V and w ∈ W.
-  Then β v w = ∑ i, dualBasis e i v ⋅ ∑ j, dualBasis f j w ⋅ β (e i) (f j).
+  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W
+  Suppose e is a basis of V
+  Suppose f is a basis of W
+  Let β ∈ BilinearFunctional V W and v ∈ V and w ∈ W
+  Then β v w = ∑ i, dualBasis e i v ⋅ ∑ j, dualBasis f j w ⋅ β (e i) (f j)
 Proof
   Define a = fun i ↦ dualBasis e i v
   Define b = fun j ↦ dualBasis f j w
@@ -458,12 +458,12 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun i _ ↦ this i)
 
 Theorem bilinear_ext_on_bases
-  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W.
-  Suppose e is a basis of V.
-  Suppose f is a basis of W.
-  Let α, β ∈ BilinearFunctional V W.
-  Suppose ∀ i j, α (e i) (f j) = β (e i) (f j).
-  Then α = β.
+  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W
+  Suppose e is a basis of V
+  Suppose f is a basis of W
+  Let α, β ∈ BilinearFunctional V W
+  Suppose ∀ i j, α (e i) (f j) = β (e i) (f j)
+  Then α = β
 Proof
   We claim that (∀ v : V, ∀ w : W, α v w = β v w)
     Let v ∈ V
@@ -495,11 +495,11 @@ Proof
     := bilinear_functional_ext this
 
 Theorem bilinear_prescribed_basis
-  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W.
-  Suppose e is a basis of V.
-  Suppose f is a basis of W.
-  Let A : Fin m → Fin n → F.
-  Then ∃ β : BilinearFunctional V W, ∀ i j, β (e i) (f j) = A i j.
+  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W
+  Suppose e is a basis of V
+  Suppose f is a basis of W
+  Let A : Fin m → Fin n → F
+  Then ∃ β : BilinearFunctional V W, ∀ i j, β (e i) (f j) = A i j
 Proof
   We claim that (∀ i : Fin m, ∃ τ : Dual (V := W), ∀ j, τ (f j) = A i j)
     Let i ∈ Fin m
@@ -551,11 +551,11 @@ Proof
     := by rw [this, ‹∀ i, S (e i) = τ i› i]; exact ‹∀ i j, τ i (f j) = A i j› i j
 
 Theorem finite_dimension_of_invertible
-  Let U be a vector space over F.
-  Let S be a linear map from U to V.
-  Suppose S is invertible.
-  Suppose V is finite-dimensional.
-  Then U is finite-dimensional ∧ dim U = dim V.
+  Let U be a vector space over F
+  Let S be a linear map from U to V
+  Suppose S is invertible
+  Suppose V is finite-dimensional
+  Then U is finite-dimensional ∧ dim U = dim V
 Proof
   We claim that (∀ u : U, u ∈ range (inverse S))
     Let u ∈ U
@@ -574,9 +574,9 @@ Proof
     := ⟨‹IsFiniteDimensional U›, this⟩
 
 Theorem functional_evaluation_linear
-  Let v ∈ V and w ∈ W.
+  Let v ∈ V and w ∈ W
   Then ∃ R : LinearMap (BilinearFunctional V W) F,
-    ∀ β : BilinearFunctional V W, R β = β v w.
+    ∀ β : BilinearFunctional V W, R β = β v w
 Proof
   Define evaluate = fun β : BilinearFunctional V W ↦ β v w
   We have ∀ α β : BilinearFunctional V W, evaluate (α + β) = evaluate α + evaluate β
@@ -589,10 +589,10 @@ Proof
       this⟩, fun _ ↦ rfl⟩
 
 Theorem independent_dual_coordinates
-  Suppose V is finite-dimensional.
-  Let m ∈ ℕ and e : Fin m → V.
-  Suppose e is linearly independent.
-  Then ∃ φ : Fin m → Dual, ∀ i j, φ i (e j) = if j = i then 1 else 0.
+  Suppose V is finite-dimensional
+  Let m ∈ ℕ and e : Fin m → V
+  Suppose e is linearly independent
+  Then ∃ φ : Fin m → Dual, ∀ i j, φ i (e j) = if j = i then 1 else 0
 Proof
   Choose n ∈ ℕ such that ∃ w : Fin n → V,
       (Fin.append e w) is a basis of V using 2.32
@@ -623,9 +623,9 @@ Proof
     := Classical.axiomOfChoice this
 
 Theorem separating_functionals_independent
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose ∀ i : Fin n, ∃ φ : Dual, ∀ j, φ (e j) = if j = i then 1 else 0.
-  Then e is linearly independent.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose ∀ i : Fin n, ∃ φ : Dual, ∀ j, φ (e j) = if j = i then 1 else 0
+  Then e is linearly independent
 Proof
   By definition, it suffices to show that ∀ a : Fin n → F, (∑ j, a j • e j) = 0 → ∀ i, a i = 0
   Let a ∈ Fin n → F
@@ -654,15 +654,15 @@ Proof
 
 section FiniteDimensional
 
-Throughout, suppose V is finite-dimensional.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose V ≠ {0}.
-Throughout, suppose W ≠ {0}.
+Throughout, suppose V is finite-dimensional
+Throughout, suppose W is finite-dimensional
+Throughout, suppose V ≠ {0}
+Throughout, suppose W ≠ {0}
 
 Theorem bilinear_functionals_finite_dimension
   (Set.univ : Set (BilinearFunctional V W)) is finite-dimensional ∧
     dim (Set.univ : Set (BilinearFunctional V W)) =
-      dim V ⋅ dim W.
+      dim V ⋅ dim W
 Proof
   Choose e ∈ Fin (dim V) → V such that e is a basis of V
       using basis_at_dimension
@@ -744,7 +744,7 @@ Proof
 
 Theorem 9.70 dim_bilinear_functionals (dimension of the vector space of bilinear functionals)
   dim (Set.univ : Set (BilinearFunctional V W)) =
-    dim V ⋅ dim W.
+    dim V ⋅ dim W
 Proof
   By bilinear_functionals_finite_dimension, the desired result holds
     := (bilinear_functionals_finite_dimension ‹IsFiniteDimensional V›
@@ -754,12 +754,12 @@ end FiniteDimensional
 
 @[reducible]
 Definition 9.71 TensorSpace (tensor product of two vector spaces)
-  Define TensorSpace = BilinearFunctional (Dual (V := V)) (Dual (V := W)).
+  Define TensorSpace = BilinearFunctional (Dual (V := V)) (Dual (V := W))
 
 Definition tensor (9.71 tensor product of two vectors)
-  Let v ∈ V and w ∈ W.
+  Let v ∈ V and w ∈ W
   Define v ⊗ w, grouping as ⋅ does, to be the unique t ∈ TensorSpace (V := V) (W := W) such that
-    ∀ φ : Dual, ∀ τ : Dual (V := W), t φ τ = φ v ⋅ τ w.
+    ∀ φ : Dual, ∀ τ : Dual (V := W), t φ τ = φ v ⋅ τ w
 Proof of existence and uniqueness
   Define f = fun (φ : Dual) (τ : Dual (V := W)) ↦ φ v ⋅ τ w
   We claim that (∀ φ ψ : Dual, ∀ τ : Dual (V := W),
@@ -813,10 +813,10 @@ Proof of existence and uniqueness
       := bilinear_functional_ext this
 
 Theorem 9.72 dim_tensor (dimension of the tensor product of two vector spaces)
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Suppose V ≠ {0} and W ≠ {0}.
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Suppose V ≠ {0} and W ≠ {0}
   Then dim (Set.univ : Set (TensorSpace (V := V) (W := W))) =
-    dim V ⋅ dim W.
+    dim V ⋅ dim W
 Proof
   By 3.111, (Set.univ : Set (Dual (V := V))) is finite-dimensional
     := (dim_dual ‹IsFiniteDimensional V›).1
@@ -838,11 +838,11 @@ Proof
       (dim_dual ‹IsFiniteDimensional W›).2] at this; exact this
 
 Theorem 9.73 tensor_bilinear (bilinearity of tensor product)
-  Let v, v₁, v₂ ∈ V and w, w₁, w₂ ∈ W and a ∈ F.
+  Let v, v₁, v₂ ∈ V and w, w₁, w₂ ∈ W and a ∈ F
   Then the following hold:
     (additivity in the first slot) (v₁ + v₂) ⊗ w = v₁ ⊗ w + v₂ ⊗ w;
     (additivity in the second slot) v ⊗ (w₁ + w₂) = v ⊗ w₁ + v ⊗ w₂;
-    (homogeneity) a • (v ⊗ w) = (a • v) ⊗ w ∧ (a • v) ⊗ w = v ⊗ (a • w).
+    (homogeneity) a • (v ⊗ w) = (a • v) ⊗ w ∧ (a • v) ⊗ w = v ⊗ (a • w)
 Proof
   We claim that ((v₁ + v₂) ⊗ w = v₁ ⊗ w + v₂ ⊗ w)
     We claim that (∀ φ : Dual, ∀ τ : Dual (V := W),
@@ -908,18 +908,18 @@ Proof
       ‹a • (v ⊗ w) = (a • v) ⊗ w›, this⟩
 
 Definition tensorList (list of pairwise tensor products)
-  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W.
+  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W
   Define tensorList e f = fun k : Fin (m ⋅ n) ↦
-    e ((finProdFinEquiv.symm k).1) ⊗ f ((finProdFinEquiv.symm k).2).
+    e ((finProdFinEquiv.symm k).1) ⊗ f ((finProdFinEquiv.symm k).2)
 
 Theorem 9.74 tensor_basis (basis of a tensor product)
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Suppose V ≠ {0} and W ≠ {0}.
-  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W.
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Suppose V ≠ {0} and W ≠ {0}
+  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W
   Then the following hold:
     (a) (e is linearly independent) → (f is linearly independent) → (tensorList e f) is linearly independent;
     (b) (e is a basis of V) → (f is a basis of W) →
-      (tensorList e f) is a basis of (Set.univ : Set (TensorSpace (V := V))).
+      (tensorList e f) is a basis of (Set.univ : Set (TensorSpace (V := V)))
 Proof
   We claim that ((e is linearly independent) → (f is linearly independent) → (tensorList e f) is linearly independent),
       and call this independence
@@ -982,18 +982,18 @@ Proof
     := ⟨independence, this⟩
 
 Definition 9.77 BilinearMap (bilinear map)
-  Let U be a vector space over F.
+  Let U be a vector space over F
   A bilinear map from V and W to U is a function Γ : V → W → U such that
     (additivity in the first slot) for all u, v ∈ V and w ∈ W, Γ (u + v) w = Γ u w + Γ v w;
     (homogeneity in the first slot) for all a ∈ F and v ∈ V and w ∈ W, Γ (a • v) w = a • Γ v w;
     (additivity in the second slot) for all v ∈ V and u, w ∈ W, Γ v (u + w) = Γ v u + Γ v w;
-    (homogeneity in the second slot) for all a ∈ F and v ∈ V and w ∈ W, Γ v (a • w) = a • Γ v w.
+    (homogeneity in the second slot) for all a ∈ F and v ∈ V and w ∈ W, Γ v (a • w) = a • Γ v w
 
 Theorem bilinear_map_ext
-  Let U be a vector space over F.
-  Let Γ, Δ ∈ BilinearMap (V := V) (W := W) U.
-  Suppose ∀ v : V, ∀ w : W, Γ v w = Δ v w.
-  Then Γ = Δ.
+  Let U be a vector space over F
+  Let Γ, Δ ∈ BilinearMap (V := V) (W := W) U
+  Suppose ∀ v : V, ∀ w : W, Γ v w = Δ v w
+  Then Γ = Δ
 Proof
   We have Γ.toFun = Δ.toFun using Arta.Almanac.Functions.equal_two_variables
     := Arta.Almanac.Functions.equal_two_variables ‹∀ v : V, ∀ w : W, Γ v w = Δ v w›
@@ -1004,12 +1004,12 @@ Proof
       Δ.additivity_in_the_second_slot Δ.homogeneity_in_the_second_slot).mpr this
 
 Theorem bilinear_map_basis_expansion
-  Let U be a vector space over F.
-  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W.
-  Suppose e is a basis of V.
-  Suppose f is a basis of W.
-  Let β ∈ BilinearMap (V := V) (W := W) U and v ∈ V and w ∈ W.
-  Then β v w = ∑ i, dualBasis e i v • ∑ j, dualBasis f j w • β (e i) (f j).
+  Let U be a vector space over F
+  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W
+  Suppose e is a basis of V
+  Suppose f is a basis of W
+  Let β ∈ BilinearMap (V := V) (W := W) U and v ∈ V and w ∈ W
+  Then β v w = ∑ i, dualBasis e i v • ∑ j, dualBasis f j w • β (e i) (f j)
 Proof
   Define a = fun i ↦ dualBasis e i v
   Define b = fun j ↦ dualBasis f j w
@@ -1036,13 +1036,13 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun i _ ↦ this i)
 
 Theorem bilinear_map_ext_on_bases
-  Let U be a vector space over F.
-  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W.
-  Suppose e is a basis of V.
-  Suppose f is a basis of W.
-  Let α, β ∈ BilinearMap (V := V) (W := W) U.
-  Suppose ∀ i j, α (e i) (f j) = β (e i) (f j).
-  Then α = β.
+  Let U be a vector space over F
+  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W
+  Suppose e is a basis of V
+  Suppose f is a basis of W
+  Let α, β ∈ BilinearMap (V := V) (W := W) U
+  Suppose ∀ i j, α (e i) (f j) = β (e i) (f j)
+  Then α = β
 Proof
   We claim that (∀ v : V, ∀ w : W, α v w = β v w)
     Let v ∈ V
@@ -1074,9 +1074,9 @@ Proof
     := bilinear_map_ext this
 
 Theorem tensor_composition
-  Let U be a vector space over F.
-  Let T be a linear map from (TensorSpace (V := V) (W := W)) to U.
-  Then ∃! Γ : BilinearMap (V := V) (W := W) U, ∀ v : V, ∀ w : W, Γ v w = T (v ⊗ w).
+  Let U be a vector space over F
+  Let T be a linear map from (TensorSpace (V := V) (W := W)) to U
+  Then ∃! Γ : BilinearMap (V := V) (W := W) U, ∀ v : V, ∀ w : W, Γ v w = T (v ⊗ w)
 Proof
   Define evaluate = fun (v : V) (w : W) ↦ T (v ⊗ w)
   We claim that (∀ u v : V, ∀ w : W, evaluate (u + v) w = evaluate u w + evaluate v w)
@@ -1133,8 +1133,8 @@ Proof
       := bilinear_map_ext this
 
 Theorem tensorList_pair
-  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W and i ∈ Fin m and j ∈ Fin n.
-  Then tensorList e f (finProdFinEquiv (i, j)) = e i ⊗ f j.
+  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W and i ∈ Fin m and j ∈ Fin n
+  Then tensorList e f (finProdFinEquiv (i, j)) = e i ⊗ f j
 Proof
   We have finProdFinEquiv.symm (finProdFinEquiv (i, j)) = (i, j) using Arta.Almanac.FiniteSets.inverse_apply
     := Arta.Almanac.FiniteSets.inverse_apply finProdFinEquiv (i, j)
@@ -1142,16 +1142,16 @@ Proof
     := by simp only [tensorList, this]
 
 Theorem 9.79 tensor_universal_property (converting bilinear maps to linear maps)
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Suppose V ≠ {0} and W ≠ {0}.
-  Let U be a vector space over F.
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Suppose V ≠ {0} and W ≠ {0}
+  Let U be a vector space over F
   Then the following hold:
     (a) ∀ Γ : BilinearMap U,
       ∃! R : LinearMap (TensorSpace (V := V) (W := W)) U,
         ∀ v : V, ∀ w : W, R (v ⊗ w) = Γ v w;
     (b) ∀ T : LinearMap (TensorSpace (V := V)) U,
       ∃! Γ : BilinearMap (V := V) (W := W) U,
-        ∀ v : V, ∀ w : W, Γ v w = T (v ⊗ w).
+        ∀ v : V, ∀ w : W, Γ v w = T (v ⊗ w)
 Proof
   We claim that (∀ Γ : BilinearMap U,
       ∃! R : LinearMap (TensorSpace (V := V) (W := W)) U,
@@ -1241,10 +1241,10 @@ open Corpus.Axler hiding Injective Surjective
 open Arta.Almanac.Functions
 
 Theorem basis_coordinate_map
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
   Then ∃ T : LinearMap V (Fin n → F),
-    (∀ v : V, ∀ k, T v k = dualBasis e k v) ∧ (T is injective).
+    (∀ v : V, ∀ k, T v k = dualBasis e k v) ∧ (T is injective)
 Proof
   Define coordinates = fun (v : V) (k : Fin n) ↦ dualBasis e k v
   We claim that (∀ u v : V, coordinates (u + v) = coordinates u + coordinates v)
@@ -1288,11 +1288,11 @@ Proof
     := ⟨‹∀ v : V, ∀ k, T v k = dualBasis e k v›, this⟩
 
 Theorem inner_product_pullback
-  Let T be a linear map from V to W.
-  Suppose T is injective.
-  Let p : W → W → F.
-  Suppose p is an inner product on W.
-  Then (fun u v : V ↦ p (T u) (T v)) is an inner product on V.
+  Let T be a linear map from V to W
+  Suppose T is injective
+  Let p : W → W → F
+  Suppose p is an inner product on W
+  Then (fun u v : V ↦ p (T u) (T v)) is an inner product on V
 Proof
   We claim that (∀ v : V, p (T v) (T v) = 0 ↔ v = 0)
     Let v ∈ V
@@ -1342,9 +1342,9 @@ Proof
       ‹∀ a : F, ∀ u v : V, p (T (a • u)) (T v) = a ⋅ p (T u) (T v)›, this⟩
 
 Theorem basis_coordinate_inner_product
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Then (fun u v : V ↦ ∑ k, dualBasis e k u ⋅ star (dualBasis e k v)) is an inner product on V.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Then (fun u v : V ↦ ∑ k, dualBasis e k u ⋅ star (dualBasis e k v)) is an inner product on V
 Proof
   Choose T ∈ LinearMap V (Fin n → F) such that
       (∀ v : V, ∀ k, T v k = dualBasis e k v) ∧ (T is injective) using basis_coordinate_map
@@ -1360,12 +1360,12 @@ Proof
     := by rw [this] at pulledInner; exact pulledInner
 
 Theorem inner_product_first_expansion
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Let p : V → V → F.
-  Suppose (p) is an inner product on V.
-  Let u, v ∈ V.
-  Then p u v = ∑ k, dualBasis e k u ⋅ p (e k) v.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Let p : V → V → F
+  Suppose (p) is an inner product on V
+  Let u, v ∈ V
+  Then p u v = ∑ k, dualBasis e k u ⋅ p (e k) v
 Proof
   By bilinear_function_left_combination, p (∑ k, dualBasis e k u • e k) v =
       ∑ k, dualBasis e k u ⋅ p (e k) v
@@ -1375,12 +1375,12 @@ Proof
     := by rw [← dualBasis_coefficients ‹IsBasis e Set.univ› u] at this; exact this
 
 Theorem inner_product_ext_on_basis
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Let p, q : V → V → F.
-  Suppose (p) is an inner product on V and (q) is an inner product on V.
-  Suppose ∀ i j, p (e i) (e j) = q (e i) (e j).
-  Then p = q.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Let p, q : V → V → F
+  Suppose (p) is an inner product on V and (q) is an inner product on V
+  Suppose ∀ i j, p (e i) (e j) = q (e i) (e j)
+  Then p = q
 Proof
   We claim that (∀ u : V, ∀ j, p u (e j) = q u (e j))
     Let u ∈ V
@@ -1425,13 +1425,13 @@ Proof
     := Arta.Almanac.Functions.equal_two_variables this
 
 Theorem tensor_basis_coordinates
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Suppose V ≠ {0} and W ≠ {0}.
-  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W.
-  Suppose e is a basis of V and f is a basis of W.
-  Let k ∈ Fin (m ⋅ n) and v ∈ V and w ∈ W.
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Suppose V ≠ {0} and W ≠ {0}
+  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W
+  Suppose e is a basis of V and f is a basis of W
+  Let k ∈ Fin (m ⋅ n) and v ∈ V and w ∈ W
   Then dualBasis (tensorList e f) k (v ⊗ w) =
-    dualBasis e (finProdFinEquiv.symm k).1 v ⋅ dualBasis f (finProdFinEquiv.symm k).2 w.
+    dualBasis e (finProdFinEquiv.symm k).1 v ⋅ dualBasis f (finProdFinEquiv.symm k).2 w
 Proof
   Define index = finProdFinEquiv.symm k
   By 9.74, (tensorList e f) is a basis of (Set.univ : Set (TensorSpace (V := V)))
@@ -1466,11 +1466,11 @@ Proof
       exact tensor_spec v w (dualBasis e index.1) (dualBasis f index.2)
 
 Theorem orthonormal_basis_coordinates
-  Let V be an inner product space over F.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose IsOrthonormalBasis V e.
-  Let v ∈ V and k ∈ Fin n.
-  Then dualBasis e k v = ⟪v, e k⟫.
+  Let V be an inner product space over F
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose IsOrthonormalBasis V e
+  Let v ∈ V and k ∈ Fin n
+  Then dualBasis e k v = ⟪v, e k⟫
 Proof
   Define a = fun j ↦ dualBasis e j v
   Define b = fun j ↦ ⟪v, e j⟫
@@ -1486,11 +1486,11 @@ Proof
     := congrFun this k
 
 Theorem orthonormal_coordinate_inner_product
-  Let V be an inner product space over F.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose IsOrthonormalBasis V e.
-  Let u, v ∈ V.
-  Then (∑ k, dualBasis e k u ⋅ star (dualBasis e k v)) = ⟪u, v⟫.
+  Let V be an inner product space over F
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose IsOrthonormalBasis V e
+  Let u, v ∈ V
+  Then (∑ k, dualBasis e k u ⋅ star (dualBasis e k v)) = ⟪u, v⟫
 Proof
   We claim that (∀ k, dualBasis e k u ⋅ star (dualBasis e k v) = ⟪u, e k⟫ ⋅ star ⟪v, e k⟫)
     Let k ∈ Fin n
@@ -1504,8 +1504,8 @@ Proof
     := by rw [this]; exact (orthonormal_expansion u v ‹IsOrthonormalBasis V e›).2.2.symm
 
 Theorem dual_zero_space
-  Suppose V = {0}.
-  Then ∀ φ : Dual (V := V), φ = 0.
+  Suppose V = {0}
+  Then ∀ φ : Dual (V := V), φ = 0
 Proof
   Let φ ∈ Dual (V := V)
   We claim that (∀ v : V, φ v = (0 : Dual) v)
@@ -1520,8 +1520,8 @@ Proof
     := linear_map_ext this
 
 Theorem tensor_zero_space
-  Suppose V = {0} ∨ W = {0}.
-  Then ∀ β : TensorSpace (V := V) (W := W), β = 0.
+  Suppose V = {0} ∨ W = {0}
+  Then ∀ β : TensorSpace (V := V) (W := W), β = 0
 Proof
   Let β ∈ TensorSpace (V := V) (W := W)
   We claim that (∀ φ : Dual, ∀ τ : Dual (V := W), β φ τ = 0)
@@ -1560,8 +1560,8 @@ Proof
     := bilinear_functional_ext this
 
 Theorem zero_space_inner_product
-  Suppose ∀ v : V, v = 0.
-  Then (fun _ _ : V ↦ (0 : F)) is an inner product on V.
+  Suppose ∀ v : V, v = 0
+  Then (fun _ _ : V ↦ (0 : F)) is an inner product on V
 Proof
   We have im (0 : F) = 0 ∧ 0 ≤ re (0 : F) using imaginary_part_zero and real_part_zero
     := by rw [imaginary_part_zero, real_part_zero]; norm_num
@@ -1588,17 +1588,17 @@ Proof
 
 section InnerProducts
 
-Throughout, let V be an inner product space over F.
-Throughout, let W be an inner product space over F.
-Throughout, suppose V is finite-dimensional.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose V ≠ {0}.
-Throughout, suppose W ≠ {0}.
+Throughout, let V be an inner product space over F
+Throughout, let W be an inner product space over F
+Throughout, suppose V is finite-dimensional
+Throughout, suppose W is finite-dimensional
+Throughout, suppose V ≠ {0}
+Throughout, suppose W ≠ {0}
 
 Theorem 9.80 tensor_inner_exists_unique (inner product on the tensor product)
   ∃! p : TensorSpace → TensorSpace (V := V) → F,
     (p is an inner product on (TensorSpace (F := F) (V := V) (W := W))) ∧
-    ∀ v u : V, ∀ w x : W, p (v ⊗ w) (u ⊗ x) = ⟪v, u⟫ ⋅ ⟪w, x⟫.
+    ∀ v u : V, ∀ w x : W, p (v ⊗ w) (u ⊗ x) = ⟪v, u⟫ ⋅ ⟪w, x⟫
 Proof
   Choose m ∈ ℕ such that ∃ e : Fin m → V,
       IsOrthonormalBasis V e using 6.35
@@ -1682,13 +1682,13 @@ end InnerProducts
 
 section TensorInnerDefinition
 
-Throughout, let V be an inner product space over F.
-Throughout, let W be an inner product space over F.
+Throughout, let V be an inner product space over F
+Throughout, let W be an inner product space over F
 
 Theorem tensor_inner_including_zero
-  Suppose V is finite-dimensional and W is finite-dimensional.
+  Suppose V is finite-dimensional and W is finite-dimensional
   Then ∃! p : TensorSpace (V := V) → TensorSpace → F,
-    (p is an inner product on (TensorSpace (V := V) (W := W))) ∧ ∀ v u : V, ∀ w x : W, p (v ⊗ w) (u ⊗ x) = ⟪v, u⟫ ⋅ ⟪w, x⟫.
+    (p is an inner product on (TensorSpace (V := V) (W := W))) ∧ ∀ v u : V, ∀ w x : W, p (v ⊗ w) (u ⊗ x) = ⟪v, u⟫ ⋅ ⟪w, x⟫
 Proof
   We consider the cases of V = {0} ∨ W = {0}
   Case V = {0} ∨ W = {0}
@@ -1748,7 +1748,7 @@ Definition 9.82 tensorInnerProduct (inner product on the tensor product)
         (p is an inner product on TensorSpace) ∧
         ∀ v u : V, ∀ w x : W, p (v ⊗ w) (u ⊗ x) = ⟪v, u⟫ ⋅ ⟪w, x⟫) ∧
       (¬ ((V is finite-dimensional) ∧ (W is finite-dimensional)) →
-        p = fun _ _ ↦ 0).
+        p = fun _ _ ↦ 0)
 Proof of existence and uniqueness
   Define finite = (V is finite-dimensional) ∧ (W is finite-dimensional)
   Define compatible = fun p : TensorSpace (V := V) → TensorSpace → F ↦
@@ -1786,13 +1786,13 @@ Proof of existence and uniqueness
         := this.2 ‹¬ finite›
 
 Theorem 9.83 tensor_orthonormal_basis (orthonormal basis of a tensor product)
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Suppose V ≠ {0} and W ≠ {0}.
-  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W.
-  Suppose IsOrthonormalBasis V e.
-  Suppose IsOrthonormalBasis W f.
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Suppose V ≠ {0} and W ≠ {0}
+  Let m, n ∈ ℕ and e : Fin m → V and f : Fin n → W
+  Suppose IsOrthonormalBasis V e
+  Suppose IsOrthonormalBasis W f
   Then (tensorList e f) is a basis of (Set.univ : Set (TensorSpace (V := V))) ∧
-    ∀ j k, tensorInnerProduct (tensorList e f j) (tensorList e f k) = if j = k then 1 else 0.
+    ∀ j k, tensorInnerProduct (tensorList e f j) (tensorList e f k) = if j = k then 1 else 0
 Proof
   By 9.74, (tensorList e f) is a basis of (Set.univ : Set (TensorSpace (V := V)))
     := (tensor_basis ‹IsFiniteDimensional V› ‹IsFiniteDimensional W›
@@ -1826,34 +1826,34 @@ end BinaryTensors
 
 section MultipleTensors
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 Definition 9.84 VectorFamily (notation for multiple finite-dimensional vector spaces)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
   VectorFamily iff
-    1 < m ∧ ∀ k, (Set.univ : Set (X k)) is finite-dimensional.
+    1 < m ∧ ∀ k, (Set.univ : Set (X k)) is finite-dimensional
 
 Definition 9.85 MultilinearFunctional (multilinear functional)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
   A multilinear functional on X is a function β : ((k : Fin m) → X k) → F such that
     (additivity in each slot) for all u ∈ ((k : Fin m) → X k) and k ∈ Fin m and v, w ∈ X k,
       β (Function.update u k (v + w)) = β (Function.update u k v) + β (Function.update u k w);
     (homogeneity in each slot) for all u ∈ ((k : Fin m) → X k) and k ∈ Fin m and a ∈ F and v ∈ X k,
-      β (Function.update u k (a • v)) = a ⋅ β (Function.update u k v).
+      β (Function.update u k (a • v)) = a ⋅ β (Function.update u k v)
 
 Definition multilinear_functionals (9.85 vector space of multilinear functionals)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Define multilinear_functionals = MultilinearFunctional (F := F) X.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Define multilinear_functionals = MultilinearFunctional (F := F) X
 
 Theorem multilinear_functional_ext
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let α, β ∈ MultilinearFunctional (F := F) X.
-  Suppose ∀ v : (k : Fin m) → X k, α v = β v.
-  Then α = β.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let α, β ∈ MultilinearFunctional (F := F) X
+  Suppose ∀ v : (k : Fin m) → X k, α v = β v
+  Then α = β
 Proof
   We have α.toFun = β.toFun
     := funext ‹∀ v : (k : Fin m) → X k, α v = β v›
@@ -1862,10 +1862,10 @@ Proof
       β.toFun β.additivity_in_each_slot β.homogeneity_in_each_slot).mpr this
 
 Definition multifunc_zero (zero multilinear functional)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
   Define multifunc_zero to be the unique β ∈ MultilinearFunctional (F := F) X such that
-    ∀ v : (k : Fin m) → X k, β v = 0.
+    ∀ v : (k : Fin m) → X k, β v = 0
 Proof of existence and uniqueness
   We claim that (∀ u : (k : Fin m) → X k, ∀ k : Fin m, ∀ v w : X k, (0 : F) = (0 : F) + (0 : F))
     Let u ∈ ((k : Fin m) → X k)
@@ -1899,11 +1899,11 @@ noncomputable instance multifuncZero {F : RealOrComplex} {m : ℕ} {X : Fin m �
   ⟨_root_.Corpus.Axler.multifunc_zero⟩
 
 Definition multifunc_add (addition of multilinear functionals)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let α, β ∈ MultilinearFunctional (F := F) X.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let α, β ∈ MultilinearFunctional (F := F) X
   Define α + β to be the unique γ ∈ MultilinearFunctional (F := F) X such that
-    ∀ v : (k : Fin m) → X k, γ v = α v + β v.
+    ∀ v : (k : Fin m) → X k, γ v = α v + β v
 Proof of existence and uniqueness
   Define f = fun v : (k : Fin m) → X k ↦ α v + β v
   We claim that (∀ u : (k : Fin m) → X k, ∀ k : Fin m, ∀ v w : X k, α (Function.update u k (v + w)) + β (Function.update u k (v + w)) = (α (Function.update u k v) + β (Function.update u k v)) + (α (Function.update u k w) + β (Function.update u k w)))
@@ -1938,11 +1938,11 @@ Proof of existence and uniqueness
       := multilinear_functional_ext this
 
 Definition multifunc_smul (scalar multiplication of multilinear functionals)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let a ∈ F and α ∈ MultilinearFunctional (F := F) X.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let a ∈ F and α ∈ MultilinearFunctional (F := F) X
   Define a • α to be the unique β ∈ MultilinearFunctional (F := F) X such that
-    ∀ v : (k : Fin m) → X k, β v = a ⋅ α v.
+    ∀ v : (k : Fin m) → X k, β v = a ⋅ α v
 Proof of existence and uniqueness
   Define f = fun v : (k : Fin m) → X k ↦ a ⋅ α v
   We claim that (∀ u : (k : Fin m) → X k, ∀ k : Fin m, ∀ v w : X k, a ⋅ α (Function.update u k (v + w)) = (a ⋅ α (Function.update u k v)) + (a ⋅ α (Function.update u k w)))
@@ -1983,37 +1983,37 @@ noncomputable instance multifuncSMul {F : RealOrComplex} {m : ℕ} {X : Fin m �
     [∀ k, VectorSpace (X k) F] : SMul F (MultilinearFunctional (F := F) X) := ⟨multifunc_smul⟩
 
 Theorem multifunc_zero_apply
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let v ∈ ((k : Fin m) → X k).
-  Then (0 : MultilinearFunctional (F := F) X) v = 0.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let v ∈ ((k : Fin m) → X k)
+  Then (0 : MultilinearFunctional (F := F) X) v = 0
 Proof
   The desired result follows from the definition of multifunc_zero
     := multifunc_zero_spec v
 
 Theorem multifunc_add_apply
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let α, β ∈ MultilinearFunctional (F := F) X and v ∈ ((k : Fin m) → X k).
-  Then (α + β) v = α v + β v.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let α, β ∈ MultilinearFunctional (F := F) X and v ∈ ((k : Fin m) → X k)
+  Then (α + β) v = α v + β v
 Proof
   The desired result follows from the definition of multifunc_add
     := multifunc_add_spec α β v
 
 Theorem multifunc_smul_apply
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let a ∈ F and α ∈ MultilinearFunctional (F := F) X and v ∈ ((k : Fin m) → X k).
-  Then (a • α) v = a ⋅ α v.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let a ∈ F and α ∈ MultilinearFunctional (F := F) X and v ∈ ((k : Fin m) → X k)
+  Then (a • α) v = a ⋅ α v
 Proof
   The desired result follows from the definition of multifunc_smul
     := multifunc_smul_spec a α v
 
 Theorem multilinear_functionals_vector_space (multilinear functionals form a vector space)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
   Then (MultilinearFunctional (F := F) X), with the additive identity, addition and scalar multiplication,
-    is a vector space over F.
+    is a vector space over F
 Proof
   We claim that (∀ α β : MultilinearFunctional (F := F) X, α + β = β + α)
     Let α, β ∈ MultilinearFunctional (F := F) X
@@ -2130,17 +2130,17 @@ Proof
       ‹∀ a : F, ∀ α β : MultilinearFunctional X, a • (α + β) = a • α + a • β›, this⟩
 
 Theorem multilinear_slot_expansion
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let U be a vector space over F.
-  Let g : ((k : Fin m) → X k) → U.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let U be a vector space over F
+  Let g : ((k : Fin m) → X k) → U
   Suppose ∀ u : (k : Fin m) → X k, ∀ k : Fin m, ∀ v w : X k,
-    g (Function.update u k (v + w)) = g (Function.update u k v) + g (Function.update u k w).
+    g (Function.update u k (v + w)) = g (Function.update u k v) + g (Function.update u k w)
   Suppose ∀ u : (k : Fin m) → X k, ∀ k : Fin m, ∀ a : F, ∀ v : X k,
-    g (Function.update u k (a • v)) = a • g (Function.update u k v).
-  Let u : (k : Fin m) → X k and k ∈ Fin m and n ∈ ℕ and e : Fin n → X k.
-  Suppose e is a basis of (Set.univ : Set (X k)).
-  Then g u = ∑ j, dualBasis e j (u k) • g (Function.update u k (e j)).
+    g (Function.update u k (a • v)) = a • g (Function.update u k v)
+  Let u : (k : Fin m) → X k and k ∈ Fin m and n ∈ ℕ and e : Fin n → X k
+  Suppose e is a basis of (Set.univ : Set (X k))
+  Then g u = ∑ j, dualBasis e j (u k) • g (Function.update u k (e j))
 Proof
   Define evaluate = fun v : X k ↦ g (Function.update u k v)
   Define coefficients = fun j ↦ dualBasis e j (u k)
@@ -2175,22 +2175,22 @@ Proof
     := by rw [← ‹T (u k) = g u›, ‹T (u k) = ∑ j, dualBasis e j (u k) • T (e j)›]; exact this
 
 Theorem multilinear_values_on_bases
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m) and n : Fin m → ℕ.
-  Suppose for every k, (X k) is a vector space over F.
-  Let U be a vector space over F.
-  Let e : (k : Fin m) → Fin (n k) → X k.
-  Suppose ∀ k, (e k) is a basis of (Set.univ : Set (X k)).
-  Let g, h : ((k : Fin m) → X k) → U.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m) and n : Fin m → ℕ
+  Suppose for every k, (X k) is a vector space over F
+  Let U be a vector space over F
+  Let e : (k : Fin m) → Fin (n k) → X k
+  Suppose ∀ k, (e k) is a basis of (Set.univ : Set (X k))
+  Let g, h : ((k : Fin m) → X k) → U
   Suppose ∀ u : (k : Fin m) → X k, ∀ k : Fin m, ∀ v w : X k,
-    g (Function.update u k (v + w)) = g (Function.update u k v) + g (Function.update u k w).
+    g (Function.update u k (v + w)) = g (Function.update u k v) + g (Function.update u k w)
   Suppose ∀ u : (k : Fin m) → X k, ∀ k : Fin m, ∀ a : F, ∀ v : X k,
-    g (Function.update u k (a • v)) = a • g (Function.update u k v).
+    g (Function.update u k (a • v)) = a • g (Function.update u k v)
   Suppose ∀ u : (k : Fin m) → X k, ∀ k : Fin m, ∀ v w : X k,
-    h (Function.update u k (v + w)) = h (Function.update u k v) + h (Function.update u k w).
+    h (Function.update u k (v + w)) = h (Function.update u k v) + h (Function.update u k w)
   Suppose ∀ u : (k : Fin m) → X k, ∀ k : Fin m, ∀ a : F, ∀ v : X k,
-    h (Function.update u k (a • v)) = a • h (Function.update u k v).
-  Suppose ∀ i : (k : Fin m) → Fin (n k), g (fun k ↦ e k (i k)) = h (fun k ↦ e k (i k)).
-  Then ∀ u : (k : Fin m) → X k, g u = h u.
+    h (Function.update u k (a • v)) = a • h (Function.update u k v)
+  Suppose ∀ i : (k : Fin m) → Fin (n k), g (fun k ↦ e k (i k)) = h (fun k ↦ e k (i k))
+  Then ∀ u : (k : Fin m) → X k, g u = h u
 Proof
   We claim that (∀ r : ℕ, r ≤ m → ∀ u : (k : Fin m) → X k,
       (∀ k, r ≤ k.val → ∃ j, u k = e k j) → g u = h u)
@@ -2276,12 +2276,12 @@ Proof
       (∀ k, r ≤ k.val → ∃ j, u k = e k j) → g u = h u› m (by omega) u this
 
 Theorem product_multilinear_functional
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let evaluate : (k : Fin m) → X k → F.
-  Suppose ∀ k, ∀ v w : X k, evaluate k (v + w) = evaluate k v + evaluate k w.
-  Suppose ∀ k, ∀ a : F, ∀ v : X k, evaluate k (a • v) = a ⋅ evaluate k v.
-  Then ∃! t : MultilinearFunctional X, ∀ u : (k : Fin m) → X k, t u = ∏ k, evaluate k (u k).
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let evaluate : (k : Fin m) → X k → F
+  Suppose ∀ k, ∀ v w : X k, evaluate k (v + w) = evaluate k v + evaluate k w
+  Suppose ∀ k, ∀ a : F, ∀ v : X k, evaluate k (a • v) = a ⋅ evaluate k v
+  Then ∃! t : MultilinearFunctional X, ∀ u : (k : Fin m) → X k, t u = ∏ k, evaluate k (u k)
 Proof
   Define f = fun φ : (k : Fin m) → X k ↦ ∏ k, evaluate k (φ k)
   We claim that (∀ u : (k : Fin m) → X k, ∀ k : Fin m,
@@ -2345,11 +2345,11 @@ Proof
       := multilinear_functional_ext this
 
 Theorem multilinear_evaluation_linear
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let u : (k : Fin m) → X k.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let u : (k : Fin m) → X k
   Then ∃ R : LinearMap (MultilinearFunctional X) F,
-    ∀ α : MultilinearFunctional X, R α = α u.
+    ∀ α : MultilinearFunctional X, R α = α u
 Proof
   Define evaluate = fun α : MultilinearFunctional (F := F) X ↦ α u
   We have ∀ α β : MultilinearFunctional X, evaluate (α + β) = evaluate α + evaluate β
@@ -2362,12 +2362,12 @@ Proof
       this⟩, fun _ ↦ rfl⟩
 
 Theorem multilinear_prescribed_basis
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m) and n : Fin m → ℕ.
-  Suppose for every k, (X k) is a vector space over F.
-  Let e : (k : Fin m) → Fin (n k) → X k.
-  Suppose ∀ k, (e k) is a basis of (Set.univ : Set (X k)).
-  Let N ∈ ℕ and ι : Fin N ≃ ((k : Fin m) → Fin (n k)) and A : Fin N → F.
-  Then ∃ α : MultilinearFunctional X, ∀ j, α (fun k ↦ e k (ι j k)) = A j.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m) and n : Fin m → ℕ
+  Suppose for every k, (X k) is a vector space over F
+  Let e : (k : Fin m) → Fin (n k) → X k
+  Suppose ∀ k, (e k) is a basis of (Set.univ : Set (X k))
+  Let N ∈ ℕ and ι : Fin N ≃ ((k : Fin m) → Fin (n k)) and A : Fin N → F
+  Then ∃ α : MultilinearFunctional X, ∀ j, α (fun k ↦ e k (ι j k)) = A j
 Proof
   We claim that (∀ i : Fin N, ∃ β : MultilinearFunctional X,
       ∀ u : (k : Fin m) → X k, β u = ∏ k, dualBasis (e k) (ι i k) (u k))
@@ -2427,11 +2427,11 @@ Proof
     := by rw [← ‹∀ β : MultilinearFunctional X, R β = β v› α]; exact this
 
 Theorem multilinear_functionals_finite_dimension
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional
   Then (Set.univ : Set (MultilinearFunctional (F := F) X)) is finite-dimensional ∧
-    dim (Set.univ : Set (MultilinearFunctional (F := F) X)) = ∏ k, dim (Set.univ : Set (X k)).
+    dim (Set.univ : Set (MultilinearFunctional (F := F) X)) = ∏ k, dim (Set.univ : Set (X k))
 Proof
   Define n = fun k ↦ dim (Set.univ : Set (X k))
   We claim that (∀ k, ∃ e : Fin (n k) → X k, e is a basis of (Set.univ : Set (X k)))
@@ -2522,28 +2522,28 @@ Proof
     := ⟨‹IsFiniteDimensional (Set.univ : Set (MultilinearFunctional X))›, this⟩
 
 Theorem 9.87 dim_multilinear_functionals (dimension of the vector space of multilinear functionals)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose 1 < m.
-  Suppose for every k, (X k) is a vector space over F.
-  Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose 1 < m
+  Suppose for every k, (X k) is a vector space over F
+  Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional
   Then dim (Set.univ : Set (MultilinearFunctional (F := F) X)) =
-    ∏ k, dim (Set.univ : Set (X k)).
+    ∏ k, dim (Set.univ : Set (X k))
 Proof
   By multilinear_functionals_finite_dimension, the desired result holds
     := (multilinear_functionals_finite_dimension ‹∀ k, IsFiniteDimensional (Set.univ : Set (X k))›).2
 
 @[reducible]
 Definition 9.88 MultiTensorSpace (tensor product of multiple vector spaces)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Define MultiTensorSpace = MultilinearFunctional (F := F) (fun k ↦ Dual (V := X k)).
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Define MultiTensorSpace = MultilinearFunctional (F := F) (fun k ↦ Dual (V := X k))
 
 Definition multiTensor (9.88 tensor product of multiple vectors)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let v : (k : Fin m) → X k.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let v : (k : Fin m) → X k
   Define multiTensor v to be the unique t ∈ MultiTensorSpace (F := F) (X := X) such that
-    ∀ φ : (k : Fin m) → Dual (V := X k), t φ = ∏ k, φ k (v k).
+    ∀ φ : (k : Fin m) → Dual (V := X k), t φ = ∏ k, φ k (v k)
 Proof of existence and uniqueness
   Define evaluate = fun k : Fin m ↦ fun φ : Dual (V := X k) ↦ φ (v k)
   We claim that (∀ k, ∀ φ ψ : Dual (V := X k), evaluate k (φ + ψ) = evaluate k φ + evaluate k ψ)
@@ -2562,10 +2562,10 @@ Proof of existence and uniqueness
       ‹∀ k, ∀ φ ψ : Dual (V := X k), evaluate k (φ + ψ) = evaluate k φ + evaluate k ψ› this
 
 Theorem multiTensor_evaluation
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let φ : (k : Fin m) → Dual (V := X k).
-  Then ∃ α : MultilinearFunctional X, ∀ u : (k : Fin m) → X k, α u = multiTensor u φ.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let φ : (k : Fin m) → Dual (V := X k)
+  Then ∃ α : MultilinearFunctional X, ∀ u : (k : Fin m) → X k, α u = multiTensor u φ
 Proof
   We have ∀ k, ∀ v w : X k, φ k (v + w) = φ k v + φ k w
     := fun k v w ↦ (φ k).additivity v w
@@ -2583,10 +2583,10 @@ Proof
     := by rw [‹∀ u : (k : Fin m) → X k, α u = ∏ k, φ k (u k)› u, multiTensor_spec u φ]
 
 Theorem multiTensor_addition
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let u : (k : Fin m) → X k and k ∈ Fin m and v, w ∈ X k.
-  Then multiTensor (Function.update u k (v + w)) = multiTensor (F := F) (Function.update u k v) + multiTensor (F := F) (Function.update u k w).
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let u : (k : Fin m) → X k and k ∈ Fin m and v, w ∈ X k
+  Then multiTensor (Function.update u k (v + w)) = multiTensor (F := F) (Function.update u k v) + multiTensor (F := F) (Function.update u k w)
 Proof
   We claim that (∀ φ : (k : Fin m) → Dual (V := X k),
       multiTensor (Function.update u k (v + w)) φ =
@@ -2606,10 +2606,10 @@ Proof
     := multilinear_functional_ext this
 
 Theorem multiTensor_homogeneity
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let u : (k : Fin m) → X k and k ∈ Fin m and a ∈ F and v ∈ X k.
-  Then multiTensor (Function.update u k (a • v)) = a • multiTensor (Function.update u k v).
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let u : (k : Fin m) → X k and k ∈ Fin m and a ∈ F and v ∈ X k
+  Then multiTensor (Function.update u k (a • v)) = a • multiTensor (Function.update u k v)
 Proof
   We claim that (∀ φ : (k : Fin m) → Dual (V := X k),
       multiTensor (Function.update u k (a • v)) φ = (a • multiTensor (Function.update u k v)) φ)
@@ -2625,12 +2625,12 @@ Proof
     := multilinear_functional_ext this
 
 Theorem 9.89 dim_multiTensor (dimension of the tensor product)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose 1 < m.
-  Suppose for every k, (X k) is a vector space over F.
-  Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose 1 < m
+  Suppose for every k, (X k) is a vector space over F
+  Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional
   Then dim (Set.univ : Set (MultiTensorSpace (F := F) (X := X))) =
-    ∏ k, dim (Set.univ : Set (X k)).
+    ∏ k, dim (Set.univ : Set (X k))
 Proof
   We claim that (∀ k, (Set.univ : Set (Dual (V := X k))) is finite-dimensional)
     Let k ∈ Fin m
@@ -2656,16 +2656,16 @@ Proof
       ∏ k, dim (Set.univ : Set (Dual (V := X k)))›; assumption
 
 Theorem 9.90 multiTensor_basis (basis of a multiple tensor product)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m) and n : Fin m → ℕ.
-  Suppose 1 < m.
-  Suppose for every k, (X k) is a vector space over F.
-  Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional.
-  Let e : (k : Fin m) → Fin (n k) → X k.
-  Suppose ∀ k, n k = dim (Set.univ : Set (X k)).
-  Suppose ∀ k, (e k) is a basis of (Set.univ : Set (X k)).
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m) and n : Fin m → ℕ
+  Suppose 1 < m
+  Suppose for every k, (X k) is a vector space over F
+  Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional
+  Let e : (k : Fin m) → Fin (n k) → X k
+  Suppose ∀ k, n k = dim (Set.univ : Set (X k))
+  Suppose ∀ k, (e k) is a basis of (Set.univ : Set (X k))
   Then ∀ N : ℕ, ∀ ι : Fin N ≃ ((k : Fin m) → Fin (n k)),
     (fun j ↦ multiTensor (fun k ↦ e k (ι j k))) is a basis of
-      (Set.univ : Set (MultiTensorSpace (F := F))).
+      (Set.univ : Set (MultiTensorSpace (F := F)))
 Proof
   Let N ∈ ℕ
   Let ι ∈ Fin N ≃ ((k : Fin m) → Fin (n k))
@@ -2719,22 +2719,22 @@ Proof
     := isBasis_of_linIndep ‹IsFiniteDimensional (Set.univ : Set MultiTensorSpace)› this ‹LinIndep b›
 
 Definition 9.91 MultilinearMap (multilinear map)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let U be a vector space over F.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let U be a vector space over F
   A multilinear map from X to U is a function Γ : ((k : Fin m) → X k) → U such that
     (additivity in each slot) for all u ∈ ((k : Fin m) → X k) and k ∈ Fin m and v, w ∈ X k,
       Γ (Function.update u k (v + w)) = Γ (Function.update u k v) + Γ (Function.update u k w);
     (homogeneity in each slot) for all u ∈ ((k : Fin m) → X k) and k ∈ Fin m and a ∈ F and v ∈ X k,
-      Γ (Function.update u k (a • v)) = a • Γ (Function.update u k v).
+      Γ (Function.update u k (a • v)) = a • Γ (Function.update u k v)
 
 Theorem multilinear_map_ext
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let U be a vector space over F.
-  Let Γ, Δ ∈ MultilinearMap X U.
-  Suppose ∀ u : (k : Fin m) → X k, Γ u = Δ u.
-  Then Γ = Δ.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let U be a vector space over F
+  Let Γ, Δ ∈ MultilinearMap X U
+  Suppose ∀ u : (k : Fin m) → X k, Γ u = Δ u
+  Then Γ = Δ
 Proof
   We have Γ.toFun = Δ.toFun
     := funext ‹∀ u : (k : Fin m) → X k, Γ u = Δ u›
@@ -2743,11 +2743,11 @@ Proof
       Δ.toFun Δ.additivity_in_each_slot Δ.homogeneity_in_each_slot).mpr this
 
 Theorem multiTensor_composition
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let U be a vector space over F.
-  Let T be a linear map from (MultiTensorSpace (F := F) (X := X)) to U.
-  Then ∃! Γ : MultilinearMap X U, ∀ v : (k : Fin m) → X k, Γ v = T (multiTensor v).
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let U be a vector space over F
+  Let T be a linear map from (MultiTensorSpace (F := F) (X := X)) to U
+  Then ∃! Γ : MultilinearMap X U, ∀ v : (k : Fin m) → X k, Γ v = T (multiTensor v)
 Proof
   Define f = fun v : (k : Fin m) → X k ↦ T (multiTensor v)
   We claim that (∀ u : (k : Fin m) → X k, ∀ k : Fin m, ∀ v w : X k,
@@ -2786,18 +2786,18 @@ Proof
       := multilinear_map_ext this
 
 Theorem 9.92 multiTensor_universal_property (converting multilinear maps to linear maps)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose 1 < m.
-  Suppose for every k, (X k) is a vector space over F.
-  Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional.
-  Let U be a vector space over F.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose 1 < m
+  Suppose for every k, (X k) is a vector space over F
+  Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional
+  Let U be a vector space over F
   Then the following hold:
     (a) ∀ Γ : MultilinearMap X U,
       ∃! R : LinearMap (MultiTensorSpace (F := F) (X := X)) U,
         ∀ v : (k : Fin m) → X k, R (multiTensor v) = Γ v;
     (b) ∀ T : LinearMap (MultiTensorSpace (F := F)) U,
       ∃! Γ : MultilinearMap X U,
-        ∀ v : (k : Fin m) → X k, Γ v = T (multiTensor v).
+        ∀ v : (k : Fin m) → X k, Γ v = T (multiTensor v)
 Proof
   We claim that (∀ Γ : MultilinearMap X U,
       ∃! R : LinearMap (F := F) (MultiTensorSpace (X := X)) U,

@@ -492,10 +492,9 @@ partial def forallBody? (env : Environment) (stx : Syntax) : Option Syntax :=
     if isChainRelationIn env body then some body else forallBody? env body
   else none
 
-/-- The words that begin a consequence on its own line, as `consequenceLead` has them. -/
+/-- The words that begin a consequence on its own line, shared from `Layout.consequenceLeads`. -/
 def consequenceLeads : List String :=
-  ["which implies", "which shows", "which proves", "showing", "so", "thus", "hence",
-    "and hence", "and thus"]
+  Layout.consequenceLeads
 
 /-- Whether a later line of code of a claim begins one of the claim's later parts, before which
 a formula ends: a consequence (with a consequence's lead, as `which implies`), a witness
@@ -507,15 +506,14 @@ def beginsPart (env : Environment) (links : Bool) (line : Layout.Line) : Bool :=
     first == "taking" || first == ":=" ||
     consequenceLeads.any fun lead => (lead.splitOn " ").isPrefixOf line.words
 
-/-- Where a formula that begins at `start` ends by ArtaReader's layout: before the first later line
-of code that begins a later part of its claim (`beginsPart`), the first `skip` of a chain's
-links excepted, or that is at or left of its block's column; else where the input Lean is given
-ends, its sentence's end (`sentence`). -/
-def formulaEnd (c : Parser.ParserContext) (s : Parser.ParserState) (links : Bool)
-    (start : String.Pos.Raw) (skip : Nat := 0) : String.Pos.Raw := Id.run do
+/-- Where a formula that begins at `start` ends by ArtaReader's layout, failing explicitly if the
+100,000-token scan limit is exhausted with input pending. -/
+def formulaEndChecked (c : Parser.ParserContext) (s : Parser.ParserState) (links : Bool)
+    (start : String.Pos.Raw) (skip : Nat := 0) : Except String String.Pos.Raw := do
   let column := Layout.blockColumn c start
+  let lines ← Layout.linesAfterChecked c s start c.endPos (·.column ≤ column)
   let mut skipped := 0
-  for line in Layout.linesAfter c s start c.endPos (·.column ≤ column) do
+  for line in lines do
     -- A line inside a bracket still open continues its term, whatever it begins with, as
     -- `(∀ n, f n` then `= n)`.
     let inside := Layout.bracketDepth c s start line.begins > 0
@@ -528,18 +526,41 @@ def formulaEnd (c : Parser.ParserContext) (s : Parser.ParserState) (links : Bool
       return line.begins
   return c.endPos
 
-/-- `p`, read only as far as ArtaReader's layout lets a formula go (`formulaEnd`), with `links`
-as `formulaEnd` has it: with no justification between them, a notation that can continue would
-otherwise take what follows for part of the formula, as `v ∈ V = 0` is `v ∈ (V = 0)` to Lean.
-With `head`, `p` reads a chain's first link, and if that is not a relation by the line where
-the next link would begin, as in "Then ⟪Tv, v⟫ / = …" with every relation on its own line,
-that line is its own and the next link's begins later. Each reading starts from the same
-state, so that none sees what another cached (`withCacheFn` does not key its cache on where
-the input ends). -/
+/-- Where a formula that begins at `start` ends by ArtaReader's layout: before the first later line
+of code that begins a later part of its claim (`beginsPart`), the first `skip` of a chain's
+links excepted, or that is at or left of its block's column; else where the input Lean is given
+ends, its sentence's end (`sentence`). -/
+def formulaEnd (c : Parser.ParserContext) (s : Parser.ParserState) (links : Bool)
+    (start : String.Pos.Raw) (skip : Nat := 0) : String.Pos.Raw :=
+  (formulaEndChecked c s links start skip).toOption.getD c.endPos
+
+/-- `p`, read only as far as ArtaReader's layout lets a formula go (`formulaEndChecked`), with
+`links` as `formulaEndChecked` has it: with no justification between them, a notation that can
+continue would otherwise take what follows for part of the formula, as `v ∈ V = 0` is `v ∈ (V = 0)`
+to Lean. With `head`, `p` reads a chain's first link, and if that is not a relation by the line
+where the next link would begin, as in "Then ⟪Tv, v⟫ / = …" with every relation on its own line,
+that line is its own and the next link's begins later. Each reading resets the parser cache at the
+changed `setEndPos` bound and checks the authored formula/link boundary (before any top-level
+justification `:=`, excluding formula-internal `let … := …` bindings) for a trailing period. -/
 def boundedFn (links head : Bool) (p : Parser.Parser) : Parser.ParserFn := fun c s =>
   let within (skip : Nat) : Parser.ParserState :=
-    let stop := formulaEnd c s links s.pos skip
-    if h : stop ≤ c.inputString.rawEndPos then p.fn (c.setEndPos stop h) s else p.fn c s
+    if c.quotDepth > 0 then p.fn c s else
+    match formulaEndChecked c s links s.pos skip with
+    | .error msg => s.mkUnexpectedErrorAt msg s.pos
+    | .ok stop =>
+      let dotCheck : Except String (Option String.Pos.Raw) := do
+        let prefixOk (cPre : Parser.ParserContext) (s' : Parser.ParserState)
+            (prefixStop : String.Pos.Raw) : Bool :=
+          Layout.isCompleteFormulaPrefix p.fn cPre s' s.pos prefixStop (allowClauses := true)
+        let just? ← Layout.findJustificationChecked c s s.pos stop prefixOk
+        Layout.finalDotPosChecked c s s.pos ((just?.map (·.1)).getD stop)
+      match dotCheck with
+      | .error msg => s.mkUnexpectedErrorAt msg s.pos
+      | .ok (some dotPos) => s.mkUnexpectedErrorAt Layout.finalPeriodMessage dotPos
+      | .ok none =>
+        if h : stop ≤ c.inputString.rawEndPos then
+          Parser.withResetCacheFn p.fn (c.setEndPos stop h) s
+        else p.fn c s
   let first := within 0
   let relation (stx : Syntax) := isChainRelationIn c.env stx || (forallBody? c.env stx).isSome
   if head && !first.hasError && !relation first.stxStack.back then within 1 else first
@@ -630,14 +651,18 @@ Lean's `for x in xs do`, bounded as a claim is, before its chain's next link too
 @[run_parser_attribute_hooks] def rangeSide : Parser.Parser :=
   bounded true (Parser.termParser 51)
 
-/-- `p`, a justification, read only to the first later line of code indented no more than its
-`:=`, as the next link of a chain and the next sentence are. The column is that of the position
-the justification saved, its `:=`. -/
+/-- `p`, a justification, read only to its grammar-defined layout end (`Layout.boundedEndChecked`),
+before the first later line of code indented no more than its `:=` (saved in `c.savedPos?`), as the
+next link of a chain and the next sentence are. Shares `Layout.boundedEndChecked` with
+`Layout.justificationEndAtChecked` so grammar and period refusal always agree on the bound. -/
 def boundedJustificationFn (p : Parser.Parser) : Parser.ParserFn := fun c s =>
-  let column := Layout.blockColumn c s.pos
-  let stop := ((Layout.firstLine? c s s.pos c.endPos (·.column ≤ column)).map (·.begins)).getD
-    c.endPos
-  if h : stop ≤ c.inputString.rawEndPos then p.fn (c.setEndPos stop h) s else p.fn c s
+  if c.quotDepth > 0 then p.fn c s else
+  match Layout.boundedEndChecked c s s.pos with
+  | .error msg => s.mkUnexpectedErrorAt msg s.pos
+  | .ok stop =>
+    if h : stop ≤ c.inputString.rawEndPos then
+      Parser.withResetCacheFn p.fn (c.setEndPos stop h) s
+    else p.fn c s
 
 /-- `p`, a justification, bounded by its lines (`boundedJustificationFn`). -/
 def boundedJustification (p : Parser.Parser) : Parser.Parser :=

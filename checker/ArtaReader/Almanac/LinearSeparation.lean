@@ -15,13 +15,13 @@ attribute [local phrase "R makes M a Mathlib module"] Module
 
 
 open Arta.Almanac.Sets
-Throughout, let M be a set.
-Throughout, suppose M is an additive commutative group, and ℝ makes M a Mathlib module.
+Throughout, let M be a set
+Throughout, suppose M is an additive commutative group, and ℝ makes M a Mathlib module
 
 Theorem subspace_separation
-  Let W : Submodule ℝ M and b ∈ M.
-  Suppose b ∉ W.
-  Then ∃ L : M →ₗ[ℝ] ℝ, (∀ x ∈ W, L x = 0) ∧ L b ≠ 0.
+  Let W : Submodule ℝ M and b ∈ M
+  Suppose b ∉ W
+  Then ∃ L : M →ₗ[ℝ] ℝ, (∀ x ∈ W, L x = 0) ∧ L b ≠ 0
 Proof
   Because b ∉ W, W.mkQ b ≠ 0
     := by rw [Submodule.mkQ_apply, ne_eq, Submodule.Quotient.mk_eq_zero]; exact (‹b ∉ W›)
@@ -35,8 +35,8 @@ Proof
     := separated
 
 Theorem real_coordinate_expansion
-  Let n ∈ ℕ and L : (Fin n → ℝ) →ₗ[ℝ] ℝ and x : Fin n → ℝ.
-  Then L x = ∑ i, x i ⋅ L (fun j ↦ if i = j then 1 else 0).
+  Let n ∈ ℕ and L : (Fin n → ℝ) →ₗ[ℝ] ℝ and x : Fin n → ℝ
+  Then L x = ∑ i, x i ⋅ L (fun j ↦ if i = j then 1 else 0)
 Proof
   By Arta.Almanac.FiniteSums.coordinate_sum,
       (∑ i, x i • (fun j : Fin n ↦ if j = i then (1 : ℝ) else 0)) = x
@@ -50,8 +50,8 @@ Proof
         := by simp only [_root_.map_smul, smul_eq_mul, eq_comm]
 
 Theorem real_matrix_apply
-  Let m, n ∈ ℕ and A : Matrix (Fin m) (Fin n) ℝ and x : Fin n → ℝ and i : Fin m.
-  Then A.mulVecLin x i = ∑ j, A i j ⋅ x j.
+  Let m, n ∈ ℕ and A : Matrix (Fin m) (Fin n) ℝ and x : Fin n → ℝ and i : Fin m
+  Then A.mulVecLin x i = ∑ j, A i j ⋅ x j
 Proof
   The desired result follows from the definition of Matrix.mulVecLin
     := by simp only [Matrix.mulVecLin]; exact rfl
@@ -71,32 +71,32 @@ arta_chunk
 
 open Arta.Almanac.Sets
 
-Throughout, let K be a set.
-Throughout, let A be a set.
-Throughout, let B be a set.
-Throughout, let C be a set.
-Throughout, suppose Field K.
-Throughout, suppose AddCommGroup A and Module K A.
-Throughout, suppose AddCommGroup B and Module K B.
-Throughout, suppose AddCommGroup C and Module K C.
+Throughout, let K be a set
+Throughout, let A be a set
+Throughout, let B be a set
+Throughout, let C be a set
+Throughout, suppose Field K
+Throughout, suppose AddCommGroup A and Module K A
+Throughout, suppose AddCommGroup B and Module K B
+Throughout, suppose AddCommGroup C and Module K C
 
 Theorem kernel_member
-  Let f : A →ₗ[K] B and x ∈ A.
-  Then x ∈ LinearMap.ker f ↔ f x = 0.
+  Let f : A →ₗ[K] B and x ∈ A
+  Then x ∈ LinearMap.ker f ↔ f x = 0
 Proof
   The desired result follows from the definition of LinearMap.ker
     := by simp only [LinearMap.ker, Submodule.mem_comap, Submodule.mem_bot]
 
 Theorem composition_apply
-  Let f : A →ₗ[K] B and g : B →ₗ[K] C and x ∈ A.
-  Then (g.comp f) x = g (f x).
+  Let f : A →ₗ[K] B and g : B →ₗ[K] C and x ∈ A
+  Then (g.comp f) x = g (f x)
 Proof
   By the definition of composition, (g.comp f) x = g (f x), as desired
     := rfl
 
 Theorem quotient_range_preimage
-  Let f : A →ₗ[K] B and x ∈ A.
-  Then f.quotKerEquivRange.symm (f.rangeRestrict x) = (LinearMap.ker f).mkQ x.
+  Let f : A →ₗ[K] B and x ∈ A
+  Then f.quotKerEquivRange.symm (f.rangeRestrict x) = (LinearMap.ker f).mkQ x
 Proof
   Note that f x ∈ _root_.LinearMap.range f
     := _root_.LinearMap.mem_range_self f x
@@ -104,20 +104,20 @@ Proof
     := _root_.LinearMap.quotKerEquivRange_symm_apply_image f x this
 
 Theorem quotient_lift_apply
-  Let S : Submodule K A and f : A →ₗ[K] B.
-  Suppose S ≤ LinearMap.ker f.
-  Let x ∈ A.
-  Then (Submodule.liftQ S f) (S.mkQ x) = f x.
+  Let S : Submodule K A and f : A →ₗ[K] B
+  Suppose S ≤ LinearMap.ker f
+  Let x ∈ A
+  Then (Submodule.liftQ S f) (S.mkQ x) = f x
 Proof
   Because S ≤ LinearMap.ker f, (Submodule.liftQ S f) (S.mkQ x) = f x, as desired
     := _root_.Submodule.liftQ_apply S f (h := (‹S ≤ LinearMap.ker f›)) x
 
 Theorem quotient_lift_range_apply
-  Let f : A →ₗ[K] B and g : A →ₗ[K] C.
-  Suppose LinearMap.ker f ≤ LinearMap.ker g.
-  Let x ∈ A.
+  Let f : A →ₗ[K] B and g : A →ₗ[K] C
+  Suppose LinearMap.ker f ≤ LinearMap.ker g
+  Let x ∈ A
   Then ((Submodule.liftQ (LinearMap.ker f) g).comp
-      f.quotKerEquivRange.symm.toLinearMap) (f.rangeRestrict x) = g x.
+      f.quotKerEquivRange.symm.toLinearMap) (f.rangeRestrict x) = g x
 Proof
   We have ((Submodule.liftQ (LinearMap.ker f) g).comp
         f.quotKerEquivRange.symm.toLinearMap) (f.rangeRestrict x)
@@ -129,8 +129,8 @@ Proof
         := quotient_lift_apply (‹LinearMap.ker f ≤ LinearMap.ker g›) x
 
 Theorem extend_linear_map
-  Let S : Submodule K A and f : S →ₗ[K] B.
-  Then ∃ g : A →ₗ[K] B, g.comp S.subtype = f.
+  Let S : Submodule K A and f : S →ₗ[K] B
+  Then ∃ g : A →ₗ[K] B, g.comp S.subtype = f
 Proof
   Choose g ∈ A →ₗ[K] B such that g.comp S.subtype = f
     := _root_.LinearMap.exists_extend f
@@ -144,20 +144,20 @@ Proof
 
 section Combinations
 
-Throughout, let I be a set.
+Throughout, let I be a set
 variable [Fintype I] [DecidableEq I]
 
 omit [DecidableEq I] in
 Theorem combination_apply
-  Let r : I → A and c : I → K.
-  Then Fintype.linearCombination K r c = ∑ i, c i • r i.
+  Let r : I → A and c : I → K
+  Then Fintype.linearCombination K r c = ∑ i, c i • r i
 Proof
   The desired result follows from the definition of Fintype.linearCombination
     := by simp only [Fintype.linearCombination]; exact rfl
 
 Theorem combination_single
-  Let r : I → A and i ∈ I.
-  Then Fintype.linearCombination K r (Pi.single i 1) = r i.
+  Let r : I → A and i ∈ I
+  Then Fintype.linearCombination K r (Pi.single i 1) = r i
 Proof
   The desired result follows from combination_apply and the definition of Pi.single
     := by
@@ -170,12 +170,12 @@ end Combinations
 -- finite spans and their separating functionals.
 
 section Spans
-Throughout, let I be a set.
+Throughout, let I be a set
 
 Theorem span_range_member
-  Suppose Fintype I.
-  Let r : I → A and x ∈ A.
-  Then x ∈ Submodule.span K (Set.range r) ↔ ∃ c : I → K, ∑ i, c i • r i = x.
+  Suppose Fintype I
+  Let r : I → A and x ∈ A
+  Then x ∈ Submodule.span K (Set.range r) ↔ ∃ c : I → K, ∑ i, c i • r i = x
 Proof
   We have _root_.LinearMap.range (Fintype.linearCombination K r) = Submodule.span K (Set.range r)
     := Fintype.range_linearCombination K r
@@ -183,8 +183,8 @@ Proof
     := by rw [← this]; simp only [_root_.LinearMap.mem_range, combination_apply]
 
 Theorem span_generator
-  Let r : I → A and i ∈ I.
-  Then r i ∈ Submodule.span K (Set.range r).
+  Let r : I → A and i ∈ I
+  Then r i ∈ Submodule.span K (Set.range r)
 Proof
   We have r i ∈ Set.range r
     := ⟨i, rfl⟩
@@ -192,9 +192,9 @@ Proof
     := Submodule.subset_span this
 
 Theorem maps_agree_on_span
-  Let r : I → A and f, g : A →ₗ[K] B.
-  Suppose ∀ i, f (r i) = g (r i).
-  Then ∀ x ∈ Submodule.span K (Set.range r), f x = g x.
+  Let r : I → A and f, g : A →ₗ[K] B
+  Suppose ∀ i, f (r i) = g (r i)
+  Then ∀ x ∈ Submodule.span K (Set.range r), f x = g x
 Proof
   Let x ∈ Submodule.span K (Set.range r)
   We claim that ∀ y ∈ Set.range r, f y = g y
@@ -208,18 +208,18 @@ Proof
     := _root_.LinearMap.eqOn_span this ‹x ∈ Submodule.span K (Set.range r)›
 
 Theorem map_zero_on_span
-  Let r : I → A and f : A →ₗ[K] B.
-  Suppose ∀ i, f (r i) = 0.
-  Then ∀ x ∈ Submodule.span K (Set.range r), f x = 0.
+  Let r : I → A and f : A →ₗ[K] B
+  Suppose ∀ i, f (r i) = 0
+  Then ∀ x ∈ Submodule.span K (Set.range r), f x = 0
 Proof
   The desired result follows from maps_agree_on_span
     := maps_agree_on_span (r := r) (f := f) (g := 0) (‹∀ i, f (r i) = 0›)
 
 Theorem sum_smul_member
-  Suppose Fintype I.
-  Let S : Submodule K A and r : I → A and c : I → K.
-  Suppose ∀ i, r i ∈ S.
-  Then ∑ i, c i • r i ∈ S.
+  Suppose Fintype I
+  Let S : Submodule K A and r : I → A and c : I → K
+  Suppose ∀ i, r i ∈ S
+  Then ∑ i, c i • r i ∈ S
 Proof
   We claim that ∀ i, c i • r i ∈ S
     Let i ∈ I
@@ -233,9 +233,9 @@ Proof
 end Spans
 
 Theorem subspace_separation_field
-  Let S : Submodule K A and x ∈ A.
-  Suppose x ∉ S.
-  Then ∃ f : A →ₗ[K] K, (∀ y ∈ S, f y = 0) ∧ f x ≠ 0.
+  Let S : Submodule K A and x ∈ A
+  Suppose x ∉ S
+  Then ∃ f : A →ₗ[K] K, (∀ y ∈ S, f y = 0) ∧ f x ≠ 0
 Proof
   Because x ∉ S, S.mkQ x ≠ 0
     := by rw [Submodule.mkQ_apply, ne_eq, Submodule.Quotient.mk_eq_zero]; exact (‹x ∉ S›)
@@ -249,8 +249,8 @@ Proof
     := separated
 
 Theorem subspace_sup_member
-  Let S, T : Submodule K A and x ∈ A.
-  Then x ∈ S ⊔ T ↔ ∃ s, ∃ t, s ∈ S ∧ t ∈ T ∧ s + t = x.
+  Let S, T : Submodule K A and x ∈ A
+  Then x ∈ S ⊔ T ↔ ∃ s, ∃ t, s ∈ S ∧ t ∈ T ∧ s + t = x
 Proof
   We have S ⊔ T = _root_.LinearMap.range (S.subtype.coprod T.subtype), and call this sumRange
     := Submodule.sup_eq_range S T
@@ -280,15 +280,15 @@ Proof
       := by rw [sumRange]; exact this
 
 Theorem subspace_top_member
-  Let x ∈ A.
-  Then x ∈ (⊤ : Submodule K A).
+  Let x ∈ A
+  Then x ∈ (⊤ : Submodule K A)
 Proof
   By the definition of «whole space», x ∈ (⊤ : Submodule K A)
     := Eq.mpr (rfl : (x ∈ (⊤ : Submodule K A)) = True) trivial
 
 Theorem subspace_eq_top
-  Let S : Submodule K A.
-  Then S = ⊤ ↔ ∀ x, x ∈ S.
+  Let S : Submodule K A
+  Then S = ⊤ ↔ ∀ x, x ∈ S
 Proof
   We have S = ⊤ ↔ (S : Set A) = Set.univ
     := ⟨fun h ↦ congrArg (fun U : Submodule K A ↦ (U : Set A)) h,
@@ -297,9 +297,9 @@ Proof
     := by rw [this, Set.eq_univ_iff_forall]; exact Iff.rfl
 
 Theorem subspace_outside
-  Let S : Submodule K A.
-  Suppose S ≠ ⊤.
-  Then ∃ x, x ∉ S.
+  Let S : Submodule K A
+  Suppose S ≠ ⊤
+  Then ∃ x, x ∉ S
 Proof
   Because S ≠ ⊤, S < ⊤
     := lt_top_iff_ne_top.mpr (‹S ≠ ⊤›)
@@ -310,27 +310,27 @@ Proof
     := ‹x ∈ (⊤) ∧ x ∉ S›.2
 
 Theorem subspace_sup_left
-  Let S, T : Submodule K A and x ∈ A.
-  Suppose x ∈ S.
-  Then x ∈ S ⊔ T.
+  Let S, T : Submodule K A and x ∈ A
+  Suppose x ∈ S
+  Then x ∈ S ⊔ T
 Proof
   Because x ∈ S, x ∈ S ⊔ T
     := Submodule.mem_sup_left (‹x ∈ S›)
 
 Theorem subspace_sup_right
-  Let S, T : Submodule K A and x ∈ A.
-  Suppose x ∈ T.
-  Then x ∈ S ⊔ T.
+  Let S, T : Submodule K A and x ∈ A
+  Suppose x ∈ T
+  Then x ∈ S ⊔ T
 Proof
   Because x ∈ T, x ∈ S ⊔ T
     := Submodule.mem_sup_right (‹x ∈ T›)
 
 Theorem span_sum_type
-  Let I be a set.
-  Let J be a set.
-  Let r : I → A and s : J → A.
+  Let I be a set
+  Let J be a set
+  Let r : I → A and s : J → A
   Then Submodule.span K (Set.range (Sum.elim r s)) =
-      Submodule.span K (Set.range r) ⊔ Submodule.span K (Set.range s).
+      Submodule.span K (Set.range r) ⊔ Submodule.span K (Set.range s)
 Proof
   We have Set.range (Sum.elim r s) = Set.range r ∪ Set.range s
     := Set.Sum.elim_range r s
@@ -339,12 +339,12 @@ Proof
     := by rw [this, Submodule.span_union]
 
 section RationalCoordinates
-Throughout, let X be a set.
+Throughout, let X be a set
 variable [Fintype X] [DecidableEq X]
 
 Theorem rational_dual_expansion
-  Let f : (X → ℚ) →ₗ[ℚ] ℚ and x : X → ℚ.
-  Then f x = ∑ i, x i ⋅ f (Pi.single i 1).
+  Let f : (X → ℚ) →ₗ[ℚ] ℚ and x : X → ℚ
+  Then f x = ∑ i, x i ⋅ f (Pi.single i 1)
 Proof
   We claim that ∀ i : X, (fun j ↦ if i = j then (1 : ℚ) else 0) = Pi.single i 1
     Let i ∈ X
@@ -358,8 +358,8 @@ Proof
     := by rw [LinearMap.pi_apply_eq_sum_univ]; simp only [this, smul_eq_mul]
 
 Theorem rational_function_expansion
-  Let x : X → ℚ.
-  Then ∑ i, x i • Pi.single i (1 : ℚ) = x.
+  Let x : X → ℚ
+  Then ∑ i, x i • Pi.single i (1 : ℚ) = x
 Proof
   We claim that ∀ j, (∑ i, x i • Pi.single i (1 : ℚ)) j = x j
     Let j ∈ X
@@ -372,8 +372,8 @@ Proof
 
 omit [DecidableEq X] in
 Theorem rational_square_sum_zero
-  Let x : X → ℚ.
-  Then (∑ i, x i ⋅ x i = 0) ↔ x = 0.
+  Let x : X → ℚ
+  Then (∑ i, x i ⋅ x i = 0) ↔ x = 0
 Proof
   We have ∀ i, 0 ≤ x i ⋅ x i
     := fun i ↦ mul_self_nonneg (x i)
@@ -398,10 +398,10 @@ Proof
 
 omit [DecidableEq X] in
 Theorem rational_dot_zero_on_span
-  Let I be a set.
-  Let r : I → X → ℚ and y : X → ℚ.
-  Suppose ∀ i, ∑ b, r i b ⋅ y b = 0.
-  Then ∀ x ∈ Submodule.span ℚ (Set.range r), ∑ b, x b ⋅ y b = 0.
+  Let I be a set
+  Let r : I → X → ℚ and y : X → ℚ
+  Suppose ∀ i, ∑ b, r i b ⋅ y b = 0
+  Then ∀ x ∈ Submodule.span ℚ (Set.range r), ∑ b, x b ⋅ y b = 0
 Proof
   The desired result follows from map_zero_on_span
     := map_zero_on_span (f := (dotProductBilin ℚ ℚ).flip y) (‹∀ i, ∑ b, r i b ⋅ y b = 0›)

@@ -1,3 +1,4 @@
+import ArtaReader.Budget
 import ArtaReader.Oracle
 import ArtaReader.Vocabulary
 import ArtaReader.Cases
@@ -459,12 +460,111 @@ unfolding for one ending `as desired`, as a reader checks it. -/
 def statesGoal (claim target : Expr) (unfold : Bool) : MetaM Bool :=
   if unfold then isDefEq claim target else withReducible (isDefEq claim target)
 
-/-- A hypothesis stating `p`, up to reducible unfolding. -/
-def knownFact? (p : Expr) : MetaM (Option LocalDecl) := do
-  for decl in ← getLCtx do
-    unless ← isKnownDecl decl do continue
-    if ← withReducible (isDefEq decl.type p) then return some decl
+/-- Which tier resolved a fact lookup (`resolveKnownFact?` / `‹φ›`).
+`structural` is the Definition's no-unfolding rule (`ArtaCore.quotedFact?`);
+`reducible` unfolds reducible definitions; `assumption` falls back to Lean's
+default-transparency `assumption`. -/
+inductive QuotedFactTier where
+  | structural
+  | reducible
+  | assumption
+  deriving BEq, Repr
+
+def QuotedFactTier.label : QuotedFactTier → String
+  | .structural => "structural"
+  | .reducible => "reducible"
+  | .assumption => "assumption"
+
+/-- The local context restricted to declarations the text knows (`isKnownDecl`), with any
+assigned metavariables in their types instantiated so `ArtaCore.quotedFact?` sees the
+same known hypotheses in the same newest-first order. -/
+private def knownLocalContext : MetaM LocalContext := do
+  let lctx ← getLCtx
+  let mut known := lctx
+  for decl in lctx do
+    if !(← isKnownDecl decl) then
+      known := known.erase decl.fvarId
+    else if decl.type.hasMVar then
+      let instType ← instantiateMVars decl.type
+      known := known.modifyLocalDecl decl.fvarId (·.setType instType)
+  return known
+
+/-- Resolve `p` against known hypotheses in up to three tiers, newest first within each tier:
+1. `structural`: the indexed checker's no-unfolding selector (`ArtaCore.quotedFact?`),
+   called directly on the known local context;
+2. `reducible`: newest-first lookup via `LocalContext.findDeclRevM?` at reducible transparency;
+3. `assumption` (when `allowAssumption := true`): Lean's default-transparency `assumption`.
+
+Both elaboration (`‹φ›`, `Claims`, `Structure`) and validation (`Validate`, `Certify`) call
+this function (directly or via `knownFact?`). -/
+def resolveKnownFact? (p : Expr) (allowAssumption : Bool := false) :
+    MetaM (Option (LocalDecl × QuotedFactTier)) := do
+  let p ← instantiateMVars p
+  let lctx ← getLCtx
+  let knownCtx ← knownLocalContext
+  if let some decl ← ArtaCore.quotedFact? knownCtx p then
+    if p.hasLevelMVar then
+      unless ← withTransparency .none (isDefEq decl.type p) do
+        discard <| withReducible (isDefEq decl.type p)
+    return some (decl, .structural)
+  if let some decl ← lctx.findDeclRevM? fun decl => do
+      unless ← isKnownDecl decl do return none
+      if ← withReducible (isDefEq decl.type p) then return some decl else return none then
+    return some (decl, .reducible)
+  if allowAssumption then
+    if let some fvarId ← findLocalDeclWithType? p then
+      if let some decl := lctx.find? fvarId then
+        return some (decl, .assumption)
   return none
+
+/-- The latest hypothesis stating `p`: first by the indexed checker's structural selector
+(`ArtaCore.quotedFact?`), then up to reducible unfolding. -/
+def knownFact? (p : Expr) : MetaM (Option LocalDecl) :=
+  return (← resolveKnownFact? p (allowAssumption := false)).map (·.1)
+
+/-- Trace `‹…›` fact lookups that reach Tier 3 (`assumption`). -/
+initialize registerTraceClass `arta.quotedFact.fallback
+
+/-- Trace every `‹…›` resolution with its tier (`structural`, `reducible`, `assumption`)
+and source byte span, for per-site corpus audits. -/
+initialize registerTraceClass `arta.quotedFact.tier
+
+/-- Optional counter for `‹…›` lookups that reach Lean's `assumption` fallback. -/
+initialize quotedFactFallbacks : IO.Ref (Option Nat) ← IO.mkRef none
+
+/-- Resolve `‹φ›` in three tiers through `resolveKnownFact?`:
+(1) structural selector (`ArtaCore.quotedFact?`, no unfolding),
+(2) reducible lookup (`LocalContext.findDeclRevM?`),
+(3) Lean's `assumption` fallback. -/
+syntax (name := quotedFactTactic) &"arta_quoted_fact" : tactic
+
+@[tactic quotedFactTactic] def evalQuotedFact : Tactic := fun stx =>
+  liftMetaFinishingTactic fun mvarId => mvarId.withContext do
+    mvarId.checkNotAssigned `assumption
+    let target ← instantiateMVars (← mvarId.getType)
+    match ← resolveKnownFact? target (allowAssumption := true) with
+    | some (decl, tier) =>
+      mvarId.assign decl.toExpr
+      if ← isTracingEnabledFor `arta.quotedFact.tier then
+        let fallbackRef ← getRef
+        let ref := if stx.getPos?.isSome then stx else fallbackRef
+        let start := (ref.getPos?.map (·.byteIdx)).getD 0
+        let stop := (ref.getTailPos?.map (·.byteIdx)).getD 0
+        let file ← getFileName
+        let fileMap ← getFileMap
+        let pos := match ref.getPos? with
+          | some p => fileMap.toPosition p
+          | none => { line := 0, column := 0 }
+        trace[arta.quotedFact.tier] m!"tier={tier.label} file={file} pos={pos.line}:{pos.column} span={start}..{stop} target={← ppExpr target}"
+      if tier == .assumption then
+        if let some n ← quotedFactFallbacks.get then
+          quotedFactFallbacks.set (some (n + 1))
+        trace[arta.quotedFact.fallback] m!"`‹…›` fell back to `assumption` for{indentExpr target}"
+    | none =>
+      throwTacticEx `assumption mvarId ""
+
+macro_rules
+  | `(‹$type›) => `(((by arta_quoted_fact) : $type))
 
 /-- The statement `p` and its parts, `a ∧ b ∧ …` read as definitions unfold, each with its
 proof from `h : p`. -/

@@ -23,7 +23,7 @@ Definition UnitalRing (ring)
     (left identity) for all a ∈ R, 1 ⋅ a = a;
     (right identity) for all a ∈ R, a ⋅ 1 = a;
     (left distributivity) for all a, b, c ∈ R, a ⋅ (b + c) = a ⋅ b + a ⋅ c;
-    (right distributivity) for all a, b, c ∈ R, (a + b) ⋅ c = a ⋅ c + b ⋅ c.
+    (right distributivity) for all a, b, c ∈ R, (a + b) ⋅ c = a ⋅ c + b ⋅ c
 
 @[standing_adaptor, instance_reducible]
 def toMathlib {R : Type*} [UnitalRing R] : _root_.Ring R :=
@@ -33,20 +33,20 @@ def toMathlib {R : Type*} [UnitalRing R] : _root_.Ring R :=
 
 Definition CommutativeRing (commutative ring)
   A commutative ring is a ring R such that
-    (multiplicative commutativity) for all a, b ∈ R, a ⋅ b = b ⋅ a.
+    (multiplicative commutativity) for all a, b ∈ R, a ⋅ b = b ⋅ a
 
 @[standing_adaptor, instance_reducible]
 def toCommRing {R : Type*} [CommutativeRing R] : CommRing R :=
   { toMathlib with mul_comm := CommutativeRing.multiplicative_commutativity }
 
 Definition RingMap (ring homomorphism)
-  Let R be a ring.
-  Let S be a ring.
+  Let R be a ring
+  Let S be a ring
   A ring homomorphism from R to S is a function f : R → S such that
     (preserves zero) f 0 = 0;
     (preserves one) f 1 = 1;
     (preserves addition) for all a, b ∈ R, f (a + b) = f a + f b;
-    (preserves multiplication) for all a, b ∈ R, f (a ⋅ b) = f a ⋅ f b.
+    (preserves multiplication) for all a, b ∈ R, f (a ⋅ b) = f a ⋅ f b
 
 section MapAdaptor
 
@@ -65,18 +65,18 @@ end MapAdaptor
 
 section Identities
 
-Throughout, let R be a ring.
+Throughout, let R be a ring
 
 Theorem zero_mul
-  Let a ∈ R.
-  Then 0 ⋅ a = 0.
+  Let a ∈ R
+  Then 0 ⋅ a = 0
 Proof
   Then 0 ⋅ a = 0, as desired
     := MulZeroClass.zero_mul a
 
 Theorem mul_add
-  Let a, b, c ∈ R.
-  Then a ⋅ (b + c) = a ⋅ b + a ⋅ c.
+  Let a, b, c ∈ R
+  Then a ⋅ (b + c) = a ⋅ b + a ⋅ c
 Proof
   Then a ⋅ (b + c) = a ⋅ b + a ⋅ c, as desired
     := _root_.mul_add a b c
@@ -84,11 +84,11 @@ Proof
 end Identities
 
 Theorem map_mul
-  Let R be a ring.
-  Let S be a ring.
-  Let f be a ring homomorphism from R to S.
-  Let a, b ∈ R.
-  Then f (a ⋅ b) = f a ⋅ f b.
+  Let R be a ring
+  Let S be a ring
+  Let f be a ring homomorphism from R to S
+  Let a, b ∈ R
+  Then f (a ⋅ b) = f a ⋅ f b
 Proof
   Then f (a ⋅ b) = f a ⋅ f b, as desired
     := (RingMap.toMathlib f).map_mul a b
@@ -104,80 +104,80 @@ end Coefficients
 
 
 Theorem rational_zero_mul
-  Let a ∈ ℚ.
-  Then 0 ⋅ a = 0.
+  Let a ∈ ℚ
+  Then 0 ⋅ a = 0
 Proof
   Then 0 ⋅ a = 0, as desired
     := MulZeroClass.zero_mul a
 
 Theorem rational_mul_zero
-  Let a ∈ ℚ.
-  Then a ⋅ 0 = 0.
+  Let a ∈ ℚ
+  Then a ⋅ 0 = 0
 Proof
   Then a ⋅ 0 = 0, as desired
     := MulZeroClass.mul_zero a
 
 Theorem rational_add_zero
-  Let a ∈ ℚ.
-  Then a + 0 = a.
+  Let a ∈ ℚ
+  Then a + 0 = a
 Proof
   Then a + 0 = a, as desired
     := _root_.add_zero a
 
 Theorem rational_zero_add
-  Let a ∈ ℚ.
-  Then 0 + a = a.
+  Let a ∈ ℚ
+  Then 0 + a = a
 Proof
   Then 0 + a = a, as desired
     := _root_.zero_add a
 
 Theorem rational_one_mul
-  Let a ∈ ℚ.
-  Then 1 ⋅ a = a.
+  Let a ∈ ℚ
+  Then 1 ⋅ a = a
 Proof
   Then 1 ⋅ a = a, as desired
     := _root_.one_mul a
 
 Theorem rational_mul_one
-  Let a ∈ ℚ.
-  Then a ⋅ 1 = a.
+  Let a ∈ ℚ
+  Then a ⋅ 1 = a
 Proof
   Then a ⋅ 1 = a, as desired
     := _root_.mul_one a
 
 Theorem rational_add_mul
-  Let a, b, c ∈ ℚ.
-  Then (a + b) ⋅ c = a ⋅ c + b ⋅ c.
+  Let a, b, c ∈ ℚ
+  Then (a + b) ⋅ c = a ⋅ c + b ⋅ c
 Proof
   Then (a + b) ⋅ c = a ⋅ c + b ⋅ c, as desired
     := _root_.add_mul a b c
 
 Theorem rational_sub_mul
-  Let a, b, c ∈ ℚ.
-  Then (a - b) ⋅ c = a ⋅ c - b ⋅ c.
+  Let a, b, c ∈ ℚ
+  Then (a - b) ⋅ c = a ⋅ c - b ⋅ c
 Proof
   Then (a - b) ⋅ c = a ⋅ c - b ⋅ c, as desired
     := _root_.sub_mul a b c
 
 Theorem rational_mul_add
-  Let a, b, c ∈ ℚ.
-  Then a ⋅ (b + c) = a ⋅ b + a ⋅ c.
+  Let a, b, c ∈ ℚ
+  Then a ⋅ (b + c) = a ⋅ b + a ⋅ c
 Proof
   Then a ⋅ (b + c) = a ⋅ b + a ⋅ c, as desired
     := _root_.mul_add a b c
 
 Theorem rational_mul_assoc
-  Let a, b, c ∈ ℚ.
-  Then (a ⋅ b) ⋅ c = a ⋅ (b ⋅ c).
+  Let a, b, c ∈ ℚ
+  Then (a ⋅ b) ⋅ c = a ⋅ (b ⋅ c)
 Proof
   Then (a ⋅ b) ⋅ c = a ⋅ (b ⋅ c), as desired
     := _root_.mul_assoc a b c
 
 Theorem rational_ite_mul
-  Let p : Prop.
-  Suppose Decidable p.
-  Let a, b, c ∈ ℚ.
-  Then (if p then a else b) ⋅ c = if p then a ⋅ c else b ⋅ c.
+  Let p : Prop
+  Suppose Decidable p
+  Let a, b, c ∈ ℚ
+  Then (if p then a else b) ⋅ c = if p then a ⋅ c else b ⋅ c
 Proof
   We consider the cases p and ¬ p
     := Classical.em p
@@ -195,10 +195,10 @@ Proof
           := by simp only [ite_eq_right ‹¬ p›]
 
 Theorem rational_mul_ite
-  Let p : Prop.
-  Suppose Decidable p.
-  Let a, b, c ∈ ℚ.
-  Then a ⋅ (if p then b else c) = if p then a ⋅ b else a ⋅ c.
+  Let p : Prop
+  Suppose Decidable p
+  Let a, b, c ∈ ℚ
+  Then a ⋅ (if p then b else c) = if p then a ⋅ b else a ⋅ c
 Proof
   We consider the cases p and ¬ p
     := Classical.em p
@@ -218,8 +218,8 @@ Proof
 
 
 Theorem rational_product_zero
-  Let a, b ∈ ℚ.
-  Then a ⋅ b = 0 ↔ a = 0 ∨ b = 0.
+  Let a, b ∈ ℚ
+  Then a ⋅ b = 0 ↔ a = 0 ∨ b = 0
 Proof
   We consider the cases of a = 0
   Case a = 0
@@ -232,8 +232,8 @@ Proof
       := by simp only [‹a ≠ 0›, false_or]; exact this
 
 Theorem rational_subtract_zero
-  Let a ∈ ℚ.
-  Then a - 0 = a.
+  Let a ∈ ℚ
+  Then a - 0 = a
 Proof
   By rational_add_zero, a + 0 = a
     := rational_add_zero (a := a)
@@ -241,8 +241,8 @@ Proof
     := by rw [sub_eq_add_neg, neg_zero]; exact this
 
 Theorem rational_subtract_self
-  Let a ∈ ℚ.
-  Then a - a = 0.
+  Let a ∈ ℚ
+  Then a - a = 0
 Proof
   We have a + -a = 0
     := add_neg_cancel a
@@ -250,8 +250,8 @@ Proof
     := by rw [sub_eq_add_neg]; exact this
 
 Theorem integer_cast_equal
-  Let a, b ∈ ℤ.
-  Then a = (b : ℚ) ↔ a = b.
+  Let a, b ∈ ℤ
+  Then a = (b : ℚ) ↔ a = b
 Proof
   We have (Int.cast : ℤ → ℚ) is injective
     := Int.cast_injective
@@ -259,20 +259,20 @@ Proof
     := this.eq_iff
 
 Theorem integer_cast_zero
-  ((0 : ℤ) : ℚ) = 0.
+  ((0 : ℤ) : ℚ) = 0
 Proof
   By the definition of inclusion, ((0 : ℤ) : ℚ) = 0
     := rfl
 
 Theorem integer_cast_one
-  ((1 : ℤ) : ℚ) = 1.
+  ((1 : ℤ) : ℚ) = 1
 Proof
   By the definition of inclusion, ((1 : ℤ) : ℚ) = 1
     := rfl
 
 Theorem integer_cast_add
-  Let a, b ∈ ℤ.
-  Then ((a + b : ℤ)) = (a : ℚ) + (b).
+  Let a, b ∈ ℤ
+  Then ((a + b : ℤ)) = (a : ℚ) + (b)
 Proof
   We have (a : ℚ) + (b) = Rat.divInt
       ((a : ℚ).num ⋅ (b : ℚ).den + (a : ℚ).den ⋅ (b : ℚ).num)
@@ -284,8 +284,8 @@ Proof
     := by rw [this, Rat.divInt_one]
 
 Theorem integer_cast_sub
-  Let a, b ∈ ℤ.
-  Then ((a - b : ℤ)) = (a : ℚ) - (b).
+  Let a, b ∈ ℤ
+  Then ((a - b : ℤ)) = (a : ℚ) - (b)
 Proof
   By integer_cast_add, ((a - b : ℤ) : ℚ) + (b : ℚ) = (a : ℚ)
     := by rw [← integer_cast_add, sub_add_cancel]
@@ -293,8 +293,8 @@ Proof
     := eq_sub_iff_add_eq.mpr this
 
 Theorem integer_cast_mul
-  Let a, b ∈ ℤ.
-  Then ((a ⋅ b : ℤ)) = (a : ℚ) ⋅ (b).
+  Let a, b ∈ ℤ
+  Then ((a ⋅ b : ℤ)) = (a : ℚ) ⋅ (b)
 Proof
   We have (a : ℚ) ⋅ (b) = mkRat (a ⋅ b) 1
     := by simp only [Rat.mul_eq_mkRat, Rat.num_intCast, Rat.den_intCast, one_mul]
@@ -304,7 +304,7 @@ Proof
 
 
 Theorem rational_half_plus_half
-  (1 / 2 + 1 / 2 : ℚ) = 1.
+  (1 / 2 + 1 / 2 : ℚ) = 1
 Proof
   We have (1 / 2 + 1 / 2 : ℚ) = (1 + 1) / 2
     := (add_div 1 1 2).symm
@@ -312,8 +312,8 @@ Proof
     := by rw [this]; norm_num
 
 Theorem rational_boolean_reflexivity
-  Let q ∈ ℚ.
-  Then (q == q) = true.
+  Let q ∈ ℚ
+  Then (q == q) = true
 Proof
   We have q = q
     := rfl
@@ -323,33 +323,33 @@ Proof
 
 
 Theorem positive_rational_product
-  Let x, y ∈ ℚ.
-  Suppose 0 < x.
-  Suppose 0 < y.
-  Then 0 < x ⋅ y.
+  Let x, y ∈ ℚ
+  Suppose 0 < x
+  Suppose 0 < y
+  Then 0 < x ⋅ y
 Proof
   Because 0 < x, 0 < x ⋅ y, since 0 < y
     := mul_pos (‹0 < x›) (‹0 < y›)
 
 Theorem positive_rational_power
-  Let x ∈ ℚ and n ∈ ℕ.
-  Suppose 0 < x.
-  Then 0 < x ^ n.
+  Let x ∈ ℚ and n ∈ ℕ
+  Suppose 0 < x
+  Then 0 < x ^ n
 Proof
   Because 0 < x, 0 < x ^ n, as desired
     := pow_pos (‹0 < x›) n
 
 Theorem positive_rational_integer_power
-  Let x ∈ ℚ and n ∈ ℤ.
-  Suppose 0 < x.
-  Then 0 < x ^ n.
+  Let x ∈ ℚ and n ∈ ℤ
+  Suppose 0 < x
+  Then 0 < x ^ n
 Proof
   Because 0 < x, 0 < x ^ n, as desired
     := zpow_pos (‹0 < x›) n
 
 Theorem rational_denominator_positive
-  Let q ∈ ℚ.
-  Then 0 < q.den.
+  Let q ∈ ℚ
+  Then 0 < q.den
 Proof
   We have q.den ≠ 0
     := q.den_nz
@@ -357,7 +357,7 @@ Proof
     := Nat.pos_of_ne_zero this
 
 Theorem rational_one_positive
-  (0 : ℚ) < 1.
+  (0 : ℚ) < 1
 Proof
   We have (0 : ℤ) < 1
     := by decide
@@ -369,8 +369,8 @@ Proof
 
 
 Theorem rational_mul_comm
-  Let p, q ∈ ℚ.
-  Then p ⋅ q = q ⋅ p.
+  Let p, q ∈ ℚ
+  Then p ⋅ q = q ⋅ p
 Proof
   We have p.num ⋅ q.num = q.num ⋅ p.num ∧ p.den ⋅ q.den = q.den ⋅ p.den
     := ⟨Int.mul_comm _ _, Nat.mul_comm _ _⟩

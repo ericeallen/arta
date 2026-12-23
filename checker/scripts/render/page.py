@@ -587,38 +587,22 @@ def inline_markup(text: str, formulas: Formulas, *, allow_paper: bool = False) -
 # Results.
 
 
-def _statement_rows(item: ProofItem) -> str:
-    """A statement sentence's written rows, with those the proof reader nests under it: `(a) …`
-    under `Then the following hold:` is the statement's own list, not a proof's block."""
-    if not isinstance(item, Sentence):
-        return "\n".join("-- " + row for row in item.text.split("\n"))
-    own = "\n".join(" " * row.column + row.text + (
-        " -- " + row.note.replace("\n", "\n" + " " * row.column + "-- ")
-        if row.note is not None else "")
-                    for row in item.layout) if item.layout else item.text
-    return "\n".join((own, *map(_statement_rows, item.block)))
-
-
 def statement_markup(result: Result, formulas: Formulas) -> str:
     """Typeset the written conclusion, retaining every binder without guessing its role."""
     if result.arta:
-        # A noted fact renders as a proof's sentence does, its justification opened on demand; the
-        # statement's other sentences as before.
-        noted = statement_sentences(result.source, result.statement, result.line)
-        if noted is None:
-            # The document reader trims the header's outer whitespace. Restore the
-            # first row's column before measuring its continuations against it.
-            start = result.source.find(result.statement)
-            line_start = result.source.rfind("\n", 0, start) + 1 if start >= 0 else 0
-            leading = result.source[line_start:start] if start >= 0 else ""
-            source = leading + result.statement if not leading.strip() else result.statement
-            return formulas.markup.statement("", form_markup(source, formulas))
-        return formulas.markup.statement("", formulas.markup.block([
-            formulas.markup.comment(inline_markup(item.text, formulas, allow_paper=True), item.quoted)
-            if isinstance(item, Quote) else noted_markup(item, formulas)
-            if isinstance(item, Sentence) and item.justification is not None
-            else form_markup(_statement_rows(item), formulas)
-            for item in noted]))
+        items = statement_sentences(result.source, result.statement, result.line)
+        if not items:
+            return formulas.markup.statement("", "")
+        rendered: list[str] = []
+        for item in items:
+            if isinstance(item, Quote):
+                rendered.append(formulas.markup.comment(
+                    inline_markup(item.text, formulas, allow_paper=True), item.quoted))
+            elif isinstance(item, Sentence):
+                rendered.append(sentence_markup(item, formulas))
+            else:
+                rendered.append(form_markup(item.source, replace(formulas, source_line=item.line)))
+        return formulas.markup.statement("", formulas.markup.block(rendered))
     formulas = replace(formulas, context=SourceContext.of(
         result.declaration, (result.statement,), binders=result.binders))
     if "\n" in result.declaration:
@@ -848,20 +832,7 @@ def proof_part_words(text: str, formulas: Formulas) -> str:
     return formulas.lean(text, display=False)
 
 
-def noted_markup(sentence: Sentence, formulas: Formulas) -> str:
-    """A statement's noted fact as a proof's sentence: its period, which ends a statement's
-    sentence and no proof's, set as words after its last row's text."""
-    last = sentence.layout[-1] if sentence.layout else None
-    if last is None or not last.text.rstrip().endswith("."):
-        return sentence_markup(sentence, formulas)
-    stripped = last.text.rstrip()[:-1].rstrip()
-    layout = sentence.layout[:-1] + (replace(last, text=stripped),)
-    text = sentence.text.rstrip()
-    text = text[:-1].rstrip() if text.endswith(".") else text
-    return sentence_markup(replace(sentence, text=text, layout=layout), formulas, period=True)
-
-
-def sentence_markup(sentence: Sentence, formulas: Formulas, *, period: bool = False,
+def sentence_markup(sentence: Sentence, formulas: Formulas, *,
                     keep_opening: bool = False) -> str:
     formulas = replace(formulas, source_line=sentence.line)
     if sentence.heading:
@@ -930,11 +901,7 @@ def sentence_markup(sentence: Sentence, formulas: Formulas, *, period: bool = Fa
             return segments_markup(pieces, formulas)
         return segments_markup(formulas.split(text, layout[row].line), formulas)
 
-    def ended(text: str, row: int, offset: int) -> str:
-        written = body(text, row, offset)
-        return written + formulas.markup.escape(".") if row == len(layout) - 1 else written
-
-    result = proof_lines_markup(layout, formulas, ended if period else body)
+    result = proof_lines_markup(layout, formulas, body)
     if sentence.block:
         child_columns = [item.layout[0].column for item in sentence.block
                          if isinstance(item, Sentence) and item.layout]
@@ -1071,11 +1038,11 @@ def option_markup(option: OptOut, formulas: Formulas) -> str:
 def convention_markup(setup: Setup | None, formulas: Formulas) -> str:
     """The conventions a result cites by attribute (`@[junk_convention "…"]`), where no clause of
     its statement fits: part of what it says, so shown with its statement, as its words, `Under
-    total polynomial degree.`, in the checked style, as a statement's clause is."""
+    total polynomial degree`, in the checked style, as a statement's clause is."""
     names = _CONVENTION_ATTRIBUTE.findall(setup.source) if setup else []
     if not names:
         return ""
-    return formulas.markup.paragraph(inline_markup("Under " + " and ".join(names) + ".", formulas))
+    return formulas.markup.paragraph(inline_markup("Under " + " and ".join(names), formulas))
 
 
 def other_markup(item: Other, formulas: Formulas) -> str:
@@ -1114,7 +1081,7 @@ def form_rows(source: str, parts: tuple[Formula | Words, ...]) -> tuple[str, ...
 
 def form_markup(source: str, formulas: Formulas) -> str:
     """Keep source rows and their columns, scripts whole, and labelled clauses as a list."""
-    parts = formulas.surface.form(source, read=formulas.read)
+    parts = formulas.surface.form(source, read=formulas.read, line=formulas.source_line)
     # Recognize complete formulas before splitting their physical source rows.
     formulas = replace(formulas, context=SourceContext.of(
         source, tuple(part.source for part in parts if isinstance(part, Formula))))
@@ -1144,9 +1111,12 @@ def form_markup(source: str, formulas: Formulas) -> str:
         if start < cursor + len(row):
             fragments.append(Formula(source[start:cursor + len(row)]))
         body = formulas.surface_parts(tuple(fragments), display=False).strip()
+        if not body and not row.strip():
+            cursor += len(row) + 1
+            continue
         column = len(row) - len(row.lstrip())
         first = cursor + column
-        written = ProofRow(0, column - margin, "", body, None, None)
+        written = ProofRow(0, max(0, column - margin), "", body, None, None)
         if first in labels:
             clauses.append([written])
         elif clauses:

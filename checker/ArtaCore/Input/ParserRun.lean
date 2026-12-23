@@ -1,4 +1,4 @@
-import ArtaCore.Input.Manifest
+import ArtaCore.Input.Reading
 import ArtaCore.Input.Compare
 import ArtaCore.Input.SurfaceCheck
 import ArtaCore.RecordFuzzer
@@ -222,6 +222,8 @@ def checkParserExample (name : String) (input : ReleaseInput := .published) : Te
           checkpoint record report "surface check"
           let proof ← sourceInterface.checkedProof ctx parsed read.judgments scope
           let (_, checked) ← c.check proof goal info.type acceptedValue
+          unless input.isPublished do
+            Observation.observe target info.levelParams checkedInterface.results parsed checked goal
           addFields report [("coreChecked", toJson true), ("leaves", toJson leaves.size),
             ("kernelCalls", toJson checked.kernelCalls)]
           addFields report [("surfaceChecked", toJson true)]

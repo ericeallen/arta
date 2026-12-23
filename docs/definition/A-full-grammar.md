@@ -9,7 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 forms that Chapters 2, 6 and 7 define, and Chapter 6's side conditions decide which form a position
 admits. The reserved words, symbols and delimiters were checked against the engine's lexicon at
 private commit e739a5fbb, and the stop phrases against Arta Lean at private commit
-31dd5d414. The footnotes record where they differ.*
+31dd5d414. The footnotes record most of the differences found so far.*
 
 This appendix gives the concrete syntax of every sentence form
 ([Appendix A, §A.2](#a2-chapters-and-statements) to [Appendix A, §A.4](#a4-citations-and-justifications)),
@@ -35,7 +35,7 @@ and binder groups by `and`.
 
 **Capitals.** A form's first word is capitalized when it begins the sentence. After a lead, a reason
 or a comma it is written in lower case: `Then there exists x such that φ`, `Hence choose x : τ such
-that φ`.
+that φ`.[^capitals]
 
 ## A.2 Chapters and statements
 
@@ -238,20 +238,20 @@ with the letter to write instead ([Chapter 2, §2.2](2-concrete-syntax.md#22-tok
 ## A.7 Symbols and delimiters
 
 **Fixed symbols.** The reader reads these seventeen symbols in every book, and gives each but * a
-fixed meaning:
+fixed meaning:[^meanings]
 
 > √ ¬ → ↔ ∨ ∧ = ≠ ≤ < + - ⋅ / • ^ *
 
 It also reads in every book `+ ⋯ +`, one symbol, which stands for the terms left out of a sum, and
-the postfixes ² and ⁻¹. A run of the superscripts ⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ is one token, and any run but these
+the postfixes ² and ⁻¹.[^ellipsis] A run of the superscripts ⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ is one token, and any run but these
 two is refused. Every other operator symbol, such as >, ≥ or ⊆, is a *book symbol*: it has a meaning
 only where a notation row of Appendix B installs it, and a book symbol is `|_` or a run of
 characters from `+ - * / ^ = < > ~ & % ¬ † •` and the blocks U+2190–22FF, U+25A0–25FF, U+27C0–27EF
-and U+2A00–2AFF, except ← ↦ ∀ ∃ ∈ ∑ ∏ ⋯ and the angle and white brackets.
+and U+2A00–2AFF, except ← ↦ ∀ ∃ ∈ ∑ ∏ ⋯ and the angle and white brackets.[^symbols]
 
 **Separators.** `:=`; the comma, colon and semicolon; ← ↦ ∀ ∈ ∑ ∏; ∃ and ∃!; the ellipses … and ⋯;
-`}^{`, which stands between the bounds of a sum or product such as ∑_{i = a}^{b}; and a period, only
-at the end of a statement sentence where version 0.3.0 requires it ([Chapter 2, §2.3](2-concrete-syntax.md#23-where-a-sentence-begins-and-ends)).
+and `}^{`, which stands between the bounds of a sum or product such as ∑_{i = a}^{b}. The period is
+not a separator, and no sentence ends with one ([Chapter 2, §2.3](2-concrete-syntax.md#23-where-a-sentence-begins-and-ends)).
 
 **Delimiters.** Eleven pairs, ( ), [ ], { }, ⟨ ⟩, ⟪ ⟫, ⟦ ⟧, ⌊ ⌋, ⌈ ⌉, 〈 〉, ⟬ ⟭ and ‹ ›; the bars
 | and ‖, which stand on both sides of what they enclose; and the openers `![`, closed by `]`, and
@@ -284,10 +284,40 @@ Latin letter, and a variant form of a Greek letter with its usual form:
 Also refused, with no replacement to name: `!` outside `![`, more than three primes, such as ⁗, a
 backslash, an unknown run of symbols such as `<->`, and the source characters of [Chapter 2, §2.1](2-concrete-syntax.md#21-characters).
 
-[^endings]: Known nonconformance: Arta Lean at 31dd5d414 accepts neither `, as required`
-    nor `, as claimed`.
+[^capitals]: Known nonconformance: neither reader of Arta Lean checks every capital in a proof. A
+    sentence may begin with `then` or `hence`, and the book reader accepts `Then Hence b = a`,
+    though it refuses a sentence that begins with `choose`, `case` or `define`. Both refuse a
+    heading such as `theorem t`, the word `proof`, and a statement's `let` or `then` in lower case,
+    though a statement may begin with `the following hold` or with a formula such as `n > 0`.
 
-[^reserved]: Known nonconformance: Arta Lean at 31dd5d414 reserves none of these words.
-    As a chosen name it refuses only `this`, `ih`, ih followed by a name in scope, and the words
+[^endings]: Known nonconformance: neither reader of Arta Lean accepts `, as required` or
+    `, as claimed` (the shared claim-ending grammar accepts only `, as desired`).
+
+[^reserved]: Known nonconformance: neither reader of Arta Lean reserves these 139 words, nor
+    enforces the lexicon's identifier-spelling and Greek look-alike rules of
+    [Chapter 2, §2.2](2-concrete-syntax.md#22-tokens) and
+    [Appendix A, §A.7](#a7-symbols-and-delimiters). As a chosen name both readers refuse only
+    `this`, `ih`, ih followed by a variable name in scope, Lean's own keywords, and the words
     that a citation reads as words: the leads and reason words, `and`, `definition`, `assumption`,
-    `hypothesis` and `extensionality`.
+    `hypothesis` and `extensionality`. A theorem may bear any of these words but Lean's keywords, as
+    in `Theorem this`.
+
+[^meanings]: Known nonconformance: in Arta Lean's book reader these symbols have the meaning that
+    Lean gives them at the type it finds, and the page does not always show that type. A quotient of
+    numerals in an exponent, before • or in the terms of a sum with ⋯ is taken in ℕ and rounded
+    down, so `(2 : ℝ) ^ (1 / 2) = 1` is accepted, and so is `(1 / 2) • x = 0` for a real x. Between
+    functions, vectors or pairs a symbol acts value by value: `f⁻¹ 1 = (f 1)⁻¹` is accepted, `x ⋅ y`
+    is no scalar product, and `0 - f = 0` is accepted for f : ℕ → ℕ. No row of
+    [Appendix B, §B.3](B-vocabulary-and-notation.md#b3-notation-rows) gives these meanings.
+
+[^ellipsis]: This Definition does not say which terms are left out. Where the two ends differ in one
+    place, as in `1 ⋅ x + ⋯ + n ⋅ x`, Arta Lean's book reader runs through the whole numbers between
+    the two at that place. Where they differ as wholes, it takes the ends themselves as the first
+    and the last of consecutive whole numbers, whatever step the page suggests. So `x + ⋯ + n ⋅ x`
+    is not `x + 2 ⋅ x + ⋯ + n ⋅ x`: for x = 2 and n = 3 it is `2 + 3 + 4 + 5 + 6`.
+
+[^symbols]: Known nonconformance: Arta Lean refuses ², which nothing in it declares. A book that
+    imports only `ArtaReader` cannot use √ or `+ ⋯ +`, which a chunk brings. The book reader reads
+    >, ≥, ⊆ and × although no row of Appendix B installs them. The manuscript reader has a fixed
+    list of notations: among the symbols of this section it refuses √, /, ∈, ∏, ⁻¹, `+ ⋯ +`, |x| and
+    { }.

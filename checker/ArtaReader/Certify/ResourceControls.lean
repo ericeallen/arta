@@ -30,8 +30,8 @@ elab "#check_resource_limits " cmd:command : command => do
 
 #check_resource_limits
 Theorem valid
-  Let n ∈ Nat.
-  Then (n + 1) - 1 = n + 1 - 1.
+  Let n ∈ Nat
+  Then (n + 1) - 1 = n + 1 - 1
 Proof
   Then (n + 1) - 1 = n + 1 - 1, as desired
     := rfl
@@ -81,9 +81,9 @@ private def restricted (n : Nat) : Nat := n
 
 #check_domain_limits
 Theorem restricted_reflexive
-  Let n ∈ Nat.
-  Suppose 0 < n.
-  Then restricted n = restricted n.
+  Let n ∈ Nat
+  Suppose 0 < n
+  Then restricted n = restricted n
 Proof
   Then restricted n = restricted n, as desired
     := rfl

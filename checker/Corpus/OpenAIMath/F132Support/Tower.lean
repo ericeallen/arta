@@ -55,10 +55,10 @@ def baseExtension {I : Type} (D : ℕ) (F : Fin D → (I → Bool) → Bool)
   if he : H = D then F (Fin.cast he q) x else false
 
 Lemma baseExtension_same
-  Let I be a set.
-  Let D ∈ ℕ.
-  Let F : Fin D → (I → Bool) → Bool.
-  Then baseExtension D F D = F.
+  Let I be a set
+  Let D ∈ ℕ
+  Let F : Fin D → (I → Bool) → Bool
+  Then baseExtension D F D = F
 Proof
   By extensionality, it suffices to show that ∀ q x, baseExtension D F D q x = F q x
   Let q ∈ Fin D
@@ -67,11 +67,11 @@ Proof
     := by simp [baseExtension]
 
 Lemma tower_coordinates_card
-  Let k, r ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let n ∈ ℕ.
-  Then Fintype.card (TowerCoordinates k r I n) = (k ⋅ r) ^ n ⋅ Fintype.card I.
+  Let k, r ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let n ∈ ℕ
+  Then Fintype.card (TowerCoordinates k r I n) = (k ⋅ r) ^ n ⋅ Fintype.card I
 Proof
   We use induction on n
   Case 0
@@ -91,11 +91,11 @@ Proof
       := by rw [‹Fintype.card (TowerCoordinates k r I (m + 1)) = _›, this, Arta.Almanac.Naturals.power_succ]; ring
 
 Lemma tower_block_index_card
-  Let k ∈ ℕ.
-  Let K be a set.
-  Suppose Fintype K.
-  Let n ∈ ℕ.
-  Then Fintype.card (TowerBlockIndex k K n) = k ^ n ⋅ Fintype.card K.
+  Let k ∈ ℕ
+  Let K be a set
+  Suppose Fintype K
+  Let n ∈ ℕ
+  Then Fintype.card (TowerBlockIndex k K n) = k ^ n ⋅ Fintype.card K
 Proof
   We use induction on n
   Case 0
@@ -117,15 +117,15 @@ Proof
       := by rw [‹Fintype.card (TowerBlockIndex k K (m + 1)) = _›, this, Arta.Almanac.Naturals.power_succ]; ring
 
 Lemma towerBlocks_card
-  Let k, r ∈ ℕ.
-  Let I be a set.
-  Let K be a set.
-  Let blocks : K → Finset I.
-  Let L ∈ ℕ.
-  Suppose ∀ b, (blocks b).card = L.
-  Let n ∈ ℕ.
-  Let b : TowerBlockIndex k K n.
-  Then (towerBlocks (r := r) blocks n b).card = r ^ n ⋅ L.
+  Let k, r ∈ ℕ
+  Let I be a set
+  Let K be a set
+  Let blocks : K → Finset I
+  Let L ∈ ℕ
+  Suppose ∀ b, (blocks b).card = L
+  Let n ∈ ℕ
+  Let b : TowerBlockIndex k K n
+  Then (towerBlocks (r := r) blocks n b).card = r ^ n ⋅ L
 Proof
   We use induction on n, for every b
   Case 0
@@ -144,15 +144,15 @@ Proof
       := by rw [‹(towerBlocks (r := r) blocks (m + 1) b).card = _›, this, Arta.Almanac.Naturals.power_succ]; ring
 
 Lemma towerBlocks_nonempty
-  Let k, r ∈ ℕ.
-  Let I be a set.
-  Let K be a set.
-  Let blocks : K → Finset I.
-  Suppose 0 < r.
-  Suppose ∀ b, (blocks b) is nonempty.
-  Let n ∈ ℕ.
-  Let b : TowerBlockIndex k K n.
-  Then (towerBlocks (r := r) blocks n b) is nonempty.
+  Let k, r ∈ ℕ
+  Let I be a set
+  Let K be a set
+  Let blocks : K → Finset I
+  Suppose 0 < r
+  Suppose ∀ b, (blocks b) is nonempty
+  Let n ∈ ℕ
+  Let b : TowerBlockIndex k K n
+  Then (towerBlocks (r := r) blocks n b) is nonempty
 Proof
   We use induction on n, for every b
   Case 0
@@ -166,13 +166,13 @@ Proof
       := rowLift_nonempty (i := b.1) (B := _) ‹0 < r› this
 
 Lemma towerBlocks_pairwise
-  Let k, r ∈ ℕ.
-  Let I be a set.
-  Let K be a set.
-  Let blocks : K → Finset I.
-  Suppose Pairwise fun a b ↦ Disjoint (blocks a) (blocks b).
-  Let n ∈ ℕ.
-  Then Pairwise fun a b ↦ Disjoint (towerBlocks (k := k) (r := r) blocks n a) (towerBlocks blocks n b).
+  Let k, r ∈ ℕ
+  Let I be a set
+  Let K be a set
+  Let blocks : K → Finset I
+  Suppose Pairwise fun a b ↦ Disjoint (blocks a) (blocks b)
+  Let n ∈ ℕ
+  Then Pairwise fun a b ↦ Disjoint (towerBlocks (k := k) (r := r) blocks n a) (towerBlocks blocks n b)
 Proof
   Let disjointBase = fun a b ↦ Disjoint (blocks a) (blocks b)
   We use induction on n
@@ -189,14 +189,14 @@ Proof
       := rowLift_family_disjoint (k := k) (r := r) (blocks := towerBlocks blocks m) this
 
 Lemma towerFamily_nested
-  Let k, r ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let base : (H : ℕ) → Fin H → (I → Bool) → Bool.
-  Let n, H ∈ ℕ.
-  Suppose NestedFamily (base (H + n)).
-  Then NestedFamily (towerFamily T label base n H).
+  Let k, r ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let base : (H : ℕ) → Fin H → (I → Bool) → Bool
+  Let n, H ∈ ℕ
+  Suppose NestedFamily (base (H + n))
+  Then NestedFamily (towerFamily T label base n H)
 Proof
   We use induction on n, for every H
   Case 0
@@ -211,15 +211,15 @@ Proof
       := recursiveFamily_nested (T := T) (label := label) (F := _) this
 
 Lemma towerFamily_zero
-  Let k, r ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let base : (H : ℕ) → Fin H → (I → Bool) → Bool.
-  Suppose 0 < r.
-  Let n, H ∈ ℕ.
-  Suppose ∀ q, base (H + n) q (fun _ ↦ false) = false.
-  Then ∀ q, towerFamily T label base n H q (fun _ ↦ false) = false.
+  Let k, r ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let base : (H : ℕ) → Fin H → (I → Bool) → Bool
+  Suppose 0 < r
+  Let n, H ∈ ℕ
+  Suppose ∀ q, base (H + n) q (fun _ ↦ false) = false
+  Then ∀ q, towerFamily T label base n H q (fun _ ↦ false) = false
 Proof
   We use induction on n, for every H
   Case 0
@@ -235,19 +235,19 @@ Proof
       := recursiveFamily_zero (T := T) (label := label) (F := _) ‹0 < r› this
 
 Lemma towerFamily_blocks
-  Let k, r ∈ ℕ.
-  Let I be a set.
-  Let K be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let base : (H : ℕ) → Fin H → (I → Bool) → Bool.
-  Let blocks : K → Finset I.
-  Suppose 0 < r.
-  Let n, H ∈ ℕ.
-  Suppose ∀ q, base (H + n) q (fun _ ↦ false) = false.
-  Suppose ∀ b q, base (H + n) q (flip (fun _ ↦ false) (blocks b)) = true.
+  Let k, r ∈ ℕ
+  Let I be a set
+  Let K be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let base : (H : ℕ) → Fin H → (I → Bool) → Bool
+  Let blocks : K → Finset I
+  Suppose 0 < r
+  Let n, H ∈ ℕ
+  Suppose ∀ q, base (H + n) q (fun _ ↦ false) = false
+  Suppose ∀ b q, base (H + n) q (flip (fun _ ↦ false) (blocks b)) = true
   Then ∀ b q, towerFamily T label base n H q
-        (flip (fun _ ↦ false) (towerBlocks blocks n b)) = true.
+        (flip (fun _ ↦ false) (towerBlocks blocks n b)) = true
 Proof
   We use induction on n, for every H
   Case 0

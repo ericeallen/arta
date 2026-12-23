@@ -44,7 +44,7 @@ from render.mathml import BridgeMissing
 from render.notation import DEFAULT_TABLE, load_table
 from render.options import OptionKey
 from render.page import document_selectors, render_latex, render_page
-from render.proof_text import read_document, text_option_settings
+from render.proof_text import UnsupportedStatement, read_document, text_option_settings
 from render.source_comments import (AmbiguousProvenance, LexError, PublicationMask, mask_comments_and_literals,
                                     publication_comments)
 from render.surface import Surface
@@ -132,7 +132,11 @@ def _render_text(text: str, title: str, table_path: Path | None, only: frozenset
     parsed = parsed_options(text, syntax) if syntax is not None else None
     read_options = parsed.within if parsed is not None else text_option_settings
     expected = parsed.settings if parsed is not None else read_options(text, 1)
-    document = read_document(text, read_options=read_options, tokens=tokens)
+    try:
+        document = read_document(text, read_options=read_options, tokens=tokens)
+    except UnsupportedStatement as error:
+        error.locate(source_path or Path("<input>"))
+        raise
     validate_selectors(only, document_selectors(document))
     table = load_table(document.namespace, table_path)
     surface = Surface.of(text)
@@ -154,6 +158,9 @@ def _render_text(text: str, title: str, table_path: Path | None, only: frozenset
                                     read_options=read_options)
     except DroppedToken as error:
         error.locate(text, source_path or Path("<input>"))
+        raise
+    except UnsupportedStatement as error:
+        error.locate(source_path or Path("<input>"))
         raise
     disclosed: Counter[OptionKey] = Counter()
     for disclosure, commands in formulas.option_disclosures.items():
@@ -290,7 +297,8 @@ def main() -> int:
             _unread(unparsed, args.unknown, args.source)
             return 1
         return 0
-    except (UnmatchedSelectors, UndisclosedOptions, StaleTrees, AmbiguousProvenance) as error:
+    except (UnmatchedSelectors, UndisclosedOptions, StaleTrees, AmbiguousProvenance,
+            UnsupportedStatement) as error:
         print(f"arta_render: {error}", file=sys.stderr)
         return 1
     except LexError as error:

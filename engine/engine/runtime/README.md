@@ -66,15 +66,15 @@ it opens any input, and it reads no proof text.
 ### Installing the book
 
 The command reads each registered theorem's files from `.cache/public-check-book`. A release
-carries them as an asset, `arta-v0.3.1-public-check-book.tar.xz`. It includes, for each theorem, the files
+carries them as an asset, `arta-v0.4.2-public-check-book.tar.xz`. It includes, for each theorem, the files
 `book.json` pins, and four that the command does not read: a sample statement page
 (`statement.arta`) and exported proof (`solution.ndjson`) to check, the page's context without its
 theorem (`context.arta`), and the theorem's name (`target.txt`). The release's `SHA256SUMS` lists
 the asset's SHA-256 with those of the release's other files. From the engine root:
 
 ```sh
-release=https://github.com/ericeallen/arta/releases/download/v0.3.1
-asset=arta-v0.3.1-public-check-book.tar.xz
+release=https://github.com/ericeallen/arta/releases/download/v0.4.2
+asset=arta-v0.4.2-public-check-book.tar.xz
 mkdir -p .cache/release-asset .cache/public-check-book
 (cd .cache/release-asset &&
   curl -fL --fail-early -O "$release/$asset" -O "$release/SHA256SUMS" &&

@@ -97,6 +97,7 @@ sentence against, and what the text in scope is about there: the conditions labe
 (`Scope.conditions?`), and the unique existence a definition's block proves
 (`Scope.propertyDefinition?`). -/
 structure Snapshot where
+  proof? : Option Expr := none
   sentence : Syntax
   lctx : LocalContext
   localInstances : LocalInstances
@@ -138,6 +139,7 @@ structure ResolvedCase where
   constructor : Name
   names : Array Name
   disjunct? : Option Expr := none
+  branchIndex? : Option Nat := none
   lctx : LocalContext
   localInstances : LocalInstances := #[]
   sectionFVars : NameMap Expr := {}
@@ -165,6 +167,9 @@ variables of the certificate's context, its snapshots in the order it read the s
 elaborations in the order it made them, the cases it resolved, and the hypotheses it restated
 as an unfolding left no trace of. -/
 structure WalkRecord where
+  links : Array (Syntax × LocalContext × Expr × Expr × Array CitationOrigin) := #[]
+  reasons : Array (Syntax × Array CitationOrigin) := #[]
+  operations : Array (Syntax × LocalDecl × Expr × Expr) := #[]
   outside : Std.HashSet FVarId := {}
   /-- Model numbers of recorded locals. Erased locals retain their numbers; each branch's
   new locals start after the retained prefix, rather than compressing the visible context. -/
@@ -424,12 +429,12 @@ def recordChoiceProperty (witnesses body : Syntax) (claim existential : Expr) :
   enterNames 0 claim
 
 /-- Record that the walk reads the sentence `s` here, against `goal`, if a record is kept. -/
-def recordSnapshot (s : Syntax) (goal : Expr) : ValidateM Unit := do
+def recordSnapshot (s : Syntax) (goal : Expr) (proof? : Option Expr := none) : ValidateM Unit := do
   let some record := (← read).record? | return
   recordNumbering
   let scope ← read
   let snapshot := {
-    sentence := s, lctx := ← getLCtx, localInstances := ← getLocalInstances, goal
+    sentence := s, lctx := ← getLCtx, localInstances := ← getLocalInstances, goal, proof?
     sectionFVars := (← readThe Term.Context).sectionFVars
     conditions? := scope.conditions?.map (·.2), statement? := scope.statementItems?,
     headingParts? := scope.headingParts?, defining? := scope.propertyDefinition?, replayed := scope.replayed }
@@ -772,7 +777,11 @@ def checkLinks (links : Array TextLink) (proof claim : Expr) (clearly : Bool) :
       checkLinkSince links[i]!.ref reason leaf
     if let some (name, value) := links[i]!.witness? then
       checkWitness links[i]!.ref name value leaf recorded.headBeta
-    let cited ← Numbering.resolveCitations links[i]!.cited
+    let origins ← resolveCitationOrigins links[i]!.cited fun item => Numbering.resolveCitations #[item]
+    let cited := origins.map (·.resolved)
+    if let some record := (← read).record? then
+      let ctx ← getLCtx
+      record.modify fun r => {r with links := r.links.push (links[i]!.ref, ctx, statements[i]!, leaf, origins)}
     if let some c ← unusedCitation? leaf cited (justificationsIn links[i]!.ref) then
       report links[i]!.ref (unusedCitationMessage c cited)
     -- Only for "Clearly": `(← …)` inside a condition would run the oracle on every link.
@@ -1040,7 +1049,7 @@ binders `names` (a disjunction's, `disjunct?`), read in `lctx`, if a record is k
 sentence is a `Case` or a named group. -/
 def recordCase (sentence : Syntax) (constructor : Name) (names : Array Name)
     (disjunct? : Option Expr) (lctx : LocalContext) (patternIndex : Nat := 0)
-    (aliases : Array (Name × FVarId) := #[]) : ValidateM Unit := do
+    (aliases : Array (Name × FVarId) := #[]) (branchIndex? : Option Nat := none) : ValidateM Unit := do
   let some record := (← read).record? | return
   let pattern ← if sentence.getKind == ``Arta.caseSentence then
       pure (Arta.casePatternsNode sentence)
@@ -1053,7 +1062,7 @@ def recordCase (sentence : Syntax) (constructor : Name) (names : Array Name)
       | .each _ => return
   let localInstances ← getLocalInstances
   let sectionFVars := (← readThe Term.Context).sectionFVars
-  let resolved := { sentence, pattern, constructor, names, disjunct?, lctx, localInstances,
+  let resolved := { sentence, pattern, constructor, names, disjunct?, branchIndex?, lctx, localInstances,
                     sectionFVars, aliases }
   record.modify fun r => { r with cases := r.cases.push resolved }
 
@@ -1214,6 +1223,11 @@ resolved where it is used. -/
 def WalkReasons.resolved (r : WalkReasons) : ValidateM (Array Syntax) :=
   r.cited.mapM fun item => return (← resolvedReason? item).getD (citedReason item)
 
+/-- What the reasons cite, pairing each written citation with its resolved syntax (`resolvedReason?`). -/
+def WalkReasons.resolvedOrigins (r : WalkReasons) : ValidateM (Array CitationOrigin) :=
+  r.cited.mapM fun item =>
+    return { written := item, resolved := (← resolvedReason? item).getD (citedReason item) }
+
 /-- Report each of `words` whose assertion fails of the obligation `claim`, proved by `proof`
 (`wordFailure`; `Clearly`: the obligation closes by inspection), the facts the latest fact and
 `recent`. -/
@@ -1296,7 +1310,7 @@ partial def walk (ss : List Syntax) (term target : Expr) (pending : Nat) :
     let tag? := (← read).goalTag?
     -- A sentence read as several (`splitsItself`) is recorded piece by piece, each its own
     -- snapshot, so that a slot of a later piece is read where the earlier pieces have bound.
-    unless s.isOfKind `Arta.proofPartAim || splitsItself s do recordSnapshot s target
+    unless s.isOfKind `Arta.proofPartAim || splitsItself s do recordSnapshot s target (some term)
     -- `the desired result` in the sentence's formulas is the goal here, as the elaborator sets it
     -- (`Arta.withSentenceGoal`).
     -- Labels name the conditions in scope, or the statement's items, as the elaborator's do.
@@ -1667,7 +1681,7 @@ partial def walkGeneral (s : Syntax) (rest : List Syntax) (term target : Expr) (
     try checkBareNames bare hypothesis catch e => report s e.toMessageData
     match reasons.known? with
     | none =>
-      walkClaim s move[4] reasons.word (← reasons.resolved) rest term target pending
+      walkClaim s move[4] reasons.word (← reasons.resolvedOrigins) rest term target pending
         (some hypothesis)
     | some (p, known) =>
       unless reasons.words.isEmpty && reasons.cited.isEmpty do
@@ -1772,7 +1786,7 @@ partial def walkClaimMove (s move : Syntax) (reasons : WalkReasons) (rest : List
   let range? ← rangeOf? chain
   if let (some range, some node) := (range?, rangeNode? chain) then
     try checkBareNames (rangeBare node) range catch e => report s e.toMessageData
-  walkClaim s chain reasons.word (← reasons.resolved) rest term target pending range?
+  walkClaim s chain reasons.word (← reasons.resolvedOrigins) rest term target pending range?
 
 /-- A choice as a move after reasons (`walkChooseWith`): what they cite used by the existence
 proof, each word checked of it, after `Because p` the reason. -/
@@ -1994,7 +2008,7 @@ partial def walkPart (s label : Syntax) (rest : List Syntax) (term target : Expr
 /-- A claim sentence: its links, its word's assertion, and how the proof uses the claim. An
 `If p, then q` sentence gives its hypothesis `p` as `opening?`: the claim is then `q` under
 the variables `p` binds and `p` itself. -/
-partial def walkClaim (s chain : Syntax) (word : Word) (hints : Array Syntax)
+partial def walkClaim (s chain : Syntax) (word : Word) (hints : Array CitationOrigin)
     (rest : List Syntax) (term target : Expr) (pending : Nat) (opening? : Option Syntax := none)
     (concluded : Bool := false) : ValidateM (List Syntax) := do
   let links ← textLinks chain
@@ -2034,7 +2048,13 @@ partial def walkClaim (s chain : Syntax) (word : Word) (hints : Array Syntax)
     checkChain chain proof claim (word == .clearly)
     let cites := links.any (!·.cited.isEmpty) || !hints.isEmpty
     if let some failure ← wordFailure word fact? recent proof claim cites then report s failure
-    for hint in ← Numbering.resolveCitations hints do
+    let resolvedOrigins ← hints.flatMapM fun origin => do
+      return (← Numbering.resolveCitations #[origin.resolved]).map fun resolved =>
+        { written := origin.written, resolved }
+    let resolved := resolvedOrigins.map (·.resolved)
+    if let some record := (← read).record? then
+      record.modify fun r => {r with reasons := r.reasons.push (s, resolvedOrigins)}
+    for hint in resolved do
       unless ← usesCitation proof #[hint] (justificationsIn s) do
         report s m!"the justification does not use {hint}, which the sentence cites"
   -- `If p, then q, a contradiction`: under `p`, the claim `q` and its contradiction, which must
@@ -2440,6 +2460,9 @@ partial def walkReasoned (s chain : Syntax) (checkReason : Expr → Expr → Val
   -- Hiding the operated-on facts does not renumber the remaining kernel binders. Retain
   -- their positions before entering the reason, including for earlier recorded snapshots.
   withRetainedNumbering <| enter s a[3]! none fun r body => do
+    if let some record := (← read).record? then
+      let decl ← r.fvarId!.getDecl
+      record.modify fun w => {w with operations := w.operations.push (s, decl, reasonProof, body)}
     let some use ← useOf? body
       | abort s m!"the text states a claim from a reason, but the proof applies no claim rule \
           after it:{indentExpr body}"
@@ -4047,6 +4070,7 @@ partial def walkDisjunction (s : Syntax) (items? : Option (Array Syntax)) (rest 
           the text gives none"
     let some this := bound.back? | abort c m!"the case supposes nothing"
     recordCase c .anonymous #[] (some (disjuncts[k]?.getD a[0]!)) (← getLCtx) patternIndex
+      (branchIndex? := some k)
     let isCase := c.getKind == ``Arta.caseSentence
     if isCase then
       compareText c (casePattern c) "case" (← inferType this)
@@ -4297,13 +4321,14 @@ theorem command itself, or any command containing one, as `#guard_msgs in` does.
 `open … in` applies to its claims as it did when they were elaborated. Returns the names of
 the theorems validated and the mismatches found.
 -/
-partial def validateCommand (cmd : Syntax) : CommandElabM (Array Name × Array Mismatch) := do
+partial def validateCommand (cmd : Syntax)
+    (observe? : Option (Name × (Syntax → Option Syntax → Syntax → TheoremVal → WalkRecord → TermElabM Unit)) := none) : CommandElabM (Array Name × Array Mismatch) := do
   if cmd.getKind == ``Lean.Parser.Command.in then
     elabCommand (← `(command| section))
     -- Closed however the validation ends, or the scope `c₁` sets, as an option, would outlive it.
     try
       elabCommand cmd[0]
-      return ← validateCommand cmd[2]
+      return ← validateCommand cmd[2] observe?
     finally
       elabCommand (← `(command| end))
   if let some h := Theorems.Heading.ofSyntax? cmd then
@@ -4349,6 +4374,13 @@ partial def validateCommand (cmd : Syntax) : CommandElabM (Array Name × Array M
               Term.synthesizeSyntheticMVarsNoPostponing
             let found ← StatementCheck.checkSetup info.type xs scope.varUIds header?
             pure (found.map fun message => ({ ref := id, message } : Mismatch))
+        if let some (selected, observe) := observe? then
+          if name == selected then
+            let record ← IO.mkRef ({} : WalkRecord)
+            let issues ← validate block info.type info.value sections (some record)
+            if stated.isEmpty && issues.isEmpty then
+              withoutModifyingState <| withCurrHeartbeats <| observe cmd statement? block info (← record.get)
+            return stated ++ issues
         return stated ++ (← validate block info.type info.value sections)
       -- A statement that holds for a junk reason.
       let junk ← runTermElabM fun _ => junkWitnessFailure? name info.type
@@ -4366,7 +4398,7 @@ partial def validateCommand (cmd : Syntax) : CommandElabM (Array Name × Array M
   let mut names := #[]
   let mut mismatches := #[]
   for arg in cmd.getArgs do
-    let (n, m) ← validateCommand arg
+    let (n, m) ← validateCommand arg observe?
     names := names ++ n
     mismatches := mismatches ++ m
   return (names, mismatches)

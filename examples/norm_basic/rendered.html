@@ -496,9 +496,9 @@ body {
 <main>
 <section class="result" id="norm_basic">
 <h2><span class="title">Theorem 6.9 <span class="lean-name">norm_basic</span> (basic properties of the norm)</span></h2>
-<div class="stmt"> <div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Let <span class="m" title="v ∈ V"><math><mrow><mi>v</mi><mo>∈</mo><mi>V</mi></mrow></math></span>.</span></div></div>
+<div class="stmt"> <div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Let <span class="m" title="v ∈ V"><math><mrow><mi>v</mi><mo>∈</mo><mi>V</mi></mrow></math></span></span></div></div>
 <div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Then the following hold:</span></div></div>
-<ul><li><p>(a) <span class="m" title="‖v‖ = 0 ↔ v = 0"><math><mrow><mi>‖</mi><mi>v</mi><mi>‖</mi><mo>=</mo><mn>0</mn><mo stretchy="false">↔</mo><mi>v</mi><mo>=</mo><mn>0</mn></mrow></math></span>;</p></li><li><p>(b) <span class="m" title="∀ a : F, ‖a • v‖ = ‖a‖ ⋅ ‖v‖"><math><mrow><mi>∀</mi><mi>a</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mi>F</mi><mo separator="true">,</mo><mi>‖</mi><mi>a</mi><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>v</mi><mi>‖</mi><mo>=</mo><mi>‖</mi><mi>a</mi><mi>‖</mi><mo>⋅</mo><mi>‖</mi><mi>v</mi><mi>‖</mi></mrow></math></span>.</p></li></ul></div>
+<ul><li><p>(a) <span class="m" title="‖v‖ = 0 ↔ v = 0"><math><mrow><mi>‖</mi><mi>v</mi><mi>‖</mi><mo>=</mo><mn>0</mn><mo stretchy="false">↔</mo><mi>v</mi><mo>=</mo><mn>0</mn></mrow></math></span>;</p></li><li><p>(b) <span class="m" title="∀ a : F, ‖a • v‖ = ‖a‖ ⋅ ‖v‖"><math><mrow><mi>∀</mi><mi>a</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mi>F</mi><mo separator="true">,</mo><mi>‖</mi><mi>a</mi><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>v</mi><mi>‖</mi><mo>=</mo><mi>‖</mi><mi>a</mi><mi>‖</mi><mo>⋅</mo><mi>‖</mi><mi>v</mi><mi>‖</mi></mrow></math></span></p></li></ul></div>
 <div class="proof">
 <p class="proof-head">Proof of (a)</p><div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L7"><input type="checkbox" class="jt" id="j7" aria-label="Justification for line 7"><label class="jl" for="j7" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="0 ≤ re ⟪v, v⟫"><math><mrow><mn>0</mn><mo>≤</mo><mpadded lspace="0"><mi>re</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>v</mi><mo separator="true">,</mo><mi>v</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow></mrow></math></span></span><pre class="just">:= inner_self_nonnegative v</pre></div></div>
 <div class="proof-line" style="margin-left: 0ch"><div class="s" id="L9"><input type="checkbox" class="jt" id="j9" aria-label="Justification for line 9"><label class="jl" for="j9" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="‖v‖ = 0 ↔ re ⟪v, v⟫ = 0"><math><mrow><mi>‖</mi><mi>v</mi><mi>‖</mi><mo>=</mo><mn>0</mn><mo stretchy="false">↔</mo><mpadded lspace="0"><mi>re</mi></mpadded><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>v</mi><mo separator="true">,</mo><mi>v</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>=</mo><mn>0</mn></mrow></math></span></span><pre class="just">:= Arta.Almanac.Reals.square_root_zero this</pre></div></div>
@@ -513,10 +513,10 @@ body {
 <div class="proof-line" style="margin-left: 0ch"><div class="s" id="L33"><input type="checkbox" class="jt" id="j33" aria-label="Justification for line 33"><label class="jl" for="j33" title="Show the justification">⊢</label><span class="txt">Then <span class="m" title="‖a • v‖ = ‖a‖ ⋅ ‖v‖"><math><mrow><mi>‖</mi><mi>a</mi><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>v</mi><mi>‖</mi><mo>=</mo><mi>‖</mi><mi>a</mi><mi>‖</mi><mo>⋅</mo><mi>‖</mi><mi>v</mi><mi>‖</mi></mrow></math></span>, as desired</span><pre class="just">:= (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)</pre></div></div></div>
 <p class="qed">∎</p></div>
 <details class="src"><summary>Lean source (line 1)</summary><pre>Theorem 6.9 norm_basic (basic properties of the norm)
-  Let v ∈ V.
+  Let v ∈ V
   Then the following hold:
     (a) ‖v‖ = 0 ↔ v = 0;
-    (b) ∀ a : F, ‖a • v‖ = ‖a‖ ⋅ ‖v‖.
+    (b) ∀ a : F, ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 Proof of (a)
   We have 0 ≤ re ⟪v, v⟫
     := inner_self_nonnegative v

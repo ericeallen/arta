@@ -21,12 +21,12 @@ attribute [local phrase "p is monic"] monic
 section Factorization
 
 Theorem monic_complex_factors_of_factorization
-  Let p : ℂ → ℂ.
-  Suppose p is monic.
+  Let p : ℂ → ℂ
+  Suppose p is monic
   Suppose (¬ (∃ c : ℂ, ∀ z : ℂ, p z = c)) →
     ∃ c : ℂ, ∃ l : List ℂ,
-      ∀ z : ℂ, p z = c ⋅ (l.map (fun a ↦ z - a)).prod.
-  Then ∃ m : ℕ, ∃ μ : Fin m → ℂ, ∀ z : ℂ, p z = ∏ i, (z - μ i).
+      ∀ z : ℂ, p z = c ⋅ (l.map (fun a ↦ z - a)).prod
+  Then ∃ m : ℕ, ∃ μ : Fin m → ℂ, ∀ z : ℂ, p z = ∏ i, (z - μ i)
 Proof
   We consider the cases (∃ c : ℂ, ∀ z : ℂ, p z = c) and ¬ (∃ c : ℂ, ∀ z : ℂ, p z = c)
     := Classical.em (∃ c : ℂ, ∀ z : ℂ, p z = c)
@@ -64,16 +64,16 @@ Proof
       := ⟨l.length, l.get, this⟩
 
 Theorem real_polynomial_root_or_quadratic_of_factorization
-  Let p : ℝ → ℝ.
-  Suppose ¬ (∃ c : ℝ, ∀ z : ℝ, p z = c).
+  Let p : ℝ → ℝ
+  Suppose ¬ (∃ c : ℝ, ∀ z : ℝ, p z = c)
   Suppose ∃ a : ℝ, ∃ l : List ℝ, ∃ Q : List (ℝ × ℝ),
     (∀ bc ∈ Q, bc.1 ^ 2 < 4 ⋅ bc.2) ∧
     ∀ z : ℝ, p z = a ⋅ (l.map (fun μ ↦ z - μ)).prod ⋅
-      (Q.map (fun bc ↦ z ^ 2 + bc.1 ⋅ z + bc.2)).prod.
+      (Q.map (fun bc ↦ z ^ 2 + bc.1 ⋅ z + bc.2)).prod
   Then (∃ μ : ℝ, p μ = 0) ∨
     ∃ b c : ℝ, b ^ 2 < 4 ⋅ c ∧ ∃ q : ℝ → ℝ,
       q is a polynomial ∧ q ≠ 0 ∧ degree q < degree p ∧
-      ∀ z : ℝ, p z = q z ⋅ (z ^ 2 + b ⋅ z + c).
+      ∀ z : ℝ, p z = q z ⋅ (z ^ 2 + b ⋅ z + c)
 Proof
   Define irreducible = fun Q : List (ℝ × ℝ) ↦ ∀ bc ∈ Q, bc.1 ^ 2 < 4 ⋅ bc.2
   Because ∃ a : ℝ, ∃ l : List ℝ, ∃ Q : List (ℝ × ℝ), (∀ bc ∈ Q, bc.1 ^ 2 < 4 ⋅ bc.2) ∧ ∀ z : ℝ, p z = a ⋅ (l.map (fun μ ↦ z - μ)).prod ⋅ (Q.map (fun bc ↦ z ^ 2 + bc.1 ⋅ z + bc.2)).prod, choose a ∈ ℝ such that ∃ l : List ℝ, ∃ Q : List (ℝ × ℝ),

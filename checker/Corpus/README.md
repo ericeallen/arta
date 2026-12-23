@@ -27,14 +27,17 @@ for example, only imports the four parts of the paper: each part declares
 its own book and gets its own verdict.
 
 The commands above use the default junk-value check, which fails on an
-unacknowledged use of a junk value. With `--junk=report`, the reader lists
-those uses and lets them pass.
+unacknowledged use of a junk value that it knows, such as a division by zero.
+It misses others: it accepts `1 / 2 = 0` in `ℕ` without a remark. With
+`--junk=report`, the reader lists the uses it finds and lets them pass.
 
 ## Linear algebra
 
 [Axler](Axler.lean) collects 35 sections from 1A through 9D. They cover
 the numbered definitions and results of Sheldon Axler's *Linear Algebra
-Done Right*, fourth edition. Most examples and the exercises are omitted.
+Done Right*, fourth edition, except twelve whose content comes from Lean, the
+library or a neighboring definition: 1.1, 1.3, 1.5, 1.8, 1.15, 1.17, 1.18,
+1.19, 1.21, 1.22, 1.24 and 2.1. Most examples and the exercises are omitted.
 Each section uses its own imports. After building `Corpus.Axler`, run `./arta-lean dev citations Corpus.Axler`
 to check citations across sections against [Counterparts](Axler/Counterparts.lean).
 
@@ -49,7 +52,7 @@ also provides the required imports.
 
 Two shorter readings in [LinearAlgebraAndSequences](LinearAlgebraAndSequences/)
 work independently of the long transcription. Start with
-[vector spaces](LinearAlgebraAndSequences/VectorSpace.lean) (1.20–1.34),
+[vector spaces](LinearAlgebraAndSequences/VectorSpace.lean) (most of 1.20–1.34),
 then read [the equivalent conditions for diagonalizability](LinearAlgebraAndSequences/Diagonalizable.lean)
 (5.55). The latter cites earlier results, including the basis criterion.
 
@@ -67,8 +70,8 @@ No endorsement by Sheldon Axler is implied.
   [Appendix A](OpenAIMath/F049AppendixA.lean) checks the explicit inverse maps.
 * [F132](OpenAIMath/F132.lean), *A superquadratic separation between
   sensitivity and block sensitivity*, has six sections and
-  [supporting proofs](OpenAIMath/F132Support/). For the recurrence in
-  Section 3, start with the separate [comparison sequences excerpt](LinearAlgebraAndSequences/ComparisonSequences.lean).
+  [supporting proofs](OpenAIMath/F132Support/). For the comparison sequences in
+  Section 4, start with the separate [excerpt](LinearAlgebraAndSequences/ComparisonSequences.lean).
 
 The files under `OpenAIMath/` and the comparison sequences excerpt are
 modified versions of the papers and their accompanying proofs. Each file

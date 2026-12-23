@@ -9,6 +9,14 @@ SPDX-FileCopyrightText = "2026 Eric Allen"
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
+path = ["ArtaReader/Almanac/GRHSource.lean", "ArtaReader/Almanac/DirichletZeros.lean",
+        "ArtaReader/Almanac/PrimeWeights.lean", "ArtaReader/Almanac/PrimeEstimates.lean",
+        "ArtaReader/Almanac/PrimeCounting.lean", "ArtaReader/Almanac/PrimeTransforms.lean"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Anthropic, PBC", "2026 Eric Allen"]
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
 path = ["Corpus/OpenAIMath/**", "Corpus/LinearAlgebraAndSequences/ComparisonSequences.lean"]
 precedence = "override"
 SPDX-FileCopyrightText = ["OpenAI", "2026 Eric Allen"]

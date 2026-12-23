@@ -1,6 +1,6 @@
 ACCEPTED
 Arta core derivation.
-Implementation commit: 57bb6353facee7a419cb60fa40a4d533472fd5f3
+Implementation commit: d19c46b7e7d2f3825cde1cb9a915d212dd34405d
 The complete closed term was accepted as a theorem by Lean's kernel.
 The independent checker reconstructed the proof and compared its assembled
 type and value structurally up to bound names with that accepted artifact.
@@ -32,27 +32,27 @@ SOURCE_NODE #[1, 1] LINE 191
 Successful recomputed judgments (postorder):
 
 #[0]: O-Just
-Signature: 10881 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, h✝, m, e, h✝, h✝]
+Signature: 10881 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, h✝, m, e, h✝, h✝]
 Goal: LinIndep e
 
 #[1, 0]: O-Just
-Signature: 10881 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, h✝, m, e, h✝, h✝, artaParsed.0]
+Signature: 10881 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, h✝, m, e, h✝, h✝, artaParsed.0]
 Goal: IsBasis e Set.univ
 
 #[1, 1, 0]: O-Just
-Signature: 10881 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, h✝, m, e, h✝, h✝, artaParsed.0, artaParsed.1]
+Signature: 10881 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, h✝, m, e, h✝, h✝, artaParsed.0, artaParsed.1]
 Goal: IsOrthonormalBasis Set.univ e
 
 #[1, 1]: Show
-Signature: 10881 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, h✝, m, e, h✝, h✝, artaParsed.0, artaParsed.1]
+Signature: 10881 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, h✝, m, e, h✝, h✝, artaParsed.0, artaParsed.1]
 Goal: IsOrthonormalBasis Set.univ e
 
 #[1]: Have
-Signature: 10881 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, h✝, m, e, h✝, h✝, artaParsed.0]
+Signature: 10881 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, h✝, m, e, h✝, h✝, artaParsed.0]
 Goal: IsOrthonormalBasis Set.univ e
 
 #[]: Have
-Signature: 10881 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.385348435._hygCtx._hyg.17, h✝, m, e, h✝, h✝]
+Signature: 10881 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, h✝, m, e, h✝, h✝]
 Goal: IsOrthonormalBasis Set.univ e
 
 Prop-valued instance arguments inserted by reading (H6):
@@ -66,9 +66,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773787)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773786)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773788))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: IsOrthonormal e
 Callee: @IsOrthonormal F V standing1✝
@@ -79,9 +79,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773787)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773786)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773788))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: e is a basis of V
 Callee: @IsBasis F V standing1✝.toVectorSpace
@@ -92,9 +92,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773787)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773786)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773788))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: IsFiniteDimensional V
 Callee: @IsFiniteDimensional F V standing1✝.toVectorSpace
@@ -105,9 +105,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773787)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773786)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773788))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: m = dim V
 Callee: @dim F V standing1✝.toVectorSpace
@@ -118,9 +118,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773787)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773786)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773788))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: LinIndep e
 Callee: @LinIndep F V standing1✝.toVectorSpace
@@ -131,9 +131,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773787)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773786)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773788))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: IsOrthonormalBasis V e
 Callee: @IsOrthonormalBasis F V standing1✝
@@ -144,9 +144,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773787)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773786)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773788))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: IsOrthonormal e
 Callee: @IsOrthonormal F V standing1✝
@@ -157,9 +157,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773787)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773786)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773788))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ⟨‹IsOrthonormal e›, this⟩
 Callee: @IsOrthonormal F V standing1✝
@@ -170,9 +170,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773787)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773786)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773788))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ⟨‹IsOrthonormal e›, this⟩
 Callee: @IsBasis F V standing1✝.toVectorSpace
@@ -183,9 +183,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773787)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773786)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1773788))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Recorded universe inputs: 2 rule constant records; 11 written readings.
 Every rule constant record was consumed and every written reading was verified.

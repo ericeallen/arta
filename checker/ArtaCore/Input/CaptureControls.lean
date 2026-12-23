@@ -73,7 +73,7 @@ elab "#capture" : command => liftTermElabM do
   let nat := Lean.mkConst ``Nat
   let zeroEq ← mkEq (mkNatLit 0) (mkNatLit 0)
   let choose (binder collection : String) (witness : String) :=
-    s!"Theorem c1\n  Then 0 = 0.\nProof\n  Choose {binder} ∈ {collection} such that {binder} = {binder}\n    := ⟨{witness}, mem_sing {witness}, rfl⟩\n  Then 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) this.2\n"
+    s!"Theorem c1\n  Then 0 = 0\nProof\n  Choose {binder} ∈ {collection} such that {binder} = {binder}\n    := ⟨{witness}, mem_sing {witness}, rfl⟩\n  Then 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) this.2\n"
   checkText (some "mem_sing") "C1 zero is outside the outer singleton" interface
     (choose "c" "sing c" "0") zeroEq
   checkText none "a witness satisfying both possible readings" interface
@@ -85,8 +85,8 @@ elab "#capture" : command => liftTermElabM do
   let pointwise ← Term.elabType (← `(∀ _ : Nat, ∃ v ∈ sing c, v = 5))
   Term.synthesizeSyntheticMVarsNoPostponing
   let (hasPointwise, fact) ← (addVariable {} `h (← instantiateMVars pointwise)).run' {}
-  let hypothesis := "  Suppose ∀ k : Nat, ∃ v ∈ sing c, v = 5, and call this h.\n"
-  let valued := "Theorem valued\n" ++ hypothesis ++ "  Then 0 = 0.\nProof\n  For each k, choose c k ∈ sing c such that c k = 5 using h := h\n  Hence 0 = 0, as desired := And.left (And.intro rfl (this 0))\n"
+  let hypothesis := "  Suppose ∀ k : Nat, ∃ v ∈ sing c, v = 5, and call this h\n"
+  let valued := "Theorem valued\n" ++ hypothesis ++ "  Then 0 = 0\nProof\n  For each k, choose c k ∈ sing c such that c k = 5 using h := h\n  Hence 0 = 0, as desired := And.left (And.intro rfl (this 0))\n"
   checkText none "pointwise membership reads the outer singleton before the function" interface
     valued zeroEq hasPointwise
   checkText (some "source binder") "the oracle detects a different constant collection" interface
@@ -96,7 +96,7 @@ elab "#capture" : command => liftTermElabM do
   let dependent ← Term.elabType (← `(∀ k : Nat, ∃ v ∈ sing k, v = k))
   Term.synthesizeSyntheticMVarsNoPostponing
   let (withDependent, _) ← (addVariable {} `h (← instantiateMVars dependent)).run' {}
-  let dependentChoice := "Theorem each\n  Suppose ∀ k : Nat, ∃ v ∈ sing k, v = k, and call this h.\n  Then 0 = 0.\nProof\n  For each k, choose x k ∈ sing k such that x k = k using h := h\n  Hence 0 = 0, as desired := And.left (And.intro rfl (this 0))\n"
+  let dependentChoice := "Theorem each\n  Suppose ∀ k : Nat, ∃ v ∈ sing k, v = k, and call this h\n  Then 0 = 0\nProof\n  For each k, choose x k ∈ sing k such that x k = k using h := h\n  Hence 0 = 0, as desired := And.left (And.intro rfl (this 0))\n"
   checkText none "the collection depends on the index" interface dependentChoice zeroEq withDependent
   checkText (some "source binder") "independent check of the pointwise collection" interface
     dependentChoice zeroEq withDependent (some (dependentChoice.replace "x k ∈ sing k" "x k ∈ sing c"))
@@ -105,7 +105,7 @@ elab "#capture" : command => liftTermElabM do
   let dependentType ← Term.elabType (← `(∀ k : Nat, ∃ v : Family k, v = v))
   Term.synthesizeSyntheticMVarsNoPostponing
   let (typedPremise, _) ← (addVariable {} `h (← instantiateMVars dependentType)).run' {}
-  let typedChoice := "Theorem typedChoice\n  Suppose ∀ k : Nat, ∃ v : Family k, v = v, and call this h.\n  Then 0 = 0.\nProof\n  For each k, choose x k : Family k such that x k = x k using h := h\n  Hence 0 = 0, as desired := And.left (And.intro rfl (this 0))\n"
+  let typedChoice := "Theorem typedChoice\n  Suppose ∀ k : Nat, ∃ v : Family k, v = v, and call this h\n  Then 0 = 0\nProof\n  For each k, choose x k : Family k such that x k = x k using h := h\n  Hence 0 = 0, as desired := And.left (And.intro rfl (this 0))\n"
   checkText none "dependent witness type" interface typedChoice zeroEq typedPremise
   checkText (some "source binder") "independent check of the dependent type" interface
     typedChoice zeroEq typedPremise (some (typedChoice.replace "choose x k : Family k" "choose x k : Family 0"))
@@ -120,13 +120,13 @@ elab "#capture" : command => liftTermElabM do
     genuine zeroEq {} (some genuine)
   let (ctxN, n) ← (addVariable {} `n nat).run' {}
   let chooseN (binder : String) :=
-    s!"Theorem c1b\n  Let n ∈ ℕ.\n  Then 0 = 0.\nProof\n  Choose {binder} ∈ sing n such that {binder} = {binder}\n    := ⟨n, mem_sing n, rfl⟩\n  Then 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) this.2\n"
+    s!"Theorem c1b\n  Let n ∈ ℕ\n  Then 0 = 0\nProof\n  Choose {binder} ∈ sing n such that {binder} = {binder}\n    := ⟨n, mem_sing n, rfl⟩\n  Then 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) this.2\n"
   checkText captured "C1b the witness `n` would rebind the heading's `n`" interface (chooseN "n") zeroEq ctxN
   checkText none "C1b control: binder `y`" interface (chooseN "y") zeroEq ctxN
   let memberGoal ← withLCtx ctxN #[] <| withLocalDeclD `m nat fun m => do
     mkForallFVars #[m] (.forallE `hm (← mkAppM ``Membership.mem #[mkApp (Lean.mkConst ``sing) n, m]) zeroEq .default)
   let letting (binder : String) :=
-    s!"Theorem l1\n  Let n ∈ ℕ.\n  Then ∀ m ∈ sing n, 0 = 0.\nProof\n  Let {binder} ∈ sing n\n  Then 0 = 0, as desired\n    := rfl\n"
+    s!"Theorem l1\n  Let n ∈ ℕ\n  Then ∀ m ∈ sing n, 0 = 0\nProof\n  Let {binder} ∈ sing n\n  Then 0 = 0, as desired\n    := rfl\n"
   checkText captured "L1 `Let n ∈ sing n` would rebind the heading's `n`" interface (letting "n") memberGoal ctxN
   checkText none "L1 control: binder `m`" interface (letting "m") memberGoal ctxN
   let originalLet := letting "m"

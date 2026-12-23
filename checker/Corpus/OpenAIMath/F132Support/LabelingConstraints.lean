@@ -21,24 +21,24 @@ namespace Paper320.Tournament
 variable {k : ℕ} (T : Tournament k)
 
 Lemma mem_internalEdges
-  Let I : Finset (Fin k).
-  Let p : Fin k × Fin k.
-  Then p ∈ T.internalEdges I ↔ (p.1 ∈ I ∧ p.2 ∈ I) ∧ T.Adj p.1 p.2.
+  Let I : Finset (Fin k)
+  Let p : Fin k × Fin k
+  Then p ∈ T.internalEdges I ↔ (p.1 ∈ I ∧ p.2 ∈ I) ∧ T.Adj p.1 p.2
 Proof
   By Arta.Almanac.FiniteSets.member_filter and Arta.Almanac.FiniteSums.member_product, p ∈ T.internalEdges I ↔ (p.1 ∈ I ∧ p.2 ∈ I) ∧ T.Adj p.1 p.2, as desired
     := by simp only [Tournament.internalEdges, Arta.Almanac.FiniteSets.member_filter, Arta.Almanac.FiniteSums.member_product]
 
 Lemma labelingConstraint_iff
-  Let α be a set.
-  Let β be a set.
-  Suppose Nonempty α.
-  Let s : Finset α.
-  Let v : α → Fin k.
-  Let m : α → β.
-  Suppose v is injective.
-  Let A : (Fin k × Fin k) → β.
+  Let α be a set
+  Let β be a set
+  Suppose Nonempty α
+  Let s : Finset α
+  Let v : α → Fin k
+  Let m : α → β
+  Suppose v is injective
+  Let A : (Fin k × Fin k) → β
   Then (∀ i ∈ s, ∀ j ∈ s, T.Adj (v i) (v j) → A (v i,v j) = m j) ↔
-        ∀ p ∈ T.internalEdges (s.image v), A p = m (Function.invFun v p.2).
+        ∀ p ∈ T.internalEdges (s.image v), A p = m (Function.invFun v p.2)
 Proof
   First suppose ∀ i ∈ s, ∀ j ∈ s, T.Adj (v i) (v j) → A (v i,v j) = m j
     Let p ∈ T.internalEdges (s.image v)

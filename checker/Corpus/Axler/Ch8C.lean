@@ -8,32 +8,32 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, we apply polynomial functions to operators.
+Throughout, we apply polynomial functions to operators
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 section Powers
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem operator_power_zero
-  Let T be a linear map from V to V.
-  Then T ^ 0 = I.
+  Let T be a linear map from V to V
+  Then T ^ 0 = I
 Proof
   Then T ^ 0 = I
     := rfl
 
 Theorem operator_power_successor
-  Let T be a linear map from V to V.
-  Let k ∈ ℕ.
-  Then T ^ (k + 1) = T ⋅ (T ^ k).
+  Let T be a linear map from V to V
+  Let k ∈ ℕ
+  Then T ^ (k + 1) = T ⋅ (T ^ k)
 Proof
   Then T ^ (k + 1) = T ⋅ (T ^ k)
     := opPower_successor T k
 
 Theorem operator_power_one
-  Let T be a linear map from V to V.
-  Then T ^ 1 = T.
+  Let T be a linear map from V to V
+  Then T ^ 1 = T
 Proof
   We claim that ∀ x : V, (T ^ 1) x = T x
     Let x ∈ V
@@ -43,16 +43,16 @@ Proof
     := linear_map_ext this
 
 Theorem operator_power_two
-  Let T be a linear map from V to V.
-  Then T ^ 2 = T ⋅ T.
+  Let T be a linear map from V to V
+  Then T ^ 2 = T ⋅ T
 Proof
   Then T ^ 2 = T ⋅ T
     := by rw [operator_power_successor, operator_power_one]
 
 Theorem operator_power_add
-  Let T be a linear map from V to V.
-  Let j, k ∈ ℕ.
-  Then T ^ (j + k) = (T ^ j) ⋅ (T ^ k).
+  Let T be a linear map from V to V
+  Let j, k ∈ ℕ
+  Then T ^ (j + k) = (T ^ j) ⋅ (T ^ k)
 Proof
   We use induction on j
   Case 0
@@ -79,10 +79,10 @@ Proof
       := linear_map_ext this
 
 Theorem operator_power_vanishes
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ.
-  Suppose T ^ m = 0.
-  Then for all k ∈ ℕ such that m ≤ k, T ^ k = 0.
+  Let T be a linear map from V to V
+  Let m ∈ ℕ
+  Suppose T ^ m = 0
+  Then for all k ∈ ℕ such that m ≤ k, T ^ k = 0
 Proof
   Let k ∈ ℕ
   Suppose m ≤ k
@@ -103,9 +103,9 @@ Proof
     := linear_map_ext this
 
 Theorem operator_power_smul
-  Let T be a linear map from V to V.
-  Let a ∈ F and k ∈ ℕ.
-  Then (a • T) ^ k = a ^ k • T ^ k.
+  Let T be a linear map from V to V
+  Let a ∈ F and k ∈ ℕ
+  Then (a • T) ^ k = a ^ k • T ^ k
 Proof
   We use induction on k
   Case 0
@@ -130,10 +130,10 @@ Proof
       := linear_map_ext this
 
 Theorem scalar_multiple_nilpotent
-  Let T be a linear map from V to V.
-  Let a ∈ F.
-  Suppose T is nilpotent.
-  Then (a • T) is nilpotent.
+  Let T be a linear map from V to V
+  Let a ∈ F
+  Suppose T is nilpotent
+  Then (a • T) is nilpotent
 Proof
   Choose k ∈ ℕ such that 0 < k ∧ T ^ k = 0
     := ‹T is nilpotent›
@@ -148,22 +148,22 @@ end Powers
 
 section SquareRootSubspaces
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
-Throughout, let U ⊆ V, and suppose U is a subspace of V.
+Throughout, let U ⊆ V, and suppose U is a subspace of V
 
 Theorem subspace_carrier_combination
-  Let n ∈ ℕ and u : Fin n → U and a : Fin n → F.
-  Then (∑ k, a k • u k).val = ∑ k, a k • (u k : V).
+  Let n ∈ ℕ and u : Fin n → U and a : Fin n → F
+  Then (∑ k, a k • u k).val = ∑ k, a k • (u k : V)
 Proof
   Then (∑ k, a k • u k).val = ∑ k, a k • (u k : V)
     := sum_map (S := Finset.univ) (f := fun x : U ↦ (x : V))
       (g := fun k ↦ a k • u k) rfl (fun _ _ ↦ rfl)
 
 Theorem subspace_carrier_basis
-  Let n ∈ ℕ and u : Fin n → U.
-  Suppose (fun k ↦ (u k : V)) is a basis of U.
-  Then u is a basis of U.
+  Let n ∈ ℕ and u : Fin n → U
+  Suppose (fun k ↦ (u k : V)) is a basis of U
+  Then u is a basis of U
 Proof
   We claim that u is linearly independent
     Let a ∈ Fin n → F
@@ -192,8 +192,8 @@ Proof
     := ⟨‹LinIndep u›, this⟩
 
 Theorem subspace_carrier_finite
-  Suppose U is finite-dimensional.
-  Then (Set.univ : Set U) is finite-dimensional.
+  Suppose U is finite-dimensional
+  Then (Set.univ : Set U) is finite-dimensional
 Proof
   Choose n ∈ ℕ such that ∃ u : Fin n → V, u is a basis of U using finite_basis
     := finite_basis ‹IsFiniteDimensional U›
@@ -213,8 +213,8 @@ Proof
     := ⟨n, b, this.2⟩
 
 Theorem subspace_carrier_dimension
-  Suppose U is finite-dimensional.
-  Then dim (Set.univ : Set U) = dim U.
+  Suppose U is finite-dimensional
+  Then dim (Set.univ : Set U) = dim U
 Proof
   Choose n ∈ ℕ such that ∃ u : Fin n → V, u is a basis of U using finite_basis
     := finite_basis ‹IsFiniteDimensional U›
@@ -236,9 +236,9 @@ Proof
     := by rw [dim_eq_length (v := u) ‹IsBasis u U›]; exact this
 
 Theorem subspace_carrier_basis_out
-  Let n ∈ ℕ and u ∈ Fin n → U.
-  Suppose u is a basis of U.
-  Then (fun k ↦ (u k : V)) is a basis of U.
+  Let n ∈ ℕ and u ∈ Fin n → U
+  Suppose u is a basis of U
+  Then (fun k ↦ (u k : V)) is a basis of U
 Proof
   Define v = fun k ↦ (u k : V)
   We claim that v is linearly independent
@@ -275,9 +275,9 @@ Proof
     := ⟨‹LinIndep v›, this⟩
 
 Theorem subspace_carrier_nonzero
-  Let v ∈ U.
-  Suppose v ≠ 0.
-  Then (Set.univ : Set U) ≠ {0}.
+  Let v ∈ U
+  Suppose v ≠ 0
+  Then (Set.univ : Set U) ≠ {0}
 Proof
   Suppose (Set.univ : Set U) = {0}
   Define w = (⟨v, ‹v ∈ U›⟩ : U)
@@ -292,8 +292,8 @@ Proof
   This is a contradiction
 
 Theorem subspace_carrier_nontrivial
-  Suppose U ≠ {0}.
-  Then (Set.univ : Set U) ≠ {0}.
+  Suppose U ≠ {0}
+  Then (Set.univ : Set U) ≠ {0}
 Proof
   Suppose (Set.univ : Set U) = {0}, and call this zero_space
   We claim that ∀ v ∈ U, v = 0
@@ -313,10 +313,10 @@ Proof
   This is a contradiction
 
 Theorem restriction_power_apply
-  Let T be a linear map from V to V.
-  Suppose U is invariant under T.
-  Let k ∈ ℕ and x : U.
-  Then ((T|_U) ^ k) x = (T ^ k) x.
+  Let T be a linear map from V to V
+  Suppose U is invariant under T
+  Let k ∈ ℕ and x : U
+  Then ((T|_U) ^ k) x = (T ^ k) x
 Proof
   We use induction on k
   Case 0
@@ -333,10 +333,10 @@ Proof
         operator_power_successor, operator_composition_apply]
 
 Theorem restriction_nilpotent
-  Let T be a linear map from V to V.
-  Suppose U is invariant under T.
-  Suppose T is nilpotent.
-  Then (T|_U) is nilpotent.
+  Let T be a linear map from V to V
+  Suppose U is invariant under T
+  Suppose T is nilpotent
+  Then (T|_U) is nilpotent
 Proof
   Choose k ∈ ℕ such that 0 < k ∧ T ^ k = 0
     := ‹T is nilpotent›
@@ -369,14 +369,14 @@ noncomputable abbrev componentOperator {F : RealOrComplex} {V : Type*} [VectorSp
 
 section DirectSumSquareRoots
 
-Throughout, let V be a vector space over F.
-Throughout, let m ∈ ℕ and U : Fin m → Set V.
-Throughout, suppose ∀ k, (U k) is a subspace of V.
+Throughout, let V be a vector space over F
+Throughout, let m ∈ ℕ and U : Fin m → Set V
+Throughout, suppose ∀ k, (U k) is a subspace of V
 
 Theorem direct_sum_representations
-  Suppose sum_space U = Set.univ.
-  Suppose U is a direct sum.
-  Then ∀ x : V, ∃! u : productSpace (fun k : Fin m ↦ U k), x = ∑ k, u k.
+  Suppose sum_space U = Set.univ
+  Suppose U is a direct sum
+  Then ∀ x : V, ∃! u : productSpace (fun k : Fin m ↦ U k), x = ∑ k, u k
 Proof
   Let x ∈ V
   We have x ∈ sum_space U
@@ -413,12 +413,12 @@ Proof
       := funext this
 
 Theorem direct_sum_square_root
-  Let T be a linear map from V to V.
-  Suppose sum_space U = Set.univ.
-  Suppose U is a direct sum.
-  Let S : (k : Fin m) → LinearMap (U k) (U k).
-  Suppose ∀ k u, S k (S k u) = T u.
-  Then ∃ R : LinearMap V V, R ^ 2 = T.
+  Let T be a linear map from V to V
+  Suppose sum_space U = Set.univ
+  Suppose U is a direct sum
+  Let S : (k : Fin m) → LinearMap (U k) (U k)
+  Suppose ∀ k u, S k (S k u) = T u
+  Then ∃ R : LinearMap V V, R ^ 2 = T
 Proof
   By direct_sum_representations, ∀ x : V, ∃! u : productSpace (fun k : Fin m ↦ U k), x = ∑ k, u k
     := direct_sum_representations U ‹∀ k, Subspace (U k)› ‹sum_space U = Set.univ› ‹direct_sum U›
@@ -525,15 +525,15 @@ Proof
 end DirectSumSquareRoots
 
 Definition squareConvolution
-  Let m ∈ ℕ and a : ℕ → F.
+  Let m ∈ ℕ and a : ℕ → F
   Define squareConvolution m a = fun k : ℕ ↦
     ∑ i : Fin (m + 1), ∑ j : Fin (m + 1),
-      if i.val + j.val = k then a i.val ⋅ a j.val else 0.
+      if i.val + j.val = k then a i.val ⋅ a j.val else 0
 
 Theorem square_expansion
-  Let m ∈ ℕ and a : ℕ → F and z ∈ F.
+  Let m ∈ ℕ and a : ℕ → F and z ∈ F
   Then (∑ i : Fin (m + 1), a i.val ⋅ z ^ i.val) ^ 2 =
-    ∑ k : Fin (2 ⋅ m + 1), squareConvolution m a k.val ⋅ z ^ k.val.
+    ∑ k : Fin (2 ⋅ m + 1), squareConvolution m a k.val ⋅ z ^ k.val
 Proof
   By product_of_sums,
       (∑ i : Fin (m + 1), a i.val ⋅ z ^ i.val) ⋅
@@ -566,8 +566,8 @@ Proof
     := by rw [this]; exact sum_pairs_weighted_by_total m f g
 
 Theorem square_convolution_zero
-  Let m ∈ ℕ and a : ℕ → F.
-  Then squareConvolution m a 0 = a 0 ⋅ a 0.
+  Let m ∈ ℕ and a : ℕ → F
+  Then squareConvolution m a 0 = a 0 ⋅ a 0
 Proof
   We have 0 ≤ m
     := by omega
@@ -577,12 +577,12 @@ Proof
     := by rw [this, sum_initial_last, sum_fin_zero]; simp only [Fin.val_last, Nat.le_refl, ite_eq_left]; ring
 
 Theorem square_convolution_positive
-  Let m, k ∈ ℕ and a : ℕ → F.
-  Suppose 0 < k.
-  Suppose k ≤ m.
-  Suppose a 0 = 1.
+  Let m, k ∈ ℕ and a : ℕ → F
+  Suppose 0 < k
+  Suppose k ≤ m
+  Suppose a 0 = 1
   Then squareConvolution m a k =
-    2 ⋅ a k + ∑ i : Fin k, if i.val = 0 then 0 else a i.val ⋅ a (k - i.val).
+    2 ⋅ a k + ∑ i : Fin k, if i.val = 0 then 0 else a i.val ⋅ a (k - i.val)
 Proof
   Define f = fun i : ℕ ↦ if i ≤ k then a i ⋅ a (k - i) else 0
   Define s = ∑ i : Fin k, if i.val = 0 then 0 else f i.val
@@ -611,10 +611,10 @@ Proof
     := by rw [this, ← middle_sum]; simp only [f, Nat.zero_le, Nat.le_refl, ite_eq_left, Nat.sub_zero, Nat.sub_self, ‹a 0 = 1›]; ring
 
 Theorem square_root_coefficients
-  Let m ∈ ℕ.
+  Let m ∈ ℕ
   Then ∃ a : ℕ → F, a 0 = 1 ∧ ∀ j : ℕ, 0 < j → j ≤ m →
     2 ⋅ a j + (∑ i : Fin j, if i.val = 0 then 0 else a i.val ⋅ a (j - i.val)) =
-      if j = 1 then 1 else 0.
+      if j = 1 then 1 else 0
 Proof
   We use induction on m
   Case 0
@@ -699,14 +699,14 @@ Proof
 
 section NilpotentSquareRoots
 
-Throughout, let V be a vector space over F.
-Throughout, suppose V is finite-dimensional.
-Throughout, suppose V ≠ {0}.
+Throughout, let V be a vector space over F
+Throughout, suppose V is finite-dimensional
+Throughout, suppose V ≠ {0}
 
 Theorem 8.39 identity_add_nilpotent_sqrt (identity plus nilpotent has a square root)
-  Let T be a linear map from V to V.
-  Suppose T is nilpotent.
-  Then ∃ R : LinearMap V V, R ^ 2 = I + T.
+  Let T be a linear map from V to V
+  Suppose T is nilpotent
+  Then ∃ R : LinearMap V V, R ^ 2 = I + T
 Proof
   Choose r ∈ ℕ such that 0 < r ∧ T ^ r = 0
     := ‹T is nilpotent›
@@ -822,16 +822,16 @@ end NilpotentSquareRoots
 
 section ComplexSquareRoots
 
-Throughout, let W be a vector space over ℂ.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose W ≠ {0}.
+Throughout, let W be a vector space over ℂ
+Throughout, suppose W is finite-dimensional
+Throughout, suppose W ≠ {0}
 
 section
 open Corpus.Axler hiding Injective
 open Arta.Almanac.Functions
 Theorem exists_eigenvalue_list
-  Let T be a linear map from W to W.
-  Then ∃ m : ℕ, ∃ μ : Fin m → ℂ, μ lists the distinct eigenvalues of T.
+  Let T be a linear map from W to W
+  Then ∃ m : ℕ, ∃ μ : Fin m → ℂ, μ lists the distinct eigenvalues of T
 Proof
   By 5.47, choose n ∈ ℕ and v : Fin n → W such that
       v is a basis of W ∧ (ℳ(T, v)) is upper triangular
@@ -895,11 +895,11 @@ Proof
 end
 
 Theorem shifted_nilpotent_square_root
-  Let N be a linear map from W to W.
-  Let a ∈ ℂ.
-  Suppose a ≠ 0.
-  Suppose N is nilpotent.
-  Then ∃ R : LinearMap (F := ℂ) W W, R ^ 2 = a • I + N.
+  Let N be a linear map from W to W
+  Let a ∈ ℂ
+  Suppose a ≠ 0
+  Suppose N is nilpotent
+  Then ∃ R : LinearMap (F := ℂ) W W, R ^ 2 = a • I + N
 Proof
   By scalar_multiple_nilpotent, (a⁻¹ • N) is nilpotent
     := scalar_multiple_nilpotent (T := N) a⁻¹ ‹N is nilpotent›
@@ -919,9 +919,9 @@ Proof
       ← VectorSpace.scalar_associativity (F := ℂ), ‹a ⋅ a⁻¹ = 1›, VectorSpace.multiplicative_identity (F := ℂ)]
 
 Theorem 8.41 invertible_has_sqrt (over ℂ, invertible operators have square roots)
-  Let T be a linear map from W to W.
-  Suppose T is invertible.
-  Then ∃ R : LinearMap (F := ℂ) W W, R ^ 2 = T.
+  Let T be a linear map from W to W
+  Suppose T is invertible
+  Then ∃ R : LinearMap (F := ℂ) W W, R ^ 2 = T
 Proof
   By exists_eigenvalue_list, choose m ∈ ℕ such that ∃ μ : Fin m → ℂ, μ lists the distinct eigenvalues of T
     := exists_eigenvalue_list ‹IsFiniteDimensional W› ‹W ≠ {0}› T
@@ -1007,29 +1007,29 @@ end ComplexSquareRoots
 
 section JordanBases
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Definition 8.44 IsJordanBasis (Jordan basis)
-  Let n ∈ ℕ and v : Fin n → V.
-  Let T be a linear map from V to V.
+  Let n ∈ ℕ and v : Fin n → V
+  Let T be a linear map from V to V
   v is a Jordan basis for T iff v is a basis of V ∧
     ∃ m : ℕ, ∃ d : Fin m → ℕ, ∃ μ : Fin m → F,
       ∃ B : (k : Fin m) → Fin (d k) → Fin (d k) → F,
         (ℳ(T, v)) has diagonal blocks B of sizes d ∧
-        ∀ k i j, B k i j = if i = j then μ k else if i.val + 1 = j.val then 1 else 0.
+        ∀ k i j, B k i j = if i = j then μ k else if i.val + 1 = j.val then 1 else 0
 
 Definition JordanChains
-  Let T be a linear map from V to V.
+  Let T be a linear map from V to V
   T has Jordan chains iff
     ∃ m : ℕ, ∃ d : Fin m → ℕ, ∃ μ : Fin m → F,
       ∃ b : (k : Fin m) → Fin (d k) → V,
         (∀ k, 0 < d k) ∧ (concat b) is a basis of V ∧
-        ∀ k j, T (b k j) = ∑ i, (if i = j then μ k else if i.val + 1 = j.val then 1 else 0) • b k i.
+        ∀ k j, T (b k j) = ∑ i, (if i = j then μ k else if i.val + 1 = j.val then 1 else 0) • b k i
 
 Theorem jordan_basis_reindex
-  Let n, r ∈ ℕ and v : Fin r → V and e : Fin n ≃ Fin r.
-  Suppose v is a basis of V.
-  Then (fun i ↦ v (e i)) is a basis of V.
+  Let n, r ∈ ℕ and v : Fin r → V and e : Fin n ≃ Fin r
+  Suppose v is a basis of V
+  Then (fun i ↦ v (e i)) is a basis of V
 Proof
   By 2.28, ∀ x : V, ∃! a : Fin r → F, x = ∑ j, a j • v j
     := (isBasis_iff_unique v).mp ‹IsBasis v Set.univ›
@@ -1072,16 +1072,16 @@ Proof
     := (isBasis_iff_unique _).mpr this
 
 Theorem jordan_direct_sum_basis
-  Suppose V is finite-dimensional.
-  Let m ∈ ℕ.
-  Let d ∈ Fin m → ℕ.
-  Let U ∈ Fin m → Set V.
-  Let b ∈ (k : Fin m) → Fin (d k) → V.
-  Suppose ∀ k, (U k) is a subspace of V.
-  Suppose ∀ k, (b k) is a basis of (U k).
-  Suppose U is a direct sum.
-  Suppose dim V = ∑ k, d k.
-  Then (Arta.Almanac.FiniteSums.concat b) is a basis of V.
+  Suppose V is finite-dimensional
+  Let m ∈ ℕ
+  Let d ∈ Fin m → ℕ
+  Let U ∈ Fin m → Set V
+  Let b ∈ (k : Fin m) → Fin (d k) → V
+  Suppose ∀ k, (U k) is a subspace of V
+  Suppose ∀ k, (b k) is a basis of (U k)
+  Suppose U is a direct sum
+  Suppose dim V = ∑ k, d k
+  Then (Arta.Almanac.FiniteSums.concat b) is a basis of V
 Proof
   Define v = Arta.Almanac.FiniteSums.concat b
   We claim that v is linearly independent
@@ -1120,15 +1120,15 @@ Proof
       ‹dim V = ∑ k, d k›.symm this
 
 Theorem jordan_matrix_of_blocks
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ.
-  Let d ∈ Fin m → ℕ.
-  Let b ∈ (k : Fin m) → Fin (d k) → V.
-  Let B ∈ (k : Fin m) → Fin (d k) → Fin (d k) → F.
-  Suppose (Arta.Almanac.FiniteSums.concat b) is a basis of V.
-  Suppose ∀ k, 0 < d k.
-  Suppose ∀ k s, T (b k s) = ∑ r, B k r s • b k r.
-  Then (ℳ(T, Arta.Almanac.FiniteSums.concat b)) has diagonal blocks B of sizes d.
+  Let T be a linear map from V to V
+  Let m ∈ ℕ
+  Let d ∈ Fin m → ℕ
+  Let b ∈ (k : Fin m) → Fin (d k) → V
+  Let B ∈ (k : Fin m) → Fin (d k) → Fin (d k) → F
+  Suppose (Arta.Almanac.FiniteSums.concat b) is a basis of V
+  Suppose ∀ k, 0 < d k
+  Suppose ∀ k s, T (b k s) = ∑ r, B k r s • b k r
+  Then (ℳ(T, Arta.Almanac.FiniteSums.concat b)) has diagonal blocks B of sizes d
 Proof
   Define v = Arta.Almanac.FiniteSums.concat b
   Define A = fun i j : Fin (∑ k, d k) ↦ ∑ k, ∑ r : Fin (d k), ∑ s : Fin (d k),
@@ -1233,9 +1233,9 @@ Proof
     := ⟨rfl, ‹∀ k, 0 < d k›, this⟩
 
 Theorem jordan_basis_of_chains
-  Let T be a linear map from V to V.
-  Suppose T has Jordan chains.
-  Then ∃ n : ℕ, ∃ v : Fin n → V, v is a Jordan basis for T.
+  Let T be a linear map from V to V
+  Suppose T has Jordan chains
+  Then ∃ n : ℕ, ∃ v : Fin n → V, v is a Jordan basis for T
 Proof
   Choose m ∈ ℕ such that ∃ d : Fin m → ℕ, ∃ μ : Fin m → F,
       ∃ b : (k : Fin m) → Fin (d k) → V,
@@ -1265,10 +1265,10 @@ Proof
     := ⟨chains.2.1, m, d, μ, B, this, fun _ _ _ ↦ rfl⟩
 
 Theorem jordan_chains_of_basis
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is a Jordan basis for T.
-  Then T has Jordan chains.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is a Jordan basis for T
+  Then T has Jordan chains
 Proof
   We have v is a basis of V
     := ‹IsJordanBasis v T›.1
@@ -1380,16 +1380,16 @@ Proof
     := ⟨m, d, μ, b, blocks.1.2.1, ‹IsBasis (concat b) Set.univ›, this⟩
 
 Theorem jordan_chains_direct_sum
-  Suppose V is finite-dimensional.
-  Let m ∈ ℕ and U : Fin m → Set V.
-  Suppose ∀ k, (U k) is a subspace of V.
-  Suppose sum_space U = Set.univ.
-  Suppose U is a direct sum.
-  Let T be a linear map from V to V.
-  Let S : (k : Fin m) → LinearMap (U k) (U k).
-  Suppose ∀ k x, S k x = T x.
-  Suppose ∀ k, (S k) has Jordan chains.
-  Then T has Jordan chains.
+  Suppose V is finite-dimensional
+  Let m ∈ ℕ and U : Fin m → Set V
+  Suppose ∀ k, (U k) is a subspace of V
+  Suppose sum_space U = Set.univ
+  Suppose U is a direct sum
+  Let T be a linear map from V to V
+  Let S : (k : Fin m) → LinearMap (U k) (U k)
+  Suppose ∀ k x, S k x = T x
+  Suppose ∀ k, (S k) has Jordan chains
+  Then T has Jordan chains
 Proof
   Because ∀ k, (S k) has Jordan chains, choose p ∈ Fin m → ℕ such that ∀ k,
       ∃ d : Fin (p k) → ℕ, ∃ μ : Fin (p k) → F,
@@ -1483,10 +1483,10 @@ Proof
     := ⟨‹∀ h, 0 < D h›, ‹IsBasis (concat w) Set.univ›, this⟩
 
 Theorem jordan_chains_shift
-  Let T be a linear map from V to V.
-  Let a ∈ F.
-  Suppose T has Jordan chains.
-  Then (T + a • I (V := V)) has Jordan chains.
+  Let T be a linear map from V to V
+  Let a ∈ F
+  Suppose T has Jordan chains
+  Then (T + a • I (V := V)) has Jordan chains
 Proof
   Choose m ∈ ℕ such that ∃ d : Fin m → ℕ, ∃ μ : Fin m → F,
       ∃ b : (k : Fin m) → Fin (d k) → V,
@@ -1537,12 +1537,12 @@ Proof
     := ⟨m, d, ν, b, chains.1, chains.2.1, this⟩
 
 Theorem single_jordan_block
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V and a ∈ F.
-  Suppose 0 < n.
-  Suppose v is a basis of V.
-  Suppose ∀ j, T (v j) = ∑ i, (if i = j then a else if i.val + 1 = j.val then 1 else 0) • v i.
-  Then ∃ r : ℕ, ∃ w : Fin r → V, w is a Jordan basis for T.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V and a ∈ F
+  Suppose 0 < n
+  Suppose v is a basis of V
+  Suppose ∀ j, T (v j) = ∑ i, (if i = j then a else if i.val + 1 = j.val then 1 else 0) • v i
+  Then ∃ r : ℕ, ∃ w : Fin r → V, w is a Jordan basis for T
 Proof
   Define d = fun _k : Fin 1 ↦ n
   Define b = fun _k : Fin 1 ↦ v
@@ -1578,12 +1578,12 @@ Proof
     := ⟨‹IsBasis (concat b) Set.univ›, 1, d, (fun _ ↦ a), B, this, fun _ _ _ ↦ rfl⟩
 
 Theorem reversed_chain_jordan_basis
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and u ∈ V.
-  Suppose 0 < m.
-  Suppose T ^ m = 0.
-  Suppose (the list u, T u, …, (T ^ (m - 1)) u) is a basis of V.
-  Then ∃ n : ℕ, ∃ v : Fin n → V, v is a Jordan basis for T.
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and u ∈ V
+  Suppose 0 < m
+  Suppose T ^ m = 0
+  Suppose (the list u, T u, …, (T ^ (m - 1)) u) is a basis of V
+  Then ∃ n : ℕ, ∃ v : Fin n → V, v is a Jordan basis for T
 Proof
   Define v = the list u, T u, …, (T ^ (m - 1)) u
   Define w = fun i : Fin m ↦ (T ^ (m - 1 - i.val)) u
@@ -1651,11 +1651,11 @@ Proof
     := single_jordan_block ‹0 < m› ‹IsBasis w Set.univ› columns
 
 Theorem chain_lowest_coefficient
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and u ∈ V and a : Fin m → F and j ∈ Fin m.
-  Suppose T ^ m = 0.
-  Suppose ∀ i : Fin m, i < j → a i = 0.
-  Then (T ^ (m - j.val - 1)) (∑ i, a i • (T ^ i.val) u) = a j • (T ^ (m - 1)) u.
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and u ∈ V and a : Fin m → F and j ∈ Fin m
+  Suppose T ^ m = 0
+  Suppose ∀ i : Fin m, i < j → a i = 0
+  Then (T ^ (m - j.val - 1)) (∑ i, a i • (T ^ i.val) u) = a j • (T ^ (m - 1)) u
 Proof
   We claim that ∀ i : Fin m, a i • (T ^ (m - j.val - 1)) ((T ^ i.val) u) =
       if i = j then a j • (T ^ (m - 1)) u else 0, and call this terms
@@ -1689,12 +1689,12 @@ Proof
       sum_equal (fun i _ ↦ terms i)
 
 Theorem nilpotent_chain_independent
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and u ∈ V.
-  Suppose 0 < m.
-  Suppose T ^ m = 0.
-  Suppose (T ^ (m - 1)) u ≠ 0.
-  Then (the list u, T u, …, (T ^ (m - 1)) u) is linearly independent.
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and u ∈ V
+  Suppose 0 < m
+  Suppose T ^ m = 0
+  Suppose (T ^ (m - 1)) u ≠ 0
+  Then (the list u, T u, …, (T ^ (m - 1)) u) is linearly independent
 Proof
   Let a ∈ Fin m → F
   Suppose (∑ i, a i • (T ^ i.val) u) = 0
@@ -1730,10 +1730,10 @@ Proof
     := ‹∀ t : ℕ, ∀ j : Fin m, j.val = t → a j = 0› j.val j rfl
 
 Theorem cyclic_span_invariant
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and u ∈ V.
-  Suppose T ^ m = 0.
-  Then (span (the list u, T u, …, (T ^ (m - 1)) u)) is invariant under T.
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and u ∈ V
+  Suppose T ^ m = 0
+  Then (span (the list u, T u, …, (T ^ (m - 1)) u)) is invariant under T
 Proof
   Define v = the list u, T u, …, (T ^ (m - 1)) u
   By 2.6, (span v) is a subspace of V
@@ -1779,10 +1779,10 @@ Proof
     := ⟨‹Subspace (span v)›, this⟩
 
 Theorem functional_nonzero_at_vector
-  Suppose V is finite-dimensional.
-  Let u ∈ V.
-  Suppose u ≠ 0.
-  Then ∃ φ : Dual, φ u ≠ 0.
+  Suppose V is finite-dimensional
+  Let u ∈ V
+  Suppose u ≠ 0
+  Then ∃ φ : Dual, φ u ≠ 0
 Proof
   By 2.31, choose n ∈ ℕ such that ∃ v : Fin n → V, v is a basis of V
     := exists_basis ‹IsFiniteDimensional V›
@@ -1811,15 +1811,15 @@ Proof
     := this
 
 Theorem cyclic_invariant_complement
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and u ∈ V.
-  Suppose 0 < m.
-  Suppose T ^ m = 0.
-  Suppose (T ^ (m - 1)) u ≠ 0.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and u ∈ V
+  Suppose 0 < m
+  Suppose T ^ m = 0
+  Suppose (T ^ (m - 1)) u ≠ 0
   Then ∃ W : Set V, W is invariant under T ∧
     sum_space ![span (the list u, T u, …, (T ^ (m - 1)) u), W] = Set.univ ∧
-    ![span (the list u, T u, …, (T ^ (m - 1)) u), W] is a direct sum.
+    ![span (the list u, T u, …, (T ^ (m - 1)) u), W] is a direct sum
 Proof
   Define v = the list u, T u, …, (T ^ (m - 1)) u
   Define U = span v
@@ -1995,10 +1995,10 @@ Proof
     := ⟨‹invariant_subspace W T›, this, ‹direct_sum ![U, W]›⟩
 
 Theorem nilpotent_longest_chain
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is nilpotent.
-  Then ∃ m : ℕ, ∃ u : V, 0 < m ∧ T ^ m = 0 ∧ (T ^ (m - 1)) u ≠ 0.
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is nilpotent
+  Then ∃ m : ℕ, ∃ u : V, 0 < m ∧ T ^ m = 0 ∧ (T ^ (m - 1)) u ≠ 0
 Proof
   Define P = fun k : ℕ ↦ 0 < k ∧ T ^ k = 0
   By Arta.Almanac.Naturals.least_witness, choose m ∈ ℕ such that P m ∧ ∀ j, j < m → ¬ P j
@@ -2045,11 +2045,11 @@ Proof
     := ⟨‹0 < m ∧ T ^ m = 0›.1, ‹0 < m ∧ T ^ m = 0›.2, this⟩
 
 Theorem 8.45 nilpotent_has_jordan_basis (every nilpotent operator has a Jordan basis)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is nilpotent.
-  Then ∃ n : ℕ, ∃ v : Fin n → V, v is a Jordan basis for T.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is nilpotent
+  Then ∃ n : ℕ, ∃ v : Fin n → V, v is a Jordan basis for T
 Proof
   We use strong induction on dim V, for every V
   By nilpotent_longest_chain, choose m ∈ ℕ such that
@@ -2192,13 +2192,13 @@ end JordanBases
 
 section ComplexJordanBases
 
-Throughout, let W be a vector space over ℂ.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose W ≠ {0}.
+Throughout, let W be a vector space over ℂ
+Throughout, suppose W is finite-dimensional
+Throughout, suppose W ≠ {0}
 
 Theorem 8.46 exists_jordan_basis (Jordan form)
-  Let T be a linear map from W to W.
-  Then ∃ n : ℕ, ∃ v : Fin n → W, v is a Jordan basis for T.
+  Let T be a linear map from W to W
+  Then ∃ n : ℕ, ∃ v : Fin n → W, v is a Jordan basis for T
 Proof
   By exists_eigenvalue_list, choose m ∈ ℕ such that ∃ μ : Fin m → ℂ, μ lists the distinct eigenvalues of T
     := exists_eigenvalue_list ‹IsFiniteDimensional W› ‹W ≠ {0}› T

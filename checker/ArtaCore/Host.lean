@@ -24,22 +24,6 @@ def constants (e : Expr) : NameSet :=
 
 def freeVars (e : Expr) : FVarIdSet := (collectFVars {} e).fvarSet
 
-/-- Bound names alone are ignored; metadata, binder information and all nodes remain. -/
-partial def sameTerm : Expr → Expr → Bool
-  | .bvar a, .bvar b => a == b
-  | .fvar a, .fvar b => a == b
-  | .mvar a, .mvar b => a == b
-  | .sort a, .sort b => a.isEquiv b
-  | .const a ls, .const b ms => a == b && ls.length == ms.length && (ls.zip ms).all (fun (u, v) => u.isEquiv v)
-  | .app f a, .app g b => sameTerm f g && sameTerm a b
-  | .lam _ a b i, .lam _ c d j => i == j && sameTerm a c && sameTerm b d
-  | .forallE _ a b i, .forallE _ c d j => i == j && sameTerm a c && sameTerm b d
-  | .letE _ a v b n, .letE _ c w d m => n == m && sameTerm a c && sameTerm v w && sameTerm b d
-  | .lit a, .lit b => a == b
-  | .mdata a e, .mdata b f => a == b && sameTerm e f
-  | .proj a i e, .proj b j f => a == b && i == j && sameTerm e f
-  | _, _ => false
-
 /-- Visit bound names in the same order when reading the heading and when
 putting its names on a copy of the imported conclusion. -/
 private partial def mapBinderNamesM {m : Type → Type} [Monad m] (visit : Name → m Name)
@@ -72,40 +56,6 @@ def withWrittenBinderNames (goal : Expr) (names : Array Name) : Except String Ex
   let (written, []) ← (mapBinderNamesM next goal).run names.toList
     | throw "heading has more binder names than the verified conclusion"
   return written
-
-/-- A quotation compares the written expression up to bound names and binder visibility.
-Only the comparison of universe levels differs between lookup and the record check. -/
-private def compareQuotedFormula {m : Type → Type} [Monad m] (levels : Level → Level → m Bool) :
-    Expr → Expr → m Bool
-  | .sort u, .sort v => levels u v
-  | .const a us, .const b vs => do
-    unless a == b && us.length == vs.length do return false
-    (us.zip vs).allM fun (u, v) => levels u v
-  | .app f a, .app g b
-  | .lam _ f a _, .lam _ g b _
-  | .forallE _ f a _, .forallE _ g b _ => do
-    return (← compareQuotedFormula levels f g) && (← compareQuotedFormula levels a b)
-  | .letE _ a v b n, .letE _ c w d k => do
-    return n == k && (← compareQuotedFormula levels a c) &&
-      (← compareQuotedFormula levels v w) && (← compareQuotedFormula levels b d)
-  | .mdata a e, .mdata b f => do return a == b && (← compareQuotedFormula levels e f)
-  | .proj a i e, .proj b j f => do return a == b && i == j && (← compareQuotedFormula levels e f)
-  | a, b => pure (sameTerm a b)
-
-def sameQuotedFormula (formula fact : Expr) : Bool :=
-  Id.run (compareQuotedFormula (fun u v => pure (u.isEquiv v)) formula fact)
-
-/-- Resolve the quotation in the original telescope. Trial assignments of native-open levels
-belong only to this comparison. Even a successful lookup leaves the reading's levels open. -/
-def quotedFact? (ctx : LocalContext) (formula : Expr) : MetaM (Option LocalDecl) :=
-  ctx.findDeclRevM? fun fact => do
-    if fact.isLet || fact.type.hasMVar then return none
-    let agrees ← if formula.hasLevelMVar then withoutModifyingState do
-      unless ← compareQuotedFormula isLevelDefEq formula fact.type do return false
-      unless ← processPostponed (mayPostpone := false) do return false
-      return sameQuotedFormula (← instantiateMVars formula) fact.type
-    else pure (sameQuotedFormula formula fact.type)
-    return if agrees then some fact else none
 
 /-- Native recursors of one family member, including the first member's nested
 auxiliary recursors. This is Lean's `numNested` naming convention. -/
@@ -275,6 +225,8 @@ structure CheckedJudgment where
   equationMarks : Array (FVarId × FVarId) := #[]
   /-- The facts selected by the written reason, in citation order. -/
   citedFacts : Array FVarId := #[]
+  citedDefinitions : FVarIdSet := {}
+  citedGlobals : Signature := {}
   contradiction : Option ContradictionSelection := none
   inductionSubject : Option RecordedReading := none
   goal : Expr
@@ -359,7 +311,19 @@ structure ReadingState where
 
 abbrev ReadM := StateRefT ReadingState TermElabM
 
+/-- Positions relative to the raw argument, before substitution of a reference. -/
+structure RawReference where
+  source : Syntax
+  target : FVarId
+
+structure RawArgument where
+  path : Array Nat
+  reading : Reading
+  references : Array RawReference
+
 structure HostCache where
+  rawArguments : Array RawArgument := #[]
+  references : Array RawReference := #[]
   environments : Array (Signature × Environment) := #[]
   /-- Present only while measuring the frozen artifact's closure inputs. -/
   closureInputs : Option (Array Signature) := none

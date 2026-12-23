@@ -36,9 +36,9 @@ In this section, we follow one published proof from its text to the core proof t
 
 ```text
  1  Theorem 6.26 bessel (Bessel’s inequality)
- 2    Let m ∈ ℕ and e : Fin m → V and v ∈ V.
- 3    Suppose e is orthonormal.
- 4    Then (∑ k, ‖⟪v, e k⟫‖ ^ 2) ≤ ‖v‖ ^ 2.
+ 2    Let m ∈ ℕ and e : Fin m → V and v ∈ V
+ 3    Suppose e is orthonormal
+ 4    Then (∑ k, ‖⟪v, e k⟫‖ ^ 2) ≤ ‖v‖ ^ 2
  5  Proof
  6    Let u = ∑ k, ⟪v, e k⟫ • e k
  7    Let w = v - u
@@ -1047,7 +1047,7 @@ Part (c) applies at the obligation that *owns* a closer call ([`ObligationOwnsCl
 
 The library registers single-constructor types and eliminators one universe instance at a time. It must also ensure that each member of $`\mathrm{eqn}(f)`$ is a declared result mentioning $f$, and that the four rule constants belong to $`\Sigma_0`$. Finally, the checker must verify the marks in the starting telescope. Each must be on a fact stating the equation of the earlier definition it names. [Section 4.1](#41-reasons-and-the-occurrence-test) · [Reading and setup](#reading-and-setup) · [Scope of the mechanization](../metatheory/METATHEORY-LIMITS.md)
 
-Soundness establishes a typing judgment of $H$. Appendix A gives the status of its assumptions for Lean. For a particular proof in Lean, the checker submits the assembled term to Lean's kernel. [Host assumptions](#a-the-host-assumptions)
+Soundness establishes a typing judgment of $H$. Appendix A gives the status of its assumptions for Lean. Its clauses on equation marks contradict one another, so no $H$ meets them, and until they are repaired in v0.4.3 soundness and part (a) of the outline theorem say nothing about Lean. No verdict rests on them: for a particular proof in Lean, the checker submits the assembled term to Lean's kernel. [Host assumptions](#a-the-host-assumptions)
 
 ### What is not here
 

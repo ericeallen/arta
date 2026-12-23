@@ -2,14 +2,16 @@
 
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+import os
 from pathlib import Path
 from queue import SimpleQueue
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, gettempdir
 
 from engine.gate import ProcessesLeftRunning, Supervised, gate_command, in_slot
-from engine.runtime.build import INPUTS, ROOT
+from engine.runtime.build import CACHE_DIRS, INPUTS, ROOT
+from validation.git_fixture import run_git
 
 # One build of the trusted runtime in a group's checkout; a cold one took 139 s.
 BUILD_SECONDS = 3600
@@ -18,20 +20,37 @@ BUILD_SECONDS = 3600
 GROUP_SECONDS = 14400
 
 
+def _checkout_parent() -> Path:
+    # A configured TMPDIR must work. Don't let tempfile silently fall back outside it.
+    return Path(os.environ.get("TMPDIR") or gettempdir()).resolve()
+
+
+def commit_inputs(work: Path) -> None:
+    """Give each build's source stamp a local HEAD before the group edits its inputs."""
+    (work / ".gitignore").write_text("".join(f"{name}/\n" for name in sorted(CACHE_DIRS)))
+    run_git("-c", "init.defaultBranch=main", "init", "-q", cwd=work)
+    run_git("add", "--all", cwd=work)
+    run_git("commit", "-q", "-m", "declared inputs", cwd=work)
+
+
 def _run_group(driver: Path, name: str, lines: SimpleQueue[bytes | None]) -> int:
     """Run the control group `name` of `driver` in a private checkout, putting each line of its
     output on `lines`, then None. Its status: the group's own, 124 when it ran past `GROUP_SECONDS`
     and its process group was stopped, or 125 when it left processes running."""
     try:
-        with TemporaryDirectory(dir=ROOT / ".cache", prefix=f"arta-{name}-") as directory:
+        parent = _checkout_parent()
+        with TemporaryDirectory(dir=parent, prefix=f"arta-{name}-") as directory:
             work = Path(directory)
             INPUTS.copy_to(ROOT, work)
+            commit_inputs(work)
+            # The gate admits the source checkout. Lake loads the private package and the
+            # driver runs there, with the same TMPDIR even if the caller gave a relative path.
             gate = gate_command()
-            command: list[str | Path] = [gate, "lake", "-d", "engine/runtime", "env",
+            command: list[str | Path] = [gate, "lake", "-d", work / "engine/runtime", "env", "env", "-C", work,
                                          sys.executable, driver, "--group", name]
             try:
-                with Supervised(command, timeout=GROUP_SECONDS, cwd=work, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT) as child:
+                with Supervised(command, timeout=GROUP_SECONDS, cwd=ROOT, env={**os.environ, "TMPDIR": str(parent)},
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as child:
                     assert child.stdout is not None
                     while line := child.stdout.readline():
                         lines.put(line)
@@ -57,17 +76,15 @@ def run_groups(driver: str, *groups: Callable[[Path], None]) -> None:
     if not named or len(named) != len(groups):
         raise ValueError("expected distinct, nonempty control groups")
     slot = in_slot()
-    cache = ROOT / ".cache"
     if sys.argv[1:]:
         if len(sys.argv) != 3 or sys.argv[1] != "--group" or sys.argv[2] not in named:
             raise SystemExit(f"usage: {driver} [--group {'|'.join(named)}]")
         work = Path.cwd()
-        if not slot or work.parent != cache or not work.name.startswith(f"arta-{sys.argv[2]}-"):
+        if not slot or work.parent != _checkout_parent() or not work.name.startswith(f"arta-{sys.argv[2]}-"):
             raise SystemExit("run a control group in its private gated checkout")
         named[sys.argv[2]](work)
         return
 
-    cache.mkdir(exist_ok=True)
     # A caller already in a slot must not run simultaneous Lean writers under that slot.
     with ThreadPoolExecutor(max_workers=1 if slot else len(groups)) as workers:
         jobs = []

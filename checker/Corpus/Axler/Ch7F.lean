@@ -15,19 +15,19 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 -- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
 -- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
-Throughout, we think of ℝ as a subfield of F.
+Throughout, we think of ℝ as a subfield of F
 
 section Operators
 
-Throughout, let V be an inner product space over F.
-Throughout, let W be an inner product space over F.
+Throughout, let V be an inner product space over F
+Throughout, let W be an inner product space over F
 
 Theorem singular_vector_norm_nonnegative
-  Let v ∈ V.
-  Then 0 ≤ ‖v‖.
+  Let v ∈ V
+  Then 0 ≤ ‖v‖
 Proof
   We have 0 ≤ re ⟪v, v⟫
     := (InnerProductSpace.inner_product_laws.1 v).2
@@ -38,12 +38,12 @@ section
 open Corpus.Axler hiding Injective
 open Arta.Almanac.Functions
 Theorem singular_positive_values_bound
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Let m ∈ ℕ and s : Fin m → ℝ and s₁ ∈ ℝ.
-  Suppose s lists the positive singular values of T.
-  Suppose IsGreatest (Set.range (singularValues T)) s₁.
-  Then 0 ≤ s₁ ∧ ∀ k, s k ≤ s₁.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Let m ∈ ℕ and s : Fin m → ℝ and s₁ ∈ ℝ
+  Suppose s lists the positive singular values of T
+  Suppose IsGreatest (Set.range (singularValues T)) s₁
+  Then 0 ≤ s₁ ∧ ∀ k, s k ≤ s₁
 Proof
   Choose j ∈ Fin (dim V) such that singularValues T j = s₁
     := ‹IsGreatest (Set.range (singularValues T)) s₁›.1
@@ -71,8 +71,8 @@ Proof
 end
 
 Theorem singular_vector_norm_squared
-  Let v ∈ V.
-  Then ‖v‖ ^ 2 = re ⟪v, v⟫.
+  Let v ∈ V
+  Then ‖v‖ ^ 2 = re ⟪v, v⟫
 Proof
   We have 0 ≤ re ⟪v, v⟫
     := (InnerProductSpace.inner_product_laws.1 v).2
@@ -80,9 +80,9 @@ Proof
     := Arta.Almanac.Reals.sqrt_square this
 
 Theorem singular_orthonormal_norm
-  Let n ∈ ℕ and e : Fin n → V and j ∈ Fin n.
-  Suppose e is orthonormal.
-  Then ‖e j‖ = 1.
+  Let n ∈ ℕ and e : Fin n → V and j ∈ Fin n
+  Suppose e is orthonormal
+  Then ‖e j‖ = 1
 Proof
   Because e is orthonormal, ⟪e j, e j⟫ = 1
     := by rw [‹IsOrthonormal e› j j, ite_eq_left rfl]
@@ -96,13 +96,13 @@ Proof
     := by nlinarith
 
 Theorem singular_eigenvector_image_norm
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Let n ∈ ℕ and e : Fin n → V and s : Fin n → ℝ.
-  Suppose e is orthonormal.
-  Suppose ∀ k, 0 ≤ s k.
-  Suppose ∀ k, (adjoint T ⋅ T) (e k) = (s k : F) ^ 2 • e k.
-  Then ∀ k, ‖T (e k)‖ = s k.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Let n ∈ ℕ and e : Fin n → V and s : Fin n → ℝ
+  Suppose e is orthonormal
+  Suppose ∀ k, 0 ≤ s k
+  Suppose ∀ k, (adjoint T ⋅ T) (e k) = (s k : F) ^ 2 • e k
+  Then ∀ k, ‖T (e k)‖ = s k
 Proof
   Let k ∈ Fin n
   By singular_adjoint_product_inner,
@@ -130,14 +130,14 @@ Proof
     := by nlinarith
 
 Theorem singular_expansion_bound
-  Let T be a linear map from V to W.
-  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W and M ∈ ℝ.
-  Suppose e is orthonormal.
-  Suppose f is orthonormal.
-  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k.
-  Suppose ∀ k, 0 ≤ s k ∧ s k ≤ M.
-  Suppose 0 ≤ M.
-  Then ∀ v : V, ‖T v‖ ≤ M ⋅ ‖v‖.
+  Let T be a linear map from V to W
+  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W and M ∈ ℝ
+  Suppose e is orthonormal
+  Suppose f is orthonormal
+  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k
+  Suppose ∀ k, 0 ≤ s k ∧ s k ≤ M
+  Suppose 0 ≤ M
+  Then ∀ v : V, ‖T v‖ ≤ M ⋅ ‖v‖
 Proof
   Let v ∈ V
   Define coefficients = fun k ↦ s k ⋅ ⟪v, e k⟫
@@ -184,14 +184,14 @@ Proof
     := by nlinarith only [‹‖T v‖ ^ 2 ≤ M ^ 2 ⋅ ‖v‖ ^ 2›, ‹0 ≤ M ⋅ ‖v‖›]
 
 Theorem 7.82 norm_apply_le_largest_singularValue (upper bound for the norm of the image)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
-  Let s₁ ∈ ℝ.
-  Suppose IsGreatest (Set.range (singularValues T)) s₁.
-  Then ∀ v : V, ‖T v‖ ≤ s₁ ⋅ ‖v‖.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
+  Let s₁ ∈ ℝ
+  Suppose IsGreatest (Set.range (singularValues T)) s₁
+  Then ∀ v : V, ‖T v‖ ≤ s₁ ⋅ ‖v‖
 Proof
   Choose s ∈ Fin (dim (range T)) → ℝ such that s lists the positive singular values of T,
       and call this values using singular_positive_list
@@ -227,14 +227,14 @@ Proof
     := singular_expansion_bound decomposition.1 decomposition.2.1 decomposition.2.2 this bound.1
 
 Theorem 7.85 largest_singularValue_isMax (the largest singular value is the maximum image norm)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
-  Let s₁ ∈ ℝ.
-  Suppose IsGreatest (Set.range (singularValues T)) s₁.
-  Then IsGreatest {r : ℝ | ∃ v : V, ‖v‖ ≤ 1 ∧ r = ‖T v‖} s₁.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
+  Let s₁ ∈ ℝ
+  Suppose IsGreatest (Set.range (singularValues T)) s₁
+  Then IsGreatest {r : ℝ | ∃ v : V, ‖v‖ ≤ 1 ∧ r = ‖T v‖} s₁
 Proof
   We have IsGreatest (Set.range (singularValues T)) s₁, and call this greatest
     := ‹IsGreatest (Set.range (singularValues T)) s₁›
@@ -276,12 +276,12 @@ Proof
     := ⟨attained, this⟩
 
 Theorem singular_general_norm_formula
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Let n ∈ ℕ and e : Fin n → V and s : Fin n → ℝ.
-  Suppose IsOrthonormalBasis V e.
-  Suppose ∀ k, (adjoint T ⋅ T) (e k) = (s k : F) ^ 2 • e k.
-  Then ∀ v : V, ‖T v‖ ^ 2 = ∑ k, (s k) ^ 2 ⋅ ‖⟪v, e k⟫‖ ^ 2.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Let n ∈ ℕ and e : Fin n → V and s : Fin n → ℝ
+  Suppose IsOrthonormalBasis V e
+  Suppose ∀ k, (adjoint T ⋅ T) (e k) = (s k : F) ^ 2 • e k
+  Then ∀ v : V, ‖T v‖ ^ 2 = ∑ k, (s k) ^ 2 ⋅ ‖⟪v, e k⟫‖ ^ 2
 Proof
   Let v ∈ V
   Define A = (adjoint T ⋅ T)
@@ -332,14 +332,14 @@ Proof
     := by rw [singular_vector_norm_squared (T v)]; exact this
 
 Theorem singular_general_norm_bound
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Let n ∈ ℕ and e : Fin n → V and s : Fin n → ℝ and M ∈ ℝ.
-  Suppose IsOrthonormalBasis V e.
-  Suppose ∀ k, (adjoint T ⋅ T) (e k) = (s k : F) ^ 2 • e k.
-  Suppose ∀ k, 0 ≤ s k ∧ s k ≤ M.
-  Suppose 0 ≤ M.
-  Then ∀ v : V, ‖T v‖ ≤ M ⋅ ‖v‖.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Let n ∈ ℕ and e : Fin n → V and s : Fin n → ℝ and M ∈ ℝ
+  Suppose IsOrthonormalBasis V e
+  Suppose ∀ k, (adjoint T ⋅ T) (e k) = (s k : F) ^ 2 • e k
+  Suppose ∀ k, 0 ≤ s k ∧ s k ≤ M
+  Suppose 0 ≤ M
+  Then ∀ v : V, ‖T v‖ ≤ M ⋅ ‖v‖
 Proof
   Let v ∈ V
   By singular_general_norm_formula,
@@ -373,9 +373,9 @@ Proof
     := by nlinarith
 
 Theorem singular_general_norm_maximum
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Then ∃ M : ℝ, IsGreatest {r : ℝ | ∃ v : V, ‖v‖ ≤ 1 ∧ r = ‖T v‖} M.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Then ∃ M : ℝ, IsGreatest {r : ℝ | ∃ v : V, ‖v‖ ≤ 1 ∧ r = ‖T v‖} M
 Proof
   We consider the cases of V = {0}
   Case V = {0}
@@ -468,11 +468,11 @@ Proof
       := ⟨attained, this⟩
 
 Definition 7.86 linearMapNorm (norm of a linear map)
-  Let T be a linear map from V to W.
+  Let T be a linear map from V to W
   Define linearMapNorm T to be the unique r ∈ ℝ such that
     ((V is finite-dimensional) →
       IsGreatest {s : ℝ | ∃ v : V, ‖v‖ ≤ 1 ∧ s = ‖T v‖} r) ∧
-    (¬ (V is finite-dimensional) → r = 0).
+    (¬ (V is finite-dimensional) → r = 0)
 Proof of existence and uniqueness
   We consider the cases of V is finite-dimensional
   Case V is finite-dimensional
@@ -524,9 +524,9 @@ noncomputable instance linearMapNormInstance {F : RealOrComplex} {V W : Type*}
   ⟨linearMapNorm⟩
 
 Theorem singular_norm_positive
-  Let v ∈ V.
-  Suppose v ≠ 0.
-  Then 0 < ‖v‖.
+  Let v ∈ V
+  Suppose v ≠ 0
+  Then 0 < ‖v‖
 Proof
   By 6.9, ‖v‖ = 0 ↔ v = 0
     := (norm_basic v).1
@@ -540,10 +540,10 @@ Proof
   This is a contradiction
 
 Theorem singular_unit_normalization
-  Let v ∈ V.
-  Suppose 0 < ‖v‖.
+  Let v ∈ V
+  Suppose 0 < ‖v‖
   Then ‖((1 / ‖v‖ : ℝ) : F) • v‖ = 1 ∧
-    v = (‖v‖ : F) • (((1 / ‖v‖ : ℝ) : F) • v).
+    v = (‖v‖ : F) • (((1 / ‖v‖ : ℝ) : F) • v)
 Proof
   We have ‖v‖ ≠ 0
     := by linarith
@@ -576,16 +576,16 @@ Proof
     := ⟨‹‖((1 / ‖v‖ : ℝ) : F) • v‖ = 1›, this.symm⟩
 
 Theorem 7.87 norm_linearMap_basic (basic properties of norms of linear maps)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
   Then the following hold:
     (a) 0 ≤ ‖T‖;
     (b) ‖T‖ = 0 ↔ T = 0;
     (c) ∀ a : F, ‖a • T‖ = ‖a‖ ⋅ ‖T‖;
-    (d) ∀ S : LinearMap V W, ‖S + T‖ ≤ ‖S‖ + ‖T‖.
+    (d) ∀ S : LinearMap V W, ‖S + T‖ ≤ ‖S‖ + ‖T‖
 Proof of (a), (b), (c) and (d)
   We have IsGreatest {r : ℝ | ∃ v : V, ‖v‖ ≤ 1 ∧ r = ‖T v‖} ‖T‖,
       and call this maximal using 7.86
@@ -701,15 +701,15 @@ Proof of (a), (b), (c) and (d)
 
 
 Theorem 7.88 norm_linearMap_formulas (alternative formulas for the norm)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
   Then the following hold:
     (a) IsGreatest (Set.range (singularValues T)) ‖T‖;
     (b) IsGreatest {r : ℝ | ∃ v : V, ‖v‖ = 1 ∧ r = ‖T v‖} ‖T‖;
-    (c) IsLeast {c : ℝ | ∀ v : V, ‖T v‖ ≤ c ⋅ ‖v‖} ‖T‖.
+    (c) IsLeast {c : ℝ | ∀ v : V, ‖T v‖ ≤ c ⋅ ‖v‖} ‖T‖
 Proof of (a), (b) and (c)
   We have IsGreatest {r : ℝ | ∃ v : V, ‖v‖ ≤ 1 ∧ r = ‖T v‖} ‖T‖,
       and call this maximal using 7.86
@@ -870,12 +870,12 @@ Proof of (a), (b) and (c)
     := ⟨global_bound, this⟩
 
 Theorem 7.89 norm_apply_le_norm_mul (norm bound for every vector)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
-  Then ∀ v : V, ‖T v‖ ≤ ‖T‖ ⋅ ‖v‖.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
+  Then ∀ v : V, ‖T v‖ ≤ ‖T‖ ⋅ ‖v‖
 Proof
   By 7.88, ∀ v : V, ‖T v‖ ≤ ‖T‖ ⋅ ‖v‖, as desired
     := (norm_linearMap_formulas
@@ -883,12 +883,12 @@ Proof
       ‹IsFiniteDimensional W› ‹W ≠ {0}› T).2.2.1
 
 Theorem singular_norm_adjoint_le
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
-  Then ‖adjoint T‖ ≤ ‖T‖.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
+  Then ‖adjoint T‖ ≤ ‖T‖
 Proof
   We claim that ∀ w : W, ‖adjoint T w‖ ≤ ‖T‖ ⋅ ‖w‖, and call this bound
     Let w ∈ W
@@ -938,12 +938,12 @@ Proof
     := this.2 bound
 
 Theorem 7.91 norm_adjoint (norm of the adjoint)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
-  Then ‖adjoint T‖ = ‖T‖.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
+  Then ‖adjoint T‖ = ‖T‖
 Proof
   By singular_norm_adjoint_le, ‖adjoint T‖ ≤ ‖T‖
     := singular_norm_adjoint_le
@@ -966,9 +966,9 @@ Proof
     := by linarith only [‹‖adjoint T‖ ≤ ‖T‖›, ‹‖T‖ ≤ ‖adjoint T‖›]
 
 Theorem singular_expansion_map
-  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W.
+  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W
   Then ∃ A : LinearMap V W,
-    ∀ v : V, A v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k.
+    ∀ v : V, A v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k
 Proof
   Define expansion = fun v : V ↦ ∑ k, (s k ⋅ ⟪v, e k⟫) • f k
   We claim that ∀ u v : V, expansion (u + v) = expansion u + expansion v
@@ -1019,11 +1019,11 @@ Proof
     := ‹∀ v : V, A v = expansion v›
 
 Theorem singular_positive_values_decreasing
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Let m ∈ ℕ and s : Fin m → ℝ.
-  Suppose s lists the positive singular values of T.
-  Then ∀ i j, i ≤ j → s j ≤ s i.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Let m ∈ ℕ and s : Fin m → ℝ
+  Suppose s lists the positive singular values of T
+  Then ∀ i j, i ≤ j → s j ≤ s i
 Proof
   We have ∀ i j, i ≤ j → singularValues T j ≤ singularValues T i using 7.65
     := ((singularValues_spec T).1 ‹IsFiniteDimensional V›).2.1
@@ -1035,10 +1035,10 @@ section
 open Corpus.Axler hiding Injective
 open Arta.Almanac.Functions
 Theorem singular_orthonormal_restrict
-  Let m, n ∈ ℕ and e : Fin m → V and q : Fin n → Fin m.
-  Suppose e is orthonormal.
-  Suppose q is injective.
-  Then (e ∘ q) is orthonormal.
+  Let m, n ∈ ℕ and e : Fin m → V and q : Fin n → Fin m
+  Suppose e is orthonormal
+  Suppose q is injective
+  Then (e ∘ q) is orthonormal
 Proof
   Let i, j ∈ Fin n
   Because e is orthonormal, ⟪(e ∘ q) i, (e ∘ q) j⟫ = if q i = q j then 1 else 0
@@ -1049,12 +1049,12 @@ Proof
 end
 
 Theorem singular_low_rank_kernel
-  Suppose W is finite-dimensional.
-  Let S be a linear map from V to W.
-  Let k ∈ ℕ and e : Fin (k + 1) → V.
-  Suppose e is orthonormal.
-  Suppose dim (range S) ≤ k.
-  Then ∃ v : V, v ∈ span e ∧ v ≠ 0 ∧ S v = 0.
+  Suppose W is finite-dimensional
+  Let S be a linear map from V to W
+  Let k ∈ ℕ and e : Fin (k + 1) → V
+  Suppose e is orthonormal
+  Suppose dim (range S) ≤ k
+  Then ∃ v : V, v ∈ span e ∧ v ≠ 0 ∧ S v = 0
 Proof
   By 3.18, (range S) is a subspace of W
     := range_subspace S
@@ -1098,9 +1098,9 @@ Proof
     := ⟨nonzero, ‹S v = 0›⟩
 
 Theorem singular_difference_apply
-  Let T and S be linear maps from V to W.
-  Let v ∈ V.
-  Then (T - S) v = T v - S v.
+  Let T and S be linear maps from V to W
+  Let v ∈ V
+  Then (T - S) v = T v - S v
 Proof
   By map_add_apply, (T - S) v = T v + (-S) v
     := map_add_apply T (-S) v
@@ -1113,20 +1113,20 @@ section
 open Corpus.Axler hiding Injective
 open Arta.Almanac.Functions
 Theorem singular_rank_lower_bound
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T and S be linear maps from V to W.
-  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W.
-  Suppose ∀ j, 0 < s j.
-  Suppose ∀ i j, i ≤ j → s j ≤ s i.
-  Suppose e is orthonormal.
-  Suppose f is orthonormal.
-  Suppose ∀ v : V, T v = ∑ j, (s j ⋅ ⟪v, e j⟫) • f j.
-  Let k ∈ Fin m.
-  Suppose dim (range S) ≤ k.val.
-  Then s k ≤ ‖T - S‖.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T and S be linear maps from V to W
+  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W
+  Suppose ∀ j, 0 < s j
+  Suppose ∀ i j, i ≤ j → s j ≤ s i
+  Suppose e is orthonormal
+  Suppose f is orthonormal
+  Suppose ∀ v : V, T v = ∑ j, (s j ⋅ ⟪v, e j⟫) • f j
+  Let k ∈ Fin m
+  Suppose dim (range S) ≤ k.val
+  Then s k ≤ ‖T - S‖
 Proof
   We have k.val + 1 ≤ m
     := by omega
@@ -1218,13 +1218,13 @@ Proof
 end
 
 Theorem singular_positive_expansion_rank
-  Let A be a linear map from V to W.
-  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W.
-  Suppose ∀ j, 0 < s j.
-  Suppose e is orthonormal.
-  Suppose f is orthonormal.
-  Suppose ∀ v : V, A v = ∑ j, (s j ⋅ ⟪v, e j⟫) • f j.
-  Then dim (range A) = m.
+  Let A be a linear map from V to W
+  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W
+  Suppose ∀ j, 0 < s j
+  Suppose e is orthonormal
+  Suppose f is orthonormal
+  Suppose ∀ v : V, A v = ∑ j, (s j ⋅ ⟪v, e j⟫) • f j
+  Then dim (range A) = m
 Proof
   We claim that range A ⊆ span f
     Let w ∈ range A
@@ -1273,15 +1273,15 @@ section
 open Corpus.Axler hiding Injective
 open Arta.Almanac.Functions
 Theorem singular_truncated_map
-  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W.
-  Suppose ∀ j, 0 < s j.
-  Suppose e is orthonormal.
-  Suppose f is orthonormal.
-  Let k ∈ ℕ.
-  Suppose k ≤ m.
+  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W
+  Suppose ∀ j, 0 < s j
+  Suppose e is orthonormal
+  Suppose f is orthonormal
+  Let k ∈ ℕ
+  Suppose k ≤ m
   Then ∃ A : LinearMap V W,
     (∀ v : V, A v = ∑ j ∈ Finset.univ.filter (fun j ↦ j.val < k),
-      (s j ⋅ ⟪v, e j⟫) • f j) ∧ dim (range A) = k.
+      (s j ⋅ ⟪v, e j⟫) • f j) ∧ dim (range A) = k
 Proof
   Choose q ∈ Fin k → Fin m such that q is injective ∧
       (∀ i, (q i).val = i.val) ∧ ∀ j, j ∈ Set.range q ↔ j.val < k,
@@ -1321,11 +1321,11 @@ Proof
 end
 
 Theorem singular_truncated_formula
-  Let A be a linear map from V to W.
-  Let m, k ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W.
+  Let A be a linear map from V to W
+  Let m, k ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W
   Suppose ∀ v : V, A v = ∑ j ∈ Finset.univ.filter (fun j ↦ j.val < k),
-    (s j ⋅ ⟪v, e j⟫) • f j.
-  Then ∀ v : V, A v = ∑ j, ((if j.val < k then s j else 0) ⋅ ⟪v, e j⟫) • f j.
+    (s j ⋅ ⟪v, e j⟫) • f j
+  Then ∀ v : V, A v = ∑ j, ((if j.val < k then s j else 0) ⋅ ⟪v, e j⟫) • f j
 Proof
   Let v ∈ V
   Define kept = fun j : Fin m ↦ j.val < k
@@ -1353,12 +1353,12 @@ Proof
     := by rw [‹∀ v : V, A v = ∑ j ∈ Finset.univ.filter (fun j ↦ j.val < k), (s j ⋅ ⟪v, e j⟫) • f j› v, Arta.Almanac.FiniteSums.sum_equal this]; exact ‹(∑ j ∈ Finset.univ.filter (fun j ↦ j.val < k), terms j) = ∑ j, terms j›
 
 Theorem singular_truncated_error
-  Let T and A be linear maps from V to W.
-  Let m, k ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W.
-  Suppose ∀ v : V, T v = ∑ j, (s j ⋅ ⟪v, e j⟫) • f j.
+  Let T and A be linear maps from V to W
+  Let m, k ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W
+  Suppose ∀ v : V, T v = ∑ j, (s j ⋅ ⟪v, e j⟫) • f j
   Suppose ∀ v : V, A v = ∑ j ∈ Finset.univ.filter (fun j ↦ j.val < k),
-    (s j ⋅ ⟪v, e j⟫) • f j.
-  Then ∀ v : V, (T - A) v = ∑ j, ((if j.val < k then 0 else s j) ⋅ ⟪v, e j⟫) • f j.
+    (s j ⋅ ⟪v, e j⟫) • f j
+  Then ∀ v : V, (T - A) v = ∑ j, ((if j.val < k then 0 else s j) ⋅ ⟪v, e j⟫) • f j
 Proof
   Define u = fun j : Fin m ↦ if j.val < k then s j else 0
   Define d = fun j : Fin m ↦ if j.val < k then 0 else s j
@@ -1389,21 +1389,21 @@ Proof
     := by rw [‹(T - A) v = ∑ j, (original j - initial j)›]; exact Arta.Almanac.FiniteSums.sum_equal this
 
 Theorem singular_truncated_error_norm
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T and A be linear maps from V to W.
-  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W.
-  Suppose ∀ j, 0 < s j.
-  Suppose ∀ i j, i ≤ j → s j ≤ s i.
-  Suppose e is orthonormal.
-  Suppose f is orthonormal.
-  Suppose ∀ v : V, T v = ∑ j, (s j ⋅ ⟪v, e j⟫) • f j.
-  Let k ∈ Fin m.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T and A be linear maps from V to W
+  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W
+  Suppose ∀ j, 0 < s j
+  Suppose ∀ i j, i ≤ j → s j ≤ s i
+  Suppose e is orthonormal
+  Suppose f is orthonormal
+  Suppose ∀ v : V, T v = ∑ j, (s j ⋅ ⟪v, e j⟫) • f j
+  Let k ∈ Fin m
   Suppose ∀ v : V, A v = ∑ j ∈ Finset.univ.filter (fun j ↦ j.val < k.val),
-    (s j ⋅ ⟪v, e j⟫) • f j.
-  Then ‖T - A‖ = s k.
+    (s j ⋅ ⟪v, e j⟫) • f j
+  Then ‖T - A‖ = s k
 Proof
   Define d = fun j : Fin m ↦ if j.val < k.val then 0 else s j
   We have ∀ v : V, (T - A) v = ∑ j, (d j ⋅ ⟪v, e j⟫) • f j,
@@ -1466,15 +1466,15 @@ Proof
     := by linarith only [‹‖T - A‖ ≤ s k›, ‹s k ≤ ‖T - A‖›]
 
 Theorem 7.92 best_approximation (best approximation by a linear map with smaller range)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
-  Let m ∈ ℕ and s : Fin m → ℝ.
-  Suppose s lists the positive singular values of T.
-  Let k ∈ Fin m.
-  Suppose 1 ≤ k.val.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
+  Let m ∈ ℕ and s : Fin m → ℝ
+  Suppose s lists the positive singular values of T
+  Let k ∈ Fin m
+  Suppose 1 ≤ k.val
   Then IsLeast {r : ℝ | ∃ S : LinearMap V W,
     dim (range S) ≤ k.val ∧ r = ‖T - S‖} (s k) ∧
     ∀ e : Fin m → V, ∀ f : Fin m → W,
@@ -1483,7 +1483,7 @@ Theorem 7.92 best_approximation (best approximation by a linear map with smaller
       ∃ Tₖ : LinearMap V W,
         (∀ v : V, Tₖ v = ∑ j ∈ Finset.univ.filter (fun j ↦ j.val < k.val),
           (s j ⋅ ⟪v, e j⟫) • f j) ∧
-        dim (range Tₖ) = k.val ∧ ‖T - Tₖ‖ = s k.
+        dim (range Tₖ) = k.val ∧ ‖T - Tₖ‖ = s k
 Proof
   We have ∀ i j, i ≤ j → s j ≤ s i, and call this decreasing using singular_positive_values_decreasing
     := singular_positive_values_decreasing ‹IsFiniteDimensional V›
@@ -1568,11 +1568,11 @@ Proof
     := ⟨this, approximation⟩
 
 Theorem singular_map_basis_formula
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and s : Fin n → ℝ and e, f : Fin n → V.
-  Suppose IsOrthonormalBasis V e.
-  Suppose ∀ k, T (e k) = (s k : F) • f k.
-  Then ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and s : Fin n → ℝ and e, f : Fin n → V
+  Suppose IsOrthonormalBasis V e
+  Suppose ∀ k, T (e k) = (s k : F) • f k
+  Then ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k
 Proof
   Let v ∈ V
   By 6.30, v = ∑ k, ⟪v, e k⟫ • e k
@@ -1593,17 +1593,17 @@ Proof
     := by rw [‹T v = ∑ k, ⟪v, e k⟫ • T (e k)›]; exact Arta.Almanac.FiniteSums.sum_equal this
 
 Theorem singular_extend_decomposition
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and s : Fin m → ℝ and e, f : Fin m → V.
-  Suppose ∀ k, 0 ≤ s k.
-  Suppose e is orthonormal.
-  Suppose f is orthonormal.
-  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and s : Fin m → ℝ and e, f : Fin m → V
+  Suppose ∀ k, 0 ≤ s k
+  Suppose e is orthonormal
+  Suppose f is orthonormal
+  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k
   Then ∃ n : ℕ, ∃ t : Fin n → ℝ, ∃ E G : Fin n → V,
     (∀ k, 0 ≤ t k) ∧ IsOrthonormalBasis V E ∧
       IsOrthonormalBasis V G ∧
-      ∀ v : V, T v = ∑ k, (t k ⋅ ⟪v, E k⟫) • G k.
+      ∀ v : V, T v = ∑ k, (t k ⋅ ⟪v, E k⟫) • G k
 Proof
   Choose p ∈ ℕ such that ∃ g : Fin p → V,
       IsOrthonormalBasis V (Fin.append e g) using 6.36
@@ -1678,14 +1678,14 @@ Proof
     := ⟨extended_nonnegative, domain_basis, codomain_basis, extended_formula⟩
 
 Theorem singular_nonnegative_diagonal_positive
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let R be a linear map from V to V.
-  Let n ∈ ℕ and s : Fin n → ℝ and e : Fin n → V.
-  Suppose IsOrthonormalBasis V e.
-  Suppose ∀ k, 0 ≤ s k.
-  Suppose ∀ k, R (e k) = (s k : F) • e k.
-  Then R is positive.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let R be a linear map from V to V
+  Let n ∈ ℕ and s : Fin n → ℝ and e : Fin n → V
+  Suppose IsOrthonormalBasis V e
+  Suppose ∀ k, 0 ≤ s k
+  Suppose ∀ k, R (e k) = (s k : F) • e k
+  Then R is positive
 Proof
   Define D = fun j k : Fin n ↦ if j = k then (s k : F) else 0
   We claim that ∀ k, R (e k) = ∑ j, D j k • e j
@@ -1734,16 +1734,16 @@ Proof
         ‹V ≠ {0}› R).2.1]; exact this
 
 Theorem singular_polar_factor
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and s : Fin n → ℝ and e, f : Fin n → V.
-  Suppose ∀ k, 0 ≤ s k.
-  Suppose IsOrthonormalBasis V e.
-  Suppose IsOrthonormalBasis V f.
-  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and s : Fin n → ℝ and e, f : Fin n → V
+  Suppose ∀ k, 0 ≤ s k
+  Suppose IsOrthonormalBasis V e
+  Suppose IsOrthonormalBasis V f
+  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k
   Then ∃ S : LinearMap V V, S is unitary ∧
-    T = S ⋅ sqrtOp (adjoint T ⋅ T).
+    T = S ⋅ sqrtOp (adjoint T ⋅ T)
 Proof
   By 3.4, ∃! S : LinearMap V V, ∀ k, S (e k) = f k
     := linear_map_lemma f ‹IsOrthonormalBasis V e›.2
@@ -1864,11 +1864,11 @@ Proof
     := ⟨unitary, this⟩
 
 Theorem 7.93 polar_decomposition (polar decomposition)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
   Then ∃ S : LinearMap V V, S is unitary ∧
-    T = S ⋅ sqrtOp (adjoint T ⋅ T).
+    T = S ⋅ sqrtOp (adjoint T ⋅ T)
 Proof
   Choose s ∈ Fin (dim (range T)) → ℝ such that s lists the positive singular values of T,
       and call this values using singular_positive_list
@@ -1900,40 +1900,40 @@ Proof
       extended.1 extended.2.1 extended.2.2.1 extended.2.2.2
 
 Definition 7.95 ball (ball)
-  Define ball = {v : V | ‖v‖ < 1}.
+  Define ball = {v : V | ‖v‖ < 1}
 
 Definition 7.96 ellipsoid (ellipsoid with specified principal axes)
-  Let n ∈ ℕ and s : Fin n → ℝ and f : Fin n → V.
+  Let n ∈ ℕ and s : Fin n → ℝ and f : Fin n → V
   Define ellipsoid s f =
     if IsOrthonormalBasis V f ∧ (∀ k, 0 < s k) then
       {v : V | ∑ k, ‖⟪v, f k⟫‖ ^ 2 / (s k) ^ 2 < 1}
-    else ∅.
+    else ∅
 
 Definition 7.96(b) IsEllipsoid (ellipsoid)
-  Let E ⊆ V.
+  Let E ⊆ V
   E is an ellipsoid iff ∃ n : ℕ, ∃ s : Fin n → ℝ, ∃ f : Fin n → V,
     IsOrthonormalBasis V f ∧ (∀ k, 0 < s k) ∧
-      E = ellipsoid s f.
+      E = ellipsoid s f
 
 Definition 7.96(c) principalAxes (principal axes)
-  Let n ∈ ℕ and s : Fin n → ℝ and f : Fin n → V.
-  Define principalAxes s f = fun k ↦ (s k : F) • f k.
+  Let n ∈ ℕ and s : Fin n → ℝ and f : Fin n → V
+  Define principalAxes s f = fun k ↦ (s k : F) • f k
 
 Definition 7.98 imageSet (image of a set)
-  Let X be a set.
-  Let Y be a set.
-  Let T : X → Y and Ω ⊆ X.
-  Define imageSet T Ω = {T v | v ∈ Ω}.
+  Let X be a set
+  Let Y be a set
+  Let T : X → Y and Ω ⊆ X
+  Define imageSet T Ω = {T v | v ∈ Ω}
 
 Theorem singular_invertible_decomposition
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is invertible.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is invertible
   Then ∃ n : ℕ, ∃ s : Fin n → ℝ, ∃ e f : Fin n → V,
     (∀ k, 0 < s k) ∧ IsOrthonormalBasis V e ∧
       IsOrthonormalBasis V f ∧
-      ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k.
+      ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k
 Proof
   By 3.63, T is surjective
     := ((invertible_iff T).mp ‹IsInvertible T›).2
@@ -1976,13 +1976,13 @@ Proof
       ‹IsOrthonormalBasis V f›, decomposition.2.2⟩
 
 Theorem singular_ball_image
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and s : Fin n → ℝ and e, f : Fin n → V.
-  Suppose ∀ k, 0 < s k.
-  Suppose IsOrthonormalBasis V e.
-  Suppose IsOrthonormalBasis V f.
-  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k.
-  Then T '' ball = ellipsoid s f.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and s : Fin n → ℝ and e, f : Fin n → V
+  Suppose ∀ k, 0 < s k
+  Suppose IsOrthonormalBasis V e
+  Suppose IsOrthonormalBasis V f
+  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k
+  Then T '' ball = ellipsoid s f
 Proof
   We have ellipsoid s f = {w : V | ∑ k, ‖⟪w, f k⟫‖ ^ 2 / (s k) ^ 2 < 1},
       and call this ellipsoid_membership
@@ -2063,11 +2063,11 @@ Proof
       ‹T '' ball ⊆ ellipsoid s f› this
 
 Theorem 7.99 ball_image_ellipsoid (invertible operator takes ball to ellipsoid)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is invertible.
-  Then (T '' ball) is an ellipsoid.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is invertible
+  Then (T '' ball) is an ellipsoid
 Proof
   Choose n ∈ ℕ such that ∃ s : Fin n → ℝ, ∃ e f : Fin n → V,
       (∀ k, 0 < s k) ∧ IsOrthonormalBasis V e ∧
@@ -2110,12 +2110,12 @@ Proof
     := ⟨decomposition.2.2.1, decomposition.1, this⟩
 
 Theorem singular_positive_diagonal_map
-  Suppose V is finite-dimensional.
-  Let n ∈ ℕ and s : Fin n → ℝ and f : Fin n → V.
-  Suppose ∀ k, 0 < s k.
-  Suppose IsOrthonormalBasis V f.
+  Suppose V is finite-dimensional
+  Let n ∈ ℕ and s : Fin n → ℝ and f : Fin n → V
+  Suppose ∀ k, 0 < s k
+  Suppose IsOrthonormalBasis V f
   Then ∃ S : LinearMap V V, S is invertible ∧
-    ∀ v : V, S v = ∑ k, (s k ⋅ ⟪v, f k⟫) • f k.
+    ∀ v : V, S v = ∑ k, (s k ⋅ ⟪v, f k⟫) • f k
 Proof
   By 3.4, ∃! S : LinearMap V V, ∀ k, S (f k) = (s k : F) • f k
     := linear_map_lemma (fun k ↦ (s k : F) • f k) ‹IsOrthonormalBasis V f›.2
@@ -2154,13 +2154,13 @@ Proof
     := ⟨‹IsInvertible S›, this⟩
 
 Theorem 7.101 ellipsoid_image_ellipsoid (invertible operator takes ellipsoids to ellipsoids)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is invertible.
-  Let E ⊆ V.
-  Suppose E is an ellipsoid.
-  Then (T '' E) is an ellipsoid.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is invertible
+  Let E ⊆ V
+  Suppose E is an ellipsoid
+  Then (T '' E) is an ellipsoid
 Proof
   Choose n ∈ ℕ such that ∃ s : Fin n → ℝ, ∃ f : Fin n → V,
       IsOrthonormalBasis V f ∧ (∀ k, 0 < s k) ∧ E = ellipsoid s f
@@ -2234,25 +2234,25 @@ Proof
     := by rw [this]; exact ‹IsEllipsoid ((T ⋅ S) '' ball)›
 
 Definition 7.102 openParallelepiped (parallelepiped with specified edges)
-  Let n ∈ ℕ and v : Fin n → V.
+  Let n ∈ ℕ and v : Fin n → V
   Define openParallelepiped v = {w : V | ∃ a : Fin n → ℝ,
-    (∀ k, 0 < a k ∧ a k < 1) ∧ w = ∑ k, (a k : F) • v k}.
+    (∀ k, 0 < a k ∧ a k < 1) ∧ w = ∑ k, (a k : F) • v k}
 
 Definition 7.102(b) IsParallelepiped (parallelepiped)
-  Let P ⊆ V.
+  Let P ⊆ V
   P is a parallelepiped iff ∃ n : ℕ, ∃ u : V, ∃ v : Fin n → V,
-    v is a basis of V ∧ P = translate u (openParallelepiped v).
+    v is a basis of V ∧ P = translate u (openParallelepiped v)
 
 Definition 7.102(c) edges (edges of a parallelepiped)
-  Let n ∈ ℕ and v : Fin n → V and P ⊆ V.
+  Let n ∈ ℕ and v : Fin n → V and P ⊆ V
   v is an edge list of P iff v is a basis of V ∧
-    ∃ u : V, P = translate u (openParallelepiped v).
+    ∃ u : V, P = translate u (openParallelepiped v)
 
 Theorem singular_parallelepiped_linear_image
-  Let u ∈ V and n ∈ ℕ and v : Fin n → V.
-  Let T be a linear map from V to V.
+  Let u ∈ V and n ∈ ℕ and v : Fin n → V
+  Let T be a linear map from V to V
   Then T '' translate u (openParallelepiped v) =
-    translate (T u) (openParallelepiped (fun k ↦ T (v k))).
+    translate (T u) (openParallelepiped (fun k ↦ T (v k)))
 Proof
   Define w = fun k : Fin n ↦ T (v k)
   We claim that T '' translate u (openParallelepiped v) ⊆
@@ -2288,14 +2288,14 @@ Proof
         translate (T u) (openParallelepiped w)› this
 
 Theorem 7.104 parallelepiped_image (invertible operator takes parallelepipeds to parallelepipeds)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let u ∈ V and n ∈ ℕ and v : Fin n → V.
-  Suppose v is a basis of V.
-  Let T be a linear map from V to V.
-  Suppose T is invertible.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let u ∈ V and n ∈ ℕ and v : Fin n → V
+  Suppose v is a basis of V
+  Let T be a linear map from V to V
+  Suppose T is invertible
   Then T '' translate u (openParallelepiped v) =
-    translate (T u) (openParallelepiped (fun k ↦ T (v k))).
+    translate (T u) (openParallelepiped (fun k ↦ T (v k)))
 Proof
   By singular_parallelepiped_linear_image,
       T '' translate u (openParallelepiped v) =
@@ -2303,24 +2303,24 @@ Proof
     := singular_parallelepiped_linear_image u v T
 
 Definition 7.105 IsBox (box)
-  Let B ⊆ V.
+  Let B ⊆ V
   B is a box iff ∃ n : ℕ, ∃ u : V, ∃ r : Fin n → ℝ, ∃ e : Fin n → V,
     (∀ k, 0 < r k) ∧ IsOrthonormalBasis V e ∧
-      B = translate u (openParallelepiped (fun k ↦ (r k : F) • e k)).
+      B = translate u (openParallelepiped (fun k ↦ (r k : F) • e k))
 
 Theorem 7.107 box_image_box (every invertible operator takes some boxes to boxes)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is invertible.
-  Let n ∈ ℕ and s : Fin n → ℝ and e, f : Fin n → V.
-  Suppose List.ofFn s = List.ofFn (singularValues T).
-  Suppose IsOrthonormalBasis V e.
-  Suppose IsOrthonormalBasis V f.
-  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is invertible
+  Let n ∈ ℕ and s : Fin n → ℝ and e, f : Fin n → V
+  Suppose List.ofFn s = List.ofFn (singularValues T)
+  Suppose IsOrthonormalBasis V e
+  Suppose IsOrthonormalBasis V f
+  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k
   Then ∀ r : Fin n → ℝ, (∀ k, 0 < r k) → ∀ u : V,
     T '' translate u (openParallelepiped (fun k ↦ (r k : F) • e k)) =
-      translate (T u) (openParallelepiped (fun k ↦ ((r k ⋅ s k : ℝ) : F) • f k)).
+      translate (T u) (openParallelepiped (fun k ↦ ((r k ⋅ s k : ℝ) : F) • f k))
 Proof
   Let r ∈ Fin n → ℝ
   Suppose ∀ k, 0 < r k
@@ -2350,12 +2350,12 @@ Proof
 end Operators
 
 Definition 7.108 boxVolume (volume of a box)
-  Let n ∈ ℕ and r : Fin n → ℝ.
-  Define boxVolume r = ENNReal.ofReal (∏ k, r k).
+  Let n ∈ ℕ and r : Fin n → ℝ
+  Define boxVolume r = ENNReal.ofReal (∏ k, r k)
 
 Definition 7.109 volume (volume)
-  Let U be an inner product space over ℝ.
-  Let Ω ⊆ U.
+  Let U be an inner product space over ℝ
+  Let Ω ⊆ U
   Define volume Ω = sInf {a : ℝ≥0∞ |
     ∃ e : Fin (dim U) → U,
     ∃ I : Set ℕ, ∃ u : ℕ → U,
@@ -2364,13 +2364,13 @@ Definition 7.109 volume (volume)
       (∀ i ∈ I, ∀ k, 0 < r i k) ∧
       Ω ⊆ ⋃ i ∈ I,
         translate (u i) (openParallelepiped (F := ℝ) (fun k ↦ r i k • e k)) ∧
-      a = ∑' i, if i ∈ I then boxVolume (r i) else 0}.
+      a = ∑' i, if i ∈ I then boxVolume (r i) else 0}
 
 Theorem volume_coordinate_equivalence
-  Let U be an inner product space over ℝ.
-  Let n ∈ ℕ and b : Fin n → U.
-  Suppose IsOrthonormalBasis (F := ℝ) U b.
-  Then ∃ c : U ≃ (Fin n → ℝ), ∀ v k, c v k = ⟪v, b k⟫.
+  Let U be an inner product space over ℝ
+  Let n ∈ ℕ and b : Fin n → U
+  Suppose IsOrthonormalBasis (F := ℝ) U b
+  Then ∃ c : U ≃ (Fin n → ℝ), ∀ v k, c v k = ⟪v, b k⟫
 Proof
   Define coordinates = fun v : U ↦ fun k ↦ ⟪v, b k⟫
   Define combine = fun a : Fin n → ℝ ↦ ∑ k, a k • b k
@@ -2394,12 +2394,12 @@ Proof
     := by rw [choice v]
 
 Theorem volume_coordinate_frame
-  Let U be an inner product space over ℝ.
-  Let n ∈ ℕ and b, e : Fin n → U and c : U ≃ (Fin n → ℝ).
-  Suppose ∀ v k, c v k = ⟪v, b k⟫.
-  Let u ∈ U and r : Fin n → ℝ.
+  Let U be an inner product space over ℝ
+  Let n ∈ ℕ and b, e : Fin n → U and c : U ≃ (Fin n → ℝ)
+  Suppose ∀ v k, c v k = ⟪v, b k⟫
+  Let u ∈ U and r : Fin n → ℝ
   Then c '' translate u (openParallelepiped (F := ℝ) (fun k ↦ r k • e k)) =
-    Arta.Almanac.Volume.frameBox (c u) r (fun i k ↦ ⟪e i, b k⟫).
+    Arta.Almanac.Volume.frameBox (c u) r (fun i k ↦ ⟪e i, b k⟫)
 Proof
   Define frame = fun i k ↦ ⟪e i, b k⟫
   Define parametrization = fun a : Fin n → ℝ ↦ u + ∑ i, a i • (r i • e i)
@@ -2474,12 +2474,12 @@ Proof
         Arta.Almanac.Volume.frameBox (c u) r frame› this
 
 Theorem volume_orthogonal_frame
-  Let U be an inner product space over ℝ.
-  Let n ∈ ℕ and b, e : Fin n → U.
-  Suppose IsOrthonormalBasis (F := ℝ) U b.
-  Suppose e is orthonormal.
+  Let U be an inner product space over ℝ
+  Let n ∈ ℕ and b, e : Fin n → U
+  Suppose IsOrthonormalBasis (F := ℝ) U b
+  Suppose e is orthonormal
   Then ∀ i j, (∑ k : Fin n, ⟪e i, b k⟫ ⋅ ⟪e j, b k⟫) =
-    if i = j then 1 else 0.
+    if i = j then 1 else 0
 Proof
   Let i ∈ Fin n
   Let j ∈ Fin n
@@ -2494,10 +2494,10 @@ Proof
     := by rw [this]; exact ‹IsOrthonormal (F := ℝ) e› i j
 
 Theorem volume_frame_identity
-  Let U be an inner product space over ℝ.
-  Let n ∈ ℕ and b : Fin n → U.
-  Suppose b is orthonormal.
-  Then (fun i k ↦ ⟪b i, b k⟫) = fun i k ↦ if i = k then 1 else 0.
+  Let U be an inner product space over ℝ
+  Let n ∈ ℕ and b : Fin n → U
+  Suppose b is orthonormal
+  Then (fun i k ↦ ⟪b i, b k⟫) = fun i k ↦ if i = k then 1 else 0
 Proof
   It suffices to show that ∀ i,
       (fun k ↦ ⟪b i, b k⟫) = fun k ↦ if i = k then 1 else 0
@@ -2510,13 +2510,13 @@ Proof
     := ‹IsOrthonormal (F := ℝ) b› i k
 
 Theorem volume_in_coordinates
-  Let U be an inner product space over ℝ.
-  Let b : Fin (dim U) → U.
-  Let c : U ≃ (Fin (dim U) → ℝ).
-  Suppose IsOrthonormalBasis (F := ℝ) U b.
-  Suppose ∀ v k, c v k = ⟪v, b k⟫.
-  Let Ω ⊆ U.
-  Then volume Ω = MeasureTheory.volume (c '' Ω).
+  Let U be an inner product space over ℝ
+  Let b : Fin (dim U) → U
+  Let c : U ≃ (Fin (dim U) → ℝ)
+  Suppose IsOrthonormalBasis (F := ℝ) U b
+  Suppose ∀ v k, c v k = ⟪v, b k⟫
+  Let Ω ⊆ U
+  Then volume Ω = MeasureTheory.volume (c '' Ω)
 Proof
   Define good = fun e : Fin (dim U) → U ↦
     IsOrthonormalBasis (F := ℝ) U e
@@ -2562,14 +2562,14 @@ Proof
         MeasureTheory.volume (c '' box e u r) = ENNReal.ofReal (∏ k, r k)› this
 
 Theorem volume_box (7.108 volume of a box)
-  Let U be an inner product space over ℝ.
-  Suppose U is finite-dimensional.
-  Suppose U ≠ {0}.
-  Let n ∈ ℕ and u ∈ U and r : Fin n → ℝ and e : Fin n → U.
-  Suppose ∀ k, 0 < r k.
-  Suppose IsOrthonormalBasis (F := ℝ) U e.
+  Let U be an inner product space over ℝ
+  Suppose U is finite-dimensional
+  Suppose U ≠ {0}
+  Let n ∈ ℕ and u ∈ U and r : Fin n → ℝ and e : Fin n → U
+  Suppose ∀ k, 0 < r k
+  Suppose IsOrthonormalBasis (F := ℝ) U e
   Then volume (translate u (openParallelepiped (F := ℝ) (fun k ↦ r k • e k))) =
-    ENNReal.ofReal (∏ k, r k).
+    ENNReal.ofReal (∏ k, r k)
 Proof
   We have IsOrthonormalBasis (F := ℝ) U e, and call this basis
     := ‹IsOrthonormalBasis (F := ℝ) U e›
@@ -2603,11 +2603,11 @@ Proof
     := by rw [in_coordinates, frame_image, this]
 
 Theorem volume_basis_infimum
-  Let U be an inner product space over ℝ.
-  Let b : Fin (dim U) → U and Ω ⊆ U.
-  Suppose IsOrthonormalBasis (F := ℝ) U b.
+  Let U be an inner product space over ℝ
+  Let b : Fin (dim U) → U and Ω ⊆ U
+  Suppose IsOrthonormalBasis (F := ℝ) U b
   Then volume Ω = Arta.Almanac.Volume.boxInfimum
-    (fun u r ↦ translate u (openParallelepiped (F := ℝ) (fun k ↦ r k • b k))) Ω.
+    (fun u r ↦ translate u (openParallelepiped (F := ℝ) (fun k ↦ r k • b k))) Ω
 Proof
   Define box = fun u : U ↦ fun r : Fin (dim U) → ℝ ↦
     translate u (openParallelepiped (F := ℝ) (fun k ↦ r k • b k))
@@ -2642,16 +2642,16 @@ section
 open Corpus.Axler hiding Injective
 open Arta.Almanac.Functions
 Theorem volume_singular_bases
-  Let U be an inner product space over ℝ.
-  Suppose U is finite-dimensional.
-  Suppose U ≠ {0}.
-  Let T be a linear map from U to U.
-  Suppose T is invertible.
+  Let U be an inner product space over ℝ
+  Suppose U is finite-dimensional
+  Suppose U ≠ {0}
+  Let T be a linear map from U to U
+  Suppose T is invertible
   Then (∀ k, 0 < singularValues T k) ∧
     ∃ e f : Fin (dim U) → U,
       IsOrthonormalBasis (F := ℝ) U e ∧
       IsOrthonormalBasis (F := ℝ) U f ∧
-      ∀ v, T v = ∑ k, (singularValues T k ⋅ ⟪v, e k⟫) • f k.
+      ∀ v, T v = ∑ k, (singularValues T k ⋅ ⟪v, e k⟫) • f k
 Proof
   By 3.63, T is injective
     := ((invertible_iff T).mp ‹IsInvertible T›).1
@@ -2706,13 +2706,13 @@ section
 open Corpus.Axler hiding Injective
 open Arta.Almanac.Functions
 Theorem 7.111 volume_image (volume changes by the product of singular values)
-  Let U be an inner product space over ℝ.
-  Suppose U is finite-dimensional.
-  Suppose U ≠ {0}.
-  Let T be a linear map from U to U.
-  Suppose T is invertible.
-  Let Ω ⊆ U.
-  Then volume (T '' Ω) = ENNReal.ofReal (∏ k, singularValues T k) ⋅ volume Ω.
+  Let U be an inner product space over ℝ
+  Suppose U is finite-dimensional
+  Suppose U ≠ {0}
+  Let T be a linear map from U to U
+  Suppose T is invertible
+  Let Ω ⊆ U
+  Then volume (T '' Ω) = ENNReal.ofReal (∏ k, singularValues T k) ⋅ volume Ω
 Proof
   By volume_singular_bases, (∀ k, 0 < singularValues T k) ∧
       ∃ e f : Fin (dim U) → U,

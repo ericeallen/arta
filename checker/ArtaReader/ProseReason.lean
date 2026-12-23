@@ -65,12 +65,33 @@ where
         (reason && !word && !node.isOfKind ``byCited && !node.isOfKind ``subjectReason) }
     return node.getArgs.foldl (fun parsed child => walk false child parsed) parsed
 
+/-- How a resolved citation names its target in the conformance reading record. -/
+inductive CitationKind where
+  | equationAbove
+  | inductionHypothesis
+  | number
+  | this
+  | formula
+  | label
+  deriving BEq, Repr
+
+/-- Wire tag of a citation kind in `arta-reading/1`. -/
+def CitationKind.wire : CitationKind → String
+  | .equationAbove => "equationAbove"
+  | .inductionHypothesis => "inductionHypothesis"
+  | .number => "number"
+  | .this => "this"
+  | .formula => "formula"
+  | .label => "label"
+
 /-- One actual denotation of a written citation, after ArtaReader's own resolution and Lean's
-term elaboration. The complete expression is retained so consumers need not reconstruct it. -/
+term elaboration. The complete expression and resolved citation kind are retained so consumers
+need not reconstruct them from syntax wrappers. -/
 structure Reference where
   written : Syntax
   resolved : Syntax
   expr : Expr
+  kind : CitationKind
   named : Bool
 
 /-- The parsed reasons together with their exact local and global references. -/
@@ -84,7 +105,7 @@ structure Resolved where
 than the hypotheses occurring only as arguments or type parameters. A projected proof cites
 the proof it projects, whose actual free variables are collected, never possible names. -/
 private def addReference (result : Resolved) (written resolved : Syntax) (expr : Expr)
-    (named : Bool) :
+    (kind : CitationKind) (named : Bool) :
     MetaM Resolved := do
   let expr ← instantiateMVars expr
   let head := expr.consumeMData.getAppFn.consumeMData
@@ -100,11 +121,11 @@ private def addReference (result : Resolved) (written resolved : Syntax) (expr :
     | _ => result.constants
   return { result with
     parsed := { result.parsed with explicit := result.parsed.explicit || named }
-    references := result.references.push { written, resolved, expr, named }, locals, constants }
+    references := result.references.push { written, resolved, expr, kind, named }, locals, constants }
 
 /-- The value of a citation, ignoring compiler metadata and eliminating only beta/zeta
 redexes. No definition or local hypothesis is unfolded. -/
-private partial def citationValue (expr : Expr) : Expr :=
+partial def citationValue (expr : Expr) : Expr :=
   match expr with
   | .mdata _ body => citationValue body
   | .letE _ _ value body _ => citationValue (body.instantiate1 value)
@@ -233,6 +254,61 @@ private partial def bareName? (stx : Syntax) : Option Syntax :=
     bareName? stx[1]
   else none
 
+/-- Compare citation heads modulo universe level parameters on constants. -/
+private def sameCitationHead (a b : Expr) : Bool :=
+  match a, b with
+  | .fvar x, .fvar y => x == y
+  | .const x _, .const y _ => x == y
+  | _, _ => a == b
+
+/-- Determine the resolved kind of a citation's head from the elaboration info tree,
+following whichever branch produced `head` through arbitrary transparent wrappers or
+annotations (`paren`, `no_index`, type ascriptions, `@`, etc.) without a syntax wrapper list. -/
+private partial def resolvedKindInTree (ctx? : Option ContextInfo) (head : Expr)
+    (tree : InfoTree) : Option CitationKind :=
+  match tree with
+  | .context ctx sub => resolvedKindInTree (ctx.mergeIntoOuter? ctx?) head sub
+  | .hole _ => none
+  | .node info children =>
+    let ctx? := info.updateContext? ctx?
+    match info with
+    | .ofTermInfo ti =>
+      match ctx? with
+      | none => none
+      | some ctx =>
+        let e := (instantiateMVarsCore ctx.mctx ti.expr).1
+        let ref := if ti.stx.isOfKind Lean.Parser.Term.identProjKind then ti.stx[0] else ti.stx
+        let nodeHead :=
+          if ref.isIdent then (Spelling.identifierHead e).consumeMData
+          else (citationValue e).getAppFn.consumeMData
+        if !sameCitationHead nodeHead head then
+          none
+        else if ti.stx.isOfKind `«term‹_›» then
+          some .formula
+        else if ref.isIdent then
+          if ref.getId == `this && !ref.getId.hasMacroScopes then
+            some .this
+          else
+            some .label
+        else
+          let ordered :=
+            if ti.stx.isOfKind ``Lean.Parser.Term.let || ti.stx.isOfKind ``Lean.Parser.Term.have then
+              children.toList.reverse
+            else
+              children.toList
+          ordered.findSome? (resolvedKindInTree ctx? head)
+    | _ =>
+      children.toList.findSome? (resolvedKindInTree ctx? head)
+
+/-- Citation kind fixed by ArtaReader's own grammar forms before term elaboration. -/
+private def grammarCitationKind? (written resolved : Syntax) : Option CitationKind :=
+  if written.isOfKind ``citedEquationAbove then some .equationAbove
+  else if written.isOfKind ``inductionHypothesis ||
+      written.isOfKind ``inductionHypotheses then some .inductionHypothesis
+  else if (Numbering.numberText? written).isSome then some .number
+  else if isThis written || isThis resolved then some .this
+  else none
+
 /-- Resolve every citation at the assertion's recorded native context. Source citations use
 the same definition/induction and numbering/part/label resolvers as elaboration. With `native`,
 common hints have already passed that source resolver, and link citations are the accepted
@@ -252,12 +328,15 @@ def resolve (parsed : Parsed) (native : Bool := false)
     if item.isOfKind ``citedEquationAbove then
       let some decl ← equationAbove?
         | throwErrorAt written "the text cites the equation above, but no equation precedes it"
-      result ← addReference result written (mkIdent decl.userName) (mkFVar decl.fvarId) true
+      result ← addReference result written (mkIdent decl.userName) (mkFVar decl.fvarId)
+        .equationAbove true
       continue
     if item.isOfKind ``inductionHypotheses then
       for decl in ← Cases.inductionHypotheses do
-        result ← addReference result written (mkIdent decl.userName) (mkFVar decl.fvarId) true
+        result ← addReference result written (mkIdent decl.userName) (mkFVar decl.fvarId)
+          .inductionHypothesis true
       continue
+    let grammarKind? := grammarCitationKind? written origin.resolved
     let some resolved ← (if native then pure (some item) else resolvedReason? item)
       | throwErrorAt written "the cited reason has no definition in this context"
     for resolved in ← Numbering.resolveCitations #[resolved] do
@@ -266,13 +345,30 @@ def resolve (parsed : Parsed) (native : Bool := false)
       -- apply its implicit arguments merely to learn which theorem the reader cited.
       if let some name := bareName? resolved then
         if let some expr ← Term.resolveId? name then
-          result ← addReference result written resolved expr (← hasNamedReference written expr goal?)
+          let kind := grammarKind?.getD (if name.getId == `this then .this else .label)
+          result ← addReference result written resolved expr kind (← hasNamedReference written expr goal?)
           continue
-      let expr ← Term.withoutErrToSorry do
-        let expr ← Term.elabTerm resolved none
-        Term.synthesizeSyntheticMVarsNoPostponing
-        instantiateMVars expr
-      result ← addReference result written resolved expr (← hasNamedReference written expr goal?)
+      let savedInfo ← getInfoState
+      let (expr, kind) ← try
+        if grammarKind?.isNone then
+          modifyInfoState fun _ => { enabled := true }
+        let expr ← Term.withoutErrToSorry do
+          let expr ← Term.elabTerm resolved none
+          Term.synthesizeSyntheticMVarsNoPostponing
+          instantiateMVars expr
+        let kind ← match grammarKind? with
+          | some kind => pure kind
+          | none =>
+            let info ← getInfoState
+            let ctx ← CommandContextInfo.save
+            let trees := info.trees.map fun tree =>
+              .context (.commandCtx ctx) (tree.substitute info.assignment)
+            let head := (citationValue expr).getAppFn.consumeMData
+            pure ((trees.toList.findSome? (resolvedKindInTree none head)).getD .label)
+        pure (expr, kind)
+      finally
+        setInfoState savedInfo
+      result ← addReference result written resolved expr kind (← hasNamedReference written expr goal?)
   return { result with parsed := { result.parsed with
     thisOnly := !result.references.isEmpty && !result.parsed.explicit } }
 

@@ -2,7 +2,7 @@
  "surfaceChecked": true,
  "stage": "complete",
  "sourceNodes": 10,
- "recordCommit": "57bb6353facee7a419cb60fa40a4d533472fd5f3",
+ "recordCommit": "d19c46b7e7d2f3825cde1cb9a915d212dd34405d",
  "proof": "orthonormal_linIndep",
  "parsed": true,
  "mutationRejected": true,
@@ -29,13 +29,13 @@
   "NormMulClass.toNoZeroDivisors",
   "Real.normedField",
   "isReduced_of_noZeroDivisors"],
- "inputBytes": 838,
+ "inputBytes": 835,
  "headingMutationRejected": true,
  "headingMutationError":
  "parsed heading differs from the frozen theorem type: ∀ {m : ℕ} {e : Fin m → V},\n  Corpus.Axler.IsOrthonormal e →\n    ¬Corpus.Axler.LinIndep e versus ∀ {m : ℕ} {e : Fin m → V}, Corpus.Axler.IsOrthonormal e → Corpus.Axler.LinIndep e",
  "headingChecked": true,
- "elapsedMs": 59834,
+ "elapsedMs": 269377,
  "coreRevision": "1.0",
  "coreChecked": true,
  "checkedSource":
- "Theorem 6.25 orthonormal_linIndep (orthonormal lists are linearly independent)\n  Let m ∈ ℕ and e : Fin m → V.\n  Suppose e is orthonormal.\n  Then e is linearly independent.\nProof\n  Let a ∈ Fin m → F\n  Suppose ∑ k, a k • e k = 0\n  By 6.24, ∑ k, ‖a k‖ ^ 2 = 0\n    := rw [(norm_sq_orthonormal_combination ‹IsOrthonormal e› a).symm, this, (norm_basic (0 : V)).1.mpr rfl, (fun r : Real ↦ pow_two r), (fun r : Real ↦ mul_zero r)]\n  We claim that ∀ k, 0 ≤ ‖a k‖ ^ 2\n    Let k ∈ Fin m\n    Then 0 ≤ ‖a k‖ ^ 2\n      := sq_nonneg (‖a k‖)\n  Hence ∀ k, ‖a k‖ ^ 2 = 0\n    := (sum_zero_iff_real this).mp ‹∑ k, ‖a k‖ ^ 2 = 0›\n  Let k ∈ Fin m\n  We have ‖a k‖ = 0\n    := sq_eq_zero_iff.mp (‹∀ k, ‖a k‖ ^ 2 = 0› k)\n  Then a k = 0, as desired\n    := (scalar_norm_zero _).mp this\n"}
+ "Theorem 6.25 orthonormal_linIndep (orthonormal lists are linearly independent)\n  Let m ∈ ℕ and e : Fin m → V\n  Suppose e is orthonormal\n  Then e is linearly independent\nProof\n  Let a ∈ Fin m → F\n  Suppose ∑ k, a k • e k = 0\n  By 6.24, ∑ k, ‖a k‖ ^ 2 = 0\n    := rw [(norm_sq_orthonormal_combination ‹IsOrthonormal e› a).symm, this, (norm_basic (0 : V)).1.mpr rfl, (fun r : Real ↦ pow_two r), (fun r : Real ↦ mul_zero r)]\n  We claim that ∀ k, 0 ≤ ‖a k‖ ^ 2\n    Let k ∈ Fin m\n    Then 0 ≤ ‖a k‖ ^ 2\n      := sq_nonneg (‖a k‖)\n  Hence ∀ k, ‖a k‖ ^ 2 = 0\n    := (sum_zero_iff_real this).mp ‹∑ k, ‖a k‖ ^ 2 = 0›\n  Let k ∈ Fin m\n  We have ‖a k‖ = 0\n    := sq_eq_zero_iff.mp (‹∀ k, ‖a k‖ ^ 2 = 0› k)\n  Then a k = 0, as desired\n    := (scalar_norm_zero _).mp this\n"}

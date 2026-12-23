@@ -1551,7 +1551,7 @@ def isConventionName (name : String) : Bool :=
   unless Prerequisites.libraryKindOf env == some .chunk do
     throwErrorAt stx[0] "only the Almanac's chunks (`arta_chunk`) register a junk-value \
       convention, so that a book cannot widen its own check: cite one the Almanac \
-      registers, `Then, under …, q.`, or acknowledge the junk value, `junk_ok \"why\"`"
+      registers, `Then, under …, q`, or acknowledge the junk value, `junk_ok \"why\"`"
   let some name := stx[1].isStrLit? | throwUnsupportedSyntax
   unless isConventionName name do
     throwErrorAt stx[1] "a convention's name is words, as `total real division`, without `and`, \

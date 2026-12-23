@@ -995,15 +995,19 @@ def readQuotedFact? (i : Interface) (sig : Signature) (ctx : Telescope) (s : Syn
 private partial def resolveReferences (i : Interface) (sig : Signature) (ctx original : Telescope)
     (equationFacts : FVarIdSet) (s : Syntax) : CheckM Syntax := do
   if s.isIdent && s.getId == `this then
-    runNative do NativeReading.referenceSyntax ctx (← NativeReading.lastFact i original equationFacts)
+    let fact ← runNative (NativeReading.lastFact i original equationFacts)
+    modify fun st => {st with references := st.references.push ⟨s, fact.fvarId⟩}
+    runNative (NativeReading.referenceSyntax ctx fact)
   else if s.isIdent && NativeReading.localProjectionBase? original {} s.getId == some `this then
+    let fact ← runNative (NativeReading.lastFact i original equationFacts)
+    modify fun st => {st with references := st.references.push ⟨s, fact.fvarId⟩}
     runNative do
-      let fact ← NativeReading.lastFact i original equationFacts
       NativeReading.referenceProjection (← NativeReading.referenceSyntax ctx fact) s.getId
   else if NativeReading.isQuotation s then
     runNative (NativeReading.checkTermNames i sig original {} true s[1])
     let some fact ← readQuotedFact? {i with checkStatedText := fun _ _ _ _ _ _ => pure ()} sig original s[1]
       | throwError "raw: no fact matches the quoted formula structurally"
+    modify fun st => {st with references := st.references.push ⟨s, fact.fvarId⟩}
     runNative (NativeReading.referenceSyntax ctx fact)
   else if s.getKind == `Lean.Parser.Term.namedArgument then
     match s with
@@ -1019,11 +1023,15 @@ private partial def resolveReferences (i : Interface) (sig : Signature) (ctx ori
 /-- Read Lean text in a justification or the setup. Every book formula and data term uses the stated reader. -/
 def readLeanTerm (i : Interface) (sig : Signature) (ctx : Telescope) (text : String)
     (expectedType : Option Expr := none) (originalCtx : Option Telescope := none)
-    (equationFacts : FVarIdSet := {}) : CheckM Expr := withReadingRollback do
+    (equationFacts : FVarIdSet := {}) (recordAt : Option (Array Nat) := none) : CheckM Expr :=
+    withReadingRollback do
+  let start := (← get).references.size
   let s ← parseRaw i sig ctx text originalCtx
   let s ← resolveReferences i sig ctx (originalCtx.getD ctx) equationFacts s
   let reading ← readSyntax i sig ctx (.leanTerm s) expectedType (some text) originalCtx equationFacts
   runNative (NativeReading.checkRawReading i sig reading.telescope text reading.term reading.expected)
+  if let some path := recordAt then
+    modify fun st => {st with rawArguments := st.rawArguments.push ⟨path, reading, st.references.extract start⟩}
   return reading.term
 
 /-- Report the written formula when the reader rejects its syntax, type or record. -/

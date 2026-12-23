@@ -19,16 +19,16 @@ private def refuses (fragment : String) (action : TermElabM Unit) : TermElabM Un
     throwError "induction control expected {fragment}, got {message}"
 
 private def vacuousSource : String :=
-  "Theorem induction_control\n  Then ∀ n : ℕ, n = n.\nProof\n  Let n ∈ ℕ\n  We use induction on n\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case n + 1\n    Then n + 1 = n + 1 := Eq.refl (n + 1)\n"
+  "Theorem induction_control\n  Then ∀ n : ℕ, n = n\nProof\n  Let n ∈ ℕ\n  We use induction on n\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case n + 1\n    Then n + 1 = n + 1 := Eq.refl (n + 1)\n"
 
 private def structuralSource : String :=
   vacuousSource.replace ":= Eq.refl (n + 1)" ":= congrArg Nat.succ ih"
 
 private def strongSource : String :=
-  "Theorem strong_induction_control\n  Then ∀ n : ℕ, P n.\nProof\n  Let n ∈ ℕ\n  We use strong induction on n\n  Then P n := strongStep n ih\n"
+  "Theorem strong_induction_control\n  Then ∀ n : ℕ, P n\nProof\n  Let n ∈ ℕ\n  We use strong induction on n\n  Then P n := strongStep n ih\n"
 
 private def generalizedSource : String :=
-  "Theorem generalized_induction_control\n  Then ∀ n m : ℕ, n = n.\nProof\n  Let n ∈ ℕ\n  Let m ∈ ℕ\n  We use induction on n, for every m\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case n + 1\n    Then n + 1 = n + 1 := congrArg Nat.succ (ih m)\n"
+  "Theorem generalized_induction_control\n  Then ∀ n m : ℕ, n = n\nProof\n  Let n ∈ ℕ\n  Let m ∈ ℕ\n  We use induction on n, for every m\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case n + 1\n    Then n + 1 = n + 1 := congrArg Nat.succ (ih m)\n"
 
 elab "#induction_controls" : command => liftTermElabM do
   let ambient ← getEnv
@@ -86,14 +86,14 @@ elab "#induction_controls" : command => liftTermElabM do
     verify (generalizedSource.replace "congrArg Nat.succ (ih m)" "Eq.refl (n + 1)")
       "∀ n m : Nat, n = n"
   refuses "no induction hypothesis used after normalization" do
-    verify "Theorem unused_strong_control\n  Then ∀ n : ℕ, n = n.\nProof\n  Let n ∈ ℕ\n  We use strong induction on n\n  Then n = n := Eq.refl n\n"
+    verify "Theorem unused_strong_control\n  Then ∀ n : ℕ, n = n\nProof\n  Let n ∈ ℕ\n  We use strong induction on n\n  Then n = n := Eq.refl n\n"
       "∀ n : Nat, n = n"
   withLocalDeclD `n (mkConst ``Nat) fun n => do
     for (name, refusal) in [(`ih, "this arm would name its induction hypothesis `ih`, but the earlier binder `ih`"),
         (`prior, "no induction hypothesis used after normalization")] do
       withLocalDeclD name (← mkEq n n) fun _ => do
         refuses refusal do
-          verify s!"Theorem shadowed_hypothesis_control\n  Then n = n.\nProof\n  We use induction on n\n  Case 0\n    Then 0 = 0 := {name}\n  Case n + 1\n    Then n + 1 = n + 1 := {name}\n"
+          verify s!"Theorem shadowed_hypothesis_control\n  Then n = n\nProof\n  We use induction on n\n  Case 0\n    Then 0 = 0 := {name}\n  Case n + 1\n    Then n + 1 = n + 1 := {name}\n"
             "n = n"
   logInfo "INDUCTION_CONTROL_REFUSED: unused, decorative, generalized-unused, strong-unused and copied-name hypotheses"
   refuses "unknown Cases target missing" do

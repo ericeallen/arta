@@ -2,25 +2,28 @@
 
 Arta has two tracks, both published here. **Arta Lean** checks by running your file's Lean, so it is for authors you
 trust. **The Arta engine** reads the text against a fixed grammar and runs none of the author's code, so it is safe for
-strangers' proofs. Their milestones are tagged releases. Each release below says what it brings and, once its plan is
-accepted, what must hold before it is tagged. The [status page](STATUS.md) says what the engine checks today.
+strangers' proofs. Their milestones are tagged releases. Each entry below says what a release brings. Where an entry
+says **Tagged when**, the release waits for those conditions. The [status page](STATUS.md) says what the engine checks
+today.
 
 | Tag | Date | Release | Shipped |
 | --- | --- | --- | --- |
-| v0.1.0 | 2026-12-04 | Arta Lean | yes |
-| v0.2.0 | 2026-12-09 | The engine in the open | yes |
-| v0.3.0 | 2026-12-18 | Engine preview: `arta check` on exported proofs | yes |
-| v0.3.1 | — | Kernel input cleanup and the Definition | yes |
-| v0.4.0 | — | The Arta Lean MVP: your own theorems | yes |
-| v0.4.1 | — | Clearer documentation | yes |
+| v0.1.0 | 2026-12-03 | Arta Lean | yes |
+| v0.2.0 | 2026-12-06 | The engine in the open | yes |
+| v0.3.0 | 2026-12-14 | Engine preview: `arta check` on exported proofs | yes |
+| v0.3.1 | 2026-12-14 | Kernel input cleanup and the Definition | yes |
+| v0.4.0 | 2026-12-15 | The Arta Lean MVP: your own theorems | yes |
+| v0.4.1 | 2026-12-18 | Clearer documentation | yes |
 | v0.4.2 | — | Statements without final periods, and engine fixes | no |
 | v0.4.3 | — | Rendering your book, and skills for agents | no |
 | v0.4.4 | — | Importing Lean results into Arta Lean | no |
 | v0.5.0 | — | Arta Lean in sync with the Definition | no |
+| v0.5.1 | — | Arta Lean checks a book's own chunks | no |
 | v0.6.0 | — | The engine reads written proofs | no |
 | v0.7.0 | — | Books as data | no |
 
-The Shipped column is generated from the repository's tags. A dash means the release has no date yet.
+The Shipped column is generated from the repository's tags. The date of a shipped release is the day it was tagged. A
+dash means that this page has no date for the release.
 
 ## How the dates are kept
 
@@ -93,9 +96,8 @@ it adds an axiom. Every published proof checks, and a published proof is refused
 changed. The checker's controls pass. The documents and the command's help state both tracks in the same words, and
 each check's text and JSON verdicts agree on its mode and scope.
 
-The skills ship in their first version in v0.4.0. A later v0.4 release measures how much they help. That release is
-tagged when, on the same tasks, an AI assistant's proofs score measurably better with the skills than without them,
-and no worse on any task.
+The skills ship in their first version in v0.4.0. Measuring how much they help, on tasks run with and without them, is
+[work of its own](#not-yet-scheduled) and belongs to no release.
 
 ## v0.4.1: clearer documentation
 
@@ -108,26 +110,40 @@ checks does not change.
 
 ## v0.4.2: statements without final periods, and engine fixes
 
-Statement sentences lose their final period, matching *The Definition of Arta*, with a converter for books written for
-v0.4.0 and v0.4.1. The engine pack is rebuilt, including the fix for an install path that contains an equals sign.
-Arta Lean bounds the memory used by `arta-lean replay` and states how much it needs in the README, and the text record
-numbers free variables in the order they first appear. Arta Lean refuses the known justification issue where the hidden
-step quotes a fact; where it names a hypothesis, the issue stays open until v0.5.0. *The Definition of Arta* carries a
-footnote at each rule where Arta Lean differs from it.
+In Arta Lean, statement sentences lose their final period, matching *The Definition of Arta*. `arta-lean check` refuses
+a statement sentence that still ends with one, and names its line. To update a book written for v0.4.0 or v0.4.1, delete
+only the periods that end statement sentences. Keep decimal points, write a decimal such as `1.` as `1.0`, and check
+again until the file passes ([the checker's guide](checker/README.md#updating-a-v040-or-v041-book)). The engine still
+requires the period on a statement page, and its 11 statement pages keep theirs.
+
+The engine pack is rebuilt, including the fix for an install path that contains an equals sign. Arta Lean bounds the
+memory used by `arta-lean replay` and states how much it needs in the README, and the text record numbers free variables
+in the order they first appear. The known justification issue is closed in part: Arta Lean refuses the example printed
+in v0.4.1's guide, whose hidden step quotes a fact, and still accepts others, such as a step that names a hypothesis,
+stands inside arithmetic, or stands in or beside a written type, until v0.5.0. A check of an author file now asks Lean's
+kernel itself, so a file can no longer pass with the kernel switched off.
+
+*The Definition of Arta* has footnotes at rules from which Arta Lean differs, among them most of the differences that
+audits on December 22, 2026 found. v0.4.3 records the rest.
 
 ## v0.4.3: rendering your book, and skills for agents
 
-A documented `arta-lean render` turns a checked book of your own into HTML pages.
+A documented `arta-lean render` turns a checked book of your own into HTML pages. A new command removes from an earlier
+book exactly the statement periods that Arta Lean refuses.
+
+A book outside Arta's repository can bring chunks of its own; Arta Lean refuses it unless the reader names them, and
+every verdict lists them and says what was not checked about them. A book can also register a proposition-valued instance
+of the library it transcribes.
+
+The release also repairs the [Host laws](#what-no-release-claims) and the
+[known issues](checker/README.md#known-issues) that name it.
 
 The plugin adds its third skill, `arta-style`, for choosing among accepted spellings and making a proof read like its
-source, alongside `arta-lean` and `arta-transcription` updated for v0.4.2's language (no statement periods, a book in its
-own Lake project, and definitions and worded predicates) and the promoted book-author commands `arta-lean certify` and
+source, alongside `arta-lean` and `arta-transcription` updated for v0.4.2's language (a book in its own Lake project,
+and definitions and worded predicates) and the promoted book-author commands `arta-lean certify` and
 `arta-lean citations`. The skills' vocabulary, error catalog, starters, command help and indexed-manuscript form and
 closer summaries are generated from the built checker and checked against drift, and every fenced example in the skills
 is checked against the checker.
-
-The measured evaluation that the v0.4.0 notes deferred, on tasks run with and without the skills, follows this release
-as work of its own.
 
 ## v0.4.4: importing Lean results
 
@@ -143,6 +159,10 @@ v0.4.x are gone. The Definition in turn states what a justification may contain,
 closed. Arta Lean is still for files you trust: it is not yet safe to run on strangers' files.
 
 **Tagged when** the conformance suite passes with no allowance for Arta Lean.
+
+## v0.5.1: Arta Lean checks a book's own chunks
+
+Arta Lean itself checks what v0.4.3 asks the reader to inspect in a book's own chunks.
 
 ## v0.6.0: the engine reads written proofs
 
@@ -184,7 +204,10 @@ Book notation (lists indexed from 1, bracketed lists and matrices, products by j
 the sentence forms that v0.6.0 does not read are not yet scheduled. Earlier versions of this page planned them for
 v0.4.0 to v0.6.0.
 
+The measured evaluation of the skills, on tasks run with and without them, follows v0.4.3 as work of its own.
+
 ## What no release claims
 
-The engine's rules assume a set of laws about Lean, the Host laws, whose consistency is unproven. A permanent control
-closes each known route to False, and no release claims more.
+The engine's rules assume a set of laws about Lean, the Host laws. As published, these laws contradict one another; the
+repair is planned for v0.4.3. No verdict rests on them, because a kernel checks every accepted proof, and no release
+claims that Lean has been proved to satisfy them.

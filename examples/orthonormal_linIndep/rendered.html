@@ -496,9 +496,9 @@ body {
 <main>
 <section class="result" id="orthonormal_linIndep">
 <h2><span class="title">Theorem 6.25 <span class="lean-name">orthonormal_linIndep</span> (orthonormal lists are linearly independent)</span></h2>
-<div class="stmt"> <div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Let <span class="m" title="m ∈ ℕ"><math><mrow><mi>m</mi><mo>∈</mo><mi>ℕ</mi></mrow></math></span> and <span class="m" title="e : Fin m → V"><math><mrow><mi>e</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mi>m</mi><mo>→</mo><mi>V</mi></mrow></math></span>.</span></div></div>
-<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Suppose <span class="m" title="e is orthonormal"><math><mrow><mi>e</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>orthonormal</mi></mpadded></mrow></math></span>.</span></div></div>
-<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Then <span class="m" title="e is linearly independent"><math><mrow><mi>e</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>linearly</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>independent</mi></mpadded></mrow></math></span>.</span></div></div></div>
+<div class="stmt"> <div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Let <span class="m" title="m ∈ ℕ"><math><mrow><mi>m</mi><mo>∈</mo><mi>ℕ</mi></mrow></math></span> and <span class="m" title="e : Fin m → V"><math><mrow><mi>e</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mi>m</mi><mo>→</mo><mi>V</mi></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Suppose <span class="m" title="e is orthonormal"><math><mrow><mi>e</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>orthonormal</mi></mpadded></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Then <span class="m" title="e is linearly independent"><math><mrow><mi>e</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>linearly</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>independent</mi></mpadded></mrow></math></span></span></div></div></div>
 <div class="proof"><p class="proof-head">Proof</p>
 <div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L6"><span class="txt">Let <span class="m" title="a ∈ Fin m → F"><math><mrow><mi>a</mi><mo>∈</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mi>m</mi><mo>→</mo><mi>F</mi></mrow></math></span></span></div></div>
 <div class="proof-line" style="margin-left: 0ch"><div class="s" id="L7"><span class="txt">Suppose <span class="m" title="∑ k, a k • e k = 0"><math><mrow><mo movablelimits="false">∑</mo><mi>k</mi><mo separator="true">,</mo><mi>a</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>e</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn></mrow></math></span></span></div></div>
@@ -511,9 +511,9 @@ body {
 <div class="proof-line" style="margin-left: 0ch"><div class="s" id="L19"><input type="checkbox" class="jt" id="j19" aria-label="Justification for line 19"><label class="jl" for="j19" title="Show the justification">⊢</label><span class="txt">Then <span class="m" title="a k = 0"><math><mrow><mi>a</mi><mspace width="0.1667em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn></mrow></math></span>, as desired</span><pre class="just">:= (scalar_norm_zero _).mp this</pre></div></div></div>
 <p class="qed">∎</p></div>
 <details class="src"><summary>Lean source (line 1)</summary><pre>Theorem 6.25 orthonormal_linIndep (orthonormal lists are linearly independent)
-  Let m ∈ ℕ and e : Fin m → V.
-  Suppose e is orthonormal.
-  Then e is linearly independent.
+  Let m ∈ ℕ and e : Fin m → V
+  Suppose e is orthonormal
+  Then e is linearly independent
 Proof
   Let a ∈ Fin m → F
   Suppose ∑ k, a k • e k = 0

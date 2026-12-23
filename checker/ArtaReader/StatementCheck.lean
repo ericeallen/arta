@@ -315,15 +315,15 @@ def setupRefusal (x : Expr) (usedByStatement : Bool) (kept : Array Expr)
       it, `Suppose …` in the statement or `Throughout, suppose …`, or remove it from the setup"
   if ← isProp type then
     return some m!"the theorem assumes `{name} : {shown}`, which only the Lean setup states \
-      (`variable` and `include`), so the reader never sees it: state it, `Suppose {shown}.` in \
-      the statement or `Throughout, suppose {shown}.`"
+      (`variable` and `include`), so the reader never sees it: state it, `Suppose {shown}` in \
+      the statement or `Throughout, suppose {shown}`"
   if ← isTypeFamily type then return none
   if ← statesNoFact type then return none
   let some elaborate := elaborate? | return none
   if ← determines elaborate x then return none
   return some m!"the theorem's variable `{name}` has the type `{shown}`, which only the Lean \
     setup gives and its statement does not determine: introduce it in the text, `Let {name} : \
-    {shown}.` in the statement or `Throughout, let {name} : {shown}.`"
+    {shown}` in the statement or `Throughout, let {name} : {shown}`"
 
 /-- The refusals of the Lean setup's variables among `included`, the section variables a theorem
 takes, in order, whose unique ids are `uids` (`setupRefusal`): `rest` is the theorem's type after

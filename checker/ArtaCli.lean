@@ -4,7 +4,7 @@ import ArtaReader.Budget
 import Lake.Load.Package
 import Lake.Config.InstallPath
 import ArtaReader.Vocabulary
-import ArtaReader.Validate
+import ArtaReader.AuthorReading
 import ArtaReader.CitedCheck
 import ArtaReader.Spelling
 import ArtaReader.Prose
@@ -12,6 +12,7 @@ import ArtaReader.Setup
 import ArtaReader.Certify.Extract
 import ArtaReader.Certify.Measure
 import ArtaReader.Certify.Certify
+import ArtaReader.Certify.KernelCheck
 import ArtaReader.Certify.Tokens
 import ArtaReader.Certify.RoundTrip
 
@@ -28,8 +29,10 @@ import ArtaReader.Certify.RoundTrip
 * `arta-lean check [--junk=report|fail] [--prose-strict] FILE` is the reader's check. It passes when every sentence
   that carries an obligation has a justification, every justification follows the layout
   convention, every chain's relations are aligned as a displayed equation, Lean accepts
-  the file, every declaration depends only on the standard axioms and cited prerequisites
-  (`ArtaReader.Cited`), and every theorem's proof term corresponds to its ArtaReader text
+  the file, its kernel, asked by the check itself (`ArtaReader.Certify.KernelCheck`), accepts
+  every declaration that the file adds except `unsafe` and `partial` definitions, whose bodies no
+  theorem can use, every declaration depends only on the standard axioms and
+  cited prerequisites (`ArtaReader.Cited`), and every theorem's proof term corresponds to its ArtaReader text
   (`ArtaReader.Validate`), no registry operation occurs where its side condition is neither in
   scope nor acknowledged (`Arta.junkValueFindings`), and the file's ArtaReader text writes each
   symbol in its one spelling and never mentions a type's universe (`ArtaReader.Spelling`). With
@@ -47,8 +50,10 @@ A declaration the junk-value check could not read fails the file in
   declarations rest on, with its citation, the discharge that proves it if one is imported, and
   the declarations that use it. A file that switches one of these checks off or waives one, a
   `set_option arta.…` other than the option's default or `@[degenerate_witness "…"]`,
-  `@[junk_ok "…"]`, says `passes with opt-outs` in its summary. The report names each opt-out and its
-  line, read from the parse tree (`optOutsIn`). In a book or chunk, what its Lean setup may
+  `@[junk_ok "…"]`, says `passes with opt-outs` in its summary, as does every file of a project
+  whose lakefile sets such an option. The report names each opt-out and its line, read from the
+  parse tree (`optOutsIn`), or says that the lakefile sets it (`projectOptOuts`). Collecting
+  failures (`arta.collectFailures`) is off here, wherever it is set. In a book or chunk, what its Lean setup may
   not do is refused from the parse tree too, the setup above `arta_book` included
   (`ArtaReader.Setup`). The five strict prose findings (`ArtaReader.Prose`) are warnings by
   default, errors under `arta.prose.strict`: visible `False`, reasonless closings,
@@ -103,7 +108,9 @@ A declaration the junk-value check could not read fails the file in
   embedding, checker, independent claim dischargers and construction-source policy all passed.
   A theorem the search finds no derivation for names its deepest step without one, and why. With `--explain THEOREM` it also prints, for that theorem,
   each step the search read, the rows it tried, and why each failed. It passes when every theorem
-  is checked. `--json` emits one JSON object per theorem and a final summary on stdout, keeping
+  is checked and Lean's kernel accepts every declaration that the file adds, except `unsafe` and `partial`
+  definitions, whose bodies no theorem can use. The kernel is asked last, so only the
+  summary and the exit status speak for it. `--json` emits one JSON object per theorem and a final summary on stdout, keeping
   source diagnostics on stderr. The `pipeline_complete` field records whether the checker
   implements every certification stage.
 
@@ -377,6 +384,10 @@ parse tree in its scope, in the order found; which apply is known only at the en
 is known to be a book or a chunk. -/
 initialize setupRefusals : IO.Ref (Array Arta.Setup.Refusal) ← IO.mkRef #[]
 
+/-- Each command of the file, with the environment it left, while a verdict is sought
+(`elaborateForVerdict`): so that what Lean's kernel refuses is reported where it was added. -/
+initialize commandEnvironments : IO.Ref (Option (Array (Syntax × Environment))) ← IO.mkRef none
+
 /-- The reader checks native validation and every certification stage. -/
 def certificationPipelineComplete : Bool := true
 
@@ -429,6 +440,8 @@ def processCommand (observe : Bool := false) : Frontend.FrontendM (Bool × Messa
   let (cmd, parsed) ← parseNextCommand
   let logged ← Frontend.runCommandElabM
     (Lean.Elab.Tactic.GuardMsgs.runAndCollectMessages (if observe then observeGuards cmd else cmd))
+  let env := (← Frontend.getCommandState).env
+  commandEnvironments.modify (·.map (·.push (cmd, env)))
   let done := Parser.isTerminalCommand cmd
   let input ← Frontend.getInputContext
   let pos := (← Frontend.getParserState).pos
@@ -459,7 +472,8 @@ returned directly, so source commands cannot hide either through messages or opt
 The `certify` parameter controls whether the frontend also checks the certificate. -/
 partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
     (certify : Bool := certificationPipelineComplete)
-    (bounds : Arta.Certify.Search.Bounds := {}) (junk : Arta.Junk.Mode := .fail) :
+    (bounds : Arta.Certify.Search.Bounds := {}) (junk : Arta.Junk.Mode := .fail)
+    (reading? : Option (Name × System.FilePath × SourceFile × IO.Ref (IO Unit)) := none) :
     Frontend.FrontendM Validation := do
   let before : Std.HashSet Name :=
     .ofList ((← get).commandState.env.constants.map₂.toList.map (·.1))
@@ -483,7 +497,10 @@ partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
       try
         let mut failures : Array Mismatch := #[]
         let mut limit : Option (Arta.ResourceLimit × Syntax × MessageData) := none
-        let (validated, mismatches) ← try Arta.Validate.validateCommand cmd
+        let observer := if (← messages.get).hasErrors then none else
+          reading?.map fun (name, dir, source, pending) =>
+            (name, Arta.Reading.Author.observe dir source.rawOffset pending)
+        let (validated, mismatches) ← try Arta.Validate.validateCommand cmd observer
           catch e =>
             if let some exhausted := validationLimit cmd e then
               limit := some exhausted
@@ -572,18 +589,15 @@ partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
           s!"{name} is built from ArtaReader's rules, but the certified check found no certificate for it")
     pure { mismatches := found, discardedProof := !discarded.isEmpty, limit }
   if done then return found
-  let later ← processCommands validate messages certify bounds junk
+  let later ← processCommands validate messages certify bounds junk reading?
   return {
     mismatches := found.mismatches ++ later.mismatches
     discardedProof := found.discardedProof || later.discardedProof
     limit := found.limit.or later.limit }
 
-/-- The build type's and root package's `leanOptions` in its Lake configuration, read from the
-workspace in the current directory (`autoImplicit` off in this package). A
-library's own options are not taken, since `-K collectFailures` sets one that reports a failed
-check as a warning. Reading the configuration replaces Lean's search path, which is to be set
-after. -/
-def packageOptions : IO Options := do
+/-- The root package of the Lake workspace in the current directory. Reading its configuration
+replaces Lean's search path, which is to be set after. -/
+def rootPackage : IO Lake.Package := do
   let fail {α : Type} (why : String) : IO α := do
     throw <| .userError s!"arta-lean: cannot read the package's Lean options from the Lake \
       workspace in {← IO.currentDir}: {why}; run arta-lean from the package's root through Lake, \
@@ -596,7 +610,13 @@ def packageOptions : IO Options := do
   let some package ← (Lake.loadPackage { lakeEnv, wsDir := ← IO.currentDir }).toBaseIO
       { outLv := .warning }
     | fail "its configuration does not load"
-  return (package.buildType.leanOptions ++ package.leanOptions).toOptions
+  return package
+
+/-- The build type's and `package`'s `leanOptions` (`autoImplicit` off in this package). A
+library's own options are not taken, since `-K collectFailures` sets one that reports a failed
+check as a warning. -/
+def packageOptions (package : Lake.Package) : Options :=
+  (package.buildType.leanOptions ++ package.leanOptions).toOptions
 
 /-- `options` for re-reading a file in Lean's interpreter (`lean --run`, as `ParseTrees.lean` and
 the census's `Census.lean` do), with the heartbeat limit four times the build's. Interpreted code
@@ -606,19 +626,88 @@ build has checked, and decide nothing by the limit. -/
 def interpretedOptions (options : Options) : Options :=
   maxHeartbeats.set options (4 * maxHeartbeats.get options)
 
-/-- The module name `lake build` gives the file at `path`: its path from the package's root, the
-current directory, without `.lean`, as `Corpus/Axler/Ch1B.lean` is `Corpus.Axler.Ch1B`. A file
-outside the package has none, and is named `_stdin`, as `lean` names it: its name alone would be
-taken for a module's, and two files with one stem would share their logs (`Arta.LogKey`). -/
-def moduleNameOf (path : System.FilePath) : IO Name := do
-  let root := (← IO.FS.realPath (← IO.currentDir)).toString
-  let file := (← IO.FS.realPath path).withExtension ""
-  let relative := (file.toString.dropPrefix? (root ++ System.FilePath.pathSeparator.toString)).map
-    (·.toString)
-  let components := match relative with
-    | some relative => (System.FilePath.mk relative).components
-    | none => ["_stdin"]
-  return components.foldl Name.str .anonymous
+/-- Where the file at `path` lies: its directory's real path, and its own name there. A symbolic link
+lies where it is, not where the file it stands for is. -/
+private def placeOf (path : System.FilePath) : IO System.FilePath :=
+  return (← IO.FS.realPath (path.parent.getD ".")) / path.fileName.getD ""
+
+/-- The real path of `path`, if there is a file or directory. -/
+private def realPath? (path : System.FilePath) : IO (Option System.FilePath) :=
+  return (← (IO.FS.realPath path).toBaseIO).toOption
+
+/-- Whether `parts` are the names that the disk has for an entry of `directory`, for an entry of that
+one, and so on. A disk that ignores letter case or Unicode form also opens other spellings. -/
+private def spelledOnDisk (directory : System.FilePath) : List String → IO Bool
+  | [] => return true
+  | part :: parts => do
+    unless (← directory.readDir).any (·.fileName == part) do return false
+    spelledOnDisk (directory / part) parts
+
+/-- The module that `package` builds from the file at `path`. A file that is no module's source is
+named `_stdin`, as `lean` names it: a name read off its path could be an imported module's, whose
+theorems would then pass for the file's own, and two files with one stem would share their logs
+(`Arta.LogKey`).
+
+The file is compared with a module's source as a file, never as text: a source directory can be
+written `./Book`, `Book/` or `Sub/../Book`, in another letter case or as a symbolic link, and Lake
+builds the same modules from it. Lake's `Package.findModuleBySrc?` compares text, and also takes
+`BookXOwn.lean`, beside the source directory `Book`, for `Book/Own.lean`. Lean's
+`moduleNameOfFileName` follows a file that is a symbolic link, and Lake names the link.
+
+Lake may build one file under several names, by symbolic links. The first of these is the file's:
+* The name follows the path as given, then the file's place, then its real path. It is the whole path
+  below a library's source directory, the longest first. Only then is it a name that a library's
+  globs start from with the path below that name's directory, since the lakefile may spell that
+  name otherwise than the disk does, or that name alone, or an executable's root.
+* What the path adds is spelled as the disk spells it, whatever other spellings the disk opens.
+* A name with a number in it is no file's: Lean has no path for it, and panics when asked.
+
+Libraries, and executables after them, are asked in the order in which `lake lean` asks them. One
+module is not found: that of a file below a linked directory inside a library, when the path given
+does not go through the link. -/
+def moduleNameOf (package : Lake.Package) (path : System.FilePath) : IO Name := do
+  let place ← placeOf path
+  let file ← IO.FS.realPath path
+  let libs := package.leanLibs.reverse
+  let tops := libs.flatMap fun lib => lib.config.globs.filterMap fun
+    | .one top | .submodules top | .andSubmodules top => if top.hasNum then none else some (lib, top)
+  let roots := tops.filterMap (fun (lib, top) => lib.findModule? top) ++
+    (package.leanExes.reverse.map (·.root)).filter (!·.name.hasNum)
+  -- The modules of the libraries in `starts`, each with a name that its modules' names start with,
+  -- whose names go on as `way` does below the directory of that name.
+  let along (starts : Array (Lake.LeanLib × Name)) (way : System.FilePath) :
+      IO (Array Lake.Module) := do
+    let parts := way.components
+    let cuts ← (List.range parts.length).filterMapM fun above => do
+      let directory := System.mkFilePath <| if above == 0 then ["."] else parts.take above
+      return (← realPath? directory).map (·, (parts.drop above).filter (!["", "."].contains ·))
+    starts.flatMapM fun (lib, start) => do
+      let directory ← realPath? (modToFilePath lib.srcDir start "")
+      let modules ← cuts.filterMapM fun (above, below) => do
+        let some module := lib.findModule? <|
+          ((System.mkFilePath below).withExtension "").components.foldl .str start | return none
+        unless some above == directory && !below.contains ".." do return none
+        return if ← spelledOnDisk above below then some module else none
+      return modules.toArray
+  for (ways, locate, here) in [([path, place], placeOf, place), ([file], IO.FS.realPath, file)] do
+    let whole ← ways.toArray.flatMapM (along (libs.map (·, .anonymous)))
+    let below ← ways.toArray.flatMapM (along tops)
+    for module in whole ++ below ++ roots do
+      if let .ok source ← (locate module.leanFile).toBaseIO then
+        if source == here then return module.name
+  return `_stdin
+
+/-- What Lake's configuration says of a file to read. Lake's loader is native code, so a script that
+`lean --run` interprets asks `lake setup-file` for the same. -/
+structure FileSetup where
+  /-- The file's module (`moduleNameOf`). -/
+  module : Name
+  options : Options
+
+/-- The setup of the file at `path` in the workspace in the current directory. -/
+def fileSetup (path : System.FilePath) : IO FileSetup := do
+  let package ← rootPackage
+  return { module := ← moduleNameOf package path, options := packageOptions package }
 
 /-- What `c` is, if it can make a source display otherwise than Lean reads it (Trojan source): a
 bidirectional control, Unicode's `Bidi_Control`, which reorders the text around it, or an
@@ -658,53 +747,155 @@ def displayHazards (inputCtx : Parser.InputContext) : MessageLog := Id.run do
       column := column + 1
   return log
 
-/-- Parse and elaborate `path` as `lake build` would, with `options`, the package's
-(`packageOptions`), keeping command syntax and every message, the header's (a missing import)
-and each command's, processing the commands with `commands`, and returning what it returns.
+/-- Direct imports of `header` that name shipped Almanac chunks (`ArtaReader.Almanac.*`) whose
+source exists in the checker package but whose `.olean` is not built yet. Giving the exact
+`lake build` command replaces Lean's raw missing-object error without building the chunks by
+default. -/
+private def unbuiltAlmanacChunkMessages (inputCtx : Parser.InputContext)
+    (header : TSyntax ``Lean.Parser.Module.header) : IO MessageLog := do
+  let checker ← match ← IO.getEnv "ARTA_LEAN_CHECKER" with
+    | some dir => pure (System.FilePath.mk dir)
+    | none =>
+      let candidate := (← IO.appDir) / ".." / ".." / ".."
+      if ← (candidate / "ArtaReader").pathExists then pure candidate else pure "."
+  let mut missing : Array Name := #[]
+  for imp in Elab.headerToImports header do
+    let m := imp.module
+    unless (`ArtaReader.Almanac).isPrefixOf m do continue
+    if missing.contains m then continue
+    let hasOlean ← try
+        (← findOLean m).pathExists
+      catch _ => pure false
+    if hasOlean then continue
+    if ← (modToFilePath checker m "lean").pathExists then
+      missing := missing.push m
+  if missing.isEmpty then return {}
+  let targets := " ".intercalate (missing.toList.map toString)
+  let detail :=
+    if missing.size == 1 then
+      s!"the shipped Almanac chunk `{missing[0]!}` is not built; run `lake build {targets}` \
+        in checker/ (or `lake build` in a project that requires arta) first"
+    else
+      let names := ", ".intercalate (missing.toList.map (s!"`{·}`"))
+      s!"the shipped Almanac chunks {names} are not built; run `lake build {targets}` \
+        in checker/ (or `lake build` in a project that requires arta) first"
+  let pos := (header.raw.getPos?.map inputCtx.fileMap.toPosition).getD ⟨1, 0⟩
+  return ({} : MessageLog).add { fileName := inputCtx.fileName, pos, data := m!"{detail}" }
+
+/-- A module that Lean would come to load while it is still loading that module's own imports. -/
+structure ImportCycle where
+  module : Name
+  /-- What imports it there. -/
+  importer : Name
+
+/-- The first `ImportCycle` that loading `roots` would meet, read from the compiled modules before
+Lean loads any: Lean's loader takes imports to have none, and follows one until its stack overflows.
+`file?` is a source file that is yet to be compiled, the module it is and its imports, which stand
+for that module's own: a compiled module of its name among them is another one, whose results would
+pass for the file's. A module that cannot be read has no imports here, and loading it says why. -/
+partial def importCycle? (roots : Array Name) (file? : Option (Name × Array Name) := none) :
+    IO (Option ImportCycle) :=
+  let importsOf (module : Name) : IO (Array Name) := do
+    if let some (file, imports) := file? then
+      if file == module then return imports
+    try return (← readModuleData (← findOLean module)).1.imports.map (·.module)
+    catch _ => return #[]
+  let rec visit (loading : NameSet) (importer module : Name) :
+      StateT NameSet IO (Option ImportCycle) := do
+    if loading.contains module then return some { module, importer }
+    if (← get).contains module then return none
+    for imported in ← importsOf module do
+      if let some cycle ← visit (loading.insert module) module imported then return some cycle
+    modify (·.insert module)
+    return none
+  (roots.findSomeM? fun root => visit {} root root).run' {}
+
+/-- Why nothing that rests on `cycle` can be checked, naming the files on both sides. `file?` is as
+for `importCycle?`, with the file's path. -/
+def ImportCycle.message (cycle : ImportCycle) (file? : Option (Name × System.FilePath) := none) :
+    IO String := do
+  let compiled (module : Name) : IO String := do
+    try return s!"`{module}` (`{← findOLean module}`)" catch _ => return s!"`{module}`"
+  let isFile (module : Name) := file?.any (·.1 == module)
+  let importer ← if isFile cycle.importer then pure "it imports," else
+    pure s!"its import {← compiled cycle.importer} loads,"
+  let subject := match file? with
+    | some (module, path) => if module == cycle.module then s!"the file `{path}`"
+        else s!"the module `{cycle.module}`"
+    | none => s!"the module `{cycle.module}`"
+  return s!"{subject} bears the name of a module that {importer} {← compiled cycle.module}: Arta \
+    cannot tell the results of one from those of the other. Rename one of them, or rebuild the \
+    import without it"
+
+/-- Marks the error of a file that `importCycle?` refuses, for `check` to report by its own code. -/
+def ambiguousModule : Name := `Arta.ambiguousModule
+
+/-- `log` with every message among its unreported ones, the only ones that `MessageLog.toList` gives.
+Lean marks a message as reported when it has shown it. Lean code in a file can mark an error that
+nothing has shown, and `MessageLog.hasErrors` counts that one too. A task of Lean's starts with
+marked copies of its command's messages. The marked ones come last here, so a reader that prints
+each error once prints it in its place. -/
+def everyMessage (log : MessageLog) : MessageLog :=
+  { log with reported := {}, unreported := log.unreported ++ log.reported }
+
+/-- Parse and elaborate `path` as `lake build` would, as the module and with the options of `setup`
+(`fileSetup`), keeping command syntax and every message (`everyMessage`), the header's (a missing
+import) and each command's, processing the commands with `commands`, and returning what it returns.
 `input?` replays transformed source while retaining the original path and module identity.
-A source whose header does not parse, or that holds a character that can make it display
-otherwise than Lean reads it (`displayHazards`), is not read past those errors. -/
-def elaborateWith {α : Type} (path : System.FilePath) (options : Options)
+A source whose header does not parse, that holds a character that can make it display otherwise than
+Lean reads it (`displayHazards`), or that bears the name of a module its imports load
+(`importCycle?`) is not read past those errors. -/
+def elaborateWith {α : Type} (path : System.FilePath) (setup : FileSetup)
     (commands : IO.Ref MessageLog → Frontend.FrontendM α) (input? : Option String := none) :
     IO (Frontend.State × MessageLog × α) := do
   -- Lean's CLI enables asynchronous elaboration by default, including in guarded commands.
-  let options := Elab.async.setIfNotSet options true
+  let options := Elab.async.setIfNotSet setup.options true
   let input ← match input? with
     | some input => pure input
     | none => IO.FS.readFile path
   let inputCtx := Parser.mkInputContext input path.toString
   let (header, parserState, messages) ← Parser.parseHeader inputCtx
   let messages := messages ++ displayHazards inputCtx
-  let mainModule ← moduleNameOf path
+  let messages ← if messages.hasErrors then pure messages
+    else do pure (messages ++ (← unbuiltAlmanacChunkMessages inputCtx header))
+  let messages ← if messages.hasErrors then pure messages else do
+    let imports := (Elab.headerToImports header).map (·.module)
+    match ← importCycle? #[setup.module] (some (setup.module, imports)) with
+    | none => pure messages
+    | some cycle =>
+      let why ← cycle.message (some (setup.module, path))
+      pure <| messages.add {
+        fileName := inputCtx.fileName, pos := ⟨1, 0⟩, data := .tagged ambiguousModule m!"{why}" }
   -- A header that does not parse lists no imports: `HeaderSyntax.imports`, which `processHeader`
   -- calls, panics on it (a file of carriage returns, or of whitespace with a tab). As `lean`
-  -- does, read no import and no command after it, and none in a source with a refused character:
+  -- does, read no import and no command after it, and none in a source refused above:
   -- the commands see the end of the file, in an empty environment, as after a missing import, and
   -- each reports the errors as the file's.
   let (env, messages, parserState) ← if messages.hasErrors then do
       let env ← mkEmptyEnvironment
-      pure (env.setMainModule mainModule, messages, { parserState with pos := inputCtx.endPos })
+      pure (env.setMainModule setup.module, messages, { parserState with pos := inputCtx.endPos })
     else do
       let (env, messages) ← processHeader header options messages inputCtx
-        (mainModule := mainModule)
+        (mainModule := setup.module)
       pure (env, messages, parserState)
   -- As `lean` does, once the imports have declared their options: each is given its type, and
   -- a `weak.` one, which `lean` sets only where it is declared, loses its prefix or is dropped.
   let options ← Language.Lean.reparseOptions options
   let log ← IO.mkRef messages
   let state : Frontend.State :=
-    { commandState := Command.mkState env {} options, parserState, cmdPos := parserState.pos }
+    { commandState := Command.mkState (Arta.deciding env) {} options, parserState,
+      cmdPos := parserState.pos }
   let (found, state) ← ((commands log).run { inputCtx }).run state
-  return (state, ← log.get, found)
+  return (state, everyMessage (← log.get), found)
 
 /-- Parse and elaborate `path` as `lake build` would (`elaborateWith`), and with `validate`, the
 correspondence mismatches. These are returned directly, never through messages or options, which
 the file itself could suppress. -/
-def elaborate (path : System.FilePath) (options : Options) (validate : Bool := false)
+def elaborate (path : System.FilePath) (setup : FileSetup) (validate : Bool := false)
     (certify : Bool := certificationPipelineComplete)
     (bounds : Arta.Certify.Search.Bounds := {}) (junk : Arta.Junk.Mode := .fail) :
     IO (Frontend.State × MessageLog × Validation) :=
-  elaborateWith path options
+  elaborateWith path setup
     (processCommands validate (certify := certify) (bounds := bounds) (junk := junk))
 
 /-- The byte offset of the start of the line containing `pos`. -/
@@ -1026,9 +1217,9 @@ def instantiationLines (env : Environment) : String × List String :=
     s!"  {privateToUserName i.decl}: transcribes {privateToUserName i.result}, its statement at \
       {instance_ i.levels}")
 
-def erase (path : System.FilePath) (options : Options) : IO UInt32 := do
+def erase (path : System.FilePath) (setup : FileSetup) : IO UInt32 := do
   let source := SourceFile.ofString (← IO.FS.readFile path)
-  let (state, messages, _) ← elaborate path options
+  let (state, messages, _) ← elaborate path setup
   let errors ← printErrors path messages
   if errors > 0 then return ← finish path.toString 1 s!"{countOf errors "error"}; no erasure written"
   let bytes := source.normalized.toUTF8
@@ -1084,19 +1275,58 @@ def optionValueOf? (value : Syntax) : Option DataValue :=
     | some "false" => some (.ofBool false)
     | _ => none
 
-/-- Whether `value` is the default of the option `name`, as it is declared. -/
-def isDefaultValue (name : Name) (value : Syntax) : IO Bool := do
+/-- Whether `value?` is the default of the option `name`, as it is declared. -/
+def isDefaultValue (name : Name) (value? : Option DataValue) : IO Bool := do
   let decls ← getOptionDecls
   let some decl := decls.find? name | return false
-  return optionValueOf? value == some decl.defValue
+  return value? == some decl.defValue
+
+/-- The options of `arta` that are no opt-out whatever their value: under none of them does a check
+pass what it refuses at the default. -/
+def neutralOptions : List Name := [
+  -- The check uses no cached result.
+  `arta.cache,
+  -- These only write down what the reader did.
+  `arta.costLog, `arta.syntaxDump, `arta.names.trace, `arta.scopes.export, `arta.structures.trace,
+  `arta.certify.progress, `arta.draftDiagnose,
+  -- A sentence without a justification is refused, whatever a draft finds for it.
+  `arta.draftHeartbeats, `arta.draftSearchHeartbeats,
+  -- The search for a witness has at least its default to spend, and with more it refuses more.
+  `arta.junkWitnessHeartbeats,
+  -- A walk that reaches this limit gives no verdict.
+  `arta.junkValueWalkHeartbeats,
+  -- A verdict counts every failure as one, so none is collected (`Arta.deciding`).
+  `arta.collectFailures]
+
+/-- Whether setting the option `name` to `value?` opts out of a check: any option of `arta` but the
+`neutralOptions`, at a value other than its default. Strict prose only adds checks, so turning it on
+is no opt-out, and turning it off is one where it is in force (`strictHere`), although `false` is its
+default. -/
+def isOptOut (name : Name) (value? : Option DataValue) (strictHere : Bool) : IO Bool := do
+  if !(`arta).isPrefixOf name || neutralOptions.contains name then return false
+  if name == `arta.prose.strict then
+    return value? != some (.ofBool true) && (strictHere || value? != some (.ofBool false))
+  return !(← isDefaultValue name value?)
+
+/-- The opt-outs among `options`, those the project sets for every file, as a verdict names them. -/
+def projectOptOuts (options : Options) : IO (Array String) := do
+  let mut found := #[]
+  for (name, value) in options do
+    if ← isOptOut name (some value) (strictHere := false) then found := found.push (name, value)
+  return (found.qsort fun a b => a.1.toString < b.1.toString).map fun (name, value) =>
+    let shown := match value with
+      | .ofString text => text.quote
+      | value => toString value
+    s!"  opt-out, set by the lakefile: {name} = {shown}"
 
 /-- The opt-outs a file declares, each with its line and its source as written: every
-`set_option arta.…` whose value is not the option's default (except enabling strict prose),
-as a command, around a command, inside a proof, or inside re-parsed definition and structure text
-(`Arta.Spelling.readTexts`); and every waiver of a check given as an attribute,
-`@[degenerate_witness "…"]` or `@[junk_ok "…"]`. Read from the parse trees, so that nothing in the
-file hides one; `arta-lean check` names each one with its verdict. Under `--prose-strict` (`proseStrict`) or an enclosing strict scope, turning strict
-prose off is an opt-out although `false` is the option's default. -/
+`set_option arta.…` that is one (`isOptOut`), as a command, around a command, inside a proof, or
+inside re-parsed definition and structure text (`Arta.Spelling.readTexts`); and every waiver of a
+check given as an attribute, `@[degenerate_witness "…"]` or `@[junk_ok "…"]`. Read from the parse
+trees, so that no message guard hides one; `arta-lean check` names each one with its verdict. An
+option set any other way is missed, as by Mathlib's `sudo set_option` or by an imported macro.
+Strict prose is in force under `--prose-strict` or the project's own option (`proseStrict`), or in
+an enclosing strict scope. -/
 partial def optOutsIn (source : String) (fileMap : FileMap) (commands : Array Syntax)
     (proseStrict : Bool := false) (scopedTrees : Array (Bool × Syntax) := #[]) :
     IO (Array (Nat × String)) := do
@@ -1115,14 +1345,10 @@ partial def optOutsIn (source : String) (fileMap : FileMap) (commands : Array Sy
     if stx.isOfKind ``Lean.Parser.Command.set_option || stx.isOfKind ``Lean.Parser.Tactic.set_option ||
         stx.isOfKind ``Lean.Parser.Term.set_option then
       let name := stx[1].getId.eraseMacroScopes
-      let strictProse := name == `arta.prose.strict
-      -- Enabling stricter prose checks strengthens the reader; it is not an opt-out.
-      if (`arta).isPrefixOf name &&
-          !(strictProse && optionValueOf? stx[3] == some (.ofBool true)) then
-        if ((proseStrict || strictHere) && strictProse) || !(← isDefaultValue name stx[3]) then
-          let shown := if stx.isOfKind ``Lean.Parser.Command.set_option then stx
-            else mkNullNode (stx.getArgs.extract 0 4)
-          record (posOf stx) (line stx) (text shown)
+      if ← isOptOut name (optionValueOf? stx[3]) (proseStrict || strictHere) then
+        let shown := if stx.isOfKind ``Lean.Parser.Command.set_option then stx
+          else mkNullNode (stx.getArgs.extract 0 4)
+        record (posOf stx) (line stx) (text shown)
     if stx.isOfKind ``Lean.Parser.Term.attrInstance then
       let attr := stx[1]
       if attr.isOfKind ``Arta.degenerateWitnessAttr || attr.isOfKind ``Arta.junkOkAttr then
@@ -1313,6 +1539,31 @@ def declarationLine (env : Environment) (decl : Name) : IO Nat :=
     let ranges ← findDeclarationRanges? decl
     return ranges.map (·.range.pos.line) |>.getD 0
 
+/-- `elaborateWith`, for a command that gives a verdict on the file. If nothing failed, Lean's kernel
+is asked again about every declaration that the file adds (`Arta.KernelCheck.refusals`), and what
+it does not accept joins the messages as an error, at the declaration or else at the command that
+added it. -/
+def elaborateForVerdict {α : Type} (path : System.FilePath) (setup : FileSetup)
+    (commands : IO.Ref MessageLog → Frontend.FrontendM α) (input? : Option String := none) :
+    IO (Frontend.State × MessageLog × α) :=
+  elaborateWith path setup (input? := input?) fun messages => do
+    let imports := (← Frontend.getCommandState).env
+    commandEnvironments.set (some #[])
+    let (found, environments) ← try
+      let found ← commands messages
+      pure (found, (← commandEnvironments.get).getD #[])
+    finally
+      commandEnvironments.set none
+    unless (← messages.get).hasErrors do
+      let final := (← Frontend.getCommandState).env
+      let { fileName, fileMap, .. } ← Frontend.getInputContext
+      for refusal in ← Arta.KernelCheck.refusals imports environments final do
+        let line ← (refusal.declaration?.map (declarationLine final)).getD (pure 0)
+        let pos := if line != 0 then ⟨line, 0⟩
+          else fileMap.toPosition (refusal.command.getPos?.getD 0)
+        messages.modify (·.add { fileName, pos, data := refusal.message })
+    return found
+
 /-- A linter and the independent reader can report the same refusal. Keep the
 reader's code at the original position, even if the linter ran more than once. -/
 private def recordRefusal (failures : Array Diagnostic) (refusal : Diagnostic) : Array Diagnostic :=
@@ -1321,10 +1572,15 @@ private def recordRefusal (failures : Array Diagnostic) (refusal : Diagnostic) :
     failures.map fun d => if d == generic then refusal else d
   else failures.push refusal
 
-def check (path : System.FilePath) (options : Options)
+def check (path : System.FilePath) (setup : FileSetup)
     (certify : Bool := certificationPipelineComplete) (junk : Arta.Junk.Mode := .fail)
     (notABook : Bool := false) : IO CheckResult := do
-  let source := (← IO.FS.readFile path).crlfToLf
+  let raw ← IO.FS.readFile path
+  let source := raw.crlfToLf
+  let pending ← IO.mkRef (pure () : IO Unit)
+  let reading? ← match ← IO.getEnv "ARTA_READING_THEOREM", ← IO.getEnv "ARTA_READING_DIR" with
+    | some name, some dir => pure (some (name.toName, System.FilePath.mk dir, SourceFile.ofString raw, pending))
+    | _, _ => pure none
   Arta.unjustifiedObligations.set (some #[])
   acknowledgedJunk.set #[]
   conventionUses.set #[]
@@ -1339,16 +1595,25 @@ def check (path : System.FilePath) (options : Options)
   -- The reader's check depends on the artifact alone, never on results computed before it.
   Arta.cacheDisabled.set true
   let (state, messages, validation) ←
-    elaborate path options (validate := true) (certify := certify) (junk := junk)
+    elaborateForVerdict path setup (input? := some raw)
+      (processCommands true (certify := certify) (junk := junk) (reading? := reading?))
   let fileMap := FileMap.ofString source
-  -- Only a complete frontend supplies the author's whole file to validation and scope.
+  -- Command checks also run on Lean's recovery terms. Only a complete frontend
+  -- supplies the author's whole file to validation and scope.
   let frontendPassed := !messages.hasErrors
+  if frontendPassed then (← pending.get)
   let exhaustedFrontend := messages.toList.findSome? fun msg =>
     if msg.severity == .error then (Arta.ResourceLimit.ofMessage? msg.data).map (·, msg) else none
   if let some (limit, message) := exhaustedFrontend then
     return exhaustedCheck .author path.toString
       [("frontend", "failed"), ("validation", "unreached"), ("scope", "unreached")]
       limit (atLine limit.code message.pos.line (← message.data.toString))
+  if let some message := messages.toList.find? (·.data.hasTag (· == ambiguousModule)) then
+    return {
+      mode := .author, target := path.toString, scope := "scope unchecked", qualifications := []
+      stages := [("frontend", "failed"), ("validation", "unreached"), ("scope", "unreached")]
+      reasons := [atLine "ambiguous-module" message.pos.line (← message.data.toString)]
+      outcome := .defective, summary := countOf 1 "error" }
   let validationLimit := if frontendPassed then validation.limit else none
   if let some (limit, ref, message) := validationLimit then
     let line := (position fileMap (ref.getPos?.getD 0).byteIdx).line
@@ -1386,6 +1651,8 @@ def check (path : System.FilePath) (options : Options)
       let detail ← message.data.toString
       let prose := detail.startsWith "prose:"
       let failure := if prose then proseFailure message.pos detail
+        else if message.data.hasTag (· == Arta.KernelCheck.refusal) then
+          atLine "kernel" message.pos.line detail
         else atLine "frontend" message.pos.line detail
       unless prose && failures.contains failure do failures := failures.push failure
   -- Prose warnings are reader output; strict errors survive guards and appear only once.
@@ -1479,10 +1746,13 @@ def check (path : System.FilePath) (options : Options)
     | 0 => ""
     | 1 => "; 1 junk value reported (--junk=report)"
     | n => s!"; {n} junk values reported (--junk=report)"
-  -- Every opt-out and waiver the file declares, named with the verdict, which then says so.
-  let proseStrict := Arta.Prose.arta.prose.strict.get options
-  let optOuts := (← optOutsIn source fileMap state.commands proseStrict (← optOutTrees.get)).map
-    fun (line, text) => s!"  opt-out, line {line}: {text}"
+  -- Every opt-out and waiver of the project and of the file, named with the verdict, which then
+  -- says so.
+  let projectOptions ← Language.Lean.reparseOptions setup.options
+  let proseStrict := Arta.Prose.arta.prose.strict.get projectOptions
+  let optOuts := (← projectOptOuts projectOptions) ++
+    (← optOutsIn source fileMap state.commands proseStrict (← optOutTrees.get)).map
+      fun (line, text) => s!"  opt-out, line {line}: {text}"
   let emptyFile := frontendPassed && state.commands.all structurallyEmptyCommand
   if emptyFile then
     validationFailed := true
@@ -1495,6 +1765,13 @@ def check (path : System.FilePath) (options : Options)
     if !frontendPassed then "unreached" else if validationFailed then "failed" else "passed"
   let stages := [("frontend", if frontendPassed then "passed" else "failed"),
     ("validation", validationStage), ("scope", scopeStage)]
+  -- A stage that did not pass has given its reasons above. If one has not, the file is refused still.
+  if failures.isEmpty then
+    for (stage, result) in stages do
+      if result == "failed" || result == "unreached" then
+        failures := failures.push <| atLine stage 0 s!"the {stage} stage \
+          {if result == "failed" then "failed" else "was not reached"}, and no error says why. \
+          This is a defect in Arta Lean"
   let qualifications := optOuts.toList ++ reported.toList
   if failures.isEmpty then
     let (summary, lines) := standingLines env found
@@ -1589,10 +1866,10 @@ def justificationJson (source : SourceFile) (fileMap : FileMap) (lines : List St
     "assign": $(source.rawOffset assign), "body": $(source.rawOffset body),
     "stop": $(source.rawOffset stop) }
 
-def justificationsCommand (path : System.FilePath) (options : Options) (parseOnly : Bool) :
+def justificationsCommand (path : System.FilePath) (setup : FileSetup) (parseOnly : Bool) :
     IO UInt32 := do
   let source := SourceFile.ofString (← IO.FS.readFile path)
-  let (state, messages, _) ← elaborateWith path options (readCommands parseOnly)
+  let (state, messages, _) ← elaborateWith path setup (readCommands parseOnly)
   -- The messages kept are the imports' and the parser's, whose errors leave the parse tree
   -- incomplete; elaboration's are the file's own, which `check` reports.
   let errors := messages.toList.filter (·.severity == .error)
@@ -1638,9 +1915,9 @@ correspondence refusals stop extraction before it reports checked proofs. The fi
 are printed too, and fail it. With `measure`, each theorem's leaves are measured as well
 (`ArtaReader.Certify.Measure`): their sizes as trees and hash-consed, and what the semantics' fast
 paths and reference definitions cost on them. -/
-unsafe def extractCommand (path : System.FilePath) (options : Options) (measure := false) :
+unsafe def extractCommand (path : System.FilePath) (setup : FileSetup) (measure := false) :
     IO UInt32 := do
-  let (state, messages, validation) ← elaborate path options (validate := true) (certify := false)
+  let (state, messages, validation) ← elaborate path setup (validate := true) (certify := false)
   let env := state.commandState.env
   let failed := (← printErrors path messages) > 0
   unless validation.mismatches.isEmpty do
@@ -1649,7 +1926,7 @@ unsafe def extractCommand (path : System.FilePath) (options : Options) (measure 
   let theorems := artaTheorems env
   -- Each theorem's check has a declaration's budget (`maxHeartbeats`, counted from its start by
   -- `toIO`); one that runs out does not extract. The measurement, an instrument, is unbounded.
-  let ctx : Core.Context := { fileName := path.toString, fileMap := default, options }
+  let ctx : Core.Context := { fileName := path.toString, fileMap := default, options := setup.options }
   let mut (checked, refused, mismatched) := (0, 0, 0)
   for (name, t) in theorems do
     let verdict : Arta.Certify.Verdict ← try
@@ -1688,8 +1965,8 @@ partial def tokenizeCommands (messages : IO.Ref MessageLog) :
 /-- `arta-lean dev tokens FILE`: elaborate the file as `check` does, then print each ArtaReader proof's
 tokens and whether they tile it (`Arta.Certify.tokenizeCommand`), then a summary. The file's
 errors are printed too, and fail it. -/
-def tokensCommand (path : System.FilePath) (options : Options) : IO UInt32 := do
-  let (_, messages, proofs) ← elaborateWith path options tokenizeCommands
+def tokensCommand (path : System.FilePath) (setup : FileSetup) : IO UInt32 := do
+  let (_, messages, proofs) ← elaborateWith path setup tokenizeCommands
   let failed := (← printErrors path messages) > 0
   for proof in proofs do
     for line in proof.report do
@@ -1726,10 +2003,10 @@ def formTable (reports : Array Arta.Certify.RoundTrip.ProofReport) : List String
 /-- `arta-lean dev core FILE`: elaborate the file as `check` does, then translate each ArtaReader proof to
 the core text and compare its print with the source's tokens, one verdict for each, then a summary,
 and the table by form. The file's errors are printed too, and fail it. -/
-def coreTextCommand (path : System.FilePath) (options : Options) : IO UInt32 := do
+def coreTextCommand (path : System.FilePath) (setup : FileSetup) : IO UInt32 := do
   let source := (← IO.FS.readFile path).crlfToLf
   let fileMap := FileMap.ofString source
-  let (_, messages, reports) ← elaborateWith path options coreCommands
+  let (_, messages, reports) ← elaborateWith path setup coreCommands
   let failed := (← printErrors path messages) > 0
   for report in reports do
     for line in report.verdictLines fileMap do
@@ -1771,9 +2048,9 @@ proof's slots from the walk right after its command: one
 report for each theorem, each slot not filled listed with its form, then the counts, and the
 table by form. Passes when every slot of every proof is filled and stable, and the file has no
 errors. -/
-def coreSlotsCommand (path : System.FilePath) (options : Options) : IO UInt32 := do
+def coreSlotsCommand (path : System.FilePath) (setup : FileSetup) : IO UInt32 := do
   let reports ← IO.mkRef #[]
-  let (_, messages, _) ← elaborateWith path options (slotsCommands reports)
+  let (_, messages, _) ← elaborateWith path setup (slotsCommands reports)
   let failed := (← printErrors path messages) > 0
   let reports ← reports.get
   let complete := (reports.filter (·.complete)).size
@@ -1914,7 +2191,7 @@ partial def certifyCommands (verdicts : IO.Ref (Array Arta.Certify.Certificates.
 right after its command: one line for each theorem, the
 stage it was refused at or `checked`, then the counts by stage. Passes when every theorem is
 checked. -/
-def certifyFileCommand (path : System.FilePath) (options : Options)
+def certifyFileCommand (path : System.FilePath) (setup : FileSetup)
     (explain? : Option String := none) (json : Bool := false)
     (input? : Option String := none)
     (onElaborated : Frontend.State → IO Unit := fun _ => pure ()) : IO UInt32 := do
@@ -1923,7 +2200,7 @@ def certifyFileCommand (path : System.FilePath) (options : Options)
   Arta.unjustifiedObligations.set (some #[])
   conventionReach.set {}
   let verdicts ← IO.mkRef #[]
-  let (state, messages, _) ← elaborateWith path options (input? := input?) fun messages => do
+  let (state, messages, _) ← elaborateForVerdict path setup (input? := input?) fun messages => do
     certifyCommands verdicts messages explain? path json
     return ()
   -- Consumers may inspect this exact frontend result without elaborating the source again.
@@ -1946,7 +2223,10 @@ def certifyFileCommand (path : System.FilePath) (options : Options)
       "pipeline_complete": $(certificationPipelineComplete)}).compress
   let summary := s!"{verdicts.size} ArtaReader proofs: {", ".intercalate counts}; \
     {countOf errors "error"}"
-  finish path.toString (if errors > 0 || verdicts.any (·.stage != .checked) then 1 else 0)
+  -- The count is for the reader. Any error in the log refuses the file, and so does any proof that
+  -- did not reach the last stage.
+  let refused := messages.hasErrors || errors > 0 || verdicts.any (·.stage != .checked)
+  finish path.toString (if refused then 1 else 0)
     (if emptyFile then s!"no declarations to check; {summary}"
      else if noDeclarations && errors == 0 && verdicts.all (·.stage == .checked) then
        s!"no declarations; {summary}"
@@ -2248,6 +2528,13 @@ def refusalJson (scope : Arta.Prerequisites.Scope) (closures : IO.Ref (Std.HashM
   return Json.mkObj (base ++ extra)
 
 def scopeCommand (roots : List Name) (json : Bool) (assumed : Array Name := #[]) : IO UInt32 := do
+  if let some cycle ← importCycle? (roots.toArray ++ assumed) then
+    let message ← cycle.message
+    if json then
+      IO.println (Json.mkObj [("module", toJson cycle.module.toString), ("decl", Json.null),
+        ("constant", Json.null), ("reason", toJson "ambiguousModule"),
+        ("message", toJson message)]).compress
+    return ← finish "arta-lean dev scope" 1 message
   let env ← importModules ((roots.toArray ++ assumed).map ({ module := · })) {} (loadExts := true)
   let stderr ← IO.getStderr
   let libraries := Arta.Prerequisites.libraries.getState env

@@ -14,42 +14,42 @@ open Arta.Almanac.Field Arta.Almanac.VectorSpace
 
 section Families
 
-Throughout, let F be a field, and let V be a vector space over F.
+Throughout, let F be a field, and let V be a vector space over F
 
 Definition independent
-  Let I be a set.
-  Let v : I → V.
-  v is linearly independent iff LinearIndependent F v.
+  Let I be a set
+  Let v : I → V
+  v is linearly independent iff LinearIndependent F v
 
 Definition basis
-  Let I be a set.
-  Let v : I → V.
+  Let I be a set
+  Let v : I → V
   v is a basis (plural bases) iff
-    v is linearly independent ∧ Submodule.span F (Set.range v) = ⊤.
+    v is linearly independent ∧ Submodule.span F (Set.range v) = ⊤
 
 Theorem basis_independent
-  Let I be a set.
-  Let v : I → V.
-  Suppose v is a basis.
-  Then v is linearly independent.
+  Let I be a set
+  Let v : I → V
+  Suppose v is a basis
+  Then v is linearly independent
 Proof
   Because v is a basis, v is linearly independent, as desired
     := (‹v is a basis›).1
 
 Theorem independent_injective
-  Let I be a set.
-  Let v : I → V.
-  Suppose v is linearly independent.
-  Then v is injective.
+  Let I be a set
+  Let v : I → V
+  Suppose v is linearly independent
+  Then v is injective
 Proof
   Because v is linearly independent, v is injective, as desired
     := LinearIndependent.injective (‹v is linearly independent›)
 
 Theorem basis_spans
-  Let I be a set.
-  Let v : I → V.
-  Suppose v is a basis.
-  Then Submodule.span F (Set.range v) = ⊤.
+  Let I be a set
+  Let v : I → V
+  Suppose v is a basis
+  Then Submodule.span F (Set.range v) = ⊤
 Proof
   Because v is a basis, Submodule.span F (Set.range v) = ⊤, as desired
     := (‹v is a basis›).2
@@ -65,10 +65,10 @@ attribute [local instance] Arta.Almanac.VectorSpace.toModule
 
 /-- A vector space with a finite basis, retaining its own vector operations. -/
 Definition FiniteVectorSpace (finite dimensional vector space)
-  Let F be a field.
+  Let F be a field
   A finite dimensional vector space over F is a vector space V over F such that
     (finite basis) ∃ (n : ℕ) (v : Fin n → V),
-      v is linearly independent ∧ Submodule.span F (Set.range v) = ⊤.
+      v is linearly independent ∧ Submodule.span F (Set.range v) = ⊤
 
 @[standing_adaptor, instance_reducible]
 def toAddCommGroup {F V : Type*} [ScalarField F] [FiniteVectorSpace V F] : AddCommGroup V :=
@@ -81,9 +81,9 @@ noncomputable def toModule {F V : Type*} [ScalarField F] [FiniteVectorSpace V F]
 
 @[standing_adaptor]
 Theorem toMathlib
-  Let F be a field.
-  Let V be a finite dimensional vector space over F.
-  Then _root_.FiniteDimensional F V.
+  Let F be a field
+  Let V be a finite dimensional vector space over F
+  Then _root_.FiniteDimensional F V
 Proof
   Choose n ∈ ℕ such that ∃ v : Fin n → V,
       v is linearly independent ∧ Submodule.span F (Set.range v) = ⊤
@@ -97,15 +97,15 @@ Proof
 
 section Dimension
 
-Throughout, let F be a field, and let V be a finite dimensional vector space over F.
+Throughout, let F be a field, and let V be a finite dimensional vector space over F
 
 Definition dimension
-  Define dimension = Module.finrank F V.
+  Define dimension = Module.finrank F V
 
 Theorem dimension_of_basis
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is a basis.
-  Then dimension (F := F) (V := V) = n.
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is a basis
+  Then dimension (F := F) (V := V) = n
 Proof
   Because v is a basis, dimension (F := F) (V := V) = n, as desired
     := by rw [dimension, Module.finrank_eq_card_basis (Module.Basis.mk (‹v is a basis›).1 (‹v is a basis›).2.ge), Fintype.card_fin]

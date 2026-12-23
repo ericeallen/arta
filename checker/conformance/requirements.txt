@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Eric Allen
+# SPDX-License-Identifier: Apache-2.0
+markdown-it-py==4.3.0
+mdit-py-plugins==0.7.0
+mdurl==0.1.2

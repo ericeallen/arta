@@ -1,7 +1,7 @@
 Theorem 6.12 pythagoras (Pythagorean theorem)
-  Let u, v ∈ V.
-  Suppose u is orthogonal to v.
-  Then ‖u + v‖ ^ 2 = ‖u‖ ^ 2 + ‖v‖ ^ 2.
+  Let u, v ∈ V
+  Suppose u is orthogonal to v
+  Then ‖u + v‖ ^ 2 = ‖u‖ ^ 2 + ‖v‖ ^ 2
 Proof
   We have ⟪u, v⟫ = 0
     := ‹IsOrthogonal u v›

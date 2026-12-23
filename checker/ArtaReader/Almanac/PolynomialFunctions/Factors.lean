@@ -22,18 +22,18 @@ attribute [local phrase "p is a polynomial"] PolynomialFunction
 attribute [local phrase "p is monic"] monic
 
 variable {F : Type*}
-Throughout, suppose _root_.Field F.
+Throughout, suppose _root_.Field F
 
 Theorem constant_polynomial (constant functions are polynomials)
-  Let a ∈ F.
-  Then (fun _ : F ↦ a) is a polynomial.
+  Let a ∈ F
+  Then (fun _ : F ↦ a) is a polynomial
 Proof
   By polynomial_constant, the desired result holds
     := polynomial_constant a
 
 Theorem linear_factor_polynomial (a linear factor is a polynomial)
-  Let a ∈ F.
-  Then (fun z : F ↦ z - a) is a polynomial.
+  Let a ∈ F
+  Then (fun z : F ↦ z - a) is a polynomial
 Proof
   By monic_linear_factor, (fun z : F ↦ z - a) is monic
     := monic_linear_factor a
@@ -41,9 +41,9 @@ Proof
     := monic_polynomial this
 
 Theorem polynomial_degree_zero_constant (a degree-zero polynomial is constant)
-  Let p : F → F.
-  Suppose p has degree 0.
-  Then ∃ c : F, c ≠ 0 ∧ ∀ z : F, p z = c.
+  Let p : F → F
+  Suppose p has degree 0
+  Then ∃ c : F, c ≠ 0 ∧ ∀ z : F, p z = c
 Proof
   Choose a : Fin 1 → F such that a (Fin.last 0) ≠ 0 ∧ ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
     := ‹HasDegree p 0›
@@ -56,26 +56,26 @@ Proof
     := ⟨a 0, ‹a (Fin.last 0) ≠ 0 ∧ ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val›.1, this⟩
 
 Theorem polynomial_product_polynomial
-  Let p, q : F → F.
-  Suppose p is a polynomial.
-  Suppose q is a polynomial.
-  Then (polynomial_product p q) is a polynomial.
+  Let p, q : F → F
+  Suppose p is a polynomial
+  Suppose q is a polynomial
+  Then (polynomial_product p q) is a polynomial
 Proof
   By polynomial_multiply, the desired result holds
     := polynomial_multiply ‹PolynomialFunction p› ‹PolynomialFunction q›
 
 Theorem power_polynomial
-  Let p : F → F.
-  Suppose p is a polynomial.
-  Let n ∈ ℕ.
-  Then (fun z : F ↦ p z ^ n) is a polynomial.
+  Let p : F → F
+  Suppose p is a polynomial
+  Let n ∈ ℕ
+  Then (fun z : F ↦ p z ^ n) is a polynomial
 Proof
   By polynomial_power, the desired result holds
     := polynomial_power ‹PolynomialFunction p› n
 
 Theorem monomial_polynomial
-  Let n ∈ ℕ.
-  Then (fun z : F ↦ z ^ n) is a polynomial.
+  Let n ∈ ℕ
+  Then (fun z : F ↦ z ^ n) is a polynomial
 Proof
   By polynomial_identity, (fun z : F ↦ z) is a polynomial
     := polynomial_identity
@@ -83,8 +83,8 @@ Proof
     := power_polynomial this n
 
 Theorem linear_factors_ofFn
-  Let n ∈ ℕ and a : Fin n → F and z ∈ F.
-  Then ((List.ofFn a).map (fun b ↦ z - b)).prod = ∏ k, (z - a k).
+  Let n ∈ ℕ and a : Fin n → F and z ∈ F
+  Then ((List.ofFn a).map (fun b ↦ z - b)).prod = ∏ k, (z - a k)
 Proof
   We have (List.ofFn a).length = n
     := List.length_ofFn
@@ -111,11 +111,11 @@ Proof
         := product_reindex e (fun j : Fin n ↦ z - a j)
 
 Theorem polynomial_factor_at_zero
-  Let p : F → F and a ∈ F.
-  Suppose p is a polynomial.
-  Suppose p ≠ 0.
-  Suppose p a = 0.
-  Then ∃ q : F → F, q is a polynomial ∧ ∀ z : F, p z = (z - a) ⋅ q z.
+  Let p : F → F and a ∈ F
+  Suppose p is a polynomial
+  Suppose p ≠ 0
+  Suppose p a = 0
+  Then ∃ q : F → F, q is a polynomial ∧ ∀ z : F, p z = (z - a) ⋅ q z
 Proof
   By toPolynomial_eval, (toPolynomial p).eval a = 0
     := by rw [toPolynomial_eval ‹PolynomialFunction p› a, ‹p a = 0›]
@@ -140,8 +140,8 @@ Proof
     := ⟨q, ‹PolynomialFunction q›, this⟩
 
 Theorem linear_factor_degree
-  Let a ∈ F.
-  Then (fun z : F ↦ z - a) has degree 1.
+  Let a ∈ F
+  Then (fun z : F ↦ z - a) has degree 1
 Proof
   Define c = (![-a, 1] : Fin 2 → F)
   We have c (Fin.last 1) ≠ 0
@@ -154,10 +154,10 @@ Proof
     := ⟨c, ‹c (Fin.last 1) ≠ 0›, this⟩
 
 Theorem power_degree
-  Let p ∈ F → F and d ∈ ℕ.
-  Suppose p has degree d.
-  Let n ∈ ℕ.
-  Then (fun z : F ↦ p z ^ n) has degree (d ⋅ n).
+  Let p ∈ F → F and d ∈ ℕ
+  Suppose p has degree d
+  Let n ∈ ℕ
+  Then (fun z : F ↦ p z ^ n) has degree (d ⋅ n)
 Proof
   We use induction on n
   Case zero
@@ -180,9 +180,9 @@ Proof
         ‹HasDegree (polynomial_product (fun z : F ↦ p z ^ n) p) (d ⋅ n + d)›
 
 Theorem indexed_product_degree
-  Let m ∈ ℕ.
+  Let m ∈ ℕ
   Then ∀ p : Fin m → F → F, ∀ d : Fin m → ℕ, (∀ k, (p k) has degree (d k)) →
-    (fun z : F ↦ ∏ k, p k z) has degree (∑ k, d k).
+    (fun z : F ↦ ∏ k, p k z) has degree (∑ k, d k)
 Proof
   We use induction on m
   Case zero
@@ -223,15 +223,15 @@ Proof
 
 section InfiniteField
 
-Throughout, suppose Infinite F.
+Throughout, suppose Infinite F
 
 Theorem polynomial_product_ne_zero (a product of nonzero polynomials is nonzero)
-  Let p, q : F → F.
-  Suppose p is a polynomial.
-  Suppose q is a polynomial.
-  Suppose p ≠ 0.
-  Suppose q ≠ 0.
-  Then polynomial_product p q ≠ 0.
+  Let p, q : F → F
+  Suppose p is a polynomial
+  Suppose q is a polynomial
+  Suppose p ≠ 0
+  Suppose q ≠ 0
+  Then polynomial_product p q ≠ 0
 Proof
   Choose m ∈ ℕ such that p has degree m using polynomial_ne_zero_has_degree
     := polynomial_ne_zero_has_degree ‹PolynomialFunction p› ‹p ≠ 0›
@@ -243,13 +243,13 @@ Proof
     := hasDegree_ne_zero this
 
 Theorem polynomial_cancel (cancelling a nonzero polynomial factor)
-  Let p, q, r : F → F.
-  Suppose p is a polynomial.
-  Suppose q is a polynomial.
-  Suppose r is a polynomial.
-  Suppose p ≠ 0.
-  Suppose ∀ z : F, p z ⋅ q z = p z ⋅ r z.
-  Then q = r.
+  Let p, q, r : F → F
+  Suppose p is a polynomial
+  Suppose q is a polynomial
+  Suppose r is a polynomial
+  Suppose p ≠ 0
+  Suppose ∀ z : F, p z ⋅ q z = p z ⋅ r z
+  Then q = r
 Proof
   Define d = fun z : F ↦ q z - r z
   By polynomial_sub, d is a polynomial
@@ -277,10 +277,10 @@ Proof
     := funext this
 
 Theorem monic_factor_at_zero (removing a linear factor preserves monicity)
-  Let p : F → F and a ∈ F.
-  Suppose p is monic.
-  Suppose p a = 0.
-  Then ∃ q : F → F, q is monic ∧ ∀ z : F, p z = (z - a) ⋅ q z.
+  Let p : F → F and a ∈ F
+  Suppose p is monic
+  Suppose p a = 0
+  Then ∃ q : F → F, q is monic ∧ ∀ z : F, p z = (z - a) ⋅ q z
 Proof
   By monic_polynomial, p is a polynomial
     := monic_polynomial ‹monic p›
@@ -325,11 +325,11 @@ Proof
     := ⟨q, ‹monic q ∧ (∀ z : F, q z = c ⋅ r z) ∧ degree q = degree r›.1, this⟩
 
 Theorem monic_divisor_one (a monic divisor of one equals one)
-  Let p, q : F → F.
-  Suppose p is monic.
-  Suppose q is a polynomial.
-  Suppose ∀ z : F, p z ⋅ q z = 1.
-  Then ∀ z : F, p z = 1.
+  Let p, q : F → F
+  Suppose p is monic
+  Suppose q is a polynomial
+  Suppose ∀ z : F, p z ⋅ q z = 1
+  Then ∀ z : F, p z = 1
 Proof
   Choose m ∈ ℕ such that p has degree m using monic_has_degree
     := monic_has_degree ‹monic p›
@@ -372,8 +372,8 @@ Proof
     := by rw [‹c ≠ 0 ∧ ∀ z : F, p z = c›.2 z, ‹c = 1›]
 
 Theorem linear_factors_monic (a product of linear factors is monic)
-  Let l ∈ List F.
-  Then (fun z : F ↦ (l.map (fun a ↦ z - a)).prod) is monic.
+  Let l ∈ List F
+  Then (fun z : F ↦ (l.map (fun a ↦ z - a)).prod) is monic
 Proof
   We use induction on l
   Case nil
@@ -387,10 +387,10 @@ Proof
       := (monic_product this ih).1
 
 Theorem monic_divisor_linear_factors (a monic divisor retains a sublist of the linear factors)
-  Let l ∈ List F.
+  Let l ∈ List F
   Then ∀ p q : F → F, p is monic → q is a polynomial →
     (∀ z : F, (l.map (fun a ↦ z - a)).prod = p z ⋅ q z) →
-    ∃ s : List F, s.Sublist l ∧ ∀ z : F, p z = (s.map (fun a ↦ z - a)).prod.
+    ∃ s : List F, s.Sublist l ∧ ∀ z : F, p z = (s.map (fun a ↦ z - a)).prod
 Proof
   Define product = fun (s : List F) (z : F) ↦ (s.map (fun a ↦ z - a)).prod
   We use induction on l
@@ -495,13 +495,13 @@ Proof
           ‹s.Sublist l ∧ ∀ z : F, p z = product s z›.2⟩
 
 Theorem monic_divisor_distinct_linear_factors (a monic divisor retains distinct linear factors)
-  Let n ∈ ℕ and μ : Fin n → F and p, q : F → F.
-  Suppose μ is injective.
-  Suppose p is monic.
-  Suppose q is a polynomial.
-  Suppose ∀ z : F, (∏ k, (z - μ k)) = p z ⋅ q z.
+  Let n ∈ ℕ and μ : Fin n → F and p, q : F → F
+  Suppose μ is injective
+  Suppose p is monic
+  Suppose q is a polynomial
+  Suppose ∀ z : F, (∏ k, (z - μ k)) = p z ⋅ q z
   Then ∃ m : ℕ, ∃ ν : Fin m → F,
-    ν is injective ∧ ∀ z : F, p z = ∏ k, (z - ν k).
+    ν is injective ∧ ∀ z : F, p z = ∏ k, (z - ν k)
 Proof
   We claim that ∀ z : F, ((List.ofFn μ).map (fun a ↦ z - a)).prod = p z ⋅ q z
     Let z ∈ F
@@ -525,11 +525,11 @@ Proof
     := ⟨s.length, s.get, ‹Function.Injective s.get›, this⟩
 
 Theorem monic_divisor_monomial
-  Let p, q ∈ F → F and n ∈ ℕ.
-  Suppose p is monic.
-  Suppose q is a polynomial.
-  Suppose ∀ z : F, z ^ n = p z ⋅ q z.
-  Then ∃ m : ℕ, ∀ z : F, p z = z ^ m.
+  Let p, q ∈ F → F and n ∈ ℕ
+  Suppose p is monic
+  Suppose q is a polynomial
+  Suppose ∀ z : F, z ^ n = p z ⋅ q z
+  Then ∃ m : ℕ, ∀ z : F, p z = z ^ m
 Proof
   We claim that ∀ z : F, ((List.replicate n 0).map (fun a ↦ z - a)).prod = p z ⋅ q z
     Let z ∈ F
@@ -557,8 +557,8 @@ Proof
     := ⟨m, this⟩
 
 Theorem quadratic_factors_monic
-  Let Q ∈ List (F × F).
-  Then (fun z : F ↦ (Q.map (fun bc ↦ z ^ 2 + bc.1 ⋅ z + bc.2)).prod) is monic.
+  Let Q ∈ List (F × F)
+  Then (fun z : F ↦ (Q.map (fun bc ↦ z ^ 2 + bc.1 ⋅ z + bc.2)).prod) is monic
 Proof
   Define f = fun (bc : F × F) (z : F) ↦ z ^ 2 + bc.1 ⋅ z + bc.2
   Define ps = Q.map f
@@ -578,10 +578,10 @@ Proof
     := by simp only [ps, f, List.map_map, Function.comp_def] at this; exact this
 
 Theorem monic_constant_one
-  Let p ∈ F → F and c ∈ F.
-  Suppose p is monic.
-  Suppose ∀ z, p z = c.
-  Then ∀ z, p z = 1.
+  Let p ∈ F → F and c ∈ F
+  Suppose p is monic
+  Suppose ∀ z, p z = c
+  Then ∀ z, p z = 1
 Proof
   Define q = fun _ : F ↦ (1 : F)
   We claim that (∀ z, p z = c ⋅ q z)

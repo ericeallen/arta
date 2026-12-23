@@ -16,8 +16,10 @@ This chapter defines when a core proof proves a goal, and which host term it ass
 has ten sentence forms (Chapter 3), and every sentence a book writes reaches this chapter through
 a derived form of Chapter 6. A proof is accepted when its proof judgment has a derivation. The
 term the derivation assembles is the proof's meaning, and Chapter 9 proves that the verifier
-assigns it the goal as its type. Formulas enter through one auxiliary judgment, reading, whose
-rules are in Figure 5.1 and whose meaning is the reader contract of Chapter 4.
+assigns it the goal as its type, though not yet for Lean
+([Chapter 9, §9.4](9-soundness.md#94-what-the-theorems-rest-on)). Formulas enter through one
+auxiliary judgment, reading, whose rules are in Figure 5.1 and whose meaning is the reader contract
+of Chapter 4.
 
 ## 5.1 Judgments
 
@@ -53,7 +55,7 @@ Reading has three rules of its own (Figure 5.1).
 
 The assembled terms are host terms (Appendix D, Term). Besides the terms of their premises they use
 four rule constants, note, suffices, choose and take, and the host constants Eq and Eq.refl, whose
-types Chapter 3 gives. Exists occurs only in the obligation of Choose and the goal Take exposes.
+types Chapter 3 gives.[^rule-constants] Exists occurs only in the obligation of Choose and the goal Take exposes.
 Each rule wraps a fixed shape around the terms of its premises, so a sentence's term occurs
 literally in its parent's. For example, Have assembles note F G e₁ (λ h : F · e₂) rather than the
 β-redex it equals. The outline theorem T2 (Chapter 9) relies on these literal positions to attach
@@ -173,7 +175,7 @@ credit is narrower than occurrence. It is computed after head reduction (Credit.
 global fact kept opaque, so a fact that a redex discards earns nothing. And it counts only live
 occurrences, whose types form neither types nor predicates (Credit.Live), at permitted positions
 (Credit.Path). A citation that appears only in a type, or that the term mentions and then throws
-away, therefore does not meet a reason.
+away, therefore does not meet a reason.[^local-credit]
 
 ## 5.4 Justifications, arguments and components
 
@@ -296,7 +298,7 @@ results outside Σ₀ they credit. Its term is typed in a telescope restricted t
 in a signature closed over the base Σ₀, its declared theory, those results and the constants the
 goal and that telescope mention. The last two premises of J-Closer then require the term to use each
 of those facts and results, so a bracket is a promise as well as a permission. A name the brackets
-write but their readings do not credit, and a result in Σ₀, carry no promise.
+write but their readings do not credit, and a result in Σ₀, carry no promise.[^closer-credit]
 
 **Tuples.** A tuple ⟨b̄⟩ builds a value of a registered single-constructor type, such as a
 conjunction or a structure, once weak-head reduction of ψ exposes that type. Only components
@@ -391,7 +393,7 @@ continues   Γ, h : F ⊢ p ⇐ B[h/y] ⇝ e
 ```
 
 (Choose) A proof of existence gives a witness and its property, and the continuation must use one
-of them.
+of them.[^choose-obligation]
 
 ```text
 readsDomain   Σ; U; Γ ⊢ read[stated](domain, none) = A
@@ -519,3 +521,42 @@ assembled term applies the eliminator's result to Δ's nondefinition entries. Ar
 **Induction.** When Cases has targets, some arm's term uses a hypothesis that E declares
 ([Chapter 6, §6.12](6-derived-forms.md#612-cases-and-induction)). E declares x a hypothesis when x's type, its products exposed and opened at names
 other than the motive's, concludes in E's motive applied to one argument for each target.
+
+[^rule-constants]: Known nonconformance: Arta Lean's book reader builds a proof from the constants
+    of its own module `ArtaReader/Rules.lean`. Among them are one for `Let` and one for `Suppose`,
+    which this chapter assembles as a plain λ. No verdict depends on it.
+
+[^local-credit]: Known nonconformance: Arta Lean's manuscript reader credits a local fact only when
+    that binder occurs in the proof term, and credits a local definition only when the definition's
+    binder or one of its marked equations occurs in the proof term (still checking syntactic
+    occurrence rather than full head-reduced live credit; see
+    [Chapter 6, §6.3](6-derived-forms.md#63-claims)). Arta Lean's book reader checks local fact
+    use up to reducible type equality (`usesFact`), crediting any in-scope local fact whose type is
+    reducibly definitionally equal to the type of a local occurring in the normalized proof term,
+    and checks local definition use by definiens subexpression matching after expanding local
+    definitions (`usesLocalValue`), crediting a local definition whenever its expanded definiens
+    appears anywhere in the normalized proof term—even inside an implicit argument when the
+    definition binder itself does not occur (as on an identical raw proof term whose implicit
+    `Eq.symm` argument contains `v - u`, where only the book reader credits an unused local
+    `w = v - u`). Settled in Round 1 of the Arta Lean in-sync plan (soundness — credit and
+    closers). The certified check, which every `check` also runs, refuses a citation whose fact
+    another fact of the same type replaces in the term. And the book reader refuses `By d` for a
+    local definition d when the proof uses only its equation d_def; the manuscript reader accepts
+    it.
+
+[^closer-credit]: Known nonconformance: Arta Lean's manuscript reader collects every result constant
+    outside Σ₀ (excluding base constants even when also classified as results, such as `Eq.symm`)
+    and every local fact appearing anywhere in a closer's bracketed readings, including inside
+    implicit and typeclass-instance arguments, and requires the closer's term to use each of them.
+    Under [Appendix D](D-auxiliary-definitions.md) (`CloserInstance.resultsExact` and
+    `Credit.Argument`), an argument credits a fact or result only at an explicit position. For Arta
+    Lean's book reader, which accepts `by …` tactic scripts without `J-Closer`'s restriction or
+    credit checks, see [Chapter 6, §6.2](6-derived-forms.md#62-justifications).
+
+[^choose-obligation]: Known nonconformance: Arta Lean's manuscript reader constructs a `Choose`
+    obligation's formula and raw justification expected type as Exists A (λ x : A · F) from the
+    stated domain and property, as Figure 5.6 requires. Arta Lean's book reader validates the
+    stated claim against Exists A (λ x : A · F), but its reading observer records the inferred type
+    of the witness proof term instead of Exists A (λ x : A · F), leaving defined existential
+    aliases and local predicates un-unfolded in the observed obligation formula and raw expected
+    type. Settled in Round 7 of the Arta Lean in-sync plan (Chapter 6, §§6.8–6.13).

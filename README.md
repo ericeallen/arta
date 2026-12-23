@@ -15,7 +15,7 @@ Here is Theorem 1.30 of Axler's *Linear Algebra Done Right*, with the justificat
 
 ```
 Theorem 1.30 zero_smul (the number 0 times a vector)
-  For all v ∈ V, 0 • v = 0.
+  For all v ∈ V, 0 • v = 0
 Proof
   Let v ∈ V
   We have 0 • v = (0 + 0) • v
@@ -35,9 +35,8 @@ The [rendered page](examples/zero_smul/rendered.html) shows each justification b
 <!-- END ARTA STATUS -->
 
 [The architecture of Arta](ARCHITECTURE.md) shows in five diagrams how Arta is built and what it trusts. The
-[roadmap](ROADMAP.md) says what each release brings and what must hold before it is tagged. The
-[status page](STATUS.md) says what the engine checks at the published commit, and the [changelog](CHANGELOG.md) what
-each release changed.
+[roadmap](ROADMAP.md) says what each release brings. The [status page](STATUS.md) says what the engine checks at the
+published commit, and the [changelog](CHANGELOG.md) what each release changed.
 
 ## Arta Lean and the Arta engine
 
@@ -63,11 +62,11 @@ You need:
 - Git, and on macOS the Xcode command-line tools, or on Linux a C compiler;
 - [elan](https://github.com/leanprover/elan), the Lean toolchain manager, which its README says how to install;
 - Python 3.10 or later, first on your `PATH` as `python3`. The `python3` that comes with the Xcode tools is 3.9, and
-  with it `./arta-lean` stops at a `SyntaxError`;
+  with it `doctor`, `new`, `theorems`, `replay` and the check of an indexed manuscript stop at a `SyntaxError`;
 - about 13 GiB of free disk: 3 GiB for the Lean toolchain that elan downloads, and 9.4 GiB for the build and the
   archives it downloads.
 
-Clone the repository, whose `main` branch is the latest release, and build Arta Lean once:
+Clone the repository, whose `main` branch is the latest release, and build Arta Lean:
 
 ```sh
 git clone https://github.com/ericeallen/arta
@@ -78,8 +77,9 @@ LEAN_NUM_THREADS=2 lake build
 ```
 
 The first build took 13 minutes on Apple silicon. It builds the checker, what the examples need, and Axler chapters
-1–6. `doctor` reports the Lean toolchain, the free disk space, and whether each kind of check is
-ready. [The checker's guide](checker/README.md#build) gives the installation details and the optional book targets.
+1–6. `doctor` reports the Lean toolchain, the free disk space, and whether each kind of check is ready. After
+`git pull`, run both `lake` commands again: a check does not say that its build is old.
+[The checker's guide](checker/README.md#build) gives the installation details and the optional book targets.
 
 ### A book of your own
 
@@ -98,7 +98,8 @@ A file without `arta_book` is a draft. `./arta-lean check MyBook.lean --not-a-bo
 ### A new proof of an indexed theorem
 
 An indexed theorem is one whose statement has been reviewed, so a passing check says that your proof proves that
-theorem. `./arta-lean theorems` lists them; today they come from Axler's book.
+theorem. `./arta-lean theorems` lists them. Today most come from Axler's book, and the others are auxiliary results
+of its transcription.
 
 ```sh
 ./arta-lean new MyProof.arta --theorem zero_smul
@@ -119,7 +120,8 @@ proof of Theorem 6.28:
 ./arta-lean check manuscripts/worked-6.28.arta.lean --theorem orthonormal_length_dim
 ```
 
-These checks need a Git clone. So does `./arta-lean replay`, which checks every published proof again.
+These checks need a Git clone. So does `./arta-lean replay`, which checks the published proof of each indexed theorem
+again.
 
 ### What a check prints
 
@@ -144,7 +146,7 @@ run it on an exported Lean proof of an indexed theorem, and what it trusts.
 | [`plugins/`](plugins/) | Skills for [writing and checking proofs](plugins/arta/skills/arta-lean/SKILL.md) and [transcribing a source](plugins/arta/skills/arta-transcription/SKILL.md) |
 | [`docs/definition/`](docs/definition/1-introduction.md) | *The Definition of Arta*, the language specification |
 | [`semantics/`](semantics/README.md) | *The Core Semantics of Arta*: the rules of the calculus that sentences elaborate into |
-| [`metatheory/`](metatheory/README.md) | Lean proofs of the calculus's soundness and of the outline theorem, which ties each sentence to its subterm |
+| [`metatheory/`](metatheory/README.md) | Lean proofs of the calculus's soundness and of the outline theorem, which ties each sentence to its subterm. Until v0.4.3 repairs their hypotheses, the two theorems [say nothing about Lean](metatheory/METATHEORY-LIMITS.md) |
 | [`engine/`](engine/README.md) | The Arta engine: its source, with a [reading guide](engine/ArtaEngine/README.md), `arta check` and its controls |
 
 ## What a check trusts
@@ -157,6 +159,7 @@ the details. The Arta engine runs none of the author's code, and
 
 ## License
 
-Apache 2.0, the license Lean uses. Axler's text, wherever it appears (in this README, the examples, the checker's corpus
-and the semantics document), is [CC BY-NC 4.0](LICENSES/CC-BY-NC-4.0.txt), so it may not be used commercially, and no
-endorsement by Sheldon Axler is implied. [`REUSE.toml`](REUSE.toml) records which files carry which license.
+Apache 2.0, the license Lean uses. Axler's text, wherever it appears (in this README and the other documents, the
+examples, the checker and some of the engine's files), is [CC BY-NC 4.0](LICENSES/CC-BY-NC-4.0.txt), so it may not be
+used commercially, and no endorsement by Sheldon Axler is implied. [`REUSE.toml`](REUSE.toml) and
+[`checker/REUSE.toml`](checker/REUSE.toml) record which files carry which license.

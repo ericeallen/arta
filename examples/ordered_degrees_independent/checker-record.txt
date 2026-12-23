@@ -1,9 +1,9 @@
 ACCEPTED
 Arta core derivation. Parsed-tree derivation.
-Implementation commit: 57bb6353facee7a419cb60fa40a4d533472fd5f3
+Implementation commit: d19c46b7e7d2f3825cde1cb9a915d212dd34405d
 Input: examples/ordered_degrees_independent/proof.arta.lean
-Input SHA-256: 4688b0d23757275af27b53266fdd74f0a6ed2ae12e6b7444b0a4aff18336a69d
-Input bytes: 5331
+Input SHA-256: 191800a12a83861a71a4cc3864676339f2d9829554a1562f217e6fa9eb5f74f9
+Input bytes: 5328
 The complete closed term was accepted as a theorem by Lean's kernel.
 The independent checker reconstructed this parsed tree and compared its closed
 type and value structurally up to bound names with that accepted artifact.
@@ -80674,38 +80674,36 @@ Instance (Expr): Lean.Expr.app
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.app
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.functionVectorSpace [Lean.Level.zero, Lean.Level.zero])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698))))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0))))
       (Lean.Expr.lam
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
     (Lean.Expr.lam
       `x
       (Lean.Expr.app
         (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
-      (Lean.Expr.app
-        (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+        (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+      (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.scalarVectorSpace []) (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
       (Lean.BinderInfo.default)))
 
 Source: (∑ i, c i • v i) z = 0
@@ -80721,38 +80719,36 @@ Instance (Expr): Lean.Expr.app
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.app
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.functionVectorSpace [Lean.Level.zero, Lean.Level.zero])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698))))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0))))
       (Lean.Expr.lam
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
     (Lean.Expr.lam
       `x
       (Lean.Expr.app
         (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
-      (Lean.Expr.app
-        (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+        (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+      (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.scalarVectorSpace []) (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
       (Lean.BinderInfo.default)))
 
 Source: ∑ i, c i • v i = 0
@@ -80768,38 +80764,36 @@ Instance (Expr): Lean.Expr.app
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.app
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.functionVectorSpace [Lean.Level.zero, Lean.Level.zero])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698))))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0))))
       (Lean.Expr.lam
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
     (Lean.Expr.lam
       `x
       (Lean.Expr.app
         (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
-      (Lean.Expr.app
-        (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+        (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+      (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.scalarVectorSpace []) (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
       (Lean.BinderInfo.default)))
 
 Source: congrFun ‹∑ i, c i • v i = 0› z
@@ -80815,38 +80809,36 @@ Instance (Expr): Lean.Expr.app
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.app
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.functionVectorSpace [Lean.Level.zero, Lean.Level.zero])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698))))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0))))
       (Lean.Expr.lam
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
     (Lean.Expr.lam
       `x
       (Lean.Expr.app
         (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
-      (Lean.Expr.app
-        (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+        (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+      (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.scalarVectorSpace []) (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
       (Lean.BinderInfo.default)))
 
 Source: (∑ i, c i ⋅ v i z) = (∑ i, c i • v i) z
@@ -80862,38 +80854,36 @@ Instance (Expr): Lean.Expr.app
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.app
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.functionVectorSpace [Lean.Level.zero, Lean.Level.zero])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698))))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0))))
       (Lean.Expr.lam
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
     (Lean.Expr.lam
       `x
       (Lean.Expr.app
         (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
-      (Lean.Expr.app
-        (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+        (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+      (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.scalarVectorSpace []) (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
       (Lean.BinderInfo.default)))
 
 Source: (sum_map Finset.univ (f := fun p : F → F ↦ p z)
@@ -80910,38 +80900,36 @@ Instance (Expr): Lean.Expr.app
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.app
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.functionVectorSpace [Lean.Level.zero, Lean.Level.zero])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698))))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0))))
       (Lean.Expr.lam
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
     (Lean.Expr.lam
       `x
       (Lean.Expr.app
         (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
-      (Lean.Expr.app
-        (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+        (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+      (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.scalarVectorSpace []) (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
       (Lean.BinderInfo.default)))
 
 Source: (sum_map Finset.univ (f := fun p : F → F ↦ p z)
@@ -80958,38 +80946,36 @@ Instance (Expr): Lean.Expr.app
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.app
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.functionVectorSpace [Lean.Level.zero, Lean.Level.zero])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698))))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0))))
       (Lean.Expr.lam
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
     (Lean.Expr.lam
       `x
       (Lean.Expr.app
         (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
-      (Lean.Expr.app
-        (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+        (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+      (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.scalarVectorSpace []) (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
       (Lean.BinderInfo.default)))
 
 Source: (sum_map Finset.univ (f := fun p : F → F ↦ p z)
@@ -81006,38 +80992,36 @@ Instance (Expr): Lean.Expr.app
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.app
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.functionVectorSpace [Lean.Level.zero, Lean.Level.zero])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698))))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0))))
       (Lean.Expr.lam
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
     (Lean.Expr.lam
       `x
       (Lean.Expr.app
         (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
-      (Lean.Expr.app
-        (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+        (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+      (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.scalarVectorSpace []) (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
       (Lean.BinderInfo.default)))
 
 Source: (∑ i, c i • v i) z = 0
@@ -81053,38 +81037,36 @@ Instance (Expr): Lean.Expr.app
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.app
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.functionVectorSpace [Lean.Level.zero, Lean.Level.zero])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698))))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0))))
       (Lean.Expr.lam
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
     (Lean.Expr.lam
       `x
       (Lean.Expr.app
         (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
-      (Lean.Expr.app
-        (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+        (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+      (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.scalarVectorSpace []) (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
       (Lean.BinderInfo.default)))
 
 Source: this.trans ‹(∑ i, c i • v i) z = 0›
@@ -81100,38 +81082,36 @@ Instance (Expr): Lean.Expr.app
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.app
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.functionVectorSpace [Lean.Level.zero, Lean.Level.zero])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698))))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0))))
       (Lean.Expr.lam
         `a
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.Expr.app
           (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-          (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+          (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
         (Lean.BinderInfo.default)))
     (Lean.Expr.lam
       `x
       (Lean.Expr.app
         (Lean.Expr.const `Corpus.Axler.RealOrComplex.carrier [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
-      (Lean.Expr.app
-        (Lean.Expr.const `Corpus.Axler.scalarVectorSpace [])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 306698)))
+        (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+      (Lean.Expr.app (Lean.Expr.const `Corpus.Axler.scalarVectorSpace []) (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
       (Lean.BinderInfo.default)))
 
 Source: zero_polynomial_coefficients (a := d) this

@@ -28,16 +28,16 @@ def terminalPredicate {M r : ℕ} (d : ℕ) (T : RegularTournament M)
   towerFamily T.toTournament A.label (constructionBase d M) d 1 0
 
 Lemma construction_base_nested
-  Let d, M ∈ ℕ.
-  Then NestedFamily (constructionBase d M (d + 1)).
+  Let d, M ∈ ℕ
+  Then NestedFamily (constructionBase d M (d + 1))
 Proof
   By initialFamily_nested and baseExtension_same,
       NestedFamily (constructionBase d M (d + 1)), as desired
     := by simp only [constructionBase, baseExtension_same]; exact initialFamily_nested (d := d) (M := M)
 
 Lemma construction_base_zero
-  Let d, M ∈ ℕ.
-  Then ∀ q, constructionBase d M (1 + d) q (fun _ ↦ false) = false.
+  Let d, M ∈ ℕ
+  Then ∀ q, constructionBase d M (1 + d) q (fun _ ↦ false) = false
 Proof
   Note 1 + d = d + 1
     := by omega
@@ -46,9 +46,9 @@ Proof
     := by rw [‹1 + d = d + 1›]; simp only [constructionBase, baseExtension_same]; exact initialFamily_zero (d := d) (M := M)
 
 Lemma construction_base_blocks
-  Let d, M ∈ ℕ.
+  Let d, M ∈ ℕ
   Then ∀ b q, constructionBase d M (1 + d) q
-        (flip (fun _ ↦ false) (baseBlock b)) = true.
+        (flip (fun _ ↦ false) (baseBlock b)) = true
 Proof
   Note 1 + d = d + 1
     := by omega
@@ -58,12 +58,12 @@ Proof
       initialFamily_baseBlock (d := d) (M := M) (q := q) (j := b)
 
 Lemma terminalPredicate_zero
-  Let M, r ∈ ℕ.
-  Let d ∈ ℕ.
-  Let T : RegularTournament M.
-  Let A : GoodLabeling T.toTournament r.
-  Suppose 0 < r.
-  Then terminalPredicate d T A (fun _ ↦ false) = false.
+  Let M, r ∈ ℕ
+  Let d ∈ ℕ
+  Let T : RegularTournament M
+  Let A : GoodLabeling T.toTournament r
+  Suppose 0 < r
+  Then terminalPredicate d T A (fun _ ↦ false) = false
 Proof
   By construction_base_zero, ∀ q, constructionBase d M (1 + d) q (fun _ ↦ false) = false
     := construction_base_zero d M
@@ -73,14 +73,14 @@ Proof
       (n := d) (H := 1) (q := 0) ‹0 < r› this
 
 Lemma terminalPredicate_blocks
-  Let M, r ∈ ℕ.
-  Let d ∈ ℕ.
-  Let T : RegularTournament M.
-  Let A : GoodLabeling T.toTournament r.
-  Suppose 0 < r.
-  Let b : TowerBlockIndex (2 ⋅ M ^ 2 + 1) (Fin M) d.
+  Let M, r ∈ ℕ
+  Let d ∈ ℕ
+  Let T : RegularTournament M
+  Let A : GoodLabeling T.toTournament r
+  Suppose 0 < r
+  Let b : TowerBlockIndex (2 ⋅ M ^ 2 + 1) (Fin M) d
   Then terminalPredicate d T A (flip (fun _ ↦ false)
-        (towerBlocks (r := r) (baseBlock (L := d + 2)) d b)) = true.
+        (towerBlocks (r := r) (baseBlock (L := d + 2)) d b)) = true
 Proof
   By construction_base_zero, ∀ q, constructionBase d M (1 + d) q (fun _ ↦ false) = false
     := construction_base_zero d M
@@ -95,12 +95,12 @@ Proof
       ‹∀ q, constructionBase d M (1 + d) q (fun _ ↦ false) = false› this b 0
 
 Lemma terminalPredicate_blockSensitivity
-  Let M, r ∈ ℕ.
-  Let d ∈ ℕ.
-  Let T : RegularTournament M.
-  Let A : GoodLabeling T.toTournament r.
-  Suppose 0 < r.
-  Then M ⋅ (2 ⋅ M ^ 2 + 1) ^ d ≤ blockSensitivityAt (terminalPredicate d T A) (fun _ ↦ false).
+  Let M, r ∈ ℕ
+  Let d ∈ ℕ
+  Let T : RegularTournament M
+  Let A : GoodLabeling T.toTournament r
+  Suppose 0 < r
+  Then M ⋅ (2 ⋅ M ^ 2 + 1) ^ d ≤ blockSensitivityAt (terminalPredicate d T A) (fun _ ↦ false)
 Proof
   Note 0 < d + 2
     := by omega
@@ -139,18 +139,18 @@ Proof
     := by simp only [tower_block_index_card, card_fin, Nat.mul_comm] at this ⊢; exact this
 
 Lemma construction_profiles
-  Let M, r ∈ ℕ.
-  Let d ∈ ℕ.
-  Let T : RegularTournament M.
-  Let A : GoodLabeling T.toTournament r.
-  Suppose 0 < M.
-  Suppose 0 < r.
-  Suppose ((max r 16 : ℕ) : ℝ) / M ⋅ 3 ^ (d + 1) ≤ 2.
+  Let M, r ∈ ℕ
+  Let d ∈ ℕ
+  Let T : RegularTournament M
+  Let A : GoodLabeling T.toTournament r
+  Suppose 0 < M
+  Suppose 0 < r
+  Suppose ((max r 16 : ℕ) : ℝ) / M ⋅ 3 ^ (d + 1) ≤ 2
   Then ∀ n ≤ d,
         towerSide T.toTournament A.label (constructionBase d M) (d + 1) n false ≤
           2 ⋅ (d + 2) ⋅ M ^ n ∧
         towerSide T.toTournament A.label (constructionBase d M) (d + 1) n true ≤
-          2 ⋅ (d + 2) ⋅ M ^ (n + 1).
+          2 ⋅ (d + 2) ⋅ M ^ (n + 1)
 Proof
   Let S = towerSide T.toTournament A.label (constructionBase d M) (d + 1)
   Let J = towerJoint T.toTournament A.label (constructionBase d M) (d + 1)
@@ -200,17 +200,17 @@ Proof
       (fun n hn ↦ (‹∀ n < d, (S (n + 1) true ≤ M ^ 2 ⋅ S n false + r ⋅ S n true) ∧ (J (n + 1) true ≤ M ^ 2 ⋅ J n false + r ⋅ S n true) ∧ (S (n + 1) false ≤ 16 ⋅ S n false + S n true + 3 ⋅ J n true) ∧ (J (n + 1) false ≤ 16 ⋅ S n false + 3 ⋅ J n true)› n hn).2.2.2) (fun n hn ↦ (‹∀ n < d, (S (n + 1) true ≤ M ^ 2 ⋅ S n false + r ⋅ S n true) ∧ (J (n + 1) true ≤ M ^ 2 ⋅ J n false + r ⋅ S n true) ∧ (S (n + 1) false ≤ 16 ⋅ S n false + S n true + 3 ⋅ J n true) ∧ (J (n + 1) false ≤ 16 ⋅ S n false + 3 ⋅ J n true)› n hn).2.1)
 
 Lemma terminalPredicate_sensitivityAt
-  Let M, r ∈ ℕ.
-  Let d ∈ ℕ.
-  Let T : RegularTournament M.
-  Let A : GoodLabeling T.toTournament r.
-  Suppose 0 < M.
-  Suppose 0 < r.
-  Suppose ((max r 16 : ℕ) : ℝ) / M ⋅ 3 ^ (d + 1) ≤ 2.
+  Let M, r ∈ ℕ
+  Let d ∈ ℕ
+  Let T : RegularTournament M
+  Let A : GoodLabeling T.toTournament r
+  Suppose 0 < M
+  Suppose 0 < r
+  Suppose ((max r 16 : ℕ) : ℝ) / M ⋅ 3 ^ (d + 1) ≤ 2
   Then (∀ x, terminalPredicate d T A x = false →
         sensitivityAt (terminalPredicate d T A) x ≤ 2 ⋅ (d + 2) ⋅ M ^ d) ∧
       (∀ x, terminalPredicate d T A x = true →
-        sensitivityAt (terminalPredicate d T A) x ≤ 2 ⋅ (d + 2) ⋅ M ^ (d + 1)).
+        sensitivityAt (terminalPredicate d T A) x ≤ 2 ⋅ (d + 2) ⋅ M ^ (d + 1))
 Proof
   By construction_profiles,
       towerSide T.toTournament A.label (constructionBase d M) (d + 1) d false ≤
@@ -267,12 +267,12 @@ def finalBoolean {M r : ℕ} (d : ℕ) (T : RegularTournament M)
   orCopies (K := Fin M) (terminalPredicate d T A)
 
 Lemma finalBoolean_zero
-  Let M, r ∈ ℕ.
-  Let d ∈ ℕ.
-  Let T : RegularTournament M.
-  Let A : GoodLabeling T.toTournament r.
-  Suppose 0 < r.
-  Then finalBoolean d T A (fun _ ↦ false) = false.
+  Let M, r ∈ ℕ
+  Let d ∈ ℕ
+  Let T : RegularTournament M
+  Let A : GoodLabeling T.toTournament r
+  Suppose 0 < r
+  Then finalBoolean d T A (fun _ ↦ false) = false
 Proof
   By terminalPredicate_zero, terminalPredicate d T A (fun _ ↦ false) = false
     := terminalPredicate_zero (d := d) (T := T) (A := A) ‹0 < r›
@@ -281,14 +281,14 @@ Proof
     := orCopies_zero (f := terminalPredicate d T A) this
 
 Lemma finalBoolean_sensitivity
-  Let M, r ∈ ℕ.
-  Let d ∈ ℕ.
-  Let T : RegularTournament M.
-  Let A : GoodLabeling T.toTournament r.
-  Suppose 0 < M.
-  Suppose 0 < r.
-  Suppose ((max r 16 : ℕ) : ℝ) / M ⋅ 3 ^ (d + 1) ≤ 2.
-  Then sensitivity (finalBoolean d T A) ≤ 2 ⋅ (d + 2) ⋅ M ^ (d + 1).
+  Let M, r ∈ ℕ
+  Let d ∈ ℕ
+  Let T : RegularTournament M
+  Let A : GoodLabeling T.toTournament r
+  Suppose 0 < M
+  Suppose 0 < r
+  Suppose ((max r 16 : ℕ) : ℝ) / M ⋅ 3 ^ (d + 1) ≤ 2
+  Then sensitivity (finalBoolean d T A) ≤ 2 ⋅ (d + 2) ⋅ M ^ (d + 1)
 Proof
   By terminalPredicate_sensitivityAt,
       (∀ x, terminalPredicate d T A x = false →
@@ -311,12 +311,12 @@ Proof
     := by omega
 
 Lemma finalBoolean_blockSensitivity
-  Let M, r ∈ ℕ.
-  Let d ∈ ℕ.
-  Let T : RegularTournament M.
-  Let A : GoodLabeling T.toTournament r.
-  Suppose 0 < r.
-  Then M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ d ≤ blockSensitivityAt (finalBoolean d T A) (fun _ ↦ false).
+  Let M, r ∈ ℕ
+  Let d ∈ ℕ
+  Let T : RegularTournament M
+  Let A : GoodLabeling T.toTournament r
+  Suppose 0 < r
+  Then M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ d ≤ blockSensitivityAt (finalBoolean d T A) (fun _ ↦ false)
 Proof
   By terminalPredicate_zero, terminalPredicate d T A (fun _ ↦ false) = false
     := terminalPredicate_zero (d := d) (T := T) (A := A) ‹0 < r›
@@ -339,8 +339,8 @@ def constructionDimension (d M r : ℕ) : ℕ :=
   (d + 2) * M ^ 2 * ((2 * M ^ 2 + 1) * r) ^ d
 
 Lemma final_coordinates_card
-  Let d, M, r ∈ ℕ.
-  Then Fintype.card (Fin M × ConstructionCoordinates d M r d) = constructionDimension d M r.
+  Let d, M, r ∈ ℕ
+  Then Fintype.card (Fin M × ConstructionCoordinates d M r d) = constructionDimension d M r
 Proof
   By card_product_type, card_fin and tower_coordinates_card,
       Fintype.card (Fin M × ConstructionCoordinates d M r d) =
@@ -355,25 +355,25 @@ def finalWitness {M r : ℕ} (d : ℕ) (T : RegularTournament M)
   reindex (Fintype.equivFinOfCardEq (final_coordinates_card d M r)) (finalBoolean d T A)
 
 Lemma finalWitness_zero
-  Let M, r ∈ ℕ.
-  Let d ∈ ℕ.
-  Let T : RegularTournament M.
-  Let A : GoodLabeling T.toTournament r.
-  Suppose 0 < r.
-  Then finalWitness d T A (fun _ ↦ false) = false.
+  Let M, r ∈ ℕ
+  Let d ∈ ℕ
+  Let T : RegularTournament M
+  Let A : GoodLabeling T.toTournament r
+  Suppose 0 < r
+  Then finalWitness d T A (fun _ ↦ false) = false
 Proof
   By finalBoolean_zero, finalWitness d T A (fun _ ↦ false) = false, as desired
     := finalBoolean_zero (d := d) (T := T) (A := A) ‹0 < r›
 
 Lemma finalWitness_sensitivity
-  Let M, r ∈ ℕ.
-  Let d ∈ ℕ.
-  Let T : RegularTournament M.
-  Let A : GoodLabeling T.toTournament r.
-  Suppose 0 < M.
-  Suppose 0 < r.
-  Suppose ((max r 16 : ℕ) : ℝ) / M ⋅ 3 ^ (d + 1) ≤ 2.
-  Then sensitivity (finalWitness d T A) ≤ 2 ⋅ (d + 2) ⋅ M ^ (d + 1).
+  Let M, r ∈ ℕ
+  Let d ∈ ℕ
+  Let T : RegularTournament M
+  Let A : GoodLabeling T.toTournament r
+  Suppose 0 < M
+  Suppose 0 < r
+  Suppose ((max r 16 : ℕ) : ℝ) / M ⋅ 3 ^ (d + 1) ≤ 2
+  Then sensitivity (finalWitness d T A) ≤ 2 ⋅ (d + 2) ⋅ M ^ (d + 1)
 Proof
   By sensitivity_reindex and finalBoolean_sensitivity,
       sensitivity (finalWitness d T A) ≤ 2 ⋅ (d + 2) ⋅ M ^ (d + 1), as desired
@@ -383,12 +383,12 @@ Proof
         ‹((max r 16 : ℕ) : ℝ) / M ⋅ 3 ^ (d + 1) ≤ 2›
 
 Lemma finalWitness_blockSensitivity
-  Let M, r ∈ ℕ.
-  Let d ∈ ℕ.
-  Let T : RegularTournament M.
-  Let A : GoodLabeling T.toTournament r.
-  Suppose 0 < r.
-  Then M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ d ≤ blockSensitivityAt (finalWitness d T A) (fun _ ↦ false).
+  Let M, r ∈ ℕ
+  Let d ∈ ℕ
+  Let T : RegularTournament M
+  Let A : GoodLabeling T.toTournament r
+  Suppose 0 < r
+  Then M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ d ≤ blockSensitivityAt (finalWitness d T A) (fun _ ↦ false)
 Proof
   By blockSensitivityAt_reindex and finalBoolean_blockSensitivity,
       M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ d ≤
@@ -398,10 +398,10 @@ Proof
       exact finalBoolean_blockSensitivity (d := d) (T := T) (A := A) ‹0 < r›
 
 Lemma constructionDimension_pos
-  Let d, M, r ∈ ℕ.
-  Suppose 0 < M.
-  Suppose 0 < r.
-  Then 0 < constructionDimension d M r.
+  Let d, M, r ∈ ℕ
+  Suppose 0 < M
+  Suppose 0 < r
+  Then 0 < constructionDimension d M r
 Proof
   Note 0 < d + 2
     := by omega

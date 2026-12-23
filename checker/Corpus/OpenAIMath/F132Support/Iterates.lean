@@ -37,20 +37,20 @@ def iterateCompose {I : Type} (f : (I → Bool) → Bool) :
   | m + 1 => compose f (iterateCompose f m)
 
 Lemma iterateCompose_one
-  Let I be a set.
-  Let f : (I → Bool) → Bool.
-  Let x : IterateCoord I 1 → Bool.
-  Then iterateCompose f 1 x = f (fun i ↦ x (i, ())).
+  Let I be a set
+  Let f : (I → Bool) → Bool
+  Let x : IterateCoord I 1 → Bool
+  Then iterateCompose f 1 x = f (fun i ↦ x (i, ()))
 Proof
   By the definition of iterateCompose, iterateCompose f 1 x = f (fun i ↦ x (i, ())), as desired
     := rfl
 
 Lemma iterateCompose_zero
-  Let I be a set.
-  Let f : (I → Bool) → Bool.
-  Suppose f (fun _ ↦ false) = false.
-  Let m ∈ ℕ.
-  Then iterateCompose f m (fun _ ↦ false) = false.
+  Let I be a set
+  Let f : (I → Bool) → Bool
+  Suppose f (fun _ ↦ false) = false
+  Let m ∈ ℕ
+  Then iterateCompose f m (fun _ ↦ false) = false
 Proof
   We use induction on m
   Case 0
@@ -67,8 +67,8 @@ Proof
 variable {I : Type} [Fintype I]
 
 Lemma iterateCoord_card
-  Let m ∈ ℕ.
-  Then Fintype.card (IterateCoord I m) = Fintype.card I ^ m.
+  Let m ∈ ℕ
+  Then Fintype.card (IterateCoord I m) = Fintype.card I ^ m
 Proof
   We use induction on m
   Case 0
@@ -83,9 +83,9 @@ Proof
         exact Nat.mul_comm _ _)
 
 Lemma sensitivity_iterateCompose_le
-  Let f : (I → Bool) → Bool.
-  Let m ∈ ℕ.
-  Then sensitivity (iterateCompose f m) ≤ sensitivity f ^ m.
+  Let f : (I → Bool) → Bool
+  Let m ∈ ℕ
+  Then sensitivity (iterateCompose f m) ≤ sensitivity f ^ m
 Proof
   We use induction on m
   Case 0
@@ -109,11 +109,11 @@ Proof
       := by omega
 
 Lemma blockSensitivityAt_iterateCompose_zero
-  Let f : (I → Bool) → Bool.
-  Suppose f (fun _ ↦ false) = false.
-  Let m ∈ ℕ.
+  Let f : (I → Bool) → Bool
+  Suppose f (fun _ ↦ false) = false
+  Let m ∈ ℕ
   Then blockSensitivityAt f (fun _ ↦ false) ^ m ≤
-        blockSensitivityAt (iterateCompose f m) (fun _ ↦ false).
+        blockSensitivityAt (iterateCompose f m) (fun _ ↦ false)
 Proof
   We use induction on m
   Case 0
@@ -161,18 +161,18 @@ def iterateFin (f : (I → Bool) → Bool) (m : ℕ) :
   reindex (Fintype.equivFinOfCardEq (iterateCoord_card (I := I) m)) (iterateCompose f m)
 
 Lemma iterateFin_zero
-  Let f : (I → Bool) → Bool.
-  Suppose f (fun _ ↦ false) = false.
-  Let m ∈ ℕ.
-  Then iterateFin f m (fun _ ↦ false) = false.
+  Let f : (I → Bool) → Bool
+  Suppose f (fun _ ↦ false) = false
+  Let m ∈ ℕ
+  Then iterateFin f m (fun _ ↦ false) = false
 Proof
   By iterateCompose_zero, iterateFin f m (fun _ ↦ false) = false, as desired
     := iterateCompose_zero (f := f) ‹f (fun _ ↦ false) = false› m
 
 Lemma sensitivity_iterateFin_le
-  Let f : (I → Bool) → Bool.
-  Let m ∈ ℕ.
-  Then sensitivity (iterateFin f m) ≤ sensitivity f ^ m.
+  Let f : (I → Bool) → Bool
+  Let m ∈ ℕ
+  Then sensitivity (iterateFin f m) ≤ sensitivity f ^ m
 Proof
   By sensitivity_reindex, sensitivity (iterateFin f m) = sensitivity (iterateCompose f m)
     := sensitivity_reindex _ _
@@ -180,11 +180,11 @@ Proof
     := by rw [this]; exact sensitivity_iterateCompose_le f m
 
 Lemma blockSensitivityAt_iterateFin_zero
-  Let f : (I → Bool) → Bool.
-  Suppose f (fun _ ↦ false) = false.
-  Let m ∈ ℕ.
+  Let f : (I → Bool) → Bool
+  Suppose f (fun _ ↦ false) = false
+  Let m ∈ ℕ
   Then blockSensitivityAt f (fun _ ↦ false) ^ m ≤
-        blockSensitivityAt (iterateFin f m) (fun _ ↦ false).
+        blockSensitivityAt (iterateFin f m) (fun _ ↦ false)
 Proof
   By blockSensitivityAt_reindex,
       blockSensitivityAt (iterateFin f m) (fun _ ↦ false) = blockSensitivityAt (iterateCompose f m) (fun _ ↦ false)
@@ -194,10 +194,10 @@ Proof
     := by rw [this]; exact blockSensitivityAt_iterateCompose_zero (f := f) ‹f (fun _ ↦ false) = false› m
 
 Lemma nonconstant_of_blockSensitivityAt_pos
-  Let f : (I → Bool) → Bool.
-  Let x : I → Bool.
-  Suppose 0 < blockSensitivityAt f x.
-  Then ∃ y z, f y ≠ f z.
+  Let f : (I → Bool) → Bool
+  Let x : I → Bool
+  Suppose 0 < blockSensitivityAt f x
+  Then ∃ y z, f y ≠ f z
 Proof
   Choose blocks : Finset (Finset I) such that blocks.card = blockSensitivityAt f x ∧
       (∀ A ∈ blocks, ∀ B ∈ blocks, A ≠ B → Disjoint A B) ∧
@@ -219,11 +219,11 @@ Proof
       (∀ B ∈ blocks, B is nonempty ∧ f (flip x B) ≠ f x)›).2.2 B ‹B ∈ blocks›).2
 
 Lemma iterateFin_nonconstant
-  Let f : (I → Bool) → Bool.
-  Suppose f (fun _ ↦ false) = false.
-  Suppose 0 < blockSensitivityAt f (fun _ ↦ false).
-  Let m ∈ ℕ.
-  Then ∃ x y, iterateFin f m x ≠ iterateFin f m y.
+  Let f : (I → Bool) → Bool
+  Suppose f (fun _ ↦ false) = false
+  Suppose 0 < blockSensitivityAt f (fun _ ↦ false)
+  Let m ∈ ℕ
+  Then ∃ x y, iterateFin f m x ≠ iterateFin f m y
 Proof
   By power_positive, 0 < blockSensitivityAt f (fun _ ↦ false) ^ m
     := power_positive (n := m) ‹0 < blockSensitivityAt f (fun _ ↦ false)›
@@ -237,11 +237,11 @@ Proof
 
 @[junk_condition]
 Lemma iterateFin_sensitivity_power_nonzero
-  Let f : (I → Bool) → Bool.
-  Suppose f (fun _ ↦ false) = false.
-  Suppose 0 < blockSensitivityAt f (fun _ ↦ false).
-  Let m, q ∈ ℕ.
-  Then (sensitivity (iterateFin f m) : ℝ) ^ q ≠ 0.
+  Let f : (I → Bool) → Bool
+  Suppose f (fun _ ↦ false) = false
+  Suppose 0 < blockSensitivityAt f (fun _ ↦ false)
+  Let m, q ∈ ℕ
+  Then (sensitivity (iterateFin f m) : ℝ) ^ q ≠ 0
 Proof
   By iterateFin_nonconstant, ∃ x y, iterateFin f m x ≠ iterateFin f m y
     := iterateFin_nonconstant (f := f) ‹f (fun _ ↦ false) = false› ‹0 < blockSensitivityAt f (fun _ ↦ false)› m
@@ -256,11 +256,11 @@ Proof
 
 @[junk_condition]
 Lemma iterateFin_sensitivity_power_nonzero_of_seed_bounds
-  Let f : (I → Bool) → Bool and A, B ∈ ℕ.
-  Suppose f (fun _ ↦ false) = false.
-  Suppose 1 < A and A ^ 2 < B and B ≤ blockSensitivityAt f (fun _ ↦ false).
-  Let m, q ∈ ℕ.
-  Then (sensitivity (iterateFin f m) : ℝ) ^ q ≠ 0.
+  Let f : (I → Bool) → Bool and A, B ∈ ℕ
+  Suppose f (fun _ ↦ false) = false
+  Suppose 1 < A and A ^ 2 < B and B ≤ blockSensitivityAt f (fun _ ↦ false)
+  Let m, q ∈ ℕ
+  Then (sensitivity (iterateFin f m) : ℝ) ^ q ≠ 0
 Proof
   We have 0 < blockSensitivityAt f (fun _ ↦ false)
     := by nlinarith [‹1 < A›, ‹A ^ 2 < B›, ‹B ≤ blockSensitivityAt f (fun _ ↦ false)›]

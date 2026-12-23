@@ -73,7 +73,7 @@ elab "#part_readings" : command => liftTermElabM do
   -- A part heading read by Lean through a constant outside the signature.
   let zeroEq ← mkEq (mkNatLit 0) (mkNatLit 0)
   let goal := mkAnd zeroEq (← mkEq (mkNatLit 1) (mkNatLit 1))
-  let statement := "Theorem p4\n  the following hold:\n    (a) (0 : ℕ) = 0;\n    (b) (1 : ℕ) = 1.\n"
+  let statement := "Theorem p4\n  the following hold:\n    (a) (0 : ℕ) = 0;\n    (b) (1 : ℕ) = 1\n"
   let second := "\n  Then (0 : ℕ) = 0 := Eq.refl 0\nProof of (b)\n  Then (1 : ℕ) = 1 := Eq.refl 1\n"
   checkText (some "stated read") "(1) `Proof that op Nat.zero = Nat.zero`, `op` outside the signature as Lean reads it" interface
     (statement ++ "Proof that op Nat.zero = Nat.zero" ++ second) goal
@@ -85,7 +85,7 @@ elab "#part_readings" : command => liftTermElabM do
     checkText (if label == "(a)" then none else some "does not complete") s!"completing {label} in part a"
       interface (statement ++ partEnd ++ label ++ otherPart) goal
   checkText (some "does not complete") "completing a part in a theorem without parts" interface
-    "Theorem noparts\n  Then 0 = 0.\nProof\n  Then 0 = 0, completing the proof of (a) := rfl\n" zeroEq
+    "Theorem noparts\n  Then 0 = 0\nProof\n  Then 0 = 0, completing the proof of (a) := rfl\n" zeroEq
   let complete := ", completing the proof of (a)"
   let secondPart := "Proof of (b)\n  Then (1 : ℕ) = 1 := rfl\n"
   let early := some "does not complete"
@@ -122,7 +122,7 @@ elab "#part_readings" : command => liftTermElabM do
     let (c3, _) ← addVariable c2 `h (← withLCtx c2 #[] <| mkEq a b)
     let (c4, _) ← addVariable c3 `k (← withLCtx c3 #[] <| mkAppM ``Ne #[a, b])
     return (c4, ()) : CheckM _).run' {}
-  let heading := "  Let a, b ∈ ℕ.\n  Suppose a = b.\n  Suppose a ≠ b.\n  Then 0 = 1.\nProof\n"
+  let heading := "  Let a, b ∈ ℕ\n  Suppose a = b\n  Suppose a ≠ b\n  Then 0 = 1\nProof\n"
   checkText none "`We have a ≠ b`, then `This is a contradiction`" interface
     ("Theorem unequal_terms\n" ++ heading ++ "  We have a ≠ b\n    := ‹a ≠ b›\n  This is a contradiction\n") zeroEqOne ctx
   checkText none "control `We have ¬ (a = b)`" interface

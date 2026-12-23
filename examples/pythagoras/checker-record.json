@@ -3,7 +3,7 @@
  "structurallyEqual": false,
  "stage": "complete",
  "recordedWitnesses": 5,
- "recordCommit": "57bb6353facee7a419cb60fa40a4d533472fd5f3",
+ "recordCommit": "d19c46b7e7d2f3825cde1cb9a915d212dd34405d",
  "record": "pythagoras.record.txt",
  "proofNodes": 8,
  "proof": "pythagoras",
@@ -17,8 +17,8 @@
  "kernelCalls": 28139,
  "judgments": 21,
  "inputSha256":
- "0368b5c811168326d11c8f543df5b869bee4da9c85594e7bf73842cf860c7d7b",
- "inputBytes": 1251,
+ "d79f8a5256d1efdb4dd5e4a7b080b70a5810b02cf1e479d0b28e3bb5c7db9172",
+ "inputBytes": 1248,
  "headingMutationRejected": true,
  "headingMutationError":
  "parsed heading differs from the frozen theorem type: ∀ {u v : V},\n  Corpus.Axler.IsOrthogonal u v →\n    ¬‖u + v‖ ^ 2 = ‖u‖ ^ 2 + ‖v‖ ^ 2 versus ∀ {u v : V}, Corpus.Axler.IsOrthogonal u v → ‖u + v‖ ^ 2 = ‖u‖ ^ 2 + ‖v‖ ^ 2",

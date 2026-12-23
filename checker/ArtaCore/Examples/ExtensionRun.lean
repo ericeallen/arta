@@ -92,23 +92,40 @@ elab "#retry_6ab " name:str : command => liftTermElabM do
       logInfo m!"SET ASIDE {name}: {failure}"
     else logInfo m!"ADMITTED {name}: kernel, independent core, surface premises and both mutations"
 
-/-- The same frozen interfaces and proof checks as the published drivers. The caller
-supplies the name already selected by the release theorem index. -/
-def checkReleasedManuscript (key : String) (target declaringModule : Name) : TermElabM Unit := do
-  let input := ReleaseInput.manuscript target declaringModule
-  withTheReader Core.Context (fun ctx => {ctx with currNamespace := target.getPrefix}) do
+private def checkReleaseExample (key : String) (input : ReleaseInput) : TermElabM Unit := do
+  let currNamespace := match input with
+    | .published => `Corpus.Axler
+    | .manuscript target _ => target.getPrefix
+  withTheReader Core.Context (fun ctx => { ctx with currNamespace }) do
     match key with
     | "orthonormal_linIndep" => checkOrthonormalLinIndep input
     | "parallelogram" => checkParallelogram input
     | _ =>
       if let some attempt := retry key then
-        unless attempt.required do throwError "no reviewed release interface for {target}"
-        -- Published.lean opens just these two names for the extension examples.
+        unless attempt.required do
+          match input with
+          | .published => throwError "no published proof for {key}"
+          | .manuscript target _ => throwError "no reviewed release interface for {target}"
+        -- Published and manuscript drivers open just these two names for the extension examples.
         let openDecls := OpenDecl.explicit `im ``RCLike.im ::
           OpenDecl.explicit `re ``RCLike.re :: (← getOpenDecls)
-        withTheReader Core.Context (fun ctx => {ctx with openDecls}) do
+        withTheReader Core.Context (fun ctx => { ctx with openDecls }) do
           runOne key attempt.target attempt.origins attempt.before attempt.after
             (keepGoalBinders := attempt.keepGoalBinders) (input := input)
-      else checkParserExample key input
+          if input.isPublished then
+            logInfo m!"ADMITTED {key}: kernel, independent core, surface premises and both mutations"
+      else
+        if input.isPublished then
+          IO.FS.createDirAll ".cache/prototype/parser"
+        checkParserExample key input
+
+/-- Check one published proof with its heading and body controls, export and record fuzzer. -/
+def checkPublishedExample (key : String) : TermElabM Unit :=
+  checkReleaseExample key .published
+
+/-- The same frozen interfaces and proof checks as the published drivers. The caller
+supplies the name already selected by the release theorem index. -/
+def checkReleasedManuscript (key : String) (target declaringModule : Name) : TermElabM Unit :=
+  checkReleaseExample key (.manuscript target declaringModule)
 
 end ArtaCore.Examples

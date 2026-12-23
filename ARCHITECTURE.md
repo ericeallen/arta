@@ -20,12 +20,12 @@ which facts it must use. The checker assembles the core derivation into one clos
 checks that term against the theorem.
 
 Keeping the layers apart is what lets Arta check the argument and not just the result. Each sentence becomes a known
-subterm of the final proof, so the checker can confirm that a `Hence` really uses the fact before it and that a cited
-result really appears. Diagram 1 follows Theorem 1.30 of Axler's *Linear Algebra Done Right*:
+subterm of the final proof, so the checker can confirm that a `Hence` really uses a fact of the argument before it and
+that a cited result really appears. Diagram 1 follows Theorem 1.30 of Axler's *Linear Algebra Done Right*:
 
 ```text
 Theorem 1.30 zero_smul (the number 0 times a vector)
-  For all v ∈ V, 0 • v = 0.
+  For all v ∈ V, 0 • v = 0
 Proof
   Let v ∈ V
   We have 0 • v = (0 + 0) • v
@@ -60,7 +60,7 @@ flowchart TD
 Arta has two tracks, both in the public repository (Diagram 2). *Arta Lean* came first, to test the calculus on real
 proofs. It runs inside Lean with Mathlib loaded. Its command, `arta-lean check`, checks two kinds of file: a book of an
 author's own theorems, whose Lean it runs before checking each proof against its text, and a new proof of an indexed
-theorem from Axler, which it reads as data against the theorem's reviewed heading. Because Lean code runs
+theorem, which it reads as data against the theorem's reviewed heading. Because Lean code runs
 while it checks, as it would under `lake build`, Arta Lean is safe only on files and books one would compile anyway.
 
 *The Arta engine* is built for strangers' proofs: checking runs no book code at all. Its trusted part imports nothing
@@ -112,9 +112,10 @@ Diagram 3 shows what is inside:
   independent kernels check it.
 - **Statement pages** print the checked theorem, then read the page back and require it to match what was checked.
 
-Untrusted inputs cross the boundary only as inert bytes or a bounded message, and come back to be checked. Two
-assumptions sit beneath everything: the pinned inputs, and the *Host laws*, properties of Lean's type theory that the
-rules assume and that are not all proved.
+Untrusted inputs cross the boundary only as inert bytes or a bounded message, and come back to be checked. The pinned
+inputs sit beneath everything. The rules also assume the *Host laws*, which are meant to be properties of Lean's type
+theory. Not all of them are proved, and as published they contradict one another; the repair is planned for v0.4.3. No
+verdict rests on them, because the kernels check every accepted proof.
 
 ```mermaid
 flowchart TB
@@ -134,7 +135,7 @@ flowchart TB
         KERNELS["Independent kernels (sandboxed)<br/>con-agua + verified con-ron or con-leche"]
     end
 
-    PINS["Pinned inputs &amp; Host laws<br/>Book manifest · Lean foundation · toolchains · Host laws (unproven for Lean)"]
+    PINS["Pinned inputs &amp; Host laws<br/>Book manifest · Lean foundation · toolchains · Host laws (contradictory as published)"]
 
     STMT -->|"inert UTF-8"| LAUNCH
     BOOK -->|"inert data"| READER
@@ -201,9 +202,12 @@ flowchart TD
 The core calculus is mechanized in Lean over an abstract host theory, with two theorems. *Soundness*: every accepted
 derivation assembles a term of the goal's type. *The outline theorem*: at every sentence, the term contains a subterm
 proving that sentence's claim, every cited reason is used, and every closer stays within the facts it was allowed.
-Both rest on the Host laws, and neither covers the reader, the runtime or the kernels; those are what the trust
-boundary covers. [*The Definition of Arta*](docs/definition/1-introduction.md) states the language normatively, with its
-rules printed from the metatheory. Where the engine and the Definition disagree, the Definition governs.
+Both rest on the Host laws. As published, these laws contradict one another, so until v0.4.3 repairs them the two
+theorems are proved but [say nothing about Lean](metatheory/METATHEORY-LIMITS.md). Neither covers the reader, the
+runtime or the kernels; those are what the trust boundary covers.
+[*The Definition of Arta*](docs/definition/1-introduction.md) states the language normatively, with its rules printed
+from a later version of the metatheory, which is not published yet. Where the engine and the Definition disagree, the
+Definition governs.
 
 ## Where the code is
 
@@ -211,25 +215,28 @@ At v0.2.0 the engine was about 55,000 lines. A third was on the path `arta check
 that was the reader: parsing is the small part, and the rest is elaboration (names, notation, implicit arguments,
 instances, coercions). Half served later releases, written ahead of the command that uses it; more than a fifth of the
 whole was generated data, the almanac's tables of which arguments a book supplies. The last sixth was tests, controls
-and tooling. The v0.3.0 snapshot is about 71,000 lines, and it publishes about 119,000 more of controls and test cases.
+and tooling. The v0.3.0 snapshot is about 71,000 lines. It also publishes about 25,000 lines of controls and test cases,
+and three compressed exports from Lean.
 The [reading guide](engine/ArtaEngine/README.md) says what each part of the source does, and the order to read it in.
 
 ## Releases
 
-The plan moves between the two tracks (Diagram 5). v0.3.0 brings the first of the already-written engine into use:
-the spine that reads a statement and checks an exported proof. v0.4.0, the Arta Lean MVP, checks theorems you state
-yourself. v0.4.1 clarifies the documentation. v0.4.2 removes final periods from statement sentences and carries engine
-fixes. v0.4.3 adds book rendering and skills for agents. v0.4.4 imports the results of a compiled Lean development.
-v0.5.0 brings Arta Lean into sync with the Definition, closing the known nonconformances and the justification issue
-(Arta Lean is still for files you trust). Then v0.6.0 brings in most of the rest of the engine: the sentence rules,
-closers, the full core and user-stated theorems. v0.7.0 makes books data. Hardened Arta Lean follows v0.5.0 and has no
-release number yet; book notation and the sentence forms that v0.6.0 does not read are also not yet scheduled. The
-[roadmap](ROADMAP.md) gives each release's criteria, and its date once it has one.
+The plan moves between the two tracks (Diagram 5). v0.3.0 brings the first of the already-written engine into use: the
+spine that reads a statement and checks an exported proof. v0.4.0, the Arta Lean MVP, checks theorems you state
+yourself. v0.4.1 clarifies the documentation. In v0.4.2, statement sentences in Arta Lean no longer end with a period;
+the engine's statement pages keep theirs, and the release carries engine fixes. v0.4.3 adds book rendering, skills for
+agents and books that bring chunks of their own. v0.4.4 imports the results of a compiled Lean development. v0.5.0
+brings Arta Lean into sync with the Definition, closing the known nonconformances and the justification issue (Arta Lean
+is still for files you trust). In v0.5.1, Arta Lean itself checks what v0.4.3 asks the reader to inspect in a book's own
+chunks. Then v0.6.0 brings in most of the rest of the engine: the sentence rules, closers, the full core and user-stated
+theorems. v0.7.0 makes books data. Hardened Arta Lean follows v0.5.0 and has no release number yet; book notation and
+the sentence forms that v0.6.0 does not read are also not yet scheduled. The [roadmap](ROADMAP.md) says what each
+release brings, and when it was tagged.
 
 ```mermaid
 flowchart LR
-    subgraph R3["v0.3.0 (Dec 18, 2026)<br/>The engine checks Lean proofs"]
-        C3A["arta check: the indexed Axler theorems"]
+    subgraph R3["v0.3.0 (Dec 14, 2026)<br/>The engine checks Lean proofs"]
+        C3A["arta check: the indexed theorems"]
         C3B["Statement pages + readback"]
         C3C["Fixed reader (headings)"]
         C3D["Audited trusted runtime"]
@@ -257,6 +264,10 @@ flowchart LR
         C5C["Conformance suite passes with no Arta Lean allowance"]
     end
 
+    subgraph R51["v0.5.1<br/>Arta Lean checks a book's own chunks"]
+        C51A["Checks what v0.4.3 asks the reader to inspect"]
+    end
+
     subgraph R6["v0.6.0<br/>The engine reads written proofs"]
         C6A["Sentence rules"]
         C6B["Closers + confined worker"]
@@ -271,6 +282,6 @@ flowchart LR
 
     LATER["Not yet scheduled<br/>Hardened Arta Lean, book notation, remaining sentence forms"]
 
-    R3 --> R4 --> R43 --> R44 --> R5 --> R6 --> R7
+    R3 --> R4 --> R43 --> R44 --> R5 --> R51 --> R6 --> R7
     R7 -.-> LATER
 ```

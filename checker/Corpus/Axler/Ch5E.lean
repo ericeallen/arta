@@ -8,31 +8,31 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 section CommutingOperators
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Definition 5.71 Commutes (commuting operators)
-  Let S and T be linear maps from V to V.
-  S commutes with T iff S ⋅ T = T ⋅ S.
+  Let S and T be linear maps from V to V
+  S commutes with T iff S ⋅ T = T ⋅ S
 
 end CommutingOperators
 
 Definition 5.71(b) MatricesCommute (commuting matrices)
-  Let n ∈ ℕ and A, B : Fin n → Fin n → F.
-  Define MatricesCommute A B = matrix_product A B = matrix_product B A.
+  Let n ∈ ℕ and A, B : Fin n → Fin n → F
+  Define MatricesCommute A B = matrix_product A B = matrix_product B A
 
 section MatrixCriteria
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem 5.74 commutes_iff_matrices (commuting operators correspond to commuting matrices)
-  Let S and T be linear maps from V to V.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is a basis of V.
-  Then S commutes with T ↔ MatricesCommute ℳ(S, v) ℳ(T, v).
+  Let S and T be linear maps from V to V
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is a basis of V
+  Then S commutes with T ↔ MatricesCommute ℳ(S, v) ℳ(T, v)
 Proof
   First suppose S commutes with T
     By 3.43, matrixOf (S ⋅ T) v v = matrix_product ℳ(S, v) ℳ(T, v)
@@ -67,10 +67,10 @@ Proof
       := this _ _ ‹matrix_map v v (S ⋅ T) = matrix_map v v (T ⋅ S)›
 
 Theorem 5.75 eigenspace_invariant (eigenspace is invariant under commuting operator)
-  Let S and T be linear maps from V to V.
-  Let μ ∈ F.
-  Suppose S commutes with T.
-  Then E(μ, S) is invariant under T.
+  Let S and T be linear maps from V to V
+  Let μ ∈ F
+  Suppose S commutes with T
+  Then E(μ, S) is invariant under T
 Proof
   We claim that ∀ v ∈ E(μ, S), T v ∈ E(μ, S)
     Let v ∈ E(μ, S)
@@ -91,12 +91,12 @@ Proof
 
 
 Theorem commuting_eigenspace_basis
-  Let S and T be linear maps from V to V.
-  Let μ ∈ F.
-  Suppose T is diagonalizable.
-  Suppose S commutes with T.
+  Let S and T be linear maps from V to V
+  Let μ ∈ F
+  Suppose T is diagonalizable
+  Suppose S commutes with T
   Then ∃ r : ℕ, ∃ b : Fin r → V,
-    b is a basis of E(μ, S) ∧ ∀ j, ∃ a : F, T (b j) = a • b j.
+    b is a basis of E(μ, S) ∧ ∀ j, ∃ a : F, T (b j) = a • b j
 Proof
   We have E(μ, S) is a subspace of V
     := eigenspace_subspace μ S
@@ -141,12 +141,12 @@ section
 open Arta.Almanac.Functions
 open Corpus.Axler hiding Injective
 Theorem 5.76 simultaneously_diagonalizable_iff (simultaneous diagonalizability iff commutativity)
-  Let S and T be linear maps from V to V.
-  Suppose S is diagonalizable.
-  Suppose T is diagonalizable.
+  Let S and T be linear maps from V to V
+  Suppose S is diagonalizable
+  Suppose T is diagonalizable
   Then (∃ n : ℕ, ∃ v : Fin n → V,
     v is a basis of V ∧ (ℳ(S, v)) is diagonal ∧ (ℳ(T, v)) is diagonal) ↔
-      S commutes with T.
+      S commutes with T
 Proof
   First suppose ∃ n : ℕ, ∃ v : Fin n → V,
       v is a basis of V ∧ (ℳ(S, v)) is diagonal ∧ (ℳ(T, v)) is diagonal
@@ -332,13 +332,13 @@ end
 end MatrixCriteria
 
 Theorem 5.78 common_eigenvector (common eigenvector for commuting operators)
-  Let W be a vector space over ℂ.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let S and T be linear maps from W to W.
-  Suppose S commutes with T.
+  Let W be a vector space over ℂ
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let S and T be linear maps from W to W
+  Suppose S commutes with T
   Then ∃ v : W, (∃ a : ℂ, v is an eigenvector of S with eigenvalue a) ∧
-    ∃ b : ℂ, v is an eigenvector of T with eigenvalue b.
+    ∃ b : ℂ, v is an eigenvector of T with eigenvalue b
 Proof
   By 5.19, choose a ∈ ℂ such that a is an eigenvalue of S
     := exists_eigenvalue ‹IsFiniteDimensional W› ‹W ≠ {0}› S
@@ -389,16 +389,16 @@ Proof
 
 section SimultaneousTriangularSupport
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem direct_sum_projection (projection onto a direct complement)
-  Let U, W ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose W is a subspace of V.
-  Suppose sum_space ![U, W] = Set.univ.
-  Suppose (![U, W]) is a direct sum.
+  Let U, W ⊆ V
+  Suppose U is a subspace of V
+  Suppose W is a subspace of V
+  Suppose sum_space ![U, W] = Set.univ
+  Suppose (![U, W]) is a direct sum
   Then ∃ P : LinearMap V W,
-    ∀ u ∈ U, ∀ w ∈ W, P (u + w) = w.
+    ∀ u ∈ U, ∀ w ∈ W, P (u + w) = w
 Proof
   Define spaces = (![U, W] : Fin 2 → Set V)
   By Arta.Almanac.FiniteSets.forall_two, ∀ k, (spaces k) is a subspace of V, and call this hspaces
@@ -521,12 +521,12 @@ Proof
                    := congrFun this 1
 
 Theorem projected_decomposition (decomposition into a vector and its projection)
-  Let U, W ⊆ V.
-  Suppose W is a subspace of V.
-  Suppose sum_space ![U, W] = Set.univ.
-  Let P be a linear map from V to W.
-  Suppose ∀ u ∈ U, ∀ w ∈ W, P (u + w) = w.
-  Then ∀ x : V, ∃ u ∈ U, x = u + P x.
+  Let U, W ⊆ V
+  Suppose W is a subspace of V
+  Suppose sum_space ![U, W] = Set.univ
+  Let P be a linear map from V to W
+  Suppose ∀ u ∈ U, ∀ w ∈ W, P (u + w) = w
+  Then ∀ x : V, ∃ u ∈ U, x = u + P x
 Proof
   Let x ∈ V
   By direct_sum_decomposition, choose u ∈ U such that ∃ w ∈ W, x = u + w
@@ -543,15 +543,15 @@ Proof
     := ⟨u, ‹u ∈ U ∧ ∃ w ∈ W, x = u + w›.1, this⟩
 
 Theorem projection_compression (projection removes the component in an invariant summand)
-  Let U, W ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose W is a subspace of V.
-  Suppose sum_space ![U, W] = Set.univ.
-  Let P be a linear map from V to W.
-  Suppose ∀ u ∈ U, ∀ w ∈ W, P (u + w) = w.
-  Let S be a linear map from V to V.
-  Suppose U is invariant under S.
-  Then ∀ x : V, P (S (P x)) = P (S x).
+  Let U, W ⊆ V
+  Suppose U is a subspace of V
+  Suppose W is a subspace of V
+  Suppose sum_space ![U, W] = Set.univ
+  Let P be a linear map from V to W
+  Suppose ∀ u ∈ U, ∀ w ∈ W, P (u + w) = w
+  Let S be a linear map from V to V
+  Suppose U is invariant under S
+  Then ∀ x : V, P (S (P x)) = P (S x)
 Proof
   We claim that ∀ u ∈ U, P u = 0
     Let u ∈ U
@@ -585,9 +585,9 @@ Proof
         VectorSpace.additive_identity (P (S (P x)))]
 
 Theorem single_vector_basis (a nonzero vector is a basis of its span)
-  Let x ∈ V.
-  Suppose x ≠ 0.
-  Then (fun _ : Fin 1 ↦ x) is a basis of (span (fun _ : Fin 1 ↦ x)).
+  Let x ∈ V
+  Suppose x ≠ 0
+  Then (fun _ : Fin 1 ↦ x) is a basis of (span (fun _ : Fin 1 ↦ x))
 Proof
   We claim that (fun _ : Fin 1 ↦ x) is linearly independent
     Let a : Fin 1 → F
@@ -617,8 +617,8 @@ Proof
     := ⟨this, rfl⟩
 
 Theorem initial_span_append (initial spans in the second part of an appended list)
-  Let n, m ∈ ℕ and u : Fin n → V and v : Fin m → V and k ∈ Fin m.
-  Then span (upTo v k) ⊆ span (upTo (Fin.append u v) (Fin.natAdd n k)).
+  Let n, m ∈ ℕ and u : Fin n → V and v : Fin m → V and k ∈ Fin m
+  Then span (upTo v k) ⊆ span (upTo (Fin.append u v) (Fin.natAdd n k))
 Proof
   Define W = span (upTo (Fin.append u v) (Fin.natAdd n k))
   We have (W is a subspace of V), and call this hW using 2.6
@@ -644,19 +644,19 @@ Proof
     := (span_smallest (upTo v k)).2.2 W hW this
 
 Theorem triangular_after_adjoining (adjoining an invariant first vector to a triangular basis)
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Let n ∈ ℕ and b : Fin n → U and x ∈ V.
-  Let S be a linear map from V to V.
-  Let R be a linear map from U to U.
-  Suppose b is a basis of U.
-  Suppose (ℳ(R, b)) is upper triangular.
-  Suppose ∃ a : F, S x = a • x.
-  Suppose ∀ k, ∃ a : F, S (b k) = a • x + R (b k).
-  Let v : Fin (1 + n) → V.
-  Suppose v = Fin.append (fun _ : Fin 1 ↦ x) (fun k ↦ b k).
-  Suppose v is a basis of V.
-  Then (ℳ(S, v)) is upper triangular.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Let n ∈ ℕ and b : Fin n → U and x ∈ V
+  Let S be a linear map from V to V
+  Let R be a linear map from U to U
+  Suppose b is a basis of U
+  Suppose (ℳ(R, b)) is upper triangular
+  Suppose ∃ a : F, S x = a • x
+  Suppose ∀ k, ∃ a : F, S (b k) = a • x + R (b k)
+  Let v : Fin (1 + n) → V
+  Suppose v = Fin.append (fun _ : Fin 1 ↦ x) (fun k ↦ b k)
+  Suppose v is a basis of V
+  Then (ℳ(S, v)) is upper triangular
 Proof
   Define front = fun _ : Fin 1 ↦ x
   Define tail = fun k ↦ (b k : V)
@@ -716,12 +716,12 @@ Proof
     := (upper_triangular_conditions S ‹v is a basis of V›).1.mpr this
 
 Theorem compressed_operator (compression of an operator to a complement)
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Let P be a linear map from V to U.
-  Let T be a linear map from V to V.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Let P be a linear map from V to U
+  Let T be a linear map from V to V
   Then ∃ R : LinearMap U U,
-    ∀ w, R w = P (T w).
+    ∀ w, R w = P (T w)
 Proof
   Define f = fun w : U ↦ P (T w)
   We claim that ∀ x y, f (x + y) = f x + f y
@@ -748,13 +748,13 @@ Proof
 end SimultaneousTriangularSupport
 
 Theorem 5.80 simultaneously_upper_triangular (commuting operators are simultaneously upper triangularizable)
-  Let W be a vector space over ℂ.
-  Suppose W is finite-dimensional.
-  Let S and T be linear maps from W to W.
-  Suppose S commutes with T.
+  Let W be a vector space over ℂ
+  Suppose W is finite-dimensional
+  Let S and T be linear maps from W to W
+  Suppose S commutes with T
   Then ∃ n : ℕ, ∃ v : Fin n → W,
     v is a basis of W ∧
-      (ℳ(S, v)) is upper triangular ∧ (ℳ(T, v)) is upper triangular.
+      (ℳ(S, v)) is upper triangular ∧ (ℳ(T, v)) is upper triangular
 Proof
   We use strong induction on d = dim W
   We have W is finite-dimensional, and call this hfinite
@@ -932,11 +932,11 @@ Proof
       := ⟨1 + r, v, hv, ‹upper_triangular_matrix ℳ(S, v)›, this⟩
 
 Theorem upper_triangular_arithmetic (sums and products of upper-triangular matrices)
-  Let n ∈ ℕ and A, B : Fin n → Fin n → F.
-  Suppose A is upper triangular.
-  Suppose B is upper triangular.
+  Let n ∈ ℕ and A, B : Fin n → Fin n → F
+  Suppose A is upper triangular
+  Suppose B is upper triangular
   Then (A + B) is upper triangular ∧ (matrix_product A B) is upper triangular ∧
-    ∀ k, matrix_product A B k k = A k k ⋅ B k k.
+    ∀ k, matrix_product A B k k = A k k ⋅ B k k
 Proof
   We claim that (A + B) is upper triangular
     Let j, k ∈ Fin n
@@ -995,15 +995,15 @@ Proof
     := ⟨hadd, hprod, this⟩
 
 Theorem 5.81 eigenvalues_sum_product (eigenvalues of sum and product of commuting operators)
-  Let W be a vector space over ℂ.
-  Suppose W is finite-dimensional.
-  Let S and T be linear maps from W to W.
-  Suppose S commutes with T.
+  Let W be a vector space over ℂ
+  Suppose W is finite-dimensional
+  Let S and T be linear maps from W to W
+  Suppose S commutes with T
   Then the following hold:
     (a) ∀ a : ℂ, a is an eigenvalue of (S + T) → ∃ b c : ℂ,
       b is an eigenvalue of S ∧ c is an eigenvalue of T ∧ a = b + c;
     (b) ∀ a : ℂ, a is an eigenvalue of (S ⋅ T) → ∃ b c : ℂ,
-      b is an eigenvalue of S ∧ c is an eigenvalue of T ∧ a = b ⋅ c.
+      b is an eigenvalue of S ∧ c is an eigenvalue of T ∧ a = b ⋅ c
 Proof
   By 5.80, choose n ∈ ℕ such that ∃ v : Fin n → W,
       v is a basis of W ∧

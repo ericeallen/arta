@@ -20,7 +20,8 @@ private def parseType (text : String) : TermElabM Expr := do
   instantiateMVars (← elabTermAndSynthesize stx none)
 
 private def test (name : Name) (statement : String) (premises : Array String)
-    (expectedError : Option String := none) : TermElabM Unit := do
+    (expectedError : Option String := none)
+    (replayRefusals : Array (Array String × String) := #[]) : TermElabM Unit := do
   let env ← getEnv
   let statement ← parseType statement
   let roots := constants statement ++ (#[``Nat.zero_add] ++ generalInterfaceSeeds).foldl (·.insert ·) {}
@@ -36,8 +37,19 @@ private def test (name : Name) (statement : String) (premises : Array String)
     let error ← try
       let (_, produced) ← (checkCloser c name premises goal).run {}
       let leaves := produced.generatedLeaves.map fun (path, term) => {path, term : Leaf}
-      let _ ← (checkProducedJustification {c with leaves, producer := none}
-        (.closer name premises) goal).run {}
+      -- Keep the witness fixed. A new search could use the extra credit or fail
+      -- before the independent check ever sees the missing one.
+      let replay := fun credits => (checkProducedJustification {c with leaves, producer := none}
+        (.closer name credits) goal).run {}
+      discard <| replay premises
+      for (credits, expected) in replayRefusals do
+        let refusal ← try
+          discard <| replay credits
+          pure none
+        catch ex => pure (some (← ex.toMessageData.toString))
+        let some message := refusal | throwError "replay unexpectedly accepted {credits}"
+        unless message.startsWith expected do throwError "wrong replay refusal: {message}"
+        logInfo m!"REPLAY REFUSED {name} {credits}: {expected}"
       pure none
     catch ex => pure (some (← ex.toMessageData.toString))
     match expectedError, error with
@@ -65,6 +77,10 @@ elab "#general_controls" : command => liftTermElabM do
   test `«simp only» "∀ (x : Nat), 0 + x = x" #["Nat.zero_add"]
   test `ring "∀ (x y : Int), (x + y)^2 = x^2 + 2*x*y + y^2" #[]
   test `linarith "∀ (a b : Rat) (h : a ≤ b), a + 1 ≤ b + 1" #["h"]
+  let credit := "‹2 < re s›"
+  test `linarith "∀ (s : ℂ) (h : 2 < re s) (unused : 3 < re s), 1 < re s" #[credit]
+    (replayRefusals := #[(#[], "fact or variable outside telescope:"),
+                         (#[credit, "unused"], "cited fact does not occur:")])
   test `nlinarith "∀ (x : Rat), 0 ≤ x^2 + 1" #[]
   test `omega "∀ (a b : Nat) (h : a ≤ b), a + 1 ≤ b + 1" #["h"]
   test `norm_num "(2 : Rat) + 3 = 5" #[]
@@ -75,5 +91,6 @@ elab "#general_controls" : command => liftTermElabM do
   test `«simp only» "hiddenProposition" #[] (some "simp")
   test `«simp only» "∀ (p : Prop) (h : p), (0 : Nat) = 0" #["h"] (some "cited fact does not occur")
 
+open Complex (re) in
 #general_controls
 end ArtaCore.Input.GeneralControls

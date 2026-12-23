@@ -7,6 +7,7 @@ import ArtaReader.ProofArguments
 import ArtaReader.ProofPartsSyntax
 import ArtaReader.JunkValues
 import ArtaReader.CitationLinter
+import ArtaReader.SkippedKernel
 
 /-!
 # Headings
@@ -55,12 +56,11 @@ def proof := leading_parser
    node ``Lean.Parser.Term.byTactic (nonReservedSymbol "Proof" >> Tactic.tacticSeqIndentGt)) >>
   Parser.Termination.suffix >> optional Parser.Term.whereDecls
 
-/-- Anchor a declaration's indentation at its line's first token, including an outer wrapper. -/
+/-- Anchor a declaration's indentation at its line's first token, including an outer wrapper,
+while preserving any narrower margin already carried on that line in `c.savedPos?` (such as a
+wrapped command's margin projected onto the suffix line by `Layout.isCommandAt`). -/
 def withLineIndent : Parser → Parser := withFn fun f c s =>
-  let start := c.fileMap.lineStart (c.fileMap.toPosition s.pos).line
-  let indentation := (String.Pos.Raw.extract c.inputString start s.pos).takeWhile Char.isWhitespace
-  let position : String.Pos.Raw := ⟨start.byteIdx + indentation.utf8ByteSize⟩
-  adaptCacheableContextFn ({ · with savedPos? := position }) f c s
+  Layout.withSavedPosFn (Layout.lineMarginPos c s.pos) f c s
 
 /-- A book's reference precedes the Lean name; all ordinary declaration modifiers and
 theorem signatures remain available. `Theorem` and `Proof` are not reserved identifiers. -/
@@ -74,9 +74,11 @@ theorem signatures remain available. `Theorem` and `Proof` are not reserved iden
 /-- What follows a result's heading: a statement (`ArtaReader.Preamble`), or a form another module
 declares. -/
 declare_syntax_cat arta_heading_body (behavior := both)
+@[term_parser high] def artaHeadingBodyQuot : Parser := Layout.categoryQuot `arta_heading_body
 
 /-- What follows a definition's heading: its forms are brief B6's. -/
 declare_syntax_cat arta_definition_body (behavior := both)
+@[term_parser high] def artaDefinitionBodyQuot : Parser := Layout.categoryQuot `arta_definition_body
 
 /-- A statement: its preamble, `Let` and `Suppose` sentences and noted facts, then its conclusion. -/
 syntax (name := statement) (ppLine arta_preamble_sentence)* ppLine arta_conclusion :
@@ -160,10 +162,10 @@ A result under its heading: `Theorem`, `Lemma`, `Proposition` or `Corollary`, wh
 same, `Example` or `Exercise`, each a theorem, or `Conjecture`, a proposition; an optional
 number, as `5.55`, its reference; the Lean name, always; an optional title, `(…)`, on the
 heading's line; the statement, a preamble of `Let` and `Suppose` sentences and a conclusion
-`Then q.`, each sentence ending with a period; and, for a theorem, `Proof` and the proof. A
+`Then q`, each sentence ending by layout; and, for a theorem, `Proof` and the proof. A
 preamble variable is an implicit parameter exactly when a later parameter's type mentions it,
 and a supposition that is a class is an instance parameter. A theorem's preamble may also note a
-fact derived from what precedes it, `By X and h, p, and call this hp.` or `Note that p.`, its
+fact derived from what precedes it, `By X and h, p, and call this hp` or `Note that p`, its
 justification `:= j` on the lines after it: the fact fills the proof arguments of the formulas
 after it and is no parameter.
 -/
@@ -780,7 +782,7 @@ def elabStatementHeading (h : Heading) : CommandElabM Unit := do
   -- A statement cites its conventions in its words, where a reader sees them.
   if let some attr := h.modifiers.find? (·.isOfKind ``Arta.Junk.junkConventionAttr) then
     throwErrorAt attr "a statement cites a convention in its conclusion, where a reader sees it: \
-      write `Then, under <convention>, q.`, not `@[junk_convention …]`"
+      write `Then, under <convention>, q`, not `@[junk_convention …]`"
   let items ← preambleItems h.body
   let parameters ← runTermElabM fun _ => Preamble.decide items
   -- After a noted fact, the conclusion is written in its scope, as each later parameter's type is
@@ -799,6 +801,7 @@ by `elabStatementHeading`. -/
 @[command_elab resultHeading, command_elab definitionHeading]
 def elabHeading : CommandElab := fun stx => do
   let some h := Heading.ofSyntax? stx | throwUnsupportedSyntax
+  withRef h.word refuseSkippedKernel
   if h.kind == .exercise && h.proof?.isNone then
     throwErrorAt h.word "an exercise is written with its proof"
   match headingElabAttribute.getValues (← getEnv) h.body.getKind with

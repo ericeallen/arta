@@ -4080,6 +4080,22 @@ syntax namedCaseSelector := &"the" &"case" caseItem
 `namedCaseSelector`). -/
 syntax caseSelector := eachCaseSelector <|> namedCasesSelector <|> namedCaseSelector
 
+/-- The sentence `In … , S` holds, on the comma's own line: what begins on a later line is the
+form's block, read with a block's column rules (`Lean.Parser.Tactic.tacticSeqIndentGt`), as the
+Definition's grammar gives the form (`Q  In each case, {p̄}`). The contained sentence adds no node
+of its own. -/
+def sentenceOnCommaLine : Parser.Parser :=
+  Parser.notFollowedBy Parser.checkLinebreakBefore "a sentence on the comma's line" >>
+    Arta.sentence
+
+/-- The sentence on the comma's line prints as a sentence does. -/
+@[combinator_formatter sentenceOnCommaLine]
+def sentenceOnCommaLine.formatter : PrettyPrinter.Formatter := Arta.sentence.formatter
+
+/-- The sentence on the comma's line parenthesizes as a sentence does. -/
+@[combinator_parenthesizer sentenceOnCommaLine]
+def sentenceOnCommaLine.parenthesizer : PrettyPrinter.Parenthesizer := Arta.sentence.parenthesizer
+
 /--
 `In each case, S`, `In each remaining case, S`, and `In the cases p, q, and r, S` (also `In the
 case p, S`): the sentence `S`, or the indented block of sentences after the comma, is the proof
@@ -4097,7 +4113,7 @@ the text names none, if no other field or fact has that name, and each induction
 named after its field, `ihn` for `n`.
 -/
 syntax (name := eachCaseSentence) &"In" caseSelector "," ppSpace
-  (atomic(Arta.sentence) <|> Lean.Parser.Tactic.tacticSeqIndentGt) : arta_sentence
+  (atomic(sentenceOnCommaLine) <|> Lean.Parser.Tactic.tacticSeqIndentGt) : arta_sentence
 
 /-- What `In … , S` speaks of (`caseSelector`). -/
 inductive CaseSelection where
@@ -4743,8 +4759,11 @@ syntax (name := defineTermSentence) ident ((" : " formula) <|> (" = " formula)) 
 
 /-- `Define x = t` names a value, `Define x : τ by x v = e` gives its formula, and
 `Define x to be the unique y ∈ τ such that P` gives its unique specification. A construction
-block proves existence and uniqueness before introducing the defined object. -/
-syntax (name := defineSentence) withPosition(&"Define" arta_definition) : arta_sentence
+block proves existence and uniqueness before introducing the defined object. Uses
+`withPositionIfUnset` so a contained `Define` (such as `(2.3) Define …`) preserves the sentence's
+`Layout.lineMarginPos` saved by `readSentenceFn` instead of overwriting it with `Define`'s
+mid-line column. -/
+syntax (name := defineSentence) withPositionIfUnset(&"Define" arta_definition) : arta_sentence
 
 /-- The selected definition mode, with the common `Define` keyword restored. Consumers read
 this normalized syntax, preserving each mode's independently checked obligation. -/

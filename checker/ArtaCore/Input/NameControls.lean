@@ -37,7 +37,7 @@ private def accepts (label : String) (action : TermElabM Unit) : TermElabM Unit 
   | none => logInfo m!"NAME_ACCEPTED/{label}"
 
 private def induction (arm body : String) : String :=
-  s!"Theorem names\n  Then ∀ n : ℕ, n = n.\nProof\n  Let n ∈ ℕ\n  We use induction on n\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case {arm}\n{body}"
+  s!"Theorem names\n  Then ∀ n : ℕ, n = n\nProof\n  Let n ∈ ℕ\n  We use induction on n\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case {arm}\n{body}"
 
 elab "#name_controls" : command => liftTermElabM do
   let ambient ← getEnv
@@ -65,11 +65,11 @@ elab "#name_controls" : command => liftTermElabM do
   let zeroEq ← mkEq (mkNatLit 0) (mkNatLit 0)
   let parseZero := fun (source : String) => do discard <| Parser.parseProof source (some (interface, zeroEq))
   refuses "`, and call this this.left`" "reserved name" (parseZero
-    "Theorem dotted\n  Then 0 = 0.\nProof\n  We have 0 = 0, and call this this.left\n    := Eq.refl 0\n  By this.left, 0 = 0, as desired\n    := this.left\n")
+    "Theorem dotted\n  Then 0 = 0\nProof\n  We have 0 = 0, and call this this.left\n    := Eq.refl 0\n  By this.left, 0 = 0, as desired\n    := this.left\n")
   accepts "control: `, and call this h.left`" (parseZero
-    "Theorem dottedc\n  Then 0 = 0.\nProof\n  We have 0 = 0, and call this h.left\n    := Eq.refl 0\n  By h.left, 0 = 0, as desired\n    := h.left\n")
+    "Theorem dottedc\n  Then 0 = 0\nProof\n  We have 0 = 0, and call this h.left\n    := Eq.refl 0\n  By h.left, 0 = 0, as desired\n    := h.left\n")
   let adjacent (first second : String) :=
-    s!"Theorem adjacent\n  Then 0 = 0.\nProof\n  {first}\n  {second}\n  Then 0 = 0 := Eq.refl 0\n"
+    s!"Theorem adjacent\n  Then 0 = 0\nProof\n  {first}\n  {second}\n  Then 0 = 0 := Eq.refl 0\n"
   refuses "a definition reuses a fact" "earlier binder `h`" (parseZero
     (adjacent "We have 0 = 0, and call this h := Eq.refl 0" "Let h = 3"))
   refuses "a label reuses a definition equation" "earlier binder `x_def`" (parseZero
@@ -79,7 +79,7 @@ elab "#name_controls" : command => liftTermElabM do
       "We have 0 = 0, and call this the zero hypothesis := Eq.refl 0"))
   refuses "an induction expression names an earlier definition" "earlier binder `m`" (parseZero
     (adjacent "Let m = 0" "We use strong induction on m = 1"))
-  let strong (target body : String) := s!"Theorem strong_names\n  Then 0 = 0.\nProof\n  We use strong induction on {target}\n{body}\n"
+  let strong (target body : String) := s!"Theorem strong_names\n  Then 0 = 0\nProof\n  We use strong induction on {target}\n{body}\n"
   let byRefl := "  Then 0 = 0 := Eq.refl 0"
   for target in ["this = 0", "hypothesis = 0"] do
     refuses s!"reserved strong induction value {target}" "reserved name" (parseZero (strong target byRefl))
@@ -97,11 +97,11 @@ elab "#name_controls" : command => liftTermElabM do
   let allZero ← withLocalDeclD `r (Lean.mkConst ``Nat) fun r => mkForallFVars #[r] zeroEq
   refuses "`By r` past the variable `r` to the result `r`" "cannot cite the variable" (do
     discard <| Parser.parseProof
-      "Theorem cites\n  Then ∀ r : ℕ, 0 = 0.\nProof\n  Let r : ℕ\n  By r, 0 = 0, as desired\n    := Results.r\n"
+      "Theorem cites\n  Then ∀ r : ℕ, 0 = 0\nProof\n  Let r : ℕ\n  By r, 0 = 0, as desired\n    := Results.r\n"
       (some (interface, allZero)))
 
   let inArm (target first second : String) :=
-    s!"Theorem names\n  Then ∀ {target} : ℕ, 0 = 0.\nProof\n  Let {target} ∈ ℕ\n  We use induction on {target}\n  Case 0\n{first}\n  Case k + 1\n{second}\n"
+    s!"Theorem names\n  Then ∀ {target} : ℕ, 0 = 0\nProof\n  Let {target} ∈ ℕ\n  We use induction on {target}\n  Case 0\n{first}\n  Case k + 1\n{second}\n"
   let successor := "    Then 0 = 0 := ih"
   let runArm (source : String) (book : Interface := interface) := do
     Parser.parseProof source (some (book, allZero))

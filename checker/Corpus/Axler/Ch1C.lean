@@ -12,20 +12,20 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
-Throughout, let V be a vector space over F.
+Throughout, let F be ℝ or ℂ
+Throughout, let V be a vector space over F
 
 Definition 1.33 Subspace (subspace)
-  Let U ⊆ V.
+  Let U ⊆ V
   U is a subspace of V iff
-    U, with the additive identity, addition and scalar multiplication of V, is a vector space over F.
+    U, with the additive identity, addition and scalar multiplication of V, is a vector space over F
 
 Theorem 1.34 subspace_iff (conditions for a subspace)
-  Let U ⊆ V.
+  Let U ⊆ V
   Then U is a subspace of V iff
     (additive identity) 0 ∈ U;
     (closed under addition) for all u ∈ U and w ∈ U, u + w ∈ U;
-    (closed under scalar multiplication) for all a ∈ F and u ∈ U, a • u ∈ U.
+    (closed under scalar multiplication) for all a ∈ F and u ∈ U, a • u ∈ U
 Proof
   First suppose U is a subspace of V
     By 1.33, (additive identity)–(closed under scalar multiplication) hold, as desired
@@ -48,10 +48,10 @@ Proof
 
 
 Theorem subspace_neg
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Let u ∈ U.
-  Then -u ∈ U.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Let u ∈ U
+  Then -u ∈ U
 Proof
   By 1.34, for all a ∈ F and v ∈ U, a • v ∈ U
     := ((subspace_iff U).mp ‹Subspace U›).2.2
@@ -59,10 +59,10 @@ Proof
     := by rw [← neg_one_smul u]; exact this (-1) u ‹u ∈ U›
 
 Theorem subspace_sub
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Let u, w ∈ U.
-  Then u - w ∈ U.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Let u, w ∈ U
+  Then u - w ∈ U
 Proof
   By subspace_neg, -w ∈ U
     := subspace_neg ‹Subspace U› ‹w ∈ U›
@@ -72,11 +72,11 @@ Proof
     := this u ‹u ∈ U› (-w) ‹-w ∈ U›
 
 Theorem subspace_sum
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Let m ∈ ℕ and w : Fin m → V.
-  Suppose for all k ∈ Fin m, w k ∈ U.
-  Then ∑ k, w k ∈ U.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Let m ∈ ℕ and w : Fin m → V
+  Suppose for all k ∈ Fin m, w k ∈ U
+  Then ∑ k, w k ∈ U
 Proof
   By 1.34, 0 ∈ U ∧ (∀ u ∈ U, ∀ v ∈ U, u + v ∈ U) ∧
       (∀ a : F, ∀ u ∈ U, a • u ∈ U)
@@ -86,16 +86,16 @@ Proof
       (fun k _ ↦ ‹∀ k, w k ∈ U› k)
 
 Definition 1.36 sum_space (sum of subspaces)
-  Let m ∈ ℕ and U : Fin m → Set V.
-  Define sum_space U = {u : V | ∃ w : Fin m → V, (∀ k, w k ∈ U k) ∧ u = ∑ k, w k}.
+  Let m ∈ ℕ and U : Fin m → Set V
+  Define sum_space U = {u : V | ∃ w : Fin m → V, (∀ k, w k ∈ U k) ∧ u = ∑ k, w k}
 
 Theorem 1.40 sum_smallest (sum of subspaces is the smallest containing subspace)
-  Let m ∈ ℕ and U : Fin m → Set V.
-  Suppose for all k ∈ Fin m, (U k) is a subspace of V.
+  Let m ∈ ℕ and U : Fin m → Set V
+  Suppose for all k ∈ Fin m, (U k) is a subspace of V
   Then (sum_space U) is a subspace of V ∧
     (∀ k, U k ⊆ sum_space U) ∧
     (for all W ⊆ V such that W is a subspace of V,
-      (∀ k, U k ⊆ W) → sum_space U ⊆ W).
+      (∀ k, U k ⊆ W) → sum_space U ⊆ W)
 Proof
   We claim that 0 ∈ sum_space U
     We claim that for all k ∈ Fin m, 0 ∈ U k
@@ -199,15 +199,15 @@ Proof
     := ⟨‹Subspace (sum_space U)›, ‹∀ k, U k ⊆ sum_space U›, this⟩
 
 Definition 1.41 direct_sum (direct sum)
-  Let m ∈ ℕ and U : Fin m → Set V.
+  Let m ∈ ℕ and U : Fin m → Set V
   U is a direct sum iff
-    ∀ u ∈ sum_space U, ∃! w : Fin m → V, (∀ k, w k ∈ U k) ∧ u = ∑ k, w k.
+    ∀ u ∈ sum_space U, ∃! w : Fin m → V, (∀ k, w k ∈ U k) ∧ u = ∑ k, w k
 
 Theorem 1.45 direct_sum_iff (condition for a direct sum)
-  Let m ∈ ℕ and U : Fin m → Set V.
-  Suppose for all k ∈ Fin m, (U k) is a subspace of V.
+  Let m ∈ ℕ and U : Fin m → Set V
+  Suppose for all k ∈ Fin m, (U k) is a subspace of V
   Then (U is a direct sum) ↔
-    ∀ w : Fin m → V, (∀ k, w k ∈ U k) → (∑ k, w k) = 0 → ∀ k, w k = 0.
+    ∀ w : Fin m → V, (∀ k, w k ∈ U k) → (∑ k, w k) = 0 → ∀ k, w k = 0
 Proof
   First suppose U is a direct sum
     We claim that for all k ∈ Fin m, 0 ∈ U k
@@ -269,9 +269,9 @@ Proof
         := funext this
 
 Theorem 1.46 direct_sum_two_iff (direct sum of two subspaces)
-  Let U, W ⊆ V.
-  Suppose U is a subspace of V and W is a subspace of V.
-  Then (![U, W] is a direct sum) ↔ U ∩ W = {0}.
+  Let U, W ⊆ V
+  Suppose U is a subspace of V and W is a subspace of V
+  Then (![U, W] is a direct sum) ↔ U ∩ W = {0}
 Proof
   We have for all k ∈ Fin 2, (![U, W] k) is a subspace of V using forall_two
     := (forall_two _).mpr ⟨‹Subspace U›, ‹Subspace W›⟩

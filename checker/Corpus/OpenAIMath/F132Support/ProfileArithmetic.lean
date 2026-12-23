@@ -21,11 +21,11 @@ def normalizedMax (M : ℝ) (n : ℕ) (s₀ s₁ : ℝ) : ℝ :=
   if 0 < M then max (s₀ / M ^ n) (s₁ / M ^ (n + 1)) else 0
 
 Lemma normalizedMax_nonneg
-  Let M, s₀, s₁ ∈ ℝ.
-  Let n ∈ ℕ.
-  Suppose 0 < M.
-  Suppose 0 ≤ s₀.
-  Then 0 ≤ normalizedMax M n s₀ s₁.
+  Let M, s₀, s₁ ∈ ℝ
+  Let n ∈ ℕ
+  Suppose 0 < M
+  Suppose 0 ≤ s₀
+  Then 0 ≤ normalizedMax M n s₀ s₁
 Proof
   By power_positive, 0 < M ^ n
     := power_positive (n := n) ‹0 < M›
@@ -37,10 +37,10 @@ Proof
     := by linarith
 
 Lemma le_normalizedMax_zero
-  Let M, s₀, s₁ ∈ ℝ.
-  Let n ∈ ℕ.
-  Suppose 0 < M.
-  Then s₀ ≤ normalizedMax M n s₀ s₁ ⋅ M ^ n.
+  Let M, s₀, s₁ ∈ ℝ
+  Let n ∈ ℕ
+  Suppose 0 < M
+  Then s₀ ≤ normalizedMax M n s₀ s₁ ⋅ M ^ n
 Proof
   By power_positive, 0 < M ^ n
     := power_positive (n := n) ‹0 < M›
@@ -50,10 +50,10 @@ Proof
     := (divide_le_iff _ _ ‹0 < M ^ n›).mp this
 
 Lemma le_normalizedMax_one
-  Let M, s₀, s₁ ∈ ℝ.
-  Let n ∈ ℕ.
-  Suppose 0 < M.
-  Then s₁ ≤ normalizedMax M n s₀ s₁ ⋅ M ^ (n + 1).
+  Let M, s₀, s₁ ∈ ℝ
+  Let n ∈ ℕ
+  Suppose 0 < M
+  Then s₁ ≤ normalizedMax M n s₀ s₁ ⋅ M ^ (n + 1)
 Proof
   By power_positive, 0 < M ^ (n + 1)
     := power_positive (n := n + 1) ‹0 < M›
@@ -63,12 +63,12 @@ Proof
     := (divide_le_iff _ _ ‹0 < M ^ (n + 1)›).mp this
 
 Lemma normalizedMax_le
-  Let M, s₀, s₁, u ∈ ℝ.
-  Let n ∈ ℕ.
-  Suppose 0 < M.
-  Suppose s₀ ≤ u ⋅ M ^ n.
-  Suppose s₁ ≤ u ⋅ M ^ (n + 1).
-  Then normalizedMax M n s₀ s₁ ≤ u.
+  Let M, s₀, s₁, u ∈ ℝ
+  Let n ∈ ℕ
+  Suppose 0 < M
+  Suppose s₀ ≤ u ⋅ M ^ n
+  Suppose s₁ ≤ u ⋅ M ^ (n + 1)
+  Then normalizedMax M n s₀ s₁ ≤ u
 Proof
   By power_positive, 0 < M ^ n
     := power_positive (n := n) ‹0 < M›
@@ -82,27 +82,27 @@ Proof
     := by simp only [normalizedMax, ite_eq_left ‹0 < M›]; exact (maximum_le _ _ _).mpr ⟨‹s₀ / M ^ n ≤ u›, this⟩
 
 Lemma raw_profiles_step
-  Let M, r, ε, u, v, p ∈ ℝ.
-  Suppose 0 < M.
-  Suppose 0 ≤ p.
-  Suppose 0 ≤ u.
-  Suppose 0 ≤ v.
-  Suppose 0 ≤ r.
-  Suppose r ≤ ε ⋅ M.
-  Suppose 16 ≤ ε ⋅ M.
-  Let s₀, s₁, j₀, j₁, s₀', s₁', j₀', j₁' ∈ ℝ.
-  Suppose s₀ ≤ u ⋅ p.
-  Suppose s₁ ≤ u ⋅ (p ⋅ M).
-  Suppose j₀ ≤ v ⋅ p.
-  Suppose j₁ ≤ v ⋅ (p ⋅ M).
-  Suppose s₀' ≤ 16 ⋅ s₀ + s₁ + 3 ⋅ j₁.
-  Suppose s₁' ≤ M ^ 2 ⋅ s₀ + r ⋅ s₁.
-  Suppose j₀' ≤ 16 ⋅ s₀ + 3 ⋅ j₁.
-  Suppose j₁' ≤ M ^ 2 ⋅ j₀ + r ⋅ s₁.
+  Let M, r, ε, u, v, p ∈ ℝ
+  Suppose 0 < M
+  Suppose 0 ≤ p
+  Suppose 0 ≤ u
+  Suppose 0 ≤ v
+  Suppose 0 ≤ r
+  Suppose r ≤ ε ⋅ M
+  Suppose 16 ≤ ε ⋅ M
+  Let s₀, s₁, j₀, j₁, s₀', s₁', j₀', j₁' ∈ ℝ
+  Suppose s₀ ≤ u ⋅ p
+  Suppose s₁ ≤ u ⋅ (p ⋅ M)
+  Suppose j₀ ≤ v ⋅ p
+  Suppose j₁ ≤ v ⋅ (p ⋅ M)
+  Suppose s₀' ≤ 16 ⋅ s₀ + s₁ + 3 ⋅ j₁
+  Suppose s₁' ≤ M ^ 2 ⋅ s₀ + r ⋅ s₁
+  Suppose j₀' ≤ 16 ⋅ s₀ + 3 ⋅ j₁
+  Suppose j₁' ≤ M ^ 2 ⋅ j₀ + r ⋅ s₁
   Then s₀' ≤ ((1 + ε) ⋅ u + 3 ⋅ v) ⋅ (p ⋅ M) ∧
       s₁' ≤ ((1 + ε) ⋅ u + 3 ⋅ v) ⋅ (p ⋅ M ⋅ M) ∧
       j₀' ≤ (ε ⋅ u + 3 ⋅ v) ⋅ (p ⋅ M) ∧
-      j₁' ≤ (ε ⋅ u + 3 ⋅ v) ⋅ (p ⋅ M ⋅ M).
+      j₁' ≤ (ε ⋅ u + 3 ⋅ v) ⋅ (p ⋅ M ⋅ M)
 Proof
   By multiply_le_left, 16 ⋅ s₀ ≤ 16 ⋅ (u ⋅ p)
     := multiply_le_left ‹s₀ ≤ u ⋅ p› (by norm_num)
@@ -148,19 +148,19 @@ Proof
     := ⟨‹s₀' ≤ ((1 + ε) ⋅ u + 3 ⋅ v) ⋅ (p ⋅ M)›, ‹s₁' ≤ ((1 + ε) ⋅ u + 3 ⋅ v) ⋅ (p ⋅ M ⋅ M)›, ‹j₀' ≤ (ε ⋅ u + 3 ⋅ v) ⋅ (p ⋅ M)›, this⟩
 
 Lemma normalized_profile_components
-  Let M, r ∈ ℝ.
-  Let n ∈ ℕ.
-  Suppose 0 < M.
-  Suppose 0 ≤ r.
-  Let s₀, s₁, j₀, j₁, s₀', s₁', j₀', j₁' ∈ ℝ.
-  Suppose s₀' ≤ 16 ⋅ s₀ + s₁ + 3 ⋅ j₁.
-  Suppose s₁' ≤ M ^ 2 ⋅ s₀ + r ⋅ s₁.
-  Suppose j₀' ≤ 16 ⋅ s₀ + 3 ⋅ j₁.
-  Suppose j₁' ≤ M ^ 2 ⋅ j₀ + r ⋅ s₁.
+  Let M, r ∈ ℝ
+  Let n ∈ ℕ
+  Suppose 0 < M
+  Suppose 0 ≤ r
+  Let s₀, s₁, j₀, j₁, s₀', s₁', j₀', j₁' ∈ ℝ
+  Suppose s₀' ≤ 16 ⋅ s₀ + s₁ + 3 ⋅ j₁
+  Suppose s₁' ≤ M ^ 2 ⋅ s₀ + r ⋅ s₁
+  Suppose j₀' ≤ 16 ⋅ s₀ + 3 ⋅ j₁
+  Suppose j₁' ≤ M ^ 2 ⋅ j₀ + r ⋅ s₁
   Then s₀' / M ^ (n + 1) ≤ (1 + 16 / M) ⋅ normalizedMax M n s₀ s₁ + 3 ⋅ normalizedMax M n j₀ j₁ ∧
       s₁' / M ^ (n + 1 + 1) ≤ (1 + r / M) ⋅ normalizedMax M n s₀ s₁ ∧
       j₀' / M ^ (n + 1) ≤ (16 / M) ⋅ normalizedMax M n s₀ s₁ + 3 ⋅ normalizedMax M n j₀ j₁ ∧
-      j₁' / M ^ (n + 1 + 1) ≤ (r / M) ⋅ normalizedMax M n s₀ s₁ + normalizedMax M n j₀ j₁.
+      j₁' / M ^ (n + 1 + 1) ≤ (r / M) ⋅ normalizedMax M n s₀ s₁ + normalizedMax M n j₀ j₁
 Proof
   Let u = normalizedMax M n s₀ s₁
   Let v = normalizedMax M n j₀ j₁
@@ -224,23 +224,23 @@ Proof
     := ⟨‹s₀' / M ^ (n + 1) ≤ (1 + 16 / M) ⋅ u + 3 ⋅ v›, ‹s₁' / M ^ (n + 1 + 1) ≤ (1 + r / M) ⋅ u›, ‹j₀' / M ^ (n + 1) ≤ (16 / M) ⋅ u + 3 ⋅ v›, this⟩
 
 Lemma normalized_profiles_step
-  Let M, r, ε ∈ ℝ.
-  Let n ∈ ℕ.
-  Suppose 0 < M.
-  Suppose 0 ≤ r.
-  Suppose r / M ≤ ε.
-  Suppose 16 / M ≤ ε.
-  Let s₀, s₁, j₀, j₁, s₀', s₁', j₀', j₁' ∈ ℝ.
-  Suppose 0 ≤ s₀.
-  Suppose 0 ≤ j₀.
-  Suppose s₀' ≤ 16 ⋅ s₀ + s₁ + 3 ⋅ j₁.
-  Suppose s₁' ≤ M ^ 2 ⋅ s₀ + r ⋅ s₁.
-  Suppose j₀' ≤ 16 ⋅ s₀ + 3 ⋅ j₁.
-  Suppose j₁' ≤ M ^ 2 ⋅ j₀ + r ⋅ s₁.
+  Let M, r, ε ∈ ℝ
+  Let n ∈ ℕ
+  Suppose 0 < M
+  Suppose 0 ≤ r
+  Suppose r / M ≤ ε
+  Suppose 16 / M ≤ ε
+  Let s₀, s₁, j₀, j₁, s₀', s₁', j₀', j₁' ∈ ℝ
+  Suppose 0 ≤ s₀
+  Suppose 0 ≤ j₀
+  Suppose s₀' ≤ 16 ⋅ s₀ + s₁ + 3 ⋅ j₁
+  Suppose s₁' ≤ M ^ 2 ⋅ s₀ + r ⋅ s₁
+  Suppose j₀' ≤ 16 ⋅ s₀ + 3 ⋅ j₁
+  Suppose j₁' ≤ M ^ 2 ⋅ j₀ + r ⋅ s₁
   Then normalizedMax M (n + 1) s₀' s₁' ≤
         (1 + ε) ⋅ normalizedMax M n s₀ s₁ + 3 ⋅ normalizedMax M n j₀ j₁ ∧
       normalizedMax M (n + 1) j₀' j₁' ≤
-        ε ⋅ normalizedMax M n s₀ s₁ + 3 ⋅ normalizedMax M n j₀ j₁.
+        ε ⋅ normalizedMax M n s₀ s₁ + 3 ⋅ normalizedMax M n j₀ j₁
 Proof
   Let u = normalizedMax M n s₀ s₁
   Let v = normalizedMax M n j₀ j₁

@@ -11,12 +11,12 @@ arta_book
 
 
 Lemma 4.1 quantitative_profiles (quantitative sensitivity profiles)
-  Let d, M ∈ ℕ.
-  Suppose 1 ≤ d and 9 ^ (d + 1) ≤ M.
-  Let T : RegularTournament M and A : GoodLabeling T.toTournament (Nat.ceil (Real.sqrt M)).
-  Let ℓ ∈ ℕ and b ∈ Bool.
-  Suppose ℓ ≤ d.
-  Then S d ℓ A b ≤ 2 ⋅ (d + 2) ⋅ M ^ (ℓ + b.toNat).
+  Let d, M ∈ ℕ
+  Suppose 1 ≤ d and 9 ^ (d + 1) ≤ M
+  Let T : RegularTournament M and A : GoodLabeling T.toTournament (Nat.ceil (Real.sqrt M))
+  Let ℓ ∈ ℕ and b ∈ Bool
+  Suppose ℓ ≤ d
+  Then S d ℓ A b ≤ 2 ⋅ (d + 2) ⋅ M ^ (ℓ + b.toNat)
 Proof
   By parameter_ge_eighty_one, 81 ≤ M
     := parameter_ge_eighty_one ‹1 ≤ d› ‹9 ^ (d + 1) ≤ M›

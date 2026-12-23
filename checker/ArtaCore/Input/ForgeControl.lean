@@ -24,7 +24,7 @@ elab "#forge_control" : command => liftTermElabM do
   let zeroEq ← mkEq (mkNatLit 0) (mkNatLit 0)
   let (ctx, _) ← (addVariable {} `h zeroEq).run' {}
   let text (formula : String) :=
-    s!"Theorem forge\n  Suppose {formula}.\n  Then 0 = 0.\nProof\n  Then 0 = 0, as desired\n    := rfl\n"
+    s!"Theorem forge\n  Suppose {formula}\n  Then 0 = 0\nProof\n  Then 0 = 0, as desired\n    := rfl\n"
   runAsRunner interface (text "0 = 0") zeroEq ctx
   logInfo "FORGE_CONTROL_ACCEPTED: the plain heading passes the runner's checks"
   -- As a runner reports a refused original: an error, so `lean` exits 1.

@@ -57,7 +57,7 @@ budget it exhausts included, reported as a collected warning, after which its st
 it but for its messages, and its goal is admitted. Otherwise it declines, and the sentence's
 own elaborators run. Final (`no_fallback`), so that a sentence is never elaborated twice. -/
 @[no_fallback] def collectSentence : Tactic := fun stx => do
-  unless collecting (← getOptions) && (← read).recover do throwUnsupportedSyntax
+  unless collecting (← getEnv) (← getOptions) && (← read).recover do throwUnsupportedSyntax
   let some here := stx.getPos? | throwUnsupportedSyntax
   let marker := here.byteIdx + 1
   if (← getOptions).get collectingSentenceAt 0 == marker then throwUnsupportedSyntax
@@ -91,7 +91,7 @@ an error. -/
 @[tactic unreadSentence] def elabUnreadSentence : Tactic := fun stx => do
   let error := stx[1]
   let message := m!"this sentence does not parse: {error.getAtomVal}"
-  unless collecting (← getOptions) do throwErrorAt error message
+  unless collecting (← getEnv) (← getOptions) do throwErrorAt error message
   let note := if ← admitMainGoal then
       m!"\nIt and the rest of its block are skipped, and its goal is admitted."
     else m!"\nIt and the rest of its block are skipped."
@@ -143,7 +143,7 @@ after its sentences. Outside collect mode, Lean's own `unsolved goals` is an err
 A declaration already so elaborated, or not a ArtaReader proof, declines. -/
 @[command_elab Lean.Parser.Command.declaration]
 def collectOpenGoalsAtEnd : CommandElab := fun stx => do
-  unless collecting (← getOptions) do throwUnsupportedSyntax
+  unless collecting (← getEnv) (← getOptions) do throwUnsupportedSyntax
   let some collected ← withOpenGoalsCollected? stx | throwUnsupportedSyntax
   elabCommand collected
 

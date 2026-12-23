@@ -9,24 +9,24 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 section Duality
 
-Throughout, let V be a vector space over F.
-Throughout, let W be a vector space over F.
+Throughout, let V be a vector space over F
+Throughout, let W be a vector space over F
 
 Definition 3.108 linear_functionals (linear functional)
-  Define linear_functionals = LinearMap V F.
+  Define linear_functionals = LinearMap V F
 
 Definition 3.110 Dual (dual space)
-  Define Dual = LinearMap V F.
+  Define Dual = LinearMap V F
 
 attribute [reducible] linear_functionals Dual
 
 section DualOperations
 
 Theorem scalar_dimension
-  F is finite-dimensional ∧ dim F = 1.
+  F is finite-dimensional ∧ dim F = 1
 Proof
   Define e = fun _ : Fin 1 ↦ (1 : F)
   We claim that (∀ a : Fin 1 → F, (∑ j, a j • e j) = a 0)
@@ -60,10 +60,10 @@ Proof
     := ⟨⟨1, e, this.2⟩, dim_eq_length this⟩
 
 Theorem linear_map_sum_apply
-  Let X be a vector space over F.
-  Let Y be a vector space over F.
-  Let n ∈ ℕ and T : Fin n → LinearMap X Y and a : Fin n → F and x ∈ X.
-  Then (∑ j, a j • T j) x = ∑ j, a j • T j x.
+  Let X be a vector space over F
+  Let Y be a vector space over F
+  Let n ∈ ℕ and T : Fin n → LinearMap X Y and a : Fin n → F and x ∈ X
+  Then (∑ j, a j • T j) x = ∑ j, a j • T j x
 Proof
   By map_zero_apply, (0 : LinearMap X Y) x = 0
     := map_zero_apply x
@@ -79,13 +79,13 @@ Proof
       sum_equal (S := Finset.univ) (fun j _ ↦ this j)]
 
 Theorem maps_agree_on_basis
-  Let X be a vector space over F.
-  Let Y be a vector space over F.
-  Let n ∈ ℕ and v : Fin n → X.
-  Suppose v is a basis of X.
-  Let S and T be linear maps from X to Y.
-  Suppose ∀ j, S (v j) = T (v j).
-  Then S = T.
+  Let X be a vector space over F
+  Let Y be a vector space over F
+  Let n ∈ ℕ and v : Fin n → X
+  Suppose v is a basis of X
+  Let S and T be linear maps from X to Y
+  Suppose ∀ j, S (v j) = T (v j)
+  Then S = T
 Proof
   Define image = fun j ↦ T (v j)
   By 3.4, ∃! R : LinearMap X Y, ∀ j, R (v j) = T (v j)
@@ -94,9 +94,9 @@ Proof
     := Arta.Almanac.Logic.unique_equal this ‹∀ j, S (v j) = T (v j)› (fun _ ↦ rfl)
 
 Theorem 3.111 dim_dual (dimension of the dual space)
-  Suppose V is finite-dimensional.
+  Suppose V is finite-dimensional
   Then (Set.univ : Set (Dual (V := V))) is finite-dimensional ∧
-    dim (Set.univ : Set (Dual (V := V))) = dim V.
+    dim (Set.univ : Set (Dual (V := V))) = dim V
 Proof
   By scalar_dimension, F is finite-dimensional
     := scalar_dimension.1
@@ -117,10 +117,10 @@ Proof
       dim (Set.univ : Set Dual) = dim V ⋅ dim F›.1, this⟩
 
 Definition 3.112 dualBasis (dual basis)
-  Let n ∈ ℕ and v : Fin n → V.
+  Let n ∈ ℕ and v : Fin n → V
   Define dualBasis v to be the unique φ ∈ Fin n → Dual (V := V) such that
     ((v is a basis of V) → ∀ j k, φ j (v k) = if k = j then 1 else 0) ∧
-    (¬ (v is a basis of V) → φ = 0).
+    (¬ (v is a basis of V) → φ = 0)
 Proof of existence and uniqueness
   Define coordinates = fun j k : Fin n ↦ if k = j then (1 : F) else 0
   We consider the cases of v is a basis of V
@@ -175,18 +175,18 @@ Proof of existence and uniqueness
         := this.2 ‹¬ IsBasis v Set.univ›
 
 Theorem dualBasis_apply
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is a basis of V.
-  Let j, k ∈ Fin n.
-  Then dualBasis v j (v k) = if k = j then 1 else 0.
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is a basis of V
+  Let j, k ∈ Fin n
+  Then dualBasis v j (v k) = if k = j then 1 else 0
 Proof
   By 3.112, dualBasis v j (v k) = if k = j then 1 else 0
     := (dualBasis_spec v).1 ‹IsBasis v Set.univ› j k
 
 Theorem 3.114 dualBasis_coefficients (dual basis gives coefficients for linear combination)
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is a basis of V.
-  Then ∀ x : V, x = ∑ j, (dualBasis v j) x • v j.
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is a basis of V
+  Then ∀ x : V, x = ∑ j, (dualBasis v j) x • v j
 Proof
   Let x ∈ V
   By 2.28, ∃! a : Fin n → F, x = ∑ k, a k • v k
@@ -217,10 +217,10 @@ Proof
     := ‹x = ∑ k, a k • v k›.trans this
 
 Theorem 3.116 dualBasis_isBasis (dual basis is a basis of the dual space)
-  Suppose V is finite-dimensional.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is a basis of V.
-  Then (dualBasis v) is a basis of (Set.univ : Set Dual).
+  Suppose V is finite-dimensional
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is a basis of V
+  Then (dualBasis v) is a basis of (Set.univ : Set Dual)
 Proof
   We claim that ((dualBasis v) is linearly independent)
     Let a ∈ Fin n → F
@@ -254,9 +254,9 @@ Proof
       this ‹LinIndep (dualBasis v)›
 
 Definition 3.118 dualMap (dual map)
-  Let T be a linear map from V to W.
+  Let T be a linear map from V to W
   Define dualMap T to be the unique S ∈ LinearMap (Dual (V := W)) (Dual (V := V)) such that
-    ∀ φ : Dual (V := W), S φ = φ ⋅ T.
+    ∀ φ : Dual (V := W), S φ = φ ⋅ T
 Proof of existence and uniqueness
   We claim that (∀ φ ψ : Dual (V := W), (φ + ψ) ⋅ T = φ ⋅ T + ψ ⋅ T)
     Let φ, ψ ∈ Dual (V := W)
@@ -294,13 +294,13 @@ Proof of existence and uniqueness
       := linear_map_ext this
 
 Theorem 3.120 dualMap_algebraic (algebraic properties of dual maps)
-  Let U be a vector space over F.
-  Let T be a linear map from V to W.
+  Let U be a vector space over F
+  Let T be a linear map from V to W
   Then the following hold:
     (a) ∀ S : LinearMap V W, dualMap (S + T) = dualMap S + dualMap T;
     (b) ∀ a : F, dualMap (a • T) = a • dualMap T;
     (c) ∀ S : LinearMap W U,
-      dualMap (S ⋅ T) = dualMap T ⋅ dualMap S.
+      dualMap (S ⋅ T) = dualMap T ⋅ dualMap S
 Proof
   We claim that (∀ S : LinearMap V W, dualMap (S + T) = dualMap S + dualMap T)
     Let S ∈ LinearMap V W
@@ -354,12 +354,12 @@ Proof
     := linear_map_ext this
 
 Definition 3.121 annihilator (annihilator)
-  Let U ⊆ V.
-  Define annihilator U = {φ : Dual (V := V) | ∀ u ∈ U, φ u = 0}.
+  Let U ⊆ V
+  Define annihilator U = {φ : Dual (V := V) | ∀ u ∈ U, φ u = 0}
 
 Theorem 3.124 annihilator_subspace (the annihilator is a subspace)
-  Let U ⊆ V.
-  Then (annihilator U) is a subspace of Dual.
+  Let U ⊆ V
+  Then (annihilator U) is a subspace of Dual
 Proof
   We claim that (∀ u ∈ U, (0 : Dual) u = 0)
     Let u ∈ U
@@ -388,11 +388,11 @@ Proof
       ‹∀ φ ∈ annihilator U, ∀ ψ ∈ annihilator U, φ + ψ ∈ annihilator U›, this⟩
 
 Theorem extend_linear_map
-  Suppose V is finite-dimensional.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Let S be a linear map from U to W.
-  Then ∃ T : LinearMap V W, ∀ u : U, T u.val = S u.
+  Suppose V is finite-dimensional
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Let S be a linear map from U to W
+  Then ∃ T : LinearMap V W, ∀ u : U, T u.val = S u
 Proof
   By 2.25, U is finite-dimensional
     := subspace_finite_dimensional ‹IsFiniteDimensional V› ‹Subspace U›
@@ -452,10 +452,10 @@ Proof
     := ⟨T, this⟩
 
 Theorem 3.125 dim_annihilator (dimension of the annihilator)
-  Suppose V is finite-dimensional.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Then dim (annihilator U) = (dim V : ℤ) - dim U.
+  Suppose V is finite-dimensional
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Then dim (annihilator U) = (dim V : ℤ) - dim U
 Proof
   Choose i ∈ LinearMap U V such that
       ∀ u : U, i u = u.val
@@ -522,12 +522,12 @@ Proof
     := by omega
 
 Theorem 3.127 annihilator_eq_iff (condition for the annihilator to equal {0} or the whole space)
-  Suppose V is finite-dimensional.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
+  Suppose V is finite-dimensional
+  Let U ⊆ V
+  Suppose U is a subspace of V
   Then the following hold:
     (a) annihilator U = {0} ↔ U = Set.univ;
-    (b) annihilator U = Set.univ ↔ U = {0}.
+    (b) annihilator U = Set.univ ↔ U = {0}
 Proof
   By 3.124, (annihilator U) is a subspace of Dual
     := annihilator_subspace U
@@ -578,12 +578,12 @@ Proof
     := ⟨‹annihilator U = {0} ↔ U = Set.univ›, this⟩
 
 Theorem 3.128 null_dualMap (the null space of the dual map)
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Let T be a linear map from V to W
   Then the following hold:
     (a) null (dualMap T) = annihilator (range T);
     (b) (dim (null (dualMap T)) : ℤ) =
-      (dim (null T) : ℤ) + (dim W : ℤ) - (dim V : ℤ).
+      (dim (null T) : ℤ) + (dim W : ℤ) - (dim V : ℤ)
 Proof
   We claim that (null (dualMap T) = annihilator (range T))
     We claim that (null (dualMap T) ⊆ annihilator (range T))
@@ -631,9 +631,9 @@ Proof
     := ⟨‹null (dualMap T) = annihilator (range T)›, this⟩
 
 Theorem 3.129 surjective_iff_dual_injective (surjectivity is equivalent to injectivity of the dual)
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Let T be a linear map from V to W.
-  Then (T is surjective) ↔ ((dualMap T) is injective).
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Let T be a linear map from V to W
+  Then (T is surjective) ↔ ((dualMap T) is injective)
 Proof
   We have (T is surjective) ↔ range T = Set.univ using range_eq_univ
     := range_eq_univ T
@@ -652,11 +652,11 @@ Proof
       ‹annihilator (range T) = {0} ↔ null (dualMap T) = {0}›, this]
 
 Theorem subspaces_equal_of_dimension
-  Let A, B ⊆ V.
-  Suppose A is a subspace of V and B is a subspace of V.
-  Suppose A is finite-dimensional and B is finite-dimensional.
-  Suppose A ⊆ B and dim A = dim B.
-  Then A = B.
+  Let A, B ⊆ V
+  Suppose A is a subspace of V and B is a subspace of V
+  Suppose A is finite-dimensional and B is finite-dimensional
+  Suppose A ⊆ B and dim A = dim B
+  Then A = B
 Proof
   Choose n ∈ ℕ such that ∃ u : Fin n → V, u is a basis of A using finite_basis
     := finite_basis ‹IsFiniteDimensional A›
@@ -711,11 +711,11 @@ Proof
     := Arta.Almanac.Sets.subset_antisymm ‹A ⊆ B› this
 
 Theorem 3.130 range_dualMap (the range of the dual map)
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Let T be a linear map from V to W
   Then the following hold:
     (a) dim (range (dualMap T)) = dim (range T);
-    (b) range (dualMap T) = annihilator (null T).
+    (b) range (dualMap T) = annihilator (null T)
 Proof
   By 3.111, (Set.univ : Set (Dual (V := W))) is finite-dimensional ∧
       dim (Set.univ : Set (Dual (V := W))) = dim W
@@ -772,9 +772,9 @@ Proof
     := ⟨‹dim (range (dualMap T)) = dim (range T)›, this⟩
 
 Theorem 3.131 injective_iff_dual_surjective (injectivity is equivalent to surjectivity of the dual)
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Let T be a linear map from V to W.
-  Then (T is injective) ↔ ((dualMap T) is surjective).
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Let T be a linear map from V to W
+  Then (T is injective) ↔ ((dualMap T) is surjective)
 Proof
   We have (T is injective) ↔ null T = {0} using 3.15
     := injective_iff_null T
@@ -794,11 +794,11 @@ Proof
       ‹annihilator (null T) = Set.univ ↔ range (dualMap T) = Set.univ›, this]
 
 Theorem 3.132 matrixOf_dualMap (matrix of the dual map is transpose of the matrix)
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Let m, n ∈ ℕ and v : Fin n → V and w : Fin m → W.
-  Suppose v is a basis of V and w is a basis of W.
-  Let T be a linear map from V to W.
-  Then matrixOf (dualMap T) (dualBasis w) (dualBasis v) = transpose (matrixOf T v w).
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Let m, n ∈ ℕ and v : Fin n → V and w : Fin m → W
+  Suppose v is a basis of V and w is a basis of W
+  Let T be a linear map from V to W
+  Then matrixOf (dualMap T) (dualBasis w) (dualBasis v) = transpose (matrixOf T v w)
 Proof
   Define A = matrixOf T v w
   Define C = matrixOf (dualMap T) (dualBasis w) (dualBasis v)
@@ -854,8 +854,8 @@ end DualOperations
 end Duality
 
 Theorem 3.133 colRank_eq_rowRank_by_duality (column rank equals row rank)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F.
-  Then colRank A = rowRank A.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F
+  Then colRank A = rowRank A
 Proof
   Define v = fun k : Fin n ↦ fun j : Fin n ↦ if j = k then (1 : F) else 0
   Define w = fun k : Fin m ↦ fun j : Fin m ↦ if j = k then (1 : F) else 0

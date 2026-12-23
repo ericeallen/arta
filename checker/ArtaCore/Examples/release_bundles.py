@@ -461,8 +461,9 @@ def index(runs: dict[str, Run], commit: str, directory: Path) -> str:
         f"The examples {PARSER_RECORD_EXAMPLES} have the parser's detailed record, and a JSON "
         "comparison with an earlier hand-built tree. The others have the compact record and JSON of the "
         "driver that checked them. Both describe the tree parsed from the published bytes.\n\n"
-        "To trace a sentence, look up its line in `source-map.tsv`, and find that integer path "
-        "in the judgment list of `checker-record.txt`. The skeleton names the same child edges "
+        "To trace a sentence, find its line in `original.lean`, look up that number under `before_line` "
+        "in `source-map.tsv`, and find the row's integer path in the judgment list of "
+        "`checker-record.txt`. The skeleton names the same child edges "
         "by role. `root` is `#[]`, and each child appends its zero-based index.\n\n"
         "## How they were checked\n\n"
         f"Arta Lean checked every example at commit `{commit}`, and accepted each one. For each example:\n\n"
@@ -505,8 +506,8 @@ def index(runs: dict[str, Run], commit: str, directory: Path) -> str:
         f"{total_nodes} proof-judgment nodes of the core proofs.\n\n"
         "## Scope of the check\n\n"
         "The Arta Lean manuscript parser and checker cover the fragment that these proofs use. The checker "
-        "relies on the formula reader and on the declarations and "
-        "closer theories listed below. A closer may search the environment. The checker confines "
+        "relies on the formula reader, on the libraries listed below and on the "
+        "closer theories in each folder's `closers.txt`. A closer may search the environment. The checker confines "
         "the term it returns to the permitted declarations.\n")
 
 

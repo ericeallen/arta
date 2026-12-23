@@ -14,7 +14,7 @@ private def fixture : TermElabM Interface := do
   return {i with rawKinds := i.rawKinds.insert `«term_∈_» |>.insert `Lean.«term∀__,_» |>.insert `Lean.«binderPred∈_»}
 
 private def checked (i : Interface) (goalText body : String) (declared : String := goalText) : TermElabM Expr := do
-  let source := s!"Theorem spelling\n  Then {goalText}.\nProof\n{body}\n"
+  let source := s!"Theorem spelling\n  Then {goalText}\nProof\n{body}\n"
   let ctx := {Parser.readingContext i {} with recordDerivation := true}
   let goal ← ctx.readWritten (.text declared) (some (.sort .zero)) |>.run' {}
   let parsed ← Parser.parseProof source (some (i, goal))
@@ -133,7 +133,7 @@ run_cmd liftTermElabM do
   withLocalDeclD `limit (mkConst ``Nat) fun limit => do
     let c := Parser.readingContext i (← getLCtx)
     let goal ← (c.readWritten (.text "∃ old : ℕ, old = limit") (some (.sort .zero))).run' {}
-    let source := "Theorem bound\n  Then ∃ fresh : ℕ, fresh = limit.\nProof\n" ++
+    let source := "Theorem bound\n  Then ∃ fresh : ℕ, fresh = limit\nProof\n" ++
       "  Take fresh = limit\n  Then limit = limit := rfl\n"
     let standing := ({} : FVarIdSet).insert limit.fvarId!
     let manuscript ← Parser.parseManuscript i source goal {standing}

@@ -18,15 +18,15 @@ attribute [local phrase "p is a polynomial"] PolynomialFunction
 attribute [local phrase "p is monic"] monic
 
 variable {F : Type*}
-Throughout, suppose _root_.Field F.
+Throughout, suppose _root_.Field F
 
 Theorem scalar_convolution
-  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F.
-  Let κ : (Fin (m + 1) × Fin (n + 1)) → Fin (m + n + 1).
-  Suppose ∀ ij, (κ ij).val = ij.1.val + ij.2.val.
-  Let z ∈ F.
+  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F
+  Let κ : (Fin (m + 1) × Fin (n + 1)) → Fin (m + n + 1)
+  Suppose ∀ ij, (κ ij).val = ij.1.val + ij.2.val
+  Let z ∈ F
   Then (∑ k, (∑ ij ∈ Finset.univ.filter (fun ij ↦ κ ij = k), a ij.1 ⋅ b ij.2) ⋅ z ^ k.val) =
-    (∑ i, a i ⋅ z ^ i.val) ⋅ (∑ j, b j ⋅ z ^ j.val).
+    (∑ i, a i ⋅ z ^ i.val) ⋅ (∑ j, b j ⋅ z ^ j.val)
 Proof
   Define h = fun k : Fin (m + n + 1) ↦ fun r : F ↦ r ⋅ z ^ k.val
   We have ∀ k r, h k r = r ⋅ z ^ k.val
@@ -67,10 +67,10 @@ Proof
         := (product_of_sums _ _).symm
 
 Theorem polynomial_representation_has_degree
-  Let p ∈ F → F and n ∈ ℕ and a ∈ Fin (n + 1) → F.
-  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val.
-  Suppose ∃ i, a i ≠ 0.
-  Then ∃ m : ℕ, p has degree m.
+  Let p ∈ F → F and n ∈ ℕ and a ∈ Fin (n + 1) → F
+  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
+  Suppose ∃ i, a i ≠ 0
+  Then ∃ m : ℕ, p has degree m
 Proof
   Define nonzero = fun j : Fin (n + 1) ↦ a j ≠ 0
   Choose t ∈ Fin (n + 1) such that a t ≠ 0 ∧ ∀ j, a j ≠ 0 → j ≤ t using greatest_finite_index
@@ -130,17 +130,17 @@ Proof
     := ⟨b, ‹b (Fin.last t.val) ≠ 0›, this⟩
 
 Theorem polynomial_ne_zero_has_degree
-  Let p ∈ F → F.
-  Suppose p is a polynomial and p ≠ 0.
-  Then ∃ m : ℕ, p has degree m.
+  Let p ∈ F → F
+  Suppose p is a polynomial and p ≠ 0
+  Then ∃ m : ℕ, p has degree m
 Proof
   By polynomial_degree_exists, the desired result holds
     := polynomial_degree_exists ‹PolynomialFunction p› ‹p ≠ 0›
 
 Theorem monic_has_degree
-  Let p ∈ F → F.
-  Suppose p is monic.
-  Then ∃ m : ℕ, p has degree m.
+  Let p ∈ F → F
+  Suppose p is monic
+  Then ∃ m : ℕ, p has degree m
 Proof
   Choose m ∈ ℕ such that ∃ a : Fin (m + 1) → F,
       a (Fin.last m) = 1 ∧ ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val
@@ -155,9 +155,9 @@ Proof
     := ⟨a, this, ‹a (Fin.last m) = 1 ∧ ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val›.2⟩
 
 Theorem monic_polynomial
-  Let p ∈ F → F.
-  Suppose p is monic.
-  Then p is a polynomial.
+  Let p ∈ F → F
+  Suppose p is monic
+  Then p is a polynomial
 Proof
   Choose m ∈ ℕ such that p has degree m using monic_has_degree
     := monic_has_degree (p := p) ‹monic p›
@@ -168,10 +168,10 @@ Proof
     := ⟨m, a, this.2⟩
 
 Theorem polynomial_scaled_representation
-  Let p : F → F and m ∈ ℕ and a : Fin (m + 1) → F.
-  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val.
-  Let c ∈ F.
-  Then ∀ z : F, c ⋅ p z = ∑ i, (c ⋅ a i) ⋅ z ^ i.val.
+  Let p : F → F and m ∈ ℕ and a : Fin (m + 1) → F
+  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
+  Let c ∈ F
+  Then ∀ z : F, c ⋅ p z = ∑ i, (c ⋅ a i) ⋅ z ^ i.val
 Proof
   Let z ∈ F
   We have c ⋅ p z = c ⋅ ∑ i, a i ⋅ z ^ i.val
@@ -187,18 +187,18 @@ Proof
       sum_equal (S := Finset.univ) (fun i _ ↦ this i)]
 
 Theorem polynomial_smul
-  Let p : F → F and c ∈ F.
-  Suppose p is a polynomial.
-  Then (fun z : F ↦ c ⋅ p z) is a polynomial.
+  Let p : F → F and c ∈ F
+  Suppose p is a polynomial
+  Then (fun z : F ↦ c ⋅ p z) is a polynomial
 Proof
   By polynomial_scalar_mul, the desired result holds
     := polynomial_scalar_mul ‹PolynomialFunction p› c
 
 Theorem polynomial_representation_extend
-  Let p : F → F and m, n ∈ ℕ and a : Fin (m + 1) → F.
-  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val.
-  Suppose m ≤ n.
-  Then ∃ b : Fin (n + 1) → F, ∀ z : F, p z = ∑ j, b j ⋅ z ^ j.val.
+  Let p : F → F and m, n ∈ ℕ and a : Fin (m + 1) → F
+  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
+  Suppose m ≤ n
+  Then ∃ b : Fin (n + 1) → F, ∀ z : F, p z = ∑ j, b j ⋅ z ^ j.val
 Proof
   Define b = fun j : Fin (n + 1) ↦ if hj : j.val < m + 1 then a ⟨j.val, hj⟩ else 0
   We claim that ∀ j : Fin (n + 1), m + 1 ≤ j.val → b j = 0
@@ -261,12 +261,12 @@ Proof
     := ⟨b, this⟩
 
 Theorem polynomial_common_representation
-  Let p, q : F → F.
-  Suppose p is a polynomial.
-  Suppose q is a polynomial.
+  Let p, q : F → F
+  Suppose p is a polynomial
+  Suppose q is a polynomial
   Then ∃ n : ℕ, ∃ a b : Fin (n + 1) → F,
     (∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val) ∧
-    (∀ z : F, q z = ∑ i, b i ⋅ z ^ i.val).
+    (∀ z : F, q z = ∑ i, b i ⋅ z ^ i.val)
 Proof
   Choose m ∈ ℕ such that ∃ a : Fin (m + 1) → F, ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
     := ‹PolynomialFunction p›
@@ -294,10 +294,10 @@ Proof
     := ⟨max m n, c, d, ‹∀ z : F, p z = ∑ i, c i ⋅ z ^ i.val›, this⟩
 
 Theorem polynomial_added_representation
-  Let p, q : F → F and n ∈ ℕ and a, b : Fin (n + 1) → F.
-  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val.
-  Suppose ∀ z : F, q z = ∑ i, b i ⋅ z ^ i.val.
-  Then ∀ z : F, p z + q z = ∑ i, (a i + b i) ⋅ z ^ i.val.
+  Let p, q : F → F and n ∈ ℕ and a, b : Fin (n + 1) → F
+  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
+  Suppose ∀ z : F, q z = ∑ i, b i ⋅ z ^ i.val
+  Then ∀ z : F, p z + q z = ∑ i, (a i + b i) ⋅ z ^ i.val
 Proof
   Let z ∈ F
   We claim that ∀ i : Fin (n + 1), (a i + b i) ⋅ z ^ i.val = a i ⋅ z ^ i.val + b i ⋅ z ^ i.val
@@ -315,10 +315,10 @@ Proof
         ‹∀ z : F, q z = ∑ i, b i ⋅ z ^ i.val› z]
 
 Theorem polynomial_sub
-  Let p, q : F → F.
-  Suppose p is a polynomial.
-  Suppose q is a polynomial.
-  Then (fun z : F ↦ p z - q z) is a polynomial.
+  Let p, q : F → F
+  Suppose p is a polynomial
+  Suppose q is a polynomial
+  Then (fun z : F ↦ p z - q z) is a polynomial
 Proof
   Define negative = fun z : F ↦ (-1) ⋅ q z
   We have negative is a polynomial using polynomial_smul
@@ -335,10 +335,10 @@ Proof
     := by rw [hdifference]; exact hpoly
 
 Theorem monic_scale_of_hasDegree
-  Let p : F → F and m ∈ ℕ.
-  Suppose p has degree m.
+  Let p : F → F and m ∈ ℕ
+  Suppose p has degree m
   Then ∃ c : F, c ≠ 0 ∧ ∃ q : F → F,
-    q is monic ∧ q has degree m ∧ (∀ z : F, q z = c ⋅ p z).
+    q is monic ∧ q has degree m ∧ (∀ z : F, q z = c ⋅ p z)
 Proof
   Choose a ∈ Fin (m + 1) → F such that
       a (Fin.last m) ≠ 0 ∧ ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
@@ -366,7 +366,7 @@ Proof
     := ⟨c, ‹c ≠ 0›, q, ‹monic q›, this, fun _ ↦ rfl⟩
 
 Theorem monic_one
-  (fun _ : F ↦ 1) is monic ∧ (fun _ : F ↦ 1) has degree 0.
+  (fun _ : F ↦ 1) is monic ∧ (fun _ : F ↦ 1) has degree 0
 Proof
   Define a = fun _ : Fin 1 ↦ (1 : F)
   We have a (Fin.last 0) = 1
@@ -384,11 +384,11 @@ Proof
       ⟨a, ‹a (Fin.last 0) ≠ 0›, this⟩⟩
 
 Theorem polynomial_product_degree
-  Let p, q : F → F.
-  Let m, n ∈ ℕ.
-  Suppose p has degree m.
-  Suppose q has degree n.
-  Then (polynomial_product p q) has degree (m + n).
+  Let p, q : F → F
+  Let m, n ∈ ℕ
+  Suppose p has degree m
+  Suppose q has degree n
+  Then (polynomial_product p q) has degree (m + n)
 Proof
   Choose a ∈ Fin (m + 1) → F such that
       a (Fin.last m) ≠ 0 ∧ ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
@@ -457,9 +457,9 @@ Proof
     := ⟨c, this, ‹∀ z : F, polynomial_product p q z = ∑ k, c k ⋅ z ^ k.val›⟩
 
 Theorem list_polynomial_product
-  Let l ∈ List (F → F).
+  Let l ∈ List (F → F)
   Then (∀ p ∈ l, p is a polynomial) →
-    (fun z : F ↦ (l.map (fun p ↦ p z)).prod) is a polynomial.
+    (fun z : F ↦ (l.map (fun p ↦ p z)).prod) is a polynomial
 Proof
   Define product = fun (l : List (F → F)) (z : F) ↦ (l.map (fun p ↦ p z)).prod
   We use induction on l
@@ -485,8 +485,8 @@ Proof
         ‹PolynomialFunction p› ‹PolynomialFunction (product l)›
 
 Theorem monic_linear_factor
-  Let μ ∈ F.
-  Then (fun z : F ↦ z - μ) is monic.
+  Let μ ∈ F
+  Then (fun z : F ↦ z - μ) is monic
 Proof
   Define a = fun i : Fin 2 ↦ if i = 0 then -μ else 1
   We have a (Fin.last 1) = 1
@@ -506,8 +506,8 @@ Proof
     := ⟨1, a, ‹a (Fin.last 1) = 1›, this⟩
 
 Theorem quadratic_polynomial_representation
-  Let b, c ∈ F.
-  Then ∀ z : F, z ^ 2 + b ⋅ z + c = ∑ i : Fin 3, (![c, b, 1] : Fin 3 → F) i ⋅ z ^ i.val.
+  Let b, c ∈ F
+  Then ∀ z : F, z ^ 2 + b ⋅ z + c = ∑ i : Fin 3, (![c, b, 1] : Fin 3 → F) i ⋅ z ^ i.val
 Proof
   Define a = (![c, b, 1] : Fin 3 → F)
   We have a 0 = c ∧ a 1 = b ∧ a 2 = 1
@@ -541,8 +541,8 @@ Proof
     := ‹∀ z : F, z ^ 2 + b ⋅ z + c = ∑ i, a i ⋅ z ^ i.val›
 
 Theorem quadratic_polynomial_degree
-  Let b, c ∈ F.
-  Then (fun z : F ↦ z ^ 2 + b ⋅ z + c) has degree 2.
+  Let b, c ∈ F
+  Then (fun z : F ↦ z ^ 2 + b ⋅ z + c) has degree 2
 Proof
   Define a = (![c, b, 1] : Fin 3 → F)
   We have a (Fin.last 2) = 1
@@ -557,12 +557,12 @@ Proof
 
 section InfiniteField
 
-Throughout, suppose Infinite F.
+Throughout, suppose Infinite F
 
 Theorem monic_ne_zero
-  Let p ∈ F → F.
-  Suppose p is monic.
-  Then p ≠ 0.
+  Let p ∈ F → F
+  Suppose p is monic
+  Then p ≠ 0
 Proof
   Choose m ∈ ℕ such that p has degree m using monic_has_degree
     := monic_has_degree (p := p) ‹monic p›
@@ -570,11 +570,11 @@ Proof
     := hasDegree_ne_zero (p := p) (m := m) this
 
 Theorem polynomial_normalize
-  Let p : F → F.
-  Suppose p is a polynomial.
-  Suppose p ≠ 0.
+  Let p : F → F
+  Suppose p is a polynomial
+  Suppose p ≠ 0
   Then ∃ c : F, c ≠ 0 ∧ ∃ q : F → F,
-    q is monic ∧ (∀ z : F, q z = c ⋅ p z) ∧ degree q = degree p.
+    q is monic ∧ (∀ z : F, q z = c ⋅ p z) ∧ degree q = degree p
 Proof
   Choose m ∈ ℕ such that p has degree m using polynomial_ne_zero_has_degree
     := polynomial_ne_zero_has_degree (p := p) ‹PolynomialFunction p› ‹p ≠ 0›
@@ -598,11 +598,11 @@ Proof
       ‹monic q ∧ HasDegree q m ∧ (∀ z : F, q z = c ⋅ p z)›.2.2, this⟩
 
 Theorem monic_product
-  Let p, q : F → F.
-  Suppose p is monic.
-  Suppose q is monic.
+  Let p, q : F → F
+  Suppose p is monic
+  Suppose q is monic
   Then (polynomial_product p q) is monic ∧
-    degree (polynomial_product p q) = degree p + degree q.
+    degree (polynomial_product p q) = degree p + degree q
 Proof
   Choose m ∈ ℕ such that ∃ a : Fin (m + 1) → F,
       a (Fin.last m) = 1 ∧ ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
@@ -705,11 +705,11 @@ Proof
     := ⟨‹monic (polynomial_product p q)›, this⟩
 
 Theorem monic_difference_degree
-  Let p, q : F → F.
-  Suppose p is monic.
-  Suppose q is monic.
-  Suppose degree p = degree q.
-  Then degree (fun z : F ↦ p z - q z) < degree p.
+  Let p, q : F → F
+  Suppose p is monic
+  Suppose q is monic
+  Suppose degree p = degree q
+  Then degree (fun z : F ↦ p z - q z) < degree p
 Proof
   Choose m ∈ ℕ such that ∃ a : Fin (m + 1) → F,
       a (Fin.last m) = 1 ∧ ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
@@ -817,10 +817,10 @@ Proof
         exact withBot_coe_less ‹k < m›
 
 Theorem degree_le_polynomial_representation
-  Let p ∈ F → F and m, n ∈ ℕ and a ∈ Fin (n + 1) → F.
-  Suppose p has degree m.
-  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val.
-  Then m ≤ n.
+  Let p ∈ F → F and m, n ∈ ℕ and a ∈ Fin (n + 1) → F
+  Suppose p has degree m
+  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
+  Then m ≤ n
 Proof
   Choose b ∈ Fin (m + 1) → F such that
       b (Fin.last m) ≠ 0 ∧ ∀ z : F, p z = ∑ i, b i ⋅ z ^ i.val
@@ -842,9 +842,9 @@ Proof
     := ‹∀ i : Fin (m + 1), n < i.val → b i = 0› (Fin.last m) this
 
 Theorem list_monic_product
-  Let l ∈ List (F → F).
+  Let l ∈ List (F → F)
   Then (∀ p ∈ l, p is monic) →
-    (fun z : F ↦ (l.map (fun p ↦ p z)).prod) is monic.
+    (fun z : F ↦ (l.map (fun p ↦ p z)).prod) is monic
 Proof
   Define product = fun (l : List (F → F)) (z : F) ↦ (l.map (fun p ↦ p z)).prod
   We use induction on l
@@ -870,11 +870,11 @@ Proof
         ‹monic p› ‹monic (product l)›).1
 
 Theorem monic_scalar_factor
-  Let p, q : F → F and c ∈ F.
-  Suppose p is monic.
-  Suppose q is monic.
-  Suppose ∀ z, p z = c ⋅ q z.
-  Then c = 1.
+  Let p, q : F → F and c ∈ F
+  Suppose p is monic
+  Suppose q is monic
+  Suppose ∀ z, p z = c ⋅ q z
+  Then c = 1
 Proof
   By monic_ne_zero, p ≠ 0
     := monic_ne_zero (p := p) ‹monic p›

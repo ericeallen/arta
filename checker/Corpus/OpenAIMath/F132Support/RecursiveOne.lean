@@ -17,19 +17,19 @@ namespace Paper320
 open Arta.Almanac.FiniteSets
 
 Lemma recursive_sensitivity_one_at
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let o ∈ ℕ.
-  Suppose ∀ i, (Finset.univ.filter (T.Adj i)).card = o.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Suppose recursiveFamily T label F q x = true.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let o ∈ ℕ
+  Suppose ∀ i, (Finset.univ.filter (T.Adj i)).card = o
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Suppose recursiveFamily T label F q x = true
   Then sensitivityAt (recursiveFamily T label F q) x ≤
-        o ⋅ sideSensitivity F false + r ⋅ sideSensitivity F true.
+        o ⋅ sideSensitivity F false + r ⋅ sideSensitivity F true
 Proof
   By recursiveFamily_eq_true_iff, choose i such that rowClause T label F q x i = true
     := (recursiveFamily_eq_true_iff T label F q x).mp ‹recursiveFamily T label F q x = true›
@@ -145,16 +145,16 @@ Proof
     := by omega
 
 Lemma recursive_side_one
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let o ∈ ℕ.
-  Suppose ∀ i, (Finset.univ.filter (T.Adj i)).card = o.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let o ∈ ℕ
+  Suppose ∀ i, (Finset.univ.filter (T.Adj i)).card = o
   Then sideSensitivity (recursiveFamily T label F) true ≤
-        o ⋅ sideSensitivity F false + r ⋅ sideSensitivity F true.
+        o ⋅ sideSensitivity F false + r ⋅ sideSensitivity F true
 Proof
   By sideSensitivity_le, it suffices to show that ∀ q x, recursiveFamily T label F q x =
       true →
@@ -169,23 +169,23 @@ Proof
     := recursive_sensitivity_one_at (T := T) (label := label) (F := F) (o := o) (q := q) (x := x) ‹∀ i, (Finset.univ.filter (T.Adj i)).card = o› this
 
 Lemma recursive_joint_one_at
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Let o ∈ ℕ.
-  Suppose ∀ i, (Finset.univ.filter (T.Adj i)).card = o.
-  Let q, q' : Fin H.
-  Suppose q < q'.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Suppose recursiveFamily T label F q x = true.
-  Suppose recursiveFamily T label F q' x = true.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Let o ∈ ℕ
+  Suppose ∀ i, (Finset.univ.filter (T.Adj i)).card = o
+  Let q, q' : Fin H
+  Suppose q < q'
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Suppose recursiveFamily T label F q x = true
+  Suppose recursiveFamily T label F q' x = true
   Then jointSensitivityAt (recursiveFamily T label F q) (recursiveFamily T label F q') x
       ≤
-        o ⋅ jointSensitivity F false + r ⋅ sideSensitivity F true.
+        o ⋅ jointSensitivity F false + r ⋅ sideSensitivity F true
 Proof
   By recursiveFamily_eq_true_iff, choose i such that rowClause T label F q' x i = true
     := (recursiveFamily_eq_true_iff T label F q' x).mp ‹recursiveFamily T label F q' x = true›
@@ -329,17 +329,17 @@ Proof
     := by omega
 
 Lemma recursive_joint_one
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Let o ∈ ℕ.
-  Suppose ∀ i, (Finset.univ.filter (T.Adj i)).card = o.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Let o ∈ ℕ
+  Suppose ∀ i, (Finset.univ.filter (T.Adj i)).card = o
   Then jointSensitivity (recursiveFamily T label F) true ≤
-        o ⋅ jointSensitivity F false + r ⋅ sideSensitivity F true.
+        o ⋅ jointSensitivity F false + r ⋅ sideSensitivity F true
 Proof
   By jointSensitivity_le, it suffices to show that ∀ q q' x, q < q' →
       recursiveFamily T label F q x = true → recursiveFamily T label F q' x = true →

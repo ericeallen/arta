@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Final
 
 from render.lean_terms import ParseError, Term, parse_term
+from render.proof_text import UnsupportedStatement, check_statement_assigns
 from render.sentences import Formula, Words, _depths
 from render.source_comments import without_comments
 from render.token_check import SourceReplacement
@@ -24,11 +25,11 @@ _WORD_FORM: Final = re.compile(
     r"\b(?:[Ff]or (?:all|every|each)|[Tt]here (?:exists|exist|is|are)(?: a unique)?"
     r"|such that|the list|[Tt]he desired result(?: holds(?: for(?: all smaller values of)?)?)?)\b")
 _CONDITIONAL: Final = re.compile(r"\b([Ii]f)\b(?=[\s\S]*?,\s*then\b)|(?<=,)\s*then\b")
-# A sentence's end is a dot that is no part of `..`, a pattern's other fields.
-_SEPARATORS: Final = re.compile(r"\band\b|[,;]|(?<!\.)\.(?=\s|$)")
-# The clause citing a statement's junk-value conventions, `Then, under total real division, q.`:
+_SEPARATORS: Final = re.compile(r"\band\b|[,;]")
+# The clause citing a statement's junk-value conventions, `Then, under total real division, q`:
 # the convention names are words, checked like the rest of the statement (ArtaReader.Preamble).
-_CONVENTION_CLAUSE: Final = re.compile(r"(?:\bThen,\s*under|^\s*Under)\b[^,.]*(?=,)", re.M)
+_CONVENTION_CLAUSE: Final = re.compile(
+    r"(?:\bThen,\s*under|^\s*Under)\b(?:[^\W\d_]|\s|[-'])*(?=,)", re.M)
 _FORM_WORDS: Final = re.compile(
     r"\b(?:Throughout|[Ll]et|[Ss]uppose(?: that)?|Then|Define|The|"
     r"to be the unique|form the smallest set|together with|such that|written|"
@@ -43,6 +44,74 @@ _COMMA_BINDERS: Final = frozenset("∀∃∑∏⋃⋂⨆⨅Σ")
 # A program's `let`, `let x ← e` or `let x : τ := e` in a `do` block, is the formula's, not the
 # grammar's `let` of `Throughout, let x ∈ S`.
 _PROGRAM_LET: Final = r"\blet(?=\s+[^\s,←:=]+(?:\s*:[^\n←=]*)?\s*(?:←|:=))"
+
+_BINDER_NAME: Final = r"(?!and\b)[^\W\d][\w']*"
+_BINDER_REL: Final = r"[∈∉⊆⊂⊇⊃⊈⊄⊉⊅<>≤≥≠≰≱≮≯∣∤≡≢]"
+_BE_AND_STOP: Final = re.compile(
+    r"\band\s+(?:"
+    r"(?:[Ll]et|[Ss]uppose)\b"
+    rf"|(?:(?:every|each|all)\s+)?{_BINDER_NAME}(?:\s*,\s*{_BINDER_NAME})*\s*(?::|{_BINDER_REL})"
+    rf"|{_BINDER_NAME}\s+be\s+(?:a|an)\b"
+    r")"
+)
+_BE_CLAUSE: Final = re.compile(r"\bbe\s+((?:a|an)\s+[^,;]+?)(?=\s*(?:[,;]|\bsuch\s+that\b|\Z))")
+_BE_SINGLE_LINE: Final = re.compile(
+    r"\bbe\s+((?:a|an)\s+[^,;\n]+?)"
+    rf"(?=\s*(?:[,;\n]|\bsuch\s+that\b|{_BE_AND_STOP.pattern}|\Z))"
+)
+_STANDING_PLURAL_BE: Final = re.compile(r"\bbe\s+(?!(?:a|an)\b|ℝ\s+or\s+ℂ\b|the\s+unique\b)")
+
+
+def _check_supported_form(source: str, code: str, line: int) -> None:
+    """Refuse statement and standing surface shapes scripts/render cannot classify with certainty."""
+    is_standing = bool(re.match(r"^\s*Throughout,\s+", code))
+    if is_standing:
+        check_statement_assigns(source, line, standing=True)
+    unquoted = re.sub(
+        r'"(?:\\.|[^"\\])*"',
+        lambda m: "".join("\n" if c == "\n" else " " for c in m[0]),
+        without_comments(source),
+    )
+    quote_pos = unquoted.find("«")
+    if quote_pos >= 0:
+        raise UnsupportedStatement(
+            line + source.count("\n", 0, quote_pos),
+            "quoted identifier `«…»` in statement or standing preamble is not supported by scripts/render",
+        )
+    if re.match(r"\s*Throughout,\s*we\s+(?:think\s+of|apply)\b", code):
+        return
+    pos = 0
+    while True:
+        match = _BE_CLAUSE.search(code, pos)
+        if match is None:
+            break
+        tail = match.group(1)
+        tail_start = match.start(1)
+        nl_offset = tail.find("\n")
+        if nl_offset >= 0:
+            after_nl = tail_start + nl_offset + 1
+            raise UnsupportedStatement(
+                line + source.count("\n", 0, after_nl),
+                "multiline `be a/an` binder clause is not supported by scripts/render",
+            )
+        and_match = re.search(r"\band\b", tail)
+        if and_match is not None:
+            and_pos = tail_start + and_match.start()
+            if _BE_AND_STOP.match(code, and_pos) is None:
+                raise UnsupportedStatement(
+                    line + source.count("\n", 0, and_pos),
+                    "ambiguous `and` in `be a/an` binder clause is not supported by scripts/render",
+                )
+            pos = tail_start + and_match.end()
+        else:
+            pos = match.end()
+    if is_standing:
+        plural = _STANDING_PLURAL_BE.search(code)
+        if plural is not None:
+            raise UnsupportedStatement(
+                line + source.count("\n", 0, plural.start()),
+                "article-free plural `be` binder in standing preamble is not supported by scripts/render",
+            )
 
 
 def surface_code(source: str) -> str:
@@ -265,7 +334,7 @@ class Surface:
                 index == 0 or token in self.names or (len(token) == 1 and token.isalpha()))
             pieces.append(r"(?P<h" + str(index) + ">" + _IDENT + r"|\([^\n]*?\))"
                           if hole else re.escape(token))
-        # A sentence's period ends a phrase; the dot in a qualified name does not.
+        # A phrase ends at a word boundary, not before a qualified name component.
         self.phrases.append(re.compile(r"(?<![\w.])" + r"\s+".join(pieces) + r"(?!\w|\.\w)"))
 
     def formula(self, source: str) -> tuple[Part, ...] | None:
@@ -338,17 +407,15 @@ class Surface:
         depths = _depths(code)
         named = "form the smallest set" in code or bool(re.search(r"\b(?:A|An) .+? is (?:a|an) ", code))
         label = r"[\w' -]+" if named else r"[a-zA-Z]|[ivxlcdmIVXLCDM]+"
-        boundary = re.compile(r"(?:[;,](?:\s*and)?|(?<!\.)\.|\bThen|\biff|"
+        boundary = re.compile(r"(?:[;,](?:\s*and)?|\bThen|\biff|"
                               r"\bthe following (?:hold|are equivalent):|\bsuch that)\s*$")
-        ends = [m.start() for m in re.finditer(r"(?<!\.)\.(?=\s|$)", code)
-                if depths[m.start()] == 0] + [len(code)]
+        end = len(code)
         labels: list[Span] = []
         list_end = -1
         for match in re.finditer(r"\((?:" + label + r")\)(?=\s)", code):
             prefix = written[:match.start()]
             if depths[match.start()] != 1 or (prefix.strip() and not boundary.search(prefix)):
                 continue
-            end = next(end for end in ends if end >= match.end())
             explicit = re.search(r"(?:\biff|\bthe following (?:hold|are equivalent):)\s*$", prefix)
             if not named and not explicit and match.start() >= list_end:
                 # As in Lean's labelledConclusion, an ordinary formula takes priority.
@@ -382,9 +449,11 @@ class Surface:
                      for i in sorted(found) if i < len(positions) and code[positions[i]] == "/"
                      and "/" not in code[positions[i] - 1:positions[i]] + code[positions[i] + 1:positions[i] + 2])
 
-    def form(self, source: str, *, read: Callable[[str], Term] = parse_term) -> tuple[Part, ...]:
+    def form(self, source: str, *, read: Callable[[str], Term] = parse_term,
+             line: int = 1) -> tuple[Part, ...]:
         """A preamble, defining sentence, structure, or standing preamble."""
         code = surface_code(source)
+        _check_supported_form(source, code, line)
         # A convention's wording is the source's, never respelled: its words are prose and its
         # terms mathematics, `ℝ`, `F` and `ℕ ∪ {-∞}` in `we think of ℕ as an ordered submonoid of
         # ℕ ∪ {-∞}`. A word is a run of Latin letters that no sentence binds as a name; a bound
@@ -393,8 +462,8 @@ class Surface:
         if re.match(r"\s*Throughout,\s*we\s+(?:think\s+of|apply)\b", code):
             prose = [(m.start(), m.end()) for m in re.finditer(r"[A-Za-z][A-Za-z'-]*", code)
                      if m[0] in ("a", "an") or m[0] not in self.names]
-            # The spaces between two words, the sentence's comma and its final period are prose.
-            prose += [(m.start(), m.end()) for m in re.finditer(r"(?<=[A-Za-z',])\s+(?=[A-Za-z])|,|\.\s*$", code)]
+            # The spaces between two words and the sentence's comma are prose.
+            prose += [(m.start(), m.end()) for m in re.finditer(r"(?<=[A-Za-z',])\s+(?=[A-Za-z])|,", code)]
             return _parts(source, prose)
         mixed = self.formula(source)
         words = _word_spans(mixed) if mixed else []
@@ -423,21 +492,33 @@ class Surface:
         # text have their own slots, so identifier holes alone receive math fonts.
         for label in re.finditer(r"\b(?:a|an) [^,\n]+,\s*written\b", code):
             words.append((label.start(), label.end()))
+        written = without_comments(source)
         # A noun's declaration opens its row: `A vector space over F is a set V`. A capital A
         # elsewhere, or followed by `is`, is the variable of `Suppose A is a subspace of V`.
         for opening in re.finditer(r"^[ \t]*(?:A|An) (?!is\b)([^\n]+?) is (?:a|an) ((?s:.+?))"
-                                    r"(?=\btogether with\b|\bsuch that\b|\.(?:\s|$))", code, re.M):
-            self._noun_words(opening, words)
-        for function in re.finditer(r"\bis a function\s+(.+?)(?=\bsuch that\b|\btogether with\b)", code, re.S):
+                                    r"(?=\s*(?:\btogether with\b|\bsuch that\b|\Z))", code, re.M):
+            self._noun_words(opening, words, written)
+        for function in re.finditer(r"\bis a function\s+(.+?)(?=\s*(?:\bsuch that\b|\btogether with\b|\Z))",
+                                    code, re.S):
             left, right = function.span(1)
             words = [(a, b) for start, end in words for a, b in (
                 (start, min(end, left)), (max(start, right), end)) if a < b]
-        for be in re.finditer(r"\bbe\s+((?:a|an)\s+[^.,\n]+)", code):
+        # Only single-line `be a/an` clauses with unambiguous endings are handled here;
+        # multiline or ambiguous `be` clauses were refused above by `_check_supported_form`.
+        for be in _BE_SINGLE_LINE.finditer(code):
             # Nouns can have holes (over F, from V to W), without any built-in nouns.
             words.append((be.start(), be.end()))
-            self._keep_noun_holes(code, be.start(1), be.end(1), words)
-        for recursion in re.finditer(r"\bDefine\s+[^.]+?\bby\b", code):
-            words.append((recursion.end() - 2, recursion.end()))
+            self._keep_noun_holes(code, be.start(1), be.end(1), words, written)
+        if re.match(r"^\s*Define\b", code):
+            for match in re.finditer(r"\bby\b", code):
+                if depths[match.start()] != 0:
+                    continue
+                prefix = code[:match.start()]
+                if any(code[i] == "=" and depths[i] == 0 for i in range(len(prefix))) \
+                        or re.search(r"\bto be the unique\b", prefix):
+                    break
+                words.append((match.start(), match.end()))
+                break
         # Existential structure data has the same binding production as word formulas.
         for element in re.finditer(r"\bthere is (?:an element|an|a)\b", code):
             words.append((element.start(), element.end()))
@@ -449,18 +530,36 @@ class Surface:
         words += [(start, end) for start, end in separators if start not in commas]
         return _parts(source, words)
 
-    def _keep_noun_holes(self, code: str, start: int, end: int, words: list[Span]) -> None:
+    def _keep_noun_holes(self, code: str, start: int, end: int, words: list[Span],
+                         written: str | None = None) -> None:
         left, right = words.pop()
-        cursor = left
+        holes: list[Span] = []
         for hole in re.finditer(r"\b\w+\b", code[start:end]):
-            # Articles are prose. Other one-letter names are the noun pattern's holes.
+            # Articles are prose. Other bound names are the noun pattern's holes.
             if hole[0] == "a" or hole[0] not in self.names:
                 continue
-            pos = start + hole.start()
-            words.append((cursor, pos))
-            cursor = start + hole.end()
+            holes.append((start + hole.start(), start + hole.end()))
+        if written is not None:
+            # Qualified names and projections (`x.1`, `Foo.Bar`) were masked to spaces in
+            # `code` so their segments cannot look like grammar words; keep them as formula holes.
+            index = start
+            while index < end:
+                if not written[index].isspace() and code[index] == " ":
+                    hole_start = index
+                    while index < end and not written[index].isspace() and code[index] == " ":
+                        index += 1
+                    holes.append((hole_start, index))
+                else:
+                    index += 1
+        cursor = left
+        for hole_start, hole_end in sorted(holes):
+            if hole_start < cursor:
+                continue
+            words.append((cursor, hole_start))
+            cursor = hole_end
         words.append((cursor, right))
 
-    def _noun_words(self, opening: re.Match[str], words: list[Span]) -> None:
+    def _noun_words(self, opening: re.Match[str], words: list[Span],
+                    written: str | None = None) -> None:
         words.append((opening.start(), opening.end()))
-        self._keep_noun_holes(opening.string, opening.start(1), opening.end(), words)
+        self._keep_noun_holes(opening.string, opening.start(1), opening.end(), words, written)

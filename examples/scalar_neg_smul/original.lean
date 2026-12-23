@@ -1,6 +1,6 @@
 Theorem scalar_neg_smul
-  Let a ∈ F and x ∈ V.
-  Then (-a) • x = -(a • x).
+  Let a ∈ F and x ∈ V
+  Then (-a) • x = -(a • x)
 Proof
   We have -a = (-1) ⋅ a
     := by ring

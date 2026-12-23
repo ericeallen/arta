@@ -21,8 +21,8 @@ open Arta.Almanac.FiniteSets
 variable {I J K : Type*}
 
 Lemma flip_empty
-  Let x : I → Bool.
-  Then flip x ∅ = x.
+  Let x : I → Bool
+  Then flip x ∅ = x
 Proof
   By extensionality, it suffices to show that
       ∀ i, flip x ∅ i = x i
@@ -31,26 +31,26 @@ Proof
     := by simp only [flip, member_empty, ↓reduceIte]
 
 Lemma flip_singleton_self
-  Let x : I → Bool.
-  Let i ∈ I.
-  Then flip x {i} i = Bool.not (x i).
+  Let x : I → Bool
+  Let i ∈ I
+  Then flip x {i} i = Bool.not (x i)
 Proof
   By the definition of flip, flip x {i} i = Bool.not (x i), as desired
     := by simp only [flip, member_singleton, ↓reduceIte]
 
 Lemma flip_singleton_other
-  Let x : I → Bool.
-  Let i, j ∈ I.
-  Suppose j ≠ i.
-  Then flip x {i} j = x j.
+  Let x : I → Bool
+  Let i, j ∈ I
+  Suppose j ≠ i
+  Then flip x {i} j = x j
 Proof
   By the definition of flip, flip x {i} j = x j, as desired
     := by simp only [flip, member_singleton, ‹j ≠ i›, ↓reduceIte]
 
 Lemma flip_flip
-  Let x : I → Bool.
-  Let B : Finset I.
-  Then flip (flip x B) B = x.
+  Let x : I → Bool
+  Let B : Finset I
+  Then flip (flip x B) B = x
 Proof
   By extensionality, it suffices to show that
       ∀ i, flip (flip x B) B i = x i
@@ -64,11 +64,11 @@ Proof
       := by simp only [flip, ‹i ∉ B›, ↓reduceIte]
 
 Lemma flip_insert
-  Let x : I → Bool.
-  Let i ∈ I.
-  Let B : Finset I.
-  Suppose i ∉ B.
-  Then flip x (insert i B) = flip (flip x B) {i}.
+  Let x : I → Bool
+  Let i ∈ I
+  Let B : Finset I
+  Suppose i ∉ B
+  Then flip x (insert i B) = flip (flip x B) {i}
 Proof
   By extensionality, it suffices to show that
       ∀ j, flip x (insert i B) j = flip (flip x B) {i} j
@@ -82,10 +82,10 @@ Proof
       := by simp only [flip, member_insert, member_singleton, ‹j ≠ i›, false_or, ↓reduceIte]
 
 Lemma flip_prod_same
-  Let x : J × I → Bool.
-  Let j ∈ J.
-  Let i ∈ I.
-  Then (fun a ↦ flip x {(j, i)} (j, a)) = flip (fun a ↦ x (j, a)) {i}.
+  Let x : J × I → Bool
+  Let j ∈ J
+  Let i ∈ I
+  Then (fun a ↦ flip x {(j, i)} (j, a)) = flip (fun a ↦ x (j, a)) {i}
 Proof
   By extensionality, it suffices to show that
       ∀ a, flip x {(j, i)} (j, a) = flip (fun a ↦ x (j, a)) {i} a
@@ -94,11 +94,11 @@ Proof
     := by simp only [flip, member_singleton, Prod.mk.injEq, true_and]
 
 Lemma flip_prod_other
-  Let x : J × I → Bool.
-  Let j, k ∈ J.
-  Let i ∈ I.
-  Suppose k ≠ j.
-  Then (fun a ↦ flip x {(j, i)} (k, a)) = fun a ↦ x (k, a).
+  Let x : J × I → Bool
+  Let j, k ∈ J
+  Let i ∈ I
+  Suppose k ≠ j
+  Then (fun a ↦ flip x {(j, i)} (k, a)) = fun a ↦ x (k, a)
 Proof
   By extensionality, it suffices to show that
       ∀ a, flip x {(j, i)} (k, a) = x (k, a)
@@ -107,9 +107,9 @@ Proof
     := by simp only [flip, member_singleton, Prod.mk.injEq, ‹k ≠ j›, false_and, ↓reduceIte]
 
 Lemma flip_false
-  Let B : Finset I.
-  Let i ∈ I.
-  Then flip (fun _ ↦ false) B i = decide (i ∈ B).
+  Let B : Finset I
+  Let i ∈ I
+  Then flip (fun _ ↦ false) B i = decide (i ∈ B)
 Proof
   We consider the cases of i ∈ B
   Case i ∈ B
@@ -123,11 +123,11 @@ attribute [local phrase "α is a finite type"] Fintype
 
 section Finite
 
-Throughout, suppose I is a finite type.
+Throughout, suppose I is a finite type
 
 Lemma flip_differences
-  Let x, y : I → Bool.
-  Then flip x (Finset.univ.filter fun i ↦ x i ≠ y i) = y.
+  Let x, y : I → Bool
+  Then flip x (Finset.univ.filter fun i ↦ x i ≠ y i) = y
 Proof
   By extensionality, it suffices to show that
       ∀ i, flip x (Finset.univ.filter fun j ↦ x j ≠ y j) i = y i
@@ -151,17 +151,17 @@ Proof
         := by simp only [flip, member_filter, member_univ, true_and, *]; decide
 
 Lemma sensitivityAt_le_card
-  Let f : (I → Bool) → Bool.
-  Let x : I → Bool.
-  Then sensitivityAt f x ≤ Fintype.card I.
+  Let f : (I → Bool) → Bool
+  Let x : I → Bool
+  Then sensitivityAt f x ≤ Fintype.card I
 Proof
   By card_filter_le, sensitivityAt f x ≤ Fintype.card I, as desired
     := card_filter_le (s := Finset.univ) (p := _)
 
 Lemma sensitivityAt_le_sensitivity
-  Let f : (I → Bool) → Bool.
-  Let x : I → Bool.
-  Then sensitivityAt f x ≤ sensitivity f.
+  Let f : (I → Bool) → Bool
+  Let x : I → Bool
+  Then sensitivityAt f x ≤ sensitivity f
 Proof
   We have x ∈ Finset.univ
     := member_univ x
@@ -169,28 +169,28 @@ Proof
     := le_sup (f := _) this
 
 Lemma sensitivity_le
-  Let f : (I → Bool) → Bool.
-  Let n ∈ ℕ.
-  Suppose ∀ x, sensitivityAt f x ≤ n.
-  Then sensitivity f ≤ n.
+  Let f : (I → Bool) → Bool
+  Let n ∈ ℕ
+  Suppose ∀ x, sensitivityAt f x ≤ n
+  Then sensitivity f ≤ n
 Proof
   Because ∀ x, sensitivityAt f x ≤ n, sensitivity f ≤ n, as desired
     := sup_le (fun x _ ↦ ‹∀ x, sensitivityAt f x ≤ n› x)
 
 Lemma sensitivityAt_eq_zero_iff
-  Let f : (I → Bool) → Bool.
-  Let x : I → Bool.
-  Then sensitivityAt f x = 0 ↔ ∀ i, f (flip x {i}) = f x.
+  Let f : (I → Bool) → Bool
+  Let x : I → Bool
+  Then sensitivityAt f x = 0 ↔ ∀ i, f (flip x {i}) = f x
 Proof
   By the definition of sensitivityAt, sensitivityAt f x = 0 ↔ ∀ i, f (flip x {i}) = f x, as desired
     := by simp only [sensitivityAt, card_zero_iff, filter_empty_iff, member_univ, true_implies, not_not]
 
 Lemma sensitivityAt_pos
-  Let f : (I → Bool) → Bool.
-  Let x : I → Bool.
-  Let i ∈ I.
-  Suppose f (flip x {i}) ≠ f x.
-  Then 0 < sensitivityAt f x.
+  Let f : (I → Bool) → Bool
+  Let x : I → Bool
+  Let i ∈ I
+  Suppose f (flip x {i}) ≠ f x
+  Then 0 < sensitivityAt f x
 Proof
   We have i ∈ (Finset.univ : Finset I) ∧ f (flip x {i}) ≠ f x
     := ⟨member_univ i, ‹f (flip x {i}) ≠ f x›⟩
@@ -200,8 +200,8 @@ Proof
     := (card_positive _).mpr ⟨i, this⟩
 
 Lemma exists_sensitivityAt_eq
-  Let f : (I → Bool) → Bool.
-  Then ∃ x, sensitivityAt f x = sensitivity f.
+  Let f : (I → Bool) → Bool
+  Then ∃ x, sensitivityAt f x = sensitivity f
 Proof
   We have (Finset.univ : Finset (I → Bool)) is nonempty
     := univ_nonempty (X := I → Bool)
@@ -211,9 +211,9 @@ Proof
     := (‹x ∈ Finset.univ ∧ sensitivity f = sensitivityAt f x›).2.symm
 
 Lemma blockSensitivityAt_le_blockSensitivity
-  Let f : (I → Bool) → Bool.
-  Let x : I → Bool.
-  Then blockSensitivityAt f x ≤ blockSensitivity f.
+  Let f : (I → Bool) → Bool
+  Let x : I → Bool
+  Then blockSensitivityAt f x ≤ blockSensitivity f
 Proof
   We have x ∈ Finset.univ
     := member_univ x
@@ -221,21 +221,21 @@ Proof
     := le_sup (f := _) this
 
 Lemma blockSensitivity_le
-  Let f : (I → Bool) → Bool.
-  Let n ∈ ℕ.
-  Suppose ∀ x, blockSensitivityAt f x ≤ n.
-  Then blockSensitivity f ≤ n.
+  Let f : (I → Bool) → Bool
+  Let n ∈ ℕ
+  Suppose ∀ x, blockSensitivityAt f x ≤ n
+  Then blockSensitivity f ≤ n
 Proof
   Because ∀ x, blockSensitivityAt f x ≤ n, blockSensitivity f ≤ n, as desired
     := sup_le (fun x _ ↦ ‹∀ x, blockSensitivityAt f x ≤ n› x)
 
 Lemma le_blockSensitivityAt
-  Let f : (I → Bool) → Bool.
-  Let x : I → Bool.
-  Let blocks : Finset (Finset I).
-  Suppose ∀ A ∈ blocks, ∀ B ∈ blocks, A ≠ B → Disjoint A B.
-  Suppose ∀ B ∈ blocks, B is nonempty ∧ f (flip x B) ≠ f x.
-  Then blocks.card ≤ blockSensitivityAt f x.
+  Let f : (I → Bool) → Bool
+  Let x : I → Bool
+  Let blocks : Finset (Finset I)
+  Suppose ∀ A ∈ blocks, ∀ B ∈ blocks, A ≠ B → Disjoint A B
+  Suppose ∀ B ∈ blocks, B is nonempty ∧ f (flip x B) ≠ f x
+  Then blocks.card ≤ blockSensitivityAt f x
 Proof
   Define score = fun blocks : Finset (Finset I) ↦ if (∀ A ∈ blocks, ∀ B ∈ blocks, A ≠ B → Disjoint A B) ∧ (∀ B ∈ blocks, B is nonempty ∧ f (flip x B) ≠ f x) then blocks.card else 0
   We have (∀ A ∈ blocks, ∀ B ∈ blocks, A ≠ B → Disjoint A B) ∧
@@ -255,13 +255,13 @@ Proof
       exact this
 
 Lemma blockSensitivityAt_le
-  Let f : (I → Bool) → Bool.
-  Let x : I → Bool.
-  Let n ∈ ℕ.
+  Let f : (I → Bool) → Bool
+  Let x : I → Bool
+  Let n ∈ ℕ
   Suppose ∀ blocks : Finset (Finset I),
         (∀ A ∈ blocks, ∀ B ∈ blocks, A ≠ B → Disjoint A B) →
-        (∀ B ∈ blocks, B is nonempty ∧ f (flip x B) ≠ f x) → blocks.card ≤ n.
-  Then blockSensitivityAt f x ≤ n.
+        (∀ B ∈ blocks, B is nonempty ∧ f (flip x B) ≠ f x) → blocks.card ≤ n
+  Then blockSensitivityAt f x ≤ n
 Proof
   By guarded_sup_le, blockSensitivityAt f x ≤ n, as desired
     := guarded_sup_le (fun blocks _ valid ↦
@@ -270,11 +270,11 @@ Proof
         (∀ B ∈ blocks, B.Nonempty ∧ f (flip x B) ≠ f x) → blocks.card ≤ n› blocks valid.1 valid.2)
 
 Lemma exists_blockSensitivityAt_family
-  Let f : (I → Bool) → Bool.
-  Let x : I → Bool.
+  Let f : (I → Bool) → Bool
+  Let x : I → Bool
   Then ∃ blocks : Finset (Finset I), blocks.card = blockSensitivityAt f x ∧
         (∀ A ∈ blocks, ∀ B ∈ blocks, A ≠ B → Disjoint A B) ∧
-        (∀ B ∈ blocks, B is nonempty ∧ f (flip x B) ≠ f x).
+        (∀ B ∈ blocks, B is nonempty ∧ f (flip x B) ≠ f x)
 Proof
   Define score = fun blocks : Finset (Finset I) ↦ if (∀ A ∈ blocks, ∀ B ∈ blocks, A ≠ B → Disjoint A B) ∧ (∀ B ∈ blocks, B is nonempty ∧ f (flip x B) ≠ f x) then blocks.card else 0
   We have (Finset.univ : Finset (Finset (Finset I))) is nonempty
@@ -312,14 +312,14 @@ Proof
       := by simp only [card_empty, this, member_empty, false_implies, implies_true, and_self]
 
 Lemma le_blockSensitivityAt_of_family
-  Suppose K is a finite type.
-  Let f : (I → Bool) → Bool.
-  Let x : I → Bool.
-  Let blocks : K → Finset I.
-  Suppose ∀ k, (blocks k) is nonempty.
-  Suppose Pairwise fun k l ↦ Disjoint (blocks k) (blocks l).
-  Suppose ∀ k, f (flip x (blocks k)) ≠ f x.
-  Then Fintype.card K ≤ blockSensitivityAt f x.
+  Suppose K is a finite type
+  Let f : (I → Bool) → Bool
+  Let x : I → Bool
+  Let blocks : K → Finset I
+  Suppose ∀ k, (blocks k) is nonempty
+  Suppose Pairwise fun k l ↦ Disjoint (blocks k) (blocks l)
+  Suppose ∀ k, f (flip x (blocks k)) ≠ f x
+  Then Fintype.card K ≤ blockSensitivityAt f x
 Proof
   Recall Pairwise fun k l ↦ Disjoint (blocks k) (blocks l), and call this pairwise
     := ‹Pairwise fun k l ↦ Disjoint (blocks k) (blocks l)›
@@ -368,10 +368,10 @@ Proof
     := by simp only [card_image_injective (s := (Finset.univ : Finset K)) (‹Function.Injective blocks›)] at this; exact this
 
 Lemma eq_of_singleton_invariant
-  Let f : (I → Bool) → Bool.
-  Suppose ∀ x i, f (flip x {i}) = f x.
-  Let x, y : I → Bool.
-  Then f x = f y.
+  Let f : (I → Bool) → Bool
+  Suppose ∀ x i, f (flip x {i}) = f x
+  Let x, y : I → Bool
+  Then f x = f y
 Proof
   We have f (flip x ∅) = f x
     := by rw [flip_empty]
@@ -389,9 +389,9 @@ Proof
     := by rw [← flip_differences x y, this]
 
 Lemma sensitivity_pos_of_nonconstant
-  Let f : (I → Bool) → Bool.
-  Suppose ∃ x y, f x ≠ f y.
-  Then 0 < sensitivity f.
+  Let f : (I → Bool) → Bool
+  Suppose ∃ x y, f x ≠ f y
+  Then 0 < sensitivity f
 Proof
   Suppose not
   We claim that ∀ x i, f (flip x {i}) = f x

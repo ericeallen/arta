@@ -113,7 +113,7 @@ forms, and so is the translation of every block of a book (Chapter 6).
 **Fresh names.** Every form that binds a name requires it to be fresh for the context: Have,
 Suppose, Let, Choose and LetDef by a premise (Figures 5.5 and 5.6), and Split and Cases through
 their instances (Appendix D). The grammar admits a proof that binds a name already in scope, but
-such a proof has no derivation, so no accepted proof shadows a name.
+such a proof has no derivation, so no accepted proof shadows a name.[^fresh-names]
 
 **Cases.** In cases xs for vs via E bs, the targets xs are the variables the eliminator E
 analyzes, the for-list vs holds the variables generalized with them, and bs are E's parameters as
@@ -294,3 +294,7 @@ statements, definitions, structures and citations between its results, and none 
 abstract syntax in the metatheory. Chapter 7 defines them on the concrete syntax of Chapter 2. It
 also says how a book's results become the signature Σ of Chapter 5, and how a theorem's statement
 gives its proof's goal and starting context.
+
+[^fresh-names]: Known nonconformance: Arta Lean's book reader accepts a proof that binds a name
+    already in scope, by `Let`, a local definition, `Choose` or `, and call this h`, and the new
+    entry hides the old one. The manuscript reader refuses it.

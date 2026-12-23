@@ -14,18 +14,18 @@ open Arta.Almanac.Sets Arta.Almanac.FiniteSets Arta.Almanac.FiniteSums
 open scoped BigOperators Classical
 
 variable {F : Type*}
-Throughout, suppose _root_.Field F.
+Throughout, suppose _root_.Field F
 
 section Uniqueness
 
-Throughout, suppose Infinite F.
+Throughout, suppose Infinite F
 
 Theorem coefficient_sums_equal
-  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F.
-  Suppose ∀ z : F, (∑ i, a i ⋅ z ^ i.val) = ∑ j, b j ⋅ z ^ j.val.
+  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F
+  Suppose ∀ z : F, (∑ i, a i ⋅ z ^ i.val) = ∑ j, b j ⋅ z ^ j.val
   Then for all k ∈ ℕ,
     (∑ i ∈ Finset.univ.filter (fun i ↦ i.val = k), a i) =
-      ∑ j ∈ Finset.univ.filter (fun j ↦ j.val = k), b j.
+      ∑ j ∈ Finset.univ.filter (fun j ↦ j.val = k), b j
 Proof
   By polynomial_coefficients_unique,
       (∀ i : Fin (m + 1), n < i.val → a i = 0) ∧
@@ -96,12 +96,12 @@ Proof
         := ‹(∑ i ∈ Finset.univ.filter (fun i ↦ i.val = k), a i) = 0›.trans this.symm
 
 Definition polynomialCoefficient (coefficient of a polynomial)
-  Let p : F → F and k ∈ ℕ.
+  Let p : F → F and k ∈ ℕ
   Define polynomialCoefficient p k to be the unique c ∈ F such that
     ((p is a polynomial function) → ∀ m : ℕ, ∀ a : Fin (m + 1) → F,
       (∀ z : F, p z = ∑ j, a j ⋅ z ^ j.val) →
       c = ∑ j ∈ Finset.univ.filter (fun j ↦ j.val = k), a j) ∧
-    (¬ (p is a polynomial function) → c = 0).
+    (¬ (p is a polynomial function) → c = 0)
 Proof of existence and uniqueness
   We consider the cases of p is a polynomial function
   Case p is a polynomial function
@@ -169,9 +169,9 @@ Proof of existence and uniqueness
 end Uniqueness
 
 Theorem shift_coefficient_sum
-  Let n ∈ ℕ and a : Fin n → F and z ∈ F.
+  Let n ∈ ℕ and a : Fin n → F and z ∈ F
   Then (∑ i : Fin (n + 1), Fin.cons (α := fun _ ↦ F) 0 a i ⋅ z ^ i.val) =
-    z ⋅ ∑ i, a i ⋅ z ^ i.val.
+    z ⋅ ∑ i, a i ⋅ z ^ i.val
 Proof
   We claim that (∀ i : Fin n, Fin.cons (α := fun _ ↦ F) 0 a i.succ ⋅ z ^ i.succ.val =
       z ⋅ (a i ⋅ z ^ i.val))
@@ -196,8 +196,8 @@ Proof
     := by rw [this]; exact (mul_sum (S := Finset.univ) (f := fun i ↦ a i ⋅ z ^ i.val) (a := z)).symm
 
 Theorem extend_coefficient_sum
-  Let n ∈ ℕ and a : Fin n → F and z ∈ F.
-  Then (∑ i : Fin (n + 1), Fin.snoc (α := fun _ ↦ F) a 0 i ⋅ z ^ i.val) = ∑ i, a i ⋅ z ^ i.val.
+  Let n ∈ ℕ and a : Fin n → F and z ∈ F
+  Then (∑ i : Fin (n + 1), Fin.snoc (α := fun _ ↦ F) a 0 i ⋅ z ^ i.val) = ∑ i, a i ⋅ z ^ i.val
 Proof
   We claim that (∀ i : Fin n, Fin.snoc (α := fun _ ↦ F) a 0 i.castSucc ⋅ z ^ i.castSucc.val = a i ⋅ z ^ i.val)
     Let i ∈ Fin n
@@ -219,11 +219,11 @@ Proof
         ‹∀ i : Fin n, Fin.snoc (α := fun _ ↦ F) a 0 i.castSucc ⋅ z ^ i.castSucc.val = a i ⋅ z ^ i.val› i)
 
 Theorem linear_factors_coefficients
-  Let n ∈ ℕ and μ : Fin n → F.
+  Let n ∈ ℕ and μ : Fin n → F
   Then ∃ a : Fin (n + 1) → F,
     (∀ z : F, (∏ i, (z - μ i)) = ∑ j, a j ⋅ z ^ j.val) ∧
     a (Fin.last n) = 1 ∧
-    ∀ j : Fin (n + 1), j.val + 1 = n → a j = -(∑ i, μ i).
+    ∀ j : Fin (n + 1), j.val + 1 = n → a j = -(∑ i, μ i)
 Proof
   We use induction on n, for every μ
   Case 0
@@ -331,13 +331,13 @@ Proof
 
 section Coefficients
 
-Throughout, suppose Infinite F.
+Throughout, suppose Infinite F
 
 Theorem represented_polynomial_coefficient
-  Let n ∈ ℕ and a : Fin (n + 1) → F and p : F → F.
-  Suppose ∀ z : F, p z = ∑ j, a j ⋅ z ^ j.val.
-  Let j ∈ Fin (n + 1).
-  Then polynomialCoefficient p j.val = a j.
+  Let n ∈ ℕ and a : Fin (n + 1) → F and p : F → F
+  Suppose ∀ z : F, p z = ∑ j, a j ⋅ z ^ j.val
+  Let j ∈ Fin (n + 1)
+  Then polynomialCoefficient p j.val = a j
 Proof
   Because ∀ z : F, p z = ∑ j, a j ⋅ z ^ j.val, p is a polynomial function
     := ⟨n, a, (‹∀ z : F, p z = ∑ j, a j ⋅ z ^ j.val›)⟩

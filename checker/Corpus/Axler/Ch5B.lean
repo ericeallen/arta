@@ -26,17 +26,17 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, we apply polynomial functions to operators.
+Throughout, we apply polynomial functions to operators
 
 -- LADR 2.11, lines 1952 and 1955: "degree −∞" and "−∞ < 𝑚".
-Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}.
+Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 @[junk_condition]
 Theorem constant_polynomial (constant functions are polynomials)
-  Let a ∈ F.
-  Then (fun _ : F ↦ a) is a polynomial.
+  Let a ∈ F
+  Then (fun _ : F ↦ a) is a polynomial
 Proof
   Then (fun _ : F ↦ a) is a polynomial
     := Arta.Almanac.PolynomialFunctions.constant_polynomial a
@@ -44,8 +44,8 @@ Proof
 
 @[junk_condition]
 Theorem linear_factor_polynomial (a linear factor is a polynomial)
-  Let a ∈ F.
-  Then (fun z : F ↦ z - a) is a polynomial.
+  Let a ∈ F
+  Then (fun z : F ↦ z - a) is a polynomial
 Proof
   Then (fun z : F ↦ z - a) is a polynomial
     := Arta.Almanac.PolynomialFunctions.linear_factor_polynomial a
@@ -53,9 +53,9 @@ Proof
 
 @[junk_condition]
 Theorem hasDegree_polynomial
-  Let p : F → F and m ∈ ℕ.
-  Suppose p has degree m.
-  Then p is a polynomial.
+  Let p : F → F and m ∈ ℕ
+  Suppose p has degree m
+  Then p is a polynomial
 Proof
   Choose a : Fin (m + 1) → F such that
       a (Fin.last m) ≠ 0 ∧ ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val
@@ -65,19 +65,19 @@ Proof
 
 @[junk_condition]
 Theorem polynomial_function_add
-  Let p, q : F → F.
-  Suppose p is a polynomial.
-  Suppose q is a polynomial.
-  Then (fun z : F ↦ p z + q z) is a polynomial.
+  Let p, q : F → F
+  Suppose p is a polynomial
+  Suppose q is a polynomial
+  Then (fun z : F ↦ p z + q z) is a polynomial
 Proof
   Then (fun z : F ↦ p z + q z) is a polynomial, as desired using polynomial_add
     := polynomial_add ‹PolynomialFunction p› ‹PolynomialFunction q›
 
 Theorem polyApply_constant
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let c ∈ F.
-  Then (fun _ : F ↦ c)(T) = c • I.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let c ∈ F
+  Then (fun _ : F ↦ c)(T) = c • I
 Proof
   Define a = fun _ : Fin 1 ↦ c
   We claim that ∀ z : F, c = ∑ i, a i ⋅ z ^ i.val
@@ -95,10 +95,10 @@ Proof
     := by rw [this, sum_one]; exact rfl
 
 Theorem polyApply_linear_factor
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Then (fun z : F ↦ z - μ)(T) = T - μ • I.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Then (fun z : F ↦ z - μ)(T) = T - μ • I
 Proof
   Define a = ![-μ, 1]
   We have a 0 = -μ
@@ -128,13 +128,13 @@ Proof
       exact VectorSpace.commutativity (F := F) (-(μ • I)) T
 
 Theorem polynomial_eigenvector
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let v ∈ V and μ ∈ F.
-  Suppose T v = μ • v.
-  Let p ∈ F → F.
-  Suppose p is a polynomial.
-  Then p(T) v = p μ • v.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let v ∈ V and μ ∈ F
+  Suppose T v = μ • v
+  Let p ∈ F → F
+  Suppose p is a polynomial
+  Then p(T) v = p μ • v
 Proof
   Choose m ∈ ℕ such that ∃ a : Fin (m + 1) → F, ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
     := ‹PolynomialFunction p›
@@ -161,12 +161,12 @@ Proof
       ← ‹∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val› μ]
 
 Theorem cyclic_list_dependent
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let v ∈ V and n ∈ ℕ.
-  Suppose n = dim V.
-  Then ¬ ((the list v, T v, …, (T ^ n) v) is linearly independent).
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let v ∈ V and n ∈ ℕ
+  Suppose n = dim V
+  Then ¬ ((the list v, T v, …, (T ^ n) v) is linearly independent)
 Proof
   Suppose (the list v, T v, …, (T ^ n) v) is linearly independent
   Choose m ∈ ℕ such that ∃ w : Fin m → V, w is a basis of V using 2.31
@@ -182,12 +182,12 @@ Proof
   This is a contradiction
 
 Theorem cyclic_annihilator_coefficients
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let v ∈ V and n ∈ ℕ.
-  Suppose n = dim V.
-  Then ∃ a : Fin (n + 1) → F, (∑ i, a i • (T ^ i.val) v) = 0 ∧ ∃ i, a i ≠ 0.
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let v ∈ V and n ∈ ℕ
+  Suppose n = dim V
+  Then ∃ a : Fin (n + 1) → F, (∑ i, a i • (T ^ i.val) v) = 0 ∧ ∃ i, a i ≠ 0
 Proof
   By cyclic_list_dependent, ¬ ((the list v, T v, …, (T ^ n) v) is linearly independent)
     := cyclic_list_dependent ‹IsFiniteDimensional V› T v (n := n)
@@ -204,11 +204,11 @@ Proof
     := ⟨‹(∑ i, a i • (T ^ i.val) v) = 0 ∧ ¬ ∀ i, a i = 0›.1, i, this⟩
 
 Theorem cyclic_polynomial_exists
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let v ∈ V.
-  Then ∃ m : ℕ, ∃ p : F → F, p has degree m ∧ p(T) v = 0.
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let v ∈ V
+  Then ∃ m : ℕ, ∃ p : F → F, p has degree m ∧ p(T) v = 0
 Proof
   Choose a ∈ Fin (dim V + 1) → F such that
       (∑ i, a i • (T ^ i.val) v) = 0 ∧ ∃ i, a i ≠ 0 using cyclic_annihilator_coefficients
@@ -229,12 +229,12 @@ Proof
 
 Theorem eigenvalue_from_polynomial_roots
   Suppose ∀ p : F → F, p is a polynomial →
-    ¬ (∃ c : F, ∀ z : F, p z = c) → ∃ z : F, p z = 0.
-  Let W be a vector space over F.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from W to W.
-  Then ∃ μ : F, μ is an eigenvalue of T.
+    ¬ (∃ c : F, ∀ z : F, p z = c) → ∃ z : F, p z = 0
+  Let W be a vector space over F
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from W to W
+  Then ∃ μ : F, μ is an eigenvalue of T
 Proof
   We claim that ∃ v : W, v ≠ 0
     Suppose not
@@ -352,11 +352,11 @@ Proof
     := ⟨q(T) v, ‹q(T) v ≠ 0›, this⟩
 
 Theorem 5.19 exists_eigenvalue (existence of eigenvalues)
-  Let W be a vector space over ℂ.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from W to W.
-  Then ∃ μ : ℂ, μ is an eigenvalue of T.
+  Let W be a vector space over ℂ
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from W to W
+  Then ∃ μ : ℂ, μ is an eigenvalue of T
 Proof
   We claim that ∀ p : ℂ → ℂ, p is a polynomial →
       ¬ (∃ c : ℂ, ∀ z : ℂ, p z = c) → ∃ z : ℂ, p z = 0
@@ -370,34 +370,34 @@ Proof
       ‹W ≠ {0}› T
 
 Definition 5.21 monic (monic polynomial)
-  Let p : F → F.
+  Let p : F → F
   p is monic iff ∃ m : ℕ, ∃ a : Fin (m + 1) → F,
-    a (Fin.last m) = 1 ∧ ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val.
+    a (Fin.last m) = 1 ∧ ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val
 
 @[junk_condition]
 Theorem monic_polynomial
-  Let p ∈ F → F.
-  Suppose p is monic.
-  Then p is a polynomial.
+  Let p ∈ F → F
+  Suppose p is monic
+  Then p is a polynomial
 Proof
   Then p is a polynomial
     := Arta.Almanac.PolynomialFunctions.monic_polynomial ‹monic p›
 
 @[junk_condition]
 Theorem polynomial_smul
-  Let p : F → F and c ∈ F.
-  Suppose p is a polynomial.
-  Then (fun z : F ↦ c ⋅ p z) is a polynomial.
+  Let p : F → F and c ∈ F
+  Suppose p is a polynomial
+  Then (fun z : F ↦ c ⋅ p z) is a polynomial
 Proof
   Then (fun z : F ↦ c ⋅ p z) is a polynomial
     := Arta.Almanac.PolynomialFunctions.polynomial_smul (c := c) ‹PolynomialFunction p›
 
 Theorem polyApply_smul
-  Let V be a vector space over F.
-  Let p : F → F and c ∈ F.
-  Let T be a linear map from V to V.
-  Suppose p is a polynomial.
-  Then (fun z : F ↦ c ⋅ p z)(T) = c • p(T).
+  Let V be a vector space over F
+  Let p : F → F and c ∈ F
+  Let T be a linear map from V to V
+  Suppose p is a polynomial
+  Then (fun z : F ↦ c ⋅ p z)(T) = c • p(T)
 Proof
   Choose m ∈ ℕ such that ∃ a : Fin (m + 1) → F, ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
     := ‹PolynomialFunction p›
@@ -434,12 +434,12 @@ Proof
     := hscaled.trans this.symm
 
 Theorem polyApply_add
-  Let V be a vector space over F.
-  Let p, q : F → F.
-  Let T be a linear map from V to V.
-  Suppose p is a polynomial.
-  Suppose q is a polynomial.
-  Then (fun z : F ↦ p z + q z)(T) = p(T) + q(T).
+  Let V be a vector space over F
+  Let p, q : F → F
+  Let T be a linear map from V to V
+  Suppose p is a polynomial
+  Suppose q is a polynomial
+  Then (fun z : F ↦ p z + q z)(T) = p(T) + q(T)
 Proof
   Choose n ∈ ℕ such that ∃ a b : Fin (n + 1) → F,
       (∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val) ∧
@@ -490,21 +490,21 @@ Proof
 
 @[junk_condition]
 Theorem polynomial_sub
-  Let p, q : F → F.
-  Suppose p is a polynomial.
-  Suppose q is a polynomial.
-  Then (fun z : F ↦ p z - q z) is a polynomial.
+  Let p, q : F → F
+  Suppose p is a polynomial
+  Suppose q is a polynomial
+  Then (fun z : F ↦ p z - q z) is a polynomial
 Proof
   Then (fun z : F ↦ p z - q z) is a polynomial
     := Arta.Almanac.PolynomialFunctions.polynomial_sub ‹PolynomialFunction p› ‹PolynomialFunction q›
 
 Theorem polyApply_sub
-  Let V be a vector space over F.
-  Let p, q : F → F.
-  Let T be a linear map from V to V.
-  Suppose p is a polynomial.
-  Suppose q is a polynomial.
-  Then (fun z : F ↦ p z - q z)(T) = p(T) - q(T).
+  Let V be a vector space over F
+  Let p, q : F → F
+  Let T be a linear map from V to V
+  Suppose p is a polynomial
+  Suppose q is a polynomial
+  Then (fun z : F ↦ p z - q z)(T) = p(T) - q(T)
 Proof
   Define negative = fun z : F ↦ (-1) ⋅ q z
   We have negative is a polynomial using polynomial_smul
@@ -534,12 +534,12 @@ Proof
       exact rfl
 
 Theorem annihilating_combination
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let v ∈ V and n ∈ ℕ and a ∈ Fin (n + 1) → F.
-  Suppose (∑ i, a i • (T ^ i.val) v) = 0.
-  Suppose ∃ i, a i ≠ 0.
-  Then ∃ k : ℕ, ∃ p : F → F, k ≤ n ∧ p has degree k ∧ p(T) v = 0.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let v ∈ V and n ∈ ℕ and a ∈ Fin (n + 1) → F
+  Suppose (∑ i, a i • (T ^ i.val) v) = 0
+  Suppose ∃ i, a i ≠ 0
+  Then ∃ k : ℕ, ∃ p : F → F, k ≤ n ∧ p has degree k ∧ p(T) v = 0
 Proof
   Define p = fun z : F ↦ ∑ i, a i ⋅ z ^ i.val
   We have ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
@@ -558,12 +558,12 @@ Proof
     := ⟨‹k ≤ n›, ‹HasDegree p k›, this⟩
 
 Theorem bounded_cyclic_polynomial
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let v ∈ V.
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let v ∈ V
   Then ∃ m : ℕ, ∃ p : F → F, m ≤ dim V ∧
-    p has degree m ∧ p(T) v = 0.
+    p has degree m ∧ p(T) v = 0
 Proof
   Choose a ∈ Fin (dim V + 1) → F such that
       (∑ i, a i • (T ^ i.val) v) = 0 ∧ ∃ i, a i ≠ 0 using cyclic_annihilator_coefficients
@@ -573,14 +573,14 @@ Proof
     := annihilating_combination this.1 this.2
 
 Theorem least_cyclic_polynomial
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let v ∈ V.
-  Suppose v ≠ 0.
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let v ∈ V
+  Suppose v ≠ 0
   Then ∃ m : ℕ, ∃ p : F → F, 0 < m ∧ m ≤ dim V ∧
     p has degree m ∧ p(T) v = 0 ∧
-    (the list v, T v, …, (T ^ (m - 1)) v) is linearly independent.
+    (the list v, T v, …, (T ^ (m - 1)) v) is linearly independent
 Proof
   Define kills = fun m : ℕ ↦ ∃ p : F → F, p has degree m ∧ p(T) v = 0
   By cyclic_polynomial_exists, ∃ m : ℕ, kills m
@@ -654,12 +654,12 @@ Proof
       ‹HasDegree p m ∧ p(T) v = 0›.1, ‹HasDegree p m ∧ p(T) v = 0›.2, this⟩
 
 Theorem polynomial_commutes_power_apply
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let p ∈ F → F.
-  Suppose p is a polynomial.
-  Let n ∈ ℕ and v ∈ V.
-  Then p(T) ((T ^ n) v) = (T ^ n) (p(T) v).
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let p ∈ F → F
+  Suppose p is a polynomial
+  Let n ∈ ℕ and v ∈ V
+  Then p(T) ((T ^ n) v) = (T ^ n) (p(T) v)
 Proof
   We use induction on n
   Case 0
@@ -680,13 +680,13 @@ Proof
         ‹T (p(T) ((T ^ n) v)) = T ((T ^ n) (p(T) v))›, this]
 
 Theorem independent_null_length
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and v ∈ Fin m → V.
-  Suppose v is linearly independent.
-  Suppose ∀ i, T (v i) = 0.
-  Then m ≤ dim (null T).
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and v ∈ Fin m → V
+  Suppose v is linearly independent
+  Suppose ∀ i, T (v i) = 0
+  Then m ≤ dim (null T)
 Proof
   By 3.13, (null T) is a subspace of V
     := null_subspace T
@@ -708,10 +708,10 @@ Proof
     := by rw [this]; exact ‹m ≤ n›
 
 Theorem zero_dimensional_vectors
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Suppose dim V = 0.
-  Then ∀ v : V, v = 0.
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Suppose dim V = 0
+  Then ∀ v : V, v = 0
 Proof
   Choose n ∈ ℕ such that ∃ w : Fin n → V, w is a basis of V using 2.31
     := exists_basis ‹IsFiniteDimensional V›
@@ -731,14 +731,14 @@ Proof
     := by rw [this]; exact sum_fin_zero _
 
 Theorem cyclic_monic_polynomial
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let v ∈ V.
-  Suppose v ≠ 0.
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let v ∈ V
+  Suppose v ≠ 0
   Then ∃ m : ℕ, ∃ q : F → F, 0 < m ∧ m ≤ dim V ∧
     q is monic ∧ q has degree m ∧ q(T) v = 0 ∧
-    (the list v, T v, …, (T ^ (m - 1)) v) is linearly independent.
+    (the list v, T v, …, (T ^ (m - 1)) v) is linearly independent
 Proof
   Choose m ∈ ℕ such that ∃ p : F → F, 0 < m ∧ m ≤ dim V ∧
       p has degree m ∧ p(T) v = 0 ∧
@@ -783,11 +783,11 @@ Proof
       ‹monic q ∧ HasDegree q m ∧ ∀ z : F, q z = c ⋅ p z›.2.1, this, cyclic.2.2.2.2⟩
 
 Theorem bounded_monic_annihilator
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
   Then ∃ p : F → F, p is monic ∧ p(T) = 0 ∧
-    degree p ≤ dim V.
+    degree p ≤ dim V
 Proof
   We use strong induction on d = dim V
   We consider the cases of dim V = 0
@@ -966,11 +966,11 @@ Proof
         ‹(s ⋅ q)(T) = 0›, this⟩
 
 Theorem monic_annihilator_minimum
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
   Then ∃ p : F → F, p is monic ∧ p(T) = 0 ∧
-    ∀ q : F → F, q is monic ∧ q(T) = 0 → degree p ≤ degree q.
+    ∀ q : F → F, q is monic ∧ q(T) = 0 → degree p ≤ degree q
 Proof
   Choose b ∈ F → F such that b is monic ∧ b(T) = 0 ∧
       degree b ≤ dim V using bounded_monic_annihilator
@@ -1011,14 +1011,14 @@ Proof
       ‹monic p ∧ p(T) = 0 ∧ HasDegree p n›.2.1, this⟩
 
 Theorem monic_annihilator_unique_of_minimal
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let p, r ∈ F → F.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let p, r ∈ F → F
   Suppose p is monic ∧ p(T) = 0 ∧
-    ∀ q : F → F, q is monic ∧ q(T) = 0 → degree p ≤ degree q.
+    ∀ q : F → F, q is monic ∧ q(T) = 0 → degree p ≤ degree q
   Suppose r is monic ∧ r(T) = 0 ∧
-    ∀ q : F → F, q is monic ∧ q(T) = 0 → degree r ≤ degree q.
-  Then r = p.
+    ∀ q : F → F, q is monic ∧ q(T) = 0 → degree r ≤ degree q
+  Then r = p
 Proof
   Because r is monic ∧ r(T) = 0, degree p ≤ degree r
     := ‹p is monic ∧ p(T) = 0 ∧ ∀ q : F → F, q is monic ∧ q(T) = 0 → degree p ≤ degree q›.2.2 r
@@ -1085,16 +1085,16 @@ Proof
 
 section MinimalPolynomials
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem 5.22 minimal_polynomial_exists (existence, uniqueness, and degree of minimal polynomial)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
   Then (∃! p : F → F, p is monic ∧ (p(T)) = 0 ∧
     ∀ q : F → F, q is monic ∧ (q(T)) = 0 → degree p ≤ degree q) ∧
     ∀ p : F → F, (p is monic ∧ (p(T)) = 0 ∧
       ∀ q : F → F, q is monic ∧ (q(T)) = 0 → degree p ≤ degree q) →
-      degree p ≤ dim V.
+      degree p ≤ dim V
 Proof
   Choose p ∈ F → F such that p is monic ∧ p(T) = 0 ∧
       ∀ q : F → F, q is monic ∧ q(T) = 0 → degree p ≤ degree q using monic_annihilator_minimum
@@ -1130,11 +1130,11 @@ Proof
       ‹monic b ∧ b(T) = 0 ∧ degree b ≤ dim V›.2.2
 
 Definition 5.24 minimalPolynomial (minimal polynomial)
-  Let T be a linear map from V to V.
+  Let T be a linear map from V to V
   Define minimalPolynomial T to be the unique p : F → F such that
     ((V is finite-dimensional) → p is monic ∧ (p(T)) = 0 ∧
       ∀ q : F → F, q is monic ∧ (q(T)) = 0 → degree p ≤ degree q) ∧
-    (¬ (V is finite-dimensional) → p = fun _ ↦ 0).
+    (¬ (V is finite-dimensional) → p = fun _ ↦ 0)
 Proof of existence and uniqueness
   We consider the cases of V is finite-dimensional
   Case V is finite-dimensional
@@ -1178,9 +1178,9 @@ Proof of existence and uniqueness
 
 @[junk_condition]
 Theorem minimalPolynomial_polynomial
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Then (minimalPolynomial T) is a polynomial.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Then (minimalPolynomial T) is a polynomial
 Proof
   By 5.24, (minimalPolynomial T) is monic ∧ (minimalPolynomial T)(T) = 0 ∧
       ∀ q : F → F, q is monic ∧ q(T) = 0 → degree (minimalPolynomial T) ≤ degree q
@@ -1189,11 +1189,11 @@ Proof
     := monic_polynomial this.1
 
 Theorem eigenvalue_zero_minimalPolynomial
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Suppose μ is an eigenvalue of T.
-  Then minimalPolynomial T μ = 0.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Suppose μ is an eigenvalue of T
+  Then minimalPolynomial T μ = 0
 Proof
   Choose v ∈ V such that v ≠ 0 ∧ T v = μ • v
     := ‹eigenvalue μ T›
@@ -1215,13 +1215,13 @@ Proof
     := scalar_times_nonzero (a := minimalPolynomial T μ) ‹v ≠ 0 ∧ T v = μ • v›.1 this
 
 Theorem minimal_annihilator_degree
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let q ∈ F → F.
-  Suppose q is a polynomial.
-  Suppose q ≠ 0.
-  Suppose q(T) = 0.
-  Then degree (minimalPolynomial T) ≤ degree q.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let q ∈ F → F
+  Suppose q is a polynomial
+  Suppose q ≠ 0
+  Suppose q(T) = 0
+  Then degree (minimalPolynomial T) ≤ degree q
 Proof
   Choose c ∈ F such that c ≠ 0 ∧ ∃ r : F → F,
       r is monic ∧ (∀ z : F, r z = c ⋅ q z) ∧ degree r = degree q using polynomial_normalize
@@ -1251,9 +1251,9 @@ Proof
     := by rw [← ‹monic r ∧ (∀ z : F, r z = c ⋅ q z) ∧ degree r = degree q›.2.2]; exact this
 
 Theorem 5.27 zeros_minimalPolynomial (eigenvalues are the zeros of the minimal polynomial)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Then ∀ μ : F, minimalPolynomial T μ = 0 ↔ μ is an eigenvalue of T.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Then ∀ μ : F, minimalPolynomial T μ = 0 ↔ μ is an eigenvalue of T
 Proof
   Let μ ∈ F
   First suppose minimalPolynomial T μ = 0
@@ -1355,9 +1355,9 @@ Proof
 end MinimalPolynomials
 
 Theorem monic_complex_factors
-  Let p ∈ ℂ → ℂ.
-  Suppose p is monic.
-  Then ∃ m : ℕ, ∃ μ : Fin m → ℂ, ∀ z : ℂ, p z = ∏ i, (z - μ i).
+  Let p ∈ ℂ → ℂ
+  Suppose p is monic
+  Then ∃ m : ℕ, ∃ μ : Fin m → ℂ, ∀ z : ℂ, p z = ∏ i, (z - μ i)
 Proof
   We claim that (¬ (∃ c : ℂ, ∀ z : ℂ, p z = c)) →
       ∃ c : ℂ, ∃ l : List ℂ, ∀ z : ℂ, p z = c ⋅ (l.map (fun a ↦ z - a)).prod
@@ -1376,12 +1376,12 @@ Proof
     := monic_complex_factors_of_factorization ‹monic p› this
 
 Theorem 5.27(b) minimalPolynomial_factors (complex minimal polynomial factors through all eigenvalues)
-  Let W be a vector space over ℂ.
-  Suppose W is finite-dimensional.
-  Let T be a linear map from W to W.
+  Let W be a vector space over ℂ
+  Suppose W is finite-dimensional
+  Let T be a linear map from W to W
   Then ∃ m : ℕ, ∃ μ : Fin m → ℂ,
     (∀ z : ℂ, minimalPolynomial T z = ∏ k, (z - μ k)) ∧
-      ∀ a : ℂ, a is an eigenvalue of T ↔ ∃ k, μ k = a.
+      ∀ a : ℂ, a is an eigenvalue of T ↔ ∃ k, μ k = a
 Proof
   By 5.24, (minimalPolynomial T) is monic
     := ((minimalPolynomial_spec T).1 ‹IsFiniteDimensional W›).1
@@ -1427,15 +1427,15 @@ Proof
 
 section AnnihilatingPolynomials
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem 5.29 polyApply_eq_zero_iff (annihilating polynomials are multiples of the minimal polynomial)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let q : F → F.
-  Suppose q is a polynomial.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let q : F → F
+  Suppose q is a polynomial
   Then (q(T)) = 0 ↔ ∃ s : F → F, s is a polynomial ∧
-    ∀ z : F, q z = minimalPolynomial T z ⋅ s z.
+    ∀ z : F, q z = minimalPolynomial T z ⋅ s z
 Proof
   Define p = minimalPolynomial T
   By 5.24, p is monic ∧ p(T) = 0 ∧
@@ -1568,13 +1568,13 @@ Proof
       := linear_map_ext this
 
 Theorem 5.31 minimalPolynomial_restrict_multiple (minimal polynomial of a restriction operator)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is invariant under T.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is invariant under T
   Then ∃ s : F → F, s is a polynomial ∧
-    ∀ z : F, minimalPolynomial T z = minimalPolynomial (T|_U) z ⋅ s z.
+    ∀ z : F, minimalPolynomial T z = minimalPolynomial (T|_U) z ⋅ s z
 Proof
   We have (minimalPolynomial T) is monic ∧ (minimalPolynomial T)(T) = 0 ∧
       ∀ q : F → F, q is monic ∧ q(T) = 0 → degree (minimalPolynomial T) ≤ degree q using 5.24
@@ -1618,9 +1618,9 @@ Proof
       ‹PolynomialFunction (minimalPolynomial T)›).mp this
 
 Theorem 5.32 not_invertible_iff_coeff_zero (invertibility and the constant term of the minimal polynomial)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Then ¬ (T is invertible) ↔ polynomialCoefficient (minimalPolynomial T) 0 = 0.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Then ¬ (T is invertible) ↔ polynomialCoefficient (minimalPolynomial T) 0 = 0
 Proof
   By 1.30, (0 : F) • I (V := V) = 0
     := zero_smul (I (F := F) (V := V))
@@ -1666,10 +1666,10 @@ Proof
 end AnnihilatingPolynomials
 
 Theorem quadratic_operator_apply
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let b, c ∈ F and v ∈ V.
-  Then (T ^ 2 + b • T + c • I (F := F) (V := V)) v = T (T v) + b • T v + c • v.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let b, c ∈ F and v ∈ V
+  Then (T ^ 2 + b • T + c • I (F := F) (V := V)) v = T (T v) + b • T v + c • v
 Proof
   By opPower_successor, T ^ 2 = T ⋅ (T ^ 1)
     := opPower_successor T 1
@@ -1696,9 +1696,9 @@ Proof
         ‹(c • I (F := F) (V := V)) v = c • v›]
 
 Theorem quadratic_positive
-  Let b, c, x ∈ ℝ.
-  Suppose b ^ 2 < 4 ⋅ c.
-  Then 0 < x ^ 2 + b ⋅ x + c.
+  Let b, c, x ∈ ℝ
+  Suppose b ^ 2 < 4 ⋅ c
+  Then 0 < x ^ 2 + b ⋅ x + c
 Proof
   By Arta.Almanac.Reals.real_square_nonnegative, 0 ≤ (x + b / 2) ^ 2
     := Arta.Almanac.Reals.real_square_nonnegative (x + b / 2)
@@ -1706,12 +1706,12 @@ Proof
     := by linarith only [‹b ^ 2 < 4 ⋅ c›, this]
 
 Theorem quadratic_operator_has_no_eigenvectors
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let b, c ∈ F.
-  Suppose ∀ μ : F, μ ^ 2 + b ⋅ μ + c ≠ 0.
-  Suppose T ^ 2 + b • T + c • I (F := F) (V := V) = 0.
-  Then ∀ μ : F, ∀ v : V, T v = μ • v → v = 0.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let b, c ∈ F
+  Suppose ∀ μ : F, μ ^ 2 + b ⋅ μ + c ≠ 0
+  Suppose T ^ 2 + b • T + c • I (F := F) (V := V) = 0
+  Then ∀ μ : F, ∀ v : V, T v = μ • v → v = 0
 Proof
   Let μ ∈ F
   Let v ∈ V
@@ -1740,8 +1740,8 @@ Proof
     := ‹∀ μ : F, μ ^ 2 + b ⋅ μ + c ≠ 0› μ
 
 Theorem zero_space_basis
-  Let V be a vector space over F.
-  Then (fun _i : Fin 0 ↦ (0 : V)) is a basis of ({0} : Set V).
+  Let V be a vector space over F
+  Then (fun _i : Fin 0 ↦ (0 : V)) is a basis of ({0} : Set V)
 Proof
   Define z = fun _i : Fin 0 ↦ (0 : V)
   We claim that z is linearly independent
@@ -1775,11 +1775,11 @@ Proof
     := ⟨‹LinIndep z›, this⟩
 
 Theorem maximal_even_invariant_subspace
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
   Then ∃ U : Set V, U is invariant under T ∧ Even (dim U) ∧
-    ∀ Z : Set V, Z is invariant under T ∧ Even (dim Z) → dim Z ≤ dim U.
+    ∀ Z : Set V, Z is invariant under T ∧ Even (dim Z) → dim Z ≤ dim U
 Proof
   By zero_space_basis, (fun _i : Fin 0 ↦ 0) is a basis of ({0} : Set V)
     := zero_space_basis
@@ -1840,14 +1840,14 @@ Proof
       dim U + k = dim V›.2.1, this⟩
 
 Theorem independent_list_of_full_subspace_dimension
-  Let V be a vector space over F.
-  Let U ⊆ V.
-  Suppose U is finite-dimensional.
-  Let n ∈ ℕ and u : Fin n → V.
-  Suppose u is linearly independent.
-  Suppose ∀ i, u i ∈ U.
-  Suppose n = dim U.
-  Then u is a basis of U.
+  Let V be a vector space over F
+  Let U ⊆ V
+  Suppose U is finite-dimensional
+  Let n ∈ ℕ and u : Fin n → V
+  Suppose u is linearly independent
+  Suppose ∀ i, u i ∈ U
+  Suppose n = dim U
+  Then u is a basis of U
 Proof
   Choose k ∈ ℕ such that ∃ v : Fin k → V, (Fin.append u v) is a basis of U using extend_basis_in
     := extend_basis_in ‹IsFiniteDimensional U› ‹LinIndep u› ‹∀ i, u i ∈ U›
@@ -1868,12 +1868,12 @@ Proof
     := by rw [← this]; exact ‹IsBasis (Fin.append u v) U›
 
 Theorem no_eigenvectors_pair_independent
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Suppose ∀ μ : F, ∀ v : V, T v = μ • v → v = 0.
-  Let w ∈ V.
-  Suppose w ≠ 0.
-  Then (![w, T w] : Fin 2 → V) is linearly independent.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Suppose ∀ μ : F, ∀ v : V, T v = μ • v → v = 0
+  Let w ∈ V
+  Suppose w ≠ 0
+  Then (![w, T w] : Fin 2 → V) is linearly independent
 Proof
   Define u = fun i : Fin 1 ↦ w
   We claim that u is linearly independent
@@ -1907,11 +1907,11 @@ Proof
     := by rw [← this]; exact ‹LinIndep (Fin.snoc (α := fun _ ↦ V) u (T w))›
 
 Theorem invariant_span_of_images
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose ∀ i, T (v i) ∈ span v.
-  Then (span v) is invariant under T.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose ∀ i, T (v i) ∈ span v
+  Then (span v) is invariant under T
 Proof
   By 2.6, (span v) is a subspace of V
     := (span_smallest v).1
@@ -1935,11 +1935,11 @@ Proof
     := ⟨‹Subspace (span v)›, this⟩
 
 Theorem quadratic_pair_invariant
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let b, c ∈ F and w ∈ V.
-  Suppose T ^ 2 + b • T + c • I (F := F) (V := V) = 0.
-  Then (span (![w, T w] : Fin 2 → V)) is invariant under T.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let b, c ∈ F and w ∈ V
+  Suppose T ^ 2 + b • T + c • I (F := F) (V := V) = 0
+  Then (span (![w, T w] : Fin 2 → V)) is invariant under T
 Proof
   Define P = span (![w, T w] : Fin 2 → V)
   By 2.6, P is a subspace of V
@@ -1971,17 +1971,17 @@ Proof
     := invariant_span_of_images (v := (![w, T w] : Fin 2 → V)) this
 
 Theorem invariant_plane_intersection_zero
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Suppose ∀ μ : F, ∀ v : V, T v = μ • v → v = 0.
-  Let U, P ⊆ V.
-  Suppose U is invariant under T.
-  Suppose P is invariant under T.
-  Suppose P is finite-dimensional.
-  Suppose dim P = 2.
-  Let w ∈ P.
-  Suppose w ∉ U.
-  Then U ∩ P = {0}.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Suppose ∀ μ : F, ∀ v : V, T v = μ • v → v = 0
+  Let U, P ⊆ V
+  Suppose U is invariant under T
+  Suppose P is invariant under T
+  Suppose P is finite-dimensional
+  Suppose dim P = 2
+  Let w ∈ P
+  Suppose w ∉ U
+  Then U ∩ P = {0}
 Proof
   We have 0 ∈ U ∩ P
     := ⟨‹U is invariant under T›.1.2.2.1, ‹P is invariant under T›.1.2.2.1⟩
@@ -2014,11 +2014,11 @@ Proof
     := (Arta.Almanac.Sets.equal_singleton _ _).mpr ⟨‹0 ∈ U ∩ P›, this⟩
 
 Theorem invariant_sum_spaces
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and U : Fin n → Set V.
-  Suppose ∀ i, (U i) is invariant under T.
-  Then (sum_space U) is invariant under T.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and U : Fin n → Set V
+  Suppose ∀ i, (U i) is invariant under T
+  Then (sum_space U) is invariant under T
 Proof
   We claim that ∀ i, (U i) is a subspace of V
     Let i ∈ Fin n
@@ -2051,13 +2051,13 @@ Proof
     := ⟨‹Subspace (sum_space U)›, this⟩
 
 Theorem quadratic_operator_even_dimension
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let b, c ∈ F.
-  Suppose ∀ μ : F, μ ^ 2 + b ⋅ μ + c ≠ 0.
-  Suppose T ^ 2 + b • T + c • I (F := F) (V := V) = 0.
-  Then Even (dim V).
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let b, c ∈ F
+  Suppose ∀ μ : F, μ ^ 2 + b ⋅ μ + c ≠ 0
+  Suppose T ^ 2 + b • T + c • I (F := F) (V := V) = 0
+  Then Even (dim V)
 Proof
   By quadratic_operator_has_no_eigenvectors, ∀ μ : F, ∀ v : V, T v = μ • v → v = 0
     := quadratic_operator_has_no_eigenvectors (T := T) (b := b) (c := c) ‹∀ μ : F, μ ^ 2 + b ⋅ μ + c ≠ 0› ‹T ^ 2 + b • T + c • I (F := F) (V := V) = 0›
@@ -2141,11 +2141,11 @@ Proof
       := by rw [‹dim Q = dim U + 2›]; omega
 
 Theorem polynomial_quadratic_operator
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let b, c ∈ F.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let b, c ∈ F
   Then (fun z : F ↦ z ^ 2 + b ⋅ z + c) is a polynomial ∧
-    (fun z : F ↦ z ^ 2 + b ⋅ z + c)(T) = T ^ 2 + b • T + c • I (F := F) (V := V).
+    (fun z : F ↦ z ^ 2 + b ⋅ z + c)(T) = T ^ 2 + b • T + c • I (F := F) (V := V)
 Proof
   Define a = (![c, b, 1] : Fin 3 → F)
   We have a 0 = c ∧ a 1 = b ∧ a 2 = 1
@@ -2188,10 +2188,10 @@ Proof
     := ⟨‹PolynomialFunction (fun z : F ↦ z ^ 2 + b ⋅ z + c)›, this⟩
 
 Theorem quadratic_null_invariant
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let b, c ∈ F.
-  Then (null (T ^ 2 + b • T + c • I (F := F) (V := V))) is invariant under T.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let b, c ∈ F
+  Then (null (T ^ 2 + b • T + c • I (F := F) (V := V))) is invariant under T
 Proof
   By polynomial_quadratic_operator,
       (fun z : F ↦ z ^ 2 + b ⋅ z + c) is a polynomial ∧
@@ -2206,14 +2206,14 @@ Proof
       exact this
 
 Theorem quadratic_restriction_zero
-  Let V be a vector space over F.
-  Let T be a linear map from V to V.
-  Let b, c ∈ F.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is invariant under T.
-  Suppose ∀ u ∈ U, (T ^ 2 + b • T + c • I (F := F) (V := V)) u = 0.
-  Then (T|_U) ^ 2 + b • (T|_U) + c • I (F := F) (V := U) = 0.
+  Let V be a vector space over F
+  Let T be a linear map from V to V
+  Let b, c ∈ F
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is invariant under T
+  Suppose ∀ u ∈ U, (T ^ 2 + b • T + c • I (F := F) (V := V)) u = 0
+  Then (T|_U) ^ 2 + b • (T|_U) + c • I (F := F) (V := U) = 0
 Proof
   Define S = (T|_U)
   Define Q = S ^ 2 + b • S + c • I (V := U)
@@ -2251,12 +2251,12 @@ Proof
     := linear_map_ext this
 
 Theorem quadratic_null_even_dimension
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let b, c ∈ F.
-  Suppose ∀ μ : F, μ ^ 2 + b ⋅ μ + c ≠ 0.
-  Then Even (dim (null (T ^ 2 + b • T + c • I (F := F) (V := V)))).
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let b, c ∈ F
+  Suppose ∀ μ : F, μ ^ 2 + b ⋅ μ + c ≠ 0
+  Then Even (dim (null (T ^ 2 + b • T + c • I (F := F) (V := V))))
 Proof
   Define U = null (T ^ 2 + b • T + c • I (V := V))
   By quadratic_null_invariant, U is invariant under T
@@ -2284,12 +2284,12 @@ Proof
         (T := (T|_U)) ‹∀ μ : F, μ ^ 2 + b ⋅ μ + c ≠ 0›
         ‹(T|_U) ^ 2 + b • (T|_U) + c • I (F := F) (V := U) = 0›
 Theorem 5.33 even_dim_null (even-dimensional null space)
-  Let W be a vector space over ℝ.
-  Suppose W is finite-dimensional.
-  Let T be a linear map from W to W.
-  Let b, c ∈ ℝ.
-  Suppose b ^ 2 < 4 ⋅ c.
-  Then Even (dim (null (T ^ 2 + b • T + c • I))).
+  Let W be a vector space over ℝ
+  Suppose W is finite-dimensional
+  Let T be a linear map from W to W
+  Let b, c ∈ ℝ
+  Suppose b ^ 2 < 4 ⋅ c
+  Then Even (dim (null (T ^ 2 + b • T + c • I)))
 Proof
   We claim that ∀ μ : ℝ, μ ^ 2 + b ⋅ μ + c ≠ 0
     Let μ ∈ ℝ
@@ -2303,13 +2303,13 @@ Proof
       ‹IsFiniteDimensional W› this
 
 Theorem real_polynomial_root_or_quadratic
-  Let p ∈ ℝ → ℝ.
-  Suppose p is a polynomial.
-  Suppose ¬ (∃ c : ℝ, ∀ z : ℝ, p z = c).
+  Let p ∈ ℝ → ℝ
+  Suppose p is a polynomial
+  Suppose ¬ (∃ c : ℝ, ∀ z : ℝ, p z = c)
   Then (∃ μ : ℝ, p μ = 0) ∨
     ∃ b c : ℝ, b ^ 2 < 4 ⋅ c ∧ ∃ q : ℝ → ℝ,
       q is a polynomial ∧ q ≠ 0 ∧ degree q < degree p ∧
-      ∀ z : ℝ, p z = q z ⋅ (z ^ 2 + b ⋅ z + c).
+      ∀ z : ℝ, p z = q z ⋅ (z ^ 2 + b ⋅ z + c)
 Proof
   By 4.16, choose a ∈ ℝ and l ∈ List ℝ and Q ∈ List (ℝ × ℝ) such that
       (∀ bc ∈ Q, bc.1 ^ 2 < 4 ⋅ bc.2) ∧
@@ -2330,11 +2330,11 @@ Proof
     := real_polynomial_root_or_quadratic_of_factorization
       ‹¬ (∃ c : ℝ, ∀ z : ℝ, p z = c)› this
 Theorem one_dimensional_eigenvalue
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Suppose dim V = 1.
-  Let T be a linear map from V to V.
-  Then ∃ μ : F, μ is an eigenvalue of T.
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Suppose dim V = 1
+  Let T be a linear map from V to V
+  Then ∃ μ : F, μ is an eigenvalue of T
 Proof
   Choose n ∈ ℕ such that ∃ v : Fin n → V, v is a basis of V using 2.31
     := exists_basis ‹IsFiniteDimensional V›
@@ -2365,11 +2365,11 @@ Proof
     := ⟨v 0, ‹v 0 ≠ 0›, this⟩
 
 Theorem minimal_polynomial_nonconstant
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Suppose 0 < dim V.
-  Let T be a linear map from V to V.
-  Then ¬ (∃ c : F, ∀ z : F, minimalPolynomial T z = c).
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Suppose 0 < dim V
+  Let T be a linear map from V to V
+  Then ¬ (∃ c : F, ∀ z : F, minimalPolynomial T z = c)
 Proof
   Suppose ∃ c : F, ∀ z : F, minimalPolynomial T z = c
   Choose c ∈ F such that ∀ z : F, minimalPolynomial T z = c
@@ -2426,12 +2426,12 @@ Theorem odd_dimension_from_quadratic_factors
     (∃ μ : F, p μ = 0) ∨
       ∃ b c : F, (∀ μ : F, μ ^ 2 + b ⋅ μ + c ≠ 0) ∧
         ∃ q : F → F, q is a polynomial ∧ q ≠ 0 ∧ degree q < degree p ∧
-          ∀ z : F, p z = q z ⋅ (z ^ 2 + b ⋅ z + c).
-  Let V be a vector space over F.
-  Suppose V is finite-dimensional.
-  Suppose Odd (dim V).
-  Let T be a linear map from V to V.
-  Then ∃ μ : F, μ is an eigenvalue of T.
+          ∀ z : F, p z = q z ⋅ (z ^ 2 + b ⋅ z + c)
+  Let V be a vector space over F
+  Suppose V is finite-dimensional
+  Suppose Odd (dim V)
+  Let T be a linear map from V to V
+  Then ∃ μ : F, μ is an eigenvalue of T
 Proof
   We use strong induction on d = dim V
   We consider the cases of dim V = 1
@@ -2605,13 +2605,13 @@ Proof
 
 section OddDimensionalOperators
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem 5.34 odd_dim_eigenvalue (operators on odd-dimensional vector spaces have eigenvalues)
-  Suppose V is finite-dimensional.
-  Suppose Odd (dim V).
-  Let T be a linear map from V to V.
-  Then ∃ μ : F, μ is an eigenvalue of T.
+  Suppose V is finite-dimensional
+  Suppose Odd (dim V)
+  Let T be a linear map from V to V
+  Then ∃ μ : F, μ is an eigenvalue of T
 Proof
   We consider the cases F = ℝ and F = ℂ
     := RealOrComplex.eq_real_or_eq_complex F

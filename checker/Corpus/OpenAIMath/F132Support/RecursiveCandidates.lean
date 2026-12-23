@@ -41,18 +41,18 @@ theorem targetWitness_unique {k r H : ℕ} {I : Type} (T : Tournament k)
     := by rw [targetFailures_singleton T label F q x hr i ‹i ∈ targetCandidates T label F q x›] at this; exact (member_singleton (x := _) (y := _)).mp this
 
 Lemma gateWitness_spec
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i : Fin k.
-  Suppose i ∈ gateCandidates T label F q x.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i : Fin k
+  Suppose i ∈ gateCandidates T label F q x
   Then T.Adj i (gateWitness T label F q x i) ∧
         F (gateIndex q) (recursiveChild x (gateWitness T label F q x i)
-          (label i (gateWitness T label F q x i))) = true.
+          (label i (gateWitness T label F q x i))) = true
 Proof
   We have gateWitness T label F q x i ∈ gateFailures T label F q x i
     := by
@@ -65,19 +65,19 @@ Proof
     := ((member_filter (S := Finset.univ) (p := _) (x := _)).mp this).2
 
 Lemma gateWitness_unique
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i : Fin k.
-  Suppose i ∈ gateCandidates T label F q x.
-  Let j : Fin k.
-  Suppose T.Adj i j.
-  Suppose F (gateIndex q) (recursiveChild x j (label i j)) = true.
-  Then j = gateWitness T label F q x i.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i : Fin k
+  Suppose i ∈ gateCandidates T label F q x
+  Let j : Fin k
+  Suppose T.Adj i j
+  Suppose F (gateIndex q) (recursiveChild x j (label i j)) = true
+  Then j = gateWitness T label F q x i
 Proof
   We have j ∈ (Finset.univ : Finset (Fin k)) ∧ T.Adj i j ∧
       F (gateIndex q) (recursiveChild x j (label i j)) = true
@@ -97,14 +97,14 @@ def gateSinks {k r H : ℕ} {I : Type} (T : Tournament k)
     ∀ j ∈ gateCandidates T label F q x, ¬ T.Adj i j
 
 Lemma gateSinks_card
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Then (gateSinks T label F q x).card ≤ 1.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Then (gateSinks T label F q x).card ≤ 1
 Proof
   We claim that ∀ i ∈ gateSinks T label F q x, ∀ j ∈ gateSinks T label F q x, i = j
     Let i ∈ gateSinks T label F q x
@@ -123,18 +123,18 @@ Proof
     := card_at_most_one this
 
 Lemma nonsink_gateWitness_mem
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i : Fin k.
-  Suppose i ∈ gateCandidates T label F q x.
-  Suppose i ∉ gateSinks T label F q x.
-  Then gateWitness T label F q x i ∈ gateCandidates T label F q x.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i : Fin k
+  Suppose i ∈ gateCandidates T label F q x
+  Suppose i ∉ gateSinks T label F q x
+  Then gateWitness T label F q x i ∈ gateCandidates T label F q x
 Proof
   We claim that ∃ j ∈ gateCandidates T label F q x, T.Adj i j
     Suppose for a contradiction that ¬ ∃ j ∈ gateCandidates T label F q x, T.Adj i j
@@ -154,25 +154,25 @@ Proof
     := by rw [← ‹j = gateWitness T label F q x i›]; exact ‹j ∈ gateCandidates T label F q x ∧ T.Adj i j›.1
 
 Lemma nonsink_gate_repair_joint
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i, j : Fin k.
-  Let a ∈ I.
-  Suppose i ∈ gateCandidates T label F q x.
-  Suppose i ∉ gateSinks T label F q x.
-  Suppose j = gateWitness T label F q x i.
-  Suppose F (gateIndex q) (recursiveChild x j (label i j)) = true.
-  Suppose F (gateIndex q) (flip (recursiveChild x j (label i j)) {a}) = false.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i, j : Fin k
+  Let a ∈ I
+  Suppose i ∈ gateCandidates T label F q x
+  Suppose i ∉ gateSinks T label F q x
+  Suppose j = gateWitness T label F q x i
+  Suppose F (gateIndex q) (recursiveChild x j (label i j)) = true
+  Suppose F (gateIndex q) (flip (recursiveChild x j (label i j)) {a}) = false
   Then F (gateIndex q) (flip (recursiveChild x j (label i j)) {a}) ≠
       F (gateIndex q) (recursiveChild x j (label i j)) ∧
       F (Fin.last H) (flip (recursiveChild x j (label i j)) {a}) ≠
-      F (Fin.last H) (recursiveChild x j (label i j)).
+      F (Fin.last H) (recursiveChild x j (label i j))
 Proof
   By gateIndex_lt_last, gateIndex q < Fin.last H
     := gateIndex_lt_last q

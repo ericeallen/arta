@@ -15,17 +15,17 @@ open Arta.Almanac.Sets Arta.Almanac.FiniteSets Arta.Almanac.FiniteSums
 open scoped BigOperators Classical
 
 variable {F : Type*}
-Throughout, suppose _root_.Field F.
+Throughout, suppose _root_.Field F
 
 Definition polynomials
-  Define polynomials = {p : F → F | p is a polynomial function}.
+  Define polynomials = {p : F → F | p is a polynomial function}
 
 Definition polynomial_product
-  Let p, q : F → F.
-  Define polynomial_product p q = fun z : F ↦ p z ⋅ q z.
+  Let p, q : F → F
+  Define polynomial_product p q = fun z : F ↦ p z ⋅ q z
 
 Theorem polynomial_zero
-  (0 : F → F) ∈ polynomials.
+  (0 : F → F) ∈ polynomials
 Proof
   We claim that (∀ z : F, (0 : F → F) z = ∑ i : Fin 1, 0 ⋅ z ^ i.val)
     Let z ∈ F
@@ -35,8 +35,8 @@ Proof
     := ⟨0, fun _ ↦ 0, this⟩
 
 Theorem polynomial_constant
-  Let c ∈ F.
-  Then (fun _ : F ↦ c) ∈ polynomials.
+  Let c ∈ F
+  Then (fun _ : F ↦ c) ∈ polynomials
 Proof
   We claim that (∀ z : F, c = ∑ i : Fin 1, c ⋅ z ^ i.val)
     Let z ∈ F
@@ -46,8 +46,8 @@ Proof
     := ⟨0, fun _ ↦ c, this⟩
 
 Theorem polynomial_scalar_mul
-  Let p ∈ polynomials (F := F) and c ∈ F.
-  Then (fun z ↦ c ⋅ p z) ∈ polynomials.
+  Let p ∈ polynomials (F := F) and c ∈ F
+  Then (fun z ↦ c ⋅ p z) ∈ polynomials
 Proof
   Choose n ∈ ℕ such that ∃ a : Fin (n + 1) → F,
       ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
@@ -68,8 +68,8 @@ Proof
     := ⟨n, fun i ↦ c ⋅ a i, this⟩
 
 Theorem polynomial_add
-  Let p, q ∈ polynomials (F := F).
-  Then p + q ∈ polynomials.
+  Let p, q ∈ polynomials (F := F)
+  Then p + q ∈ polynomials
 Proof
   Choose m ∈ ℕ such that ∃ a : Fin (m + 1) → F,
       ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
@@ -109,11 +109,11 @@ Proof
     := ⟨m + n, fun i ↦ a' i + b' i, this⟩
 
 Theorem shifted_polynomial_coefficients
-  Let n, k ∈ ℕ and a ∈ Fin (n + 1) → F.
-  Let p ∈ F → F.
-  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val.
+  Let n, k ∈ ℕ and a ∈ Fin (n + 1) → F
+  Let p ∈ F → F
+  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
   Then ∀ z : F, z ^ k ⋅ p z =
-    ∑ i : Fin (k + n + 1), Fin.append (fun _ : Fin k ↦ 0) a i ⋅ z ^ i.val.
+    ∑ i : Fin (k + n + 1), Fin.append (fun _ : Fin k ↦ 0) a i ⋅ z ^ i.val
 Proof
   Let z ∈ F
   We claim that (∀ i : Fin (n + 1), z ^ k ⋅ (a i ⋅ z ^ i.val) = a i ⋅ z ^ (k + i.val))
@@ -130,8 +130,8 @@ Proof
     := by rw [this]; exact (sum_shifted_coefficients (k := k) (a := a) (f := fun j ↦ z ^ j)).symm
 
 Theorem polynomial_mul_monomial
-  Let p ∈ polynomials (F := F) and k ∈ ℕ.
-  Then (fun z ↦ z ^ k ⋅ p z) ∈ polynomials.
+  Let p ∈ polynomials (F := F) and k ∈ ℕ
+  Then (fun z ↦ z ^ k ⋅ p z) ∈ polynomials
 Proof
   Choose n ∈ ℕ such that ∃ a : Fin (n + 1) → F,
       ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
@@ -145,9 +145,9 @@ Proof
     := ⟨k + n, Fin.append (m := k) (n := n + 1) (fun _ : Fin k ↦ (0 : F)) a, this⟩
 
 Theorem monomial_mul_hasDegree
-  Let p ∈ F → F and n, k ∈ ℕ.
-  Suppose HasDegree p n.
-  Then HasDegree (fun z ↦ z ^ k ⋅ p z) (k + n).
+  Let p ∈ F → F and n, k ∈ ℕ
+  Suppose HasDegree p n
+  Then HasDegree (fun z ↦ z ^ k ⋅ p z) (k + n)
 Proof
   Choose a ∈ Fin (n + 1) → F such that
       a (Fin.last n) ≠ 0 ∧ ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
@@ -164,8 +164,8 @@ Proof
     := ⟨b, ‹b (Fin.last (k + n)) ≠ 0›, this⟩
 
 Theorem finite_polynomial_sum
-  Let m ∈ ℕ and a : Fin m → F.
-  Then (fun z : F ↦ ∑ i, a i ⋅ z ^ i.val) ∈ polynomials.
+  Let m ∈ ℕ and a : Fin m → F
+  Then (fun z : F ↦ ∑ i, a i ⋅ z ^ i.val) ∈ polynomials
 Proof
   We claim that ∀ z : F, (∑ i, a i ⋅ z ^ i.val) =
       ∑ i : Fin (m + 1), padFinite a (m + 1) i ⋅ z ^ i.val
@@ -177,9 +177,9 @@ Proof
     := ⟨m, padFinite a (m + 1), this⟩
 
 Theorem polynomial_sum
-  Let n ∈ ℕ.
+  Let n ∈ ℕ
   Then ∀ v : Fin n → (F → F), (∀ i, v i ∈ polynomials) →
-    (fun z ↦ ∑ i, v i z) ∈ polynomials.
+    (fun z ↦ ∑ i, v i z) ∈ polynomials
 Proof
   We use induction on n
   Case zero
@@ -216,8 +216,8 @@ Proof
       := by rw [this]; exact ‹v 0 + w ∈ polynomials›
 
 Theorem polynomial_multiply
-  Let p, q ∈ polynomials (F := F).
-  Then (fun z ↦ p z ⋅ q z) ∈ polynomials.
+  Let p, q ∈ polynomials (F := F)
+  Then (fun z ↦ p z ⋅ q z) ∈ polynomials
 Proof
   Choose n ∈ ℕ such that ∃ a : Fin (n + 1) → F, ∀ z : F, q z = ∑ i, a i ⋅ z ^ i.val
     := ‹q ∈ polynomials›
@@ -249,8 +249,8 @@ Proof
     := by rw [this]; exact ‹r ∈ polynomials›
 
 Theorem polynomial_power
-  Let p ∈ polynomials (F := F) and n ∈ ℕ.
-  Then (fun z ↦ p z ^ n) ∈ polynomials.
+  Let p ∈ polynomials (F := F) and n ∈ ℕ
+  Then (fun z ↦ p z ^ n) ∈ polynomials
 Proof
   We use induction on n
   Case zero
@@ -276,8 +276,8 @@ Proof
       := by rw [this]; exact ‹(fun z ↦ p z ^ n ⋅ p z) ∈ polynomials›
 
 Theorem polynomial_compose
-  Let p, q ∈ polynomials (F := F).
-  Then (fun z ↦ p (q z)) ∈ polynomials.
+  Let p, q ∈ polynomials (F := F)
+  Then (fun z ↦ p (q z)) ∈ polynomials
 Proof
   Choose n ∈ ℕ such that ∃ a : Fin (n + 1) → F, ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
     := ‹p ∈ polynomials›
@@ -303,7 +303,7 @@ Proof
     := by rw [this]; exact ‹r ∈ polynomials›
 
 Theorem polynomial_identity
-  (fun z : F ↦ z) ∈ polynomials.
+  (fun z : F ↦ z) ∈ polynomials
 Proof
   By polynomial_constant, (fun _ : F ↦ 1) ∈ polynomials
     := polynomial_constant 1
@@ -319,8 +319,8 @@ Proof
     := by rw [← this]; exact ‹(fun z : F ↦ z ^ 1 ⋅ 1) ∈ polynomials›
 
 Theorem polynomial_at_zero
-  Let n ∈ ℕ and a : Fin (n + 1) → F.
-  Then (∑ i, a i ⋅ 0 ^ i.val) = a 0.
+  Let n ∈ ℕ and a : Fin (n + 1) → F
+  Then (∑ i, a i ⋅ 0 ^ i.val) = a 0
 Proof
   We claim that ∀ i : Fin (n + 1), i ≠ 0 → a i ⋅ 0 ^ i.val = 0
     Let i ∈ Fin (n + 1)

@@ -16,45 +16,45 @@ section Transpose
 variable {R : Type*}
 
 Definition transpose
-  Let m, n ∈ ℕ and A : _root_.Matrix (Fin m) (Fin n) R.
-  Define transpose A = _root_.Matrix.transpose A.
+  Let m, n ∈ ℕ and A : _root_.Matrix (Fin m) (Fin n) R
+  Define transpose A = _root_.Matrix.transpose A
 
 Theorem transpose_twice
-  Let m, n ∈ ℕ and A : _root_.Matrix (Fin m) (Fin n) R.
-  Then transpose (transpose A) = A.
+  Let m, n ∈ ℕ and A : _root_.Matrix (Fin m) (Fin n) R
+  Then transpose (transpose A) = A
 Proof
   Then transpose (transpose A) = A, as desired
     := _root_.Matrix.transpose_transpose A
 
 end Transpose
 
-Throughout, let R be a commutative ring.
+Throughout, let R be a commutative ring
 
 Definition determinant
-  Let n ∈ ℕ and A : _root_.Matrix (Fin n) (Fin n) R.
-  Define determinant A = _root_.Matrix.det A.
+  Let n ∈ ℕ and A : _root_.Matrix (Fin n) (Fin n) R
+  Define determinant A = _root_.Matrix.det A
 
 Definition trace
-  Let n ∈ ℕ and A : _root_.Matrix (Fin n) (Fin n) R.
-  Define trace A = _root_.Matrix.trace A.
+  Let n ∈ ℕ and A : _root_.Matrix (Fin n) (Fin n) R
+  Define trace A = _root_.Matrix.trace A
 
 Theorem determinant_mul
-  Let n ∈ ℕ and A, B : _root_.Matrix (Fin n) (Fin n) R.
-  Then determinant (A ⋅ B) = determinant A ⋅ determinant B.
+  Let n ∈ ℕ and A, B : _root_.Matrix (Fin n) (Fin n) R
+  Then determinant (A ⋅ B) = determinant A ⋅ determinant B
 Proof
   Then determinant (A ⋅ B) = determinant A ⋅ determinant B, as desired
     := _root_.Matrix.det_mul A B
 
 Theorem trace_add
-  Let n ∈ ℕ and A, B : _root_.Matrix (Fin n) (Fin n) R.
-  Then trace (A + B) = trace A + trace B.
+  Let n ∈ ℕ and A, B : _root_.Matrix (Fin n) (Fin n) R
+  Then trace (A + B) = trace A + trace B
 Proof
   Then trace (A + B) = trace A + trace B, as desired
     := _root_.Matrix.trace_add A B
 
 Theorem determinant_identity
-  Let n ∈ ℕ.
-  Then determinant (1 : _root_.Matrix (Fin n) (Fin n) R) = 1.
+  Let n ∈ ℕ
+  Then determinant (1 : _root_.Matrix (Fin n) (Fin n) R) = 1
 Proof
   Then determinant (1 : _root_.Matrix (Fin n) (Fin n) R) = 1, as desired
     := _root_.Matrix.det_one
@@ -69,8 +69,8 @@ alias not_unit_zero := _root_.not_isUnit_zero
 
 /-- Rank-nullity for a rational matrix, with the domain dimension evaluated. -/
 Theorem rational_rank_nullity
-  Let m, n ∈ ℕ and A : _root_.Matrix (Fin m) (Fin n) ℚ.
-  Then Module.finrank ℚ (LinearMap.ker (_root_.Matrix.mulVecLin A)) + _root_.Matrix.rank A = n.
+  Let m, n ∈ ℕ and A : _root_.Matrix (Fin m) (Fin n) ℚ
+  Then Module.finrank ℚ (LinearMap.ker (_root_.Matrix.mulVecLin A)) + _root_.Matrix.rank A = n
 Proof
   We have Module.finrank ℚ (LinearMap.ker (_root_.Matrix.mulVecLin A)) + _root_.Matrix.rank A
       = Module.finrank ℚ (LinearMap.range (_root_.Matrix.mulVecLin A)) +
@@ -82,8 +82,8 @@ Proof
         := Module.finrank_fin_fun ℚ
 
 Theorem rational_identity_rank
-  Let n ∈ ℕ.
-  Then _root_.Matrix.rank (1 : _root_.Matrix (Fin n) (Fin n) ℚ) = n.
+  Let n ∈ ℕ
+  Then _root_.Matrix.rank (1 : _root_.Matrix (Fin n) (Fin n) ℚ) = n
 Proof
   We have _root_.Matrix.rank (1 : _root_.Matrix (Fin n) (Fin n) ℚ)
       = Fintype.card (Fin n)
@@ -92,8 +92,8 @@ Proof
         := Fintype.card_fin n
 
 Theorem rational_zero_rank
-  Let m, n ∈ ℕ.
-  Then _root_.Matrix.rank (0 : _root_.Matrix (Fin m) (Fin n) ℚ) = 0.
+  Let m, n ∈ ℕ
+  Then _root_.Matrix.rank (0 : _root_.Matrix (Fin m) (Fin n) ℚ) = 0
 Proof
   We have LinearMap.range (_root_.Matrix.mulVecLin (0 : _root_.Matrix (Fin m) (Fin n) ℚ)) = ⊥
     := by rw [_root_.Matrix.mulVecLin_zero, LinearMap.range_zero]
@@ -102,8 +102,8 @@ Proof
 
 @[junk_condition]
 Theorem rational_rank_le_columns
-  Let m, n ∈ ℕ and A : _root_.Matrix (Fin m) (Fin n) ℚ.
-  Then _root_.Matrix.rank A ≤ n.
+  Let m, n ∈ ℕ and A : _root_.Matrix (Fin m) (Fin n) ℚ
+  Then _root_.Matrix.rank A ≤ n
 Proof
   By rational_rank_nullity, Module.finrank ℚ (LinearMap.ker (_root_.Matrix.mulVecLin A)) + _root_.Matrix.rank A = n
     := rational_rank_nullity (A := A)

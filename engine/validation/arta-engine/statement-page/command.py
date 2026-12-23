@@ -39,6 +39,11 @@ HOSTILE = {"LEAN_ABORT_ON_PANIC": "0", "LEAN_NUM_THREADS": "64"}
 REPLAY_TIMEOUT_SECONDS = 20 * 60
 
 
+def check_environment(work: Path, **settings: str) -> dict[str, str]:
+    """Keep temporary files in the control's scratch directory even with a fixed environment."""
+    return {**settings, "TMPDIR": str(work)}
+
+
 def check_transport(record: dict[str, object], code: int) -> None:
     def line(value: object) -> bytes:
         return json.dumps(value).encode() + b"\n"
@@ -124,7 +129,7 @@ def check_startup_failure(work: Path, compiler: Compiler) -> dict[str, object]:
     subprocess.run([compiler.path, "-Wall", "-Werror", "-Dexecve=arta_test_execve", "-I", work,
                     ROOT / "engine/runtime/launch.c", HERE / "StartupFailure.c", "-o", exe],
                    env={**os.environ, **compiler.settings}, check=True, timeout=120)
-    halted = subprocess.run([exe], env={}, cwd=work, capture_output=True, timeout=10)
+    halted = subprocess.run([exe], env=check_environment(work), cwd=work, capture_output=True, timeout=10)
     record = read_record(halted.stdout, halted.returncode).fields
     if record["stage"] != "installation" or record["verdict"] != "no verdict" or not halted.stderr:
         raise ValueError("failure before Lean startup lost its installation record or OS diagnostic")
@@ -161,8 +166,8 @@ def check_panic(work: Path, reader: Path, statement: Path, solution: Path, compi
     copy2(reader.parent / "book.json", runtime / "book.json")
     for folder in ("arta-kernel", "public-check-book"):
         (work / folder).symlink_to(reader.parent.parent / folder, target_is_directory=True)
-    halted = subprocess.run([exe, "check", statement, "--export", solution], env=HOSTILE, cwd=work,
-                            capture_output=True, timeout=REPLAY_TIMEOUT_SECONDS)
+    halted = subprocess.run([exe, "check", statement, "--export", solution], cwd=work,
+                            env=check_environment(work, **HOSTILE), capture_output=True, timeout=REPLAY_TIMEOUT_SECONDS)
     if (halted.returncode in {0, 1} or b"accepted" in halted.stdout
             or b"Checking input records" not in halted.stderr or b"panic before emitting acceptance" not in halted.stderr):
         raise ValueError(f"panic control: exit {halted.returncode}, {halted.stdout!r}, {halted.stderr[-1000:]!r}")
@@ -179,9 +184,9 @@ def check_replayed(record: dict[str, object], work: Path, submitted: Path) -> No
 
 def run(binary: Path, work: Path, args: list[str], code: int,
         *, hostile: bool = False) -> dict[str, object]:
-    env = {**HOSTILE, "LEAN_PATH": str(work), "PATH": str(work)} if hostile else {}
-    completed = subprocess.run([binary, "check", *args], env=env, cwd=work, capture_output=True,
-                               timeout=REPLAY_TIMEOUT_SECONDS)
+    settings = {**HOSTILE, "LEAN_PATH": str(work), "PATH": str(work)} if hostile else {}
+    completed = subprocess.run([binary, "check", *args], cwd=work, env=check_environment(work, **settings),
+                               capture_output=True, timeout=REPLAY_TIMEOUT_SECONDS)
     if completed.returncode != code:
         raise ValueError(f"expected exit {code}, got {completed.returncode}: {completed.stdout!r} {completed.stderr!r}")
     record = read_record(completed.stdout, completed.returncode).fields
@@ -217,7 +222,7 @@ def check_one_byte_mutation(record: dict[str, object], work: Path) -> None:
 def interrupt_replay(reader: Path, work: Path, source: Path, proof: Path,
                      interrupt: signal.Signals) -> dict[str, object]:
     with TemporaryFile() as diagnostic, subprocess.Popen(
-        [reader, "check", source, "--export", proof], cwd=work, env={},
+        [reader, "check", source, "--export", proof], cwd=work, env=check_environment(work),
         stdout=subprocess.PIPE, stderr=diagnostic,
     ) as driver:
         try:
@@ -308,12 +313,27 @@ def private_installation(work: Path, reader: Path, fixture: Path) -> Path:
     return binary
 
 
+def complete_installation(work: Path, reader: Path, fixture: Path) -> Path:
+    """Give the private reader the challenge it needs to reach the kernel."""
+    binary = private_installation(work, reader, fixture)
+    book = binary.parent.parent / "public-check-book" / fixture.name
+    (book / "challenge.ndjson").symlink_to(fixture / "challenge.ndjson")
+    return binary
+
+
+def check_installation_path(work: Path, reader: Path, fixture: Path, proof: Path) -> None:
+    print("Checking replay with an equals sign in the installation path", flush=True)
+    binary = complete_installation(work / "prefix=arta", reader, fixture)
+    record = run(binary, work, [str(fixture / "statement.arta"), "--export", str(proof)], 0)
+    if record["kernel"] != "accepted":
+        raise ValueError(f"the relocated kernel did not accept the registered proof: {record}")
+
+
 def check_work_recovery(work: Path, reader: Path, fixture: Path, proof: Path) -> None:
     """A second check preserves live work and reclaims it once its driver dies."""
     print("Checking temporary input recovery after a driver crash", flush=True)
-    binary = private_installation(work, reader, fixture)
+    binary = complete_installation(work, reader, fixture)
     installation = binary.parent.parent
-    (installation / "public-check-book" / fixture.name / "challenge.ndjson").symlink_to(fixture / "challenge.ndjson")
     kernel = installation / "arta-kernel/bin/arta-kernel"
     kernel.unlink()
     marker = work / "input-copied"
@@ -481,6 +501,7 @@ def main(write_answers: bool) -> None:
         startup_header(work)
         answers.append(answer("startup failure", 2, check_startup_failure(work, compiler), {}))
         proof = published_export(work)
+        check_installation_path(work, reader, fixture, proof)
         check_panic(work, reader, source, proof, compiler)
         with TemporaryDirectory(dir=work) as recovery:
             check_work_recovery(Path(recovery), reader, fixture, proof)

@@ -16,46 +16,46 @@ open scoped Classical
 namespace Paper320
 
 Lemma recursiveChild_flip_same
-  Let k, r ∈ ℕ.
-  Let I be a set.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let j : Fin k.
-  Let c : Fin r.
-  Let a ∈ I.
-  Then recursiveChild (flip x {((j, c), a)}) j c = flip (recursiveChild x j c) {a}.
+  Let k, r ∈ ℕ
+  Let I be a set
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let j : Fin k
+  Let c : Fin r
+  Let a ∈ I
+  Then recursiveChild (flip x {((j, c), a)}) j c = flip (recursiveChild x j c) {a}
 Proof
   By flip_prod_same, recursiveChild (flip x {((j, c), a)}) j c = flip (recursiveChild x j c) {a}, as
       desired
     := flip_prod_same x (j, c) a
 
 Lemma recursiveChild_flip_other
-  Let k, r ∈ ℕ.
-  Let I be a set.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let j, j' : Fin k.
-  Let c, c' : Fin r.
-  Let a ∈ I.
-  Suppose (j', c') ≠ (j, c).
-  Then recursiveChild (flip x {((j, c), a)}) j' c' = recursiveChild x j' c'.
+  Let k, r ∈ ℕ
+  Let I be a set
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let j, j' : Fin k
+  Let c, c' : Fin r
+  Let a ∈ I
+  Suppose (j', c') ≠ (j, c)
+  Then recursiveChild (flip x {((j, c), a)}) j' c' = recursiveChild x j' c'
 Proof
   By flip_prod_other, recursiveChild (flip x {((j, c), a)}) j' c' = recursiveChild x j' c', as
       desired
     := flip_prod_other x a ‹(j', c') ≠ (j, c)›
 
 Lemma rowClause_eq_of_conditions
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x, y : ((Fin k × Fin r) × I) → Bool.
-  Let i : Fin k.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x, y : ((Fin k × Fin r) × I) → Bool
+  Let i : Fin k
   Suppose ∀ c, F (Fin.last H) (recursiveChild x i c) =
-        F (Fin.last H) (recursiveChild y i c).
+        F (Fin.last H) (recursiveChild y i c)
   Suppose ∀ j, T.Adj i j → F (gateIndex q) (recursiveChild x j (label i j)) =
-        F (gateIndex q) (recursiveChild y j (label i j)).
-  Then rowClause T label F q x i = rowClause T label F q y i.
+        F (gateIndex q) (recursiveChild y j (label i j))
+  Then rowClause T label F q x i = rowClause T label F q y i
 Proof
   We have (∀ c, F (Fin.last H) (recursiveChild x i c) = true) ↔ (∀ c, F (Fin.last H) (recursiveChild
       y i c) = true)
@@ -84,22 +84,22 @@ Proof
     := by rw [Bool.eq_iff_iff, rowClause_eq_true_iff, rowClause_eq_true_iff]; exact and_congr ‹(∀ c, F (Fin.last H) (recursiveChild x i c) = true) ↔ (∀ c, F (Fin.last H) (recursiveChild y i c) = true)› ‹(∀ j, T.Adj i j → F (gateIndex q) (recursiveChild x j (label i j)) = false) ↔ (∀ j, T.Adj i j → F (gateIndex q) (recursiveChild y j (label i j)) = false)›
 
 Lemma rowClause_flip_eq
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i, j : Fin k.
-  Let c : Fin r.
-  Let a ∈ I.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i, j : Fin k
+  Let c : Fin r
+  Let a ∈ I
   Suppose j = i → F (Fin.last H) (flip (recursiveChild x j c) {a}) =
-        F (Fin.last H) (recursiveChild x j c).
+        F (Fin.last H) (recursiveChild x j c)
   Suppose T.Adj i j → c = label i j →
         F (gateIndex q) (flip (recursiveChild x j c) {a}) =
-          F (gateIndex q) (recursiveChild x j c).
-  Then rowClause T label F q (flip x {((j, c), a)}) i = rowClause T label F q x i.
+          F (gateIndex q) (recursiveChild x j c)
+  Then rowClause T label F q (flip x {((j, c), a)}) i = rowClause T label F q x i
 Proof
   We claim that ∀ c', F (Fin.last H) (recursiveChild (flip x {((j, c), a)}) i c') = F (Fin.last H)
       (recursiveChild x i c')
@@ -143,22 +143,22 @@ Proof
     := rowClause_eq_of_conditions ‹∀ c', F (Fin.last H) (recursiveChild (flip x {((j, c), a)}) i c') = F (Fin.last H) (recursiveChild x i c')› ‹∀ j', T.Adj i j' → F (gateIndex q) (recursiveChild (flip x {((j, c), a)}) j' (label i j')) = F (gateIndex q) (recursiveChild x j' (label i j'))›
 
 Lemma rowClause_flip_change
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i, j : Fin k.
-  Let c : Fin r.
-  Let a ∈ I.
-  Suppose rowClause T label F q (flip x {((j, c), a)}) i ≠ rowClause T label F q x i.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i, j : Fin k
+  Let c : Fin r
+  Let a ∈ I
+  Suppose rowClause T label F q (flip x {((j, c), a)}) i ≠ rowClause T label F q x i
   Then (j = i ∧ F (Fin.last H) (flip (recursiveChild x j c) {a}) ≠
         F (Fin.last H) (recursiveChild x j c)) ∨
       (T.Adj i j ∧ c = label i j ∧
         F (gateIndex q) (flip (recursiveChild x j c) {a}) ≠
-          F (gateIndex q) (recursiveChild x j c)).
+          F (gateIndex q) (recursiveChild x j c))
 Proof
   Suppose for a contradiction that ¬ ((j = i ∧ F (Fin.last H) (flip (recursiveChild x j c) {a}) ≠
       F (Fin.last H) (recursiveChild x j c)) ∨

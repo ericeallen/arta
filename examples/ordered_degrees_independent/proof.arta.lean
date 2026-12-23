@@ -1,7 +1,7 @@
 Theorem ordered_degrees_independent
-  Let n ∈ ℕ and v : Fin (n + 1) → (F → F).
-  Suppose ∀ i, (v i) has degree i.val.
-  Then v is linearly independent.
+  Let n ∈ ℕ and v : Fin (n + 1) → (F → F)
+  Suppose ∀ i, (v i) has degree i.val
+  Then v is linearly independent
 Proof
   We claim that ∀ i : Fin (n + 1), ∃ a : Fin (n + 1) → F,
       a i ≠ 0 ∧ (∀ j, i.val < j.val → a j = 0) ∧

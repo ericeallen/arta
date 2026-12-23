@@ -19,31 +19,31 @@ variable {I K : Type} [Fintype K]
 def orBits (x : K → Bool) : Bool := decide (∃ k, x k = true)
 
 Lemma orBits_eq_true
-  Let x : K → Bool.
-  Then orBits x = true ↔ ∃ k, x k = true.
+  Let x : K → Bool
+  Then orBits x = true ↔ ∃ k, x k = true
 Proof
   By the definition of orBits, orBits x = true ↔ ∃ k, x k = true, as desired
     := by simp only [orBits, decide_eq_true_iff]
 
 Lemma orBits_eq_false
-  Let x : K → Bool.
-  Then orBits x = false ↔ ∀ k, x k = false.
+  Let x : K → Bool
+  Then orBits x = false ↔ ∀ k, x k = false
 Proof
   By orBits_eq_true, orBits x = false ↔ ∀ k, x k = false, as desired
     := by simp only [Bool.eq_false_iff, ne_eq, orBits_eq_true, not_exists]
 
 Lemma orBits_zero
-  orBits (fun _ : K ↦ false) = false.
+  orBits (fun _ : K ↦ false) = false
 Proof
   By orBits_eq_false, orBits (fun _ : K ↦ false) = false, as desired
     := (orBits_eq_false _).mpr (fun _ ↦ rfl)
 
 Lemma orBits_flip_of_witness
-  Let x : K → Bool.
-  Let i, j ∈ K.
-  Suppose j ≠ i.
-  Suppose x j = true.
-  Then orBits (flip x {i}) = orBits x.
+  Let x : K → Bool
+  Let i, j ∈ K
+  Suppose j ≠ i
+  Suppose x j = true
+  Then orBits (flip x {i}) = orBits x
 Proof
   By orBits_eq_true, orBits x = true
     := (orBits_eq_true x).mpr ⟨j, ‹x j = true›⟩
@@ -57,9 +57,9 @@ Proof
 def orCopies (f : (I → Bool) → Bool) : (K × I → Bool) → Bool := compose orBits f
 
 Lemma orCopies_zero
-  Let f : (I → Bool) → Bool.
-  Suppose f (fun _ ↦ false) = false.
-  Then orCopies (K := K) f (fun _ ↦ false) = false.
+  Let f : (I → Bool) → Bool
+  Suppose f (fun _ ↦ false) = false
+  Then orCopies (K := K) f (fun _ ↦ false) = false
 Proof
   By compose_zero, orCopies (K := K) f (fun _ ↦ false) = orBits (K := K) (fun _ ↦ false)
     := compose_zero (g := f) (orBits (K := K)) ‹f (fun _ ↦ false) = false›
@@ -69,13 +69,13 @@ Proof
 variable [Fintype I]
 
 Lemma sensitivityAt_orCopies_two
-  Let f : (I → Bool) → Bool.
-  Let x : K × I → Bool.
-  Let i, j ∈ K.
-  Suppose i ≠ j.
-  Suppose f (fun a ↦ x (i, a)) = true.
-  Suppose f (fun a ↦ x (j, a)) = true.
-  Then sensitivityAt (orCopies f) x = 0.
+  Let f : (I → Bool) → Bool
+  Let x : K × I → Bool
+  Let i, j ∈ K
+  Suppose i ≠ j
+  Suppose f (fun a ↦ x (i, a)) = true
+  Suppose f (fun a ↦ x (j, a)) = true
+  Then sensitivityAt (orCopies f) x = 0
 Proof
   Define y = fun k ↦ f (fun a ↦ x (k, a))
   We claim that ∀ k, orBits (flip y {k}) = orBits y
@@ -104,12 +104,12 @@ Proof
     := (sensitivityAt_eq_zero_iff (orCopies f) x).mpr this
 
 Lemma sensitivityAt_orCopies_zero
-  Let f : (I → Bool) → Bool.
-  Let S₀ ∈ ℕ.
-  Suppose ∀ x, f x = false → sensitivityAt f x ≤ S₀.
-  Let x : K × I → Bool.
-  Suppose orCopies f x = false.
-  Then sensitivityAt (orCopies f) x ≤ Fintype.card K ⋅ S₀.
+  Let f : (I → Bool) → Bool
+  Let S₀ ∈ ℕ
+  Suppose ∀ x, f x = false → sensitivityAt f x ≤ S₀
+  Let x : K × I → Bool
+  Suppose orCopies f x = false
+  Then sensitivityAt (orCopies f) x ≤ Fintype.card K ⋅ S₀
 Proof
   Define y = fun k ↦ f (fun a ↦ x (k, a))
   By orBits_eq_false, ∀ i, y i = false
@@ -140,12 +140,12 @@ Proof
     := by omega
 
 Lemma sensitivityAt_orCopies_one
-  Let f : (I → Bool) → Bool.
-  Let S₁ ∈ ℕ.
-  Suppose ∀ x, f x = true → sensitivityAt f x ≤ S₁.
-  Let x : K × I → Bool.
-  Suppose orCopies f x = true.
-  Then sensitivityAt (orCopies f) x ≤ S₁.
+  Let f : (I → Bool) → Bool
+  Let S₁ ∈ ℕ
+  Suppose ∀ x, f x = true → sensitivityAt f x ≤ S₁
+  Let x : K × I → Bool
+  Suppose orCopies f x = true
+  Then sensitivityAt (orCopies f) x ≤ S₁
 Proof
   Define y = fun k ↦ f (fun a ↦ x (k, a))
   Choose i ∈ K such that y i = true
@@ -205,11 +205,11 @@ Proof
       := by omega
 
 Lemma sensitivity_orCopies_le
-  Let f : (I → Bool) → Bool.
-  Let S₀, S₁ ∈ ℕ.
-  Suppose ∀ x, f x = false → sensitivityAt f x ≤ S₀.
-  Suppose ∀ x, f x = true → sensitivityAt f x ≤ S₁.
-  Then sensitivity (orCopies (K := K) f) ≤ max (Fintype.card K ⋅ S₀) S₁.
+  Let f : (I → Bool) → Bool
+  Let S₀, S₁ ∈ ℕ
+  Suppose ∀ x, f x = false → sensitivityAt f x ≤ S₀
+  Suppose ∀ x, f x = true → sensitivityAt f x ≤ S₁
+  Then sensitivity (orCopies (K := K) f) ≤ max (Fintype.card K ⋅ S₀) S₁
 Proof
   We claim that ∀ x, sensitivityAt (orCopies (K := K) f) x ≤ max (Fintype.card K ⋅ S₀) S₁
     Let x : K × I → Bool
@@ -228,7 +228,7 @@ Proof
     := sensitivity_le (f := orCopies (K := K) f) this
 
 Lemma card_le_blockSensitivityAt_orBits_zero
-  Fintype.card K ≤ blockSensitivityAt (orBits (K := K)) (fun _ ↦ false).
+  Fintype.card K ≤ blockSensitivityAt (orBits (K := K)) (fun _ ↦ false)
 Proof
   We claim that ∀ k : K, ({k} : Finset K) is nonempty
     Let k ∈ K
@@ -252,10 +252,10 @@ Proof
     := le_blockSensitivityAt_of_family (f := orBits) (x := fun _ ↦ false) (blocks := _) (‹∀ k : K, ({k} : Finset K).Nonempty›) (‹Pairwise fun k l : K ↦ Disjoint ({k} : Finset K) {l}›) this
 
 Lemma blockSensitivityAt_orCopies_zero
-  Let f : (I → Bool) → Bool.
-  Suppose f (fun _ ↦ false) = false.
+  Let f : (I → Bool) → Bool
+  Suppose f (fun _ ↦ false) = false
   Then Fintype.card K ⋅ blockSensitivityAt f (fun _ ↦ false) ≤
-        blockSensitivityAt (orCopies (K := K) f) (fun _ ↦ false).
+        blockSensitivityAt (orCopies (K := K) f) (fun _ ↦ false)
 Proof
   By card_le_blockSensitivityAt_orBits_zero,
       Fintype.card K ⋅ blockSensitivityAt f (fun _ ↦ false) ≤

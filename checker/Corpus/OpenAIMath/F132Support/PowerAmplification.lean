@@ -16,10 +16,10 @@ namespace Paper320
 open Arta.Almanac.ElementaryFunctions Arta.Almanac.Reals
 
 Lemma log_exponent_gt_two
-  Let A, B ∈ ℝ.
-  Suppose 1 < A.
-  Suppose A ^ 2 < B.
-  Then 2 < Real.log B / Real.log A.
+  Let A, B ∈ ℝ
+  Suppose 1 < A
+  Suppose A ^ 2 < B
+  Then 2 < Real.log B / Real.log A
 Proof
   We have 0 < A
     := by linarith [‹1 < A›]
@@ -39,10 +39,10 @@ Proof
     := (lt_divide_iff 2 (Real.log B) ‹0 < Real.log A›).mpr this
 
 Lemma rpow_log_exponent
-  Let A, B ∈ ℝ.
-  Suppose 1 < A.
-  Suppose 0 < B.
-  Then A ^ (Real.log B / Real.log A) = B.
+  Let A, B ∈ ℝ
+  Suppose 1 < A
+  Suppose 0 < B
+  Then A ^ (Real.log B / Real.log A) = B
 Proof
   We have 0 < A
     := by linarith [‹1 < A›]

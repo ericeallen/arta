@@ -26,10 +26,16 @@ namespace Arta
 
 open Lean Parser
 
+/-- The byte position at column 0 of the line containing `pos`. -/
+def lineStartOf (c : ParserContext) (pos : String.Pos.Raw) : String.Pos.Raw :=
+  c.fileMap.lineStart (c.fileMap.toPosition pos).line
+
+/-- `f`, with the start of `s.pos`'s line as its saved position. -/
+def withLineStartFn (f : ParserFn) : ParserFn := fun c s =>
+  adaptCacheableContextFn ({ · with savedPos? := some (lineStartOf c s.pos) }) f c s
+
 /-- `p`, with the start of the current line as its saved position. -/
-def withLineStart : Parser → Parser := withFn fun f c s =>
-  let start := c.fileMap.lineStart (c.fileMap.toPosition s.pos).line
-  adaptCacheableContextFn ({ · with savedPos? := start }) f c s
+def withLineStart : Parser → Parser := withFn withLineStartFn
 
 /-- `withLineStart p` prints as `p` does. -/
 @[combinator_formatter withLineStart] def withLineStart.formatter
@@ -39,6 +45,24 @@ def withLineStart : Parser → Parser := withFn fun f c s =>
 @[combinator_parenthesizer withLineStart] def withLineStart.parenthesizer
     (p : PrettyPrinter.Parenthesizer) : PrettyPrinter.Parenthesizer := p
 
-initialize register_parser_alias withLineStart { stackSz? := none }
+/-- `f`, saving `s.pos` only when no outer layout bound (`c.savedPos?`) is already active. -/
+def withPositionIfUnsetFn (f : ParserFn) : ParserFn := fun c s =>
+  if c.savedPos?.isSome then f c s
+  else adaptCacheableContextFn ({ · with savedPos? := some s.pos }) f c s
+
+/-- `p`, saving `s.pos` only when no outer layout bound (`c.savedPos?`) is already active. -/
+def withPositionIfUnset : Parser → Parser := withFn withPositionIfUnsetFn
+
+/-- `withPositionIfUnset p` prints as `p` does. -/
+@[combinator_formatter withPositionIfUnset] def withPositionIfUnset.formatter
+    (p : PrettyPrinter.Formatter) : PrettyPrinter.Formatter := p
+
+/-- `withPositionIfUnset p` parenthesizes as `p` does. -/
+@[combinator_parenthesizer withPositionIfUnset] def withPositionIfUnset.parenthesizer
+    (p : PrettyPrinter.Parenthesizer) : PrettyPrinter.Parenthesizer := p
+
+initialize
+  register_parser_alias withLineStart { stackSz? := none }
+  register_parser_alias withPositionIfUnset { stackSz? := none }
 
 end Arta

@@ -17,25 +17,25 @@ namespace Paper320
 open Arta.Almanac.FiniteSets
 
 Lemma gate_repair_two_thresholds
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Let q, q' : Fin H.
-  Suppose q < q'.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i, j : Fin k.
-  Let a ∈ I.
-  Suppose rowClause T label F q' (flip x {((j, label i j), a)}) i = true.
-  Suppose T.Adj i j.
-  Suppose F (gateIndex q) (recursiveChild x j (label i j)) = true.
-  Suppose F (gateIndex q) (flip (recursiveChild x j (label i j)) {a}) = false.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Let q, q' : Fin H
+  Suppose q < q'
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i, j : Fin k
+  Let a ∈ I
+  Suppose rowClause T label F q' (flip x {((j, label i j), a)}) i = true
+  Suppose T.Adj i j
+  Suppose F (gateIndex q) (recursiveChild x j (label i j)) = true
+  Suppose F (gateIndex q) (flip (recursiveChild x j (label i j)) {a}) = false
   Then F (gateIndex q') (flip (recursiveChild x j (label i j)) {a}) ≠
       F (gateIndex q') (recursiveChild x j (label i j)) ∧
       F (gateIndex q) (flip (recursiveChild x j (label i j)) {a}) ≠
-          F (gateIndex q) (recursiveChild x j (label i j)).
+          F (gateIndex q) (recursiveChild x j (label i j))
 Proof
   By gateIndex_strictAnti, gateIndex q' < gateIndex q
     := gateIndex_strictAnti ‹q < q'›
@@ -63,22 +63,22 @@ Proof
     := ⟨‹F (gateIndex q') (flip (recursiveChild x j (label i j)) {a}) ≠ F (gateIndex q') (recursiveChild x j (label i j))›, this⟩
 
 Lemma recursive_joint_zero_at
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let T : Tournament k.
-  Let A : GoodLabeling T r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Suppose 0 < r.
-  Let q, q' : Fin H.
-  Suppose q < q'.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Suppose recursiveFamily T A.label F q x = false.
-  Suppose recursiveFamily T A.label F q' x = false.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let T : Tournament k
+  Let A : GoodLabeling T r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Suppose 0 < r
+  Let q, q' : Fin H
+  Suppose q < q'
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Suppose recursiveFamily T A.label F q x = false
+  Suppose recursiveFamily T A.label F q' x = false
   Then jointSensitivityAt (recursiveFamily T A.label F q) (recursiveFamily T A.label F
       q') x ≤
-        16 ⋅ sideSensitivity F false + 3 ⋅ jointSensitivity F true.
+        16 ⋅ sideSensitivity F false + 3 ⋅ jointSensitivity F true
 Proof
   Let TC = targetCandidates T A.label F q x
   Let GC = gateCandidates T A.label F q x
@@ -218,16 +218,16 @@ Proof
     := by omega
 
 Lemma recursive_joint_zero
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let T : Tournament k.
-  Let A : GoodLabeling T r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Suppose 0 < r.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let T : Tournament k
+  Let A : GoodLabeling T r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Suppose 0 < r
   Then jointSensitivity (recursiveFamily T A.label F) false ≤
-        16 ⋅ sideSensitivity F false + 3 ⋅ jointSensitivity F true.
+        16 ⋅ sideSensitivity F false + 3 ⋅ jointSensitivity F true
 Proof
   By jointSensitivity_le, it suffices to show that ∀ q q' x, q < q' →
       recursiveFamily T A.label F q x = false → recursiveFamily T A.label F q' x =

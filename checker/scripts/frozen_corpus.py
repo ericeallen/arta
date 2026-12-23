@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-from typing import Literal, TypedDict
+from typing import Final, Literal, TypedDict
 
 from ArtaCore.Examples.check_release import TheoremEntry, select_theorem
 from ArtaCore.Examples.release_bundles import EXAMPLES, ROOT
@@ -23,6 +23,9 @@ INDEX = "ArtaCore/Examples/release-theorems.tsv"
 PUBLICATION = "published-texts.tsv"
 OUTPUT = "frozen-corpus-manifest.json"
 EDITION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+# The reviewed Definition commit every frozen text is read against. Only this line
+# names it; the tests import it.
+DEFINITION_COMMIT: Final = "70caea691"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 # These inputs enter the driver through Lean's include_str rather than module imports.
 EMBEDDED = ("Corpus/Axler/Counterparts.lean", MANIFEST, INDEX, "lake-manifest.json",
@@ -289,7 +292,7 @@ def freeze(files: Mapping[str, bytes], edition: str, *, edition_change: EditionC
         context = text.path if theorem is None else module_path(theorem.module).with_suffix(".lean").as_posix()
         row: Entry = {
             "path": text.path, "role": text.role, "sourceSha256": digest(files[text.path]),
-            "dEdition": {"definitionCommit": "3d5140cba", "languageEdition": edition},
+            "dEdition": {"definitionCommit": DEFINITION_COMMIT, "languageEdition": edition},
             "standingContext": {"path": context, "sourceSha256": digest(files[context])},
             "imports": imports(files[context]), "leanToolchain": toolchain,
             "lakeManifestSha256": digest(files["lake-manifest.json"]),

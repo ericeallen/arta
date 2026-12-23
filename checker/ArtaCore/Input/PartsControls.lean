@@ -53,16 +53,16 @@ private def verify (source goalText : String) (surfaceInput : Parser.ParsedProof
   Parser.validateParsedSurface interface initial (surfaceInput parsed) measurements.judgments
 
 private def formulaSource : String :=
-  "Theorem formula_parts_control\n  the following hold:\n    (a) (0 : ℕ) = 0;\n    (b) (1 : ℕ) = 1.\nProof that (0 : ℕ) = 0\n  Then (0 : ℕ) = 0 := Eq.refl 0\nProof of (b)\n  Then (1 : ℕ) = 1 := Eq.refl 1\n"
+  "Theorem formula_parts_control\n  the following hold:\n    (a) (0 : ℕ) = 0;\n    (b) (1 : ℕ) = 1\nProof that (0 : ℕ) = 0\n  Then (0 : ℕ) = 0 := Eq.refl 0\nProof of (b)\n  Then (1 : ℕ) = 1 := Eq.refl 1\n"
 
 private def quantifiedFormulaSource : String :=
-  "Theorem quantified_formula_parts_control\n  ∀ n : ℕ, ∃! m : ℕ, m = n.\nProof that ∀ n : ℕ, ∃ m : ℕ, m = n\n  Let n ∈ ℕ\n  Then ∃ m : ℕ, m = n := ⟨n, Eq.refl n⟩\nProof of uniqueness\n  Let n ∈ ℕ\n  Let a ∈ ℕ\n  Let b ∈ ℕ\n  Suppose a = n\n  Suppose b = n\n  Then a = b := Eq.trans ‹a = n› (Eq.symm ‹b = n›)\n"
+  "Theorem quantified_formula_parts_control\n  ∀ n : ℕ, ∃! m : ℕ, m = n\nProof that ∀ n : ℕ, ∃ m : ℕ, m = n\n  Let n ∈ ℕ\n  Then ∃ m : ℕ, m = n := ⟨n, Eq.refl n⟩\nProof of uniqueness\n  Let n ∈ ℕ\n  Let a ∈ ℕ\n  Let b ∈ ℕ\n  Suppose a = n\n  Suppose b = n\n  Then a = b := Eq.trans ‹a = n› (Eq.symm ‹b = n›)\n"
 
 private def aliasSource : String :=
-  "Theorem aliases_control\n  (0 : ℕ) = 0 ↔ (0 : ℕ) = 0.\nProof of the converse\n  Suppose (0 : ℕ) = 0\n  Then (0 : ℕ) = 0 := this\nProof of the  forward direction\n  Suppose (0 : ℕ) = 0\n  By the converse, (0 : ℕ) = 0\n    := ‹(0 : ℕ) = 0 → (0 : ℕ) = 0› this\n"
+  "Theorem aliases_control\n  (0 : ℕ) = 0 ↔ (0 : ℕ) = 0\nProof of the converse\n  Suppose (0 : ℕ) = 0\n  Then (0 : ℕ) = 0 := this\nProof of the  forward direction\n  Suppose (0 : ℕ) = 0\n  By the converse, (0 : ℕ) = 0\n    := ‹(0 : ℕ) = 0 → (0 : ℕ) = 0› this\n"
 
 private def conditionsHeader : String :=
-  "Theorem conditions_parts_control\n  the following are equivalent:\n    (a) (0 : ℕ) = 0;\n    (b) (0 : ℕ) = 0;\n    (c) (0 : ℕ) = 0.\n"
+  "Theorem conditions_parts_control\n  the following are equivalent:\n    (a) (0 : ℕ) = 0;\n    (b) (0 : ℕ) = 0;\n    (c) (0 : ℕ) = 0\n"
 
 private def edgeBlock (left right : String) : String :=
   s!"Proof that {left} implies {right}\n  Suppose (0 : ℕ) = 0\n  Then (0 : ℕ) = 0 := this\n"
@@ -93,7 +93,7 @@ elab "#parts_controls" : command => liftTermElabM do
   logInfo "PARTS_ACCEPTED: formula headings, including quantified formulas with binder commas"
   let goal := "(∃ old : ℕ, old = 0) ∧ (1 : ℕ) = 1"
   let part (heading witness : String) := "Theorem part_binder\n  the following hold:\n" ++
-    "    (a) ∃ fresh : ℕ, fresh = 0;\n    (b) (1 : ℕ) = 1.\n" ++ heading ++
+    "    (a) ∃ fresh : ℕ, fresh = 0;\n    (b) (1 : ℕ) = 1\n" ++ heading ++
     "\n  Take " ++ witness ++ "\n  Then (0 : ℕ) = 0 := Eq.refl 0\nProof of (b)\n  Then (1 : ℕ) = 1 := Eq.refl 1\n"
   let restated := "Proof that ∃ zzz : ℕ, zzz = 0"
   verify (part restated "zzz = 0") goal

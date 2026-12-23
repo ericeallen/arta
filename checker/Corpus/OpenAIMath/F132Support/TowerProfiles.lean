@@ -31,44 +31,44 @@ def towerJoint {k r : ℕ} {I : Type} [Fintype I] (T : Tournament k)
   if n ≤ D then jointSensitivity (towerFamily T label base n (D - n)) b else 0
 
 Lemma towerSide_zero
-  Let k, r ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let base : (H : ℕ) → Fin H → (I → Bool) → Bool.
-  Let D ∈ ℕ.
-  Let b ∈ Bool.
-  Then towerSide T label base D 0 b = sideSensitivity (base D) b.
+  Let k, r ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let base : (H : ℕ) → Fin H → (I → Bool) → Bool
+  Let D ∈ ℕ
+  Let b ∈ Bool
+  Then towerSide T label base D 0 b = sideSensitivity (base D) b
 Proof
   By the definitions of towerSide and towerFamily, towerSide T label base D 0 b = sideSensitivity (base D) b, as desired
     := by simp only [towerSide, Nat.zero_le, ↓reduceIte, Nat.sub_zero, towerFamily]; exact rfl
 
 Lemma towerJoint_zero
-  Let k, r ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let base : (H : ℕ) → Fin H → (I → Bool) → Bool.
-  Let D ∈ ℕ.
-  Let b ∈ Bool.
-  Then towerJoint T label base D 0 b = jointSensitivity (base D) b.
+  Let k, r ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let base : (H : ℕ) → Fin H → (I → Bool) → Bool
+  Let D ∈ ℕ
+  Let b ∈ Bool
+  Then towerJoint T label base D 0 b = jointSensitivity (base D) b
 Proof
   By the definitions of towerJoint and towerFamily, towerJoint T label base D 0 b = jointSensitivity (base D) b, as desired
     := by simp only [towerJoint, Nat.zero_le, ↓reduceIte, Nat.sub_zero, towerFamily]; exact rfl
 
 Lemma tower_four_recurrences
-  Let M, r ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let T : RegularTournament M.
-  Let A : GoodLabeling T.toTournament r.
-  Let base : (H : ℕ) → Fin H → (I → Bool) → Bool.
-  Let D, n ∈ ℕ.
-  Suppose n < D.
-  Suppose 0 < r.
-  Suppose NestedFamily (base D).
+  Let M, r ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let T : RegularTournament M
+  Let A : GoodLabeling T.toTournament r
+  Let base : (H : ℕ) → Fin H → (I → Bool) → Bool
+  Let D, n ∈ ℕ
+  Suppose n < D
+  Suppose 0 < r
+  Suppose NestedFamily (base D)
   Then (towerSide T.toTournament A.label base D (n + 1) true ≤
         M ^ 2 ⋅ towerSide T.toTournament A.label base D n false +
         r ⋅ towerSide T.toTournament A.label base D n true) ∧
@@ -81,7 +81,7 @@ Lemma tower_four_recurrences
         3 ⋅ towerJoint T.toTournament A.label base D n true) ∧
       (towerJoint T.toTournament A.label base D (n + 1) false ≤
         16 ⋅ towerSide T.toTournament A.label base D n false +
-        3 ⋅ towerJoint T.toTournament A.label base D n true).
+        3 ⋅ towerJoint T.toTournament A.label base D n true)
 Proof
   Note n ≤ D
     := by omega
@@ -125,16 +125,16 @@ Proof
       exact ‹(sideSensitivity (recursiveFamily T.toTournament A.label F) true ≤ M ^ 2 ⋅ sideSensitivity F false + r ⋅ sideSensitivity F true) ∧ (jointSensitivity (recursiveFamily T.toTournament A.label F) true ≤ M ^ 2 ⋅ jointSensitivity F false + r ⋅ sideSensitivity F true) ∧ (sideSensitivity (recursiveFamily T.toTournament A.label F) false ≤ 16 ⋅ sideSensitivity F false + sideSensitivity F true + 3 ⋅ jointSensitivity F true) ∧ (jointSensitivity (recursiveFamily T.toTournament A.label F) false ≤ 16 ⋅ sideSensitivity F false + 3 ⋅ jointSensitivity F true)›
 
 Lemma towerBlocks_family_card
-  Let k, r ∈ ℕ.
-  Let I be a set.
-  Let K be a set.
-  Suppose Fintype K.
-  Let blocks : K → Finset I.
-  Suppose 0 < r.
-  Suppose ∀ b, (blocks b) is nonempty.
-  Suppose Pairwise fun a b ↦ Disjoint (blocks a) (blocks b).
-  Let n ∈ ℕ.
-  Then (Finset.univ.image (towerBlocks (k := k) (r := r) blocks n)).card = k ^ n ⋅ Fintype.card K.
+  Let k, r ∈ ℕ
+  Let I be a set
+  Let K be a set
+  Suppose Fintype K
+  Let blocks : K → Finset I
+  Suppose 0 < r
+  Suppose ∀ b, (blocks b) is nonempty
+  Suppose Pairwise fun a b ↦ Disjoint (blocks a) (blocks b)
+  Let n ∈ ℕ
+  Then (Finset.univ.image (towerBlocks (k := k) (r := r) blocks n)).card = k ^ n ⋅ Fintype.card K
 Proof
   Let disjointBase = fun a b ↦ Disjoint (blocks a) (blocks b)
   We have Pairwise disjointBase

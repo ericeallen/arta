@@ -31,9 +31,9 @@ namespace Tournament
 variable {k : ℕ} (T : Tournament k)
 
 Lemma ne_of_adj
-  Let i, j : Fin k.
-  Suppose T.Adj i j.
-  Then i ≠ j.
+  Let i, j : Fin k
+  Suppose T.Adj i j
+  Then i ≠ j
 Proof
   Suppose for a contradiction that i = j
   By Tournament.loopless, ¬ T.Adj i i
@@ -42,9 +42,9 @@ Proof
     := (congrArg (T.Adj i) ‹i = j›).mpr ‹T.Adj i j›
 
 Lemma not_adj_reverse
-  Let i, j : Fin k.
-  Suppose T.Adj i j.
-  Then ¬ T.Adj j i.
+  Let i, j : Fin k
+  Suppose T.Adj i j
+  Then ¬ T.Adj j i
 Proof
   By ne_of_adj, i ≠ j
     := T.ne_of_adj ‹T.Adj i j›
@@ -52,9 +52,9 @@ Proof
     := (T.edge_compl ‹i ≠ j›).mp ‹T.Adj i j›
 
 Lemma adj_or_reverse
-  Let i, j : Fin k.
-  Suppose i ≠ j.
-  Then T.Adj i j ∨ T.Adj j i.
+  Let i, j : Fin k
+  Suppose i ≠ j
+  Then T.Adj i j ∨ T.Adj j i
 Proof
   We consider the cases T.Adj j i and ¬ T.Adj j i
     := Classical.em (T.Adj j i)
@@ -68,13 +68,13 @@ Proof
       := Or.inl this
 
 Lemma internal_sink_unique
-  Let I : Finset (Fin k).
-  Let i, j : Fin k.
-  Suppose i ∈ I.
-  Suppose j ∈ I.
-  Suppose ∀ v ∈ I, ¬ T.Adj i v.
-  Suppose ∀ v ∈ I, ¬ T.Adj j v.
-  Then i = j.
+  Let I : Finset (Fin k)
+  Let i, j : Fin k
+  Suppose i ∈ I
+  Suppose j ∈ I
+  Suppose ∀ v ∈ I, ¬ T.Adj i v
+  Suppose ∀ v ∈ I, ¬ T.Adj j v
+  Then i = j
 Proof
   Suppose for a contradiction that i ≠ j
   Because i ≠ j, T.Adj i j ∨ T.Adj j i using adj_or_reverse
@@ -94,10 +94,10 @@ namespace GoodLabeling
 variable {k r : ℕ} {T : Tournament k} (A : GoodLabeling T r)
 
 Lemma good_implies_card_lt_sixteen
-  Let I : Finset (Fin k).
-  Let m : Fin k → Fin r.
-  Suppose ∀ i ∈ I, ∀ j ∈ I, T.Adj i j → A.label i j = m j.
-  Then I.card < 16.
+  Let I : Finset (Fin k)
+  Let m : Fin k → Fin r
+  Suppose ∀ i ∈ I, ∀ j ∈ I, T.Adj i j → A.label i j = m j
+  Then I.card < 16
 Proof
   Suppose for a contradiction that ¬ I.card < 16
   Note 16 ≤ I.card

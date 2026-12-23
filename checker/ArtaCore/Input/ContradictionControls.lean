@@ -28,7 +28,7 @@ private def formula (source : String) : TermElabM Expr := do
   instantiateMVars (← elabTermAndSynthesize stx (some (.sort .zero)))
 
 private def source (name statement : String) (body : List String) : String :=
-  s!"Theorem {name}\n  Then {statement}.\nProof\n" ++ String.join (body.map (· ++ "\n"))
+  s!"Theorem {name}\n  Then {statement}\nProof\n" ++ String.join (body.map (· ++ "\n"))
 
 /-- Parse with the goal, check the core proof, the kernel term and the surface premises. -/
 private def check (interface : Interface) (text : String) (goal : Expr) : TermElabM Parser.ParsedProof := do

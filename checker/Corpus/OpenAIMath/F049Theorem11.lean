@@ -14,79 +14,79 @@ namespace Corpus.OpenAIMath.F049Book
 arta_book
 
 Definition p
-  Let A be a commutative ring.
-  Let x, y, s ∈ A.
-  Define p x y s = -2 ⋅ s ^ 2 ⋅ x + 3 ⋅ s ⋅ y ^ 2 - 3 ⋅ s ^ 3 ⋅ y.
+  Let A be a commutative ring
+  Let x, y, s ∈ A
+  Define p x y s = -2 ⋅ s ^ 2 ⋅ x + 3 ⋅ s ⋅ y ^ 2 - 3 ⋅ s ^ 3 ⋅ y
 
 Definition ambient_ring
-  Define R = MvPolynomial (Fin 4) ℂ.
+  Define R = MvPolynomial (Fin 4) ℂ
 
 attribute [reducible] R
 
 section Ambient
 
 Definition x
-  Define x = (X 1 ^ 3 + X 0 ⋅ X 2 : R).
+  Define x = (X 1 ^ 3 + X 0 ⋅ X 2 : R)
 
 Definition y
-  Define y = (-X 1 ^ 2 + X 0 ⋅ X 3 : R).
+  Define y = (-X 1 ^ 2 + X 0 ⋅ X 3 : R)
 
 Definition s
-  Define s = (S (X 0) (X 1) (X 2) (X 3) : R).
+  Define s = (S (X 0) (X 1) (X 2) (X 3) : R)
 
 Definition F
-  Define F = (X 0 - p x y s - 1 : R).
+  Define F = (X 0 - p x y s - 1 : R)
 
 Definition coordinate
-  Let n ∈ ℕ and f : MvPolynomial (Fin n) ℂ.
+  Let n ∈ ℕ and f : MvPolynomial (Fin n) ℂ
   f is a coordinate iff ∃ (e : MvPolynomial (Fin n) ℂ ≃ₐ[ℂ] MvPolynomial (Fin n) ℂ)
-    (i : Fin n), i.val = 0 ∧ e (X i) = f.
+    (i : Fin n), i.val = 0 ∧ e (X i) = f
 
 Definition base_ideal
   Define I₀ = Ideal.span
     {(X 0 - 1 - p (X 1) (X 2) (X 3) : MvPolynomial (Fin 4) ℂ),
-      X 1 ^ 2 + X 2 ^ 3 - X 3 ⋅ X 0}.
+      X 1 ^ 2 + X 2 ^ 3 - X 3 ⋅ X 0}
 
 Definition base_algebra
-  Define B₀ = MvPolynomial (Fin 4) ℂ ⧸ I₀.
+  Define B₀ = MvPolynomial (Fin 4) ℂ ⧸ I₀
 
 Definition translated_ideal
-  Define I₁ = Ideal.span {(X 0 ^ 2 + X 1 ^ 3 - X 2 : MvPolynomial (Fin 3) ℂ)}.
+  Define I₁ = Ideal.span {(X 0 ^ 2 + X 1 ^ 3 - X 2 : MvPolynomial (Fin 3) ℂ)}
 
 Definition translated_algebra
-  Define B₁ = MvPolynomial (Fin 3) ℂ ⧸ I₁.
+  Define B₁ = MvPolynomial (Fin 3) ℂ ⧸ I₁
 
 attribute [reducible] B₀ B₁
 
 section Residues
 
 Definition residue
-  Let i ∈ Fin 4.
-  Define b i = Ideal.Quotient.mk I₀ (X i).
+  Let i ∈ Fin 4
+  Define b i = Ideal.Quotient.mk I₀ (X i)
 
 Definition lifting_fibre
-  Define C₀ = C(b 0, b 1, b 2, b 3).
+  Define C₀ = C(b 0, b 1, b 2, b 3)
 
 attribute [reducible] C₀
 
 section Proofs
 
 Lemma 3.1 cusp
-  x ^ 2 + y ^ 3 = X 0 ⋅ s.
+  x ^ 2 + y ^ 3 = X 0 ⋅ s
 Proof
   By the definitions of x, y and s, x ^ 2 + y ^ 3 = X 0 ⋅ s, as desired
     := by simp only [x, y, s, S]; ring
 
 Lemma 3.3 shift
-  Let A be a commutative ring.
-  Let x, y, s ∈ A.
-  Then (x + s ^ 3) ^ 2 + (y - s ^ 2) ^ 3 = x ^ 2 + y ^ 3 - s ⋅ p x y s.
+  Let A be a commutative ring
+  Let x, y, s ∈ A
+  Then (x + s ^ 3) ^ 2 + (y - s ^ 2) ^ 3 = x ^ 2 + y ^ 3 - s ⋅ p x y s
 Proof
   By the definition of p, (x + s ^ 3) ^ 2 + (y - s ^ 2) ^ 3 = x ^ 2 + y ^ 3 - s ⋅ p x y s, as desired
     := by simp only [p]; ring
 
 Lemma base_plane
-  Nonempty (B₀ ≃ₐ[ℂ] MvPolynomial (Fin 2) ℂ).
+  Nonempty (B₀ ≃ₐ[ℂ] MvPolynomial (Fin 2) ℂ)
 Proof
   Define h : B₀ = Ideal.Quotient.mk I₀ (X 0)
   Define x : B₀ = Ideal.Quotient.mk I₀ (X 1)
@@ -228,7 +228,7 @@ Proof
     := ⟨ε⟩
 
 Lemma base_unit
-  Ideal.span ({b 0, b 2} : Set B₀) = ⊤.
+  Ideal.span ({b 0, b 2} : Set B₀) = ⊤
 Proof
   Define h : B₀ = b 0
   Define x : B₀ = b 1
@@ -269,7 +269,7 @@ Proof
     := quotient_trivial_iff.mp this
 
 Lemma fibre_elimination
-  Nonempty (C₀ ≃ₐ[ℂ] (R ⧸ Ideal.span {F})).
+  Nonempty (C₀ ≃ₐ[ℂ] (R ⧸ Ideal.span {F}))
 Proof
   Define h : B₀ = b 0
   Define x : B₀ = b 1
@@ -443,7 +443,7 @@ Proof
 
 Theorem 1.1 main
   Nonempty ((R ⧸ Ideal.span {F}) ≃ₐ[ℂ] MvPolynomial (Fin 3) ℂ) ∧
-    (∀ i, eval ![2, 0, -1 / 2, 1 / 2] (pderiv i F) = 0) ∧ ¬ (F is a coordinate).
+    (∀ i, eval ![2, 0, -1 / 2, 1 / 2] (pderiv i F) = 0) ∧ ¬ (F is a coordinate)
 Proof
   Note that b 0 - 1 - p (b 1) (b 2) (b 3) = 0 ∧
       b 1 ^ 2 + b 2 ^ 3 - b 3 ⋅ b 0 = 0

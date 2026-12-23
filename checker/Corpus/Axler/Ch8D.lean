@@ -11,15 +11,15 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 Definition 8.47 matrixTrace (trace of a matrix)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Define matrixTrace A = ∑ k, A k k.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Define matrixTrace A = ∑ k, A k k
 
 Theorem 8.49 matrixTrace_mul_comm (trace of AB equals trace of BA)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F and B : Fin n → Fin m → F.
-  Then matrixTrace (matrix_product A B) = matrixTrace (matrix_product B A).
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F and B : Fin n → Fin m → F
+  Then matrixTrace (matrix_product A B) = matrixTrace (matrix_product B A)
 Proof
   We claim that ∀ j : Fin m, (matrix_product A B) j j = ∑ k, A j k ⋅ B k j
     Let j ∈ Fin m
@@ -47,16 +47,16 @@ Proof
 
 section OperatorTraces
 
-Throughout, let V be a vector space over F.
-Throughout, suppose V is finite-dimensional.
-Throughout, suppose V ≠ {0}.
+Throughout, let V be a vector space over F
+Throughout, suppose V is finite-dimensional
+Throughout, suppose V ≠ {0}
 
 Theorem 8.50 trace_matrix_basis_independent (trace of matrix of operator does not depend on basis)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and u, v : Fin n → V.
-  Suppose u is a basis of V.
-  Suppose v is a basis of V.
-  Then matrixTrace ℳ(T, u) = matrixTrace ℳ(T, v).
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and u, v : Fin n → V
+  Suppose u is a basis of V
+  Suppose v is a basis of V
+  Then matrixTrace ℳ(T, u) = matrixTrace ℳ(T, v)
 Proof
   Define A = ℳ(T, u)
   Define B = ℳ(T, v)
@@ -85,14 +85,14 @@ end OperatorTraces
 
 section TraceDefinition
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem matrixTrace_zero_space
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is a basis of V.
-  Suppose V = {0}.
-  Then matrixTrace ℳ(T, v) = 0.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is a basis of V
+  Suppose V = {0}
+  Then matrixTrace ℳ(T, v) = 0
 Proof
   By dim_eq_length, dim V = n
     := dim_eq_length ‹IsBasis v Set.univ›
@@ -102,11 +102,11 @@ Proof
     := sum_fin_empty _ this
 
 Definition 8.51 trace (trace of an operator)
-  Let T be a linear map from V to V.
+  Let T be a linear map from V to V
   Define trace T to be the unique t ∈ F such that
     ((V is finite-dimensional) → ∀ n : ℕ, ∀ v : Fin n → V,
       (v is a basis of V) → t = matrixTrace ℳ(T, v)) ∧
-    (¬ (V is finite-dimensional) → t = 0).
+    (¬ (V is finite-dimensional) → t = 0)
 Proof of existence and uniqueness
   We consider the cases of V is finite-dimensional
   Case V is finite-dimensional
@@ -172,10 +172,10 @@ Proof of existence and uniqueness
         := this.2 ‹¬ IsFiniteDimensional V›
 
 Theorem trace_matrix
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is a basis of V.
-  Then trace T = matrixTrace ℳ(T, v).
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is a basis of V
+  Then trace T = matrixTrace ℳ(T, v)
 Proof
   Then V is finite-dimensional
     := ⟨n, v, ‹IsBasis v Set.univ›.2⟩
@@ -185,10 +185,10 @@ Proof
 end TraceDefinition
 
 Theorem matrixTrace_diagonal_blocks
-  Let n, m ∈ ℕ and A : Fin n → Fin n → F and d : Fin m → ℕ.
-  Let B : (k : Fin m) → Fin (d k) → Fin (d k) → F.
-  Suppose A has diagonal blocks B of sizes d.
-  Then matrixTrace A = ∑ k, ∑ r, B k r r.
+  Let n, m ∈ ℕ and A : Fin n → Fin n → F and d : Fin m → ℕ
+  Let B : (k : Fin m) → Fin (d k) → Fin (d k) → F
+  Suppose A has diagonal blocks B of sizes d
+  Then matrixTrace A = ∑ k, ∑ r, B k r r
 Proof
   We claim that ∀ k : Fin m, ∀ r : Fin (d k), ∀ s : Fin (d k),
       (∑ i : Fin n, if i.val = blockOffset d k + r.val ∧
@@ -256,15 +256,15 @@ Proof
 
 section ComplexTraces
 
-Throughout, let W be a vector space over ℂ.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose W ≠ {0}.
+Throughout, let W be a vector space over ℂ
+Throughout, suppose W is finite-dimensional
+Throughout, suppose W ≠ {0}
 
 Theorem 8.52 trace_sum_eigenvalues (on complex vector spaces, trace equals sum of eigenvalues)
-  Let T be a linear map from W to W.
-  Let m ∈ ℕ and μ : Fin m → ℂ.
-  Suppose μ lists the distinct eigenvalues of T.
-  Then trace T = ∑ k, eigenvalueMultiplicity T (μ k) ⋅ μ k.
+  Let T be a linear map from W to W
+  Let m ∈ ℕ and μ : Fin m → ℂ
+  Suppose μ lists the distinct eigenvalues of T
+  Then trace T = ∑ k, eigenvalueMultiplicity T (μ k) ⋅ μ k
 Proof
   Define d = fun k : Fin m ↦ eigenvalueMultiplicity T (μ k)
   By 8.37, choose n ∈ ℕ and v : Fin n → W and
@@ -298,29 +298,29 @@ Proof
 end ComplexTraces
 
 Definition polynomialCoefficient (coefficient of a polynomial)
-  Let p : F → F and k ∈ ℕ.
-  Define polynomialCoefficient p k = Arta.Almanac.PolynomialFunctions.polynomialCoefficient p k.
+  Let p : F → F and k ∈ ℕ
+  Define polynomialCoefficient p k = Arta.Almanac.PolynomialFunctions.polynomialCoefficient p k
 
 Theorem polynomialCoefficient_spec
-  Let p : F → F and k ∈ ℕ.
+  Let p : F → F and k ∈ ℕ
   Then ((p is a polynomial) → ∀ m : ℕ, ∀ a : Fin (m + 1) → F,
       (∀ z : F, p z = ∑ j, a j ⋅ z ^ j.val) →
       polynomialCoefficient p k = ∑ j ∈ Finset.univ.filter (fun j ↦ j.val = k), a j) ∧
-    (¬ (p is a polynomial) → polynomialCoefficient p k = 0).
+    (¬ (p is a polynomial) → polynomialCoefficient p k = 0)
 Proof
   The desired result follows from Arta.Almanac.PolynomialFunctions.polynomialCoefficient_spec
     := Arta.Almanac.PolynomialFunctions.polynomialCoefficient_spec p k
 
 section ComplexCoefficients
 
-Throughout, let W be a vector space over ℂ.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose W ≠ {0}.
+Throughout, let W be a vector space over ℂ
+Throughout, suppose W is finite-dimensional
+Throughout, suppose W ≠ {0}
 
 Theorem 8.54 trace_characteristicPolynomial (trace and characteristic polynomial)
-  Let T be a linear map from W to W.
+  Let T be a linear map from W to W
   Then ∀ n : ℕ, dim W = n + 1 →
-    trace T = -polynomialCoefficient (characteristicPolynomial T) n.
+    trace T = -polynomialCoefficient (characteristicPolynomial T) n
 Proof
   Let n ∈ ℕ
   Suppose dim W = n + 1
@@ -415,15 +415,15 @@ end ComplexCoefficients
 
 section InnerProductTraces
 
-Throughout, let V be an inner product space over F.
-Throughout, suppose V is finite-dimensional.
-Throughout, suppose V ≠ {0}.
+Throughout, let V be an inner product space over F
+Throughout, suppose V is finite-dimensional
+Throughout, suppose V ≠ {0}
 
 Theorem 8.55 trace_inner (trace on an inner product space)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose IsOrthonormalBasis V e.
-  Then trace T = ∑ k, ⟪T (e k), e k⟫.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose IsOrthonormalBasis V e
+  Then trace T = ∑ k, ⟪T (e k), e k⟫
 Proof
   We have e is a basis of V
     := ‹IsOrthonormalBasis Set.univ e›.2
@@ -444,16 +444,16 @@ end InnerProductTraces
 
 section TraceAlgebra
 
-Throughout, let V be a vector space over F.
-Throughout, suppose V is finite-dimensional.
-Throughout, suppose V ≠ {0}.
+Throughout, let V be a vector space over F
+Throughout, suppose V is finite-dimensional
+Throughout, suppose V ≠ {0}
 
 Theorem 8.56 trace_linear (trace is linear)
   the following hold:
     (linearity) (∀ S T : LinearMap V V, trace (S + T) = trace S + trace T) ∧
       ∀ a : F, ∀ T : LinearMap V V, trace (a • T) = a ⋅ trace T;
     (cyclicity) ∀ S T : LinearMap V V,
-      trace (S ⋅ T) = trace (T ⋅ S).
+      trace (S ⋅ T) = trace (T ⋅ S)
 Proof of (linearity)
   Choose n ∈ ℕ such that ∃ v : Fin n → V, v is a basis of V using 2.31
     := exists_basis ‹IsFiniteDimensional V›
@@ -511,7 +511,7 @@ Proof of (cyclicity)
     := by rw [this]; exact (trace_matrix (T ⋅ S) ‹IsBasis v Set.univ›).symm
 
 Theorem 8.57 no_commutator_eq_one (identity operator is not the difference of ST and TS)
-  ¬ ∃ S T : LinearMap V V, S ⋅ T - T ⋅ S = I.
+  ¬ ∃ S T : LinearMap V V, S ⋅ T - T ⋅ S = I
 Proof
   Suppose for a contradiction that ∃ S T : LinearMap V V,
     S ⋅ T - T ⋅ S = I

@@ -21,8 +21,12 @@ reads the text against a fixed grammar and runs none of the author's code, so it
   `arta check PAGE --theorem T --export FILE`. It checks no other theorems. It does not read written proofs yet.
 <!-- END ARTA TRACKS -->
 
-Run every command from the release's `checker/` directory as `./arta-lean …`, after the build that
-its README describes. `./arta-lean doctor` says whether the build is ready.
+For the single-file examples below, run commands from the release's `checker/` directory as
+`./arta-lean …`, after the build that its README describes. `./arta-lean doctor` says whether the
+build is ready. A book of several files
+is a Lake project of its own that requires `arta` (the README's section "A larger book" gives its
+`lakefile.toml`). Build it there with `lake build`, then check each file from there with
+`/path/to/arta/checker/arta-lean check MyBook/Chapter2.lean`.
 
 ## Choose the kind of file first
 
@@ -45,9 +49,9 @@ indexed theorem.
 3. Run the check with `--json` and read the record: `status` (`accepted`, `defective`,
    `unsupported` or `inconclusive`, exits 0 to 3), `scope`, `stages`, and each entry of `reasons`
    with its `code`, `message` and `span` (one-based lines, or `null` when the reason has no
-   location). If stdout holds no record, the check never ran: exit 2 is a command-line error and
-   exit 3 a missing build or Lake, each explained on stderr. Fix that first; it says nothing
-   about the proof.
+   location). If stdout holds no record, no check finished, whatever the exit status: exit 2 is a
+   command-line error, exit 3 a missing build or Lake, each explained on stderr, and exit 0 means
+   that the file's own code ended the check. Fix that first; it says nothing about the proof.
 4. Fix the first reason at its line, then check again. A later reason can be a consequence of an
    earlier one.
 5. Stop only at `accepted`, with the scope the task needs (`book` for an author file,
@@ -72,8 +76,8 @@ namespace FirstBook
 arta_book
 
 Theorem reflexive
-  Let n ∈ Nat.
-  Then n = n.
+  Let n ∈ Nat
+  Then n = n
 Proof
   Then n = n, as desired
     := rfl
@@ -111,22 +115,22 @@ end FirstBook
   the file is a draft).
 - Define a notion, then use it in words. In `checker/Corpus/Axler/Ch3D.lean`, Definition 3.69 is
   the heading `Definition 3.69 Isomorphism (isomorphism)`, `Let` sentences for `V`, `W` and `T`,
-  and the defining sentence `T is an isomorphism iff T is invertible.` Afterwards write
+  and the defining sentence `T is an isomorphism iff T is invertible`. Afterwards write
   `T is an isomorphism` in statements, in `Suppose`, `Choose … such that` and `By` sentences, and
   as the fact reference `‹T is an isomorphism›`; `T is not an isomorphism` needs no definition.
   - In a phrase `Definition`, `Let` introduces what the phrase is about, `Suppose` takes typeclass
     hypotheses only, and the defining sentence joins the phrase to its meaning with `iff` or
     `if and only if`, never a bare `if`.
-  - `x is a N` also makes `N` a noun for `Let`, singular and plural: `Let a and b be bases.` A
+  - `x is a N` also makes `N` a noun for `Let`, singular and plural: `Let a and b be bases`. A
     plural that only adds `s` needs nothing; give any other as one word,
     `v is a basis (plural bases) iff …`.
   - `attribute [local phrase "M is a commutative monoid"] CommMonoid` gives a phrase to a class or
     constant already in scope; each hole in the pattern must match the constant's parameter name
-    (`M` for `CommMonoid` and `AddCommMonoid`). After it, `Let M be a commutative monoid.` and
-    `Suppose M is a commutative monoid.` are statement sentences ending in a period: `Let`
-    introduces `M` itself, whereas `Suppose` needs the variable introduced first, as in
+    (`M` for `CommMonoid` and `AddCommMonoid`). After it, `Let M be a commutative monoid` and
+    `Suppose M is a commutative monoid` are statement sentences: `Let` introduces `M` itself,
+    whereas `Suppose` needs the variable introduced first, as in
     `checker/ArtaReader/Almanac/FiniteFamilies.lean` (`variable {A B : Type*}` then
-    `Throughout, suppose A is an additive commutative monoid.`). Put a Lean command or a
+    `Throughout, suppose A is an additive commutative monoid`). Put a Lean command or a
     docstring between the attribute line and the next `Theorem` or `Definition` heading. It
     declares no plural.
   - Only author files accept `Definition`.
@@ -165,12 +169,19 @@ scope, never the theorem itself.
 4. `Hence`, `Thus`, `Therefore` and `So` must use a fact established since the latest `Let`.
 5. Every name a sentence gives a fact (`and call this h`) is cited by a later sentence, not only
    used inside a justification.
-6. A name a sentence introduces may not shadow one in scope.
+6. Never give a sentence a name that is already in scope. An indexed manuscript refuses it. An author
+   file often does not, and then a later sentence can speak of the wrong object.
 7. `By X, q` requires `X` to occur in the term that justifies `q`.
 8. `, as desired` closes the current goal; a claim that does not state the goal cannot carry it.
 9. In an indexed manuscript, formulas in sentences never mention `this`, `‹…›`, fact names,
    `True` or `False`. In an author file, `False` in the text is a prose finding.
-10. `Take x = a` needs a visible `∃ x` in the goal as written.
+10. `Take x = a` is for indexed manuscripts only, and needs a visible `∃ x` in the goal as written.
+    In an author file, write `Take a`.
+11. No sentence ends with a period, in a statement or in a proof. The check refuses one with
+    “Delete the final period. A sentence ends by layout.” Statements written for v0.4.0 and v0.4.1
+    ended with one. Delete only the periods that end statement sentences: keep decimal points, and
+    write a decimal such as `1.` as `1.0`. One run need not report them all, so check again until
+    the file is accepted. The Arta engine still requires the period on a statement page.
 
 `./arta-lean explain FILE` summarizes the rules for an author file before checking it, and
 `./arta-lean explain FILE --theorem T` those for an indexed manuscript: without `--theorem`, the

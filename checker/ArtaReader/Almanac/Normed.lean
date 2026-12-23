@@ -11,14 +11,14 @@ arta_chunk
 open Arta.Almanac.Field Arta.Almanac.VectorSpace Arta.Almanac.RealOrComplex
 
 Definition NormedStructure (normed space)
-  Let F be ℝ or ℂ.
+  Let F be ℝ or ℂ
   A normed space over F is a vector space V over F together with
     a norm, written ‖v‖ ∈ ℝ, for v ∈ V,
   such that
     (nonnegativity) for all v ∈ V, 0 ≤ ‖v‖;
     (definiteness) for all v ∈ V, ‖v‖ = 0 ↔ v = 0;
     (triangle inequality) for all u, v ∈ V, ‖u + v‖ ≤ ‖u‖ + ‖v‖;
-    (homogeneity) for all a ∈ F and v ∈ V, ‖a • v‖ = ‖a‖ ⋅ ‖v‖.
+    (homogeneity) for all a ∈ F and v ∈ V, ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 
 section Adaptors
 
@@ -53,59 +53,59 @@ noncomputable def toNormedSpace {F V : Type*} [RCLike F] [NormedStructure V F] :
 end Adaptors
 
 Theorem real_normed_space
-  ℝ, with the addition, negation, zero, scalar multiplication and norm, is a normed space over ℝ.
+  ℝ, with the addition, negation, zero, scalar multiplication and norm, is a normed space over ℝ
 Proof
   Then ℝ, with the addition, negation, zero, scalar multiplication and norm, is a normed space over ℝ,
       as desired
     := ⟨add_comm, add_assoc, zero_add, neg_add_cancel, mul_smul, one_smul ℝ, smul_add, add_smul,
       norm_nonneg, fun _ ↦ norm_eq_zero, norm_add_le, norm_smul⟩
 
-Throughout, let F be ℝ or ℂ, and let V be a normed space over F.
+Throughout, let F be ℝ or ℂ, and let V be a normed space over F
 
 Theorem norm_nonnegative
-  Let v ∈ V.
-  Then 0 ≤ ‖v‖.
+  Let v ∈ V
+  Then 0 ≤ ‖v‖
 Proof
   Then 0 ≤ ‖v‖, as desired
     := norm_nonneg v
 
 Theorem norm_zero_iff
-  Let v ∈ V.
-  Then ‖v‖ = 0 ↔ v = 0.
+  Let v ∈ V
+  Then ‖v‖ = 0 ↔ v = 0
 Proof
   Then ‖v‖ = 0 ↔ v = 0, as desired
     := norm_eq_zero
 
 Theorem norm_triangle
-  Let u, v ∈ V.
-  Then ‖u + v‖ ≤ ‖u‖ + ‖v‖.
+  Let u, v ∈ V
+  Then ‖u + v‖ ≤ ‖u‖ + ‖v‖
 Proof
   Then ‖u + v‖ ≤ ‖u‖ + ‖v‖, as desired
     := norm_add_le u v
 
 Theorem norm_scalar
-  Let a ∈ F and v ∈ V.
-  Then ‖a • v‖ = ‖a‖ ⋅ ‖v‖.
+  Let a ∈ F and v ∈ V
+  Then ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 Proof
   Then ‖a • v‖ = ‖a‖ ⋅ ‖v‖, as desired
     := norm_smul a v
 
 Theorem norm_negative
-  Let v ∈ V.
-  Then ‖-v‖ = ‖v‖.
+  Let v ∈ V
+  Then ‖-v‖ = ‖v‖
 Proof
   Then ‖-v‖ = ‖v‖, as desired
     := norm_neg v
 
 Theorem norm_difference_bound
-  Let u, v ∈ V.
-  Then |‖u‖ - ‖v‖| ≤ ‖u - v‖.
+  Let u, v ∈ V
+  Then |‖u‖ - ‖v‖| ≤ ‖u - v‖
 Proof
   Then |‖u‖ - ‖v‖| ≤ ‖u - v‖, as desired
     := abs_norm_sub_norm_le u v
 
 Theorem norm_continuous
-  Continuous (fun v : V ↦ ‖v‖).
+  Continuous (fun v : V ↦ ‖v‖)
 Proof
   Then Continuous (fun v : V ↦ ‖v‖), as desired
     := continuous_norm

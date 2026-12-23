@@ -18,14 +18,14 @@ arta_book
 
 
 Definition sensitive_block_family
-  Let I be a set.
-  Let p ∈ ℕ and B : Fin p → Finset I and f : (I → Bool) → Bool and x : I → Bool.
+  Let I be a set
+  Let p ∈ ℕ and B : Fin p → Finset I and f : (I → Bool) → Bool and x : I → Bool
   B is a sensitive block family for f at x iff
     (Pairwise fun i j ↦ Disjoint (B i) (B j)) ∧
-    ∀ i, (B i) is nonempty ∧ f (flip x (B i)) ≠ f x.
+    ∀ i, (B i) is nonempty ∧ f (flip x (B i)) ≠ f x
 
 Lemma 4.2 composition (disjoint composition)
-  Let a, b ∈ ℕ and f : (Fin a → Bool) → Bool and g : (Fin b → Bool) → Bool.
+  Let a, b ∈ ℕ and f : (Fin a → Bool) → Bool and g : (Fin b → Bool) → Bool
   Then sensitivity (compose f g) ≤ sensitivity f ⋅ sensitivity g ∧
     (g (fun _ ↦ false) = false →
       compose f g (fun _ ↦ false) = f (fun _ ↦ false) ∧
@@ -36,7 +36,7 @@ Lemma 4.2 composition (disjoint composition)
         D is a sensitive block family for g at (fun _ ↦ false) →
         (Pairwise fun i j : Fin p × Fin q ↦ Disjoint (C i.1 ×ˢ D i.2) (C j.1 ×ˢ D j.2)) ∧
         ∀ i : Fin p × Fin q, (C i.1 ×ˢ D i.2) is nonempty ∧
-          compose f g (flip (fun _ ↦ false) (C i.1 ×ˢ D i.2)) ≠ compose f g (fun _ ↦ false)).
+          compose f g (flip (fun _ ↦ false) (C i.1 ×ˢ D i.2)) ≠ compose f g (fun _ ↦ false))
 Proof
   To prove that sensitivity (compose f g) ≤ sensitivity f ⋅ sensitivity g,
       by sensitivity_compose_le, sensitivity (compose f g) ≤ sensitivity f ⋅ sensitivity g, as desired
@@ -90,7 +90,7 @@ Corollary 4.3 power_separation (a fixed exponent by composition)
   ∃ α : ℝ, 2 < α ∧ ∃ n : ℕ → ℕ, ∃ F : ∀ m : ℕ, (Fin (n m) → Bool) → Bool,
     (∀ m : ℕ, 1 ≤ m → 0 < n m ∧ (F m) is nonconstant ∧
       (sensitivity (F m)) ^ α ≤ (blockSensitivityAt (F m) (fun _ ↦ false) : ℝ)) ∧
-    (fun m : ℕ ↦ (blockSensitivityAt (F m) (fun _ ↦ false) : ℝ)) tends to infinity.
+    (fun m : ℕ ↦ (blockSensitivityAt (F m) (fun _ ↦ false) : ℝ)) tends to infinity
 Proof
   By fixed_power_separation, choose alpha ∈ ℝ such that 2 < alpha ∧
       ∃ n : ℕ → ℕ, ∃ F : ∀ m : ℕ, (Fin (n m) → Bool) → Bool,

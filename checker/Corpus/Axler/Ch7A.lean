@@ -13,44 +13,44 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 -- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
 -- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
-Throughout, we think of ℝ as a subfield of F.
-Throughout, let V be an inner product space over F.
-Throughout, let W be an inner product space over F.
+Throughout, we think of ℝ as a subfield of F
+Throughout, let V be an inner product space over F
+Throughout, let W be an inner product space over F
 
 Theorem operator_sum_value
-  Let S, T be linear maps from V to W.
-  Let v ∈ V.
-  Then (S + T) v = S v + T v.
+  Let S, T be linear maps from V to W
+  Let v ∈ V
+  Then (S + T) v = S v + T v
 Proof
   By 3.5, (S + T) v = S v + T v, as desired
     := map_add_spec S T v
 
 Theorem operator_scalar_value
-  Let a ∈ F.
-  Let T be a linear map from V to W.
-  Let v ∈ V.
-  Then (a • T) v = a • T v.
+  Let a ∈ F
+  Let T be a linear map from V to W
+  Let v ∈ V
+  Then (a • T) v = a • T v
 Proof
   By map_smul, (a • T) v = a • T v, as desired
     := map_smul_spec a T v
 
 Theorem vector_difference_as_sum
-  Let X be a vector space over F.
-  Let x, y ∈ X.
-  Then x - y = x + -y.
+  Let X be a vector space over F
+  Let x, y ∈ X
+  Then x - y = x + -y
 Proof
   Then x - y = x + -y, as desired
     := rfl
 
 Definition 7.1 adjoint (adjoint)
-  Let T be a linear map from V to W.
+  Let T be a linear map from V to W
   Define adjoint T to be the unique S ∈ LinearMap W V such that
     ((V is finite-dimensional) →
       ∀ v : V, ∀ w : W, ⟪T v, w⟫ = ⟪v, S w⟫) ∧
-    (¬ (V is finite-dimensional) → S = 0).
+    (¬ (V is finite-dimensional) → S = 0)
 Proof of existence and uniqueness
   We consider the cases of V is finite-dimensional
   Case V is finite-dimensional
@@ -161,20 +161,20 @@ Proof of existence and uniqueness
         := this.2 ‹¬ IsFiniteDimensional V›
 
 Theorem adjoint_specification
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Let v ∈ V and w ∈ W.
-  Then ⟪T v, w⟫ = ⟪v, adjoint T w⟫.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Let v ∈ V and w ∈ W
+  Then ⟪T v, w⟫ = ⟪v, adjoint T w⟫
 Proof
   By 7.1, ⟪T v, w⟫ = ⟪v, adjoint T w⟫, as desired
     := (adjoint_spec T).1 ‹IsFiniteDimensional V› v w
 
 Theorem adjoint_characterization
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Let S be a linear map from W to V.
-  Suppose ∀ v : V, ∀ w : W, ⟪T v, w⟫ = ⟪v, S w⟫.
-  Then adjoint T = S.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Let S be a linear map from W to V
+  Suppose ∀ v : V, ∀ w : W, ⟪T v, w⟫ = ⟪v, S w⟫
+  Then adjoint T = S
 Proof
   We claim that ∀ w : W, adjoint T w = S w
     Let w ∈ W
@@ -190,13 +190,13 @@ Proof
     := inner_maps_equal this
 
 Theorem 7.4 adjoint_isLinear (adjoint of a linear map is a linear map)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
   Then (∀ u w : W, adjoint T (u + w) = adjoint T u + adjoint T w) ∧
-    ∀ a : F, ∀ w : W, adjoint T (a • w) = a • adjoint T w.
+    ∀ a : F, ∀ w : W, adjoint T (a • w) = a • adjoint T w
 Proof
   By 7.1, ∀ w : W, ∀ v : V, ⟪T v, w⟫ = ⟪v, adjoint T w⟫, and call this equation
     := fun w v ↦ (adjoint_spec T).1 ‹IsFiniteDimensional V› v w
@@ -239,12 +239,12 @@ Proof
     := ⟨‹∀ w₁ w₂ : W, adjoint T (w₁ + w₂) = adjoint T w₁ + adjoint T w₂›, this⟩
 
 Theorem adjoint_product_rule
-  Suppose V is finite-dimensional.
-  Suppose W is finite-dimensional.
-  Let X be an inner product space over F.
-  Let T be a linear map from V to W.
-  Let S be a linear map from W to X.
-  Then adjoint (S ⋅ T) = adjoint T ⋅ adjoint S.
+  Suppose V is finite-dimensional
+  Suppose W is finite-dimensional
+  Let X be an inner product space over F
+  Let T be a linear map from V to W
+  Let S be a linear map from W to X
+  Then adjoint (S ⋅ T) = adjoint T ⋅ adjoint S
 Proof
   We claim that ∀ v : V, ∀ x : X,
       ⟪(S ⋅ T) v, x⟫ = ⟪v, (adjoint T ⋅ adjoint S) x⟫
@@ -262,8 +262,8 @@ Proof
     := adjoint_characterization ‹IsFiniteDimensional V› this
 
 Theorem adjoint_identity_rule
-  Suppose V is finite-dimensional.
-  Then adjoint (I (V := V)) = I.
+  Suppose V is finite-dimensional
+  Then adjoint (I (V := V)) = I
 Proof
   We claim that ∀ v w : V, ⟪I v, w⟫ = ⟪v, I w⟫
     Let v, w ∈ V
@@ -273,10 +273,10 @@ Proof
     := adjoint_characterization ‹IsFiniteDimensional V› this
 
 Theorem adjoint_twice_rule
-  Suppose V is finite-dimensional.
-  Suppose W is finite-dimensional.
-  Let T be a linear map from V to W.
-  Then adjoint (adjoint T) = T.
+  Suppose V is finite-dimensional
+  Suppose W is finite-dimensional
+  Let T be a linear map from V to W
+  Then adjoint (adjoint T) = T
 Proof
   We claim that ∀ w : W, ∀ v : V, ⟪adjoint T w, v⟫ = ⟪w, T v⟫
     Let w ∈ W
@@ -294,13 +294,13 @@ Proof
     := adjoint_characterization ‹IsFiniteDimensional W› this
 
 Theorem 7.5 adjoint_properties (properties of the adjoint)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let U be an inner product space over F.
-  Suppose U is finite-dimensional.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let U be an inner product space over F
+  Suppose U is finite-dimensional
+  Let T be a linear map from V to W
   Then the following hold:
     (a) ∀ S : LinearMap V W, adjoint (S + T) = adjoint S + adjoint T;
     (b) ∀ a : F, adjoint (a • T) = star a • adjoint T;
@@ -309,7 +309,7 @@ Theorem 7.5 adjoint_properties (properties of the adjoint)
       adjoint (S ⋅ T) = adjoint T ⋅ adjoint S;
     (e) adjoint (I (V := V)) = I;
     (f) (T is invertible) → (adjoint T) is invertible ∧
-      inverse (adjoint T) = adjoint (inverse T).
+      inverse (adjoint T) = adjoint (inverse T)
 Proof of (a)
   Let S ∈ LinearMap V W
   We claim that ∀ v : V, ∀ w : W, ⟪(S + T) v, w⟫ = ⟪v, (adjoint S + adjoint T) w⟫
@@ -397,9 +397,9 @@ Proof of (f)
     := ⟨‹IsInvertible (adjoint T)›, this⟩
 
 Theorem adjoint_null_space
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Then null (adjoint T) = orthogonalComplement (range T).
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Then null (adjoint T) = orthogonalComplement (range T)
 Proof
   We claim that null (adjoint T) ⊆ orthogonalComplement (range T)
     Let w ∈ null (adjoint T)
@@ -431,9 +431,9 @@ Proof
       ‹null (adjoint T) ⊆ orthogonalComplement (range T)› this
 
 Theorem adjoint_range_complement
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Then range T = orthogonalComplement (null (adjoint T)).
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Then range T = orthogonalComplement (null (adjoint T))
 Proof
   By 3.18, (range T) is a subspace of W
     := range_subspace T
@@ -445,16 +445,16 @@ Proof
     := by rw [this, adjoint_null_space ‹IsFiniteDimensional V› T]
 
 Theorem 7.6 null_range_adjoint (null space and range of the adjoint)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
   Then the following hold:
     (a) null (adjoint T) = orthogonalComplement (range T);
     (b) range (adjoint T) = orthogonalComplement (null T);
     (c) null T = orthogonalComplement (range (adjoint T));
-    (d) range T = orthogonalComplement (null (adjoint T)).
+    (d) range T = orthogonalComplement (null (adjoint T))
 Proof of (a)
   By adjoint_null_space, null (adjoint T) = orthogonalComplement (range T), as desired
     := adjoint_null_space ‹IsFiniteDimensional V› T
@@ -476,16 +476,16 @@ Proof of (b)
       ‹IsFiniteDimensional W› T] at this; exact this
 
 Definition 7.7 conjTranspose (conjugate transpose)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F.
-  Define conjTranspose A = fun j k ↦ star (A k j).
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F
+  Define conjTranspose A = fun j k ↦ star (A k j)
 
 Theorem matrix_orthonormal_entry
-  Let T be a linear map from V to W.
-  Let n, m ∈ ℕ and e : Fin n → V and f : Fin m → W.
-  Suppose IsOrthonormalBasis V e.
-  Suppose IsOrthonormalBasis W f.
-  Let j ∈ Fin m and k ∈ Fin n.
-  Then matrixOf T e f j k = ⟪T (e k), f j⟫.
+  Let T be a linear map from V to W
+  Let n, m ∈ ℕ and e : Fin n → V and f : Fin m → W
+  Suppose IsOrthonormalBasis V e
+  Suppose IsOrthonormalBasis W f
+  Let j ∈ Fin m and k ∈ Fin n
+  Then matrixOf T e f j k = ⟪T (e k), f j⟫
 Proof
   Define a = fun j ↦ matrixOf T e f j k
   Define b = fun j ↦ ⟪T (e k), f j⟫
@@ -504,15 +504,15 @@ Proof
     := congrFun this j
 
 Theorem 7.9 matrix_adjoint (matrix of the adjoint equals conjugate transpose of the matrix)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
-  Let n, m ∈ ℕ and e : Fin n → V and f : Fin m → W.
-  Suppose IsOrthonormalBasis V e.
-  Suppose IsOrthonormalBasis W f.
-  Then matrixOf (adjoint T) f e = conjTranspose (matrixOf T e f).
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
+  Let n, m ∈ ℕ and e : Fin n → V and f : Fin m → W
+  Suppose IsOrthonormalBasis V e
+  Suppose IsOrthonormalBasis W f
+  Then matrixOf (adjoint T) f e = conjTranspose (matrixOf T e f)
 Proof
   We claim that ∀ j : Fin n, ∀ k : Fin m,
       matrixOf (adjoint T) f e j k = conjTranspose (matrixOf T e f) j k
@@ -549,15 +549,15 @@ Proof
     := funext this
 
 Definition 7.10 IsSelfAdjoint (self-adjoint)
-  Let T be a linear map from V to V.
-  T is self-adjoint iff T = adjoint T.
+  Let T be a linear map from V to V
+  T is self-adjoint iff T = adjoint T
 
 Theorem 7.12 eigenvalue_real (eigenvalues of self-adjoint operators)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is self-adjoint.
-  Then ∀ a : F, a is an eigenvalue of T → im a = 0.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is self-adjoint
+  Then ∀ a : F, a is an eigenvalue of T → im a = 0
 Proof
   Let a ∈ F
   Suppose a is an eigenvalue of T
@@ -595,8 +595,8 @@ Proof
     := (conjugate_fixed_iff_imaginary_zero a).mp this.symm
 
 Theorem inner_difference_right
-  Let u, v, w ∈ V.
-  Then ⟪u, v - w⟫ = ⟪u, v⟫ - ⟪u, w⟫.
+  Let u, v, w ∈ V
+  Then ⟪u, v - w⟫ = ⟪u, v⟫ - ⟪u, w⟫
 Proof
   Then ⟪u, v - w⟫ = star ⟪v - w, u⟫
     := InnerProductSpace.inner_product_laws.2.2.2.2 u (v - w)
@@ -609,10 +609,10 @@ Proof
       conjugate_subtract, ‹⟪u, v⟫ = star ⟪v, u⟫›, this]
 
 Theorem quadratic_difference
-  Let T be a linear map from V to V.
-  Let u, w ∈ V.
+  Let T be a linear map from V to V
+  Let u, w ∈ V
   Then ⟪T (u + w), u + w⟫ - ⟪T (u - w), u - w⟫ =
-    2 ⋅ (⟪T u, w⟫ + ⟪T w, u⟫).
+    2 ⋅ (⟪T u, w⟫ + ⟪T w, u⟫)
 Proof
   By 6.6, ⟪T u + T w, u + w⟫ = ⟪T u + T w, u⟫ + ⟪T u + T w, w⟫
     := inner_basic.2.2.2.1 (T u + T w) u w
@@ -635,13 +635,13 @@ Proof
       ⟪T u, u⟫ + ⟪T w, u⟫ + ⟪T u, w⟫ + ⟪T w, w⟫›, this]; ring
 
 Theorem polarization_identity
-  Let T be a linear map from V to V.
-  Let i ∈ F.
-  Suppose star i = -i and i ⋅ i = -1.
-  Let u, w ∈ V.
+  Let T be a linear map from V to V
+  Let i ∈ F
+  Suppose star i = -i and i ⋅ i = -1
+  Let u, w ∈ V
   Then ⟪T u, w⟫ =
     (⟪T (u + w), u + w⟫ - ⟪T (u - w), u - w⟫) / 4 +
-    (⟪T (u + i • w), u + i • w⟫ - ⟪T (u - i • w), u - i • w⟫) / 4 ⋅ i.
+    (⟪T (u + i • w), u + i • w⟫ - ⟪T (u - i • w), u - i • w⟫) / 4 ⋅ i
 Proof
   Define a = ⟪T u, w⟫
   Define b = ⟪T w, u⟫
@@ -677,11 +677,11 @@ Proof
       ‹⟪T u, i • w⟫ = -i ⋅ a›, ‹⟪T (i • w), u⟫ = i ⋅ b›, this]
 
 Theorem polarization_zero
-  Let T be a linear map from V to V.
-  Let i ∈ F.
-  Suppose star i = -i and i ⋅ i = -1.
-  Suppose ∀ v : V, ⟪T v, v⟫ = 0.
-  Then ∀ u w : V, ⟪T u, w⟫ = 0.
+  Let T be a linear map from V to V
+  Let i ∈ F
+  Suppose star i = -i and i ⋅ i = -1
+  Suppose ∀ v : V, ⟪T v, v⟫ = 0
+  Then ∀ u w : V, ⟪T u, w⟫ = 0
 Proof
   Let u, w ∈ V
   By polarization_identity, ⟪T u, w⟫ =
@@ -695,9 +695,9 @@ Proof
       ‹∀ v : V, ⟪T v, v⟫ = 0› (u - i • w)]; ring
 
 Theorem operator_zero_of_all_inner_zero
-  Let T be a linear map from V to V.
-  Suppose ∀ u w : V, ⟪T u, w⟫ = 0.
-  Then T = 0.
+  Let T be a linear map from V to V
+  Suppose ∀ u w : V, ⟪T u, w⟫ = 0
+  Then T = 0
 Proof
   We claim that ∀ u : V, T u = (0 : LinearMap V V) u
     Let u ∈ V
@@ -713,11 +713,11 @@ Proof
     := inner_maps_equal this
 
 Theorem 7.13 inner_self_eq_zero_iff_complex (orthogonality to every input characterizes zero)
-  Let U be an inner product space over ℂ.
-  Suppose U is finite-dimensional.
-  Suppose U ≠ {0}.
-  Let T be a linear map from U to U.
-  Then (∀ v : U, ⟪T v, v⟫ = 0) ↔ T = 0.
+  Let U be an inner product space over ℂ
+  Suppose U is finite-dimensional
+  Suppose U ≠ {0}
+  Let T be a linear map from U to U
+  Then (∀ v : U, ⟪T v, v⟫ = 0) ↔ T = 0
 Proof
   First suppose ∀ v : U, ⟪T v, v⟫ = 0
     By imaginary_unit_conjugate, star RCLike.I = -(RCLike.I : ℂ)
@@ -737,10 +737,10 @@ Proof
       := by rw [this]; exact inner_basic.2.1 v
 
 Theorem adjoint_diagonal_conjugate
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let v ∈ V.
-  Then ⟪adjoint T v, v⟫ = star ⟪T v, v⟫.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let v ∈ V
+  Then ⟪adjoint T v, v⟫ = star ⟪T v, v⟫
 Proof
   Then ⟪adjoint T v, v⟫ = star ⟪v, adjoint T v⟫
     := InnerProductSpace.inner_product_laws.2.2.2.2 (adjoint T v) v
@@ -750,9 +750,9 @@ Proof
     := by rw [‹⟪adjoint T v, v⟫ = star ⟪v, adjoint T v⟫›, ← this]
 
 Theorem operator_difference_value
-  Let S, T be linear maps from V to V.
-  Let v ∈ V.
-  Then (S - T) v = S v - T v.
+  Let S, T be linear maps from V to V
+  Let v ∈ V
+  Then (S - T) v = S v - T v
 Proof
   By 1.32, -T = (-1 : F) • T
     := (neg_one_smul T).symm
@@ -762,11 +762,11 @@ Proof
     := by rw [this, operator_scalar_value, neg_one_smul]; exact rfl
 
 Theorem 7.14 selfAdjoint_iff_inner_real (real quadratic form characterizes self-adjointness)
-  Let U be an inner product space over ℂ.
-  Suppose U is finite-dimensional.
-  Suppose U ≠ {0}.
-  Let T be a linear map from U to U.
-  Then T is self-adjoint ↔ ∀ v : U, im ⟪T v, v⟫ = 0.
+  Let U be an inner product space over ℂ
+  Suppose U is finite-dimensional
+  Suppose U ≠ {0}
+  Let T be a linear map from U to U
+  Then T is self-adjoint ↔ ∀ v : U, im ⟪T v, v⟫ = 0
 Proof
   First suppose T is self-adjoint
     Let v ∈ U
@@ -802,11 +802,11 @@ Proof
       := (sub_eq_zero T (adjoint T)).mp this
 
 Theorem 7.16 selfAdjoint_inner_self_eq_zero (self-adjoint quadratic form characterizes zero)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is self-adjoint.
-  Then (∀ v : V, ⟪T v, v⟫ = 0) ↔ T = 0.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is self-adjoint
+  Then (∀ v : V, ⟪T v, v⟫ = 0) ↔ T = 0
 Proof
   First suppose ∀ v : V, ⟪T v, v⟫ = 0
     We claim that ∀ u w : V, ⟪T u, w⟫ = 0
@@ -848,13 +848,13 @@ Proof
       := by rw [this]; exact inner_basic.2.1 v
 
 Definition 7.18 IsNormal (normal)
-  Let T be a linear map from V to V.
-  T is normal iff T ⋅ adjoint T = adjoint T ⋅ T.
+  Let T be a linear map from V to V
+  T is normal iff T ⋅ adjoint T = adjoint T ⋅ T
 
 Theorem adjoint_difference_rule
-  Suppose V is finite-dimensional.
-  Let S, T be linear maps from V to V.
-  Then adjoint (S - T) = adjoint S - adjoint T.
+  Suppose V is finite-dimensional
+  Let S, T be linear maps from V to V
+  Then adjoint (S - T) = adjoint S - adjoint T
 Proof
   We claim that ∀ v w : V, ⟪(S - T) v, w⟫ = ⟪v, (adjoint S - adjoint T) w⟫
     Let v, w ∈ V
@@ -870,10 +870,10 @@ Proof
     := adjoint_characterization ‹IsFiniteDimensional V› this
 
 Theorem adjoint_left_equation
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let u, v ∈ V.
-  Then ⟪adjoint T u, v⟫ = ⟪u, T v⟫.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let u, v ∈ V
+  Then ⟪adjoint T u, v⟫ = ⟪u, T v⟫
 Proof
   Then ⟪adjoint T u, v⟫ = star ⟪v, adjoint T u⟫
     := InnerProductSpace.inner_product_laws.2.2.2.2 (adjoint T u) v
@@ -886,9 +886,9 @@ Proof
       ← ‹⟪T v, u⟫ = ⟪v, adjoint T u⟫›, this]
 
 Theorem normal_difference_selfAdjoint
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Then (adjoint T ⋅ T - T ⋅ adjoint T) is self-adjoint.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Then (adjoint T ⋅ T - T ⋅ adjoint T) is self-adjoint
 Proof
   By adjoint_difference_rule,
       adjoint (adjoint T ⋅ T - T ⋅ adjoint T) =
@@ -913,11 +913,11 @@ Proof
     := this.symm
 
 Theorem normal_difference_quadratic
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let v ∈ V.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let v ∈ V
   Then ⟪(adjoint T ⋅ T - T ⋅ adjoint T) v, v⟫ =
-    ‖T v‖ ^ 2 - ‖adjoint T v‖ ^ 2.
+    ‖T v‖ ^ 2 - ‖adjoint T v‖ ^ 2
 Proof
   By adjoint_left_equation, ⟪adjoint T (T v), v⟫ = ⟪T v, T v⟫
     := adjoint_left_equation ‹IsFiniteDimensional V› T (T v) v
@@ -930,10 +930,10 @@ Proof
       ‹⟪adjoint T (T v), v⟫ = ⟪T v, T v⟫›, this, inner_self_norm_square, inner_self_norm_square]
 
 Theorem 7.20 normal_iff_norm_eq (normality is equality of norms)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Then T is normal ↔ ∀ v : V, ‖T v‖ = ‖adjoint T v‖.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Then T is normal ↔ ∀ v : V, ‖T v‖ = ‖adjoint T v‖
 Proof
   Define D = adjoint T ⋅ T - T ⋅ adjoint T
   By normal_difference_selfAdjoint, D is self-adjoint
@@ -977,11 +977,11 @@ Proof
       := this.symm
 
 Theorem adjoint_scalar_rule
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Let a ∈ F.
-  Then adjoint (a • T) = star a • adjoint T.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Let a ∈ F
+  Then adjoint (a • T) = star a • adjoint T
 Proof
   By 7.5, adjoint (a • T) = star a • adjoint T, as desired
     := (adjoint_properties (U := V) ‹IsFiniteDimensional V›
@@ -989,10 +989,10 @@ Proof
       ‹V ≠ {0}› ‹IsFiniteDimensional V› T).2.1 a
 
 Theorem adjoint_sum_rule
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let S, T be linear maps from V to V.
-  Then adjoint (S + T) = adjoint S + adjoint T.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let S, T be linear maps from V to V
+  Then adjoint (S + T) = adjoint S + adjoint T
 Proof
   By 7.5, adjoint (S + T) = adjoint S + adjoint T, as desired
     := (adjoint_properties (U := V) ‹IsFiniteDimensional V›
@@ -1000,11 +1000,11 @@ Proof
       ‹V ≠ {0}› ‹IsFiniteDimensional V› T).1 S
 
 Theorem adjoint_shift_rule
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Let a ∈ F.
-  Then adjoint (T - a • I) = adjoint T - star a • I.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Let a ∈ F
+  Then adjoint (T - a • I) = adjoint T - star a • I
 Proof
   By adjoint_difference_rule, adjoint_scalar_rule and adjoint_identity_rule,
       adjoint (T - a • I (V := V)) = adjoint T - star a • I (V := V), as desired
@@ -1013,8 +1013,8 @@ Proof
       adjoint_identity_rule ‹IsFiniteDimensional V›]
 
 Theorem double_difference_swap
-  Let x, y, z ∈ V.
-  Then (x - y) - z = (x - z) - y.
+  Let x, y, z ∈ V
+  Then (x - y) - z = (x - z) - y
 Proof
   Then (x - y) - z = x + (-y + -z)
     := VectorSpace.associativity x (-y) (-z)
@@ -1022,8 +1022,8 @@ Proof
     := by rw [this, VectorSpace.commutativity (-y) (-z)]; exact (VectorSpace.associativity x (-z) (-y)).symm
 
 Theorem difference_of_differences
-  Let x, y, z, w ∈ V.
-  Then (x - y) - (z - w) = ((x - y) - z) + w.
+  Let x, y, z, w ∈ V
+  Then (x - y) - (z - w) = ((x - y) - z) + w
 Proof
   By 1.32 and vector_difference_as_sum, -(z - w) = (-1) • (z + (-1) • w)
     := by rw [← neg_one_smul, vector_difference_as_sum, ← neg_one_smul w]
@@ -1037,10 +1037,10 @@ Proof
     := by rw [vector_difference_as_sum]; rw [‹-(z - w) = -z + w›]; exact (VectorSpace.associativity (x + -y) (-z) w).symm
 
 Theorem shifted_product_value
-  Let S, T be linear maps from V to V.
-  Let a, b ∈ F and v ∈ V.
+  Let S, T be linear maps from V to V
+  Let a, b ∈ F and v ∈ V
   Then ((S - a • I (V := V)) ⋅ (T - b • I (V := V))) v =
-    ((S (T v) - b • S v) - a • T v) + (a ⋅ b) • v.
+    ((S (T v) - b • S v) - a • T v) + (a ⋅ b) • v
 Proof
   By operator_difference_value and operator_scalar_value,
       (T - b • I (V := V)) v = T v - b • v
@@ -1060,17 +1060,17 @@ Proof
       (S (T v) - b • S v) - a • (T v - b • v)›, this, difference_of_differences]
 
 Theorem 7.21 normal_properties (range, null space, and eigenvectors of a normal operator)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is normal.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is normal
   Then the following hold:
     (a) null T = null (adjoint T);
     (b) range T = range (adjoint T);
     (c) ∀ v : V, ∃! p : V × V,
       p.1 ∈ null T ∧ p.2 ∈ range T ∧ v = p.1 + p.2;
     (d) ∀ a : F, (T - a • I) is normal;
-    (e) ∀ v : V, ∀ a : F, T v = a • v ↔ adjoint T v = star a • v.
+    (e) ∀ v : V, ∀ a : F, T v = a • v ↔ adjoint T v = star a • v
 Proof of (a)
   We claim that ∀ v : V, v ∈ null T ↔ v ∈ null (adjoint T)
     Let v ∈ V
@@ -1191,15 +1191,15 @@ Proof of (e)
       sub_eq_zero, sub_eq_zero] at this; exact this
 
 Theorem 7.22 normal_eigenvectors_orthogonal (orthogonal eigenvectors for normal operators)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is normal.
-  Let a, b ∈ F and u, v ∈ V.
-  Suppose a ≠ b.
-  Suppose u is an eigenvector of T with eigenvalue a.
-  Suppose v is an eigenvector of T with eigenvalue b.
-  Then ⟪u, v⟫ = 0.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is normal
+  Let a, b ∈ F and u, v ∈ V
+  Suppose a ≠ b
+  Suppose u is an eigenvector of T with eigenvalue a
+  Suppose v is an eigenvector of T with eigenvalue b
+  Then ⟪u, v⟫ = 0
 Proof
   Then T u = a • u
     := ‹eigenvector u T a›.2
@@ -1233,8 +1233,8 @@ Proof
     := this.resolve_left ‹a - b ≠ 0›
 
 Theorem linear_combination_difference
-  Let a, b, c, d ∈ F and x, y ∈ V.
-  Then (a • x + b • y) - (c • x + d • y) = (a - c) • x + (b - d) • y.
+  Let a, b, c, d ∈ F and x, y ∈ V
+  Then (a • x + b • y) - (c • x + d • y) = (a - c) • x + (b - d) • y
 Proof
   By 1.32, -(c • x + d • y) = (-1) • (c • x + d • y)
     := (neg_one_smul (c • x + d • y)).symm
@@ -1262,11 +1262,11 @@ Proof
       ‹a + -c = a - c›, this]
 
 Theorem linear_combination_product
-  Let S, T be linear maps from V to V.
-  Let a, b, c, d ∈ F and v ∈ V.
+  Let S, T be linear maps from V to V
+  Let a, b, c, d ∈ F and v ∈ V
   Then ((a • S + b • T) ⋅ (c • S + d • T)) v =
     ((a ⋅ c) • S (S v) + (a ⋅ d) • S (T v)) +
-      ((b ⋅ c) • T (S v) + (b ⋅ d) • T (T v)).
+      ((b ⋅ c) • T (S v) + (b ⋅ d) • T (T v))
 Proof
   By operator_sum_value and operator_scalar_value,
       ((a • S + b • T) ⋅ (c • S + d • T)) v =
@@ -1282,11 +1282,11 @@ Proof
       ← VectorSpace.scalar_associativity]
 
 Theorem linear_combination_commutator
-  Let S, T be linear maps from V to V.
-  Let a, b, c, d ∈ F.
+  Let S, T be linear maps from V to V
+  Let a, b, c, d ∈ F
   Then (a • S + b • T) ⋅ (c • S + d • T) -
       (c • S + d • T) ⋅ (a • S + b • T) =
-    (a ⋅ d - b ⋅ c) • (S ⋅ T - T ⋅ S).
+    (a ⋅ d - b ⋅ c) • (S ⋅ T - T ⋅ S)
 Proof
   We claim that ∀ v : V,
       ((a • S + b • T) ⋅ (c • S + d • T) -
@@ -1353,8 +1353,8 @@ Proof
     := inner_maps_equal this
 
 Theorem linear_combination_sum
-  Let a, b, c, d ∈ F and x, y ∈ V.
-  Then (a • x + b • y) + (c • x + d • y) = (a + c) • x + (b + d) • y.
+  Let a, b, c, d ∈ F and x, y ∈ V
+  Then (a • x + b • y) + (c • x + d • y) = (a + c) • x + (b + d) • y
 Proof
   Then (a • x + b • y) + (c • x + d • y) = (a • x + c • x) + (b • y + d • y)
     := by inspection
@@ -1362,18 +1362,18 @@ Proof
     := by rw [this, ← VectorSpace.distributivity_over_scalars, ← VectorSpace.distributivity_over_scalars]
 
 Theorem operator_combination_scale
-  Let S, T be linear maps from V to V.
-  Let a, b, c ∈ F.
-  Then a • (b • S + c • T) = (a ⋅ b) • S + (a ⋅ c) • T.
+  Let S, T be linear maps from V to V
+  Let a, b, c ∈ F
+  Then a • (b • S + c • T) = (a ⋅ b) • S + (a ⋅ c) • T
 Proof
   Then a • (b • S + c • T) = (a ⋅ b) • S + (a ⋅ c) • T, as desired
     := by rw [VectorSpace.distributivity_over_vectors, ← VectorSpace.scalar_associativity,
       ← VectorSpace.scalar_associativity]
 
 Theorem vector_add_exchange
-  Let X be a vector space over F.
-  Let x, y, z, w ∈ X.
-  Then (x + y) + (z + w) = (x + z) + (y + w).
+  Let X be a vector space over F
+  Let x, y, z, w ∈ X
+  Then (x + y) + (z + w) = (x + z) + (y + w)
 Proof
   Then (x + y) + (z + w) = x + (y + (z + w))
     := VectorSpace.associativity x y (z + w)
@@ -1388,10 +1388,10 @@ Proof
       ‹y + (z + w) = (y + z) + w›, ‹y + z = z + y›, this]; exact (VectorSpace.associativity x z (y + w)).symm
 
 Theorem operator_combination_combine
-  Let S, T be linear maps from V to V.
-  Let a, b, c, d, e, f ∈ F.
+  Let S, T be linear maps from V to V
+  Let a, b, c, d, e, f ∈ F
   Then a • (b • S + c • T) + d • (e • S + f • T) =
-    (a ⋅ b + d ⋅ e) • S + (a ⋅ c + d ⋅ f) • T.
+    (a ⋅ b + d ⋅ e) • S + (a ⋅ c + d ⋅ f) • T
 Proof
   By operator_combination_scale and vector_add_exchange,
       a • (b • S + c • T) + d • (e • S + f • T) =
@@ -1405,13 +1405,13 @@ Proof
 open Complex renaming I → i
 
 Theorem 7.23 normal_iff_commuting_parts (normality is commutation of real and imaginary parts)
-  Let U be an inner product space over ℂ.
-  Suppose U is finite-dimensional.
-  Suppose U ≠ {0}.
-  Let T be a linear map from U to U.
+  Let U be an inner product space over ℂ
+  Suppose U is finite-dimensional
+  Suppose U ≠ {0}
+  Let T be a linear map from U to U
   Then T is normal ↔ ∃ A B : LinearMap (F := ℂ) U U,
     A is self-adjoint ∧ B is self-adjoint ∧ A ⋅ B = B ⋅ A ∧
-      T = A + i • B.
+      T = A + i • B
 Proof
   First suppose T is normal
     Define h = (1 / 2 : ℂ)

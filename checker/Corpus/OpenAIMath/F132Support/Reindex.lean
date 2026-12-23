@@ -21,11 +21,11 @@ def reindex (e : I ≃ J) (f : (I → Bool) → Bool) : (J → Bool) → Bool :=
   fun x ↦ f (fun i ↦ x (e i))
 
 Lemma flip_reindex
-  Let e : I ≃ J.
-  Let x : J → Bool.
-  Let B : Finset I.
+  Let e : I ≃ J
+  Let x : J → Bool
+  Let B : Finset I
   Then (fun i ↦ flip x (B.map e.toEmbedding) (e i)) =
-        flip (fun i ↦ x (e i)) B.
+        flip (fun i ↦ x (e i)) B
 Proof
   By extensionality, it suffices to show that
       ∀ i, flip x (B.map e.toEmbedding) (e i) = flip (fun i ↦ x (e i)) B i
@@ -34,10 +34,10 @@ Proof
     := by simp only [flip, member_map_equiv, inverse_apply]
 
 Lemma flip_reindex_singleton
-  Let e : I ≃ J.
-  Let x : J → Bool.
-  Let i ∈ I.
-  Then (fun a ↦ flip x {e i} (e a)) = flip (fun a ↦ x (e a)) {i}.
+  Let e : I ≃ J
+  Let x : J → Bool
+  Let i ∈ I
+  Then (fun a ↦ flip x {e i} (e a)) = flip (fun a ↦ x (e a)) {i}
 Proof
   By flip_reindex, (fun a ↦ flip x (({i} : Finset I).map e.toEmbedding) (e a)) = flip (fun a ↦ x (e a)) {i}
     := flip_reindex e x _
@@ -45,9 +45,9 @@ Proof
     := by simp only [map_singleton, embedding_apply] at this; exact this
 
 Lemma reindex_symm
-  Let e : I ≃ J.
-  Let f : (I → Bool) → Bool.
-  Then reindex e.symm (reindex e f) = f.
+  Let e : I ≃ J
+  Let f : (I → Bool) → Bool
+  Then reindex e.symm (reindex e f) = f
 Proof
   By extensionality, it suffices to show that
       ∀ x, reindex e.symm (reindex e f) x = f x
@@ -59,10 +59,10 @@ section Finite
 variable [Fintype I] [Fintype J]
 
 Lemma sensitivityAt_reindex
-  Let e : I ≃ J.
-  Let f : (I → Bool) → Bool.
-  Let x : J → Bool.
-  Then sensitivityAt (reindex e f) x = sensitivityAt f (fun i ↦ x (e i)).
+  Let e : I ≃ J
+  Let f : (I → Bool) → Bool
+  Let x : J → Bool
+  Then sensitivityAt (reindex e f) x = sensitivityAt f (fun i ↦ x (e i))
 Proof
   We claim that sensitivityAt f (fun i ↦ x (e i)) = sensitivityAt (reindex e f) x
     By card_equiv, it suffices to show that ∀ i,
@@ -81,9 +81,9 @@ Proof
     := this.symm
 
 Lemma sensitivity_reindex
-  Let e : I ≃ J.
-  Let f : (I → Bool) → Bool.
-  Then sensitivity (reindex e f) = sensitivity f.
+  Let e : I ≃ J
+  Let f : (I → Bool) → Bool
+  Then sensitivity (reindex e f) = sensitivity f
 Proof
   We claim that ∀ x, sensitivityAt (reindex e f) x ≤ sensitivity f
     Let x : J → Bool
@@ -104,10 +104,10 @@ Proof
     := Nat.le_antisymm ‹sensitivity (reindex e f) ≤ sensitivity f› this
 
 Lemma blockSensitivityAt_le_reindex
-  Let e : I ≃ J.
-  Let f : (I → Bool) → Bool.
-  Let x : J → Bool.
-  Then blockSensitivityAt f (fun i ↦ x (e i)) ≤ blockSensitivityAt (reindex e f) x.
+  Let e : I ≃ J
+  Let f : (I → Bool) → Bool
+  Let x : J → Bool
+  Then blockSensitivityAt f (fun i ↦ x (e i)) ≤ blockSensitivityAt (reindex e f) x
 Proof
   Define y = fun i ↦ x (e i)
   Choose blocks : Finset (Finset I) such that blocks.card = blockSensitivityAt f y ∧
@@ -151,10 +151,10 @@ Proof
     := by simp only [card_subtype, ‹blocks.card = blockSensitivityAt f y›] at this; exact this
 
 Lemma blockSensitivityAt_reindex
-  Let e : I ≃ J.
-  Let f : (I → Bool) → Bool.
-  Let x : J → Bool.
-  Then blockSensitivityAt (reindex e f) x = blockSensitivityAt f (fun i ↦ x (e i)).
+  Let e : I ≃ J
+  Let f : (I → Bool) → Bool
+  Let x : J → Bool
+  Then blockSensitivityAt (reindex e f) x = blockSensitivityAt f (fun i ↦ x (e i))
 Proof
   Define y = fun i ↦ x (e i)
   By blockSensitivityAt_le_reindex,
@@ -171,9 +171,9 @@ Proof
     := Nat.le_antisymm this ‹blockSensitivityAt f (fun i ↦ x (e i)) ≤ blockSensitivityAt (reindex e f) x›
 
 Lemma blockSensitivity_reindex
-  Let e : I ≃ J.
-  Let f : (I → Bool) → Bool.
-  Then blockSensitivity (reindex e f) = blockSensitivity f.
+  Let e : I ≃ J
+  Let f : (I → Bool) → Bool
+  Then blockSensitivity (reindex e f) = blockSensitivity f
 Proof
   We claim that ∀ x, blockSensitivityAt (reindex e f) x ≤ blockSensitivity f
     Let x : J → Bool

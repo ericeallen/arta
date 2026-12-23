@@ -20,8 +20,9 @@ reads the text against a fixed grammar and runs none of the author's code, so it
   `arta check PAGE --theorem T --export FILE`. It checks no other theorems. It does not read written proofs yet.
 <!-- END ARTA TRACKS -->
 
-In this release a transcription is an Arta Lean author file: a book of one file, checked with
-`./arta-lean check FILE`. Transcribe one file at a time.
+In this release a transcription is an Arta Lean book of one or more author files, each checked with
+`arta-lean check FILE`. A book of several files is a Lake project of its own, and the `arta-lean`
+skill says where to check it. Transcribe one file at a time.
 
 ## Fidelity
 
@@ -30,8 +31,10 @@ In this release a transcription is an Arta Lean author file: a book of one file,
   docstring or quote the source beside it. A helper exists only for a proof that cites it, and is
   a lemma with an Arta proof or a short justification.
 - **Standing assumptions.** State the source's fixed data and conditions visibly, with
-  `Throughout, let F be ℝ or ℂ.`, a statement's preamble, or a structure the source defines.
-  Never hide a hypothesis in a Lean section variable: the check refuses it.
+  `Throughout, let F be ℝ or ℂ`, a statement's preamble, or a structure the source defines.
+  Never hide a hypothesis in a Lean section variable. The check refuses most of these, but it misses
+  one in a theorem whose conclusion has labeled parts, and one that a variable's type carries, as
+  `i : Fin k` carries `i < k`.
 - **Side conditions.** Lean makes every operation total with a junk value (`1/0 = 0`, `5 - 7 = 0`
   in `ℕ`, `log 0 = 0`). The source's reader supplies the side condition silently, so the text must
   state it, as a premise of the statement or inside the definition it appears in. These carry
@@ -41,8 +44,9 @@ In this release a transcription is an Arta Lean author file: a book of one file,
   - every choice made at a degenerate input.
 
   Where the source relies on a junk value on purpose, cite the convention
-  (`Then, under total real division, q.`). The check fails on an unacknowledged junk value unless
-  you pass `--junk=report`, which only lists them.
+  (`Then, under total real division, q`, with `import ArtaReader.Almanac.Reals`). The check fails on
+  an unacknowledged junk value that it knows, unless you pass `--junk=report`, which only lists them.
+  It misses others: it accepts `1 / 2 = 0` in `ℕ`, so write such a division in `ℚ` or `ℝ`.
 - **Steps.** One sentence per step the source writes, in its order and, as far as Lean allows,
   its words: "hence", "since" and "consequently" become the matching claim words. Write a step
   Lean needs that the source leaves implicit as a sentence of its own, and keep these rare. What
@@ -66,9 +70,11 @@ The source's citations are the book's assumptions. Do not prove what the source 
   statement. Where the source only gestures at a result, record a gap; do not invent a statement.
 - Where the source cites one of its own later results, declare the source's key,
   `arta_book source Axler2024`, cite it as `(cited: Axler2024, Theorem 4.8)`, and discharge it
-  where the book proves it: `Theorem 4.8 of Axler2024 is proved by zeros_le_degree.`
-- Where a library proves the source's results, declare them by number with `arta_counterparts`,
-  so that the check refuses a proof that reaches the library's version.
+  where the book proves it: `Theorem 4.8 of Axler2024 is proved by zeros_le_degree`.
+- Where a library proves the source's results, declare the library's versions by number with
+  `arta_counterparts` in the book's namespace, in a file that every chapter imports. The check
+  refuses a numbered proof in that namespace whose term names its own or a later counterpart,
+  except for proofs in a nested namespace or marked `@[transcribes]`.
 
 ## A Lean source
 
@@ -89,18 +95,18 @@ open Arta.Almanac.Sets
 
 @[transcribes List.length_cons]
 Theorem length_cons
-  Let α be a set.
-  Let a ∈ α and as : List α.
-  Then (a :: as).length = as.length + 1.
+  Let α be a set
+  Let a ∈ α and as : List α
+  Then (a :: as).length = as.length + 1
 Proof
   By definition, (a :: as).length = as.length + 1, as desired
     := rfl
 
 @[transcribes List.length_singleton]
 Theorem length_singleton
-  Let α be a set.
-  Let a ∈ α.
-  Then [a].length = 1.
+  Let α be a set
+  Let a ∈ α
+  Then [a].length = 1
 Proof
   By length_cons, [a].length = ([] : List α).length + 1
     := length_cons a []
@@ -117,7 +123,7 @@ Arta Lean · author file · book
 
 - **Same statement.** `@[transcribes R]` refuses a result whose statement is not `R`'s up to
   definitional equality. Binder style may differ (the library's `{a : α}` is the book's
-  `Let a ∈ α.`), and the book may be more universe-polymorphic. Stating `length_cons` as
+  `Let a ∈ α`), and the book may be more universe-polymorphic. Stating `length_cons` as
   `(a :: as).length = 1 + as.length` is refused with ``line 10: `Lists.length_cons` does not
   state `List.length_cons`: its statement … is not the library's …``. Restate the library's
   result; never change it to fit a proof.
@@ -127,9 +133,12 @@ Arta Lean · author file · book
   one it transcribes". Cite the book's own earlier transcriptions, as `length_singleton` cites
   `length_cons`.
 - **Library results only in transcriptions.** `transcribing L` admits `L`'s results only in the
-  proofs of `@[transcribes]` results. Elsewhere the check refuses them ("in a proof that
-  transcribes nothing … cite the book's own transcription of it").
-- A book never transcribes Mathlib, ArtaReader, or a library that contains the book itself.
+  proofs of `@[transcribes]` results. Elsewhere the check refuses a proof whose term names them
+  ("in a proof that transcribes nothing … cite the book's own transcription of it"), unless they
+  come from a book or from one of Lean's logic modules, such as `Init.Data.Prod`: those every
+  proof may use.
+- Do not transcribe Mathlib, ArtaReader or a library that contains the book itself. The check does
+  not yet refuse every such tag.
 - Declare a library `mutual` block as one result with parts:
   `@[transcribes R₁ R₂]`, stating the conjunction of the block's theorems in order.
 

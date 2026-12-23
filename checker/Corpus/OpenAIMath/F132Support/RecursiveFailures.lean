@@ -52,28 +52,28 @@ def gateWitness {k r H : ℕ} {I : Type} (T : Tournament k)
   if hi : (gateFailures T label F q x i) is nonempty then hi.choose else i
 
 Lemma targetFailures_empty_iff
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i : Fin k.
-  Then targetFailures F x i = ∅ ↔ ∀ c, F (Fin.last H) (recursiveChild x i c) = true.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i : Fin k
+  Then targetFailures F x i = ∅ ↔ ∀ c, F (Fin.last H) (recursiveChild x i c) = true
 Proof
   By filter_empty_iff, targetFailures F x i = ∅ ↔
       ∀ c, F (Fin.last H) (recursiveChild x i c) = true, as desired
     := by simp only [targetFailures, filter_empty_iff, member_univ, true_implies, Bool.ne_false_iff]
 
 Lemma gateFailures_empty_iff
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i : Fin k.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i : Fin k
   Then gateFailures T label F q x i = ∅ ↔
-        ∀ j, T.Adj i j → F (gateIndex q) (recursiveChild x j (label i j)) = false.
+        ∀ j, T.Adj i j → F (gateIndex q) (recursiveChild x j (label i j)) = false
 Proof
   By filter_empty_iff, gateFailures T label F q x i = ∅ ↔
       ∀ j, T.Adj i j → F (gateIndex q) (recursiveChild x j (label i j)) = false,
@@ -97,16 +97,16 @@ theorem targetFailures_singleton {k r H : ℕ} {I : Type} (T : Tournament k)
     := singleton_of_card_one oneFailure this
 
 Lemma gateFailures_singleton
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i : Fin k.
-  Suppose i ∈ gateCandidates T label F q x.
-  Then gateFailures T label F q x i = {gateWitness T label F q x i}.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i : Fin k
+  Suppose i ∈ gateCandidates T label F q x
+  Then gateFailures T label F q x i = {gateWitness T label F q x i}
 Proof
   By member_filter, (gateFailures T label F q x i).card = 1,
       and call this oneFailure
@@ -149,16 +149,16 @@ theorem targetCandidates_forced_label {k r H : ℕ} {I : Type} (T : Tournament k
     := by simp only [member_singleton] at this; exact this
 
 Lemma targetCandidates_card
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let A : GoodLabeling T r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Suppose 0 < r.
-  Then (targetCandidates T A.label F q x).card < 16.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let A : GoodLabeling T r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Suppose 0 < r
+  Then (targetCandidates T A.label F q x).card < 16
 Proof
   We claim that ∀ i ∈ targetCandidates T A.label F q x,
       ∀ j ∈ targetCandidates T A.label F q x,
@@ -177,19 +177,19 @@ Proof
       (I := targetCandidates T A.label F q x) (m := targetWitness F x ‹0 < r›) this
 
 Lemma gateCandidates_neighbor
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i, j : Fin k.
-  Suppose i ∈ gateCandidates T label F q x.
-  Suppose j ∈ gateCandidates T label F q x.
-  Suppose T.Adj i j.
-  Then j = gateWitness T label F q x i.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i, j : Fin k
+  Suppose i ∈ gateCandidates T label F q x
+  Suppose j ∈ gateCandidates T label F q x
+  Suppose T.Adj i j
+  Then j = gateWitness T label F q x i
 Proof
   By gateIndex_lt_last, gateIndex q < Fin.last H
     := gateIndex_lt_last q
@@ -215,15 +215,15 @@ Proof
     := by simp only [member_singleton] at this; exact this
 
 Lemma gateCandidates_card
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Then (gateCandidates T label F q x).card ≤ 3.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Then (gateCandidates T label F q x).card ≤ 3
 Proof
   We claim that ∀ i ∈ gateCandidates T label F q x,
       ((gateCandidates T label F q x).filter (T.Adj i)).card ≤ 1

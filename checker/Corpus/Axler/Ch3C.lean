@@ -11,22 +11,22 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 Definition 3.29 Matrix (matrix)
-  Let m, n ∈ ℕ.
-  Define Matrix m n = Fin m → Fin n → F.
+  Let m, n ∈ ℕ
+  Define Matrix m n = Fin m → Fin n → F
 
 Definition 3.31 matrixOf (matrix of a linear map)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let m, n ∈ ℕ.
-  Let T be a linear map from V to W.
-  Let v : Fin n → V and w : Fin m → W.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let m, n ∈ ℕ
+  Let T be a linear map from V to W
+  Let v : Fin n → V and w : Fin m → W
   Define matrixOf T v w to be the unique A ∈ (Fin m → Fin n → F) such that
     (((v is a basis of V) ∧ (w is a basis of W)) →
       ∀ k, T (v k) = ∑ j, A j k • w j) ∧
-    (¬ ((v is a basis of V) ∧ (w is a basis of W)) → A = 0).
+    (¬ ((v is a basis of V) ∧ (w is a basis of W)) → A = 0)
 Proof of existence and uniqueness
   We consider the cases of (v is a basis of V) ∧ (w is a basis of W)
   Case (v is a basis of V) ∧ (w is a basis of W)
@@ -92,21 +92,21 @@ Proof of existence and uniqueness
         := this.2 ‹¬ (IsBasis v Set.univ ∧ IsBasis w Set.univ)›
 
 Theorem matrixOf_equation
-  Let V and W be vector spaces over F.
-  Let m, n ∈ ℕ and T : LinearMap V W and v : Fin n → V and w : Fin m → W.
-  Suppose v is a basis of V and w is a basis of W.
-  Then ∀ k, T (v k) = ∑ j, matrixOf T v w j k • w j.
+  Let V and W be vector spaces over F
+  Let m, n ∈ ℕ and T : LinearMap V W and v : Fin n → V and w : Fin m → W
+  Suppose v is a basis of V and w is a basis of W
+  Then ∀ k, T (v k) = ∑ j, matrixOf T v w j k • w j
 Proof
   Then ∀ k, T (v k) = ∑ j, matrixOf T v w j k • w j
     := (matrixOf_spec T v w).1 ⟨‹IsBasis v Set.univ›, ‹IsBasis w Set.univ›⟩
 
 Theorem matrixOf_characterization
-  Let V and W be vector spaces over F.
-  Let m, n ∈ ℕ and T : LinearMap V W and v : Fin n → V and w : Fin m → W.
-  Suppose v is a basis of V and w is a basis of W.
-  Let A ∈ Fin m → Fin n → F.
-  Suppose ∀ k, T (v k) = ∑ j, A j k • w j.
-  Then A = matrixOf T v w.
+  Let V and W be vector spaces over F
+  Let m, n ∈ ℕ and T : LinearMap V W and v : Fin n → V and w : Fin m → W
+  Suppose v is a basis of V and w is a basis of W
+  Let A ∈ Fin m → Fin n → F
+  Suppose ∀ k, T (v k) = ∑ j, A j k • w j
+  Then A = matrixOf T v w
 Proof
   We claim that (¬ ((v is a basis of V) ∧
       (w is a basis of W)) → A = 0)
@@ -117,20 +117,20 @@ Proof
     := matrixOf_unique T v w A ⟨fun _ ↦ ‹∀ k, T (v k) = ∑ j, A j k • w j›, this⟩
 
 Theorem 3.34 matrix_add_apply (matrix addition)
-  Let m, n ∈ ℕ and A, C : Fin m → Fin n → F.
-  Then ∀ j k, (A + C) j k = A j k + C j k.
+  Let m, n ∈ ℕ and A, C : Fin m → Fin n → F
+  Then ∀ j k, (A + C) j k = A j k + C j k
 Proof
   Then ∀ j k, (A + C) j k = A j k + C j k, as desired
     := fun _ _ ↦ rfl
 
 Theorem 3.35 matrixOf_add (matrix of the sum of linear maps)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let m, n ∈ ℕ.
-  Let S and T be linear maps from V to W.
-  Let v : Fin n → V and w : Fin m → W.
-  Suppose v is a basis of V and w is a basis of W.
-  Then matrixOf (S + T) v w = matrixOf S v w + matrixOf T v w.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let m, n ∈ ℕ
+  Let S and T be linear maps from V to W
+  Let v : Fin n → V and w : Fin m → W
+  Suppose v is a basis of V and w is a basis of W
+  Then matrixOf (S + T) v w = matrixOf S v w + matrixOf T v w
 Proof
   We claim that (∀ k, (S + T) (v k) = ∑ j, (matrixOf S v w + matrixOf T v w) j k • w j)
     Let k ∈ Fin n
@@ -146,20 +146,20 @@ Proof
     := (matrixOf_characterization (T := S + T) ‹IsBasis v Set.univ› ‹IsBasis w Set.univ› this).symm
 
 Theorem 3.36 matrix_smul_apply (scalar multiplication of a matrix)
-  Let m, n ∈ ℕ and a ∈ F and A : Fin m → Fin n → F.
-  Then ∀ j k, (a • A) j k = a ⋅ A j k.
+  Let m, n ∈ ℕ and a ∈ F and A : Fin m → Fin n → F
+  Then ∀ j k, (a • A) j k = a ⋅ A j k
 Proof
   Then ∀ j k, (a • A) j k = a ⋅ A j k, as desired
     := fun _ _ ↦ rfl
 
 Theorem 3.38 matrixOf_smul (the matrix of a scalar times a linear map)
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let m, n ∈ ℕ and a ∈ F.
-  Let T be a linear map from V to W.
-  Let v : Fin n → V and w : Fin m → W.
-  Suppose v is a basis of V and w is a basis of W.
-  Then matrixOf (a • T) v w = a • matrixOf T v w.
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let m, n ∈ ℕ and a ∈ F
+  Let T be a linear map from V to W
+  Let v : Fin n → V and w : Fin m → W
+  Suppose v is a basis of V and w is a basis of W
+  Then matrixOf (a • T) v w = a • matrixOf T v w
 Proof
   We claim that (∀ k, (a • T) (v k) = ∑ j, (a • matrixOf T v w) j k • w j)
     Let k ∈ Fin n
@@ -173,17 +173,17 @@ Proof
     := (matrixOf_characterization (T := a • T) ‹IsBasis v Set.univ› ‹IsBasis w Set.univ› this).symm
 
 Definition 3.39 matrices (𝐅ᵐ˒ⁿ)
-  Let m, n ∈ ℕ.
-  Define matrices m n = (Set.univ : Set (Fin m → Fin n → F)).
+  Let m, n ∈ ℕ
+  Define matrices m n = (Set.univ : Set (Fin m → Fin n → F))
 
 Theorem 3.40 dim_matrix (dim 𝐅ᵐ˒ⁿ = mn)
-  Let m, n ∈ ℕ.
-  Suppose 0 < m and 0 < n.
+  Let m, n ∈ ℕ
+  Suppose 0 < m and 0 < n
   Then the following hold:
     (vector space) (Fin m → Fin n → F), with the additive identity, addition and scalar multiplication,
       is a vector space over F;
     (finite-dimensional) (Set.univ : Set (Fin m → Fin n → F)) is finite-dimensional;
-    (dim) dim (Set.univ : Set (Fin m → Fin n → F)) = m ⋅ n.
+    (dim) dim (Set.univ : Set (Fin m → Fin n → F)) = m ⋅ n
 Proof
   Define e = (finProdFinEquiv : Fin m × Fin n ≃ Fin (m ⋅ n))
   Define E = fun i : Fin (m ⋅ n) ↦ fun j : Fin m ↦ fun k : Fin n ↦ if e (j, k) = i then (1 : F) else 0
@@ -257,13 +257,13 @@ Proof
       ‹∀ a b : F, ∀ M : Fin m → Fin n → F, (a + b) • M = a • M + b • M›⟩
 
 Definition 3.41 matrix_product (matrix multiplication)
-  Let m, n, p ∈ ℕ and A : Fin m → Fin n → F and B : Fin n → Fin p → F.
-  Define matrix_product A B = fun j k ↦ ∑ r, A j r ⋅ B r k.
+  Let m, n, p ∈ ℕ and A : Fin m → Fin n → F and B : Fin n → Fin p → F
+  Define matrix_product A B = fun j k ↦ ∑ r, A j r ⋅ B r k
 
 Theorem scalar_sum_smul
-  Let V be a vector space over F.
-  Let n ∈ ℕ and a : Fin n → F and w ∈ V.
-  Then (∑ r, a r) • w = ∑ r, a r • w.
+  Let V be a vector space over F
+  Let n ∈ ℕ and a : Fin n → F and w ∈ V
+  Then (∑ r, a r) • w = ∑ r, a r • w
 Proof
   By 1.30, 0 • w = 0
     := zero_smul w
@@ -272,9 +272,9 @@ Proof
       (fun b c ↦ VectorSpace.distributivity_over_scalars b c w)
 
 Theorem combination_of_combinations
-  Let W be a vector space over F.
-  Let m, n ∈ ℕ and w : Fin m → W and a : Fin m → Fin n → F and b : Fin n → F.
-  Then (∑ r, b r • ∑ j, a j r • w j) = ∑ j, (∑ r, a j r ⋅ b r) • w j.
+  Let W be a vector space over F
+  Let m, n ∈ ℕ and w : Fin m → W and a : Fin m → Fin n → F and b : Fin n → F
+  Then (∑ r, b r • ∑ j, a j r • w j) = ∑ j, (∑ r, a j r ⋅ b r) • w j
 Proof
   We claim that (∀ r, b r • ∑ j, a j r • w j = ∑ j, (a j r ⋅ b r) • w j)
     Let r ∈ Fin n
@@ -300,16 +300,16 @@ Proof
       sum_equal (S := Finset.univ) (fun j _ ↦ this j)]
 
 Theorem 3.43 matrixOf_comp (matrix of product of linear maps)
-  Let U be a vector space over F.
-  Let V be a vector space over F.
-  Let W be a vector space over F.
-  Let m, n, p ∈ ℕ.
-  Let T be a linear map from U to V.
-  Let S be a linear map from V to W.
-  Let u : Fin p → U and v : Fin n → V and w : Fin m → W.
+  Let U be a vector space over F
+  Let V be a vector space over F
+  Let W be a vector space over F
+  Let m, n, p ∈ ℕ
+  Let T be a linear map from U to V
+  Let S be a linear map from V to W
+  Let u : Fin p → U and v : Fin n → V and w : Fin m → W
   Suppose u is a basis of U, v is a basis of V,
-    and w is a basis of W.
-  Then matrixOf (S ⋅ T) u w = matrix_product (matrixOf S v w) (matrixOf T u v).
+    and w is a basis of W
+  Then matrixOf (S ⋅ T) u w = matrix_product (matrixOf S v w) (matrixOf T u v)
 Proof
   We claim that (∀ k, (S ⋅ T) (u k) =
       ∑ j, matrix_product (matrixOf S v w) (matrixOf T u v) j k • w j)
@@ -337,40 +337,40 @@ Proof
     := (matrixOf_characterization (T := S ⋅ T) ‹IsBasis u Set.univ› ‹IsBasis w Set.univ› this).symm
 
 Definition 3.44 row (row of a matrix)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F and j ∈ Fin m.
-  Define row A j = fun k ↦ A j k.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F and j ∈ Fin m
+  Define row A j = fun k ↦ A j k
 
 Definition 3.44(b) col (column of a matrix)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F and k ∈ Fin n.
-  Define col A k = fun j ↦ A j k.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F and k ∈ Fin n
+  Define col A k = fun j ↦ A j k
 
 Definition row_column (3.41 product of a row and a column)
-  Let n ∈ ℕ and a, b : Fin n → F.
-  Define row_column a b = ∑ r, a r ⋅ b r.
+  Let n ∈ ℕ and a, b : Fin n → F
+  Define row_column a b = ∑ r, a r ⋅ b r
 
 Definition matrix_vec (3.41 product of a matrix and a column)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F and b : Fin n → F.
-  Define matrix_vec A b = fun j ↦ ∑ k, A j k ⋅ b k.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F and b : Fin n → F
+  Define matrix_vec A b = fun j ↦ ∑ k, A j k ⋅ b k
 
 Theorem 3.46 mul_apply_eq_row_col (entry of matrix product equals row times column)
-  Let m, n, p ∈ ℕ and A : Fin m → Fin n → F and B : Fin n → Fin p → F.
-  Let j ∈ Fin m and k ∈ Fin p.
-  Then matrix_product A B j k = row_column (row A j) (col B k).
+  Let m, n, p ∈ ℕ and A : Fin m → Fin n → F and B : Fin n → Fin p → F
+  Let j ∈ Fin m and k ∈ Fin p
+  Then matrix_product A B j k = row_column (row A j) (col B k)
 Proof
   Then matrix_product A B j k = row_column (row A j) (col B k), as desired
     := rfl
 
 Theorem 3.48 col_mul (column of matrix product equals matrix times column)
-  Let m, n, p ∈ ℕ and A : Fin m → Fin n → F and B : Fin n → Fin p → F.
-  Let k ∈ Fin p.
-  Then col (matrix_product A B) k = matrix_vec A (col B k).
+  Let m, n, p ∈ ℕ and A : Fin m → Fin n → F and B : Fin n → Fin p → F
+  Let k ∈ Fin p
+  Then col (matrix_product A B) k = matrix_vec A (col B k)
 Proof
   Then col (matrix_product A B) k = matrix_vec A (col B k), as desired
     := rfl
 
 Theorem 3.50 mulVec_eq_sum_col (linear combination of columns)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F and b : Fin n → F.
-  Then matrix_vec A b = ∑ k, b k • col A k.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F and b : Fin n → F
+  Then matrix_vec A b = ∑ k, b k • col A k
 Proof
   We claim that (∀ j : Fin m, matrix_vec A b j = (∑ k, b k • col A k) j)
     Let j ∈ Fin m
@@ -384,10 +384,10 @@ Proof
     := funext this
 
 Theorem 3.51 mul_eq_combinations (matrix multiplication as linear combinations of columns or rows)
-  Let m, c, n ∈ ℕ and C : Fin m → Fin c → F and R : Fin c → Fin n → F.
+  Let m, c, n ∈ ℕ and C : Fin m → Fin c → F and R : Fin c → Fin n → F
   Then the following hold:
     (a) ∀ k, col (matrix_product C R) k = ∑ r, R r k • col C r;
-    (b) ∀ j, row (matrix_product C R) j = ∑ r, C j r • row R r.
+    (b) ∀ j, row (matrix_product C R) j = ∑ r, C j r • row R r
 Proof
   We claim that (∀ k, col (matrix_product C R) k = ∑ r, R r k • col C r)
     Let k ∈ Fin n
@@ -406,22 +406,22 @@ Proof
     := funext this
 
 Definition 3.52 colRank (column rank)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F.
-  Define colRank A = dim (span (col A)).
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F
+  Define colRank A = dim (span (col A))
 
 Definition 3.52(b) rowRank (row rank)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F.
-  Define rowRank A = dim (span (row A)).
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F
+  Define rowRank A = dim (span (row A))
 
 Definition 3.54 transpose (transpose)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F.
-  Define transpose A = fun k j ↦ A j k.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F
+  Define transpose A = fun k j ↦ A j k
 
 Theorem basis_at_dimension
-  Let V be a vector space over F.
-  Let U ⊆ V.
-  Suppose U is finite-dimensional.
-  Then ∃ v : Fin (dim U) → V, v is a basis of U.
+  Let V be a vector space over F
+  Let U ⊆ V
+  Suppose U is finite-dimensional
+  Then ∃ v : Fin (dim U) → V, v is a basis of U
 Proof
   We have ((U is finite-dimensional) ∧ ∃ v : Fin (dim U) → V, v is a basis of U) ∨
       (¬ (U is finite-dimensional) ∧ dim U = 0) using 2.35
@@ -430,11 +430,11 @@ Proof
     := by inspection
 
 Theorem finite_dimension_zero
-  Let V be a vector space over F.
-  Let U ⊆ V.
-  Suppose U is finite-dimensional.
-  Suppose dim U = 0.
-  Then U = {0}.
+  Let V be a vector space over F
+  Let U ⊆ V
+  Suppose U is finite-dimensional
+  Suppose dim U = 0
+  Then U = {0}
 Proof
   By basis_at_dimension, ∃ v : Fin (dim U) → V, v is a basis of U
     := basis_at_dimension ‹IsFiniteDimensional U›
@@ -458,9 +458,9 @@ Proof
     := (Arta.Almanac.Sets.equal_singleton U 0).mpr ⟨this, ‹∀ x ∈ U, x = 0›⟩
 
 Theorem 3.56 column_row_factorization (column–row factorization)
-  Let m, n, c ∈ ℕ and A : Fin m → Fin n → F.
-  Suppose colRank A = c and 1 ≤ c.
-  Then ∃ C : Fin m → Fin c → F, ∃ R : Fin c → Fin n → F, A = matrix_product C R.
+  Let m, n, c ∈ ℕ and A : Fin m → Fin n → F
+  Suppose colRank A = c and 1 ≤ c
+  Then ∃ C : Fin m → Fin c → F, ∃ R : Fin c → Fin n → F, A = matrix_product C R
 Proof
   Choose r ∈ ℕ such that ∃ e : Fin r → Fin n, e is strictly increasing ∧
       (∀ j, j ∈ Set.range e ↔ col A j ∉ span (before (col A) j)) ∧
@@ -520,8 +520,8 @@ Proof
     := Arta.Almanac.Functions.equal_two_variables this
 
 Theorem rowRank_le_colRank
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F.
-  Then rowRank A ≤ colRank A.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F
+  Then rowRank A ≤ colRank A
 Proof
   We consider the cases of colRank A = 0
   Case colRank A = 0
@@ -598,9 +598,9 @@ Proof
       := independent_length_le_span ‹IsBasis u (span (row A))›.1 this
 
 Theorem 3.57 colRank_eq_rowRank (column rank equals row rank)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F.
-  Suppose 0 < m and 0 < n.
-  Then colRank A = rowRank A.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F
+  Suppose 0 < m and 0 < n
+  Then colRank A = rowRank A
 Proof
   We have rowRank A ≤ colRank A using rowRank_le_colRank
     := rowRank_le_colRank A
@@ -612,7 +612,7 @@ Proof
     := by omega
 
 Definition 3.58 rank (rank)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F.
-  Define rank A = colRank A.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F
+  Define rank A = colRank A
 
 end Corpus.Axler

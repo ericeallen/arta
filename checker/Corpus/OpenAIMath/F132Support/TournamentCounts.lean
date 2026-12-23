@@ -24,8 +24,8 @@ def internalEdges (I : Finset (Fin k)) : Finset (Fin k × Fin k) :=
   (I ×ˢ I).filter fun p ↦ T.Adj p.1 p.2
 
 Lemma card_internalEdges
-  Let I : Finset (Fin k).
-  Then (T.internalEdges I).card = I.card.choose 2.
+  Let I : Finset (Fin k)
+  Then (T.internalEdges I).card = I.card.choose 2
 Proof
   Let U = T.internalEdges I
   Let V = (I ×ˢ I).filter fun p ↦ T.Adj p.2 p.1
@@ -74,17 +74,17 @@ Proof
       omega
 
 Lemma sum_outdegree_eq
-  Let I : Finset (Fin k).
-  Then ∑ i ∈ I, (I.filter (T.Adj i)).card = (T.internalEdges I).card.
+  Let I : Finset (Fin k)
+  Then ∑ i ∈ I, (I.filter (T.Adj i)).card = (T.internalEdges I).card
 Proof
   By count_product_rows, ∑ i ∈ I, (I.filter (T.Adj i)).card =
       (T.internalEdges I).card, as desired
     := Arta.Almanac.FiniteSums.count_product_rows I I T.Adj
 
 Lemma card_le_three_of_outdegree_le_one
-  Let I : Finset (Fin k).
-  Suppose ∀ i ∈ I, (I.filter (T.Adj i)).card ≤ 1.
-  Then I.card ≤ 3.
+  Let I : Finset (Fin k)
+  Suppose ∀ i ∈ I, (I.filter (T.Adj i)).card ≤ 1
+  Then I.card ≤ 3
 Proof
   By natural_sum_le,
       ∑ i ∈ I, (I.filter (T.Adj i)).card ≤ ∑ _i ∈ I, 1

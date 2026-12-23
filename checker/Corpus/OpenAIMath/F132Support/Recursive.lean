@@ -20,14 +20,14 @@ namespace Paper320
 open Arta.Almanac.FiniteSets
 
 Lemma recursive_four_recurrences
-  Let M, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let T : RegularTournament M.
-  Let A : GoodLabeling T.toTournament r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Suppose 0 < r.
+  Let M, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let T : RegularTournament M
+  Let A : GoodLabeling T.toTournament r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Suppose 0 < r
   Then let P := recursiveFamily T.toTournament A.label F
       (sideSensitivity P true ≤ M ^ 2 ⋅ sideSensitivity F false +
           r ⋅ sideSensitivity F true) ∧
@@ -36,7 +36,7 @@ Lemma recursive_four_recurrences
       (sideSensitivity P false ≤ 16 ⋅ sideSensitivity F false + sideSensitivity F true +
         3 ⋅ jointSensitivity F true) ∧
       (jointSensitivity P false ≤ 16 ⋅ sideSensitivity F false +
-          3 ⋅ jointSensitivity F true).
+          3 ⋅ jointSensitivity F true)
 Proof
   Let P = recursiveFamily T.toTournament A.label F
   By recursive_side_one, sideSensitivity P true ≤ M ^ 2 ⋅ sideSensitivity F false + r ⋅

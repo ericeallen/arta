@@ -31,10 +31,10 @@ attribute [scoped phrase "X is a sort"] IsSort
 
 /-- A unique witness is a witness. -/
 Theorem unique_exists
-  Let X be a set.
-  Let p : X → Prop.
-  Suppose ∃! x, p x.
-  Then ∃ x, p x.
+  Let X be a set
+  Let p : X → Prop
+  Suppose ∃! x, p x
+  Then ∃ x, p x
 Proof
   Because ∃! x, p x, ∃ x, p x, as desired
     := (‹∃! x, p x›).exists
@@ -42,13 +42,13 @@ Proof
 
 
 Theorem unique_equal
-  Let X be a set.
-  Let p : X → Prop.
-  Suppose ∃! x, p x.
-  Let x, y ∈ X.
-  Suppose p x.
-  Suppose p y.
-  Then x = y.
+  Let X be a set
+  Let p : X → Prop
+  Suppose ∃! x, p x
+  Let x, y ∈ X
+  Suppose p x
+  Suppose p y
+  Then x = y
 Proof
   Because p x ∧ p y,
       x = y, since ∃! z, p z

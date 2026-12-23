@@ -178,7 +178,7 @@ def elabCited (h : Heading) (source : Name) (item : String) (ref body : Syntax) 
     CommandElabM Unit := do
   if h.kind == .conjecture then
     throwErrorAt ref "a conjecture is not cited: a result that rests on it supposes it, as \
-      `Suppose RH.`"
+      `Suppose RH`"
   unless [HeadingKind.theorem, .lemma, .proposition, .corollary].contains h.kind do
     throwErrorAt h.word m!"a cited result is a Theorem, Lemma, Proposition or Corollary, not \
       {h.kind.word}"
@@ -260,12 +260,15 @@ kind and number, as `Theorem 5.1`. -/
 def provingReference : Parser :=
   atomic (group (resultWord >> Numbering.bookNumber)) <|> ident
 
-/-- `Theorem 3.8 of KhotNaor2009 is proved by thm_5_1.`: the theorem `thm_5_1`, or the result the
+/-- `Theorem 3.8 of KhotNaor2009 is proved by thm_5_1`: the theorem `thm_5_1`, or the result the
 book numbers, `Theorem 5.1`, proves the cited result `Theorem 3.8` of the source `KhotNaor2009`,
 and an instance of its class is declared from it (`ArtaReader.Theories`). -/
 @[command_parser] def adaptorLine := leading_parser
-  resultWord >> sourceNumber >> nonReservedSymbol "of" >> ident >>
-  nonReservedSymbol "is" >> nonReservedSymbol "proved" >> " by " >> provingReference >> "."
+  Preamble.guardedBookBoundary
+    (resultWord >> sourceNumber >> nonReservedSymbol "of" >> ident >>
+      nonReservedSymbol "is" >> nonReservedSymbol "proved")
+    (resultWord >> sourceNumber >> nonReservedSymbol "of" >> ident >>
+      nonReservedSymbol "is" >> nonReservedSymbol "proved" >> " by " >> provingReference)
 
 /-- The theorem an adaptor line's reference names. -/
 def provingTheorem (ref : Syntax) : CommandElabM Name := do

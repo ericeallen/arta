@@ -45,10 +45,10 @@ private def verify (interface : Interface) (source goalText : String) : TermElab
   Parser.validateControlSurface interface initial parsed checked
 
 private def expressionSource : String :=
-  "Theorem r2_expression\n  Then P (n + 0) ∧ Q.\nProof\n  We have Q, and call this prior\n    := hq\n  We use strong induction on m = n + 0\n  Hence Q, and call this preserved using prior\n    := prior\n  By preserved, P (n + 0) ∧ Q := And.intro (Eq.mp (congrArg P hm) (strongStep m (fun k hk ↦ (ih k hk k (Eq.refl k)).1))) preserved\n"
+  "Theorem r2_expression\n  Then P (n + 0) ∧ Q\nProof\n  We have Q, and call this prior\n    := hq\n  We use strong induction on m = n + 0\n  Hence Q, and call this preserved using prior\n    := prior\n  By preserved, P (n + 0) ∧ Q := And.intro (Eq.mp (congrArg P hm) (strongStep m (fun k hk ↦ (ih k hk k (Eq.refl k)).1))) preserved\n"
 
 private def sizeSource : String :=
-  "Theorem r2_size\n  Then P (sizeOf n) ∧ Q.\nProof\n  We use induction on the size m of n\n  Hence Q, and call this preserved\n    := hq\n  By preserved, P (sizeOf n) ∧ Q := And.intro (Eq.mp (congrArg P hm) (strongStep m (fun k hk ↦ (ih k hk k (Eq.refl k)).1))) preserved\n"
+  "Theorem r2_size\n  Then P (sizeOf n) ∧ Q\nProof\n  We use induction on the size m of n\n  Hence Q, and call this preserved\n    := hq\n  By preserved, P (sizeOf n) ∧ Q := And.intro (Eq.mp (congrArg P hm) (strongStep m (fun k hk ↦ (ih k hk k (Eq.refl k)).1))) preserved\n"
 
 private def inductionControl (source goalText : String) : TermElabM Unit := do
   let interface ← fixture
@@ -86,7 +86,7 @@ elab "#argument_end_membership_control" : command => liftTermElabM do
 elab "#argument_end_standalone_control" : command => liftTermElabM do
   let interface ← fixture
   withLocalDeclD `Q (.sort .zero) fun q => withLocalDeclD `hq q fun _ => do
-    let source := "Theorem r2_standalone\n  Then ∀ x : Nat, Q.\nProof\n  We have Q, and call this prior\n    := hq\n  Let x : Nat\n  Hence Q using prior := prior\n"
+    let source := "Theorem r2_standalone\n  Then ∀ x : Nat, Q\nProof\n  We have Q, and call this prior\n    := hq\n  Let x : Nat\n  Hence Q using prior := prior\n"
     let failure ← try
       verify interface source "∀ x : Nat, Q"
       pure none

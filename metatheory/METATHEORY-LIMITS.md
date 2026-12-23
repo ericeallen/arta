@@ -1,5 +1,7 @@
 # Scope of the mechanized metatheory
 
+Theorems T1⁺ and T2 are stated for hosts that meet [the host assumptions](generated/host.md), and those of *The Definition of Arta* for hosts that meet its Appendix C. In both, the clauses on equation marks contradict one another, so no host meets them, and until they are repaired in v0.4.3 the two theorems say nothing about Lean. No verdict rests on them: Lean's kernel checks every accepted theorem.
+
 T1⁺ and T2 concern derivations over an abstract host. In `Language`, the library registers single-constructor types and eliminators one universe instance at a time. `Setup` leaves checks on equation lists and core membership to the library. `WellFormed` permits arbitrary equation marks on assumptions, so the checker must validate those marks in the starting telescope. [Host and setup](generated/host.md) · [Inference rules](generated/rules.md)
 
 ## Terms, marks and reading

@@ -14,10 +14,10 @@ arta_book
 namespace Paper320
 
 Lemma labeling_union_bound_numerator
-  Let M, r ∈ ℕ.
-  Suppose 3 ≤ M.
-  Suppose M ≤ r^2.
-  Then (2⋅M^2+1)^16 ⋅ M^20 ≤ 3^16 ⋅ r^104.
+  Let M, r ∈ ℕ
+  Suppose 3 ≤ M
+  Suppose M ≤ r^2
+  Then (2⋅M^2+1)^16 ⋅ M^20 ≤ 3^16 ⋅ r^104
 Proof
   Note 2⋅M^2+1 ≤ 3⋅M^2
     := by nlinarith [‹3 ≤ M›]
@@ -35,9 +35,9 @@ Proof
     := by omega
 
 Lemma labeling_union_bound_constant
-  Let M ∈ ℕ.
-  Suppose 3 ≤ M.
-  Then 3^16 < M^20.
+  Let M ∈ ℕ
+  Suppose 3 ≤ M
+  Then 3^16 < M^20
 Proof
   Note 3^16 ≤ M^16
     := Arta.Almanac.Naturals.power_le_base (a := 3) (b := M) (n := 16) ‹3 ≤ M›
@@ -47,10 +47,10 @@ Proof
     := by omega
 
 Lemma labeling_power_bound
-  Let M, r ∈ ℕ.
-  Suppose 3 ≤ M.
-  Suppose M ≤ r^2.
-  Then (2⋅M^2+1)^16 < r^104.
+  Let M, r ∈ ℕ
+  Suppose 3 ≤ M
+  Suppose M ≤ r^2
+  Then (2⋅M^2+1)^16 < r^104
 Proof
   Note 0 < r
     := by nlinarith [‹3 ≤ M›, ‹M ≤ r^2›]
@@ -66,11 +66,11 @@ Proof
 -- Reduction of the real power with exponent 104 exceeds the default depth.
 set_option maxRecDepth 2048 in
 Lemma labeling_union_bound_real
-  Let M, r ∈ ℕ.
-  Suppose 3 ≤ M.
-  Suppose M ≤ r^2.
+  Let M, r ∈ ℕ
+  Suppose 3 ≤ M
+  Suppose M ≤ r^2
   Then (((2⋅M^2+1)^16 : ℕ) : ℝ) / r^104 ≤ 3^16 / (M : ℝ)^20 ∧
-        3^16 / (M : ℝ)^20 < 1.
+        3^16 / (M : ℝ)^20 < 1
 Proof
   Note 0 < M
     := by omega
@@ -102,9 +102,9 @@ Proof
     := ⟨‹(((2⋅M^2+1)^16 : ℕ) : ℝ) / (r : ℝ)^104 ≤ 3^16 / (M : ℝ)^20›, this⟩
 
 Lemma labeling_sqrt_expression
-  Let M ∈ ℕ.
-  Suppose 0 < M.
-  Then (3⋅M^2)^16 / (Real.sqrt M)^104 = 3^16 / (M : ℝ)^20.
+  Let M ∈ ℕ
+  Suppose 0 < M
+  Then (3⋅M^2)^16 / (Real.sqrt M)^104 = 3^16 / (M : ℝ)^20
 Proof
   Note (0 : ℝ) < M
     := Arta.Almanac.Reals.natural_positive (n := M) ‹0 < M›
@@ -120,12 +120,12 @@ Proof
       ring
 
 Lemma labeling_source_estimate
-  Let M ∈ ℕ.
-  Suppose 3 ≤ M.
+  Let M ∈ ℕ
+  Suppose 3 ≤ M
   Then (((2⋅M^2+1)^16 : ℕ) : ℝ) / (Nat.ceil (Real.sqrt M))^104 ≤
           (3⋅M^2)^16 / (Real.sqrt M)^104 ∧
         (3⋅M^2)^16 / (Real.sqrt M)^104 = 3^16 / (M : ℝ)^20 ∧
-        3^16 / (M : ℝ)^20 < 1.
+        3^16 / (M : ℝ)^20 < 1
 Proof
   Note 0 < M
     := by omega

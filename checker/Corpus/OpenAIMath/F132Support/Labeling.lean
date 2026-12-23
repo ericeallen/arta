@@ -30,10 +30,10 @@ variable {k r : ℕ} (T : Tournament k)
 -- This counting argument uses about 880,000 heartbeats on Lean 4.36.
 set_option maxHeartbeats 1600000 in
 Lemma goodLabeling_exists_of_power_bound
-  Suppose 0 < r.
-  Suppose 120 ≤ k⋅k.
-  Suppose k^16 < r^104.
-  Then Nonempty (GoodLabeling T r).
+  Suppose 0 < r
+  Suppose 120 ≤ k⋅k
+  Suppose k^16 < r^104
+  Then Nonempty (GoodLabeling T r)
 Proof
   Note k^16⋅r^16 < r^104⋅r^16
     := Nat.mul_lt_mul_of_pos_right ‹k^16 < r^104› (by positivity)
@@ -93,11 +93,11 @@ Proof
 end Tournament
 
 Lemma goodLabeling_exists
-  Let M, r ∈ ℕ.
-  Suppose 3 ≤ M.
-  Suppose M ≤ r^2.
-  Let T : Tournament (2⋅M^2+1).
-  Then Nonempty (GoodLabeling T r).
+  Let M, r ∈ ℕ
+  Suppose 3 ≤ M
+  Suppose M ≤ r^2
+  Let T : Tournament (2⋅M^2+1)
+  Then Nonempty (GoodLabeling T r)
 Proof
   Note 0 < r
     := by nlinarith [‹3 ≤ M›, ‹M ≤ r^2›]
@@ -110,10 +110,10 @@ Proof
       (‹(0 < r) ∧ (120 ≤ (2⋅M^2+1)⋅(2⋅M^2+1)) ∧ ((2⋅M^2+1)^16 < r^104)›).1 (‹(0 < r) ∧ (120 ≤ (2⋅M^2+1)⋅(2⋅M^2+1)) ∧ ((2⋅M^2+1)^16 < r^104)›).2.1 (‹(0 < r) ∧ (120 ≤ (2⋅M^2+1)⋅(2⋅M^2+1)) ∧ ((2⋅M^2+1)^16 < r^104)›).2.2
 
 Lemma regular_goodLabeling_exists
-  Let M ∈ ℕ.
-  Suppose 3 ≤ M.
+  Let M ∈ ℕ
+  Suppose 3 ≤ M
   Then Nonempty (GoodLabeling (regularCyclicTournament M).toTournament
-        (Nat.ceil (Real.sqrt M))).
+        (Nat.ceil (Real.sqrt M)))
 Proof
   By le_ceil_sqrt_sq, M ≤ (Nat.ceil (Real.sqrt M))^2
     := le_ceil_sqrt_sq M
@@ -126,14 +126,14 @@ Proof
 namespace GoodLabeling
 
 Lemma good_on_subset
-  Let k, r ∈ ℕ.
-  Let T : Tournament k.
-  Let A : GoodLabeling T r.
-  Let I : Finset (Fin k).
-  Suppose I.card = 16.
-  Let m : I → Fin r.
+  Let k, r ∈ ℕ
+  Let T : Tournament k
+  Let A : GoodLabeling T r
+  Let I : Finset (Fin k)
+  Suppose I.card = 16
+  Let m : I → Fin r
   Then ∃ i ∈ I, ∃ j : I,
-        T.Adj i j ∧ A.label i j ≠ m j.
+        T.Adj i j ∧ A.label i j ≠ m j
 Proof
   Note I is nonempty
     := (Arta.Almanac.FiniteSets.card_positive I).mp (by omega)

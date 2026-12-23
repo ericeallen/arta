@@ -72,17 +72,24 @@ def trimmedEnd (input : String) (start stop : String.Pos.Raw) : String.Pos.Raw :
   ⟨start.byteIdx + kept.utf8ByteSize⟩
 
 /-- Advance over the text of a left side or labelled item, up to the first of `stops` outside
-brackets before the end of its sentence (`Preamble.sentenceBound`), or, with `toEnd`, to that
-end. -/
+brackets before the end of its sentence (`Preamble.sentenceBoundChecked`), or, with `toEnd`, to
+that end. Excludes trailing comments and whitespace from the captured text. -/
 def textUntilFn (stops : List Stop) (toEnd : Bool) (what : String) : ParserFn := fun c s =>
   let start := s.pos
-  let bound := Preamble.sentenceBound c s start
-  let found := findStop c.inputString start bound stops
-  match found <|> (if toEnd then some bound else none) with
-  | none => s.mkErrorAt s!"{what}, then {" or ".intercalate (stops.map (s!"`{·.text}`"))}" start
-  | some stop =>
-    let stop := trimmedEnd c.inputString start stop
-    if stop ≤ start then s.mkErrorAt what start else s.setPos stop
+  match Preamble.sentenceBoundChecked c s start with
+  | .error msg => s.mkUnexpectedErrorAt msg start
+  | .ok bound =>
+    let found := findStop c.inputString start bound stops
+    match found <|> (if toEnd then some bound else none) with
+    | none => s.mkErrorAt s!"{what}, then {" or ".intercalate (stops.map (s!"`{·.text}`"))}" start
+    | some rawStop =>
+      match Layout.lastTokenEndChecked c s start rawStop with
+      | .error msg => s.mkUnexpectedErrorAt msg start
+      | .ok last? =>
+        let stop := match last? with
+          | some last => trimmedEnd c.inputString start last
+          | none => trimmedEnd c.inputString start rawStop
+        if stop ≤ start then s.mkErrorAt what start else s.setPos stop
 
 /-- The text of a left side or labelled item, as one atom, never parsed (`textUntilFn`). -/
 def textUntil (stops : List Stop) (toEnd : Bool) (what : String) : Parser :=

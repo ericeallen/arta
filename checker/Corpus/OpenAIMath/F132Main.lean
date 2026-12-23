@@ -24,18 +24,18 @@ open OAI.Paper320 Filter Arta.Almanac.Reals Arta.Almanac.Limits Arta.Almanac.Ele
 open scoped Classical BigOperators
 
 Lemma telescoped_profile_bound
-  Let d ∈ ℕ.
-  Let u, v : ℕ → ℝ.
-  Let epsilon, L ∈ ℝ.
-  Suppose 0 ≤ epsilon.
-  Suppose 0 < L.
-  Suppose epsilon ⋅ 3 ^ (d + 1) ≤ 2.
-  Suppose u 0 ≤ L.
-  Suppose v 0 ≤ 0.
-  Suppose ∀ n < d, u (n + 1) ≤ (1 + epsilon) ⋅ u n + 3 ⋅ v n.
-  Suppose ∀ n < d, v (n + 1) ≤ epsilon ⋅ u n + 3 ⋅ v n.
+  Let d ∈ ℕ
+  Let u, v : ℕ → ℝ
+  Let epsilon, L ∈ ℝ
+  Suppose 0 ≤ epsilon
+  Suppose 0 < L
+  Suppose epsilon ⋅ 3 ^ (d + 1) ≤ 2
+  Suppose u 0 ≤ L
+  Suppose v 0 ≤ 0
+  Suppose ∀ n < d, u (n + 1) ≤ (1 + epsilon) ⋅ u n + 3 ⋅ v n
+  Suppose ∀ n < d, v (n + 1) ≤ epsilon ⋅ u n + 3 ⋅ v n
   Then ∀ n ≤ d, u n ≤ L + epsilon ⋅ L ⋅ ((3 / 2) ⋅ (3 ^ n - 1) - n) ∧
-        u n < 2 ⋅ L ∧ v n ≤ epsilon ⋅ L ⋅ (3 ^ n - 1).
+        u n < 2 ⋅ L ∧ v n ≤ epsilon ⋅ L ⋅ (3 ^ n - 1)
 Proof
   Let n ≤ d
   By profiles_le_comparison, u n ≤ U epsilon L n ∧ v n ≤ V epsilon L n
@@ -61,10 +61,10 @@ Proof
     := ⟨‹u n ≤ L + epsilon ⋅ L ⋅ ((3 / 2) ⋅ (3 ^ n - 1) - n)›, ‹u n < 2 ⋅ L›, this⟩
 
 Lemma admissible_labels
-  Let M ∈ ℕ.
-  Suppose 3 ≤ M.
+  Let M ∈ ℕ
+  Suppose 3 ≤ M
   Then Nonempty (GoodLabeling (regularCyclicTournament M).toTournament
-        (Nat.ceil (Real.sqrt M))).
+        (Nat.ceil (Real.sqrt M)))
 Proof
   By le_ceil_sqrt_sq, M ≤ (Nat.ceil (Real.sqrt M)) ^ 2
     := le_ceil_sqrt_sq M
@@ -73,17 +73,17 @@ Proof
     := goodLabeling_exists ‹3 ≤ M› this (regularCyclicTournament M).toTournament
 
 Lemma constructed_profile_bounds
-  Let M ∈ ℕ.
-  Let d ∈ ℕ.
-  Suppose 1 ≤ d.
-  Suppose 9 ^ (d + 1) ≤ M.
+  Let M ∈ ℕ
+  Let d ∈ ℕ
+  Suppose 1 ≤ d
+  Suppose 9 ^ (d + 1) ≤ M
   Let A : GoodLabeling (regularCyclicTournament M).toTournament
-        (Nat.ceil (Real.sqrt M)).
+        (Nat.ceil (Real.sqrt M))
   Then ∀ ell ≤ d,
         towerSide (regularCyclicTournament M).toTournament A.label
           (constructionBase d M) (d + 1) ell false ≤ 2 ⋅ (d + 2) ⋅ M ^ ell ∧
         towerSide (regularCyclicTournament M).toTournament A.label
-          (constructionBase d M) (d + 1) ell true ≤ 2 ⋅ (d + 2) ⋅ M ^ (ell + 1).
+          (constructionBase d M) (d + 1) ell true ≤ 2 ⋅ (d + 2) ⋅ M ^ (ell + 1)
 Proof
   By parameter_ge_eighty_one, 81 ≤ M
     := parameter_ge_eighty_one ‹1 ≤ d› ‹9 ^ (d + 1) ≤ M›
@@ -102,14 +102,14 @@ Proof
     := construction_profiles (d := d) (T := regularCyclicTournament M) A ‹0 < M› ‹0 < Nat.ceil (Real.sqrt M)› this
 
 Lemma constructed_seed
-  Let d, M ∈ ℕ.
-  Suppose 1 ≤ d.
-  Suppose 9 ^ (d + 1) ≤ M.
+  Let d, M ∈ ℕ
+  Suppose 1 ≤ d
+  Suppose 9 ^ (d + 1) ≤ M
   Then ∃ f : (Fin (constructionDimension d M (Nat.ceil (Real.sqrt M))) → Bool) → Bool,
         0 < constructionDimension d M (Nat.ceil (Real.sqrt M)) ∧
         f (fun _ ↦ false) = false ∧ (∃ x y, f x ≠ f y) ∧
         sensitivity f ≤ 2 ⋅ (d + 2) ⋅ M ^ (d + 1) ∧
-        M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ d ≤ blockSensitivityAt f (fun _ ↦ false).
+        M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ d ≤ blockSensitivityAt f (fun _ ↦ false)
 Proof
   By parameter_ge_eighty_one, 81 ≤ M
     := parameter_ge_eighty_one ‹1 ≤ d› ‹9 ^ (d + 1) ≤ M›
@@ -151,12 +151,12 @@ Proof
       ‹sensitivity f ≤ 2 ⋅ (d + 2) ⋅ M ^ (d + 1)›, ‹M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ d ≤ blockSensitivityAt f (fun _ ↦ false)›⟩
 
 Lemma quantitative_separation
-  Let d ∈ ℕ.
-  Suppose 1 ≤ d.
+  Let d ∈ ℕ
+  Suppose 1 ≤ d
   Then ∃ n : ℕ, ∃ f : (Fin n → Bool) → Bool,
         0 < n ∧ f (fun _ ↦ false) = false ∧ (∃ x y, f x ≠ f y) ∧
         (2 : ℝ) ^ d / (4 ⋅ ((d : ℝ) + 2) ^ 2) ≤
-          (blockSensitivity f : ℝ) / (sensitivity f) ^ 2.
+          (blockSensitivity f : ℝ) / (sensitivity f) ^ 2
 Proof
   Let M : ℕ = 9 ^ (d + 1)
   We have 9 ^ (d + 1) ≤ M
@@ -179,11 +179,11 @@ Proof
     := ⟨seed.1, seed.2.1, seed.2.2.1, this⟩
 
 Lemma unbounded_quadratic_separation
-  Let C ∈ ℝ.
-  Suppose 0 < C.
+  Let C ∈ ℝ
+  Suppose 0 < C
   Then ∃ n : ℕ, ∃ f : (Fin n → Bool) → Bool,
         0 < n ∧ f (fun _ ↦ false) = false ∧ (∃ x y, f x ≠ f y) ∧
-        C ⋅ (sensitivity f) ^ 2 < blockSensitivity f.
+        C ⋅ (sensitivity f) ^ 2 < blockSensitivity f
 Proof
   Choose d ∈ ℕ such that 1 ≤ d ∧ C < (2 : ℝ)^d / (4 ⋅ ((d : ℝ)+2)^2), and call this depth
     := divergence_exceeds_after (C := C) (N := 1) quantitative_ratio_tendsto
@@ -211,17 +211,17 @@ Proof
     := ⟨seed.1, seed.2.1, seed.2.2.1, this⟩
 
 Lemma disjoint_composition_bounds
-  Let I be a set.
-  Let J be a set.
-  Suppose Fintype I.
-  Suppose Fintype J.
-  Let f : (I → Bool) → Bool.
-  Let g : (J → Bool) → Bool.
-  Suppose g (fun _ ↦ false) = false.
+  Let I be a set
+  Let J be a set
+  Suppose Fintype I
+  Suppose Fintype J
+  Let f : (I → Bool) → Bool
+  Let g : (J → Bool) → Bool
+  Suppose g (fun _ ↦ false) = false
   Then sensitivity (compose f g) ≤ sensitivity f ⋅ sensitivity g ∧
         compose f g (fun _ ↦ false) = f (fun _ ↦ false) ∧
         blockSensitivityAt f (fun _ ↦ false) ⋅ blockSensitivityAt g (fun _ ↦ false) ≤
-          blockSensitivityAt (compose f g) (fun _ ↦ false).
+          blockSensitivityAt (compose f g) (fun _ ↦ false)
 Proof
   By sensitivity_compose_le, sensitivity (compose f g) ≤ sensitivity f ⋅ sensitivity g
     := sensitivity_compose_le f g
@@ -239,15 +239,15 @@ Proof
       ‹compose f g (fun _ ↦ false) = f (fun _ ↦ false)›, this⟩
 
 Lemma amplified_seed
-  Let n ∈ ℕ.
-  Suppose 0 < n.
-  Let f : (Fin n → Bool) → Bool.
-  Suppose f (fun _ ↦ false) = false.
-  Let A, B ∈ ℕ.
-  Suppose sensitivity f ≤ A.
-  Suppose B ≤ blockSensitivityAt f (fun _ ↦ false).
-  Suppose 1 < A.
-  Suppose A ^ 2 < B.
+  Let n ∈ ℕ
+  Suppose 0 < n
+  Let f : (Fin n → Bool) → Bool
+  Suppose f (fun _ ↦ false) = false
+  Let A, B ∈ ℕ
+  Suppose sensitivity f ≤ A
+  Suppose B ≤ blockSensitivityAt f (fun _ ↦ false)
+  Suppose 1 < A
+  Suppose A ^ 2 < B
   Then let alpha := Real.log B / Real.log A
       2 < alpha ∧
         (∀ m : ℕ, 0 < n ^ m ∧ iterateFin f m (fun _ ↦ false) = false ∧
@@ -256,7 +256,7 @@ Lemma amplified_seed
             blockSensitivityAt (iterateFin f m) (fun _ ↦ false) ∧
           ((B : ℝ) / (A : ℝ) ^ 2) ^ m ≤
             blockSensitivity (iterateFin f m) / (sensitivity (iterateFin f m) : ℝ) ^ 2) ∧
-        (fun m : ℕ ↦ (blockSensitivityAt (iterateFin f m) (fun _ ↦ false) : ℝ)) tends to infinity.
+        (fun m : ℕ ↦ (blockSensitivityAt (iterateFin f m) (fun _ ↦ false) : ℝ)) tends to infinity
 Proof
   Let alpha : ℝ = Real.log B / Real.log A
   We have (1 : ℝ) < A
@@ -369,7 +369,7 @@ Lemma fixed_power_separation
             (∃ x y, F m x ≠ F m y) ∧
             (sensitivity (F m)) ^ alpha ≤ (blockSensitivityAt (F m) (fun _ ↦ false) : ℝ) ∧
             ((128 : ℝ) / 121) ^ m ≤ blockSensitivity (F m) / (sensitivity (F m) : ℝ) ^ 2) ∧
-          (fun m : ℕ ↦ (blockSensitivityAt (F m) (fun _ ↦ false) : ℝ)) tends to infinity.
+          (fun m : ℕ ↦ (blockSensitivityAt (F m) (fun _ ↦ false) : ℝ)) tends to infinity
 Proof
   Let M : ℕ = 9 ^ 10
   We have 9 ^ (9 + 1) ≤ M

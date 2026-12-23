@@ -16,10 +16,10 @@ open Arta.Almanac.FiniteSets
 arta_book
 
 Lemma 2.1 labelling (edge labelling)
-  Let M ∈ ℕ.
-  Suppose 3 ≤ M.
-  Let T : RegularTournament M.
-  Then Nonempty (GoodLabeling T.toTournament (Nat.ceil (Real.sqrt M))).
+  Let M ∈ ℕ
+  Suppose 3 ≤ M
+  Let T : RegularTournament M
+  Then Nonempty (GoodLabeling T.toTournament (Nat.ceil (Real.sqrt M)))
 Proof
   By le_ceil_sqrt_sq, M ≤ (Nat.ceil (Real.sqrt M)) ^ 2
     := le_ceil_sqrt_sq M
@@ -27,29 +27,29 @@ Proof
     := goodLabeling_exists (M := M) (r := Nat.ceil (Real.sqrt M)) ‹3 ≤ M› this T.toTournament
 
 Definition predicate_count
-  Let d, ℓ ∈ ℕ.
-  Define H d ℓ = if ℓ ≤ d then d + 1 - ℓ else 0.
+  Let d, ℓ ∈ ℕ
+  Define H d ℓ = if ℓ ≤ d then d + 1 - ℓ else 0
 
 Definition level_predicates
-  Let d, M, r, ℓ ∈ ℕ and T : RegularTournament M and A : GoodLabeling T.toTournament r.
+  Let d, M, r, ℓ ∈ ℕ and T : RegularTournament M and A : GoodLabeling T.toTournament r
   Define P d ℓ A = towerFamily T.toTournament A.label
-    (baseExtension (d + 1) (initialFamily d M)) ℓ (H d ℓ).
+    (baseExtension (d + 1) (initialFamily d M)) ℓ (H d ℓ)
 
 Definition sensitivity_profile
-  Let d, M, r, ℓ ∈ ℕ and T : RegularTournament M and A : GoodLabeling T.toTournament r and b ∈ Bool.
-  Define S d ℓ A b = sideSensitivity (P d ℓ A) b.
+  Let d, M, r, ℓ ∈ ℕ and T : RegularTournament M and A : GoodLabeling T.toTournament r and b ∈ Bool
+  Define S d ℓ A b = sideSensitivity (P d ℓ A) b
 
 Definition joint_profile
-  Let d, M, r, ℓ ∈ ℕ and T : RegularTournament M and A : GoodLabeling T.toTournament r and b ∈ Bool.
-  Define J d ℓ A b = jointSensitivity (P d ℓ A) b.
+  Let d, M, r, ℓ ∈ ℕ and T : RegularTournament M and A : GoodLabeling T.toTournament r and b ∈ Bool
+  Define J d ℓ A b = jointSensitivity (P d ℓ A) b
 
 Lemma 2.2 base_profiles (initial sensitivity profiles)
-  Let d, M ∈ ℕ.
-  Suppose 1 ≤ d and 3 ≤ M.
+  Let d, M ∈ ℕ
+  Suppose 1 ≤ d and 3 ≤ M
   Then sideSensitivity (initialFamily d M) false ≤ d + 2 ∧
     sideSensitivity (initialFamily d M) true ≤ (d + 2) ⋅ M ∧
     jointSensitivity (initialFamily d M) false = 0 ∧
-    jointSensitivity (initialFamily d M) true = 0.
+    jointSensitivity (initialFamily d M) true = 0
 Proof
   By initialFamily_side_zero, sideSensitivity (initialFamily d M) false ≤ d + 2
     := initialFamily_side_zero (d := d) (M := M)
@@ -66,18 +66,18 @@ Proof
       ‹sideSensitivity (initialFamily d M) true ≤ (d + 2) ⋅ M›, this⟩
 
 Lemma 2.3 disjoint_blocks (disjoint blocks at zero)
-  Let d, M ∈ ℕ.
-  Suppose 1 ≤ d and 3 ≤ M.
-  Let T : RegularTournament M and A : GoodLabeling T.toTournament (Nat.ceil (Real.sqrt M)).
-  Let ℓ ∈ ℕ.
-  Suppose ℓ ≤ d.
+  Let d, M ∈ ℕ
+  Suppose 1 ≤ d and 3 ≤ M
+  Let T : RegularTournament M and A : GoodLabeling T.toTournament (Nat.ceil (Real.sqrt M))
+  Let ℓ ∈ ℕ
+  Suppose ℓ ≤ d
   Then (∀ q, P d ℓ A q (fun _ ↦ false) = false) ∧
     ∃ B : Fin (M ⋅ (2 ⋅ M ^ 2 + 1) ^ ℓ) →
       Finset (TowerCoordinates (2 ⋅ M ^ 2 + 1) (Nat.ceil (Real.sqrt M))
         (Fin M × Fin (d + 2)) ℓ),
       (Pairwise fun i j ↦ Disjoint (B i) (B j)) ∧
       (∀ i, (B i) is nonempty ∧ (B i).card = (d + 2) ⋅ (Nat.ceil (Real.sqrt M)) ^ ℓ) ∧
-      ∀ i q, P d ℓ A q (flip (fun _ ↦ false) (B i)) = true.
+      ∀ i q, P d ℓ A q (flip (fun _ ↦ false) (B i)) = true
 Proof
   By le_ceil_sqrt_sq, M ≤ (Nat.ceil (Real.sqrt M)) ^ 2
     := le_ceil_sqrt_sq M

@@ -45,7 +45,7 @@ private def verify (interface : Interface) (source goalText : String) :
 attribute [phrase "f is newly injective"] Function.Injective
 
 private def expressionSource : String :=
-  "Theorem expression_induction_control\n  Then P (n + 0).\nProof\n  We use strong induction on m = n + 0\n  Then P (n + 0) := Eq.mp (congrArg P hm) (strongStep m (fun k hk ↦ ih k hk k (Eq.refl k)))\n"
+  "Theorem expression_induction_control\n  Then P (n + 0)\nProof\n  We use strong induction on m = n + 0\n  Then P (n + 0) := Eq.mp (congrArg P hm) (strongStep m (fun k hk ↦ ih k hk k (Eq.refl k)))\n"
 
 private def sizeSource : String :=
   expressionSource.replace "strong induction on m = n + 0" "induction on the size m of n"
@@ -56,10 +56,10 @@ private def sizePermissionSource : String :=
     |>.replace "P (n + 0)" "P n"
 
 private def typedSource : String :=
-  "Theorem typed_induction_control\n  Then ∀ j m : ℕ, j = j.\nProof\n  Let j ∈ ℕ\n  Let m ∈ ℕ\n  We use induction on j, for every m : ℕ\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case j + 1\n    Then j + 1 = j + 1 := congrArg Nat.succ (ih m)\n"
+  "Theorem typed_induction_control\n  Then ∀ j m : ℕ, j = j\nProof\n  Let j ∈ ℕ\n  Let m ∈ ℕ\n  We use induction on j, for every m : ℕ\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case j + 1\n    Then j + 1 = j + 1 := congrArg Nat.succ (ih m)\n"
 
 private def conditionalSource (binding arguments : String) : String :=
-  s!"Theorem conditional_induction_control\n  Then ∀ j : ℕ, j = j.\nProof\n  Let j ∈ ℕ\n  We use induction on j, for every {binding}\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case j + 1\n    Then j + 1 = j + 1 := congrArg Nat.succ (ih {arguments})\n"
+  s!"Theorem conditional_induction_control\n  Then ∀ j : ℕ, j = j\nProof\n  Let j ∈ ℕ\n  We use induction on j, for every {binding}\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case j + 1\n    Then j + 1 = j + 1 := congrArg Nat.succ (ih {arguments})\n"
 
 private def extraGeneralized (proof : Proof) : TermElabM Proof := do
   let .let n domain (.let m second (.casesFor targets generalized eliminator parameters side arms)) := proof

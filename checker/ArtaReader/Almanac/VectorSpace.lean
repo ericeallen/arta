@@ -12,7 +12,7 @@ open Arta.Almanac.Field
 open Arta.Standing (Scalars)
 
 Definition VectorStructure (vector space)
-  Let F be a field.
+  Let F be a field
   A vector space over F is a set V together with
     an addition, written u + v ∈ V, for u, v ∈ V,
     a negation, written -v ∈ V, for v ∈ V,
@@ -26,7 +26,7 @@ Definition VectorStructure (vector space)
     (scalar associativity) for all a, b ∈ F and v ∈ V, (a ⋅ b) • v = a • (b • v);
     (multiplicative identity) for all v ∈ V, (1 : F) • v = v;
     (distributivity over vectors) for all a ∈ F and u, v ∈ V, a • (u + v) = a • u + a • v;
-    (distributivity over scalars) for all a, b ∈ F and v ∈ V, (a + b) • v = a • v + b • v.
+    (distributivity over scalars) for all a, b ∈ F and v ∈ V, (a + b) • v = a • v + b • v
 
 @[standing_adaptor, instance_reducible]
 def toAddCommGroup {F V : Type*} [ScalarField F] [VectorStructure V F] : AddCommGroup V :=
@@ -47,12 +47,12 @@ noncomputable def toModule {F V : Type*} [ScalarField F] [VectorStructure V F] :
 
 end Adaptors
 
-Throughout, let F be a field, and let V be a vector space over F.
+Throughout, let F be a field, and let V be a vector space over F
 
 Definition subspace
-  Let U ⊆ V.
+  Let U ⊆ V
   U is a subspace iff
-    (0 : V) ∈ U ∧ (∀ u ∈ U, ∀ v ∈ U, u + v ∈ U) ∧ ∀ a : F, ∀ u ∈ U, a • u ∈ U.
+    (0 : V) ∈ U ∧ (∀ u ∈ U, ∀ v ∈ U, u + v ∈ U) ∧ ∀ a : F, ∀ u ∈ U, a • u ∈ U
 
 /-- A subspace is a property of a subset; its bundled conversion keeps that carrier. -/
 def toSubmodule (U : Set V) (hU : U is a subspace) : Submodule F V :=
@@ -60,42 +60,42 @@ def toSubmodule (U : Set V) (hU : U is a subspace) : Submodule F V :=
     smul_mem' := hU.2.2 }
 
 Definition span
-  Let S ⊆ V.
-  Define span S = (Submodule.span F S : Set V).
+  Let S ⊆ V
+  Define span S = (Submodule.span F S : Set V)
 
 Theorem zero_smul
-  Let v ∈ V.
-  Then 0 • v = 0.
+  Let v ∈ V
+  Then 0 • v = 0
 Proof
   Then 0 • v = 0, as desired
     := _root_.zero_smul F v
 
 Theorem smul_zero
-  Let a ∈ F.
-  Then a • (0 : V) = 0.
+  Let a ∈ F
+  Then a • (0 : V) = 0
 Proof
   Then a • (0 : V) = 0, as desired
     := _root_.smul_zero a
 
 Theorem span_contains
-  Let S ⊆ V and v ∈ V.
-  Suppose v ∈ S.
-  Then v ∈ span S.
+  Let S ⊆ V and v ∈ V
+  Suppose v ∈ S
+  Then v ∈ span S
 Proof
   Because v ∈ S, v ∈ span S, as desired
     := Submodule.subset_span (‹v ∈ S›)
 
 Theorem subspace_zero
-  Let U ⊆ V.
-  Suppose U is a subspace.
-  Then 0 ∈ U.
+  Let U ⊆ V
+  Suppose U is a subspace
+  Then 0 ∈ U
 Proof
   Because U is a subspace, 0 ∈ U, as desired
     := (toSubmodule U (‹U is a subspace›)).zero_mem
 
 Theorem coordinate_space
-  Let n ∈ ℕ.
-  Then (Fin n → F), with the addition, negation, zero and scalar multiplication, is a vector space over F.
+  Let n ∈ ℕ
+  Then (Fin n → F), with the addition, negation, zero and scalar multiplication, is a vector space over F
 Proof
   Then (Fin n → F), with the addition, negation, zero and scalar multiplication, is a vector space over F,
       as desired

@@ -18,28 +18,28 @@ export _root_ (RCLike)
 attribute [scoped phrase "K is ℝ or ℂ"] RCLike
 
 variable {F : Type*}
-Throughout, suppose F is ℝ or ℂ.
+Throughout, suppose F is ℝ or ℂ
 
 open Arta.Almanac.Field Arta.Almanac.Functions Arta.Almanac.FiniteSets
 open Arta.Almanac.Sets hiding Predicate.Nonempty
 
 Theorem scalar_field
-  F, with the addition, multiplication, negation, inversion, zero and one, is a field.
+  F, with the addition, multiplication, negation, inversion, zero and one, is a field
 Proof
   Then F, with the addition, multiplication, negation, inversion, zero and one, is a field, as desired
     := ⟨add_assoc, zero_add, neg_add_cancel, mul_assoc, mul_comm, one_mul,
       (fun a ↦ mul_inv_cancel₀ (a := a)), inv_zero, mul_add, exists_pair_ne F⟩
 
 Theorem zero_mul
-  Let a ∈ F.
-  Then 0 ⋅ a = 0.
+  Let a ∈ F
+  Then 0 ⋅ a = 0
 Proof
   Then 0 ⋅ a = 0, as desired
     := MulZeroClass.zero_mul a
 
 Theorem conjugate_add
-  Let a, b ∈ F.
-  Then star (a + b) = star a + star b.
+  Let a, b ∈ F
+  Then star (a + b) = star a + star b
 Proof
   Then star (a + b) = star a + star b, as desired
     := star_add a b
@@ -47,8 +47,8 @@ Proof
 
 
 Theorem addition_commutative
-  Let a, b ∈ F.
-  Then a + b = b + a.
+  Let a, b ∈ F
+  Then a + b = b + a
 Proof
   Then a + b = b + a, as desired
     := add_comm a b
@@ -56,50 +56,50 @@ Proof
 -- The field facts a field is a vector space over itself by (scope guarantee, decision 9).
 
 Theorem addition_associative
-  Let a, b, c ∈ F.
-  Then (a + b) + c = a + (b + c).
+  Let a, b, c ∈ F
+  Then (a + b) + c = a + (b + c)
 Proof
   Then (a + b) + c = a + (b + c), as desired
     := add_assoc a b c
 
 Theorem addition_zero
-  Let a ∈ F.
-  Then a + 0 = a.
+  Let a ∈ F
+  Then a + 0 = a
 Proof
   Then a + 0 = a, as desired
     := add_zero a
 
 Theorem addition_negation
-  Let a ∈ F.
-  Then a + -a = 0.
+  Let a ∈ F
+  Then a + -a = 0
 Proof
   Then a + -a = 0, as desired
     := add_neg_cancel a
 
 Theorem multiplication_associative
-  Let a, b, c ∈ F.
-  Then (a ⋅ b) ⋅ c = a ⋅ (b ⋅ c).
+  Let a, b, c ∈ F
+  Then (a ⋅ b) ⋅ c = a ⋅ (b ⋅ c)
 Proof
   Then (a ⋅ b) ⋅ c = a ⋅ (b ⋅ c), as desired
     := mul_assoc a b c
 
 Theorem one_multiplication
-  Let a ∈ F.
-  Then 1 ⋅ a = a.
+  Let a ∈ F
+  Then 1 ⋅ a = a
 Proof
   Then 1 ⋅ a = a, as desired
     := one_mul a
 
 Theorem multiplication_distributes
-  Let a, b, c ∈ F.
-  Then a ⋅ (b + c) = a ⋅ b + a ⋅ c.
+  Let a, b, c ∈ F
+  Then a ⋅ (b + c) = a ⋅ b + a ⋅ c
 Proof
   Then a ⋅ (b + c) = a ⋅ b + a ⋅ c, as desired
     := mul_add a b c
 
 Theorem multiplication_distributes_right
-  Let a, b, c ∈ F.
-  Then (a + b) ⋅ c = a ⋅ c + b ⋅ c.
+  Let a, b, c ∈ F
+  Then (a + b) ⋅ c = a ⋅ c + b ⋅ c
 Proof
   Then (a + b) ⋅ c = a ⋅ c + b ⋅ c, as desired
     := add_mul a b c
@@ -107,9 +107,9 @@ Proof
 
 
 Theorem real_cast_ne_zero
-  Let x ∈ ℝ.
-  Suppose x ≠ 0.
-  Then (x : F) ≠ 0.
+  Let x ∈ ℝ
+  Suppose x ≠ 0
+  Then (x : F) ≠ 0
 Proof
   Because x ≠ 0, (x : F) ≠ 0, as desired
     := RCLike.ofReal_ne_zero.mpr (‹x ≠ 0›)
@@ -118,10 +118,10 @@ variable {I : Type*}
 
 @[junk_condition]
 Theorem indexed_positive_real_cast_ne_zero
-  Let s : I → ℝ.
-  Suppose ∀ i, 0 < s i.
-  Let i ∈ I.
-  Then (s i : F) ≠ 0.
+  Let s : I → ℝ
+  Suppose ∀ i, 0 < s i
+  Let i ∈ I
+  Then (s i : F) ≠ 0
 Proof
   Because ∀ i, 0 < s i, 0 < s i
     := (‹∀ i, 0 < s i›) i
@@ -131,141 +131,141 @@ Proof
 
 
 Theorem conjugate_zero
-  star (0 : F) = 0.
+  star (0 : F) = 0
 Proof
   Then star (0 : F) = 0, as desired
     := star_zero F
 
 Theorem scalar_square_nonzero
-  Let a ∈ F.
-  Suppose a ≠ 0.
-  Then a ^ 2 ≠ 0.
+  Let a ∈ F
+  Suppose a ≠ 0
+  Then a ^ 2 ≠ 0
 Proof
   Then a ^ 2 ≠ 0, as desired
     := pow_ne_zero 2 ‹a ≠ 0›
 
 Theorem conjugate_divide
-  Let a, b ∈ F.
-  Suppose b ≠ 0.
-  Then star (a / b) = star a / star b.
+  Let a, b ∈ F
+  Suppose b ≠ 0
+  Then star (a / b) = star a / star b
 Proof
   Then star (a / b) = star a / star b, as desired
     := RCLike.conj_div a b
 
 Theorem conjugate_real
-  Let a ∈ ℝ.
-  Then star (a : F) = (a).
+  Let a ∈ ℝ
+  Then star (a : F) = (a)
 Proof
   Then star (a : F) = a, as desired
     := RCLike.conj_ofReal a
 
 Theorem norm_real
-  Let a ∈ ℝ.
-  Then ‖(a : F)‖ = |a|.
+  Let a ∈ ℝ
+  Then ‖(a : F)‖ = |a|
 Proof
   Then ‖(a : F)‖ = |a|, as desired
     := RCLike.norm_ofReal a
 
 Theorem conjugate_times_self
-  Let a ∈ F.
-  Then star a ⋅ a = (‖a‖) ^ 2.
+  Let a ∈ F
+  Then star a ⋅ a = (‖a‖) ^ 2
 Proof
   Then star a ⋅ a = (‖a‖) ^ 2, as desired
     := RCLike.conj_mul a
 
 Theorem real_square_zero
-  Let a ∈ ℝ.
-  Then a ^ 2 = 0 ↔ a = 0.
+  Let a ∈ ℝ
+  Then a ^ 2 = 0 ↔ a = 0
 Proof
   Then a ^ 2 = 0 ↔ a = 0, as desired
     := sq_eq_zero_iff
 
 Theorem scalar_norm_positive
-  Let a ∈ F.
-  Suppose a ≠ 0.
-  Then 0 < ‖a‖.
+  Let a ∈ F
+  Suppose a ≠ 0
+  Then 0 < ‖a‖
 Proof
   Because a ≠ 0, 0 < ‖a‖, as desired
     := norm_pos_iff.mpr (‹a ≠ 0›)
 
 Theorem real_divide
-  Let a, b ∈ ℝ.
-  Suppose b ≠ 0.
-  Then ((a / b : ℝ)) = (a : F) / (b).
+  Let a, b ∈ ℝ
+  Suppose b ≠ 0
+  Then ((a / b : ℝ)) = (a : F) / (b)
 Proof
   Then ((a / b : ℝ)) = (a : F) / b, as desired
     := RCLike.ofReal_div a b
 
 Theorem quotient_square
-  Let a, b ∈ F.
-  Suppose b ≠ 0.
-  Then (a / b) ^ 2 = a ^ 2 / b ^ 2.
+  Let a, b ∈ F
+  Suppose b ≠ 0
+  Then (a / b) ^ 2 = a ^ 2 / b ^ 2
 Proof
   Then (a / b) ^ 2 = a ^ 2 / b ^ 2, as desired
     := div_pow a b 2
 
 Theorem real_absolute_of_nonnegative
-  Let a ∈ ℝ.
-  Suppose 0 ≤ a.
-  Then |a| = a.
+  Let a ∈ ℝ
+  Suppose 0 ≤ a
+  Then |a| = a
 Proof
   Then |a| = a, as desired
     := abs_of_nonneg ‹0 ≤ a›
 
 Theorem real_positive_of_nonnegative_nonzero
-  Let a ∈ ℝ.
-  Suppose 0 ≤ a and a ≠ 0.
-  Then 0 < a.
+  Let a ∈ ℝ
+  Suppose 0 ≤ a and a ≠ 0
+  Then 0 < a
 Proof
   Then 0 < a, as desired
     := lt_of_le_of_ne ‹0 ≤ a› ‹a ≠ 0›.symm
 
 Theorem quotient_square_multiply
-  Let a, b ∈ F.
-  Suppose b ≠ 0.
-  Then a / b ^ 2 ⋅ b = a / b.
+  Let a, b ∈ F
+  Suppose b ≠ 0
+  Then a / b ^ 2 ⋅ b = a / b
 Proof
   Then a / b ^ 2 ⋅ b = a / b, as desired
     := by rw [pow_two, ← div_div, div_mul_cancel₀ _ ‹b ≠ 0›]
 
 Theorem conjugate_subtract
-  Let a, b ∈ F.
-  Then star (a - b) = star a - star b.
+  Let a, b ∈ F
+  Then star (a - b) = star a - star b
 Proof
   Then star (a - b) = star a - star b, as desired
     := star_sub a b
 
 Theorem scalar_multiply_cancel_right
-  Let a, b, c ∈ F.
-  Suppose c ≠ 0 and a ⋅ c = b ⋅ c.
-  Then a = b.
+  Let a, b, c ∈ F
+  Suppose c ≠ 0 and a ⋅ c = b ⋅ c
+  Then a = b
 Proof
   Then a = b, as desired
     := mul_right_cancel₀ ‹c ≠ 0› ‹a ⋅ c = b ⋅ c›
 
 Theorem conjugate_fixed_iff_imaginary_zero
-  Let a ∈ F.
-  Then star a = a ↔ RCLike.im a = 0.
+  Let a ∈ F
+  Then star a = a ↔ RCLike.im a = 0
 Proof
   Then star a = a ↔ RCLike.im a = 0, as desired
     := RCLike.conj_eq_iff_im
 
 Theorem imaginary_unit_conjugate
-  star RCLike.I = -(RCLike.I : F).
+  star RCLike.I = -(RCLike.I : F)
 Proof
   Then star RCLike.I = -(RCLike.I : F), as desired
     := RCLike.conj_I
 
 Theorem imaginary_unit_cases
-  (RCLike.I : F) = 0 ∨ (RCLike.I : F) ⋅ RCLike.I = -1.
+  (RCLike.I : F) = 0 ∨ (RCLike.I : F) ⋅ RCLike.I = -1
 Proof
   Then (RCLike.I : F) = 0 ∨ (RCLike.I : F) ⋅ RCLike.I = -1, as desired
     := RCLike.I_mul_I
 
 Theorem conjugate_of_real_case
-  Let a ∈ F.
-  Suppose (RCLike.I : F) = 0.
-  Then star a = a.
+  Let a ∈ F
+  Suppose (RCLike.I : F) = 0
+  Then star a = a
 Proof
   We have RCLike.im a = 0
     := RCLike.im_eq_zero ‹(RCLike.I : F) = 0› a
@@ -273,21 +273,21 @@ Proof
     := RCLike.conj_eq_iff_im.mpr this
 
 Theorem complex_imaginary_square
-  (RCLike.I : ℂ) ⋅ RCLike.I = -1.
+  (RCLike.I : ℂ) ⋅ RCLike.I = -1
 Proof
   Then (RCLike.I : ℂ) ⋅ RCLike.I = -1, as desired
     := _root_.Complex.I_mul_I
 
 Theorem real_cast_injective
-  Let r, s ∈ ℝ.
-  Then r = (s : F) ↔ r = s.
+  Let r, s ∈ ℝ
+  Then r = (s : F) ↔ r = s
 Proof
   Then r = (s : F) ↔ r = s, as desired
     := RCLike.ofReal_inj
 
 Theorem scalar_product_zero
-  Let n ∈ ℕ and a : Fin n → F and z ∈ F.
-  Then (∏ k, (z - a k)) = 0 ↔ ∃ k, a k = z.
+  Let n ∈ ℕ and a : Fin n → F and z ∈ F
+  Then (∏ k, (z - a k)) = 0 ↔ ∃ k, a k = z
 Proof
   Then (∏ k, (z - a k)) = 0 ↔ ∃ k, a k = z, as desired
     := by
@@ -298,7 +298,7 @@ Proof
 Theorem complex_parts_scalars
   star (1 / 2 : ℂ) = 1 / 2 ∧
     star (-Complex.I / 2) = -(-Complex.I / 2) ∧
-    Complex.I ⋅ (-Complex.I / 2) = 1 / 2.
+    Complex.I ⋅ (-Complex.I / 2) = 1 / 2
 Proof
   Then star (1 / 2 : ℂ) = 1 / 2
     := by norm_num [Complex.star_def]
@@ -320,8 +320,8 @@ Proof
     := ⟨‹star (1 / 2 : ℂ) = 1 / 2›, ‹star (-Complex.I / 2) = -(-Complex.I / 2)›, this⟩
 
 Theorem conjugate_negative
-  Let a ∈ F.
-  Then star (-a) = -star a.
+  Let a ∈ F
+  Then star (-a) = -star a
 Proof
   Then star (-a) = -star a, as desired
     := star_neg a
@@ -332,30 +332,30 @@ Proof
 open scoped BigOperators Classical
 
 Theorem scalar_norm_nonnegative
-  Let a ∈ F.
-  Then 0 ≤ ‖a‖.
+  Let a ∈ F
+  Then 0 ≤ ‖a‖
 Proof
   Then 0 ≤ ‖a‖, as desired
     := norm_nonneg a
 
 Theorem scalar_norm_product
-  Let a, b ∈ F.
-  Then ‖a ⋅ b‖ = ‖a‖ ⋅ ‖b‖.
+  Let a, b ∈ F
+  Then ‖a ⋅ b‖ = ‖a‖ ⋅ ‖b‖
 Proof
   Then ‖a ⋅ b‖ = ‖a‖ ⋅ ‖b‖, as desired
     := norm_mul a b
 
 Theorem scalar_norm_sum
-  Let n ∈ ℕ and S : Finset (Fin n) and a : Fin n → F.
-  Then ‖∑ k ∈ S, a k‖ ≤ ∑ k ∈ S, ‖a k‖.
+  Let n ∈ ℕ and S : Finset (Fin n) and a : Fin n → F
+  Then ‖∑ k ∈ S, a k‖ ≤ ∑ k ∈ S, ‖a k‖
 Proof
   Then ‖∑ k ∈ S, a k‖ ≤ ∑ k ∈ S, ‖a k‖, as desired
     := norm_sum_le S a
 
 Theorem nonzero_maximal_coordinate
-  Let n ∈ ℕ and a : Fin n → F.
-  Suppose ∃ k, a k ≠ 0.
-  Then ∃ j, 0 < ‖a j‖ ∧ ∀ k, ‖a k‖ ≤ ‖a j‖.
+  Let n ∈ ℕ and a : Fin n → F
+  Suppose ∃ k, a k ≠ 0
+  Then ∃ j, 0 < ‖a j‖ ∧ ∀ k, ‖a k‖ ≤ ‖a j‖
 Proof
   Because ∃ k, a k ≠ 0, choose k ∈ Fin n such that a k ≠ 0
     := (‹∃ k, a k ≠ 0›)
@@ -378,23 +378,23 @@ Proof
     := ⟨j, this, hmax⟩
 
 Theorem scalar_sum_except_index
-  Let n ∈ ℕ and a : Fin n → F and j ∈ Fin n.
-  Then (∑ k ∈ Finset.univ.filter (fun k ↦ k ≠ j), a k) + a j = ∑ k, a k.
+  Let n ∈ ℕ and a : Fin n → F and j ∈ Fin n
+  Then (∑ k ∈ Finset.univ.filter (fun k ↦ k ≠ j), a k) + a j = ∑ k, a k
 Proof
   Then (∑ k ∈ Finset.univ.filter (fun k ↦ k ≠ j), a k) + a j = ∑ k, a k, as desired
     := by rw [Finset.filter_ne']; exact Finset.sum_erase_add _ _ (by simp)
 
 Theorem real_finite_sum_monotone
-  Let n ∈ ℕ and S : Finset (Fin n) and a, b : Fin n → ℝ.
-  Suppose ∀ k ∈ S, a k ≤ b k.
-  Then (∑ k ∈ S, a k) ≤ ∑ k ∈ S, b k.
+  Let n ∈ ℕ and S : Finset (Fin n) and a, b : Fin n → ℝ
+  Suppose ∀ k ∈ S, a k ≤ b k
+  Then (∑ k ∈ S, a k) ≤ ∑ k ∈ S, b k
 Proof
   Because ∀ k ∈ S, a k ≤ b k, (∑ k ∈ S, a k) ≤ ∑ k ∈ S, b k, as desired
     := Finset.sum_le_sum (‹∀ k ∈ S, a k ≤ b k›)
 
 Theorem scalar_product_ofFn
-  Let n ∈ ℕ and a : Fin n → F and z ∈ F.
-  Then ((List.ofFn a).map (fun b ↦ z - b)).prod = ∏ k, (z - a k).
+  Let n ∈ ℕ and a : Fin n → F and z ∈ F
+  Then ((List.ofFn a).map (fun b ↦ z - b)).prod = ∏ k, (z - a k)
 Proof
   Then ((List.ofFn a).map (fun b ↦ z - b)).prod = ∏ k, (z - a k), as desired
     := by rw [List.map_ofFn, List.prod_ofFn]; exact rfl
@@ -402,85 +402,85 @@ Proof
 
 
 Theorem product_zero
-  Let a, b ∈ F.
-  Then a ⋅ b = 0 ↔ a = 0 ∨ b = 0.
+  Let a, b ∈ F
+  Then a ⋅ b = 0 ↔ a = 0 ∨ b = 0
 Proof
   Then a ⋅ b = 0 ↔ a = 0 ∨ b = 0, as desired
     := mul_eq_zero
 
 Theorem difference_zero
-  Let a, b ∈ F.
-  Then a - b = 0 ↔ a = b.
+  Let a, b ∈ F
+  Then a - b = 0 ↔ a = b
 Proof
   Then a - b = 0 ↔ a = b, as desired
     := sub_eq_zero
 
 Theorem linear_zero
-  Let a, b, z ∈ F.
-  Suppose b ≠ 0.
-  Then a + b ⋅ z = 0 ↔ z = -a / b.
+  Let a, b, z ∈ F
+  Suppose b ≠ 0
+  Then a + b ⋅ z = 0 ↔ z = -a / b
 Proof
   Because b ≠ 0, a + b ⋅ z = 0 ↔ z = -a / b, as desired
     := by rw [add_comm, add_eq_zero_iff_eq_neg, eq_div_iff (‹b ≠ 0›), mul_comm b z]
 
 Theorem outside_finite_set
-  Let S : Finset F.
-  Then ∃ z : F, z ∉ S.
+  Let S : Finset F
+  Then ∃ z : F, z ∉ S
 Proof
   Then ∃ z : F, z ∉ S, as desired
     := Infinite.exists_notMem_finset S
 
 Theorem power_product
-  Let z, w ∈ F and n ∈ ℕ.
-  Then (z ⋅ w) ^ n = z ^ n ⋅ w ^ n.
+  Let z, w ∈ F and n ∈ ℕ
+  Then (z ⋅ w) ^ n = z ^ n ⋅ w ^ n
 Proof
   Then (z ⋅ w) ^ n = z ^ n ⋅ w ^ n
     := mul_pow z w n
 
 Theorem zero_power
-  Let n ∈ ℕ.
-  Suppose 0 < n.
-  Then (0 : F) ^ n = 0.
+  Let n ∈ ℕ
+  Suppose 0 < n
+  Then (0 : F) ^ n = 0
 Proof
   Because 0 < n, (0 : F) ^ n = 0
     := _root_.zero_pow (‹0 < n›).ne'
 
 Theorem multiply_quotient_cancel
-  Let a, b ∈ F.
-  Suppose b ≠ 0.
-  Then b ⋅ (a / b) = a.
+  Let a, b ∈ F
+  Suppose b ≠ 0
+  Then b ⋅ (a / b) = a
 Proof
   Because b ≠ 0, b ⋅ (a / b) = a
     := mul_div_cancel₀ a (‹b ≠ 0›)
 
 Theorem quotient_multiply_cancel
-  Let a, b ∈ F.
-  Suppose b ≠ 0.
-  Then (a / b) ⋅ b = a.
+  Let a, b ∈ F
+  Suppose b ≠ 0
+  Then (a / b) ⋅ b = a
 Proof
   Because b ≠ 0, (a / b) ⋅ b = a
     := div_mul_cancel₀ a (‹b ≠ 0›)
 
 Theorem quotient_self
-  Let a ∈ F.
-  Suppose a ≠ 0.
-  Then a / a = 1.
+  Let a ∈ F
+  Suppose a ≠ 0
+  Then a / a = 1
 Proof
   Because a ≠ 0, a / a = 1
     := div_self (‹a ≠ 0›)
 
 Theorem quotient_equation
-  Let a, b, c ∈ F.
-  Suppose c ≠ 0.
-  Then a / c = b ↔ a = b ⋅ c.
+  Let a, b, c ∈ F
+  Suppose c ≠ 0
+  Then a / c = b ↔ a = b ⋅ c
 Proof
   Because c ≠ 0, a / c = b ↔ a = b ⋅ c
     := div_eq_iff (‹c ≠ 0›)
 
 Theorem nonzero_product_cancel
-  Let a, b, c ∈ F.
-  Suppose a ≠ 0 and a ⋅ b = a ⋅ c.
-  Then b = c.
+  Let a, b, c ∈ F
+  Suppose a ≠ 0 and a ⋅ b = a ⋅ c
+  Then b = c
 Proof
   Then b = c
     := mul_left_cancel₀ ‹a ≠ 0› ‹a ⋅ b = a ⋅ c›
@@ -488,8 +488,8 @@ Proof
 
 
 Theorem scalar_cases
-  Let K be ℝ or ℂ.
-  Then Nonempty (K ≃+* ℝ) ∨ Nonempty (K ≃+* ℂ).
+  Let K be ℝ or ℂ
+  Then Nonempty (K ≃+* ℝ) ∨ Nonempty (K ≃+* ℂ)
 Proof
   We consider the cases (RCLike.I : K) = 0 and RCLike.im (RCLike.I : K) = 1
     := RCLike.I_eq_zero_or_im_I_eq_one
@@ -508,83 +508,83 @@ section ScalarEquivalences
 
 open scoped BigOperators
 
-Throughout, let K be ℝ or ℂ.
-Throughout, let L be ℝ or ℂ.
+Throughout, let K be ℝ or ℂ
+Throughout, let L be ℝ or ℂ
 
 Theorem scalar_equiv_add
-  Let e : K ≃+* L and a, b ∈ K.
-  Then e (a + b) = e a + e b.
+  Let e : K ≃+* L and a, b ∈ K
+  Then e (a + b) = e a + e b
 Proof
   Then e (a + b) = e a + e b, as desired
     := e.map_add a b
 
 Theorem scalar_equiv_mul
-  Let e : K ≃+* L and a, b ∈ K.
-  Then e (a ⋅ b) = e a ⋅ e b.
+  Let e : K ≃+* L and a, b ∈ K
+  Then e (a ⋅ b) = e a ⋅ e b
 Proof
   Then e (a ⋅ b) = e a ⋅ e b, as desired
     := e.map_mul a b
 
 Theorem scalar_equiv_sub
-  Let e : K ≃+* L and a, b ∈ K.
-  Then e (a - b) = e a - e b.
+  Let e : K ≃+* L and a, b ∈ K
+  Then e (a - b) = e a - e b
 Proof
   Then e (a - b) = e a - e b, as desired
     := e.map_sub a b
 
 Theorem scalar_equiv_pow
-  Let e : K ≃+* L and a ∈ K and n ∈ ℕ.
-  Then e (a ^ n) = e a ^ n.
+  Let e : K ≃+* L and a ∈ K and n ∈ ℕ
+  Then e (a ^ n) = e a ^ n
 Proof
   Then e (a ^ n) = e a ^ n, as desired
     := e.map_pow a n
 
 Theorem scalar_equiv_zero
-  Let e : K ≃+* L.
-  Then e 0 = 0.
+  Let e : K ≃+* L
+  Then e 0 = 0
 Proof
   Then e 0 = 0, as desired
     := e.map_zero
 
 Theorem scalar_equiv_one
-  Let e : K ≃+* L.
-  Then e 1 = 1.
+  Let e : K ≃+* L
+  Then e 1 = 1
 Proof
   Then e 1 = 1, as desired
     := e.map_one
 
 Theorem scalar_equiv_apply_symm
-  Let e : K ≃+* L and b ∈ L.
-  Then e (e.symm b) = b.
+  Let e : K ≃+* L and b ∈ L
+  Then e (e.symm b) = b
 Proof
   Then e (e.symm b) = b, as desired
     := e.apply_symm_apply b
 
 Theorem scalar_equiv_symm_apply
-  Let e : K ≃+* L and a ∈ K.
-  Then e.symm (e a) = a.
+  Let e : K ≃+* L and a ∈ K
+  Then e.symm (e a) = a
 Proof
   Then e.symm (e a) = a, as desired
     := e.symm_apply_apply a
 
 Theorem scalar_equiv_sum
-  Let e : K ≃+* L and n ∈ ℕ and a : Fin n → K.
-  Then e (∑ i, a i) = ∑ i, e (a i).
+  Let e : K ≃+* L and n ∈ ℕ and a : Fin n → K
+  Then e (∑ i, a i) = ∑ i, e (a i)
 Proof
   Then e (∑ i, a i) = ∑ i, e (a i), as desired
     := map_sum e.toAddMonoidHom a Finset.univ
 
 Theorem scalar_equiv_injective
-  Let e : K ≃+* L and a, b ∈ K.
-  Suppose e a = e b.
-  Then a = b.
+  Let e : K ≃+* L and a, b ∈ K
+  Suppose e a = e b
+  Then a = b
 Proof
   Because e a = e b, a = b, as desired
     := e.injective (‹e a = e b›)
 
 Theorem scalar_equiv_zero_iff
-  Let e : K ≃+* L and a ∈ K.
-  Then e a = 0 ↔ a = 0.
+  Let e : K ≃+* L and a ∈ K
+  Then e a = 0 ↔ a = 0
 Proof
   Then e a = 0 ↔ a = 0, as desired
     := e.map_eq_zero_iff
@@ -594,9 +594,9 @@ end ScalarEquivalences
 
 
 Theorem list_linear_product_nonzero
-  Let l ∈ List F and a ∈ F.
-  Suppose a ∉ l.
-  Then (l.map (fun b ↦ a - b)).prod ≠ 0.
+  Let l ∈ List F and a ∈ F
+  Suppose a ∉ l
+  Then (l.map (fun b ↦ a - b)).prod ≠ 0
 Proof
   We claim that 0 ∉ l.map (fun b ↦ a - b)
     Suppose 0 ∈ l.map (fun b ↦ a - b)
@@ -615,272 +615,272 @@ Proof
 open scoped BigOperators
 
 Theorem conjugate_mul
-  Let a, b ∈ F.
-  Then star (a ⋅ b) = star a ⋅ star b.
+  Let a, b ∈ F
+  Then star (a ⋅ b) = star a ⋅ star b
 Proof
   Then star (a ⋅ b) = star a ⋅ star b, as desired
     := star_mul' a b
 
 Theorem conjugate_involution
-  Let a ∈ F.
-  Then star (star a) = a.
+  Let a ∈ F
+  Then star (star a) = a
 Proof
   Then star (star a) = a, as desired
     := star_star a
 
 Theorem multiply_conjugate
-  Let a ∈ F.
-  Then a ⋅ star a = (‖a‖) ^ 2.
+  Let a ∈ F
+  Then a ⋅ star a = (‖a‖) ^ 2
 Proof
   Then a ⋅ star a = (‖a‖) ^ 2, as desired
     := RCLike.mul_conj a
 
 Theorem real_part_cast
-  Let r ∈ ℝ.
-  Then RCLike.re (r : F) = r.
+  Let r ∈ ℝ
+  Then RCLike.re (r : F) = r
 Proof
   Then RCLike.re (r : F) = r, as desired
     := RCLike.ofReal_re r
 
 Theorem cast_real_part
-  Let z ∈ F.
-  Suppose RCLike.im z = 0.
-  Then (RCLike.re z) = z.
+  Let z ∈ F
+  Suppose RCLike.im z = 0
+  Then (RCLike.re z) = z
 Proof
   Then (RCLike.re z) = z, as desired
     := by rw [RCLike.ext_iff]; simp [this]
 
 Theorem real_cast_zero
-  ((0 : ℝ) : F) = 0.
+  ((0 : ℝ) : F) = 0
 Proof
   Then ((0 : ℝ) : F) = 0, as desired
     := RCLike.ofReal_zero
 
 Theorem real_cast_eq_zero
-  Let r ∈ ℝ.
-  Then (r : F) = 0 ↔ r = 0.
+  Let r ∈ ℝ
+  Then (r : F) = 0 ↔ r = 0
 Proof
   Then (r : F) = 0 ↔ r = 0, as desired
     := RCLike.ofReal_eq_zero
 
 Theorem real_cast_power
-  Let r ∈ ℝ and n ∈ ℕ.
-  Then ((r ^ n : ℝ)) = (r : F) ^ n.
+  Let r ∈ ℝ and n ∈ ℕ
+  Then ((r ^ n : ℝ)) = (r : F) ^ n
 Proof
   Then ((r ^ n : ℝ)) = (r : F) ^ n, as desired
     := RCLike.ofReal_pow r n
 
 Theorem real_cast_product
-  Let r, s ∈ ℝ.
-  Then ((r ⋅ s : ℝ)) = (r : F) ⋅ (s).
+  Let r, s ∈ ℝ
+  Then ((r ⋅ s : ℝ)) = (r : F) ⋅ (s)
 Proof
   Then ((r ⋅ s : ℝ)) = (r : F) ⋅ s, as desired
     := RCLike.ofReal_mul r s
 
 Theorem real_cast_sum
-  Let r, s ∈ ℝ.
-  Then ((r + s : ℝ)) = (r : F) + (s).
+  Let r, s ∈ ℝ
+  Then ((r + s : ℝ)) = (r : F) + (s)
 Proof
   Then ((r + s : ℝ)) = (r : F) + s, as desired
     := RCLike.ofReal_add r s
 
 Theorem real_cast_negation
-  Let r ∈ ℝ.
-  Then ((-r : ℝ)) = -(r : F).
+  Let r ∈ ℝ
+  Then ((-r : ℝ)) = -(r : F)
 Proof
   Then ((-r : ℝ)) = -(r : F), as desired
     := RCLike.ofReal_neg r
 
 Theorem real_cast_subtraction
-  Let r, s ∈ ℝ.
-  Then ((r - s : ℝ)) = (r : F) - (s).
+  Let r, s ∈ ℝ
+  Then ((r - s : ℝ)) = (r : F) - (s)
 Proof
   Then ((r - s : ℝ)) = (r : F) - s, as desired
     := RCLike.ofReal_sub r s
 
 Theorem real_cast_finset_sum
-  Let A be a set.
-  Let s : Finset A and f : A → ℝ.
-  Then ((∑ i ∈ s, f i : ℝ) : F) = ∑ i ∈ s, (f i : F).
+  Let A be a set
+  Let s : Finset A and f : A → ℝ
+  Then ((∑ i ∈ s, f i : ℝ) : F) = ∑ i ∈ s, (f i : F)
 Proof
   Then ((∑ i ∈ s, f i)) = ∑ i ∈ s, (f i : F), as desired
     := RCLike.ofReal_sum s f
 
 Theorem real_cast_finset_product
-  Let A be a set.
-  Let s : Finset A and f : A → ℝ.
-  Then ((∏ i ∈ s, f i : ℝ) : F) = ∏ i ∈ s, (f i : F).
+  Let A be a set
+  Let s : Finset A and f : A → ℝ
+  Then ((∏ i ∈ s, f i : ℝ) : F) = ∏ i ∈ s, (f i : F)
 Proof
   Then ((∏ i ∈ s, f i)) = ∏ i ∈ s, (f i : F), as desired
     := RCLike.ofReal_prod s f
 
 Theorem real_cast_finite_sum
-  Let n ∈ ℕ and a : Fin n → ℝ.
-  Then ((∑ k, a k)) = ∑ k, (a k : F).
+  Let n ∈ ℕ and a : Fin n → ℝ
+  Then ((∑ k, a k)) = ∑ k, (a k : F)
 Proof
   Then ((∑ k, a k)) = ∑ k, (a k : F), as desired
     := RCLike.ofReal_sum Finset.univ a
 
 Theorem scalar_norm_zero
-  Let a ∈ F.
-  Then ‖a‖ = 0 ↔ a = 0.
+  Let a ∈ F
+  Then ‖a‖ = 0 ↔ a = 0
 Proof
   Then ‖a‖ = 0 ↔ a = 0, as desired
     := norm_eq_zero
 
 Theorem real_part_sum
-  Let n ∈ ℕ and a : Fin n → F.
-  Then RCLike.re (∑ k, a k) = ∑ k, RCLike.re (a k).
+  Let n ∈ ℕ and a : Fin n → F
+  Then RCLike.re (∑ k, a k) = ∑ k, RCLike.re (a k)
 Proof
   Then RCLike.re (∑ k, a k) = ∑ k, RCLike.re (a k), as desired
     := map_sum RCLike.re a Finset.univ
 
 Theorem imaginary_part_sum
-  Let n ∈ ℕ and a : Fin n → F.
-  Then RCLike.im (∑ k, a k) = ∑ k, RCLike.im (a k).
+  Let n ∈ ℕ and a : Fin n → F
+  Then RCLike.im (∑ k, a k) = ∑ k, RCLike.im (a k)
 Proof
   Then RCLike.im (∑ k, a k) = ∑ k, RCLike.im (a k), as desired
     := map_sum RCLike.im a Finset.univ
 
 Theorem conjugate_sum
-  Let n ∈ ℕ and a : Fin n → F.
-  Then star (∑ k, a k) = ∑ k, star (a k).
+  Let n ∈ ℕ and a : Fin n → F
+  Then star (∑ k, a k) = ∑ k, star (a k)
 Proof
   Then star (∑ k, a k) = ∑ k, star (a k), as desired
     := star_sum Finset.univ a
 
 Theorem real_part_product_self
-  Let a ∈ F.
-  Then RCLike.re (a ⋅ star a) = ‖a‖ ^ 2.
+  Let a ∈ F
+  Then RCLike.re (a ⋅ star a) = ‖a‖ ^ 2
 Proof
   Then RCLike.re (a ⋅ star a) = ‖a‖ ^ 2, as desired
     := by rw [multiply_conjugate a, ← RCLike.ofReal_pow, RCLike.ofReal_re]
 
 Theorem imaginary_part_product_self
-  Let a ∈ F.
-  Then RCLike.im (a ⋅ star a) = 0.
+  Let a ∈ F
+  Then RCLike.im (a ⋅ star a) = 0
 Proof
   Then RCLike.im (a ⋅ star a) = 0, as desired
     := by rw [multiply_conjugate a, ← RCLike.ofReal_pow, RCLike.ofReal_im]
 
 Theorem real_part_zero
-  RCLike.re (0 : F) = 0.
+  RCLike.re (0 : F) = 0
 Proof
   Then RCLike.re (0 : F) = 0, as desired
     := RCLike.zero_re
 
 Theorem conjugate_neg_one
-  star (-1 : F) = -1.
+  star (-1 : F) = -1
 Proof
   Then star (-1 : F) = -1, as desired
     := by rw [star_neg, star_one]
 
 Theorem quotient_multiply_square
-  Let a, b ∈ F.
-  Suppose b ≠ 0.
-  Then a / b ^ 2 ⋅ b ^ 2 = a.
+  Let a, b ∈ F
+  Suppose b ≠ 0
+  Then a / b ^ 2 ⋅ b ^ 2 = a
 Proof
   Then a / b ^ 2 ⋅ b ^ 2 = a, as desired
     := div_mul_cancel₀ a (by simp [this])
 
 Theorem real_cast_two
-  ((2 : ℝ) : F) = 2.
+  ((2 : ℝ) : F) = 2
 Proof
   Then ((2 : ℝ) : F) = 2, as desired
     := RCLike.ofReal_ofNat 2
 
 Theorem scalar_norm_quotient
-  Let a, b ∈ F.
-  Suppose b ≠ 0.
-  Then ‖a / b‖ = ‖a‖ / ‖b‖.
+  Let a, b ∈ F
+  Suppose b ≠ 0
+  Then ‖a / b‖ = ‖a‖ / ‖b‖
 Proof
   Then ‖a / b‖ = ‖a‖ / ‖b‖, as desired
     := norm_div a b
 
 Theorem scalar_norm_power
-  Let a ∈ F and n ∈ ℕ.
-  Then ‖a ^ n‖ = ‖a‖ ^ n.
+  Let a ∈ F and n ∈ ℕ
+  Then ‖a ^ n‖ = ‖a‖ ^ n
 Proof
   Then ‖a ^ n‖ = ‖a‖ ^ n, as desired
     := norm_pow a n
 
 Theorem scalar_norm_conjugate
-  Let a ∈ F.
-  Then ‖star a‖ = ‖a‖.
+  Let a ∈ F
+  Then ‖star a‖ = ‖a‖
 Proof
   Then ‖star a‖ = ‖a‖, as desired
     := RCLike.norm_conj a
 
 Theorem scalar_norm_real
-  Let r ∈ ℝ.
-  Suppose 0 ≤ r.
-  Then ‖(r : F)‖ = r.
+  Let r ∈ ℝ
+  Suppose 0 ≤ r
+  Then ‖(r : F)‖ = r
 Proof
   Then ‖(r : F)‖ = r, as desired
     := by rw [RCLike.norm_ofReal r, abs_of_nonneg this]
 
 Theorem real_part_le_norm
-  Let a ∈ F.
-  Then RCLike.re a ≤ ‖a‖.
+  Let a ∈ F
+  Then RCLike.re a ≤ ‖a‖
 Proof
   Then RCLike.re a ≤ ‖a‖, as desired
     := RCLike.re_le_norm a
 
 Theorem real_part_add
-  Let a, b ∈ F.
-  Then RCLike.re (a + b) = RCLike.re a + RCLike.re b.
+  Let a, b ∈ F
+  Then RCLike.re (a + b) = RCLike.re a + RCLike.re b
 Proof
   Then RCLike.re (a + b) = RCLike.re a + RCLike.re b, as desired
     := map_add RCLike.re a b
 
 Theorem real_part_conjugate
-  Let a ∈ F.
-  Then RCLike.re (star a) = RCLike.re a.
+  Let a ∈ F
+  Then RCLike.re (star a) = RCLike.re a
 Proof
   Then RCLike.re (star a) = RCLike.re a, as desired
     := RCLike.conj_re a
 
 Theorem nonzero_power
-  Let a ∈ F and n ∈ ℕ.
-  Suppose a ≠ 0.
-  Then a ^ n ≠ 0.
+  Let a ∈ F and n ∈ ℕ
+  Suppose a ≠ 0
+  Then a ^ n ≠ 0
 Proof
   Then a ^ n ≠ 0, as desired
     := pow_ne_zero n this
 
 Theorem real_part_multiply_real
-  Let a ∈ F and r ∈ ℝ.
-  Then RCLike.re (a ⋅ r) = RCLike.re a ⋅ r.
+  Let a ∈ F and r ∈ ℝ
+  Then RCLike.re (a ⋅ r) = RCLike.re a ⋅ r
 Proof
   Then RCLike.re (a ⋅ r) = RCLike.re a ⋅ r, as desired
     := RCLike.re_mul_ofReal a r
 
 Theorem real_of_real_part_equals_norm
-  Let a ∈ F.
-  Suppose RCLike.re a = ‖a‖.
-  Then (RCLike.re a) = a.
+  Let a ∈ F
+  Suppose RCLike.re a = ‖a‖
+  Then (RCLike.re a) = a
 Proof
   Then (RCLike.re a) = a, as desired
     := RCLike.re_eq_self_of_le this.symm.le
 
 Theorem real_cast_one
-  ((1 : ℝ) : F) = 1.
+  ((1 : ℝ) : F) = 1
 Proof
   Then ((1 : ℝ) : F) = 1, as desired
     := RCLike.ofReal_one
 
 Theorem normalized_scalar_product
-  Let r ∈ ℝ and a ∈ F.
-  Suppose r ≠ 0.
-  Then (star ((r : F)⁻¹) ⋅ a) ⋅ (r : F)⁻¹ = a / r ^ 2.
+  Let r ∈ ℝ and a ∈ F
+  Suppose r ≠ 0
+  Then (star ((r : F)⁻¹) ⋅ a) ⋅ (r : F)⁻¹ = a / r ^ 2
 Proof
   Then (star ((r : F)⁻¹) ⋅ a) ⋅ (r : F)⁻¹ = a / r ^ 2, as desired
     := by rw [RCLike.star_def, RCLike.conj_inv, RCLike.conj_ofReal]; ring
 
 Theorem norm_inverse_real_cancel
-  Let r ∈ ℝ.
-  Suppose 0 ≤ r and r ≠ 0.
-  Then ‖(r : F)⁻¹‖ ⋅ r = 1.
+  Let r ∈ ℝ
+  Suppose 0 ≤ r and r ≠ 0
+  Then ‖(r : F)⁻¹‖ ⋅ r = 1
 Proof
   Then ‖(r : F)⁻¹‖ ⋅ r = 1, as desired
     := by rw [norm_inv, scalar_norm_real ‹0 ≤ r›]; exact inv_mul_cancel₀ ‹r ≠ 0›
@@ -888,15 +888,15 @@ Proof
 
 
 Theorem real_part_real_mul
-  Let b ∈ ℝ and z ∈ F.
-  Then RCLike.re (b ⋅ z) = b ⋅ RCLike.re z.
+  Let b ∈ ℝ and z ∈ F
+  Then RCLike.re (b ⋅ z) = b ⋅ RCLike.re z
 Proof
   Then RCLike.re (b ⋅ z) = b ⋅ RCLike.re z
     := RCLike.re_ofReal_mul b z
 
 Theorem real_part_product_lower_bound
-  Let b ∈ ℝ and z ∈ F.
-  Then -|b| ⋅ ‖z‖ ≤ b ⋅ RCLike.re z.
+  Let b ∈ ℝ and z ∈ F
+  Then -|b| ⋅ ‖z‖ ≤ b ⋅ RCLike.re z
 Proof
   We have |b ⋅ RCLike.re z| ≤ |b| ⋅ ‖z‖
     := by rw [abs_mul]; nlinarith [RCLike.abs_re_le_norm z, abs_nonneg b]
@@ -904,16 +904,16 @@ Proof
     := by linarith [neg_abs_le (b ⋅ RCLike.re z)]
 
 Theorem absolute_square
-  Let b ∈ ℝ.
-  Then |b| ^ 2 = b ^ 2.
+  Let b ∈ ℝ
+  Then |b| ^ 2 = b ^ 2
 Proof
   Then |b| ^ 2 = b ^ 2
     := sq_abs b
 
 Theorem zero_of_parts
-  Let z ∈ F.
-  Suppose RCLike.re z = 0 and RCLike.im z = 0.
-  Then z = 0.
+  Let z ∈ F
+  Suppose RCLike.re z = 0 and RCLike.im z = 0
+  Then z = 0
 Proof
   Then z = 0
     := by
@@ -921,15 +921,15 @@ Proof
       exact ⟨‹RCLike.re z = 0›, ‹RCLike.im z = 0›⟩
 
 Theorem norm_zero
-  ‖(0 : F)‖ = 0.
+  ‖(0 : F)‖ = 0
 Proof
   Then ‖(0 : F)‖ = 0
     := _root_.norm_zero
 
 Theorem unit_norm_product_conjugate
-  Let z ∈ F.
-  Suppose ‖z‖ = 1.
-  Then z ⋅ star z = 1.
+  Let z ∈ F
+  Suppose ‖z‖ = 1
+  Then z ⋅ star z = 1
 Proof
   We have z ⋅ star z = (‖z‖) ^ 2
     := RCLike.mul_conj z
@@ -937,57 +937,57 @@ Proof
     := by rw [this, ‹‖z‖ = 1›, RCLike.ofReal_one]; norm_num
 
 Theorem scalar_equal_of_parts
-  Let z, w ∈ F.
-  Suppose RCLike.re z = RCLike.re w and RCLike.im z = RCLike.im w.
-  Then z = w.
+  Let z, w ∈ F
+  Suppose RCLike.re z = RCLike.re w and RCLike.im z = RCLike.im w
+  Then z = w
 Proof
   Then z = w
     := RCLike.ext ‹RCLike.re z = RCLike.re w› ‹RCLike.im z = RCLike.im w›
 
 Theorem conjugate_one
-  star (1 : F) = 1.
+  star (1 : F) = 1
 Proof
   Then star (1 : F) = 1
     := star_one F
 
 Theorem real_cast_parts
-  Let a ∈ ℝ.
-  Then RCLike.re (a : F) = a ∧ RCLike.im (a : F) = 0.
+  Let a ∈ ℝ
+  Then RCLike.re (a : F) = a ∧ RCLike.im (a : F) = 0
 Proof
   Then RCLike.re (a : F) = a ∧ RCLike.im (a : F) = 0
     := ⟨RCLike.ofReal_re a, RCLike.ofReal_im a⟩
 
 Theorem product_conjugate_square
-  Let z ∈ F.
-  Then z ⋅ star z = ((‖z‖ ^ 2 : ℝ)).
+  Let z ∈ F
+  Then z ⋅ star z = ((‖z‖ ^ 2 : ℝ))
 Proof
   Then z ⋅ star z = ((‖z‖ ^ 2 : ℝ))
     := by rw [RCLike.star_def, RCLike.mul_conj, RCLike.ofReal_pow]
 
 Theorem scalar_inverse_product
-  Let a ∈ F.
-  Suppose a ≠ 0.
-  Then a ⋅ a⁻¹ = 1 ∧ a⁻¹ ⋅ a = 1.
+  Let a ∈ F
+  Suppose a ≠ 0
+  Then a ⋅ a⁻¹ = 1 ∧ a⁻¹ ⋅ a = 1
 Proof
   Then a ⋅ a⁻¹ = 1 ∧ a⁻¹ ⋅ a = 1
     := ⟨mul_inv_cancel₀ ‹a ≠ 0›, inv_mul_cancel₀ ‹a ≠ 0›⟩
 
 Theorem real_part_one
-  RCLike.re (1 : F) = 1.
+  RCLike.re (1 : F) = 1
 Proof
   Then RCLike.re (1 : F) = 1
     := RCLike.one_re
 
 Theorem real_nonnegative_factor
-  Let a, b ∈ ℝ.
-  Suppose 0 ≤ a ⋅ b and 0 < b.
-  Then 0 ≤ a.
+  Let a, b ∈ ℝ
+  Suppose 0 ≤ a ⋅ b and 0 < b
+  Then 0 ≤ a
 Proof
   Then 0 ≤ a
     := nonneg_of_mul_nonneg_left ‹0 ≤ a ⋅ b› ‹0 < b›
 
 Theorem imaginary_part_zero
-  RCLike.im (0 : F) = 0.
+  RCLike.im (0 : F) = 0
 Proof
   Then RCLike.im (0 : F) = 0
     := RCLike.zero_im
@@ -996,13 +996,13 @@ section ScalarEquivalences
 
 open scoped BigOperators
 
-Throughout, let K be ℝ or ℂ.
+Throughout, let K be ℝ or ℂ
 
-Throughout, let L be ℝ or ℂ.
+Throughout, let L be ℝ or ℂ
 
 Theorem scalar_equiv_product
-  Let e : K ≃+* L and n ∈ ℕ and a : Fin n → K.
-  Then e (∏ i, a i) = ∏ i, e (a i).
+  Let e : K ≃+* L and n ∈ ℕ and a : Fin n → K
+  Then e (∏ i, a i) = ∏ i, e (a i)
 Proof
   Then e (∏ i, a i) = ∏ i, e (a i)
     := map_prod e.toMonoidHom a Finset.univ
@@ -1010,8 +1010,8 @@ Proof
 end ScalarEquivalences
 
 Theorem scalar_cases_preserving_real
-  Let K be ℝ or ℂ.
-  Then (∃ e : K ≃+* ℝ, ∀ a : ℝ, e.symm a = (a : K)) ∨ Nonempty (K ≃+* ℂ).
+  Let K be ℝ or ℂ
+  Then (∃ e : K ≃+* ℝ, ∀ a : ℝ, e.symm a = (a : K)) ∨ Nonempty (K ≃+* ℂ)
 Proof
   We consider the cases (RCLike.I : K) = 0 and RCLike.im (RCLike.I : K) = 1
     := RCLike.I_eq_zero_or_im_I_eq_one
@@ -1028,29 +1028,29 @@ Proof
       := Or.inr this
 
 Theorem scalar_nat_power_zero
-  Let a ∈ F.
-  Then a ^ 0 = 1.
+  Let a ∈ F
+  Then a ^ 0 = 1
 Proof
   Then a ^ 0 = 1
     := pow_zero a
 
 Theorem scalar_nat_power_successor
-  Let a ∈ F and n ∈ ℕ.
-  Then a ^ (n + 1) = a ^ n ⋅ a.
+  Let a ∈ F and n ∈ ℕ
+  Then a ^ (n + 1) = a ^ n ⋅ a
 Proof
   Then a ^ (n + 1) = a ^ n ⋅ a
     := pow_succ a n
 
 Theorem scalar_nat_power_add
-  Let a ∈ F and m, n ∈ ℕ.
-  Then a ^ (m + n) = a ^ m ⋅ a ^ n.
+  Let a ∈ F and m, n ∈ ℕ
+  Then a ^ (m + n) = a ^ m ⋅ a ^ n
 Proof
   Then a ^ (m + n) = a ^ m ⋅ a ^ n
     := pow_add a m n
 
 Theorem scalar_right_distributivity
-  Let a, b, c ∈ F.
-  Then (a + b) ⋅ c = a ⋅ c + b ⋅ c.
+  Let a, b, c ∈ F
+  Then (a + b) ⋅ c = a ⋅ c + b ⋅ c
 Proof
   Then (a + b) ⋅ c = a ⋅ c + b ⋅ c
     := add_mul a b c
@@ -1058,10 +1058,10 @@ Proof
 
 
 Theorem nonnegative_real_square_root
-  Let a ∈ F.
-  Suppose RCLike.im a = 0.
-  Suppose 0 ≤ RCLike.re a.
-  Then (√(RCLike.re a)) ^ 2 = a.
+  Let a ∈ F
+  Suppose RCLike.im a = 0
+  Suppose 0 ≤ RCLike.re a
+  Then (√(RCLike.re a)) ^ 2 = a
 Proof
   We have (RCLike.re a) + (RCLike.im a) ⋅ RCLike.I = a
     := RCLike.re_add_im a
@@ -1075,10 +1075,10 @@ Proof
     := by rw [← RCLike.ofReal_pow, this]; exact ‹(RCLike.re a : F) = a›
 
 Theorem nonnegative_real_square_injective
-  Let x, y ∈ ℝ.
-  Suppose 0 ≤ x and 0 ≤ y.
-  Suppose x ^ 2 = (y : F) ^ 2.
-  Then x = y.
+  Let x, y ∈ ℝ
+  Suppose 0 ≤ x and 0 ≤ y
+  Suppose x ^ 2 = (y : F) ^ 2
+  Then x = y
 Proof
   We have RCLike.re ((x : F) ^ 2) = RCLike.re ((y : F) ^ 2)
     := congrArg RCLike.re ‹(x : F) ^ 2 = y ^ 2›
@@ -1088,14 +1088,14 @@ Proof
     := by nlinarith
 
 Theorem decreasing_nonnegative_square_counts_unique
-  Let n ∈ ℕ and s, t : Fin n → ℝ.
-  Suppose ∀ k, 0 ≤ s k.
-  Suppose ∀ k, 0 ≤ t k.
-  Suppose ∀ i j, i ≤ j → s j ≤ s i.
-  Suppose ∀ i j, i ≤ j → t j ≤ t i.
+  Let n ∈ ℕ and s, t : Fin n → ℝ
+  Suppose ∀ k, 0 ≤ s k
+  Suppose ∀ k, 0 ≤ t k
+  Suppose ∀ i j, i ≤ j → s j ≤ s i
+  Suppose ∀ i j, i ≤ j → t j ≤ t i
   Suppose ∀ a : F, (Finset.univ.filter (fun k ↦ (s k) ^ 2 = a)).card =
-    (Finset.univ.filter (fun k ↦ (t k) ^ 2 = a)).card.
-  Then s = t.
+    (Finset.univ.filter (fun k ↦ (t k) ^ 2 = a)).card
+  Then s = t
 Proof
   Define f = fun k : Fin n ↦ s k ^ 2
   Define g = fun k : Fin n ↦ t k ^ 2
@@ -1134,23 +1134,23 @@ Proof
     := funext this
 
 Theorem real_square_eq_zero
-  Let x ∈ ℝ.
-  Then (x : F) ^ 2 = 0 ↔ x = 0.
+  Let x ∈ ℝ
+  Then (x : F) ^ 2 = 0 ↔ x = 0
 Proof
   Then (x : F) ^ 2 = 0 ↔ x = 0, as desired
     := by simp only [sq_eq_zero_iff, RCLike.ofReal_eq_zero]
 
 Theorem real_one_squared
-  ((1 : ℝ) : F) ^ 2 = 1.
+  ((1 : ℝ) : F) ^ 2 = 1
 Proof
   Then ((1 : ℝ) : F) ^ 2 = 1, as desired
     := by rw [RCLike.ofReal_one]; ring
 
 Theorem nonnegative_positive_zero_counts
-  Let n ∈ ℕ and s : Fin n → ℝ.
-  Suppose ∀ k, 0 ≤ s k.
+  Let n ∈ ℕ and s : Fin n → ℝ
+  Suppose ∀ k, 0 ≤ s k
   Then (Finset.univ.filter (fun k ↦ 0 < s k)).card +
-    (Finset.univ.filter (fun k ↦ s k = 0)).card = n.
+    (Finset.univ.filter (fun k ↦ s k = 0)).card = n
 Proof
   Define P = fun k : Fin n ↦ 0 < s k
   Define Z = fun k : Fin n ↦ s k = 0
@@ -1175,17 +1175,17 @@ Proof
     := by rw [← ‹Finset.univ.filter N = Finset.univ.filter Z›]; exact this
 
 Theorem conjugate_real_inverse
-  Let x ∈ ℝ.
-  Suppose (x : F) ≠ 0.
-  Then star ((x : F)⁻¹) = (x : F)⁻¹.
+  Let x ∈ ℝ
+  Suppose (x : F) ≠ 0
+  Then star ((x : F)⁻¹) = (x : F)⁻¹
 Proof
   Then star ((x : F)⁻¹) = (x : F)⁻¹, as desired
     := by rw [star_inv₀, RCLike.star_def, RCLike.conj_ofReal]
 
 Theorem inverse_square_normalization
-  Let a ∈ F.
-  Suppose a ≠ 0.
-  Then a⁻¹ ⋅ (a⁻¹ ⋅ (a ^ 2 ⋅ 1)) = 1.
+  Let a ∈ F
+  Suppose a ≠ 0
+  Then a⁻¹ ⋅ (a⁻¹ ⋅ (a ^ 2 ⋅ 1)) = 1
 Proof
   We have a⁻¹ ⋅ (a⁻¹ ⋅ (a ^ 2 ⋅ 1)) = (a ⋅ a⁻¹) ⋅ (a ⋅ a⁻¹)
     := by ring
@@ -1195,9 +1195,9 @@ Proof
     := by rw [‹a⁻¹ ⋅ (a⁻¹ ⋅ (a ^ 2 ⋅ 1)) = (a ⋅ a⁻¹) ⋅ (a ⋅ a⁻¹)›, this]; ring
 
 Theorem cancel_outer_inverse
-  Let a, b ∈ F.
-  Suppose a ≠ 0.
-  Then (a ⋅ b) ⋅ a⁻¹ = b.
+  Let a, b ∈ F
+  Suppose a ≠ 0
+  Then (a ⋅ b) ⋅ a⁻¹ = b
 Proof
   We have (a ⋅ b) ⋅ a⁻¹ = (a ⋅ a⁻¹) ⋅ b
     := by ring
@@ -1207,41 +1207,41 @@ Proof
     := by rw [‹(a ⋅ b) ⋅ a⁻¹ = (a ⋅ a⁻¹) ⋅ b›, this]; ring
 
 Theorem nonzero_mul_eq_zero
-  Let a, b ∈ F.
-  Suppose a ≠ 0.
-  Suppose a ⋅ b = 0.
-  Then b = 0.
+  Let a, b ∈ F
+  Suppose a ≠ 0
+  Suppose a ⋅ b = 0
+  Then b = 0
 Proof
   Because a ⋅ b = 0, b = 0, since a ≠ 0
     := (mul_eq_zero.mp (‹a ⋅ b = 0›)).resolve_left (‹a ≠ 0›)
 
 Theorem norm_real_mul_squared
-  Let x ∈ ℝ and a ∈ F.
-  Then ‖(x) ⋅ a‖ ^ 2 = x ^ 2 ⋅ ‖a‖ ^ 2.
+  Let x ∈ ℝ and a ∈ F
+  Then ‖(x) ⋅ a‖ ^ 2 = x ^ 2 ⋅ ‖a‖ ^ 2
 Proof
   Then ‖(x) ⋅ a‖ ^ 2 = x ^ 2 ⋅ ‖a‖ ^ 2, as desired
     := by rw [norm_mul, RCLike.norm_ofReal, mul_pow, sq_abs]
 
 Theorem real_square_real_part
-  Let x ∈ ℝ.
-  Then RCLike.re ((x : F) ^ 2) = x ^ 2.
+  Let x ∈ ℝ
+  Then RCLike.re ((x : F) ^ 2) = x ^ 2
 Proof
   Then RCLike.re ((x : F) ^ 2) = x ^ 2, as desired
     := RCLike.re_ofReal_pow x 2
 
 Theorem real_square_conjugate_product
-  Let x ∈ ℝ and a ∈ F.
-  Then RCLike.re (x ^ 2 ⋅ (a ⋅ star a)) = x ^ 2 ⋅ ‖a‖ ^ 2.
+  Let x ∈ ℝ and a ∈ F
+  Then RCLike.re (x ^ 2 ⋅ (a ⋅ star a)) = x ^ 2 ⋅ ‖a‖ ^ 2
 Proof
   Then RCLike.re (x ^ 2 ⋅ (a ⋅ star a)) = x ^ 2 ⋅ ‖a‖ ^ 2, as desired
     := by rw [RCLike.star_def, RCLike.mul_conj, ← RCLike.ofReal_pow,
       ← RCLike.ofReal_pow, ← RCLike.ofReal_mul, RCLike.ofReal_re]
 
 Theorem scaled_norm_square_divide
-  Let x ∈ ℝ.
-  Suppose 0 < x.
-  Let a ∈ F.
-  Then ‖(x) ⋅ a‖ ^ 2 / x ^ 2 = ‖a‖ ^ 2.
+  Let x ∈ ℝ
+  Suppose 0 < x
+  Let a ∈ F
+  Then ‖(x) ⋅ a‖ ^ 2 / x ^ 2 = ‖a‖ ^ 2
 Proof
   Because 0 < x, x ^ 2 ≠ 0
     := pow_ne_zero 2 (‹0 < x›).ne'
@@ -1249,10 +1249,10 @@ Proof
     := by rw [norm_real_mul_squared]; exact mul_div_cancel_left₀ _ this
 
 Theorem norm_divide_real_squared
-  Let x ∈ ℝ.
-  Suppose 0 < x.
-  Let a ∈ F.
-  Then ‖a / x‖ ^ 2 = ‖a‖ ^ 2 / x ^ 2.
+  Let x ∈ ℝ
+  Suppose 0 < x
+  Let a ∈ F
+  Then ‖a / x‖ ^ 2 = ‖a‖ ^ 2 / x ^ 2
 Proof
   Because 0 < x, 0 ≤ x
     := le_of_lt (‹0 < x›)
@@ -1262,9 +1262,9 @@ Proof
 
 
 Theorem zero_of_power_zero
-  Let a ∈ F and n ∈ ℕ.
-  Suppose a ^ n = 0.
-  Then a = 0.
+  Let a ∈ F and n ∈ ℕ
+  Suppose a ^ n = 0
+  Then a = 0
 Proof
   Then a = 0, as desired
     := eq_zero_of_pow_eq_zero ‹a ^ n = 0›
@@ -1272,9 +1272,9 @@ Proof
 
 
 Theorem natural_cast_ne_zero
-  Let n ∈ ℕ.
-  Suppose n ≠ 0.
-  Then (n : F) ≠ 0.
+  Let n ∈ ℕ
+  Suppose n ≠ 0
+  Then (n : F) ≠ 0
 Proof
   Then (n : F) ≠ 0
     := Nat.cast_ne_zero.mpr ‹n ≠ 0›
@@ -1282,8 +1282,8 @@ Proof
 
 
 Theorem equal_negative_iff_zero
-  Let a ∈ F.
-  Then a = -a ↔ a = 0.
+  Let a ∈ F
+  Then a = -a ↔ a = 0
 Proof
   Then a = -a ↔ a = 0, as desired
     := CharZero.eq_neg_self_iff
@@ -1291,9 +1291,9 @@ Proof
 
 
 Theorem product_real_nonnegative
-  Let n ∈ ℕ and a : Fin n → F.
-  Suppose ∀ k, RCLike.im (a k) = 0 ∧ 0 ≤ RCLike.re (a k).
-  Then RCLike.im (∏ k, a k) = 0 ∧ 0 ≤ RCLike.re (∏ k, a k).
+  Let n ∈ ℕ and a : Fin n → F
+  Suppose ∀ k, RCLike.im (a k) = 0 ∧ 0 ≤ RCLike.re (a k)
+  Then RCLike.im (∏ k, a k) = 0 ∧ 0 ≤ RCLike.re (∏ k, a k)
 Proof
   Define nonnegative = fun z : F ↦ RCLike.im z = 0 ∧ 0 ≤ RCLike.re z
   We claim that (∀ z w : F, nonnegative z → nonnegative w → nonnegative (z ⋅ w))
@@ -1336,8 +1336,8 @@ Proof
     := products n a (‹∀ k, RCLike.im (a k) = 0 ∧ 0 ≤ RCLike.re (a k)›)
 
 Theorem conjugate_integer
-  Let a ∈ ℤ.
-  Then star (a : F) = a.
+  Let a ∈ ℤ
+  Then star (a : F) = a
 Proof
   We have ((a : ℝ) : F) = a, and call this realInteger
     := RCLike.ofReal_intCast a
@@ -1347,10 +1347,10 @@ Proof
     := by rw [realInteger] at this; exact this
 
 Theorem finite_conjugate_sum
-  Let X be a set.
-  Suppose Fintype X.
-  Let f : X → F.
-  Then star (∑ x, f x) = ∑ x, star (f x).
+  Let X be a set
+  Suppose Fintype X
+  Let f : X → F
+  Then star (∑ x, f x) = ∑ x, star (f x)
 Proof
   By conjugate_zero, star (0 : F) = 0
     := conjugate_zero (F := F)
@@ -1362,8 +1362,8 @@ Proof
       ‹∀ a b : F, star (a + b) = star a + star b›
 
 Theorem conjugate_product
-  Let n ∈ ℕ and f : Fin n → F.
-  Then star (∏ k, f k) = ∏ k, star (f k).
+  Let n ∈ ℕ and f : Fin n → F
+  Then star (∏ k, f k) = ∏ k, star (f k)
 Proof
   By conjugate_one, star (1 : F) = 1
     := conjugate_one (F := F)
@@ -1378,10 +1378,10 @@ Proof
     := by simp only [List.map_ofFn, List.prod_ofFn, Function.comp_def] at this; exact this.symm
 
 Theorem nonnegative_product_squares
-  Let n ∈ ℕ and s : Fin n → ℝ.
-  Suppose ∀ k, 0 ≤ s k.
+  Let n ∈ ℕ and s : Fin n → ℝ
+  Suppose ∀ k, 0 ≤ s k
   Then 0 ≤ ∏ k, s k ∧
-    RCLike.re (∏ k, (s k : F) ^ 2) = (∏ k, s k) ^ 2.
+    RCLike.re (∏ k, (s k : F) ^ 2) = (∏ k, s k) ^ 2
 Proof
   Because ∀ k, 0 ≤ s k, 0 ≤ ∏ k, s k
     := Finset.prod_nonneg (fun k _ ↦ (‹∀ k, 0 ≤ s k›) k)
@@ -1392,8 +1392,8 @@ Proof
     := ⟨‹0 ≤ ∏ k, s k›, this⟩
 
 Theorem scalar_norm_finite_product
-  Let n ∈ ℕ and a : Fin n → F.
-  Then ‖∏ k, a k‖ = ∏ k, ‖a k‖.
+  Let n ∈ ℕ and a : Fin n → F
+  Then ‖∏ k, a k‖ = ∏ k, ‖a k‖
 Proof
   We have ‖(1 : F)‖ = 1
     := norm_one
@@ -1408,7 +1408,7 @@ Proof
     := by simp only [List.map_ofFn, List.prod_ofFn, Function.comp_def] at this; exact this.symm
 
 Theorem complex_scalar_embedding
-  ∃ f : F →+* ℂ, f is injective ∧ ∀ x : ℝ, f x = (x).
+  ∃ f : F →+* ℂ, f is injective ∧ ∀ x : ℝ, f x = (x)
 Proof
   We consider the cases (RCLike.I : F) = 0 and RCLike.im (RCLike.I : F) = 1
     := RCLike.I_eq_zero_or_im_I_eq_one
@@ -1439,8 +1439,8 @@ Proof
       := ⟨‹Function.Injective f›, this⟩
 
 Theorem scalar_embedding_zero
-  Let f : F →+* ℂ.
-  Then f 0 = 0.
+  Let f : F →+* ℂ
+  Then f 0 = 0
 Proof
   We have f 0 + f 0 = f 0
     := by rw [← f.map_add, add_zero]
@@ -1450,15 +1450,15 @@ Proof
     := add_left_cancel this
 
 Theorem scalar_embedding_multiply
-  Let f : F →+* ℂ and a, b ∈ F.
-  Then f (a ⋅ b) = f a ⋅ f b.
+  Let f : F →+* ℂ and a, b ∈ F
+  Then f (a ⋅ b) = f a ⋅ f b
 Proof
   Clearly f (a ⋅ b) = f a ⋅ f b
     := f.map_mul a b
 
 Theorem scalar_embedding_subtract
-  Let f : F →+* ℂ and a, b ∈ F.
-  Then f (a - b) = f a - f b.
+  Let f : F →+* ℂ and a, b ∈ F
+  Then f (a - b) = f a - f b
 Proof
   We have f (a - b) + f b = f a
     := by rw [← f.map_add, sub_add_cancel]
@@ -1466,8 +1466,8 @@ Proof
     := eq_sub_of_add_eq this
 
 Theorem scalar_embedding_power
-  Let f : F →+* ℂ and a ∈ F and n ∈ ℕ.
-  Then f (a ^ n) = f a ^ n.
+  Let f : F →+* ℂ and a ∈ F and n ∈ ℕ
+  Then f (a ^ n) = f a ^ n
 Proof
   We use induction on n
   Case 0
@@ -1480,8 +1480,8 @@ Proof
       := by rw [this, ‹f (a ^ n) = f a ^ n›, pow_succ]
 
 Theorem scalar_embedding_integer
-  Let f : F →+* ℂ and a ∈ ℤ.
-  Then f a = (a).
+  Let f : F →+* ℂ and a ∈ ℤ
+  Then f a = (a)
 Proof
   We claim that ∀ n : ℕ, f (n : F) = (n : ℂ), and call this naturalValues
     Let n ∈ ℕ
@@ -1514,10 +1514,10 @@ Proof
       := by rw [this, naturalValues, ‹a = -((k + 1 : ℕ) : ℤ)›, Int.cast_neg, Int.cast_natCast, zero_sub]
 
 Theorem scalar_embedding_sum
-  Let I be a set.
-  Suppose Fintype I.
-  Let f : F →+* ℂ and a : I → F.
-  Then f (∑ i, a i) = ∑ i, f (a i).
+  Let I be a set
+  Suppose Fintype I
+  Let f : F →+* ℂ and a : I → F
+  Then f (∑ i, a i) = ∑ i, f (a i)
 Proof
   By scalar_embedding_zero, f 0 = 0
     := scalar_embedding_zero (f := f)
@@ -1529,10 +1529,10 @@ Proof
       ‹∀ x y : F, f (x + y) = f x + f y›
 
 Theorem scalar_embedding_product
-  Let I be a set.
-  Suppose Fintype I.
-  Let f : F →+* ℂ and a : I → F.
-  Then f (∏ i, a i) = ∏ i, f (a i).
+  Let I be a set
+  Suppose Fintype I
+  Let f : F →+* ℂ and a : I → F
+  Then f (∏ i, a i) = ∏ i, f (a i)
 Proof
   Let e = (Fintype.equivFin I).symm
   By Arta.Almanac.FiniteSums.product_reindex, (∏ k, a (e k)) = ∏ i, a i, and call this sourceProducts
@@ -1551,8 +1551,8 @@ Proof
       exact this.symm
 
 Theorem scalar_embedding_combination
-  Let f : F →+* ℂ and m, n ∈ ℕ and a : Fin m → F and v : Fin m → Fin n → F and j ∈ Fin n.
-  Then f ((∑ i, a i • v i) j) = ∑ i, f (a i) ⋅ f (v i j).
+  Let f : F →+* ℂ and m, n ∈ ℕ and a : Fin m → F and v : Fin m → Fin n → F and j ∈ Fin n
+  Then f ((∑ i, a i • v i) j) = ∑ i, f (a i) ⋅ f (v i j)
 Proof
   We have (∑ i, a i • v i) j = ∑ i, a i ⋅ v i j
     := Finset.sum_apply j Finset.univ (fun i ↦ a i • v i)

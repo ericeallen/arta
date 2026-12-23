@@ -450,7 +450,8 @@ collected too; not in a replay, whose sentences were followed where the text giv
   let options ← getOptions
   if options.get trackingSentenceAt 0 == marker then throwUnsupportedSyntax
   -- Collecting, `collectSentence` wraps the sentence first, and this runs inside it.
-  if collecting options && (← read).recover && options.get collectingSentenceAt 0 != marker then
+  if collecting (← getEnv) options && (← read).recover &&
+      options.get collectingSentenceAt 0 != marker then
     throwUnsupportedSyntax
   unless ← beginsLine stx do throwUnsupportedSyntax
   if (← Blocks.replaying.get) > 0 then throwUnsupportedSyntax

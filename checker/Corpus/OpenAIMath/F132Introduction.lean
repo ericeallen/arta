@@ -13,9 +13,9 @@ arta_book
 
 
 Definition nonconstant
-  Let I be a set.
-  Let f : (I → Bool) → Bool.
-  f is nonconstant iff ∃ x y, f x ≠ f y.
+  Let I be a set
+  Let f : (I → Bool) → Bool
+  f is nonconstant iff ∃ x y, f x ≠ f y
 
 Theorem 1.1 superquadratic_separation (superquadratic separation)
   (∀ C : ℝ, 0 < C → ∃ n : ℕ, 0 < n ∧
@@ -27,7 +27,7 @@ Theorem 1.1 superquadratic_separation (superquadratic separation)
         (finalWitness d T A) is nonconstant ∧
         (2 : ℝ) ^ d / (4 ⋅ ((d : ℝ) + 2) ^ 2) ≤
           blockSensitivity (finalWitness d T A) /
-            (sensitivity (finalWitness d T A) : ℝ) ^ 2).
+            (sensitivity (finalWitness d T A) : ℝ) ^ 2)
 Proof
   To prove that ∀ C : ℝ, 0 < C → ∃ n : ℕ, 0 < n ∧ ∃ f : (Fin n → Bool) → Bool,
       f is nonconstant ∧ C ⋅ (sensitivity f)^2 < blockSensitivity f, let C ∈ ℝ

@@ -496,11 +496,11 @@ body {
 <main>
 <section class="result" id="orthonormal_length_dim">
 <h2><span class="title">Theorem 6.28 <span class="lean-name">orthonormal_length_dim</span> (orthonormal lists of the right length are orthonormal bases)</span></h2>
-<div class="stmt"> <div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Suppose <span class="m" title="V is finite-dimensional"><math><mrow><mi>V</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>finite</mi></mpadded><mo>−</mo><mpadded lspace="0"><mi>dimensional</mi></mpadded></mrow></math></span>.</span></div></div>
-<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Let <span class="m" title="m ∈ ℕ"><math><mrow><mi>m</mi><mo>∈</mo><mi>ℕ</mi></mrow></math></span> and <span class="m" title="e : Fin m → V"><math><mrow><mi>e</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mi>m</mi><mo>→</mo><mi>V</mi></mrow></math></span>.</span></div></div>
-<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Suppose <span class="m" title="e is orthonormal"><math><mrow><mi>e</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>orthonormal</mi></mpadded></mrow></math></span>.</span></div></div>
-<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Suppose <span class="m" title="m = dim V"><math><mrow><mi>m</mi><mo>=</mo><mpadded lspace="0"><mi>dim</mi></mpadded><mspace width="0.1667em"></mspace><mi>V</mi></mrow></math></span>.</span></div></div>
-<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Then <span class="m" title="IsOrthonormalBasis V e"><math><mrow><mpadded lspace="0"><mi>IsOrthonormalBasis</mi></mpadded><mspace width="0.1667em"></mspace><mi>V</mi><mspace width="0.1667em"></mspace><mi>e</mi></mrow></math></span>.</span></div></div></div>
+<div class="stmt"> <div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Suppose <span class="m" title="V is finite-dimensional"><math><mrow><mi>V</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>finite</mi></mpadded><mo>−</mo><mpadded lspace="0"><mi>dimensional</mi></mpadded></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Let <span class="m" title="m ∈ ℕ"><math><mrow><mi>m</mi><mo>∈</mo><mi>ℕ</mi></mrow></math></span> and <span class="m" title="e : Fin m → V"><math><mrow><mi>e</mi><mo lspace="0.2222em" rspace="0.2222em">:</mo><mpadded lspace="0"><mi>Fin</mi></mpadded><mspace width="0.1667em"></mspace><mi>m</mi><mo>→</mo><mi>V</mi></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Suppose <span class="m" title="e is orthonormal"><math><mrow><mi>e</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>orthonormal</mi></mpadded></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Suppose <span class="m" title="m = dim V"><math><mrow><mi>m</mi><mo>=</mo><mpadded lspace="0"><mi>dim</mi></mpadded><mspace width="0.1667em"></mspace><mi>V</mi></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Then <span class="m" title="IsOrthonormalBasis V e"><math><mrow><mpadded lspace="0"><mi>IsOrthonormalBasis</mi></mpadded><mspace width="0.1667em"></mspace><mi>V</mi><mspace width="0.1667em"></mspace><mi>e</mi></mrow></math></span></span></div></div></div>
 <div class="proof"><p class="proof-head">Proof</p>
 <div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L8"><input type="checkbox" class="jt" id="j8" aria-label="Justification for line 8"><label class="jl" for="j8" title="Show the justification">⊢</label><span class="txt">By 6.25, <span class="m" title="e is linearly independent"><math><mrow><mi>e</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>linearly</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>independent</mi></mpadded></mrow></math></span></span><pre class="just">:= orthonormal_linIndep ‹IsOrthonormal e›</pre></div></div>
 <div class="proof-line" style="margin-left: 0ch"><div class="s" id="L10"><input type="checkbox" class="jt" id="j10" aria-label="Justification for line 10"><label class="jl" for="j10" title="Show the justification">⊢</label><span class="txt">By 2.38, <span class="m" title="e is a basis of V"><math><mrow><mi>e</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>is</mi></mpadded><mspace width="0.1667em"></mspace><mi>a</mi><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>basis</mi></mpadded><mspace width="0.1667em"></mspace><mpadded lspace="0"><mi>of</mi></mpadded><mspace width="0.1667em"></mspace><mi>V</mi></mrow></math></span></span><pre class="just">:= isBasis_of_linIndep ‹IsFiniteDimensional V›
@@ -508,11 +508,11 @@ body {
 <div class="proof-line" style="margin-left: 0ch"><div class="s" id="L13"><input type="checkbox" class="jt" id="j13" aria-label="Justification for line 13"><label class="jl" for="j13" title="Show the justification">⊢</label><span class="txt">Then <span class="m" title="IsOrthonormalBasis V e"><math><mrow><mpadded lspace="0"><mi>IsOrthonormalBasis</mi></mpadded><mspace width="0.1667em"></mspace><mi>V</mi><mspace width="0.1667em"></mspace><mi>e</mi></mrow></math></span>, as desired</span><pre class="just">:= ⟨‹IsOrthonormal e›, this⟩</pre></div></div></div>
 <p class="qed">∎</p></div>
 <details class="src"><summary>Lean source (line 1)</summary><pre>Theorem 6.28 orthonormal_length_dim (orthonormal lists of the right length are orthonormal bases)
-  Suppose V is finite-dimensional.
-  Let m ∈ ℕ and e : Fin m → V.
-  Suppose e is orthonormal.
-  Suppose m = dim V.
-  Then IsOrthonormalBasis V e.
+  Suppose V is finite-dimensional
+  Let m ∈ ℕ and e : Fin m → V
+  Suppose e is orthonormal
+  Suppose m = dim V
+  Then IsOrthonormalBasis V e
 Proof
   By 6.25, e is linearly independent
     := orthonormal_linIndep ‹IsOrthonormal e›

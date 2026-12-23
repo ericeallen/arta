@@ -17,42 +17,42 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, we apply polynomial functions to operators.
-Throughout, let F be ℝ or ℂ.
+Throughout, we apply polynomial functions to operators
+Throughout, let F be ℝ or ℂ
 -- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂".
-Throughout, we think of ℝ as a subfield of ℂ.
+Throughout, we think of ℝ as a subfield of ℂ
 -- LADR 1.6, line 731: "𝐅 stands for either 𝐑 or 𝐂", together with 1.1.
-Throughout, we think of ℝ as a subfield of F.
+Throughout, we think of ℝ as a subfield of F
 -- LADR 2.11, lines 1952 and 1955: "degree −∞" and "−∞ < 𝑚".
-Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}.
+Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}
 open Arta.Almanac.FiniteSums Arta.Almanac.FiniteSets
 
-Throughout, let V be an inner product space over F.
+Throughout, let V be an inner product space over F
 
 Theorem inner_add_left
-  Let u, v, w ∈ V.
-  Then ⟪u + v, w⟫ = ⟪u, w⟫ + ⟪v, w⟫.
+  Let u, v, w ∈ V
+  Then ⟪u + v, w⟫ = ⟪u, w⟫ + ⟪v, w⟫
 Proof
   Then ⟪u + v, w⟫ = ⟪u, w⟫ + ⟪v, w⟫
     := InnerProductSpace.inner_product_laws.2.2.1 u v w
 
 Theorem inner_scale_left
-  Let a ∈ F and u, v ∈ V.
-  Then ⟪a • u, v⟫ = a ⋅ ⟪u, v⟫.
+  Let a ∈ F and u, v ∈ V
+  Then ⟪a • u, v⟫ = a ⋅ ⟪u, v⟫
 Proof
   Then ⟪a • u, v⟫ = a ⋅ ⟪u, v⟫
     := InnerProductSpace.inner_product_laws.2.2.2.1 a u v
 
 Theorem inner_scale_right
-  Let a ∈ F and u, v ∈ V.
-  Then ⟪u, a • v⟫ = star a ⋅ ⟪u, v⟫.
+  Let a ∈ F and u, v ∈ V
+  Then ⟪u, a • v⟫ = star a ⋅ ⟪u, v⟫
 Proof
   Then ⟪u, a • v⟫ = star a ⋅ ⟪u, v⟫ using 6.6
     := inner_basic.2.2.2.2 a u v
 
 Theorem norm_square_inner
-  Let v ∈ V.
-  Then ‖v‖ ^ 2 = re ⟪v, v⟫.
+  Let v ∈ V
+  Then ‖v‖ ^ 2 = re ⟪v, v⟫
 Proof
   We have 0 ≤ re ⟪v, v⟫
     := inner_self_nonnegative v
@@ -60,9 +60,9 @@ Proof
     := Arta.Almanac.Reals.sqrt_square this
 
 Theorem norm_positive
-  Let v ∈ V.
-  Suppose v ≠ 0.
-  Then 0 < ‖v‖.
+  Let v ∈ V
+  Suppose v ≠ 0
+  Then 0 < ‖v‖
 Proof
   We have 0 ≤ re ⟪v, v⟫
     := inner_self_nonnegative v
@@ -78,18 +78,18 @@ Proof
   This is a contradiction
 
 Theorem operator_square_apply
-  Let T be a linear map from V to V.
-  Let v ∈ V.
-  Then (T ^ 2) v = T (T v).
+  Let T be a linear map from V to V
+  Let v ∈ V
+  Then (T ^ 2) v = T (T v)
 Proof
   Then (T ^ 2) v = T (T v)
     := rfl
 
 Theorem invertible_of_nonzero
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Suppose ∀ v : V, v ≠ 0 → T v ≠ 0.
-  Then T is invertible.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Suppose ∀ v : V, v ≠ 0 → T v ≠ 0
+  Then T is invertible
 Proof
   We claim that ∀ v ∈ null T, v = 0
     Let v ∈ null T
@@ -110,13 +110,13 @@ Proof
       rfl T).1.mpr this
 
 Theorem 7.26 quadratic_invertible (invertible quadratic expressions)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is self-adjoint.
-  Let b, c ∈ ℝ.
-  Suppose b ^ 2 < 4 ⋅ c.
-  Then (T ^ 2 + (b : F) • T + (c : F) • I) is invertible.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is self-adjoint
+  Let b, c ∈ ℝ
+  Suppose b ^ 2 < 4 ⋅ c
+  Then (T ^ 2 + (b : F) • T + (c : F) • I) is invertible
 Proof
   Define Q = T ^ 2 + (b : F) • T + (c : F) • I
   We claim that ∀ v : V, v ≠ 0 → Q v ≠ 0
@@ -177,14 +177,14 @@ Proof
     := invertible_of_nonzero ‹IsFiniteDimensional V› this
 
 Theorem selfAdjoint_minimal_has_no_quadratic_factor
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is self-adjoint.
-  Let b, c ∈ ℝ and q : F → F.
-  Suppose b ^ 2 < 4 ⋅ c.
-  Suppose q is monic.
-  Then ¬ (∀ z : F, minimalPolynomial T z = q z ⋅ (z ^ 2 + b ⋅ z + c)).
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is self-adjoint
+  Let b, c ∈ ℝ and q : F → F
+  Suppose b ^ 2 < 4 ⋅ c
+  Suppose q is monic
+  Then ¬ (∀ z : F, minimalPolynomial T z = q z ⋅ (z ^ 2 + b ⋅ z + c))
 Proof
   Suppose ∀ z : F, minimalPolynomial T z = q z ⋅ (z ^ 2 + b ⋅ z + c)
   Define r = fun z : F ↦ z ^ 2 + b ⋅ z + c
@@ -263,12 +263,12 @@ Proof
     := by omega
 
 Theorem 7.27 minimalPolynomial_selfAdjoint (minimal polynomial of self-adjoint operator)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is self-adjoint.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is self-adjoint
   Then ∃ m : ℕ, ∃ a : Fin m → ℝ,
-    ∀ z : F, minimalPolynomial T z = ∏ k, (z - a k).
+    ∀ z : F, minimalPolynomial T z = ∏ k, (z - a k)
 Proof
   We consider the cases F = ℝ and F = ℂ
     := RealOrComplex.eq_real_or_eq_complex F
@@ -406,8 +406,8 @@ Proof
       := ⟨m, a, this⟩
 
 Theorem scalar_combination_single
-  Let n ∈ ℕ and e : Fin n → V and a ∈ F and k ∈ Fin n.
-  Then (∑ j, (if j = k then a else 0) • e j) = a • e k.
+  Let n ∈ ℕ and e : Fin n → V and a ∈ F and k ∈ Fin n
+  Then (∑ j, (if j = k then a else 0) • e j) = a • e k
 Proof
   We claim that ∀ j : Fin n, (if j = k then a else 0) • e j = if j = k then a • e k else 0
     Let j ∈ Fin n
@@ -425,9 +425,9 @@ Proof
     := by rw [this]; exact Arta.Almanac.FiniteSums.sum_single k (a • e k)
 
 Theorem orthonormal_nonzero
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is orthonormal.
-  Then ∀ k, e k ≠ 0.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is orthonormal
+  Then ∀ k, e k ≠ 0
 Proof
   Let k ∈ Fin n
   We have ⟪e k, e k⟫ = 1
@@ -439,10 +439,10 @@ Proof
     := by norm_num
 
 Theorem orthonormal_matrix_diagonal
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose IsOrthonormalBasis V e.
-  Then ((ℳ(T, e)) is diagonal) ↔ ∀ k, (e k) is an eigenvector of T.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose IsOrthonormalBasis V e
+  Then ((ℳ(T, e)) is diagonal) ↔ ∀ k, (e k) is an eigenvector of T
 Proof
   First suppose (ℳ(T, e)) is diagonal
     Let k ∈ Fin n
@@ -490,11 +490,11 @@ Proof
       := by rw [← ‹A = ℳ(T, e)›]; exact ite_eq_right this
 
 Theorem operators_equal_of_matrix
-  Let S and T be linear maps from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Suppose ℳ(S, e) = ℳ(T, e).
-  Then S = T.
+  Let S and T be linear maps from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Suppose ℳ(S, e) = ℳ(T, e)
+  Then S = T
 Proof
   Define w = fun k ↦ T (e k)
   We claim that ∀ k, S (e k) = T (e k)
@@ -517,12 +517,12 @@ Proof
     := Arta.Almanac.Logic.unique_equal this ‹∀ k, S (e k) = T (e k)› (fun _ ↦ rfl)
 
 Theorem selfAdjoint_orthonormal_diagonal
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is self-adjoint.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is self-adjoint
   Then ∃ n : ℕ, ∃ e : Fin n → V,
-    IsOrthonormalBasis Set.univ e ∧ ℳ(T, e) is diagonal.
+    IsOrthonormalBasis Set.univ e ∧ ℳ(T, e) is diagonal
 Proof
   Choose m ∈ ℕ such that ∃ a : Fin m → ℝ,
       ∀ z : F, minimalPolynomial T z = ∏ k, (z - a k) using 7.27
@@ -570,16 +570,16 @@ Proof
     := ⟨n, e, ‹IsOrthonormalBasis Set.univ e ∧ upper_triangular_matrix (ℳ(T, e))›.1, this⟩
 
 Theorem 7.29 real_spectral (real spectral theorem)
-  Let W be an inner product space over ℝ.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from W to W.
+  Let W be an inner product space over ℝ
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from W to W
   Then the following are equivalent:
     (a) T is self-adjoint;
     (b) ∃ n : ℕ, ∃ e : Fin n → W,
       IsOrthonormalBasis (F := ℝ) W e ∧ (ℳ(T, e)) is diagonal;
     (c) ∃ n : ℕ, ∃ e : Fin n → W,
-      IsOrthonormalBasis (F := ℝ) W e ∧ ∀ k, (e k) is an eigenvector of T.
+      IsOrthonormalBasis (F := ℝ) W e ∧ ∀ k, (e k) is an eigenvector of T
 Proof
   First suppose (a) holds
     Then ∃ n : ℕ, ∃ e : Fin n → W,
@@ -647,11 +647,11 @@ Proof
       := ⟨n, e, ‹IsOrthonormalBasis (F := ℝ) Set.univ e ∧ ∀ k, Eigenvector (e k) T›.1, this⟩
 
 Theorem matrix_column_norm_square
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose IsOrthonormalBasis Set.univ e.
-  Let k ∈ Fin n.
-  Then ‖T (e k)‖ ^ 2 = ∑ j, ‖ℳ(T, e) j k‖ ^ 2.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose IsOrthonormalBasis Set.univ e
+  Let k ∈ Fin n
+  Then ‖T (e k)‖ ^ 2 = ∑ j, ‖ℳ(T, e) j k‖ ^ 2
 Proof
   We have T (e k) = ∑ j, ℳ(T, e) j k • e j using 3.31
     := (matrixOf_spec T e e).1
@@ -663,14 +663,14 @@ Proof
         (fun j ↦ ℳ(T, e) j k)
 
 Theorem normal_upper_triangular_diagonal
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is normal.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose IsOrthonormalBasis Set.univ e.
-  Suppose (ℳ(T, e)) is upper triangular.
-  Then (ℳ(T, e)) is diagonal.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is normal
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose IsOrthonormalBasis Set.univ e
+  Suppose (ℳ(T, e)) is upper triangular
+  Then (ℳ(T, e)) is diagonal
 Proof
   We have ℳ(adjoint T, e) = conjTranspose (ℳ(T, e)) using 7.9
     := matrix_adjoint ‹IsFiniteDimensional V› ‹V ≠ {0}›
@@ -747,10 +747,10 @@ Proof
       j.val j rfl k this
 
 Theorem diagonal_product_entry
-  Let n ∈ ℕ and A, B : Fin n → Fin n → F.
-  Suppose A is diagonal.
-  Let j, k ∈ Fin n.
-  Then matrix_product A B j k = A j j ⋅ B j k.
+  Let n ∈ ℕ and A, B : Fin n → Fin n → F
+  Suppose A is diagonal
+  Let j, k ∈ Fin n
+  Then matrix_product A B j k = A j j ⋅ B j k
 Proof
   We claim that ∀ r : Fin n, A j r ⋅ B r k = if r = j then A j j ⋅ B j k else 0
     Let r ∈ Fin n
@@ -770,9 +770,9 @@ Proof
     := by rw [this]; exact Arta.Almanac.FiniteSums.sum_single j (A j j ⋅ B j k)
 
 Theorem diagonal_matrices_commute
-  Let n ∈ ℕ and A, B : Fin n → Fin n → F.
-  Suppose A is diagonal and B is diagonal.
-  Then matrix_product A B = matrix_product B A.
+  Let n ∈ ℕ and A, B : Fin n → Fin n → F
+  Suppose A is diagonal and B is diagonal
+  Then matrix_product A B = matrix_product B A
 Proof
   It suffices to show that ∀ j k : Fin n, matrix_product A B j k = matrix_product B A j k
       using Arta.Almanac.Functions.equal_two_variables
@@ -794,13 +794,13 @@ Proof
         ‹diagonal_matrix B› j k this, ‹diagonal_matrix A› j k this]; ring
 
 Theorem diagonal_operator_normal
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose IsOrthonormalBasis Set.univ e.
-  Suppose (ℳ(T, e)) is diagonal.
-  Then T is normal.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose IsOrthonormalBasis Set.univ e
+  Suppose (ℳ(T, e)) is diagonal
+  Then T is normal
 Proof
   We have ℳ(adjoint T, e) = conjTranspose (ℳ(T, e)) using 7.9
     := matrix_adjoint ‹IsFiniteDimensional V› ‹V ≠ {0}›
@@ -838,16 +838,16 @@ Proof
     := operators_equal_of_matrix ‹IsOrthonormalBasis Set.univ e›.2 this
 
 Theorem 7.31 complex_spectral (complex spectral theorem)
-  Let W be an inner product space over ℂ.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from W to W.
+  Let W be an inner product space over ℂ
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from W to W
   Then the following are equivalent:
     (a) T is normal;
     (b) ∃ n : ℕ, ∃ e : Fin n → W,
       IsOrthonormalBasis (F := ℂ) W e ∧ (ℳ(T, e)) is diagonal;
     (c) ∃ n : ℕ, ∃ e : Fin n → W,
-      IsOrthonormalBasis (F := ℂ) W e ∧ ∀ k, (e k) is an eigenvector of T.
+      IsOrthonormalBasis (F := ℂ) W e ∧ ∀ k, (e k) is an eigenvector of T
 Proof
   First suppose (a) holds
     Choose n ∈ ℕ such that ∃ e : Fin n → W,

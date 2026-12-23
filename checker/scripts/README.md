@@ -4,22 +4,29 @@ This guide is for checking a release candidate. Work in a clean Git checkout of 
 [Arta Lean](../README.md) from its published sources. Use only inputs you trust: checking a book runs its Lean code.
 The [Arta engine](../../engine/README.md) has its own installation and checks.
 
-You need the dependencies in [the Arta Lean build instructions](../README.md#build), and the private release policy
-file, outside the checkout. From `checker/`, set `scan_policy` to the policy file's absolute path and run
+You need the dependencies in [the Arta Lean build instructions](../README.md#build), a built v0.4.0
+`checker/arta-lean` binary, and the private release policy file, outside the checkout. From `checker/`, set
+`ARTA_BASELINE_CHECKER` to the built v0.4.0 binary's absolute path and `scan_policy` to the policy file's absolute
+path, and run
 
 ```sh
 lake build --wfail
-./check-controls
+ARTA_BASELINE_CHECKER="$ARTA_BASELINE_CHECKER" ./check-controls
 ./arta-lean doctor
 python3 -m scripts.tracks
 python3 -m unittest scripts.test_modes scripts.test_command scripts.test_tracks
 python3 -m unittest scripts.test_release_tools scripts.test_frozen_corpus
+python3 -m unittest scripts.test_reading_adapter
 python3 -m scripts.corpus_manifest --check
 npm ci --prefix scripts/render/mathml
 python3 -m scripts.compare_bundles --policy "$scan_policy"
 python3 -m scripts.check_licenses
 python3 -m scripts.public_scan --arta-lean --policy "$scan_policy"
 ```
+
+**The reading adapter's tests** (`scripts.test_reading_adapter`) need Python 3.13 or later. `./check-controls`
+leaves them out, because it also has to run on Python 3.10, the oldest version Arta Lean supports. With Python 3.10,
+install `tomli` before you run it.
 
 **The two-track check** (`scripts.tracks`) renders the root README's two-track block from the segments that
 `scripts/tracks.py` holds. It compares the README and every copy with the rendering byte for byte, and checks the
@@ -34,13 +41,15 @@ candidate inventory. Review the diff, and rebuild after changing the file, becau
 changed-body controls. It regenerates the examples with release-relative links and compares all 89 files with
 `../examples/`. Only implementation revisions and the five measured runtimes may differ. To generate a new set, follow
 [the Arta Lean bundle instructions](../README.md#reproduce-the-bundles) and add `--for-release` to the replay command.
+The bundle check tests the examples' renderer (`scripts/arta_render.py`) on the published texts only.
 
 **The license check** (`scripts.check_licenses`) runs REUSE, installed or through uv, on the repository, and checks
 the individual SPDX assignments.
 
 **The Arta Lean scan** (`scripts.public_scan --arta-lean`) checks paths, text and the contents of the comparison
-archives in `checker/`, `examples/`, `semantics/` and `metatheory/`. Omit `--arta-lean` to scan all tracked files,
-including the engine and root documents. Review any matches before distribution.
+archives in `checker/`, `examples/`, `semantics/` and `metatheory/`. Review any matches before distribution. Without
+`--arta-lean` the command is meant to scan all tracked files, but in this release it stops at the first compressed
+file under `engine/validation/`.
 
 ### The policy file
 
@@ -87,8 +96,8 @@ which the reader of indexed headings refuses.
 2. After the heading and `Proof` that it supplies, add the body from `manuscripts/zero_smul/proof.arta.lean`.
 3. Run `./arta-lean check MyProof.arta --theorem zero_smul`. The verdict covers the selected theorem alone.
 
-The release replay also requires Git. `./arta-lean replay` checks every published proof again, with its
-changed-heading and changed-body controls.
+The release replay also requires Git. `./arta-lean replay` checks the published proof of each indexed theorem again,
+with its changed-heading and changed-body controls.
 
 ### Check records
 
@@ -133,7 +142,8 @@ including negative examples. Store generated starter snapshots under
 unlisted text in either directory, an unlisted manuscript with an `.arta` or
 `.arta.lean` suffix, or an unlisted book with an `arta_book` command.
 
-Set `edition` to the ID in the [edition notice](../EDITION-v0.4.0.md). Regeneration reads the
+Set `edition` to the ID in the [edition notice](../EDITION-v0.4.2.md). The Definition commit
+each entry names is `DEFINITION_COMMIT` in `frozen_corpus.py`, the only place it is written. Regeneration reads the
 `editionChange` record from the existing manifest. The record names the
 baseline commit and supplies source digests and a reason for every changed
 published text and the corpus inventory. Add a file entry with
@@ -164,3 +174,23 @@ artifacts enter the hash.
 Indexed sources must agree with the compiled corpus inventory before
 freezing. Verification regenerates every entry and compares the complete
 file, including the set of paths.
+
+## Reading a conformance case
+
+After the default build, run `python3 -m unittest scripts.test_reading_adapter`
+from `checker/` with Python 3.13 or later for the [conformance types](../conformance/README.md).
+Use `scripts/reading_adapter.py` as the Arta Lean adapter in the pin. Each run
+needs a fresh work directory. The adapter stages the case text byte for byte,
+runs the pinned `check --json` once, and writes the validated record to `--out`.
+The indexed reader checks the selected manuscript. The author reader checks
+the entire book or draft, recording the selected theorem during validation.
+
+`native-uses.json` in the work directory lists the credits of each assembled
+proof before projection. The shared record retains local uses and the global
+results credited by both the proof and its written inputs. A frontend error
+anywhere in an author file invalidates its reading. The observer runs only
+after the selected theorem passes statement and proof validation. A missing
+reading fails an accepted check at the adapter. An observation error always
+fails the adapter, even if the native check also failed elsewhere. For example,
+the observer refuses induction and set-valued preamble bindings until it can
+represent their obligations and binders. The native verdict stays unchanged.

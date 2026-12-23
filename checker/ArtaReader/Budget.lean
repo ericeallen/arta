@@ -49,6 +49,12 @@ def ResourceLimit.ofMessage? (message : MessageData) : Option ResourceLimit :=
 def ResourceLimit.ofException? (error : Exception) : Option ResourceLimit :=
   ofMessage? error.toMessageData
 
+/-- The limit that the kernel reached, if that is what `error` says. -/
+def ResourceLimit.ofKernel? : Kernel.Exception → Option ResourceLimit
+  | .deterministicTimeout => some .heartbeats
+  | .deepRecursion => some .recursionDepth
+  | _ => none
+
 /-- Preserve a limit before converting an exception to a refusal or diagnostic string. -/
 def ResourceLimit.rethrow {m : Type → Type} [Monad m] [MonadExceptOf Exception m]
     (error : Exception) : m Unit := do
@@ -59,9 +65,8 @@ def throwKernelError {m : Type → Type} {α : Type} [Monad m] [MonadError m] [M
     (error : Kernel.Exception) (operation : String := "") (options : Options := {}) : m α := do
   let detail := error.toMessageData options
   let message := if operation.isEmpty then detail else m!"{operation}: {detail}"
+  if let some limit := ResourceLimit.ofKernel? error then throwError (limit.tagMessage message)
   match error with
-  | .deterministicTimeout => throwError (ResourceLimit.heartbeats.tagMessage message)
-  | .deepRecursion => throwError (ResourceLimit.recursionDepth.tagMessage message)
   | .excessiveMemory => throwError (MessageData.tagged `arta.kernelResource message)
   | .interrupted => throwInterruptException
   | _ => throwError message
@@ -102,3 +107,61 @@ def withBudgetFloors {α : Type} {m : Type → Type} [Monad m] [MonadWithOptions
     withTheReader Core.Context (fun c => { c with maxRecDepth := max c.maxRecDepth defaultMaxRecDepth }) x
 
 end Arta
+
+/-! Structural quotation lookup shared between the indexed checker (`ArtaCore`) and the
+book reader (`ArtaReader`), kept in this shared leaf module so both call `ArtaCore.quotedFact?`
+without copying it and without changing the release import closure. -/
+namespace ArtaCore
+open Lean Meta
+
+/-- Bound names alone are ignored; metadata, binder information and all nodes remain. -/
+partial def sameTerm : Expr → Expr → Bool
+  | .bvar a, .bvar b => a == b
+  | .fvar a, .fvar b => a == b
+  | .mvar a, .mvar b => a == b
+  | .sort a, .sort b => a.isEquiv b
+  | .const a ls, .const b ms => a == b && ls.length == ms.length && (ls.zip ms).all (fun (u, v) => u.isEquiv v)
+  | .app f a, .app g b => sameTerm f g && sameTerm a b
+  | .lam _ a b i, .lam _ c d j => i == j && sameTerm a c && sameTerm b d
+  | .forallE _ a b i, .forallE _ c d j => i == j && sameTerm a c && sameTerm b d
+  | .letE _ a v b n, .letE _ c w d m => n == m && sameTerm a c && sameTerm v w && sameTerm b d
+  | .lit a, .lit b => a == b
+  | .mdata a e, .mdata b f => a == b && sameTerm e f
+  | .proj a i e, .proj b j f => a == b && i == j && sameTerm e f
+  | _, _ => false
+
+/-- A quotation compares the written expression up to bound names and binder visibility.
+Only the comparison of universe levels differs between lookup and the record check. -/
+private def compareQuotedFormula {m : Type → Type} [Monad m] (levels : Level → Level → m Bool) :
+    Expr → Expr → m Bool
+  | .sort u, .sort v => levels u v
+  | .const a us, .const b vs => do
+    unless a == b && us.length == vs.length do return false
+    (us.zip vs).allM fun (u, v) => levels u v
+  | .app f a, .app g b
+  | .lam _ f a _, .lam _ g b _
+  | .forallE _ f a _, .forallE _ g b _ => do
+    return (← compareQuotedFormula levels f g) && (← compareQuotedFormula levels a b)
+  | .letE _ a v b n, .letE _ c w d k => do
+    return n == k && (← compareQuotedFormula levels a c) &&
+      (← compareQuotedFormula levels v w) && (← compareQuotedFormula levels b d)
+  | .mdata a e, .mdata b f => do return a == b && (← compareQuotedFormula levels e f)
+  | .proj a i e, .proj b j f => do return a == b && i == j && (← compareQuotedFormula levels e f)
+  | a, b => pure (sameTerm a b)
+
+def sameQuotedFormula (formula fact : Expr) : Bool :=
+  Id.run (compareQuotedFormula (fun u v => pure (u.isEquiv v)) formula fact)
+
+/-- Resolve the quotation in the original telescope. Trial assignments of native-open levels
+belong only to this comparison. Even a successful lookup leaves the reading's levels open. -/
+def quotedFact? (ctx : LocalContext) (formula : Expr) : MetaM (Option LocalDecl) :=
+  ctx.findDeclRevM? fun fact => do
+    if fact.isLet || fact.type.hasMVar then return none
+    let agrees ← if formula.hasLevelMVar then withoutModifyingState do
+      unless ← compareQuotedFormula isLevelDefEq formula fact.type do return false
+      unless ← processPostponed (mayPostpone := false) do return false
+      return sameQuotedFormula (← instantiateMVars formula) fact.type
+    else pure (sameQuotedFormula formula fact.type)
+    return if agrees then some fact else none
+
+end ArtaCore

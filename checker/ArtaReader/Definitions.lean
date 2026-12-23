@@ -106,24 +106,26 @@ attribute [run_parser_attribute_hooks] propertyLeft inductiveLeft
 
 /-- A definition's defining sentence, the last of its body. -/
 declare_syntax_cat arta_defining_sentence (behavior := both)
+@[term_parser high] def artaDefiningSentenceQuot : Parser :=
+  Layout.categoryQuot `arta_defining_sentence
 
 /-- A definition's body: the preamble of a statement, `Let` and `Suppose` sentences, then one
-defining sentence (arta_defining_sentence), each ending with a period. -/
+defining sentence (`arta_defining_sentence`), each ending by layout. -/
 syntax (name := definition) (ppLine arta_preamble_sentence)* ppLine arta_defining_sentence :
   arta_definition_body
 
-/-- `Define E(a, T) = e.`: the left side, a name applied to the preamble's variables or notation
+/-- `Define E(a, T) = e`: the left side, a name applied to the preamble's variables or notation
 for them, is `e`. A left side may introduce an infix operator for the constant it defines, `Define
-v ⊗ w, grouping as ⋅ does, = e.`: a new symbol between the two explicit parameters, in order,
+v ⊗ w, grouping as ⋅ does, = e`: a new symbol between the two explicit parameters, in order,
 grouping as the operator named does. -/
-syntax (name := explicitSentence) withPosition(&"Define" defineLeft " = "
-  Arta.Preamble.sentenceTerm Arta.Preamble.period) : arta_defining_sentence
+syntax (name := explicitSentence) statementBoundary(&"Define" defineLeft " = "
+  Arta.Preamble.sentenceTerm) : arta_defining_sentence
 
 /-- A function or a function-with-properties value, constructed by its displayed action. The
 names before the colon are its explicit parameters; the formula's remaining names are arguments
 of the constructed function. A proof establishes the registered constructor's properties. -/
-syntax (name := formulaSentence) withPosition(&"Define" ident ident* " : " term " by "
-  Arta.Preamble.sentenceTerm Arta.Preamble.period) : arta_defining_sentence
+syntax (name := formulaSentence) statementBoundary(&"Define" ident ident* " : " term " by "
+  Arta.Preamble.sentenceTerm) : arta_defining_sentence
 
 /-- The word of a property definition: `iff`, or `if and only if`. A bare `if` is read so that it
 can be refused with a suggestion. -/
@@ -133,24 +135,22 @@ syntax iffWord := &"iff" <|> atomic("if" &"and" &"only" "if") <|> "if"
 (plural bases)`. -/
 syntax pluralNote := "(" &"plural" ident ")"
 
-/-- `T is diagonalizable iff p.`: the left side, a phrase or a name applied to the preamble's
+/-- `T is diagonalizable iff p`: the left side, a phrase or a name applied to the preamble's
 variables, is a proposition, which holds exactly when `p` does. A phrase `x is a N` may give its
 noun's plural, `(plural Ns)`, when it is not the noun with `s` added. -/
-syntax (name := propertySentence) withPosition(propertyLeft (pluralNote)? iffWord
-  Arta.Preamble.sentenceTerm Arta.Preamble.period) : arta_defining_sentence
+syntax (name := propertySentence) statementBoundary(propertyLeft (pluralNote)? iffWord
+  Arta.Preamble.sentenceTerm) : arta_defining_sentence
 
-/-- `Define -v to be the unique u ∈ V such that v + u = 0.`, then a `Proof` that there is
+/-- `Define -v to be the unique u ∈ V such that v + u = 0`, then a `Proof` that there is
 exactly one: the left side is that one. Its left side may introduce an infix operator, `Define
-v ⊗ w, grouping as ⋅ does, to be the unique t ∈ T such that p.` -/
-syntax (name := uniqueSentence) withPosition(&"Define" defineLeft uniqueBinding Arta.Preamble.sentenceTerm
-  Arta.Preamble.period) : arta_defining_sentence
+v ⊗ w, grouping as ⋅ does, to be the unique t ∈ T such that p` -/
+syntax (name := uniqueSentence) statementBoundary(&"Define" defineLeft uniqueBinding Arta.Preamble.sentenceTerm) : arta_defining_sentence
 
-/-- `Define U and V by U 0 = L and V 0 = 0, U (ℓ + 1) = … and V (ℓ + 1) = ….`: functions defined
+/-- `Define U and V by U 0 = L and V 0 = 0, U (ℓ + 1) = … and V (ℓ + 1) = …`: functions defined
 together by equations, which pattern-match on their arguments. -/
-syntax (name := recursionSentence) withPosition(&"Define"
+syntax (name := recursionSentence) statementBoundary(&"Define"
   sepBy1(Arta.Preamble.bindingName, ", ", Arta.Preamble.listSep) "by"
-  ppIndent(sepBy1(Arta.Preamble.statementTerm, ", ", Arta.Preamble.listSep))
-  Arta.Preamble.period) : arta_defining_sentence
+  ppIndent(sepBy1(Arta.Preamble.statementTerm, ", ", Arta.Preamble.listSep))) : arta_defining_sentence
 
 /-! ### Labelled lists
 
@@ -165,10 +165,10 @@ export LabelledLists (itemText itemLabel labelledItem labelledSep labelledList i
 /-! ### Inductive definitions -/
 
 /-- `The n ∈ ℕ such that n is greedy form the smallest set such that (base) …; (step) if …,
-then ….`: the left side holds of exactly what the items, read as rules, derive. -/
-syntax (name := inductiveSentence) withPosition(&"The" Arta.Preamble.rangeBindings &"such"
+then …`: the left side holds of exactly what the items, read as rules, derive. -/
+syntax (name := inductiveSentence) statementBoundary(&"The" Arta.Preamble.rangeBindings &"such"
   &"that" inductiveLeft (pluralNote)? &"form" &"the" &"smallest" &"set" &"such" &"that"
-  ppIndent(labelledList) Arta.Preamble.period) : arta_defining_sentence
+  ppIndent(labelledList)) : arta_defining_sentence
 
 /-! ## Scope -/
 

@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 *Normative. This chapter is not yet mechanized: the metatheory has no model of a check, and the
 chapter is written by hand. It was checked against the public check, `arta check`, of the engine at
-private commit e739a5fbb, and the footnotes record where that check differs.*
+private commit e739a5fbb, and the footnotes record most of the differences found so far.*
 
 A check decides one theorem. `arta check` reads the theorem's statement and a proof. It checks the
 proof against this Definition, has the kernel replay the term the proof assembles, and reports
@@ -33,7 +33,7 @@ an exhausted resource, a kernel answer that the check cannot read, an input that
 does not support, and a fault in the engine itself. Three rules follow, in which the request counts
 as an input. A check refuses only when it has observed a defect in an input. It accepts only when
 the kernel has accepted. And a process that ends with any other status, or without its record, has
-given no verdict.
+given no verdict.[^arta-lean]
 
 An acceptance carries one of four qualifications, and its label shows which.
 
@@ -137,11 +137,12 @@ check are trusted, each for something different.
    one the author meant. A misreading yields a challenge that the kernel checks faithfully and that
    is the wrong theorem.
 3. *The checker of Chapter 5*, for the text. By Theorem T1⁺ a derivation's term has its goal as its
-   type, so the kernel's acceptance does not depend on the checker. What depends on it is the claim
-   that the text is a proof: that each sentence's position has its stated type, meets its reason and
-   confines its closers, as Theorem T2 says. A checker that accepted text with no derivation would
-   still pass the kernel whenever its term was well typed, and the check would then call a text a
-   proof that this Definition refuses.
+   type, so the kernel's acceptance does not depend on the checker. For Lean that is not proved yet
+   ([Chapter 9, §9.4](9-soundness.md#94-what-the-theorems-rest-on)), but the kernel checks the term
+   in any case. What depends on the checker is the claim that the text is a proof: that each
+   sentence's position has its stated type, meets its reason and confines its closers, as Theorem T2
+   says. A checker that accepted text with no derivation would still pass the kernel whenever its
+   term was well typed, and the check would then call a text a proof that this Definition refuses.
 4. *The translation of Chapter 6*, for what each sentence says. The checker derives the core proof
    that the translation gives. A wrong translation proves, sentence by sentence, something other
    than what the text says, though its term may still prove the theorem.
@@ -168,6 +169,14 @@ A check decides that a proof proves the challenge. It does not decide the follow
    host's mathematics, outside this Definition.
 6. *Failure on fewer resources*: no verdict for an exhausted resource says nothing about the proof,
    and the same request with more resources may be accepted.
+
+[^arta-lean]: Known nonconformance: Arta Lean calls the last two verdicts `defective` and
+    `unsupported`, and has a fourth, `inconclusive`, with status 3, for a limit that it reaches or a
+    fault of its own. It calls a book that rests on cited results plainly `accepted`, and lists
+    them. It writes a record only with `--json`, and has no `--require-unconditional`. Some texts
+    whose form it does not support are `defective`, such as `Take x = t` in a book and `Clearly` in
+    a manuscript. So is a statement that may hold only by a junk value, even a true one, such as
+    `n - m = n - m + 0` over ℕ, where a difference stops at 0.
 
 [^qualified]: Known nonconformance under [Chapter 8, §8.1](#81-verdicts). The engine at e739a5fbb checks only the
     theorems registered with its installation, all from Axler's book. No registered page has an

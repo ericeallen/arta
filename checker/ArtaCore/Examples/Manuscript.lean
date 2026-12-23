@@ -14,8 +14,11 @@ private structure TheoremEntry where
 private def checkManuscriptFile : Term.TermElabM Unit := do
   let entry ← IO.FS.readFile "theorem.json"
   let theoremEntry : TheoremEntry ← IO.ofExcept (Json.parse entry >>= fromJson?)
-  checkReleasedManuscript theoremEntry.key theoremEntry.target.toName
-    theoremEntry.declaringModule.toName
+  try
+    checkReleasedManuscript theoremEntry.key theoremEntry.target.toName
+      theoremEntry.declaringModule.toName
+  finally
+    ArtaCore.Input.Parser.closeModuleReaders
 
 end ArtaCore.Examples
 

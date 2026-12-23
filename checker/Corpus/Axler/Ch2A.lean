@@ -21,25 +21,25 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 section Vectors
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Definition 2.2 LinearCombination (linear combination)
-  Let u ∈ V and m ∈ ℕ and v : Fin m → V.
+  Let u ∈ V and m ∈ ℕ and v : Fin m → V
   u is a linear combination of v iff
-    ∃ a : Fin m → F, u = ∑ k, a k • v k.
+    ∃ a : Fin m → F, u = ∑ k, a k • v k
 
 Definition 2.4 span (span)
-  Let m ∈ ℕ and v : Fin m → V.
-  Define span v = {u : V | u is a linear combination of v}.
+  Let m ∈ ℕ and v : Fin m → V
+  Define span v = {u : V | u is a linear combination of v}
 
 Theorem 2.6 span_smallest (span is the smallest containing subspace)
-  Let m ∈ ℕ and v : Fin m → V.
+  Let m ∈ ℕ and v : Fin m → V
   Then (span v) is a subspace of V ∧ (∀ k, v k ∈ span v) ∧
     (for all U ⊆ V such that U is a subspace of V,
-      (∀ k, v k ∈ U) → span v ⊆ U).
+      (∀ k, v k ∈ U) → span v ⊆ U)
 Proof
   We claim that 0 ∈ span v
     We claim that for all k ∈ Fin m, 0 • v k = 0
@@ -135,8 +135,8 @@ Proof
     := ⟨‹Subspace (span v)›, ‹∀ k, v k ∈ span v›, this⟩
 
 Theorem scalar_neg_smul
-  Let a ∈ F and x ∈ V.
-  Then (-a) • x = -(a • x).
+  Let a ∈ F and x ∈ V
+  Then (-a) • x = -(a • x)
 Proof
   We have -a = (-1) ⋅ a
     := by ring
@@ -148,8 +148,8 @@ Proof
     := by rw [‹(-a) • x = ((-1 : F) ⋅ a) • x›, this, neg_one_smul]
 
 Theorem scalar_sub_smul
-  Let a, b ∈ F and x ∈ V.
-  Then (a - b) • x = a • x - b • x.
+  Let a, b ∈ F and x ∈ V
+  Then (a - b) • x = a • x - b • x
 Proof
   We have a - b = a + (-b)
     := by ring
@@ -159,8 +159,8 @@ Proof
     := by rw [this, scalar_neg_smul]; exact rfl
 
 Theorem combination_neg
-  Let n ∈ ℕ and v : Fin n → V and a : Fin n → F.
-  Then ∑ k, (-a k) • v k = -(∑ k, a k • v k).
+  Let n ∈ ℕ and v : Fin n → V and a : Fin n → F
+  Then ∑ k, (-a k) • v k = -(∑ k, a k • v k)
 Proof
   We claim that for all k ∈ Fin n,
       (-a k) • v k = (-1) • (a k • v k)
@@ -183,49 +183,49 @@ Proof
       neg_one_smul]
 
 Definition 2.7 Spans (spans)
-  Let m ∈ ℕ and v : Fin m → V and U ⊆ V.
-  v spans U iff span v = U.
+  Let m ∈ ℕ and v : Fin m → V and U ⊆ V
+  v spans U iff span v = U
 
 Definition 2.9 IsFiniteDimensional (finite-dimensional vector space)
-  Let U ⊆ V.
+  Let U ⊆ V
   U is finite-dimensional iff
-    ∃ m : ℕ, ∃ v : Fin m → V, v spans U.
+    ∃ m : ℕ, ∃ v : Fin m → V, v spans U
 
 end Vectors
 
 Definition 2.10 PolynomialFunction (polynomial)
-  Let p : F → F.
+  Let p : F → F
   p is a polynomial iff
-    ∃ m : ℕ, ∃ a : Fin (m + 1) → F, ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val.
+    ∃ m : ℕ, ∃ a : Fin (m + 1) → F, ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val
 
 Definition 2.10(b) polynomials (𝒫(𝐅))
-  Define polynomials = {p : F → F | p is a polynomial}.
+  Define polynomials = {p : F → F | p is a polynomial}
 
 -- LADR 2.11, lines 1952 and 1955: "degree −∞" and "−∞ < 𝑚".
-Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}.
+Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}
 
 Definition 2.11 HasDegree (degree of a polynomial)
-  Let p : F → F and m ∈ ℕ.
+  Let p : F → F and m ∈ ℕ
   p has degree m iff
     ∃ a : Fin (m + 1) → F,
-      a (Fin.last m) ≠ 0 ∧ ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val.
+      a (Fin.last m) ≠ 0 ∧ ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val
 
 section Degree
 
 Theorem 4.8 Deferred.polynomial_zeros_bound (degree m implies at most m zeros) (cited: Axler2024, Theorem 4.8)
-  Let K be ℝ or ℂ.
-  Let m ∈ ℕ.
-  Suppose 0 < m.
-  Let p ∈ polynomials (F := K).
-  Suppose p has degree m.
-  Then ∃ S : Finset K, (∀ z : K, z ∈ S ↔ p z = 0) ∧ S.card ≤ m.
+  Let K be ℝ or ℂ
+  Let m ∈ ℕ
+  Suppose 0 < m
+  Let p ∈ polynomials (F := K)
+  Suppose p has degree m
+  Then ∃ S : Finset K, (∀ z : K, z ∈ S ↔ p z = 0) ∧ S.card ≤ m
 
 open Deferred
 
 Theorem zero_polynomial_coefficients (a consequence of 4.8: an identically zero polynomial has zero coefficients)
-  Let m ∈ ℕ and a : Fin (m + 1) → F.
-  Suppose ∀ z : F, (∑ j, a j ⋅ z ^ j.val) = 0.
-  Then ∀ j, a j = 0.
+  Let m ∈ ℕ and a : Fin (m + 1) → F
+  Suppose ∀ z : F, (∑ j, a j ⋅ z ^ j.val) = 0
+  Then ∀ j, a j = 0
 Proof
   We claim that ∀ k : ℕ, 0 < k → ∀ p : F → F, p has degree k →
       ∃ S : Finset F, (∀ z : F, z ∈ S ↔ p z = 0) ∧ S.card ≤ k
@@ -246,11 +246,11 @@ Proof
        this ‹∀ z : F, (∑ j, a j ⋅ z ^ j.val) = 0›
 
 Theorem polynomial_coefficients_unique (the consequence of 4.8 used here: polynomial coefficients are unique)
-  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F.
-  Suppose ∀ z : F, (∑ i, a i ⋅ z ^ i.val) = ∑ j, b j ⋅ z ^ j.val.
+  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F
+  Suppose ∀ z : F, (∑ i, a i ⋅ z ^ i.val) = ∑ j, b j ⋅ z ^ j.val
   Then (∀ i : Fin (m + 1), n < i.val → a i = 0) ∧
     (∀ j : Fin (n + 1), m < j.val → b j = 0) ∧
-    (∀ i : Fin (m + 1), ∀ j : Fin (n + 1), i.val = j.val → a i = b j).
+    (∀ i : Fin (m + 1), ∀ j : Fin (n + 1), i.val = j.val → a i = b j)
 Proof
   We claim that ∀ k : ℕ, ∀ c : Fin (k + 1) → F,
       (∀ z : F, (∑ j, c j ⋅ z ^ j.val) = 0) → ∀ j, c j = 0
@@ -264,9 +264,9 @@ Proof
       ‹∀ z : F, (∑ i, a i ⋅ z ^ i.val) = ∑ j, b j ⋅ z ^ j.val›
 
 Theorem hasDegree_ne_zero
-  Let p : F → F and m ∈ ℕ.
-  Suppose p has degree m.
-  Then p ≠ 0.
+  Let p : F → F and m ∈ ℕ
+  Suppose p has degree m
+  Then p ≠ 0
 Proof
   We claim that ∀ k : ℕ, ∀ c : Fin (k + 1) → F,
       (∀ z : F, (∑ j, c j ⋅ z ^ j.val) = 0) → ∀ j, c j = 0
@@ -279,9 +279,9 @@ Proof
        this ‹HasDegree p m›
 
 Theorem hasDegree_unique
-  Let p : F → F and m, n ∈ ℕ.
-  Suppose p has degree m and p has degree n.
-  Then m = n.
+  Let p : F → F and m, n ∈ ℕ
+  Suppose p has degree m and p has degree n
+  Then m = n
 Proof
   We claim that ∀ j k : ℕ, ∀ a : Fin (j + 1) → F, ∀ b : Fin (k + 1) → F,
       (∀ z : F, (∑ i, a i ⋅ z ^ i.val) = ∑ i, b i ⋅ z ^ i.val) →
@@ -297,11 +297,11 @@ Proof
        this ‹HasDegree p m› ‹HasDegree p n›
 
 Definition 2.11(c) degree (deg p)
-  Let p : F → F.
+  Let p : F → F
   Define degree p to be the unique d ∈ ℕ ∪ {-∞} such that
     (p = 0 → d = -∞) ∧
     (∀ m : ℕ, p has degree m ↔ d = m) ∧
-    (¬ (p is a polynomial) → d = -∞).
+    (¬ (p is a polynomial) → d = -∞)
 Proof of existence and uniqueness
   We consider the cases of ∃ m : ℕ, p has degree m
   Case ∃ m : ℕ, p has degree m
@@ -386,40 +386,40 @@ Proof of existence and uniqueness
           := (‹¬ ∃ m : ℕ, HasDegree p m› this).elim
 
 Definition 2.12 polyLE (𝒫ₘ(𝐅))
-  Let m ∈ ℕ.
-  Define polyLE m = {p : F → F | p is a polynomial ∧ degree p ≤ m}.
+  Let m ∈ ℕ
+  Define polyLE m = {p : F → F | p is a polynomial ∧ degree p ≤ m}
 
 end Degree
 
 section Independence
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Definition 2.13 IsInfiniteDimensional (infinite-dimensional vector space)
-  Let U ⊆ V.
-  U is infinite-dimensional iff ¬ (U is finite-dimensional).
+  Let U ⊆ V
+  U is infinite-dimensional iff ¬ (U is finite-dimensional)
 
 Definition 2.15 LinIndep (linearly independent)
-  Let m ∈ ℕ and v : Fin m → V.
+  Let m ∈ ℕ and v : Fin m → V
   v is linearly independent iff
-    ∀ a : Fin m → F, (∑ k, a k • v k) = 0 → ∀ k, a k = 0.
+    ∀ a : Fin m → F, (∑ k, a k • v k) = 0 → ∀ k, a k = 0
 
 Definition 2.17 LinDep (linearly dependent)
-  Let m ∈ ℕ and v : Fin m → V.
-  v is linearly dependent iff ¬ (v is linearly independent).
+  Let m ∈ ℕ and v : Fin m → V
+  v is linearly dependent iff ¬ (v is linearly independent)
 
 Definition before (vectors before a position)
-  Let m ∈ ℕ and v : Fin m → V and k ∈ Fin m.
-  Define before v k = List.get ((List.ofFn v).take k.val).
+  Let m ∈ ℕ and v : Fin m → V and k ∈ Fin m
+  Define before v k = List.get ((List.ofFn v).take k.val)
 
 Definition removeAt (list with one term removed)
-  Let m ∈ ℕ and v : Fin m → V and k ∈ Fin m.
-  Define removeAt v k = List.get ((List.ofFn v).eraseIdx k.val).
+  Let m ∈ ℕ and v : Fin m → V and k ∈ Fin m
+  Define removeAt v k = List.get ((List.ofFn v).eraseIdx k.val)
 
 Theorem before_index
-  Let m ∈ ℕ and v : Fin m → V and k ∈ Fin m.
-  Let i ∈ Fin ((List.ofFn v).take k.val).length.
-  Then ∃ q : Fin m, q < k ∧ before v k i = v q.
+  Let m ∈ ℕ and v : Fin m → V and k ∈ Fin m
+  Let i ∈ Fin ((List.ofFn v).take k.val).length
+  Then ∃ q : Fin m, q < k ∧ before v k i = v q
 Proof
   By Arta.Almanac.FiniteSets.ofFn_take_length, ((List.ofFn v).take k.val).length = k.val
     := Arta.Almanac.FiniteSets.ofFn_take_length v k
@@ -435,9 +435,9 @@ Proof
     := ⟨q, ‹q < k›, this⟩
 
 Theorem before_position
-  Let m ∈ ℕ and v : Fin m → V and i, k ∈ Fin m.
-  Suppose i < k.
-  Then ∃ q : Fin ((List.ofFn v).take k.val).length, before v k q = v i.
+  Let m ∈ ℕ and v : Fin m → V and i, k ∈ Fin m
+  Suppose i < k
+  Then ∃ q : Fin ((List.ofFn v).take k.val).length, before v k q = v i
 Proof
   We have i.val < ((List.ofFn v).take k.val).length
       using Arta.Almanac.FiniteSets.ofFn_take_length
@@ -450,11 +450,11 @@ Proof
     := ⟨q, this⟩
 
 Theorem 2.19 linear_dependence_lemma (linear dependence lemma)
-  Let m ∈ ℕ and v : Fin m → V.
-  Suppose v is linearly dependent.
+  Let m ∈ ℕ and v : Fin m → V
+  Suppose v is linearly dependent
   Then (∃ k : Fin m, v k ∈ span (before v k)) ∧
     (∀ k : Fin m, v k ∈ span (before v k) →
-      span (removeAt v k) = span v).
+      span (removeAt v k) = span v)
 Proof
   We claim that ∃ k : Fin m, v k ∈ span (before v k)
     Choose a : Fin m → F such that ¬ ((∑ j, a j • v j) = 0 → ∀ j, a j = 0)
@@ -579,9 +579,9 @@ Proof
     := ⟨‹∃ k : Fin m, v k ∈ span (before v k)›, this⟩
 
 Theorem independent_not_mem_before
-  Let m ∈ ℕ and u : Fin m → V and k ∈ Fin m.
-  Suppose u is linearly independent.
-  Then u k ∉ span (before u k).
+  Let m ∈ ℕ and u : Fin m → V and k ∈ Fin m
+  Suppose u is linearly independent
+  Then u k ∉ span (before u k)
 Proof
   Suppose for a contradiction that u k ∈ span (before u k)
   Choose b ∈ Fin ((List.ofFn u).take k.val).length → F such that
@@ -633,11 +633,11 @@ Proof
     := (‹c k = -1›).symm.trans ‹c k = 0›
 
 Theorem independent_not_mem_before_append
-  Let m, n ∈ ℕ and u : Fin m → V and w : Fin n → V.
-  Suppose u is linearly independent.
-  Let j ∈ Fin (m + n).
-  Suppose j.val < m.
-  Then Fin.append u w j ∉ span (before (Fin.append u w) j).
+  Let m, n ∈ ℕ and u : Fin m → V and w : Fin n → V
+  Suppose u is linearly independent
+  Let j ∈ Fin (m + n)
+  Suppose j.val < m
+  Then Fin.append u w j ∉ span (before (Fin.append u w) j)
 Proof
   Choose i ∈ Fin m such that i.val = j.val
     := ⟨⟨j.val, ‹j.val < m›⟩, rfl⟩
@@ -678,14 +678,14 @@ Proof
     := independent_not_mem_before (k := i) ‹LinIndep u›
 
 Theorem dependent_prefix_lower_bound
-  Let m, n, k ∈ ℕ and u : Fin m → V and B : Fin n → V.
-  Suppose u is linearly independent.
-  Suppose k ≤ m.
+  Let m, n, k ∈ ℕ and u : Fin m → V and B : Fin n → V
+  Suppose u is linearly independent
+  Suppose k ≤ m
   Suppose ∀ a : Fin n, ∀ b : Fin m,
-    a.val = b.val → a.val < k → B a = u b.
-  Let q ∈ Fin n.
-  Suppose B q ∈ span (before B q).
-  Then k ≤ q.val.
+    a.val = b.val → a.val < k → B a = u b
+  Let q ∈ Fin n
+  Suppose B q ∈ span (before B q)
+  Then k ≤ q.val
 Proof
   Suppose for a contradiction that ¬ k ≤ q.val
   We have q.val < k
@@ -725,10 +725,10 @@ Proof
     := independent_not_mem_before (k := j) ‹LinIndep u›
 
 Theorem independent_snoc
-  Let n ∈ ℕ and u : Fin n → V and x ∈ V.
-  Suppose u is linearly independent.
-  Suppose x ∉ span u.
-  Then (Fin.snoc u x) is linearly independent.
+  Let n ∈ ℕ and u : Fin n → V and x ∈ V
+  Suppose u is linearly independent
+  Suppose x ∉ span u
+  Then (Fin.snoc u x) is linearly independent
 Proof
   Suppose not
   Choose i ∈ Fin (n + 1) such that
@@ -784,9 +784,9 @@ Proof
   This is a contradiction
 
 Theorem dependent_insert
-  Let n ∈ ℕ and B : Fin n → V and x ∈ V and p ∈ Fin (n + 1).
-  Suppose x ∈ span B.
-  Then (Fin.insertNth p x B) is linearly dependent.
+  Let n ∈ ℕ and B : Fin n → V and x ∈ V and p ∈ Fin (n + 1)
+  Suppose x ∈ span B
+  Then (Fin.insertNth p x B) is linearly dependent
 Proof
   Choose a ∈ Fin n → F such that x = ∑ j, a j • B j
     := ‹x ∈ span B›
@@ -808,9 +808,9 @@ Proof
     := by norm_num
 
 Theorem span_insert
-  Let n ∈ ℕ and B : Fin n → V and x ∈ V and p ∈ Fin (n + 1).
-  Suppose x ∈ span B.
-  Then span (Fin.insertNth p x B) = span B.
+  Let n ∈ ℕ and B : Fin n → V and x ∈ V and p ∈ Fin (n + 1)
+  Suppose x ∈ span B
+  Then span (Fin.insertNth p x B) = span B
 Proof
   We claim that (∀ i, Fin.insertNth (α := fun _ ↦ V) p x B i ∈ span B)
     Let i ∈ Fin (n + 1)
@@ -846,9 +846,9 @@ Proof
     := Arta.Almanac.Sets.subset_antisymm ‹span (Fin.insertNth p x B) ⊆ span B› this
 
 Theorem remove_dependent_span
-  Let n ∈ ℕ and B : Fin (n + 1) → V and i ∈ Fin (n + 1).
-  Suppose B i ∈ span (before B i).
-  Then span (Fin.removeNth i B) = span B.
+  Let n ∈ ℕ and B : Fin (n + 1) → V and i ∈ Fin (n + 1)
+  Suppose B i ∈ span (before B i)
+  Then span (Fin.removeNth i B) = span B
 Proof
   We claim that (∀ a, before B i a ∈ span (Fin.removeNth i B))
     Let a ∈ Fin ((List.ofFn B).take i.val).length
@@ -900,10 +900,10 @@ Proof
   Thus span (Fin.removeNth i B) = span B, as desired
     := Arta.Almanac.Sets.subset_antisymm this ‹span B ⊆ span (Fin.removeNth i B)›
 Theorem independent_length_le_span
-  Let m, n ∈ ℕ and u : Fin m → V and w : Fin n → V.
-  Suppose u is linearly independent.
-  Suppose ∀ i, u i ∈ span w.
-  Then m ≤ n.
+  Let m, n ∈ ℕ and u : Fin m → V and w : Fin n → V
+  Suppose u is linearly independent
+  Suppose ∀ i, u i ∈ span w
+  Then m ≤ n
 Proof
   We claim that (∀ k : ℕ, k ≤ m → ∃ B : Fin n → V,
       k ≤ n ∧ span B = span w ∧
@@ -976,10 +976,10 @@ Proof
     := ‹m ≤ n ∧ span B = span w ∧ _›.1
 
 Theorem 2.22 length_le_length (length of linearly independent list ≤ length of spanning list)
-  Suppose V is finite-dimensional.
-  Let m, n ∈ ℕ and u : Fin m → V and w : Fin n → V.
-  Suppose u is linearly independent and w spans V.
-  Then m ≤ n.
+  Suppose V is finite-dimensional
+  Let m, n ∈ ℕ and u : Fin m → V and w : Fin n → V
+  Suppose u is linearly independent and w spans V
+  Then m ≤ n
 Proof
   We claim that (∀ i, u i ∈ span w)
     Let i ∈ Fin m
@@ -989,10 +989,10 @@ Proof
     := independent_length_le_span ‹LinIndep u› this
 
 Theorem 2.25 subspace_finite_dimensional (finite-dimensional subspaces)
-  Suppose V is finite-dimensional.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Then U is finite-dimensional.
+  Suppose V is finite-dimensional
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Then U is finite-dimensional
 Proof
   Choose N ∈ ℕ such that ∃ w : Fin N → V, w spans V
     := ‹IsFiniteDimensional V›

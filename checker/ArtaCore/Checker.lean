@@ -154,11 +154,12 @@ def inductionHypothesisRole (domain motive : Expr) (fields : Array Expr) (target
 
 def Context.record (c : Context) (rule : String) (goal value : Expr)
     (citedFacts : Array FVarId := #[]) (contradiction : Option ContradictionSelection := none)
-    (inductionSubject : Option RecordedReading := none) : CheckM Unit := do
+    (inductionSubject : Option RecordedReading := none)
+    (citedDefinitions : FVarIdSet := {}) (citedGlobals : Signature := {}) : CheckM Unit := do
   if c.recordDerivation then
     modify fun st => { st with judgments := st.judgments.push {
       path := c.path, rule, signature := c.signature, telescope := c.telescope,
-      equationMarks := c.equationMarks, citedFacts, contradiction, inductionSubject, goal, value } }
+      equationMarks := c.equationMarks, citedFacts, citedDefinitions, citedGlobals, contradiction, inductionSubject, goal, value } }
 
 def withTelescope {α : Type} (ctx : Telescope) (action : CheckM α) : CheckM α :=
   withLCtx ctx #[] <| withNewLocalInstances (ctx.foldl (init := #[]) fun xs d => xs.push d.toExpr) 0 action
@@ -232,7 +233,8 @@ def Context.equationFacts (c : Context) : FVarIdSet :=
 
 def Context.readLeanTerm (c : Context) (text : String) (expected : Option Expr := none) : CheckM Expr := do
   try
-    ArtaCore.readLeanTerm c.interface c.signature c.telescope text expected c.referenceTelescope c.equationFacts
+    ArtaCore.readLeanTerm c.interface c.signature c.telescope text expected c.referenceTelescope
+      c.equationFacts (if c.recordDerivation then some c.path else none)
   catch error => throwError "read at {c.path}, `{text}`: {error.toMessageData}"
 
 /-- Recorded data, like read data, can determine a result's universe instance.
@@ -733,7 +735,7 @@ private def validateCloserTerms (c : Context) (name : Name) (ds : Array Expr) (g
     let carried ← c.closed (c.interface.base ++ results ++ telescopeConstants ctx goal)
     let required := ((constants e) ∩ c.interface.results) \ carried
     modify fun st => {st with leafRequirements := st.leafRequirements.push (c.path, required)}
-  ({c with signature := sig, telescope := ctx} : Context).record s!"J-Closer {name}" goal e
+  ({c with signature := sig, telescope := ctx} : Context).record s!"J-Closer {name}" goal e facts.toList.toArray (citedGlobals := results)
   return {term := e, theory}
 
 /-- Rules share one normalized universe computed from the domain's sort. -/
@@ -881,6 +883,7 @@ private partial def checkResolvedObligation (c : Context) (r : Reason) (j : Just
   requireOccurrences c value.term citations r.hence
   let rule := match j with | .block _ => "O-Block" | _ => "O-Just"
   c.record rule goal value.term citations.facts
+    (citedDefinitions := citations.definitions) (citedGlobals := citations.globals)
   return value
 
 partial def checkJustification (c : Context) (j : Justification) (goal : Expr) : CheckM Result := do

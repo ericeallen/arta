@@ -107,31 +107,31 @@ elab "#heading_text" : command => liftTermElabM do
   let zeroEq ← mkEq (mkNatLit 0) (mkNatLit 0)
   -- the conventions a conclusion cites are read.
   checkText (some "convention") "J1 `Then, under total nonsense division, 0 = 0.`" interface
-    "Theorem j1\n  Then, under total nonsense division, 0 = 0.\nProof\n  Then 0 = 0, as desired\n    := rfl\n" zeroEq
+    "Theorem j1\n  Then, under total nonsense division, 0 = 0\nProof\n  Then 0 = 0, as desired\n    := rfl\n" zeroEq
   checkText (some "convention") "J1b `Under total nonsense division, 0 = 0.`" interface
-    "Theorem j1b\n  Under total nonsense division, 0 = 0.\nProof\n  Then 0 = 0, as desired\n    := rfl\n" zeroEq
+    "Theorem j1b\n  Under total nonsense division, 0 = 0\nProof\n  Then 0 = 0, as desired\n    := rfl\n" zeroEq
   checkText none "J1c control: the registered `total real division`" interface
-    "Theorem j1c\n  Then, under total real division, 0 = 0.\nProof\n  Then 0 = 0, as desired\n    := rfl\n" zeroEq
+    "Theorem j1c\n  Then, under total real division, 0 = 0\nProof\n  Then 0 = 0, as desired\n    := rfl\n" zeroEq
   let (outerX, x) ← (addVariable {} `x nat).run' {}
   let xZero ← withLCtx outerX #[] <| mkEq x (mkNatLit 0)
   let innerEq ← withLocalDeclD `x nat fun inner => do mkForallFVars #[inner] (← mkEq inner inner)
   checkText none "a formula quantifier may reuse the name of a sentence variable" interface
-    "Theorem formula\n  Let x ∈ ℕ.\n  Then ∀ x : Nat, x = x.\nProof\n  Then ∀ x : Nat, x = x, as desired := fun x ↦ Eq.refl x\n" innerEq outerX
+    "Theorem formula\n  Let x ∈ ℕ\n  Then ∀ x : Nat, x = x\nProof\n  Then ∀ x : Nat, x = x, as desired := fun x ↦ Eq.refl x\n" innerEq outerX
   let (namedX, _) ← (addVariable outerX `hx xZero).run' {}
   checkText (some "earlier binder `x`") "a named heading fact repeats its variable" interface
-    "Theorem duplicate\n  Let x ∈ ℕ.\n  Suppose x = 0, and call this x.\n  Then 0 = 0.\nProof\n  Then 0 = 0 := rfl\n" zeroEq namedX
+    "Theorem duplicate\n  Let x ∈ ℕ\n  Suppose x = 0, and call this x\n  Then 0 = 0\nProof\n  Then 0 = 0 := rfl\n" zeroEq namedX
   let (overStanding, _) ← (do
     let (ctx, _) ← addVariable outerX `y (mkApp (Lean.mkConst ``Fin) x)
     addVariable ctx `x (Lean.mkConst ``Int)).run' {}
   let integers ← `(ℤ)
   let intInterface := {interface with rawKinds := interface.rawKinds.insert integers.raw.getKind}
   checkText (some "earlier binder `x`") "a heading rebinds a standing variable" intInterface
-    "Theorem standing\n  Let y ∈ Fin x.\n  Let x ∈ ℤ.\n  Then 0 = 0.\nProof\n  Then 0 = 0 := rfl\n"
+    "Theorem standing\n  Let y ∈ Fin x\n  Let x ∈ ℤ\n  Then 0 = 0\nProof\n  Then 0 = 0 := rfl\n"
     zeroEq overStanding (({} : FVarIdSet).insert x.fvarId!)
   let threeEq ← mkEq (mkNatLit 3) (mkNatLit 3)
   let allThree ← withLocalDeclD `n nat fun n => mkForallFVars #[n] threeEq
   let afterDefinition (name : String) :=
-    s!"Theorem equation\n  Then ∀ n : Nat, 3 = 3.\nProof\n  Let x = 3\n  Let {name} ∈ Nat\n  By x_def, 3 = 3, as desired := Eq.trans (Eq.symm x_def) x_def\n"
+    s!"Theorem equation\n  Then ∀ n : Nat, 3 = 3\nProof\n  Let x = 3\n  Let {name} ∈ Nat\n  By x_def, 3 = 3, as desired := Eq.trans (Eq.symm x_def) x_def\n"
   checkText (some "earlier binder `x`") "the Let repeats a definition" interface (afterDefinition "x") allThree
   checkText none "another Let leaves the equation writable" interface (afterDefinition "y") allThree
   -- a hypothesis's own binder visibility is part of the statement.
@@ -140,7 +140,7 @@ elab "#heading_text" : command => liftTermElabM do
   let (ctxI, _) ← (addVariable {} `h implicitAll).run' {}
   let (ctxE, _) ← (addVariable {} `h explicitAll).run' {}
   let v1 (justification : String) :=
-    s!"Theorem v1\n  Suppose ∀ n : ℕ, n = n, and call this h.\n  Then 0 = 0.\nProof\n  By h, 0 = 0, as desired\n    := {justification}\n"
+    s!"Theorem v1\n  Suppose ∀ n : ℕ, n = n, and call this h\n  Then 0 = 0\nProof\n  By h, 0 = 0, as desired\n    := {justification}\n"
   checkText (some "parsed heading differs") "`∀ n : ℕ` over `∀ {n : ℕ}`, `:= h`" interface (v1 "h") zeroEq ctxI
   checkText (some "parsed heading differs") "V1b `∀ n : ℕ` over `∀ {n : ℕ}`, `:= h 0`" interface (v1 "h 0") zeroEq ctxI
   checkText none "control (positive): `h 0` over the explicit binder" interface (v1 "h 0") zeroEq ctxE
@@ -148,25 +148,25 @@ elab "#heading_text" : command => liftTermElabM do
   -- is its own claim.
   let (ctxH, _) ← (addVariable {} `h zeroEq).run' {}
   checkText none "the proof names its own claim `h`" interface
-    "Theorem named_claim\n  Suppose 0 = 0.\n  Then 0 = 0.\nProof\n  We have 1 = 1, and call this h\n    := rfl\n  By h, 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) h\n" zeroEq ctxH
+    "Theorem named_claim\n  Suppose 0 = 0\n  Then 0 = 0\nProof\n  We have 1 = 1, and call this h\n    := rfl\n  By h, 0 = 0, as desired\n    := congrArg (fun _ ↦ 0) h\n" zeroEq ctxH
   checkText (some "h") "S15 the proof writes the unnamed supposition's frozen name `h`" interface
-    "Theorem s15\n  Suppose 0 = 0.\n  Then 0 = 0.\nProof\n  Then 0 = 0, as desired\n    := h\n" zeroEq ctxH
+    "Theorem s15\n  Suppose 0 = 0\n  Then 0 = 0\nProof\n  Then 0 = 0, as desired\n    := h\n" zeroEq ctxH
   let proofOf (prelude ending : String) :=
-    s!"Theorem names\n{prelude}  Then 0 = 0.\nProof\n{ending}\n"
+    s!"Theorem names\n{prelude}  Then 0 = 0\nProof\n{ending}\n"
   let operator := mkApp2 (Lean.mkConst ``tensor) (mkNatLit 1) (mkNatLit 2)
   let operatorEq ← mkEq operator operator
   let operatorText (lhs proof : String) :=
-    s!"Theorem symbol\n  Then 1 ⊗₆ 2 = 1 ⊗₆ 2.\nProof\n  Then {lhs} = 1 ⊗₆ 2, as desired := {proof}\n"
+    s!"Theorem symbol\n  Then 1 ⊗₆ 2 = 1 ⊗₆ 2\nProof\n  Then {lhs} = 1 ⊗₆ 2, as desired := {proof}\n"
   for lhs in ["tensor 1 2", "(tensor 1) 2", "@tensor 1 2", "(tensor : Nat → Nat → Nat) 1 2"] do
     checkText (some "writes the operator") s!"{lhs}" interface (operatorText lhs "rfl") operatorEq
   checkText none "prefix notation inside a justification" interface
     (operatorText "1 ⊗₆ 2" "Eq.refl (@tensor 1 2)") operatorEq
   let shifted := mkApp3 (Lean.mkConst ``shift) (mkNatLit 1) (mkNatLit 2) (mkNatLit 3)
   checkText none "applying the function returned by infix notation" interface
-    "Theorem symbol\n  Then (1 ⋆₆ 2) 3 = (1 ⋆₆ 2) 3.\nProof\n  Then (1 ⋆₆ 2) 3 = (1 ⋆₆ 2) 3 := rfl\n" (← mkEq shifted shifted)
+    "Theorem symbol\n  Then (1 ⋆₆ 2) 3 = (1 ⋆₆ 2) 3\nProof\n  Then (1 ⋆₆ 2) 3 = (1 ⋆₆ 2) 3 := rfl\n" (← mkEq shifted shifted)
   for (fn, value) in [("tensor", Lean.mkConst ``tensor), ("tensor 1", mkApp (Lean.mkConst ``tensor) (mkNatLit 1))] do
     checkText none s!"{fn} used as a function" interface
-      s!"Theorem symbol\n  Then {fn} = {fn}.\nProof\n  Then {fn} = {fn}, as desired := rfl\n" (← mkEq value value)
+      s!"Theorem symbol\n  Then {fn} = {fn}\nProof\n  Then {fn} = {fn}, as desired := rfl\n" (← mkEq value value)
   let prefixChain (indent : String) :=
     proofOf "" s!"  We have Eq 0 (0 + 0)\n              := rfl\n{indent}= 0\n              := rfl\n  Hence 0 = 0, as desired := this"
   for indent in ["      ", "          "] do
@@ -174,7 +174,7 @@ elab "#heading_text" : command => liftTermElabM do
       interface (prefixChain indent) zeroEq
   checkText none "one-line prefix equality" interface
     (proofOf "" "  We have Eq 0 (0 + 0) := rfl\n  Hence 0 = 0, as desired := this") zeroEq
-  let unnamed := "  Suppose 0 = 0.\n"
+  let unnamed := "  Suppose 0 = 0\n"
   let hidden := some "generated or internal identifier"
   checkText hidden "By an inaccessible supposition" interface
     (proofOf unnamed "  By «h✝», 0 = 0, as desired := this") zeroEq ctxH
@@ -188,13 +188,13 @@ elab "#heading_text" : command => liftTermElabM do
     (proofOf unnamed "  By h, 0 = 0, as desired := this") zeroEq ctxH
   checkText none "By this" interface (proofOf unnamed "  By this, 0 = 0, as desired := this") zeroEq ctxH
   checkText none "named hypothesis" interface
-    (proofOf "  Suppose 0 = 0, and call this h.\n" "  By h, 0 = 0, as desired := h") zeroEq ctxH
+    (proofOf "  Suppose 0 = 0, and call this h\n" "  By h, 0 = 0, as desired := h") zeroEq ctxH
   let (ctxTwo, _) ← (addVariable ctxH `k zeroEq).run' {}
   checkText hidden "cites the second unnamed supposition" interface
     (proofOf (unnamed ++ unnamed) "  By «k✝», 0 = 0, as desired := ‹0 = 0›") zeroEq ctxTwo
   let (ctxSelf, _) ← (addVariable {} `h (mkAnd zeroEq (mkNot zeroEq))).run' {}
   checkText none "the latest conjunction contradicts itself" interface
-    (proofOf "  Suppose (0 = 0) ∧ ¬(0 = 0).\n" "  This is a contradiction") zeroEq ctxSelf
+    (proofOf "  Suppose (0 = 0) ∧ ¬(0 = 0)\n" "  This is a contradiction") zeroEq ctxSelf
   let (withHp, _) ← (addVariable {} `hp zeroEq).run' {}
   let oneEq ← mkEq (mkNatLit 1) (mkNatLit 1)
   let contradiction := Expr.forallE .anonymous zeroEq (mkNot oneEq) .default
@@ -202,27 +202,27 @@ elab "#heading_text" : command => liftTermElabM do
   let evid ← interfaceFromRoots (← getEnv) (roots.insert ``False.elim) #[{name := `evident, theory := #[]}] #[]
   let evident := {interface with closers := evid.closers, signature := evid.signature, base := evid.base}
   checkText none "inspection uses the latest fact and an auxiliary fact" evident
-    (proofOf "  Suppose 0 = 0.\n  Suppose (0 = 0) → ¬(1 = 1).\n"
+    (proofOf "  Suppose 0 = 0\n  Suppose (0 = 0) → ¬(1 = 1)\n"
       "  This is a contradiction") zeroEq withContradiction
   checkText (some "cited fact does not occur") "inspection must use the latest fact" evident
-    (proofOf "  Suppose 0 = 0.\n" "  This is a contradiction") zeroEq withHp
+    (proofOf "  Suppose 0 = 0\n" "  This is a contradiction") zeroEq withHp
   let (ctxNeg, _) ← (addVariable {} `h (mkNot zeroEq)).run' {}
   let (ctxBoth, _) ← (addVariable ctxNeg `hp zeroEq).run' {}
   checkText hidden "which contradicts an inaccessible name" interface
-    (proofOf "  Suppose ¬(0 = 0).\n  Suppose 0 = 0, and call this hp.\n"
+    (proofOf "  Suppose ¬(0 = 0)\n  Suppose 0 = 0, and call this hp\n"
       "  By hp, we have 0 = 0, which contradicts «h✝» := hp") zeroEq ctxBoth
   let (twins, _) ← (addVariable ctxNeg `h (← mkEq (mkNatLit 1) (mkNatLit 1))).run' {}
   let (distinct, _) ← (addVariable ctxNeg `g (← mkEq (mkNatLit 1) (mkNatLit 1))).run' {}
   for (label, facts) in [("same name", twins), ("different names", distinct)] do
     checkText none s!"earlier unnamed contradiction partner, {label}" interface
-      (proofOf "  Suppose ¬(0 = 0).\n  Suppose 1 = 1.\n" "  We have 0 = 0, a contradiction := rfl") zeroEq facts
+      (proofOf "  Suppose ¬(0 = 0)\n  Suppose 1 = 1\n" "  We have 0 = 0, a contradiction := rfl") zeroEq facts
   let sourceRing (fact goal : String) :=
-    s!"Theorem shadow\n  Suppose {fact}, and call this ring.\n  Then {goal}.\nProof\n  By ring, {goal}, as desired := ring\n"
+    s!"Theorem shadow\n  Suppose {fact}, and call this ring\n  Then {goal}\nProof\n  By ring, {goal}, as desired := ring\n"
   let ring := {interface with closers := interface.closers.push {name := `ring, theory := #[]}}
   let (oneFact, _) ← (addVariable {} `h oneEq).run' {}
   let sumEq ← mkEq (← mkAppM ``HAdd.hAdd #[mkNatLit 0, mkNatLit 0]) (mkNatLit 0)
   let useRing (name : String) :=
-    s!"Theorem shadow\n  Suppose 1 = 1, and call this {name}.\n  Then 0 + 0 = 0 ∧ 1 = 1.\nProof\n  We have 0 + 0 = 0 := ring\n  By {name}, 0 + 0 = 0 ∧ 1 = 1, as desired := And.intro this {name}\n"
+    s!"Theorem shadow\n  Suppose 1 = 1, and call this {name}\n  Then 0 + 0 = 0 ∧ 1 = 1\nProof\n  We have 0 + 0 = 0 := ring\n  By {name}, 0 + 0 = 0 ∧ 1 = 1, as desired := And.intro this {name}\n"
   checkText (some "Type mismatch") "ring cannot prove a different equality" ring
     (useRing "ring") (mkAnd sumEq oneEq) oneFact
   checkText none "ring proves the equality when the local is named hr" ring
@@ -231,12 +231,12 @@ elab "#heading_text" : command => liftTermElabM do
     (sourceRing "1 = 1" "0 = 0") zeroEq oneFact
   checkText none "a local ring proves the stated goal" ring (sourceRing "0 = 0" "0 = 0") zeroEq ctxH
   checkText none "the closer is available after the local fact's part" ring
-    "Theorem endpoints\n  the following hold:\n    (a) 0 = 0;\n    (b) 1 = 1.\nProof of (a)\n  We have 0 = 0, and call this ring := rfl\n  By ring, 0 = 0, as desired := ring\nProof of (b)\n  Then 1 = 1, as desired := ring\n"
+    "Theorem endpoints\n  the following hold:\n    (a) 0 = 0;\n    (b) 1 = 1\nProof of (a)\n  We have 0 = 0, and call this ring := rfl\n  By ring, 0 = 0, as desired := ring\nProof of (b)\n  Then 1 = 1, as desired := ring\n"
     (mkAnd zeroEq oneEq)
   let (withP, p) ← (addVariable {} `p (.sort .zero)).run' {}
   let (withHn, _) ← (addVariable withP `hn (mkNot p)).run' {}
   let localNot (name : String) :=
-    s!"Theorem localnot\n  Let {name} ∈ Prop.\n  Suppose ¬{name}, and call this hn.\n  Then ¬{name}.\nProof\n  Suppose {name}\n"
+    s!"Theorem localnot\n  Let {name} ∈ Prop\n  Suppose ¬{name}, and call this hn\n  Then ¬{name}\nProof\n  Suppose {name}\n"
   checkText (some "Type mismatch") "Suppose not reads the named proposition" interface
     (localNot "not" ++ "  We have ¬¬not, which contradicts hn := this\n") (mkNot p) withHn
   for name in ["not", "p"] do
@@ -249,44 +249,44 @@ elab "#heading_text" : command => liftTermElabM do
   let (withFact, h) ← (addVariable withN `h nn).run' {}
   let carried ← withLCtx withFact #[] (mkEq (mkApp2 (mkConst ``fromFact) n h) n)
   checkText none "a heading carries an earlier fact" interface
-    "Theorem carry\n  Let n ∈ Nat.\n  Suppose n = n.\n  Then fromFact n = n.\nProof\n  Then fromFact n = n, as desired := rfl\n" carried withFact
+    "Theorem carry\n  Let n ∈ Nat\n  Suppose n = n\n  Then fromFact n = n\nProof\n  Then fromFact n = n, as desired := rfl\n" carried withFact
   let (beforeInstance, _) ← (addVariable {} `h decision).run' {}
   let (laterInstance, inst) ← (addVariable beforeInstance `i (← mkAppM ``Decidable #[zeroEq])).run' {}
   checkText none "an earlier premise cannot use the later instance" interface
-    (proofOf "  Suppose decide (0 = 0) = true.\n  Let i ∈ Decidable (0 = 0).\n" "  Then 0 = 0, as desired := rfl")
+    (proofOf "  Suppose decide (0 = 0) = true\n  Let i ∈ Decidable (0 = 0)\n" "  Then 0 = 0, as desired := rfl")
     zeroEq (laterInstance.setBinderInfo inst.fvarId! .instImplicit)
   let premise := Expr.forallE `h zeroEq zeroEq .default
   let (withPremise, _) ← (addVariable {} `h premise).run' {}
   checkText none "parenthesized word formula" interface
-    (proofOf "  Suppose (if 0 = 0, then 0 = 0).\n" "  Then 0 = 0, as desired := rfl") zeroEq withPremise
+    (proofOf "  Suppose (if 0 = 0, then 0 = 0)\n" "  Then 0 = 0, as desired := rfl") zeroEq withPremise
   let nested ← withLocalDeclD `x nat fun x => do
     let p ← mkEq x (mkNatLit 0)
     mkForallFVars #[x] (← mkArrow p p)
   let (ctxNested, _) ← (addVariable {} `h nested).run' {}
   checkText none "an ordinary quantifier binds x inside a word formula" interface
-    (proofOf "  Suppose ∀ x : Nat, (if x = 0, then x = 0).\n" "  Then 0 = 0, as desired := rfl") zeroEq ctxNested
+    (proofOf "  Suppose ∀ x : Nat, (if x = 0, then x = 0)\n" "  Then 0 = 0, as desired := rfl") zeroEq ctxNested
   checkText (some "unresolved identifier y") "a word formula cannot introduce y" interface
-    (proofOf "  Suppose ∀ x : Nat, (if x = 0, then y = 0).\n" "  Then 0 = 0, as desired := rfl") zeroEq ctxNested
+    (proofOf "  Suppose ∀ x : Nat, (if x = 0, then y = 0)\n" "  Then 0 = 0, as desired := rfl") zeroEq ctxNested
   let (twoN, _) ← (addVariable withN `m nat).run' {}
   checkText none "a later x cannot reserve the earlier ihx" interface
-    (proofOf "  Let ihx ∈ Nat.\n  Let x ∈ Nat.\n" "  Then 0 = 0, as desired := rfl") zeroEq twoN
+    (proofOf "  Let ihx ∈ Nat\n  Let x ∈ Nat\n" "  Then 0 = 0, as desired := rfl") zeroEq twoN
   checkText (some "the name ArtaReader gives") "dotted reserved heading name" interface
-    (proofOf "  Let this.left ∈ Nat.\n" "  Then 0 = 0, as desired := rfl") zeroEq withN
+    (proofOf "  Let this.left ∈ Nat\n" "  Then 0 = 0, as desired := rfl") zeroEq withN
   for keyword in ["Let", "Define"] do
     checkText none s!"typed {keyword} with its definition equation" interface
-      s!"Theorem typedAlias\n  Let n ∈ Nat.\n  Then n = n.\nProof\n  {keyword} x : MyNat = n\n  By x_def, n = n := Eq.trans (Eq.symm x_def) x_def\n"
+      s!"Theorem typedAlias\n  Let n ∈ Nat\n  Then n = n\nProof\n  {keyword} x : MyNat = n\n  By x_def, n = n := Eq.trans (Eq.symm x_def) x_def\n"
       nn withN
   checkText (some "Type mismatch") "typed definition with incompatible value" interface
-    (proofOf "  Let n ∈ Nat.\n" "  Let x : MyNat = False\n  Then 0 = 0, as desired := rfl") zeroEq withN
+    (proofOf "  Let n ∈ Nat\n" "  Let x : MyNat = False\n  Then 0 = 0, as desired := rfl") zeroEq withN
   for value in ["2", "n"] do
     checkText none s!"real definition from {value}" interface
-      (proofOf "  Let n ∈ Nat.\n" s!"  Let x : ℝ = {value}\n  Then 0 = 0, as desired := rfl") zeroEq withN
+      (proofOf "  Let n ∈ Nat\n" s!"  Let x : ℝ = {value}\n  Then 0 = 0, as desired := rfl") zeroEq withN
   let (orderContext, a) ← (addVariable {} `a nat).run' {}
   let (orderContext, b) ← (addVariable orderContext `b nat).run' {}
   let le ← withLCtx orderContext #[] (mkAppM ``LE.le #[b, a])
   let (withOrder, _) ← (addVariable orderContext `h le).run' {}
   checkText none "bare claim closes by reducible order notation" interface
-    "Theorem order\n  Let a, b ∈ Nat.\n  Suppose b ≤ a, and call this h.\n  Then b ≤ a.\nProof\n  By h, a ≥ b := h\n"
+    "Theorem order\n  Let a, b ∈ Nat\n  Suppose b ≤ a, and call this h\n  Then b ≤ a\nProof\n  By h, a ≥ b := h\n"
     le withOrder
   let ab ← withLCtx orderContext #[] (mkEq a b)
   let (withEquality, _) ← (addVariable orderContext `h ab).run' {}
@@ -294,12 +294,12 @@ elab "#heading_text" : command => liftTermElabM do
   for ending in ["", ", as desired"] do
     let refusal := if ending.isEmpty then some "bare ending does not state the goal" else none
     checkText refusal s!"swapped equality against an ordinary definition ({ending})" interface
-      s!"Theorem reversed\n  Let a, b ∈ Nat.\n  Suppose a = b, and call this h.\n  Then EqAlias a b.\nProof\n  By h, a = b{ending} := h\n"
+      s!"Theorem reversed\n  Let a, b ∈ Nat\n  Suppose a = b, and call this h\n  Then EqAlias a b\nProof\n  By h, a = b{ending} := h\n"
       aliased withEquality (refusalLine := refusal.map fun _ => 6)
   for ending in ["", ", as desired", ", completing the proof"] do
     let refusal := if ending.isEmpty then some "bare ending does not state the goal" else none
     checkText refusal s!"closing chain against an ordinary definition ({ending})" interface
-      s!"Theorem chain\n  Let n ∈ Nat.\n  Then EqAlias n n.\nProof\n  We have n = n := rfl\n            = n{ending} := rfl\n"
+      s!"Theorem chain\n  Let n ∈ Nat\n  Then EqAlias n n\nProof\n  We have n = n := rfl\n            = n{ending} := rfl\n"
       (mkApp2 (mkConst ``EqAlias) n n) withN (refusalLine := refusal.map fun _ => 6)
   let bom := String.singleton (Char.ofNat 0xfeff)
   checkText none "leading byte order mark with CRLF" interface
@@ -307,12 +307,12 @@ elab "#heading_text" : command => liftTermElabM do
   for (label, use) in [("h", "h"), ("the zero hypothesis", "zeroHypothesis")] do
     let chain := s!"  We have 0 = 0 + 0, and call this {label}\n              := rfl\n            = 0\n              := rfl\n  By {label}, 0 = 0, as desired := {use}"
     checkText none s!"continued chain named {label}" interface (proofOf "" chain) zeroEq
-  let phrase := "  Suppose 0 = 0, and call this the zero hypothesis.\n"
+  let phrase := "  Suppose 0 = 0, and call this the zero hypothesis\n"
   checkText none "phrase citation and identifier justification" interface
     (proofOf phrase "  By the zero hypothesis, 0 = 0, as desired := zeroHypothesis") zeroEq ctxH
   checkText none "using the declared phrase" interface
     (proofOf phrase "  We have 0 = 0 using the zero hypothesis := zeroHypothesis\n  Then 0 = 0, as desired := this") zeroEq ctxH
-  let negativePhrase := "  Suppose ¬(0 = 0), and call this the negative hypothesis.\n  Suppose 0 = 0, and call this hp.\n"
+  let negativePhrase := "  Suppose ¬(0 = 0), and call this the negative hypothesis\n  Suppose 0 = 0, and call this hp\n"
   checkText none "contradiction cites the declared phrase" interface
     (proofOf negativePhrase "  By hp, we have 0 = 0, which contradicts the negative hypothesis := hp") zeroEq ctxBoth
   checkText (some "phrase") "identifier as a prose citation" interface
@@ -323,12 +323,12 @@ elab "#heading_text" : command => liftTermElabM do
   let nZero ← withLCtx ctxN #[] <| mkEq n (mkNatLit 0)
   let (ctxNH, _) ← (addVariable ctxN `hn nZero).run' {}
   checkText hidden "heading Let's unnamed such-that" interface
-    "Theorem names\n  Let n ∈ Nat such that n = 0.\n  Then n = 0.\nProof\n  By «hn✝», n = 0, as desired := this\n" nZero ctxNH
+    "Theorem names\n  Let n ∈ Nat such that n = 0\n  Then n = 0\nProof\n  By «hn✝», n = 0, as desired := this\n" nZero ctxNH
   -- P6 (1), U1, U2: a heading's names are the text's.
   let (ctxA, aVar) ← (addVariable {} `a nat).run' {}
   let allEq ← withLocalDeclD `y nat fun y => do mkForallFVars #[y] (← mkEq y y)
   checkText none "heading renames `a` to `b`; the proof's formula binds its own `a`" interface
-    "Theorem u1\n  Let b ∈ ℕ.\n  Then ∀ y : ℕ, y = y.\nProof\n  Then ∀ a : ℕ, a = a, as desired\n    := fun _ ↦ rfl\n" allEq ctxA
+    "Theorem u1\n  Let b ∈ ℕ\n  Then ∀ y : ℕ, y = y\nProof\n  Then ∀ a : ℕ, a = a, as desired\n    := fun _ ↦ rfl\n" allEq ctxA
   let (ctxAB, ab) ← (do
     let (c1, a) ← addVariable {} `a nat
     let (c2, b) ← addVariable c1 `b nat
@@ -336,15 +336,15 @@ elab "#heading_text" : command => liftTermElabM do
   let (a, b) := ab
   let abGoal ← withLCtx ctxAB #[] <| mkEq (mkNatAdd a b) (mkNatAdd a b)
   checkText none "heading `Let b, a ∈ ℕ` over the frozen `a b`" interface
-    "Theorem u2\n  Let b, a ∈ ℕ.\n  Then b + a = b + a.\nProof\n  Then b + a = b + a, as desired\n    := rfl\n" abGoal ctxAB
+    "Theorem u2\n  Let b, a ∈ ℕ\n  Then b + a = b + a\nProof\n  Then b + a = b + a, as desired\n    := rfl\n" abGoal ctxAB
   let aEq ← withLCtx ctxA #[] <| mkEq aVar aVar
   checkText (some "a") "the proof writes `a`, the frozen name the heading renamed `b`" interface
-    "Theorem s16\n  Let b ∈ ℕ.\n  Then b = b.\nProof\n  Then b = b, as desired\n    := Eq.refl a\n" aEq ctxA
+    "Theorem s16\n  Let b ∈ ℕ\n  Then b = b\nProof\n  Then b = b, as desired\n    := Eq.refl a\n" aEq ctxA
 
 #heading_text
 
 section
-Throughout, suppose (0 : Nat) = 0, and call this the zero hypothesis.
+Throughout, suppose (0 : Nat) = 0, and call this the zero hypothesis
 
 run_cmd Command.runTermElabM fun _ => do
   let ctx ← getLCtx
@@ -357,13 +357,13 @@ run_cmd Command.runTermElabM fun _ => do
   let i ← interfaceFromRoots (← getEnv) roots #[] #[]
   let i := {i with rawKinds := i.rawKinds.insert `«term_=_»}
   for (spelling, expected) in [("the zero hypothesis", none), ("zeroHypothesis", some "phrase")] do
-    let proof := s!"Theorem standing\n  Then 0 = 0.\nProof\n  By {spelling}, 0 = 0, as desired := zeroHypothesis\n"
+    let proof := s!"Theorem standing\n  Then 0 = 0\nProof\n  By {spelling}, 0 = 0, as desired := zeroHypothesis\n"
     checkText expected s!"standing citation {spelling}" i proof proposition standing (({} : FVarIdSet).insert fact.fvarId)
 end
 
 section
-Throughout, let n ∈ ℕ.
-Throughout, suppose n = n, and call this the reflexive hypothesis.
+Throughout, let n ∈ ℕ
+Throughout, suppose n = n, and call this the reflexive hypothesis
 
 run_cmd Command.runTermElabM fun _ => do
   Term.synthesizeSyntheticMVarsNoPostponing
@@ -375,7 +375,7 @@ run_cmd Command.runTermElabM fun _ => do
   let base ← interfaceFromRoots (← getEnv) roots #[] Parser.inductionEliminators
   let i := {base with rawKinds := pilotRawKinds}
   for (spelling, expected) in [("the reflexive hypothesis", none), ("reflexiveHypothesis", some "phrase")] do
-    let source := s!"Theorem dependent_phrase\n  Then n = n.\nProof\n  We use induction on n\n  Case 0\n    By {spelling}, 0 = 0, as desired := reflexiveHypothesis\n  Case n + 1\n    By ih, n + 1 = n + 1, as desired := congrArg Nat.succ (ih rfl)\n"
+    let source := s!"Theorem dependent_phrase\n  Then n = n\nProof\n  We use induction on n\n  Case 0\n    By {spelling}, 0 = 0, as desired := reflexiveHypothesis\n  Case n + 1\n    By ih, n + 1 = n + 1, as desired := congrArg Nat.succ (ih rfl)\n"
     checkText expected s!"arm citation {spelling}" i source fact.type ctx standing
 end
 

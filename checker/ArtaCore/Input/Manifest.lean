@@ -145,6 +145,8 @@ def FrozenInterface.forTarget (target : Name) (includeStudy : Bool := false) : T
   let interface ← freezeInductionInterface (← interfaceFromRoots env roots generalClosers rules)
   return ⟨interface, forbiddenForTarget env target, seeds⟩
 
+def FrozenInterface.results (i : FrozenInterface) : Signature := i.permissions.results
+
 def FrozenInterface.rootNames (i : FrozenInterface) : Array Name := i.seeds
 /-- Certificate production may use the ambient environment. Its result goes through
 the kernel and a fresh checking context under the manifest's permissions. -/

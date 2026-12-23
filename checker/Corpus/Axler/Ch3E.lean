@@ -12,38 +12,38 @@ abbrev SetFamily (I : Type*) := I → Type*
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 Definition 3.87 productSpace (product of vector spaces)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Define productSpace X = (k : Fin m) → X k.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Define productSpace X = (k : Fin m) → X k
 
 attribute [reducible] productSpace
 
 section ProductOperations
 
 Theorem 3.87(b) product_addition (addition on a product)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let u, v ∈ productSpace X.
-  Then u + v = fun k ↦ u k + v k.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let u, v ∈ productSpace X
+  Then u + v = fun k ↦ u k + v k
 Proof
   Then u + v = fun k ↦ u k + v k, as desired
     := rfl
 
 Theorem 3.87(c) product_scalar_multiplication (scalar multiplication on a product)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Let a ∈ F and v ∈ productSpace X.
-  Then a • v = fun k ↦ a • v k.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Let a ∈ F and v ∈ productSpace X
+  Then a • v = fun k ↦ a • v k
 Proof
   Then a • v = fun k ↦ a • v k, as desired
     := rfl
 
 Theorem 3.89 product_vector_space (product of vector spaces is a vector space)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
   Then (productSpace X), with the additive identity, addition and scalar multiplication,
-    is a vector space over F.
+    is a vector space over F
 Proof
   We claim that (∀ u v : productSpace X, u + v = v + u)
     Let u, v ∈ productSpace X
@@ -124,12 +124,12 @@ Proof
         ‹∀ a : F, ∀ u v : productSpace X, a • (u + v) = a • u + a • v›, this⟩
 
 Theorem 3.92 dim_product (dimension of a product is the sum of dimensions)
-  Let m ∈ ℕ and X ∈ SetFamily (Fin m).
-  Suppose for every k, (X k) is a vector space over F.
-  Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional.
+  Let m ∈ ℕ and X ∈ SetFamily (Fin m)
+  Suppose for every k, (X k) is a vector space over F
+  Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional
   Then (Set.univ : Set (productSpace X)) is finite-dimensional ∧
     dim (Set.univ : Set (productSpace X)) =
-      ∑ k, dim (Set.univ : Set (X k)).
+      ∑ k, dim (Set.univ : Set (X k))
 Proof
   Define d = fun k ↦ dim (Set.univ : Set (X k))
   We claim that (∀ k : Fin m, ∃ b : Fin (d k) → X k, b is a basis of (Set.univ : Set (X k)))
@@ -223,18 +223,18 @@ end ProductOperations
 
 section AmbientSpaces
 
-Throughout, let V be a vector space over F.
-Throughout, let W be a vector space over F.
+Throughout, let V be a vector space over F
+Throughout, let W be a vector space over F
 
 section DirectSums
 
-Throughout, let m ∈ ℕ.
-Throughout, let U : Fin m → Set V, and suppose for all k ∈ Fin m, (U k) is a subspace of V.
+Throughout, let m ∈ ℕ
+Throughout, let U : Fin m → Set V, and suppose for all k ∈ Fin m, (U k) is a subspace of V
 
 Theorem sum_function_additive
-  Let f ∈ SubspaceProduct U → SumSpaceType U.
-  Suppose ∀ v : SubspaceProduct U, f v = ∑ k, (v k : V).
-  Then ∀ u v : SubspaceProduct U, f (u + v) = f u + f v.
+  Let f ∈ SubspaceProduct U → SumSpaceType U
+  Suppose ∀ v : SubspaceProduct U, f v = ∑ k, (v k : V)
+  Then ∀ u v : SubspaceProduct U, f (u + v) = f u + f v
 Proof
   Define P = SubspaceProduct U
   Define underlying = fun v : P ↦ fun k ↦ (v k : V)
@@ -249,9 +249,9 @@ Proof
     := Subtype.ext this
 
 Theorem sum_function_homogeneous
-  Let f ∈ SubspaceProduct U → SumSpaceType U.
-  Suppose ∀ v : SubspaceProduct U, f v = ∑ k, (v k : V).
-  Then ∀ a : F, ∀ v : SubspaceProduct U, f (a • v) = a • f v.
+  Let f ∈ SubspaceProduct U → SumSpaceType U
+  Suppose ∀ v : SubspaceProduct U, f v = ∑ k, (v k : V)
+  Then ∀ a : F, ∀ v : SubspaceProduct U, f (a • v) = a • f v
 Proof
   Define P = SubspaceProduct U
   Define underlying = fun v : P ↦ fun k ↦ (v k : V)
@@ -270,7 +270,7 @@ Proof
 
 Theorem sum_map_exists
   ∃ T : LinearMap (SubspaceProduct U) (SumSpaceType U),
-    ∀ v : SubspaceProduct U, T v = ∑ k, (v k : V).
+    ∀ v : SubspaceProduct U, T v = ∑ k, (v k : V)
 Proof
   We claim that (∀ v : SubspaceProduct U, (∑ k, v k) ∈ sum_space U)
     Let v ∈ SubspaceProduct U
@@ -295,7 +295,7 @@ Proof
 
 Definition Γ (3.93 sum map)
   Define Γ to be the unique T ∈ LinearMap (SubspaceProduct U) (SumSpaceType U) such that
-    ∀ v : SubspaceProduct U, (T v : V) = ∑ k, v k.
+    ∀ v : SubspaceProduct U, (T v : V) = ∑ k, v k
 Proof of existence and uniqueness
   Define P = SubspaceProduct U
   Define Q = SumSpaceType U
@@ -324,14 +324,14 @@ noncomputable def sumMap {K : RealOrComplex} {Y : Type*} [VectorSpace Y K]
   _root_.Corpus.Axler.Γ (F := K) (V := Y) (m := n) S hS
 
 Theorem sumMap_apply
-  Let v ∈ SubspaceProduct U.
-  Then (sumMap U) v = ∑ k, (v k : V).
+  Let v ∈ SubspaceProduct U
+  Then (sumMap U) v = ∑ k, (v k : V)
 Proof
   By Γ_spec, (sumMap U : SubspaceProduct U → SumSpaceType U) v = ∑ k, (v k : V)
     := Γ_spec (m := m) (U := U) ‹∀ k, Subspace (U k)› v
 
 Theorem sumMap_surjective
-  (sumMap U) is surjective.
+  (sumMap U) is surjective
 Proof
   Let x ∈ SumSpaceType U
   Choose w ∈ Fin m → V such that (∀ k, w k ∈ U k) ∧ x = ∑ k, w k
@@ -349,7 +349,7 @@ Proof
     := Subtype.ext this
 
 Theorem 3.93 direct_sum_iff_injective (products and direct sums)
-  (U is a direct sum) ↔ ((sumMap U) is injective).
+  (U is a direct sum) ↔ ((sumMap U) is injective)
 Proof
   Define P = SubspaceProduct U
   Define Q = SumSpaceType U
@@ -417,10 +417,10 @@ Proof
 end DirectSums
 
 Theorem 3.94 direct_sum_iff_dim (a sum is a direct sum iff dimensions add up)
-  Suppose V is finite-dimensional.
-  Let m ∈ ℕ and U : Fin m → Set V.
-  Suppose for all k ∈ Fin m, (U k) is a subspace of V.
-  Then (U is a direct sum) ↔ dim (sum_space U) = ∑ k, dim (U k).
+  Suppose V is finite-dimensional
+  Let m ∈ ℕ and U : Fin m → Set V
+  Suppose for all k ∈ Fin m, (U k) is a subspace of V
+  Then (U is a direct sum) ↔ dim (sum_space U) = ∑ k, dim (U k)
 Proof
   Define T = (sumMap U : LinearMap (SubspaceProduct U) (SumSpaceType U))
   Define X = fun k : Fin m ↦ SubspaceFactor U k
@@ -493,25 +493,25 @@ Proof
     := by rw [this]; omega
 
 Definition 3.95 translate (sum of a vector and a subset)
-  Let v ∈ V and U ⊆ V.
-  Define translate v U = {x : V | ∃ u ∈ U, x = v + u}.
+  Let v ∈ V and U ⊆ V
+  Define translate v U = {x : V | ∃ u ∈ U, x = v + u}
 
 Definition 3.97 IsTranslate (translate)
-  Let S, U ⊆ V.
-  S is a translate of U iff ∃ v : V, S = translate v U.
+  Let S, U ⊆ V
+  S is a translate of U iff ∃ v : V, S = translate v U
 
 Definition 3.99 quotient_space (quotient space)
-  Let U ⊆ V.
-  Define quotient_space U = {S : Set V | ∃ v : V, S = translate v U}.
+  Let U ⊆ V
+  Define quotient_space U = {S : Set V | ∃ v : V, S = translate v U}
 
 end AmbientSpaces
 
 namespace QuotientNotation
 
 Definition quotientCarrier (carrier of the quotient space)
-  Let V be a vector space over F.
-  Let U ⊆ V.
-  Define V / U = {S : Set V // ∃ v : V, S = {x : V | ∃ u ∈ U, x = v + u}}.
+  Let V be a vector space over F
+  Let U ⊆ V
+  Define V / U = {S : Set V // ∃ v : V, S = {x : V | ∃ u ∈ U, x = v + u}}
 
 attribute [reducible] quotientCarrier
 
@@ -533,17 +533,17 @@ def nullCoset {F : RealOrComplex} {V W : Type*} [VectorSpace V F] [VectorSpace W
 
 section QuotientOperations
 
-Throughout, let V be a vector space over F.
-Throughout, let W be a vector space over F.
+Throughout, let V be a vector space over F
+Throughout, let W be a vector space over F
 
 section QuotientSpaces
 
-Throughout, let U ⊆ V, and suppose U is a subspace of V.
+Throughout, let U ⊆ V, and suppose U is a subspace of V
 
 Theorem translate_subset
-  Let v, w ∈ V.
-  Suppose v - w ∈ U.
-  Then translate v U ⊆ translate w U.
+  Let v, w ∈ V
+  Suppose v - w ∈ U
+  Then translate v U ⊆ translate w U
 Proof
   Let x ∈ translate v U
   Choose u ∈ V such that u ∈ U ∧ x = v + u
@@ -558,11 +558,11 @@ Proof
     := ⟨(v - w) + u, ‹(v - w) + u ∈ U›, this⟩
 
 Theorem 3.101 translates_equal_or_disjoint (two translates of a subspace are equal or disjoint)
-  Let v, w ∈ V.
+  Let v, w ∈ V
   Then the following are equivalent:
     (a) v - w ∈ U;
     (b) translate v U = translate w U;
-    (c) translate v U ∩ translate w U ≠ ∅.
+    (c) translate v U ∩ translate w U ≠ ∅
 Proof
   First suppose (a) holds
     By translate_subset, translate v U ⊆ translate w U
@@ -608,8 +608,8 @@ Proof
   This completes the proof
 
 Theorem scalar_difference
-  Let a ∈ F and v, w ∈ V.
-  Then a • (v - w) = a • v - a • w.
+  Let a ∈ F and v, w ∈ V
+  Then a • (v - w) = a • v - a • w
 Proof
   We have a • w + a • (-w) = a • (w + -w)
     := (VectorSpace.distributivity_over_vectors a w (-w)).symm
@@ -623,9 +623,9 @@ Proof
                      := congrArg (fun z : V ↦ a • v + z) this
 
 Theorem translate_add
-  Let v₁, v₂, w₁, w₂ ∈ V.
-  Suppose translate v₁ U = translate v₂ U and translate w₁ U = translate w₂ U.
-  Then translate (v₁ + w₁) U = translate (v₂ + w₂) U.
+  Let v₁, v₂, w₁, w₂ ∈ V
+  Suppose translate v₁ U = translate v₂ U and translate w₁ U = translate w₂ U
+  Then translate (v₁ + w₁) U = translate (v₂ + w₂) U
 Proof
   By 3.101, v₁ - v₂ ∈ U
     := (translates_equal_or_disjoint (U := U) ‹Subspace U› v₁ v₂).1.mpr ‹translate v₁ U = translate v₂ U›
@@ -641,9 +641,9 @@ Proof
     := (translates_equal_or_disjoint (U := U) ‹Subspace U› (v₁ + w₁) (v₂ + w₂)).1.mp this
 
 Theorem translate_smul
-  Let a ∈ F and v, w ∈ V.
-  Suppose translate v U = translate w U.
-  Then translate (a • v) U = translate (a • w) U.
+  Let a ∈ F and v, w ∈ V
+  Suppose translate v U = translate w U
+  Then translate (a • v) U = translate (a • w) U
 Proof
   By 3.101, v - w ∈ U
     := (translates_equal_or_disjoint (U := U) ‹Subspace U› v w).1.mpr ‹translate v U = translate w U›
@@ -657,7 +657,7 @@ Proof
     := (translates_equal_or_disjoint (U := U) ‹Subspace U› (a • v) (a • w)).1.mp this
 
 Theorem translate_zero
-  translate 0 U = U.
+  translate 0 U = U
 Proof
   We claim that translate 0 U ⊆ U
     Let x ∈ translate 0 U
@@ -677,10 +677,10 @@ Proof
     := Arta.Almanac.Sets.subset_antisymm ‹translate (0 : V) U ⊆ U› this
 
 Definition 3.102 quotient_addition (addition on the quotient space)
-  Let x, y ∈ (V / U).
+  Let x, y ∈ (V / U)
   Define quotient_addition x y to be the unique z ∈ (V / U) such that
     ∀ v w : V, (x : Set V) = translate v U → (y : Set V) = translate w U →
-      (z : Set V) = translate (v + w) U.
+      (z : Set V) = translate (v + w) U
 Proof of existence and uniqueness
   Choose v ∈ V such that x = translate v U
     := x.property
@@ -715,9 +715,9 @@ Proof of existence and uniqueness
       := Subtype.ext this
 
 Definition 3.102(b) quotient_scalar_multiplication (scalar multiplication on the quotient space)
-  Let a ∈ F and x ∈ (V / U).
+  Let a ∈ F and x ∈ (V / U)
   Define quotient_scalar_multiplication a x to be the unique y ∈ (V / U) such that
-    ∀ v : V, (x : Set V) = translate v U → (y : Set V) = translate (a • v) U.
+    ∀ v : V, (x : Set V) = translate v U → (y : Set V) = translate (a • v) U
 Proof of existence and uniqueness
   Choose v ∈ V such that x = translate v U
     := x.property
@@ -743,7 +743,7 @@ Proof of existence and uniqueness
       := Subtype.ext this
 
 Definition quotient_zero (3.103 additive identity of the quotient space)
-  Define quotient_zero to be the unique x ∈ (V / U) such that x = U.
+  Define quotient_zero to be the unique x ∈ (V / U) such that x = U
 Proof of existence and uniqueness
   Choose x ∈ (V / U) such that x = translate 0 U
     := ⟨⟨translate (0 : V) U, ⟨0, rfl⟩⟩, rfl⟩
@@ -772,8 +772,8 @@ noncomputable def quotientSMul : SMul F (V / U) :=
   ⟨_root_.Corpus.Axler.quotient_scalar_multiplication U ‹Subspace U›⟩
 
 Theorem quotient_coset_add
-  Let v, w ∈ V.
-  Then coset U v + coset U w = coset U (v + w).
+  Let v, w ∈ V
+  Then coset U v + coset U w = coset U (v + w)
 Proof
   By quotient_addition_spec, ((coset U v + coset U w : (V / U)) : Set V) = translate (v + w) U
     := quotient_addition_spec U ‹Subspace U› (coset U v) (coset U w) v w rfl rfl
@@ -781,9 +781,9 @@ Proof
     := Subtype.ext this
 
 Theorem quotient_coset_smul
-  Let a ∈ F.
-  Let v ∈ V.
-  Then a • coset U v = coset U (a • v).
+  Let a ∈ F
+  Let v ∈ V
+  Then a • coset U v = coset U (a • v)
 Proof
   By quotient_scalar_multiplication_spec, ((a • coset U v : (V / U)) : Set V) = translate (a • v) U
     := quotient_scalar_multiplication_spec U ‹Subspace U› a (coset U v) v rfl
@@ -791,7 +791,7 @@ Proof
     := Subtype.ext this
 
 Theorem quotient_coset_zero
-  coset U 0 = 0.
+  coset U 0 = 0
 Proof
   By quotient_zero_spec, ((0 : (V / U)) : Set V) = U
     := quotient_zero_spec U ‹Subspace U›
@@ -801,8 +801,8 @@ Proof
     := Subtype.ext this
 
 Theorem quotient_representative
-  Let x ∈ (V / U).
-  Then ∃ v : V, x = coset U v.
+  Let x ∈ (V / U)
+  Then ∃ v : V, x = coset U v
 Proof
   Choose v ∈ V such that x = translate v U
     := x.property
@@ -811,7 +811,7 @@ Proof
 
 Theorem 3.103 quotient_vector_space (quotient space is a vector space)
   (V / U), with the additive identity, addition and scalar multiplication,
-    is a vector space over F.
+    is a vector space over F
 Proof
   We claim that (∀ x y : (V / U), x + y = y + x)
     Let x, y ∈ (V / U)
@@ -898,7 +898,7 @@ noncomputable instance nullQuotientVectorSpace {K : RealOrComplex} {Y Z : Type*}
 
 Definition 3.104 π (quotient map)
   Define π to be the unique T ∈ LinearMap V (V / U) such that
-    ∀ v : V, (T v : Set V) = translate v U.
+    ∀ v : V, (T v : Set V) = translate v U
 Proof of existence and uniqueness
   We claim that (∀ v w : V, coset U (v + w) = coset U v + coset U w)
     Let v, w ∈ V
@@ -933,8 +933,8 @@ noncomputable def quotientMap {K : RealOrComplex} {Y : Type*} [VectorSpace Y K]
   _root_.Corpus.Axler.π (F := K) (V := Y) S hS
 
 Theorem quotient_map_apply
-  Let v ∈ V.
-  Then (quotientMap U) v = coset U v.
+  Let v ∈ V
+  Then (quotientMap U) v = coset U v
 Proof
   By π_spec, ((quotientMap U) v : Set V) = translate v U
     := π_spec U ‹Subspace U› v
@@ -942,7 +942,7 @@ Proof
     := Subtype.ext this
 
 Theorem quotient_map_null
-  null (quotientMap U) = U.
+  null (quotientMap U) = U
 Proof
   We claim that (∀ v : V, v ∈ null (quotientMap U) ↔ v ∈ U)
     Let v ∈ V
@@ -979,7 +979,7 @@ Proof
     := Arta.Almanac.Sets.equal_of_membership_eq this
 
 Theorem quotient_map_range
-  range (quotientMap U) = Set.univ.
+  range (quotientMap U) = Set.univ
 Proof
   It suffices to show (∀ x : (V / U), x ∈ range (quotientMap U)) using Arta.Almanac.Sets.eq_univ_of_forall
     := Arta.Almanac.Sets.eq_univ_of_forall
@@ -990,10 +990,10 @@ Proof
     := ⟨v, by rw [quotient_map_apply (U := U) ‹Subspace U› v, ‹x = coset U v›]⟩
 
 Theorem 3.105 dim_quotient (dimension of quotient space)
-  Suppose V is finite-dimensional.
+  Suppose V is finite-dimensional
   Then (V / U) is finite-dimensional ∧
     dim (V / U) =
-      (dim V : ℤ) - dim U.
+      (dim V : ℤ) - dim U
 Proof
   By quotient_map_null, null (quotientMap U) = U
     := quotient_map_null (U := U) ‹Subspace U›
@@ -1019,10 +1019,10 @@ noncomputable def nullQuotientMap (T : LinearMap V W) :
   _root_.Corpus.Axler.π (null T) (null_subspace T)
 
 Theorem tilde_well_defined
-  Let T be a linear map from V to W.
-  Let u, v ∈ V.
-  Suppose nullCoset T u = nullCoset T v.
-  Then T u = T v.
+  Let T be a linear map from V to W
+  Let u, v ∈ V
+  Suppose nullCoset T u = nullCoset T v
+  Then T u = T v
 Proof
   By 3.13, (null T) is a subspace of V
     := null_subspace T
@@ -1036,9 +1036,9 @@ Proof
     := (sub_eq_zero (T u) (T v)).mp this
 
 Definition 3.106 tilde (linear map induced on the quotient by the null space)
-  Let T be a linear map from V to W.
+  Let T be a linear map from V to W
   Define tilde T to be the unique S ∈ LinearMap (NullQuotientType T) W such that
-    ∀ v : V, S (nullCoset T v) = T v.
+    ∀ v : V, S (nullCoset T v) = T v
 Proof of existence and uniqueness
   By 3.13, (null T) is a subspace of V
     := null_subspace T
@@ -1105,8 +1105,8 @@ Proof of existence and uniqueness
       := linear_map_ext this
 
 Theorem tilde_injective
-  Let T be a linear map from V to W.
-  Then (tilde T) is injective.
+  Let T be a linear map from V to W
+  Then (tilde T) is injective
 Proof
   By 3.13, (null T) is a subspace of V
     := null_subspace T
@@ -1135,8 +1135,8 @@ Proof
     := (injective_iff_null (tilde T)).mpr this
 
 Theorem range_tilde
-  Let T be a linear map from V to W.
-  Then range (tilde T) = range T.
+  Let T be a linear map from V to W
+  Then range (tilde T) = range T
 Proof
   By 3.13, (null T) is a subspace of V
     := null_subspace T
@@ -1160,12 +1160,12 @@ Proof
     := Arta.Almanac.Sets.subset_antisymm ‹range (tilde T) ⊆ range T› this
 
 Theorem 3.107 tilde_properties (null space and range of the induced map)
-  Let T be a linear map from V to W.
+  Let T be a linear map from V to W
   Then the following hold:
     (a) tilde T ⋅ nullQuotientMap T = T;
     (b) ((tilde T : NullQuotientType T → W) is injective);
     (c) range (tilde T) = range T;
-    (d) ∃ S : LinearMap (NullQuotientType T) (RangeType T), (S is invertible).
+    (d) ∃ S : LinearMap (NullQuotientType T) (RangeType T), (S is invertible)
 Proof
   By 3.13, (null T) is a subspace of V
     := null_subspace T

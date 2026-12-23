@@ -35,6 +35,9 @@ when they land:
         7 9]
 ```
 
+The `Let` sentence in the first row ends with a period because it is quoted from a text written when
+statement sentences did ([Chapter 2, §2.3](2-concrete-syntax.md#23-where-a-sentence-begins-and-ends)).
+
 A heading may also use a bounded product ∏. The statement page prints how the heading was read and
 every definition it rests on, and a heading whose reading needs a definition outside the books is
 refused. The choice of ⟪u, v⟫, as the almanac writes it, or ⟨u, v⟩ remains open for this release.
@@ -100,7 +103,8 @@ The universal `for all v ∈ V,` is read already at e739a5fbb; the existential w
 which the 0.4.0 statement page prints beside the kernel's form of each definition, labeled
 unverified. The earlier Arta books already write a definition as an item with a heading, a preamble
 and a defining sentence. This example is adapted from Chapter 5 of Sheldon Axler's *Linear Algebra
-Done Right* (2024), as transcribed at commit e739a5fbb:
+Done Right* (2024), as transcribed at commit e739a5fbb, when each statement sentence still ended with
+a period:
 
 ```text
 Definition 5.52 eigenspace (eigenspace)

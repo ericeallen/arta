@@ -56,7 +56,7 @@ follow.
 should change. A change to the language is a change to this document and to the metatheory
 together, never to the engine alone.
 
-**Known disagreements are recorded where they occur.** A footnote that begins "Known
+**Most known disagreements are recorded where they occur.** A footnote that begins "Known
 nonconformance" says what the engine does instead, at the commit its chapter names. A footnote
 that says the Definition is weaker than the engine marks the opposite case: a check that the
 engine makes and this edition does not yet require.
@@ -81,8 +81,10 @@ before it produces:
    derivation assembles a host term e.
 4. The host's kernel checks e against G. Under the host assumptions of Appendix C, Chapter 9
    proves that the assembled term of every derivation has its goal as its type (Theorem T1⁺), so
-   a proof that the rules accept does not fail in the kernel. Chapter 8 lists what an acceptance
-   then rests on.
+   a proof that the rules accept does not fail in the kernel. As published, those assumptions
+   contradict one another, so for Lean this is not proved yet
+   ([Chapter 9, §9.4](9-soundness.md#94-what-the-theorems-rest-on)). Chapter 8 lists what an
+   acceptance then rests on.
 
 A proof proves its statement when the derivation of stage 3 exists. Take this theorem, as a book
 might state and prove it:

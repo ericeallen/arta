@@ -17,12 +17,12 @@ open scoped BigOperators Classical
 attribute [local phrase "p has degree m"] HasDegree
 
 variable {F : Type*}
-Throughout, suppose _root_.Field F.
+Throughout, suppose _root_.Field F
 
 Theorem nonconstant_polynomial_degree
-  Let p ∈ polynomials (F := F).
-  Suppose ¬ (∃ c : F, ∀ z : F, p z = c).
-  Then ∃ m : ℕ, 0 < m ∧ p has degree m.
+  Let p ∈ polynomials (F := F)
+  Suppose ¬ (∃ c : F, ∀ z : F, p z = c)
+  Then ∃ m : ℕ, 0 < m ∧ p has degree m
 Proof
   We claim that p ≠ 0
     Suppose p = 0
@@ -54,9 +54,9 @@ Proof
     := ⟨m, this, ‹HasDegree p m›⟩
 
 Theorem polynomial_root_positive_degree
-  Let p : F → F and n ∈ ℕ and α ∈ F.
-  Suppose p has degree n and p α = 0.
-  Then 0 < n.
+  Let p : F → F and n ∈ ℕ and α ∈ F
+  Suppose p has degree n and p α = 0
+  Then 0 < n
 Proof
   We claim that n ≠ 0
     Suppose n = 0
@@ -76,9 +76,9 @@ Proof
     := by omega
 
 Theorem linear_product_coefficients
-  Let n ∈ ℕ and a : Fin (n + 1) → F and α ∈ F.
+  Let n ∈ ℕ and a : Fin (n + 1) → F and α ∈ F
   Then ∃ b : Fin (n + 2) → F, b (Fin.last (n + 1)) = a (Fin.last n) ∧
-    ∀ z : F, (z - α) ⋅ (∑ i, a i ⋅ z ^ i.val) = ∑ j, b j ⋅ z ^ j.val.
+    ∀ z : F, (z - α) ⋅ (∑ i, a i ⋅ z ^ i.val) = ∑ j, b j ⋅ z ^ j.val
 Proof
   Define A = padFinite a (n + 2)
   Define b = fun i : Fin (n + 2) ↦ Fin.cons (α := fun _ : Fin (n + 2) ↦ F) 0 a i - α ⋅ A i
@@ -108,9 +108,9 @@ Proof
     := ⟨b, ‹b (Fin.last (n + 1)) = a (Fin.last n)›, this⟩
 
 Theorem factor_list_coefficients
-  Let l : List F and c ∈ F.
+  Let l : List F and c ∈ F
   Then ∃ a : Fin (l.length + 1) → F, a (Fin.last l.length) = c ∧
-    ∀ z : F, c ⋅ (l.map (fun α ↦ z - α)).prod = ∑ i, a i ⋅ z ^ i.val.
+    ∀ z : F, c ⋅ (l.map (fun α ↦ z - α)).prod = ∑ i, a i ⋅ z ^ i.val
 Proof
   We use induction on l
   Case nil
@@ -153,10 +153,10 @@ Proof
       := ⟨b, ‹b (Fin.last (l.length + 1)) = c›, this⟩
 
 Theorem factorization_scalar_nonzero
-  Let p : F → F and c ∈ F and l : List F.
-  Suppose ¬ (∃ d : F, ∀ z : F, p z = d).
-  Suppose ∀ z : F, p z = c ⋅ (l.map (fun α ↦ z - α)).prod.
-  Then c ≠ 0.
+  Let p : F → F and c ∈ F and l : List F
+  Suppose ¬ (∃ d : F, ∀ z : F, p z = d)
+  Suppose ∀ z : F, p z = c ⋅ (l.map (fun α ↦ z - α)).prod
+  Then c ≠ 0
 Proof
   Suppose c = 0
   We claim that ∀ z : F, p z = 0
@@ -168,8 +168,8 @@ Proof
   This is a contradiction
 
 Theorem linear_factors_polynomial
-  Let l : List F.
-  Then (fun z : F ↦ (l.map (fun α ↦ z - α)).prod) ∈ polynomials.
+  Let l : List F
+  Then (fun z : F ↦ (l.map (fun α ↦ z - α)).prod) ∈ polynomials
 Proof
   Choose a : Fin (l.length + 1) → F such that a (Fin.last l.length) = 1 ∧
       ∀ z : F, 1 ⋅ (l.map (fun α ↦ z - α)).prod = ∑ i, a i ⋅ z ^ i.val
@@ -189,12 +189,12 @@ Proof
 
 section InfiniteField
 
-Throughout, suppose Infinite F.
+Throughout, suppose Infinite F
 
 Theorem polynomial_roots_bound
-  Let p ∈ polynomials (F := F) and m ∈ ℕ.
-  Suppose p has degree m.
-  Then ∃ S : Finset F, (∀ z : F, z ∈ S ↔ p z = 0) ∧ S.card ≤ m.
+  Let p ∈ polynomials (F := F) and m ∈ ℕ
+  Suppose p has degree m
+  Then ∃ S : Finset F, (∀ z : F, z ∈ S ↔ p z = 0) ∧ S.card ≤ m
 Proof
   Define P = toPolynomial p
   By hasDegree_ne_zero, p ≠ 0
@@ -236,9 +236,9 @@ Proof
     := ⟨‹∀ z : F, z ∈ S ↔ p z = 0›, this⟩
 
 Theorem positive_degree_nonconstant
-  Let p : F → F and m ∈ ℕ.
-  Suppose p has degree m and 0 < m.
-  Then ¬ (∃ c : F, ∀ z : F, p z = c).
+  Let p : F → F and m ∈ ℕ
+  Suppose p has degree m and 0 < m
+  Then ¬ (∃ c : F, ∀ z : F, p z = c)
 Proof
   Suppose ∃ c : F, ∀ z : F, p z = c
   Choose c ∈ F such that ∀ z : F, p z = c
@@ -260,9 +260,9 @@ Proof
   This is a contradiction
 
 Theorem nonzero_polynomial_finite_zeros
-  Let p ∈ polynomials (F := F).
-  Suppose p ≠ 0.
-  Then ∃ S : Finset F, ∀ z : F, z ∈ S ↔ p z = 0.
+  Let p ∈ polynomials (F := F)
+  Suppose p ≠ 0
+  Then ∃ S : Finset F, ∀ z : F, z ∈ S ↔ p z = 0
 Proof
   Choose m ∈ ℕ such that p has degree m using polynomial_degree_exists
     := polynomial_degree_exists ‹p ∈ polynomials› ‹p ≠ 0›
@@ -273,9 +273,9 @@ Proof
     := ⟨S, this.1⟩
 
 Theorem polynomial_equal_away
-  Let p, q ∈ polynomials (F := F) and α ∈ F.
-  Suppose ∀ z : F, z ≠ α → p z = q z.
-  Then p = q.
+  Let p, q ∈ polynomials (F := F) and α ∈ F
+  Suppose ∀ z : F, z ≠ α → p z = q z
+  Then p = q
 Proof
   Define r = fun z : F ↦ (-1) ⋅ q z
   By polynomial_scalar_mul, r ∈ polynomials

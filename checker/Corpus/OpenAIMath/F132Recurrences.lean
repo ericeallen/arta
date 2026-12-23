@@ -9,18 +9,18 @@ open OAI.Paper320
 arta_book
 
 Proposition 3.1 sensitivity_recurrences (sensitivity recurrences)
-  Let d, M ∈ ℕ.
-  Suppose 1 ≤ d and 3 ≤ M.
-  Let T : RegularTournament M and A : GoodLabeling T.toTournament (Nat.ceil (Real.sqrt M)).
-  Let ℓ ∈ ℕ.
-  Suppose 1 ≤ ℓ and ℓ ≤ d.
+  Let d, M ∈ ℕ
+  Suppose 1 ≤ d and 3 ≤ M
+  Let T : RegularTournament M and A : GoodLabeling T.toTournament (Nat.ceil (Real.sqrt M))
+  Let ℓ ∈ ℕ
+  Suppose 1 ≤ ℓ and ℓ ≤ d
   Then S d ℓ A true ≤ M ^ 2 ⋅ S d (ℓ - 1) A false +
       Nat.ceil (Real.sqrt M) ⋅ S d (ℓ - 1) A true ∧
     J d ℓ A true ≤ M ^ 2 ⋅ J d (ℓ - 1) A false +
       Nat.ceil (Real.sqrt M) ⋅ S d (ℓ - 1) A true ∧
     S d ℓ A false ≤ 16 ⋅ S d (ℓ - 1) A false +
       S d (ℓ - 1) A true + 3 ⋅ J d (ℓ - 1) A true ∧
-    J d ℓ A false ≤ 16 ⋅ S d (ℓ - 1) A false + 3 ⋅ J d (ℓ - 1) A true.
+    J d ℓ A false ≤ 16 ⋅ S d (ℓ - 1) A false + 3 ⋅ J d (ℓ - 1) A true
 Proof
   Note ℓ - 1 < d + 1
     := by omega

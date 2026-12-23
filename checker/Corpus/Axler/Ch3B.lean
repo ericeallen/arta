@@ -10,17 +10,17 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
-Throughout, let V be a vector space over F.
-Throughout, let W be a vector space over F.
+Throughout, let F be ℝ or ℂ
+Throughout, let V be a vector space over F
+Throughout, let W be a vector space over F
 
 Definition 3.11 null (null space)
-  Let T be a linear map from V to W.
-  Define null T = {v : V | T v = 0}.
+  Let T be a linear map from V to W
+  Define null T = {v : V | T v = 0}
 
 Theorem 3.13 null_subspace (the null space is a subspace)
-  Let T be a linear map from V to W.
-  Then (null T) is a subspace of V.
+  Let T be a linear map from V to W
+  Then (null T) is a subspace of V
 Proof
   By 3.10, 0 ∈ null T
     := linear_map_zero T
@@ -46,12 +46,12 @@ Proof
       ‹∀ u ∈ null T, ∀ v ∈ null T, u + v ∈ null T›, this⟩
 
 Definition 3.14 Injective (injective)
-  Let T : V → W.
-  T is injective iff ∀ u v : V, T u = T v → u = v.
+  Let T : V → W
+  T is injective iff ∀ u v : V, T u = T v → u = v
 
 Theorem 3.15 injective_iff_null (injectivity iff null space equals {0})
-  Let T be a linear map from V to W.
-  Then (T is injective) ↔ null T = {0}.
+  Let T be a linear map from V to W
+  Then (T is injective) ↔ null T = {0}
 Proof
   First suppose T is injective
     We have 0 ∈ null T using 3.10
@@ -77,12 +77,12 @@ Proof
       := (sub_eq_zero u v).mp this
 
 Definition 3.16 range (range)
-  Let T be a linear map from V to W.
-  Define range T = {w : W | ∃ v : V, T v = w}.
+  Let T be a linear map from V to W
+  Define range T = {w : W | ∃ v : V, T v = w}
 
 Theorem 3.18 range_subspace (the range is a subspace)
-  Let T be a linear map from V to W.
-  Then (range T) is a subspace of W.
+  Let T be a linear map from V to W
+  Then (range T) is a subspace of W
 Proof
   We have T 0 = 0 using 3.10
     := linear_map_zero T
@@ -112,14 +112,14 @@ Proof
       ‹∀ x ∈ range T, ∀ y ∈ range T, x + y ∈ range T›, this⟩
 
 Definition 3.19 Surjective (surjective)
-  Let T : V → W.
-  T is surjective iff ∀ w : W, ∃ v : V, T v = w.
+  Let T : V → W
+  T is surjective iff ∀ w : W, ∃ v : V, T v = w
 
 Theorem 3.21 fundamental_theorem (fundamental theorem of linear maps)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
   Then (range T) is finite-dimensional ∧
-    dim V = dim (null T) + dim (range T).
+    dim V = dim (null T) + dim (range T)
 Proof
   By 3.13, (null T) is a subspace of V
     := null_subspace T
@@ -224,7 +224,7 @@ Proof
       by rw [‹dim (null T) = m›, this, ‹dim V = m + n›]⟩
 
 Theorem dimension_zero
-  dim ({0} : Set V) = 0.
+  dim ({0} : Set V) = 0
 Proof
   Define e = fun i : Fin 0 ↦ (Fin.elim0 i : V)
   We claim that (e is linearly independent)
@@ -247,10 +247,10 @@ Proof
     := dim_eq_length (v := e) ⟨‹LinIndep e›, this⟩
 
 Theorem 3.22 not_injective_of_lt (linear map to a lower-dimensional space is not injective)
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Suppose dim W < dim V.
-  Let T be a linear map from V to W.
-  Then ¬ (T is injective).
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Suppose dim W < dim V
+  Let T be a linear map from V to W
+  Then ¬ (T is injective)
 Proof
   By 3.21, dim V = dim (null T) + dim (range T)
     := (fundamental_theorem ‹IsFiniteDimensional V› T).2
@@ -268,10 +268,10 @@ Proof
   This is a contradiction
 
 Theorem 3.24 not_surjective_of_lt (linear map to a higher-dimensional space is not surjective)
-  Suppose V is finite-dimensional and W is finite-dimensional.
-  Suppose dim V < dim W.
-  Let T be a linear map from V to W.
-  Then ¬ (T is surjective).
+  Suppose V is finite-dimensional and W is finite-dimensional
+  Suppose dim V < dim W
+  Let T be a linear map from V to W
+  Then ¬ (T is surjective)
 Proof
   By 3.21, dim V = dim (null T) + dim (range T)
     := (fundamental_theorem ‹IsFiniteDimensional V› T).2
@@ -287,9 +287,9 @@ Proof
   This is a contradiction
 
 Theorem coordinate_basis
-  Let n ∈ ℕ.
+  Let n ∈ ℕ
   Then (fun k : Fin n ↦ fun j : Fin n ↦ if j = k then 1 else 0)
-    is a basis of (Set.univ : Set (Fin n → F)).
+    is a basis of (Set.univ : Set (Fin n → F))
 Proof
   By 2.28, it suffices to show that ∀ x : Fin n → F,
       ∃! a : Fin n → F, x = ∑ k, a k • (fun j : Fin n ↦ if j = k then 1 else 0)
@@ -304,9 +304,9 @@ Proof
       := by rw [this]; exact (coordinate_sum a).symm
 
 Theorem coordinate_dimension
-  Let n ∈ ℕ.
+  Let n ∈ ℕ
   Then (Set.univ : Set (Fin n → F)) is finite-dimensional ∧
-    dim (Set.univ : Set (Fin n → F)) = n.
+    dim (Set.univ : Set (Fin n → F)) = n
 Proof
   By coordinate_basis, (Set.univ : Set (Fin n → F)) is finite-dimensional
     := ⟨n, _, (coordinate_basis n).2⟩
@@ -320,9 +320,9 @@ Proof
     := ⟨‹IsFiniteDimensional (Set.univ : Set (Fin n → F))›, this⟩
 
 Theorem system_map
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F
   Then ∃ T : LinearMap (Fin n → F) (Fin m → F),
-    ∀ x j, T x j = ∑ k, A j k ⋅ x k.
+    ∀ x j, T x j = ∑ k, A j k ⋅ x k
 Proof
   Define f = fun x : Fin n → F ↦ fun j : Fin m ↦ ∑ k, A j k ⋅ x k
   We claim that (∀ x y : Fin n → F, f (x + y) = f x + f y)
@@ -361,9 +361,9 @@ Proof
     := ‹∀ x j, T x j = f x j›
 
 Theorem 3.26 homogeneous_system (homogeneous system of linear equations)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F.
-  Suppose 0 < m and 0 < n and m < n.
-  Then ∃ x : Fin n → F, x ≠ 0 ∧ ∀ j, ∑ k, A j k ⋅ x k = 0.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F
+  Suppose 0 < m and 0 < n and m < n
+  Then ∃ x : Fin n → F, x ≠ 0 ∧ ∀ j, ∑ k, A j k ⋅ x k = 0
 Proof
   Choose T ∈ LinearMap (Fin n → F) (Fin m → F) such that
       ∀ x j, T x j = ∑ k, A j k ⋅ x k using system_map
@@ -400,9 +400,9 @@ Proof
     := by rw [← ‹∀ x j, T x j = ∑ k, A j k ⋅ x k› x j, this]
 
 Theorem 3.28 overdetermined_system (system with more equations than variables)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F.
-  Suppose 0 < m and 0 < n and n < m.
-  Then ∃ c : Fin m → F, ¬ ∃ x : Fin n → F, ∀ j, ∑ k, A j k ⋅ x k = c j.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F
+  Suppose 0 < m and 0 < n and n < m
+  Then ∃ c : Fin m → F, ¬ ∃ x : Fin n → F, ∀ j, ∑ k, A j k ⋅ x k = c j
 Proof
   Choose T ∈ LinearMap (Fin n → F) (Fin m → F) such that
       ∀ x j, T x j = ∑ k, A j k ⋅ x k using system_map

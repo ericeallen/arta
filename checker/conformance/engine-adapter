@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Eric Allen
+# SPDX-License-Identifier: Apache-2.0
+
+from conformance.engine_adapter import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())

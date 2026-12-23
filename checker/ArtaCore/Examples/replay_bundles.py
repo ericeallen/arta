@@ -13,7 +13,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ArtaCore.Examples.check_release import check_published, run_driver
+from ArtaCore.Examples.check_release import check_published, run_cli, run_driver, run_managed
 from ArtaCore.Examples.release_bundles import EXAMPLES, Example, write
 from ArtaCore.Input.check_corpus import after_corpus_check, tracked_text
 
@@ -56,8 +56,13 @@ def prepare_bundle(prototype: Path, example: Example, chapters: dict[str, Path])
                 raise ValueError(f"{name}: source location outside the original listing")
             writer.writerow((" ".join(path.split()), number, lines[number - 1].strip()))
     title = name if example.kind == "parser" else "Axler " + lines[0].split()[1]
-    subprocess.run([sys.executable, ROOT / "scripts/arta_render.py", source, "--text", "--show-justifications",
-                    "--title", f"Arta: {title}", "-o", folder / "rendered.html"], cwd=ROOT, check=True)
+    run_managed(
+        f"replay_bundles:{name}",
+        "arta_render.py",
+        [sys.executable, ROOT / "scripts/arta_render.py", source, "--text", "--show-justifications",
+         "--title", f"Arta: {title}", "-o", folder / "rendered.html"],
+        cwd=ROOT,
+    )
 
 
 def replay(sysroot: Path, output: Path, *, for_release: bool = False) -> None:
@@ -73,7 +78,14 @@ def replay(sysroot: Path, output: Path, *, for_release: bool = False) -> None:
         prototype = run / ".cache/prototype"
         for example in EXAMPLES:
             prepare_bundle(prototype, example, chapters)
-        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        commit = run_managed(
+            "replay_bundles",
+            "git rev-parse",
+            ["git", "rev-parse", "HEAD"],
+            cwd=ROOT,
+            stdout=subprocess.PIPE,
+            timeout=30.0,
+        ).decode().strip()
         descriptions = json.loads(Path(__file__).with_name("manuscript-notes.json").read_bytes())
         write(output, commit, descriptions, prototype, for_release=for_release)
 
@@ -84,4 +96,5 @@ if __name__ == "__main__":
     parser.add_argument("--for-release", action="store_true",
                         help="make documentation links relative to the release's examples directory")
     args = parser.parse_args()
-    after_corpus_check(ROOT, lambda sysroot: replay(sysroot, args.output.resolve(), for_release=args.for_release))
+    sys.exit(run_cli(lambda: after_corpus_check(
+        ROOT, lambda sysroot: replay(sysroot, args.output.resolve(), for_release=args.for_release))))

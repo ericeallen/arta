@@ -19,9 +19,9 @@ open Arta.Almanac.Combinatorics Arta.Almanac.FiniteSets Arta.Almanac.FiniteSums
 variable {I C : Type} [Fintype I]
 
 Lemma hammingDist_flip_self
-  Let x : I → Bool.
-  Let i ∈ I.
-  Then hammingDist x (flip x {i}) = 1.
+  Let x : I → Bool
+  Let i ∈ I
+  Then hammingDist x (flip x {i}) = 1
 Proof
   We claim that ∀ j, j ∈ (Finset.univ.filter fun j ↦ x j ≠ flip x {i} j) ↔ j ∈ ({i} : Finset I)
     Let j ∈ I
@@ -42,9 +42,9 @@ Proof
     := by rw [hammingDist, this, finite_card_singleton]
 
 Lemma hammingDist_le_flip_add_one
-  Let x, z : I → Bool.
-  Let i ∈ I.
-  Then hammingDist x z ≤ hammingDist (flip x {i}) z + 1.
+  Let x, z : I → Bool
+  Let i ∈ I
+  Then hammingDist x z ≤ hammingDist (flip x {i}) z + 1
 Proof
   By hamming_triangle, hammingDist x z ≤ hammingDist x (flip x {i}) + hammingDist (flip x {i}) z
     := hamming_triangle x _ z
@@ -54,9 +54,9 @@ Proof
     := by omega
 
 Lemma hammingDist_flip_le_add_one
-  Let x, z : I → Bool.
-  Let i ∈ I.
-  Then hammingDist (flip x {i}) z ≤ hammingDist x z + 1.
+  Let x, z : I → Bool
+  Let i ∈ I
+  Then hammingDist (flip x {i}) z ≤ hammingDist x z + 1
 Proof
   By hammingDist_le_flip_add_one, hammingDist (flip x {i}) z ≤ hammingDist (flip (flip x {i}) {i}) z + 1
     := hammingDist_le_flip_add_one _ z i
@@ -64,10 +64,10 @@ Proof
     := by rw [flip_flip] at this; exact this
 
 Lemma hammingDist_flip_eq_add_one
-  Let x, z : I → Bool.
-  Let i ∈ I.
-  Suppose x i = z i.
-  Then hammingDist (flip x {i}) z = hammingDist x z + 1.
+  Let x, z : I → Bool
+  Let i ∈ I
+  Suppose x i = z i
+  Then hammingDist (flip x {i}) z = hammingDist x z + 1
 Proof
   We have i ∉ Finset.univ.filter (fun j ↦ x j ≠ z j)
     := by simp only [member_filter, member_univ, true_and, ‹x i = z i›, ne_self_iff_false, not_false_eq_true]
@@ -97,23 +97,23 @@ def ballPredicate [Fintype C] (centers : C → I → Bool) (R : ℕ)
   decide (∃ c, hammingDist x (centers c) ≤ R)
 
 Lemma ballPredicate_eq_true
-  Suppose Fintype C.
-  Let centers : C → I → Bool.
-  Let R ∈ ℕ.
-  Let x : I → Bool.
-  Then ballPredicate centers R x = true ↔ ∃ c, hammingDist x (centers c) ≤ R.
+  Suppose Fintype C
+  Let centers : C → I → Bool
+  Let R ∈ ℕ
+  Let x : I → Bool
+  Then ballPredicate centers R x = true ↔ ∃ c, hammingDist x (centers c) ≤ R
 Proof
   By the definition of ballPredicate, ballPredicate centers R x = true ↔ ∃ c, hammingDist x (centers c) ≤ R, as desired
     := by simp only [ballPredicate, decide_eq_true_eq]
 
 Lemma ballPredicate_nested
-  Suppose Fintype C.
-  Let centers : C → I → Bool.
-  Let R, S ∈ ℕ.
-  Suppose R ≤ S.
-  Let x : I → Bool.
-  Suppose ballPredicate centers R x = true.
-  Then ballPredicate centers S x = true.
+  Suppose Fintype C
+  Let centers : C → I → Bool
+  Let R, S ∈ ℕ
+  Suppose R ≤ S
+  Let x : I → Bool
+  Suppose ballPredicate centers R x = true
+  Then ballPredicate centers S x = true
 Proof
   By ballPredicate_eq_true, choose c such that hammingDist x (centers c) ≤ R
     := (ballPredicate_eq_true centers R x).mp ‹ballPredicate centers R x = true›
@@ -123,14 +123,14 @@ Proof
     := (ballPredicate_eq_true centers S x).mpr ⟨c, this⟩
 
 Lemma ballPredicate_zero_flip
-  Suppose Fintype C.
-  Let centers : C → I → Bool.
-  Let R ∈ ℕ.
-  Let x : I → Bool.
-  Let i ∈ I.
-  Suppose ballPredicate centers R x = false.
-  Suppose ballPredicate centers R (flip x {i}) = true.
-  Then ∃ c, hammingDist x (centers c) = R + 1 ∧ x i ≠ centers c i.
+  Suppose Fintype C
+  Let centers : C → I → Bool
+  Let R ∈ ℕ
+  Let x : I → Bool
+  Let i ∈ I
+  Suppose ballPredicate centers R x = false
+  Suppose ballPredicate centers R (flip x {i}) = true
+  Then ∃ c, hammingDist x (centers c) = R + 1 ∧ x i ≠ centers c i
 Proof
   By ballPredicate_eq_true, choose c such that hammingDist (flip x {i}) (centers c) ≤ R
     := (ballPredicate_eq_true centers R _).mp ‹ballPredicate centers R (flip x {i}) = true›
@@ -153,14 +153,14 @@ Proof
     := ⟨c, ‹hammingDist x (centers c) = R + 1›, this⟩
 
 Lemma near_center_unique
-  Let centers : C → I → Bool.
-  Let R ∈ ℕ.
-  Suppose ∀ a b, a ≠ b → 2 ⋅ (R + 1) < hammingDist (centers a) (centers b).
-  Let x : I → Bool.
-  Let a, b ∈ C.
-  Suppose hammingDist x (centers a) ≤ R + 1.
-  Suppose hammingDist x (centers b) ≤ R + 1.
-  Then a = b.
+  Let centers : C → I → Bool
+  Let R ∈ ℕ
+  Suppose ∀ a b, a ≠ b → 2 ⋅ (R + 1) < hammingDist (centers a) (centers b)
+  Let x : I → Bool
+  Let a, b ∈ C
+  Suppose hammingDist x (centers a) ≤ R + 1
+  Suppose hammingDist x (centers b) ≤ R + 1
+  Then a = b
 Proof
   By hamming_triangle, hammingDist (centers a) (centers b) ≤ hammingDist (centers a) x + hammingDist x (centers b)
     := hamming_triangle (centers a) x (centers b)
@@ -175,13 +175,13 @@ Proof
     := by omega
 
 Lemma ballPredicate_sensitivityAt_zero_le
-  Suppose Fintype C.
-  Let centers : C → I → Bool.
-  Let R ∈ ℕ.
-  Suppose ∀ a b, a ≠ b → 2 ⋅ (R + 1) < hammingDist (centers a) (centers b).
-  Let x : I → Bool.
-  Suppose ballPredicate centers R x = false.
-  Then sensitivityAt (ballPredicate centers R) x ≤ R + 1.
+  Suppose Fintype C
+  Let centers : C → I → Bool
+  Let R ∈ ℕ
+  Suppose ∀ a b, a ≠ b → 2 ⋅ (R + 1) < hammingDist (centers a) (centers b)
+  Let x : I → Bool
+  Suppose ballPredicate centers R x = false
+  Then sensitivityAt (ballPredicate centers R) x ≤ R + 1
 Proof
   Let sensitive = fun i ↦ ballPredicate centers R (flip x {i}) ≠ ballPredicate centers R x
   Let A = Finset.univ.filter sensitive
@@ -225,14 +225,14 @@ Proof
       := by omega
 
 Lemma ballPredicate_no_joint_zero
-  Suppose Fintype C.
-  Let centers : C → I → Bool.
-  Let R, S ∈ ℕ.
-  Suppose R < S.
-  Let x : I → Bool.
-  Let i ∈ I.
-  Suppose ballPredicate centers S x = false.
-  Then ballPredicate centers R (flip x {i}) ≠ true.
+  Suppose Fintype C
+  Let centers : C → I → Bool
+  Let R, S ∈ ℕ
+  Suppose R < S
+  Let x : I → Bool
+  Let i ∈ I
+  Suppose ballPredicate centers S x = false
+  Then ballPredicate centers R (flip x {i}) ≠ true
 Proof
   Suppose ballPredicate centers R (flip x {i}) = true
   By ballPredicate_eq_true, choose c such that hammingDist (flip x {i}) (centers c) ≤ R
@@ -247,14 +247,14 @@ Proof
     := by rw [‹ballPredicate centers S x = false›]; exact Bool.false_ne_true
 
 Lemma ballPredicate_no_joint_one
-  Suppose Fintype C.
-  Let centers : C → I → Bool.
-  Let R, S ∈ ℕ.
-  Suppose R < S.
-  Let x : I → Bool.
-  Let i ∈ I.
-  Suppose ballPredicate centers R x = true.
-  Then ballPredicate centers S (flip x {i}) ≠ false.
+  Suppose Fintype C
+  Let centers : C → I → Bool
+  Let R, S ∈ ℕ
+  Suppose R < S
+  Let x : I → Bool
+  Let i ∈ I
+  Suppose ballPredicate centers R x = true
+  Then ballPredicate centers S (flip x {i}) ≠ false
 Proof
   Suppose ballPredicate centers S (flip x {i}) = false
   By ballPredicate_eq_true, choose c such that hammingDist x (centers c) ≤ R
@@ -273,12 +273,12 @@ def nearestDistance [Fintype C] [Nonempty C] (centers : C → I → Bool)
   Finset.univ.inf' univ_nonempty (fun c ↦ hammingDist x (centers c))
 
 Lemma ballPredicate_eq_nearestDistance
-  Suppose Fintype C.
-  Suppose Nonempty C.
-  Let centers : C → I → Bool.
-  Let R ∈ ℕ.
-  Let x : I → Bool.
-  Then ballPredicate centers R x = decide (nearestDistance centers x ≤ R).
+  Suppose Fintype C
+  Suppose Nonempty C
+  Let centers : C → I → Bool
+  Let R ∈ ℕ
+  Let x : I → Bool
+  Then ballPredicate centers R x = decide (nearestDistance centers x ≤ R)
 Proof
   By finite_minimum_le_iff, nearestDistance centers x ≤ R ↔ ∃ c, hammingDist x (centers c) ≤ R
     := finite_minimum_le_iff (fun c ↦ hammingDist x (centers c)) R
@@ -286,12 +286,12 @@ Proof
     := by simp only [ballPredicate, this]
 
 Lemma nearestDistance_le_flip_add_one
-  Suppose Fintype C.
-  Suppose Nonempty C.
-  Let centers : C → I → Bool.
-  Let x : I → Bool.
-  Let i ∈ I.
-  Then nearestDistance centers x ≤ nearestDistance centers (flip x {i}) + 1.
+  Suppose Fintype C
+  Suppose Nonempty C
+  Let centers : C → I → Bool
+  Let x : I → Bool
+  Let i ∈ I
+  Then nearestDistance centers x ≤ nearestDistance centers (flip x {i}) + 1
 Proof
   By finite_minimum_attained, choose c such that
     hammingDist (flip x {i}) (centers c) = nearestDistance centers (flip x {i})
@@ -305,12 +305,12 @@ Proof
     := by omega
 
 Lemma nearestDistance_one_bit_lipschitz
-  Suppose Fintype C.
-  Suppose Nonempty C.
-  Let centers : C → I → Bool.
-  Let x : I → Bool.
-  Let i ∈ I.
-  Then |(nearestDistance centers x : ℤ) - (nearestDistance centers (flip x {i}) : ℤ)| ≤ 1.
+  Suppose Fintype C
+  Suppose Nonempty C
+  Let centers : C → I → Bool
+  Let x : I → Bool
+  Let i ∈ I
+  Then |(nearestDistance centers x : ℤ) - (nearestDistance centers (flip x {i}) : ℤ)| ≤ 1
 Proof
   By nearestDistance_le_flip_add_one,
     nearestDistance centers x ≤ nearestDistance centers (flip x {i}) + 1

@@ -12,23 +12,23 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 -- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
 -- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
-Throughout, we think of ℝ as a subfield of F.
-Throughout, let V be an inner product space over F.
-Throughout, let W be an inner product space over F.
+Throughout, we think of ℝ as a subfield of F
+Throughout, let V be an inner product space over F
+Throughout, let W be an inner product space over F
 
 Definition 7.44 IsIsometry (isometry)
-  Let S be a linear map from V to W.
-  S is an isometry iff ∀ v : V, ‖S v‖ = ‖v‖.
+  Let S be a linear map from V to W
+  S is an isometry iff ∀ v : V, ‖S v‖ = ‖v‖
 
 Theorem matrix_entry_inner
-  Let S be a linear map from V to W.
-  Let n, m ∈ ℕ and e : Fin n → V and f : Fin m → W.
-  Suppose e is a basis of V.
-  Suppose IsOrthonormalBasis Set.univ f.
-  Then ∀ j k, matrixOf S e f j k = ⟪S (e k), f j⟫.
+  Let S be a linear map from V to W
+  Let n, m ∈ ℕ and e : Fin n → V and f : Fin m → W
+  Suppose e is a basis of V
+  Suppose IsOrthonormalBasis Set.univ f
+  Then ∀ j k, matrixOf S e f j k = ⟪S (e k), f j⟫
 Proof
   Let j ∈ Fin m
   Let k ∈ Fin n
@@ -46,11 +46,11 @@ Proof
     := congrFun this j
 
 Theorem inner_matrix_columns
-  Let S be a linear map from V to W.
-  Let n, m ∈ ℕ and e : Fin n → V and f : Fin m → W.
-  Suppose e is a basis of V.
-  Suppose IsOrthonormalBasis Set.univ f.
-  Then ∀ j k, ⟪S (e j), S (e k)⟫ = InnerProductSpace.inner_product (self := euclideanInnerSpace m) (col (matrixOf S e f) j) (col (matrixOf S e f) k).
+  Let S be a linear map from V to W
+  Let n, m ∈ ℕ and e : Fin n → V and f : Fin m → W
+  Suppose e is a basis of V
+  Suppose IsOrthonormalBasis Set.univ f
+  Then ∀ j k, ⟪S (e j), S (e k)⟫ = InnerProductSpace.inner_product (self := euclideanInnerSpace m) (col (matrixOf S e f) j) (col (matrixOf S e f) k)
 Proof
   Let j, k ∈ Fin n
   We have ⟪S (e j), S (e k)⟫ = ∑ i, ⟪S (e j), f i⟫ ⋅ star ⟪S (e k), f i⟫ using 6.30
@@ -69,11 +69,11 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun i _ ↦ this i)
 
 Theorem isometry_of_orthonormal_images
-  Let S be a linear map from V to W.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose IsOrthonormalBasis Set.univ e.
-  Suppose (fun k ↦ S (e k)) is orthonormal.
-  Then S is an isometry.
+  Let S be a linear map from V to W
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose IsOrthonormalBasis Set.univ e
+  Suppose (fun k ↦ S (e k)) is orthonormal
+  Then S is an isometry
 Proof
   Let v ∈ V
   Define a = fun k ↦ ⟪v, e k⟫
@@ -102,12 +102,12 @@ Proof
     := by nlinarith
 
 Theorem adjoint_twice
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let S be a linear map from V to W.
-  Then adjoint (adjoint S) = S.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let S be a linear map from V to W
+  Then adjoint (adjoint S) = S
 Proof
   By 7.5, adjoint (adjoint S) = S
     := (adjoint_properties (U := V) ‹IsFiniteDimensional V›
@@ -115,12 +115,12 @@ Proof
       ‹W ≠ {0}› ‹IsFiniteDimensional V› S).2.2.1
 
 Theorem adjoint_gram_selfAdjoint
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let S be a linear map from V to W.
-  Then (adjoint S ⋅ S) is self-adjoint.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let S be a linear map from V to W
+  Then (adjoint S ⋅ S) is self-adjoint
 Proof
   We have adjoint (adjoint S ⋅ S) = adjoint S ⋅ adjoint (adjoint S) using 7.5
     := (adjoint_properties (U := V) ‹IsFiniteDimensional V›
@@ -134,11 +134,11 @@ Proof
       ‹adjoint (adjoint S ⋅ S) = adjoint S ⋅ adjoint (adjoint S)›, this]
 
 Theorem selfAdjoint_identity_difference
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is self-adjoint.
-  Then (I + (-1 : F) • T) is self-adjoint.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is self-adjoint
+  Then (I + (-1 : F) • T) is self-adjoint
 Proof
   We have adjoint (I + (-1 : F) • T) = adjoint I + adjoint ((-1 : F) • T) using 7.5
     := (adjoint_properties (U := V) ‹IsFiniteDimensional V›
@@ -159,20 +159,20 @@ Proof
       conjugate_neg_one, ← ‹IsSelfAdjoint T›]
 
 Theorem 7.49 isometry_characterizations (characterizations of isometries)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let S be a linear map from V to W.
-  Let n, m ∈ ℕ and e : Fin n → V and f : Fin m → W.
-  Suppose IsOrthonormalBasis V e.
-  Suppose IsOrthonormalBasis W f.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let S be a linear map from V to W
+  Let n, m ∈ ℕ and e : Fin n → V and f : Fin m → W
+  Suppose IsOrthonormalBasis V e
+  Suppose IsOrthonormalBasis W f
   Then the following are equivalent:
     (a) S is an isometry;
     (b) adjoint S ⋅ S = I;
     (c) ∀ u v : V, ⟪S u, S v⟫ = ⟪u, v⟫;
     (d) (fun k ↦ S (e k)) is orthonormal;
-    (e) (col (matrixOf S e f)) is orthonormal.
+    (e) (col (matrixOf S e f)) is orthonormal
 Proof
   Define images = fun k ↦ S (e k)
   First suppose (a) holds
@@ -263,14 +263,14 @@ Proof
       := isometry_of_orthonormal_images ‹IsOrthonormalBasis Set.univ e› this
 
 Definition 7.51 IsUnitary (unitary operator)
-  Let S be a linear map from V to V.
-  S is unitary iff S is invertible ∧ S is an isometry.
+  Let S be a linear map from V to V
+  S is unitary iff S is invertible ∧ S is an isometry
 
 Theorem isometry_invertible
-  Suppose V is finite-dimensional.
-  Let S be a linear map from V to V.
-  Suppose S is an isometry.
-  Then S is invertible.
+  Suppose V is finite-dimensional
+  Let S be a linear map from V to V
+  Suppose S is an isometry
+  Then S is invertible
 Proof
   We claim that ∀ v : V, v ≠ 0 → S v ≠ 0
     Let v ∈ V
@@ -287,8 +287,8 @@ Proof
     := invertible_of_nonzero ‹IsFiniteDimensional V› this
 
 Theorem coordinate_basis_orthonormal
-  Let n ∈ ℕ.
-  Then IsOrthonormalBasis (Set.univ : Set (Fin n → F)) (col (identity_matrix n)).
+  Let n ∈ ℕ
+  Then IsOrthonormalBasis (Set.univ : Set (Fin n → F)) (col (identity_matrix n))
 Proof
   Define e = col (identity_matrix (F := F) n)
   We claim that e is a basis of (Set.univ : Set (Fin n → F))
@@ -337,8 +337,8 @@ Proof
     := ⟨this, ‹IsBasis e Set.univ›⟩
 
 Theorem coordinate_space_dimension
-  Let n ∈ ℕ.
-  Then (Set.univ : Set (Fin n → F)) is finite-dimensional ∧ dim (Set.univ : Set (Fin n → F)) = n.
+  Let n ∈ ℕ
+  Then (Set.univ : Set (Fin n → F)) is finite-dimensional ∧ dim (Set.univ : Set (Fin n → F)) = n
 Proof
   Define e = col (identity_matrix (F := F) n)
   We have (col (identity_matrix n)) is a basis of (Set.univ : Set (Fin n → F))
@@ -352,9 +352,9 @@ Proof
     := ⟨‹IsFiniteDimensional (Set.univ : Set (Fin n → F))›, this⟩
 
 Theorem orthonormal_conjugate_coordinates
-  Let m, n ∈ ℕ and e : Fin m → Fin n → F.
-  Suppose e is orthonormal.
-  Then (fun j i ↦ star (e j i)) is orthonormal.
+  Let m, n ∈ ℕ and e : Fin m → Fin n → F
+  Suppose e is orthonormal
+  Then (fun j i ↦ star (e j i)) is orthonormal
 Proof
   Define d = fun j i ↦ star (e j i)
   Let j, k ∈ Fin m
@@ -382,9 +382,9 @@ Proof
         ‹IsOrthonormal e› j k, ite_eq_right this, conjugate_zero]
 
 Theorem square_orthonormal_basis
-  Let n ∈ ℕ and e : Fin n → Fin n → F.
-  Suppose e is orthonormal.
-  Then IsOrthonormalBasis Set.univ e.
+  Let n ∈ ℕ and e : Fin n → Fin n → F
+  Suppose e is orthonormal
+  Then IsOrthonormalBasis Set.univ e
 Proof
   We have (Set.univ : Set (Fin n → F)) is finite-dimensional ∧ dim (Set.univ : Set (Fin n → F)) = n
       using coordinate_space_dimension
@@ -393,10 +393,10 @@ Proof
     := orthonormal_length_dim this.1 ‹IsOrthonormal e› this.2.symm
 
 Theorem left_inverse_equals_inverse
-  Let S and A be linear maps from V to V.
-  Suppose S is invertible.
-  Suppose A ⋅ S = I.
-  Then A = inverse S.
+  Let S and A be linear maps from V to V
+  Suppose S is invertible
+  Suppose A ⋅ S = I
+  Then A = inverse S
 Proof
   We have S ⋅ inverse S = I using 3.61
     := ((inverse_spec S).1 ‹IsInvertible S›).2
@@ -413,11 +413,11 @@ Proof
     := linear_map_ext this
 
 Theorem unitary_adjoint_products
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let S be a linear map from V to V.
-  Suppose S is unitary.
-  Then adjoint S ⋅ S = I ∧ S ⋅ adjoint S = I.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let S be a linear map from V to V
+  Suppose S is unitary
+  Then adjoint S ⋅ S = I ∧ S ⋅ adjoint S = I
 Proof
   Choose n ∈ ℕ such that ∃ e : Fin n → V, IsOrthonormalBasis Set.univ e using 6.35
     := exists_orthonormalBasis ‹IsFiniteDimensional V›
@@ -438,11 +438,11 @@ Proof
     := ⟨‹adjoint S ⋅ S = I›, this⟩
 
 Theorem unitary_adjoint
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let S be a linear map from V to V.
-  Suppose S is unitary.
-  Then (adjoint S) is unitary.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let S be a linear map from V to V
+  Suppose S is unitary
+  Then (adjoint S) is unitary
 Proof
   Choose n ∈ ℕ such that ∃ e : Fin n → V, IsOrthonormalBasis Set.univ e using 6.35
     := exists_orthonormalBasis ‹IsFiniteDimensional V›
@@ -470,12 +470,12 @@ Proof
     := ⟨this, ‹IsIsometry (adjoint S)›⟩
 
 Theorem rows_orthonormal_iff_adjoint_columns
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let S be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose IsOrthonormalBasis Set.univ e.
-  Then (row (ℳ(S, e))) is orthonormal ↔ (col (ℳ(adjoint S, e))) is orthonormal.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let S be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose IsOrthonormalBasis Set.univ e
+  Then (row (ℳ(S, e))) is orthonormal ↔ (col (ℳ(adjoint S, e))) is orthonormal
 Proof
   Define d = fun j i ↦ star (col (ℳ(adjoint S, e)) j i)
   We have ℳ(adjoint S, e) = conjTranspose (ℳ(S, e)) using 7.9
@@ -505,18 +505,18 @@ Proof
       := by rw [← this]; exact ‹IsOrthonormal d›
 
 Theorem 7.53 unitary_characterizations (characterizations of unitary operators)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let S be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose IsOrthonormalBasis V e.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let S be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose IsOrthonormalBasis V e
   Then the following are equivalent:
     (a) S is unitary;
     (b) adjoint S ⋅ S = I ∧ S ⋅ adjoint S = I;
     (c) S is invertible ∧ inverse S = adjoint S;
     (d) IsOrthonormalBasis V (fun k ↦ S (e k));
     (e) IsOrthonormalBasis (Set.univ : Set (Fin n → F)) (row (ℳ(S, e)));
-    (f) (adjoint S) is unitary.
+    (f) (adjoint S) is unitary
 Proof
   Define images = fun k ↦ S (e k)
   First suppose (a) holds
@@ -607,13 +607,13 @@ Proof
       := by rw [← this]; exact ‹IsUnitary (adjoint (adjoint S))›
 
 Theorem 7.54 unitary_eigenvalue_abs (eigenvalues of unitary operators have absolute value one)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let S be a linear map from V to V.
-  Suppose S is unitary.
-  Let a ∈ F.
-  Suppose a is an eigenvalue of S.
-  Then ‖a‖ = 1.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let S be a linear map from V to V
+  Suppose S is unitary
+  Let a ∈ F
+  Suppose a is an eigenvalue of S
+  Then ‖a‖ = 1
 Proof
   Choose v ∈ V such that v ≠ 0 ∧ S v = a • v
     := ‹eigenvalue a S›
@@ -629,10 +629,10 @@ Proof
     := by nlinarith
 
 Theorem orthonormal_scaled_unit
-  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F.
-  Suppose e is orthonormal.
-  Suppose ∀ k, ‖a k‖ = 1.
-  Then (fun k ↦ a k • e k) is orthonormal.
+  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F
+  Suppose e is orthonormal
+  Suppose ∀ k, ‖a k‖ = 1
+  Then (fun k ↦ a k • e k) is orthonormal
 Proof
   Let j, k ∈ Fin n
   We have ⟪a j • e j, a k • e k⟫ = a j ⋅ star (a k) ⋅ ⟪e j, e k⟫
@@ -653,13 +653,13 @@ Proof
         ‹IsOrthonormal e› j k, ite_eq_right this]; ring
 
 Theorem 7.55 unitary_complex (unitary operators on complex inner product spaces)
-  Let U be an inner product space over ℂ.
-  Suppose U is finite-dimensional.
-  Suppose U ≠ {0}.
-  Let S be a linear map from U to U.
+  Let U be an inner product space over ℂ
+  Suppose U is finite-dimensional
+  Suppose U ≠ {0}
+  Let S be a linear map from U to U
   Then S is unitary ↔ ∃ n : ℕ, ∃ e : Fin n → U, ∃ a : Fin n → ℂ,
     IsOrthonormalBasis (F := ℂ) U e ∧
-      ∀ k, (e k) is an eigenvector of S with eigenvalue (a k) ∧ ‖a k‖ = 1.
+      ∀ k, (e k) is an eigenvector of S with eigenvalue (a k) ∧ ‖a k‖ = 1
 Proof
   First suppose S is unitary
     Choose m ∈ ℕ such that ∃ f : Fin m → U, IsOrthonormalBasis (F := ℂ) Set.univ f using 6.35
@@ -738,12 +738,12 @@ Proof
       := ⟨this, ‹IsIsometry S›⟩
 
 Definition 7.56 IsUnitaryMatrix (unitary matrix)
-  Let n ∈ ℕ and Q : Fin n → Fin n → F.
-  Q is a unitary matrix iff (col Q) is orthonormal.
+  Let n ∈ ℕ and Q : Fin n → Fin n → F
+  Q is a unitary matrix iff (col Q) is orthonormal
 
 Theorem matrix_vec_combination
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F and v : Fin n → F.
-  Then matrix_vec A v = ∑ k, v k • col A k.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F and v : Fin n → F
+  Then matrix_vec A v = ∑ k, v k • col A k
 Proof
   It suffices to show that ∀ j : Fin m, matrix_vec A v j = (∑ k, v k • col A k) j
     := funext
@@ -760,10 +760,10 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun k _ ↦ this k)
 
 Theorem matrix_linear_action
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F
   Then ∃ S : LinearMap (Fin n → F) (Fin m → F),
     (∀ v, S v = matrix_vec A v) ∧
-      matrixOf S (col (identity_matrix n)) (col (identity_matrix m)) = A.
+      matrixOf S (col (identity_matrix n)) (col (identity_matrix m)) = A
 Proof
   Define e = col (identity_matrix (F := F) n)
   Define f = col (identity_matrix (F := F) m)
@@ -807,9 +807,9 @@ Proof
     := ⟨S, ‹∀ v : Fin n → F, S v = matrix_vec A v›, this⟩
 
 Theorem matrix_identity_in_basis
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Then ℳ((I (V := V)), e) = identity_matrix n.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Then ℳ((I (V := V)), e) = identity_matrix n
 Proof
   We claim that ∀ k : Fin n, I (e k) = ∑ j, identity_matrix n j k • e j
     Let k ∈ Fin n
@@ -823,9 +823,9 @@ Proof
     := (matrixOf_characterization ‹IsBasis e Set.univ› ‹IsBasis e Set.univ› this).symm
 
 Theorem coordinate_space_nonzero
-  Let n ∈ ℕ.
-  Suppose 0 < n.
-  Then (Set.univ : Set (Fin n → F)) ≠ {0}.
+  Let n ∈ ℕ
+  Suppose 0 < n
+  Then (Set.univ : Set (Fin n → F)) ≠ {0}
 Proof
   Suppose for a contradiction that (Set.univ : Set (Fin n → F)) = {0}
   We have (fun _ : Fin n ↦ 1) ∈ (Set.univ : Set (Fin n → F))
@@ -838,14 +838,14 @@ Proof
     := by norm_num
 
 Theorem unitary_matrix_products
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let S be a linear map from V to V.
-  Suppose S is unitary.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose IsOrthonormalBasis Set.univ e.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let S be a linear map from V to V
+  Suppose S is unitary
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose IsOrthonormalBasis Set.univ e
   Then matrix_product (conjTranspose (ℳ(S, e))) (ℳ(S, e)) = identity_matrix n ∧
-    matrix_product (ℳ(S, e)) (conjTranspose (ℳ(S, e))) = identity_matrix n.
+    matrix_product (ℳ(S, e)) (conjTranspose (ℳ(S, e))) = identity_matrix n
 Proof
   We have adjoint S ⋅ S = I ∧ S ⋅ adjoint S = I using unitary_adjoint_products
     := unitary_adjoint_products ‹IsFiniteDimensional V›
@@ -881,13 +881,13 @@ Proof
     := ⟨‹matrix_product (conjTranspose (ℳ(S, e))) (ℳ(S, e)) = identity_matrix n›, this⟩
 
 Theorem isometry_of_matrix_gram
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let S be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose IsOrthonormalBasis Set.univ e.
-  Suppose matrix_product (conjTranspose (ℳ(S, e))) (ℳ(S, e)) = identity_matrix n.
-  Then S is an isometry.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let S be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose IsOrthonormalBasis Set.univ e
+  Suppose matrix_product (conjTranspose (ℳ(S, e))) (ℳ(S, e)) = identity_matrix n
+  Then S is an isometry
 Proof
   We have ℳ(adjoint S, e) = conjTranspose (ℳ(S, e)) using 7.9
     := matrix_adjoint ‹IsFiniteDimensional V› ‹V ≠ {0}›
@@ -914,13 +914,13 @@ Proof
     := this.mpr ‹adjoint S ⋅ S = I›
 
 Theorem 7.57 unitaryMatrix_characterizations (characterizations of unitary matrices)
-  Let n ∈ ℕ and Q : Fin n → Fin n → F.
+  Let n ∈ ℕ and Q : Fin n → Fin n → F
   Then the following are equivalent:
     (a) Q is a unitary matrix;
     (b) (row Q) is orthonormal;
     (c) ∀ v : Fin n → F, ‖matrix_vec Q v‖ = ‖v‖;
     (d) matrix_product (conjTranspose Q) Q = identity_matrix n ∧
-      matrix_product Q (conjTranspose Q) = identity_matrix n.
+      matrix_product Q (conjTranspose Q) = identity_matrix n
 Proof
   We consider the cases n = 0 and 0 < n
     := by omega
@@ -1061,8 +1061,8 @@ Proof
         := by rw [← ‹ℳ(S, e) = Q›]; exact this
 
 Theorem inner_finset_sum_left
-  Let n ∈ ℕ and S : Finset (Fin n) and u : Fin n → V and v ∈ V.
-  Then ⟪∑ k ∈ S, u k, v⟫ = ∑ k ∈ S, ⟪u k, v⟫.
+  Let n ∈ ℕ and S : Finset (Fin n) and u : Fin n → V and v ∈ V
+  Then ⟪∑ k ∈ S, u k, v⟫ = ∑ k ∈ S, ⟪u k, v⟫
 Proof
   We have ⟪0, v⟫ = 0 using 6.6
     := inner_basic.2.1 v
@@ -1071,8 +1071,8 @@ Proof
       this (fun x y ↦ inner_add_left x y v)
 
 Theorem inner_combination_left
-  Let n ∈ ℕ and u : Fin n → V and a : Fin n → F and v ∈ V.
-  Then ⟪∑ k, a k • u k, v⟫ = ∑ k, a k ⋅ ⟪u k, v⟫.
+  Let n ∈ ℕ and u : Fin n → V and a : Fin n → F and v ∈ V
+  Then ⟪∑ k, a k • u k, v⟫ = ∑ k, a k ⋅ ⟪u k, v⟫
 Proof
   We have ⟪∑ k, a k • u k, v⟫ = ∑ k, ⟪a k • u k, v⟫ using inner_finset_sum_left
     := inner_finset_sum_left Finset.univ (fun k ↦ a k • u k) v
@@ -1086,10 +1086,10 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun k _ ↦ this k)
 
 Theorem orthonormal_combination_coefficient
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is orthonormal.
-  Let a : Fin n → F and j ∈ Fin n.
-  Then ⟪∑ k, a k • e k, e j⟫ = a j.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is orthonormal
+  Let a : Fin n → F and j ∈ Fin n
+  Then ⟪∑ k, a k • e k, e j⟫ = a j
 Proof
   We claim that ∀ k, a k ⋅ ⟪e k, e j⟫ = if k = j then a j else 0
     Let k ∈ Fin n
@@ -1109,11 +1109,11 @@ Proof
     := by rw [inner_combination_left e a (e j)]; exact this
 
 Theorem orthonormal_prefix_orthogonal
-  Let n ∈ ℕ and e : Fin n → V and k, j ∈ Fin n.
-  Suppose e is orthonormal.
-  Suppose k < j.
-  Let v ∈ span (upTo e k).
-  Then ⟪v, e j⟫ = 0.
+  Let n ∈ ℕ and e : Fin n → V and k, j ∈ Fin n
+  Suppose e is orthonormal
+  Suppose k < j
+  Let v ∈ span (upTo e k)
+  Then ⟪v, e j⟫ = 0
 Proof
   Choose a ∈ Fin n → F such that v = ∑ i, a i • upTo e k i
     := ‹v ∈ span (upTo e k)›
@@ -1137,8 +1137,8 @@ Proof
     := by rw [‹v = ∑ i, a i • upTo e k i›, inner_combination_left]; exact this
 
 Theorem vector_subtract_add
-  Let u, v ∈ V.
-  Then (u - v) + v = u.
+  Let u, v ∈ V
+  Then (u - v) + v = u
 Proof
   We have u - v = u + -v
     := rfl
@@ -1147,8 +1147,8 @@ Proof
       VectorSpace.commutativity (-v) v, inverse_equation, VectorSpace.additive_identity]
 
 Theorem inner_subtract_left
-  Let u, v, w ∈ V.
-  Then ⟪u - v, w⟫ = ⟪u, w⟫ - ⟪v, w⟫.
+  Let u, v, w ∈ V
+  Then ⟪u - v, w⟫ = ⟪u, w⟫ - ⟪v, w⟫
 Proof
   We have ⟪u - v, w⟫ + ⟪v, w⟫ = ⟪u, w⟫ using inner_add_left and vector_subtract_add
     := by rw [← inner_add_left, vector_subtract_add]
@@ -1156,9 +1156,9 @@ Proof
     := by rw [← this]; ring
 
 Theorem normalized_vector_recovered
-  Let v ∈ V.
-  Suppose v ≠ 0.
-  Then (‖v‖ : F) • (((‖v‖ : F)⁻¹) • v) = v.
+  Let v ∈ V
+  Suppose v ≠ 0
+  Then (‖v‖ : F) • (((‖v‖ : F)⁻¹) • v) = v
 Proof
   We have 0 < ‖v‖ using norm_positive
     := norm_positive ‹v ≠ 0›
@@ -1170,10 +1170,10 @@ Proof
 
 @[junk_condition]
 Theorem indexed_norm_square_ne_zero
-  Let n ∈ ℕ and f : Fin n → V.
-  Suppose ∀ k, f k ≠ 0.
-  Let k ∈ Fin n.
-  Then (‖f k‖ : F) ^ 2 ≠ 0.
+  Let n ∈ ℕ and f : Fin n → V
+  Suppose ∀ k, f k ≠ 0
+  Let k ∈ Fin n
+  Then (‖f k‖ : F) ^ 2 ≠ 0
 Proof
   We have (‖f k‖ : F) ≠ 0 using indexed_norm_coe_ne_zero
     := indexed_norm_coe_ne_zero f ‹∀ k, f k ≠ 0› k
@@ -1187,12 +1187,12 @@ Proof
   This is a contradiction
 
 Theorem gram_schmidt_diagonal
-  Let n ∈ ℕ and v, f : Fin n → V.
-  Suppose ∀ k, f k ≠ 0.
+  Let n ∈ ℕ and v, f : Fin n → V
+  Suppose ∀ k, f k ≠ 0
   Suppose ∀ k, f k = v k - ∑ j ∈ Finset.univ.filter (fun j ↦ j < k),
-    (⟪v k, f j⟫ / ‖f j‖ ^ 2) • f j.
-  Suppose (fun k ↦ ((‖f k‖ : F)⁻¹) • f k) is orthonormal.
-  Then ∀ k, ⟪v k, ((‖f k‖ : F)⁻¹) • f k⟫ = ‖f k‖.
+    (⟪v k, f j⟫ / ‖f j‖ ^ 2) • f j
+  Suppose (fun k ↦ ((‖f k‖ : F)⁻¹) • f k) is orthonormal
+  Then ∀ k, ⟪v k, ((‖f k‖ : F)⁻¹) • f k⟫ = ‖f k‖
 Proof
   Define e = fun k ↦ ((‖f k‖ : F)⁻¹) • f k
   We claim that ∀ k, f k = (‖f k‖ : F) • e k
@@ -1233,11 +1233,11 @@ Proof
     := this.symm.trans ‹⟪f k, e k⟫ = ‖f k‖›
 
 Theorem orthonormal_triangular_vectors
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is linearly independent.
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is linearly independent
   Then ∃ e : Fin n → V, e is orthonormal ∧
     (∀ k, span (upTo v k) = span (upTo e k)) ∧
-      ∀ k, im ⟪v k, e k⟫ = 0 ∧ 0 < re ⟪v k, e k⟫.
+      ∀ k, im ⟪v k, e k⟫ = 0 ∧ 0 < re ⟪v k, e k⟫
 Proof
   Choose f ∈ Fin n → V such that (∀ k, f k ≠ 0) ∧
       (∀ k, f k = v k - ∑ j ∈ Finset.univ.filter (fun j ↦ j < k),
@@ -1264,21 +1264,21 @@ Proof
     := ⟨e, orthogonalization.2.2.1, orthogonalization.2.2.2, this⟩
 
 Theorem triangular_column_expansion
-  Let n ∈ ℕ and A, Q, R : Fin n → Fin n → F.
-  Suppose A = matrix_product Q R.
-  Then ∀ k, col A k = ∑ j, R j k • col Q j.
+  Let n ∈ ℕ and A, Q, R : Fin n → Fin n → F
+  Suppose A = matrix_product Q R
+  Then ∀ k, col A k = ∑ j, R j k • col Q j
 Proof
   Let k ∈ Fin n
   Then col A k = ∑ j, R j k • col Q j using 3.51
     := by rw [‹A = matrix_product Q R›]; exact (mul_eq_combinations Q R).1 k
 
 Theorem qr_exists
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Suppose (col A) is linearly independent.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Suppose (col A) is linearly independent
   Then ∃ Q R : Fin n → Fin n → F,
     Q is a unitary matrix ∧ R is upper triangular ∧
       (∀ k, im (R k k) = 0 ∧ 0 < re (R k k)) ∧
-      A = matrix_product Q R.
+      A = matrix_product Q R
 Proof
   Define v = col A
   Choose e ∈ Fin n → (Fin n → F) such that e is orthonormal ∧
@@ -1329,9 +1329,9 @@ Proof
       ‹A = matrix_product Q R›⟩
 
 Theorem vector_add_cancel_right
-  Let u, v, w ∈ V.
-  Suppose u + w = v + w.
-  Then u = v.
+  Let u, v, w ∈ V
+  Suppose u + w = v + w
+  Then u = v
 Proof
   We have (u + w) + -w = (v + w) + -w
     := congrArg (fun z ↦ z + -w) ‹u + w = v + w›
@@ -1340,9 +1340,9 @@ Proof
       inverse_equation, VectorSpace.additive_identity, VectorSpace.additive_identity] at this; exact this
 
 Theorem orthonormal_norm_one
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is orthonormal.
-  Then ∀ k, ‖e k‖ = 1.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is orthonormal
+  Then ∀ k, ‖e k‖ = 1
 Proof
   Let k ∈ Fin n
   We have ‖e k‖ ^ 2 = 1 using norm_square_inner and real_part_one
@@ -1356,12 +1356,12 @@ Proof
     := by nlinarith [‹‖e k‖ ^ 2 = 1›]
 
 Theorem positive_normalized_vectors_unique
-  Let u, v ∈ V and a, b ∈ F.
-  Suppose ‖u‖ = 1 and ‖v‖ = 1.
-  Suppose im a = 0 ∧ 0 < re a.
-  Suppose im b = 0 ∧ 0 < re b.
-  Suppose a • u = b • v.
-  Then u = v.
+  Let u, v ∈ V and a, b ∈ F
+  Suppose ‖u‖ = 1 and ‖v‖ = 1
+  Suppose im a = 0 ∧ 0 < re a
+  Suppose im b = 0 ∧ 0 < re b
+  Suppose a • u = b • v
+  Then u = v
 Proof
   We have re a = a using cast_real_part
     := cast_real_part ‹RCLike.im a = 0 ∧ 0 < RCLike.re a›.1
@@ -1403,14 +1403,14 @@ Proof
       VectorSpace.multiplicative_identity] at this; exact this
 
 Theorem orthonormal_triangular_unique
-  Let n ∈ ℕ and v, e, q : Fin n → V and R, S : Fin n → Fin n → F.
-  Suppose e is orthonormal and q is orthonormal.
-  Suppose R is upper triangular and S is upper triangular.
-  Suppose ∀ k, im (R k k) = 0 ∧ 0 < re (R k k).
-  Suppose ∀ k, im (S k k) = 0 ∧ 0 < re (S k k).
-  Suppose ∀ k, v k = ∑ j, R j k • e j.
-  Suppose ∀ k, v k = ∑ j, S j k • q j.
-  Then e = q.
+  Let n ∈ ℕ and v, e, q : Fin n → V and R, S : Fin n → Fin n → F
+  Suppose e is orthonormal and q is orthonormal
+  Suppose R is upper triangular and S is upper triangular
+  Suppose ∀ k, im (R k k) = 0 ∧ 0 < re (R k k)
+  Suppose ∀ k, im (S k k) = 0 ∧ 0 < re (S k k)
+  Suppose ∀ k, v k = ∑ j, R j k • e j
+  Suppose ∀ k, v k = ∑ j, S j k • q j
+  Then e = q
 Proof
   We claim that ∀ m : ℕ, ∀ k : Fin n, k.val = m → e k = q k
     Let m ∈ ℕ
@@ -1491,13 +1491,13 @@ Proof
     := funext (fun k ↦ this k.val k rfl)
 
 Theorem qr_unique
-  Let n ∈ ℕ and A, Q, R, P, S : Fin n → Fin n → F.
-  Suppose Q is a unitary matrix and P is a unitary matrix.
-  Suppose R is upper triangular and S is upper triangular.
-  Suppose ∀ k, im (R k k) = 0 ∧ 0 < re (R k k).
-  Suppose ∀ k, im (S k k) = 0 ∧ 0 < re (S k k).
-  Suppose A = matrix_product Q R and A = matrix_product P S.
-  Then Q = P ∧ R = S.
+  Let n ∈ ℕ and A, Q, R, P, S : Fin n → Fin n → F
+  Suppose Q is a unitary matrix and P is a unitary matrix
+  Suppose R is upper triangular and S is upper triangular
+  Suppose ∀ k, im (R k k) = 0 ∧ 0 < re (R k k)
+  Suppose ∀ k, im (S k k) = 0 ∧ 0 < re (S k k)
+  Suppose A = matrix_product Q R and A = matrix_product P S
+  Then Q = P ∧ R = S
 Proof
   We have ∀ k, col A k = ∑ j, R j k • col Q j using triangular_column_expansion
     := triangular_column_expansion ‹A = matrix_product Q R›
@@ -1538,12 +1538,12 @@ Proof
     := ⟨‹Q = P›, Arta.Almanac.Functions.equal_two_variables this⟩
 
 Theorem 7.58 qr_factorization (QR factorization)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Suppose (col A) is linearly independent.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Suppose (col A) is linearly independent
   Then ∃! p : (Fin n → Fin n → F) × (Fin n → Fin n → F),
     p.1 is a unitary matrix ∧ p.2 is upper triangular ∧
       (∀ k, im (p.2 k k) = 0 ∧ 0 < re (p.2 k k)) ∧
-      A = matrix_product p.1 p.2.
+      A = matrix_product p.1 p.2
 Proof
   Choose Q ∈ Fin n → Fin n → F such that ∃ R : Fin n → Fin n → F,
       Q is a unitary matrix ∧ R is upper triangular ∧
@@ -1571,12 +1571,12 @@ Proof
       := Prod.ext this.1 this.2
 
 Theorem 7.61 positive_invertible_iff (positive invertible operator)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is self-adjoint.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is self-adjoint
   Then (T is positive ∧ T is invertible) ↔
-    ∀ v : V, v ≠ 0 → im ⟪T v, v⟫ = 0 ∧ 0 < re ⟪T v, v⟫.
+    ∀ v : V, v ≠ 0 → im ⟪T v, v⟫ = 0 ∧ 0 < re ⟪T v, v⟫
 Proof of the forward direction
   Suppose T is positive ∧ T is invertible
   Let v ∈ V
@@ -1656,17 +1656,17 @@ Proof of the converse
     := ⟨⟨‹IsSelfAdjoint T›, this⟩, ‹IsInvertible T›⟩
 
 Definition 7.62 IsPositiveDefinite (positive definite)
-  Let n ∈ ℕ and B : Fin n → Fin n → F.
+  Let n ∈ ℕ and B : Fin n → Fin n → F
   B is positive definite iff conjTranspose B = B ∧
     ∀ x : Fin n → F, x ≠ 0 →
       im (∑ j, matrix_vec B x j ⋅ star (x j)) = 0 ∧
-      0 < re (∑ j, matrix_vec B x j ⋅ star (x j)).
+      0 < re (∑ j, matrix_vec B x j ⋅ star (x j))
 
 Theorem matrix_action_in_coordinates
-  Let n ∈ ℕ.
-  Let T be a linear map from (Fin n → F) to (Fin n → F).
-  Let v ∈ Fin n → F.
-  Then T v = matrix_vec (ℳ(T, col (identity_matrix n))) v.
+  Let n ∈ ℕ
+  Let T be a linear map from (Fin n → F) to (Fin n → F)
+  Let v ∈ Fin n → F
+  Then T v = matrix_vec (ℳ(T, col (identity_matrix n))) v
 Proof
   Define e = col (identity_matrix (F := F) n)
   Define A = ℳ(T, e)
@@ -1681,12 +1681,12 @@ Proof
     := by rw [← this]; exact ‹(∀ v, S v = matrix_vec A v) ∧ ℳ(S, e) = A›.1 v
 
 Theorem gram_matrix
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose IsOrthonormalBasis Set.univ e.
-  Then ℳ(adjoint T ⋅ T, e) = matrix_product (conjTranspose (ℳ(T, e))) (ℳ(T, e)).
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose IsOrthonormalBasis Set.univ e
+  Then ℳ(adjoint T ⋅ T, e) = matrix_product (conjTranspose (ℳ(T, e))) (ℳ(T, e))
 Proof
   We have ℳ(adjoint T, e) = conjTranspose (ℳ(T, e)) using 7.9
     := matrix_adjoint ‹IsFiniteDimensional V› ‹V ≠ {0}›
@@ -1699,11 +1699,11 @@ Proof
     := by rw [this, ‹ℳ(adjoint T, e) = conjTranspose (ℳ(T, e))›]
 
 Theorem strict_gram_invertible
-  Suppose V is finite-dimensional.
-  Let T and R be linear maps from V to V.
-  Suppose ∀ v : V, v ≠ 0 → 0 < re ⟪T v, v⟫.
-  Suppose T = adjoint R ⋅ R.
-  Then R is invertible.
+  Suppose V is finite-dimensional
+  Let T and R be linear maps from V to V
+  Suppose ∀ v : V, v ≠ 0 → 0 < re ⟪T v, v⟫
+  Suppose T = adjoint R ⋅ R
+  Then R is invertible
 Proof
   We claim that ∀ v : V, v ≠ 0 → R v ≠ 0
     Let v ∈ V
@@ -1721,10 +1721,10 @@ Proof
     := invertible_of_nonzero ‹IsFiniteDimensional V› this
 
 Theorem invertible_coordinate_columns
-  Let n ∈ ℕ.
-  Let T be a linear map from (Fin n → F) to (Fin n → F).
-  Suppose T is invertible.
-  Then (col (ℳ(T, col (identity_matrix n)))) is linearly independent.
+  Let n ∈ ℕ
+  Let T be a linear map from (Fin n → F) to (Fin n → F)
+  Suppose T is invertible
+  Then (col (ℳ(T, col (identity_matrix n)))) is linearly independent
 Proof
   Define A = ℳ(T, col (identity_matrix n))
   Let a ∈ Fin n → F
@@ -1744,9 +1744,9 @@ Proof
     := congrFun ‹a = 0› k
 
 Theorem matrix_gram_entry
-  Let n ∈ ℕ and A : Fin n → Fin n → F and j, k ∈ Fin n.
+  Let n ∈ ℕ and A : Fin n → Fin n → F and j, k ∈ Fin n
   Then matrix_product (conjTranspose A) A j k =
-    InnerProductSpace.inner_product (self := euclideanInnerSpace n) (col A k) (col A j).
+    InnerProductSpace.inner_product (self := euclideanInnerSpace n) (col A k) (col A j)
 Proof
   We claim that ∀ i : Fin n, star (A i j) ⋅ A i k = A i k ⋅ star (A i j)
     Let i ∈ Fin n
@@ -1758,8 +1758,8 @@ Proof
     := Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun i _ ↦ this i)
 
 Theorem inner_combination_right
-  Let n ∈ ℕ and u : Fin n → V and a : Fin n → F and v ∈ V.
-  Then ⟪v, ∑ k, a k • u k⟫ = ∑ k, star (a k) ⋅ ⟪v, u k⟫.
+  Let n ∈ ℕ and u : Fin n → V and a : Fin n → F and v ∈ V
+  Then ⟪v, ∑ k, a k • u k⟫ = ∑ k, star (a k) ⋅ ⟪v, u k⟫
 Proof
   We have ⟪v, 0⟫ = 0 using 6.6
     := inner_basic.2.2.1 v
@@ -1779,9 +1779,9 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun k _ ↦ this k)
 
 Theorem orthonormal_combinations_inner
-  Let n ∈ ℕ and e : Fin n → V and a, b : Fin n → F.
-  Suppose e is orthonormal.
-  Then ⟪∑ k, a k • e k, ∑ k, b k • e k⟫ = ∑ k, a k ⋅ star (b k).
+  Let n ∈ ℕ and e : Fin n → V and a, b : Fin n → F
+  Suppose e is orthonormal
+  Then ⟪∑ k, a k • e k, ∑ k, b k • e k⟫ = ∑ k, a k ⋅ star (b k)
 Proof
   We claim that ∀ k, star (b k) ⋅ ⟪∑ j, a j • e j, e k⟫ = a k ⋅ star (b k)
     Let k ∈ Fin n
@@ -1795,10 +1795,10 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun k _ ↦ this k)
 
 Theorem qr_gram
-  Let n ∈ ℕ and A, Q, R : Fin n → Fin n → F.
-  Suppose Q is a unitary matrix.
-  Suppose A = matrix_product Q R.
-  Then matrix_product (conjTranspose A) A = matrix_product (conjTranspose R) R.
+  Let n ∈ ℕ and A, Q, R : Fin n → Fin n → F
+  Suppose Q is a unitary matrix
+  Suppose A = matrix_product Q R
+  Then matrix_product (conjTranspose A) A = matrix_product (conjTranspose R) R
 Proof
   We have ∀ k, col A k = ∑ j, R j k • col Q j using triangular_column_expansion
     := triangular_column_expansion ‹A = matrix_product Q R›
@@ -1818,12 +1818,12 @@ Proof
     := by rw [matrix_gram_entry A j k, matrix_gram_entry R j k]; exact this
 
 Theorem equal_gram_unitary_quotient
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let A and S be linear maps from V to V.
-  Suppose S is invertible.
-  Suppose adjoint A ⋅ A = adjoint S ⋅ S.
-  Then (A ⋅ inverse S) is unitary ∧ (A ⋅ inverse S) ⋅ S = A.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let A and S be linear maps from V to V
+  Suppose S is invertible
+  Suppose adjoint A ⋅ A = adjoint S ⋅ S
+  Then (A ⋅ inverse S) is unitary ∧ (A ⋅ inverse S) ⋅ S = A
 Proof
   Define U = (A ⋅ inverse S)
   We have inverse S ⋅ S = I ∧ S ⋅ inverse S = I using 3.61
@@ -1879,11 +1879,11 @@ Proof
     := ⟨⟨‹IsInvertible U›, ‹IsIsometry U›⟩, this⟩
 
 Theorem 7.63 cholesky (Cholesky factorization)
-  Let n ∈ ℕ and B : Fin n → Fin n → F.
-  Suppose B is positive definite.
+  Let n ∈ ℕ and B : Fin n → Fin n → F
+  Suppose B is positive definite
   Then ∃! R : Fin n → Fin n → F,
     R is upper triangular ∧ (∀ k, im (R k k) = 0 ∧ 0 < re (R k k)) ∧
-      B = matrix_product (conjTranspose R) R.
+      B = matrix_product (conjTranspose R) R
 Proof
   We consider the cases n = 0 and 0 < n
     := by omega

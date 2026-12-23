@@ -18,13 +18,13 @@ attribute [local phrase "p has degree m"] HasDegree
 attribute [local phrase "p is a polynomial"] PolynomialFunction
 
 variable {F : Type*}
-Throughout, suppose _root_.Field F.
+Throughout, suppose _root_.Field F
 
 Theorem represented_polynomial_degree
-  Let n ∈ ℕ and a ∈ Fin (n + 1) → F.
-  Let p ∈ F → F.
-  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val.
-  Then p = 0 ∨ ∃ m : ℕ, m ≤ n ∧ p has degree m.
+  Let n ∈ ℕ and a ∈ Fin (n + 1) → F
+  Let p ∈ F → F
+  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
+  Then p = 0 ∨ ∃ m : ℕ, m ≤ n ∧ p has degree m
 Proof
   We consider the cases of ∃ i : Fin (n + 1), a i ≠ 0
   Case ∃ i : Fin (n + 1), a i ≠ 0
@@ -85,9 +85,9 @@ Proof
       := Or.inl this
 
 Theorem polynomial_degree_exists
-  Let p ∈ polynomials (F := F).
-  Suppose p ≠ 0.
-  Then ∃ m : ℕ, p has degree m.
+  Let p ∈ polynomials (F := F)
+  Suppose p ≠ 0
+  Then ∃ m : ℕ, p has degree m
 Proof
   Choose n ∈ ℕ such that ∃ a : Fin (n + 1) → F,
       ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
@@ -108,9 +108,9 @@ Proof
       := ⟨m, this.2⟩
 
 Theorem constant_hasDegree
-  Let c ∈ F.
-  Suppose c ≠ 0.
-  Then (fun _ : F ↦ c) has degree 0.
+  Let c ∈ F
+  Suppose c ≠ 0
+  Then (fun _ : F ↦ c) has degree 0
 Proof
   We claim that ∀ z : F, c = ∑ i : Fin 1, c ⋅ z ^ i.val
     Let z ∈ F
@@ -120,8 +120,8 @@ Proof
     := ⟨fun _ ↦ c, ‹c ≠ 0›, this⟩
 
 Theorem monomial_hasDegree
-  Let n ∈ ℕ.
-  Then (fun z : F ↦ z ^ n) has degree n.
+  Let n ∈ ℕ
+  Then (fun z : F ↦ z ^ n) has degree n
 Proof
   By constant_hasDegree, (fun _ : F ↦ 1) has degree 0
     := constant_hasDegree (c := (1 : F)) (by norm_num)
@@ -138,12 +138,12 @@ Proof
 
 section InfiniteField
 
-Throughout, suppose Infinite F.
+Throughout, suppose Infinite F
 
 Theorem hasDegree_ne_zero
-  Let p : F → F and m ∈ ℕ.
-  Suppose p has degree m.
-  Then p ≠ 0.
+  Let p : F → F and m ∈ ℕ
+  Suppose p has degree m
+  Then p ≠ 0
 Proof
   Suppose for a contradiction that p = 0
   Choose a : Fin (m + 1) → F such that
@@ -166,9 +166,9 @@ Proof
   This is a contradiction
 
 Theorem hasDegree_unique
-  Let p : F → F and m, n ∈ ℕ.
-  Suppose p has degree m and p has degree n.
-  Then m = n.
+  Let p : F → F and m, n ∈ ℕ
+  Suppose p has degree m and p has degree n
+  Then m = n
 Proof
   Choose a : Fin (m + 1) → F such that
       a (Fin.last m) ≠ 0 ∧ ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val
@@ -206,11 +206,11 @@ Proof
     := by omega
 
 Definition degree (deg p)
-  Let p : F → F.
+  Let p : F → F
   Define degree p to be the unique d ∈ WithBot ℕ such that
     (p = 0 → d = ⊥) ∧
     (∀ m : ℕ, p has degree m ↔ d = m) ∧
-    (¬ (p is a polynomial) → d = ⊥).
+    (¬ (p is a polynomial) → d = ⊥)
 Proof of existence and uniqueness
   We consider the cases of ∃ m : ℕ, p has degree m
   Case ∃ m : ℕ, p has degree m
@@ -295,14 +295,14 @@ Proof of existence and uniqueness
           := (‹¬ ∃ m : ℕ, HasDegree p m› this).elim
 
 Definition polyLE (polynomial functions of bounded degree)
-  Let m ∈ ℕ.
-  Define polyLE m = {p : F → F | p is a polynomial ∧ degree p ≤ (m : WithBot ℕ)}.
+  Let m ∈ ℕ
+  Define polyLE m = {p : F → F | p is a polynomial ∧ degree p ≤ (m : WithBot ℕ)}
 
 Theorem represented_polynomial_mem_polyLE
-  Let n ∈ ℕ and a ∈ Fin (n + 1) → F.
-  Let p ∈ F → F.
-  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val.
-  Then p ∈ polyLE n.
+  Let n ∈ ℕ and a ∈ Fin (n + 1) → F
+  Let p ∈ F → F
+  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
+  Then p ∈ polyLE n
 Proof
   We have p ∈ polynomials
     := ⟨n, a, ‹∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val›⟩
@@ -330,8 +330,8 @@ Proof
       := ⟨‹p ∈ polynomials›, this⟩
 
 Theorem polyLE_coefficients
-  Let n ∈ ℕ and p ∈ polyLE (F := F) n.
-  Then ∃ a : Fin (n + 1) → F, ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val.
+  Let n ∈ ℕ and p ∈ polyLE (F := F) n
+  Then ∃ a : Fin (n + 1) → F, ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
 Proof
   We consider the cases of p = 0
   Case p = 0
@@ -371,8 +371,8 @@ Proof
       := ⟨padFinite a (n + 1), this⟩
 
 Theorem finite_polynomial_degree
-  Let m ∈ ℕ and a : Fin m → F.
-  Then degree (fun z : F ↦ ∑ i, a i ⋅ z ^ i.val) < (m).
+  Let m ∈ ℕ and a : Fin m → F
+  Then degree (fun z : F ↦ ∑ i, a i ⋅ z ^ i.val) < (m)
 Proof
   We consider the cases of m = 0
   Case m = 0
@@ -411,9 +411,9 @@ Proof
         := by rw [this]; exact (withBot_coe_lt_iff k (n + 1)).mpr (by omega)
 
 Theorem polynomial_degree_lt_coefficients
-  Let m ∈ ℕ and p ∈ polynomials (F := F).
-  Suppose degree p < (m).
-  Then ∃ a : Fin m → F, ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val.
+  Let m ∈ ℕ and p ∈ polynomials (F := F)
+  Suppose degree p < (m)
+  Then ∃ a : Fin m → F, ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
 Proof
   We consider the cases of p = 0
   Case p = 0

@@ -97,8 +97,8 @@ def includeRefusals (cmd : Syntax) : CommandElabM (Array Refusal) := do
       found := found.push {
         ref := name, applies := .library
         message := s!"`include {name.getId}` makes `{name.getId} : {shown}` a premise of every \
-          theorem after it, which the reader never sees: state it, `Suppose {shown}.` in a \
-          statement or `Throughout, suppose {shown}.`, and write no `include`; only an instance \
+          theorem after it, which the reader never sees: state it, `Suppose {shown}` in a \
+          statement or `Throughout, suppose {shown}`, and write no `include`; only an instance \
           variable may be included" }
     return found
 

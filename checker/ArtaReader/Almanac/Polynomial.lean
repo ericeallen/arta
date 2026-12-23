@@ -26,72 +26,72 @@ register_junk_convention "total polynomial degree" for "Polynomial.degree" on Ad
       _root_.Polynomial.degree (0 : _root_.Polynomial S) = ⊥ :=
     fun _ _ => _root_.Polynomial.degree_zero
 
-Throughout, let R be a commutative ring.
+Throughout, let R be a commutative ring
 
 Definition evaluate
-  Let p : _root_.Polynomial R and a ∈ R.
-  Define evaluate p a = _root_.Polynomial.eval a p.
+  Let p : _root_.Polynomial R and a ∈ R
+  Define evaluate p a = _root_.Polynomial.eval a p
 
 @[junk_convention "total polynomial degree"]
 Definition degree
-  Let p : _root_.Polynomial R.
-  Define degree p = _root_.Polynomial.degree p.
+  Let p : _root_.Polynomial R
+  Define degree p = _root_.Polynomial.degree p
 
 Definition root
-  Let x ∈ R and p : _root_.Polynomial R.
-  x is a root of p iff evaluate p x = 0.
+  Let x ∈ R and p : _root_.Polynomial R
+  x is a root of p iff evaluate p x = 0
 
 Theorem evaluate_add
-  Let p, q : _root_.Polynomial R and a ∈ R.
-  Then evaluate (p + q) a = evaluate p a + evaluate q a.
+  Let p, q : _root_.Polynomial R and a ∈ R
+  Then evaluate (p + q) a = evaluate p a + evaluate q a
 Proof
   Then evaluate (p + q) a = evaluate p a + evaluate q a, as desired
     := _root_.Polynomial.eval_add
 
 Theorem evaluate_mul
-  Let p, q : _root_.Polynomial R and a ∈ R.
-  Then evaluate (p ⋅ q) a = evaluate p a ⋅ evaluate q a.
+  Let p, q : _root_.Polynomial R and a ∈ R
+  Then evaluate (p ⋅ q) a = evaluate p a ⋅ evaluate q a
 Proof
   Then evaluate (p ⋅ q) a = evaluate p a ⋅ evaluate q a, as desired
     := _root_.Polynomial.eval_mul
 
 Theorem evaluate_variable
-  Let a ∈ R.
-  Then evaluate _root_.Polynomial.X a = a.
+  Let a ∈ R
+  Then evaluate _root_.Polynomial.X a = a
 Proof
   Then evaluate _root_.Polynomial.X a = a, as desired
     := _root_.Polynomial.eval_X
 
 Theorem root_iff
-  Let a ∈ R and p : _root_.Polynomial R.
-  Then a is a root of p ↔ _root_.Polynomial.IsRoot p a.
+  Let a ∈ R and p : _root_.Polynomial R
+  Then a is a root of p ↔ _root_.Polynomial.IsRoot p a
 Proof
   Then a is a root of p ↔ _root_.Polynomial.IsRoot p a, as desired
     := Iff.rfl
 
 Theorem degree_zero
-  degree (0 : _root_.Polynomial R) = ⊥.
+  degree (0 : _root_.Polynomial R) = ⊥
 Proof
   Then degree (0 : _root_.Polynomial R) = ⊥, as desired
     := _root_.Polynomial.degree_zero
 
 Definition evaluate_many
-  Let I be a set.
-  Let p : MvPolynomial I R and x : I → R.
-  Define evaluate_many p x = MvPolynomial.eval x p.
+  Let I be a set
+  Let p : MvPolynomial I R and x : I → R
+  Define evaluate_many p x = MvPolynomial.eval x p
 
 Theorem evaluate_many_mul
-  Let I be a set.
-  Let p, q : MvPolynomial I R and x : I → R.
-  Then evaluate_many (p ⋅ q) x = evaluate_many p x ⋅ evaluate_many q x.
+  Let I be a set
+  Let p, q : MvPolynomial I R and x : I → R
+  Then evaluate_many (p ⋅ q) x = evaluate_many p x ⋅ evaluate_many q x
 Proof
   Then evaluate_many (p ⋅ q) x = evaluate_many p x ⋅ evaluate_many q x, as desired
     := MvPolynomial.eval_mul
 
 Theorem evaluate_many_variable
-  Let I be a set.
-  Let x : I → R and i ∈ I.
-  Then evaluate_many (MvPolynomial.X i) x = x i.
+  Let I be a set
+  Let x : I → R and i ∈ I
+  Then evaluate_many (MvPolynomial.X i) x = x i
 Proof
   Then evaluate_many (MvPolynomial.X i) x = x i, as desired
     := MvPolynomial.eval_X (f := x) i
@@ -101,7 +101,7 @@ Proof
 section Differentiation
 
 variable {σ τ B : Type*}
-Throughout, suppose B is a Mathlib commutative ring.
+Throughout, suppose B is a Mathlib commutative ring
 
 open MvPolynomial
 open scoped BigOperators Classical
@@ -259,7 +259,7 @@ theorem derivative_neg {K σ : Type*} [CommRing K] (i : σ) (f : MvPolynomial σ
 section AdjoiningVariables
 
 variable {K : Type*} {m n : ℕ}
-Throughout, suppose K is a Mathlib commutative ring.
+Throughout, suppose K is a Mathlib commutative ring
 
 open MvPolynomial Arta.Almanac.Algebra
 

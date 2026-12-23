@@ -23,11 +23,11 @@ open Arta.Almanac.Reals Arta.Almanac.Limits
 
 @[junk_condition]
 Lemma sensitivity_power_nonzero
-  Let I be a set.
-  Let f : (I → Bool) → Bool and q ∈ ℕ.
-  Suppose Fintype I.
-  Suppose ∃ x y, f x ≠ f y.
-  Then (sensitivity f : ℝ)^q ≠ 0.
+  Let I be a set
+  Let f : (I → Bool) → Bool and q ∈ ℕ
+  Suppose Fintype I
+  Suppose ∃ x y, f x ≠ f y
+  Then (sensitivity f : ℝ)^q ≠ 0
 Proof
   By sensitivity_pos_of_nonconstant, 0 < sensitivity f
     := sensitivity_pos_of_nonconstant (f := f) ‹∃ x y, f x ≠ f y›
@@ -39,12 +39,12 @@ Proof
     := positive_nonzero this
 
 Lemma seed_ratio_identity
-  Let d ∈ ℕ.
-  Let L, M, k ∈ ℝ.
-  Suppose L ≠ 0.
-  Suppose M ≠ 0.
+  Let d ∈ ℕ
+  Let L, M, k ∈ ℝ
+  Suppose L ≠ 0
+  Suppose M ≠ 0
   Then (M ^ 2 ⋅ k ^ d) / (2 ⋅ L ⋅ M ^ (d + 1)) ^ 2 =
-        (k / M ^ 2) ^ d / (4 ⋅ L ^ 2).
+        (k / M ^ 2) ^ d / (4 ⋅ L ^ 2)
 Proof
   We have (M ^ 2) ^ d = (M ^ d) ^ 2
     := by rw [← power_iterate, ← power_iterate, show 2⋅d=d⋅2 from by omega]
@@ -56,12 +56,12 @@ Proof
       exact (divide_equal _ _ (by positivity) (by positivity)).mpr (by ring)
 
 Lemma seed_ratio_lower
-  Let d ∈ ℕ.
-  Let M ∈ ℝ.
-  Suppose 0 < M.
+  Let d ∈ ℕ
+  Let M ∈ ℝ
+  Suppose 0 < M
   Then (2 : ℝ) ^ d / (4 ⋅ ((d : ℝ) + 2) ^ 2) ≤
         (M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ d) /
-          (2 ⋅ (d + 2) ⋅ M ^ (d + 1)) ^ 2.
+          (2 ⋅ (d + 2) ⋅ M ^ (d + 1)) ^ 2
 Proof
   We have (M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ d) / (2 ⋅ ((d : ℝ) + 2) ⋅ M ^ (d + 1)) ^ 2 =
       ((2 ⋅ M ^ 2 + 1) / M ^ 2) ^ d / (4 ⋅ ((d : ℝ) + 2) ^ 2)
@@ -78,15 +78,15 @@ Proof
     := by rw [‹(M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ d) / (2 ⋅ ((d : ℝ) + 2) ⋅ M ^ (d + 1)) ^ 2 = ((2 ⋅ M ^ 2 + 1) / M ^ 2) ^ d / (4 ⋅ ((d : ℝ) + 2) ^ 2)›]; exact divide_monotone_numerator this (by positivity)
 
 Lemma ratio_of_bounds
-  Let I be a set.
-  Suppose Fintype I.
-  Let f : (I → Bool) → Bool.
-  Let s, b ∈ ℝ.
-  Suppose 0 < (sensitivity f : ℝ).
-  Suppose (sensitivity f : ℝ) ≤ s.
-  Suppose b ≤ (blockSensitivityAt f (fun _ ↦ false) : ℝ).
-  Suppose 0 ≤ b.
-  Then b / s ^ 2 ≤ (blockSensitivity f : ℝ) / (sensitivity f : ℝ) ^ 2.
+  Let I be a set
+  Suppose Fintype I
+  Let f : (I → Bool) → Bool
+  Let s, b ∈ ℝ
+  Suppose 0 < (sensitivity f : ℝ)
+  Suppose (sensitivity f : ℝ) ≤ s
+  Suppose b ≤ (blockSensitivityAt f (fun _ ↦ false) : ℝ)
+  Suppose 0 ≤ b
+  Then b / s ^ 2 ≤ (blockSensitivity f : ℝ) / (sensitivity f : ℝ) ^ 2
 Proof
   We have 0 < s
     := by linarith
@@ -106,16 +106,16 @@ Proof
     := (le_divide_iff _ _ ‹(0 : ℝ) < (sensitivity f : ℝ) ^ 2›).mpr (by linarith)
 
 Lemma quantitative_ratio_of_bounds
-  Let I be a set.
-  Suppose Fintype I.
-  Let f : (I → Bool) → Bool.
-  Let d, M ∈ ℕ.
-  Suppose 0 < M.
-  Suppose ∃ x y, f x ≠ f y.
-  Suppose sensitivity f ≤ 2 ⋅ (d + 2) ⋅ M ^ (d + 1).
-  Suppose M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ d ≤ blockSensitivityAt f (fun _ ↦ false).
+  Let I be a set
+  Suppose Fintype I
+  Let f : (I → Bool) → Bool
+  Let d, M ∈ ℕ
+  Suppose 0 < M
+  Suppose ∃ x y, f x ≠ f y
+  Suppose sensitivity f ≤ 2 ⋅ (d + 2) ⋅ M ^ (d + 1)
+  Suppose M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ d ≤ blockSensitivityAt f (fun _ ↦ false)
   Then (2 : ℝ) ^ d / (4 ⋅ ((d : ℝ) + 2) ^ 2) ≤
-        (blockSensitivity f : ℝ) / (sensitivity f : ℝ) ^ 2.
+        (blockSensitivity f : ℝ) / (sensitivity f : ℝ) ^ 2
 Proof
   By sensitivity_pos_of_nonconstant, 0 < sensitivity f
     := sensitivity_pos_of_nonconstant (f := f) ‹∃ x y, f x ≠ f y›
@@ -140,7 +140,7 @@ Proof
     := by linarith [seed_ratio_lower (d := d) this]
 
 Lemma depth_nine_ratio
-  (2 : ℝ) ^ 9 / (4 ⋅ ((9 : ℝ) + 2) ^ 2) = 128 / 121.
+  (2 : ℝ) ^ 9 / (4 ⋅ ((9 : ℝ) + 2) ^ 2) = 128 / 121
 Proof
   Because (2 : ℝ) ^ 9 = 512 ∧ 4 ⋅ ((9 : ℝ) + 2) ^ 2 = 484,
       (2 : ℝ) ^ 9 / (4 ⋅ ((9 : ℝ) + 2) ^ 2) = 128 / 121, as desired
@@ -150,7 +150,7 @@ Proof
       norm_num
 
 Lemma depth_nine_ratio_gt_one
-  (1 : ℝ) < 128 / 121.
+  (1 : ℝ) < 128 / 121
 Proof
   Because (121 : ℝ) < 128 ∧ (0 : ℝ) < 121,
       (1 : ℝ) < 128 / 121, as desired using lt_divide_iff
@@ -158,9 +158,9 @@ Proof
       (by rw [one_multiply]; exact ‹(121 : ℝ) < 128 ∧ (0 : ℝ) < 121›.1)
 
 Lemma depth_nine_seed_ratio
-  Let M ∈ ℝ.
-  Suppose 0 < M.
-  Then (128 : ℝ) / 121 ≤ M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ 9 / (22 ⋅ M ^ 10) ^ 2.
+  Let M ∈ ℝ
+  Suppose 0 < M
+  Then (128 : ℝ) / 121 ≤ M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ 9 / (22 ⋅ M ^ 10) ^ 2
 Proof
   By seed_ratio_lower, (2 : ℝ) ^ 9 / (4 ⋅ ((9 : ℝ) + 2) ^ 2) ≤
       M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ 9 / (2 ⋅ ((9 : ℝ) + 2) ⋅ M ^ (9 + 1)) ^ 2
@@ -169,9 +169,9 @@ Proof
     := by rw [depth_nine_ratio, show 2 ⋅ ((9 : ℝ)+2) = 22 from by norm_num] at this; exact this
 
 Lemma depth_nine_seed_gap
-  Let M ∈ ℕ.
-  Suppose 0 < M.
-  Then 1 < 22 ⋅ M ^ 10 ∧ (22 ⋅ M ^ 10) ^ 2 < M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ 9.
+  Let M ∈ ℕ
+  Suppose 0 < M
+  Then 1 < 22 ⋅ M ^ 10 ∧ (22 ⋅ M ^ 10) ^ 2 < M ^ 2 ⋅ (2 ⋅ M ^ 2 + 1) ^ 9
 Proof
   By Arta.Almanac.Naturals.power_positive, 0 < M ^ 10
     := Arta.Almanac.Naturals.power_positive (n := 10) ‹0 < M›
@@ -196,7 +196,7 @@ Proof
     := ⟨‹1 < 22⋅M^10›, Nat.lt_of_lt_of_le ‹(22⋅M^10)^2 < M^2⋅(2⋅M^2)^9› this⟩
 
 Lemma quantitative_ratio_tendsto
-  (fun d : ℕ ↦ (2 : ℝ) ^ d / (4 ⋅ ((d : ℝ) + 2) ^ 2)) tends to infinity.
+  (fun d : ℕ ↦ (2 : ℝ) ^ d / (4 ⋅ ((d : ℝ) + 2) ^ 2)) tends to infinity
 Proof
   By polynomial_over_exponential, (fun d : ℕ ↦ d^2 / (2 : ℝ)^d) converges to 0
     := polynomial_over_exponential (a := 2) 2 (by norm_num)

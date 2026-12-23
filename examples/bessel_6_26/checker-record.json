@@ -6,7 +6,7 @@
  "structurallyEqual": false,
  "stage": "complete",
  "recordedWitnesses": 8,
- "recordCommit": "57bb6353facee7a419cb60fa40a4d533472fd5f3",
+ "recordCommit": "d19c46b7e7d2f3825cde1cb9a915d212dd34405d",
  "record": "bessel_6_26.record.txt",
  "proofNodes": 16,
  "proof": "bessel_6_26",
@@ -22,8 +22,8 @@
  "kernelCalls": 18250,
  "judgments": 37,
  "inputSha256":
- "4ad28826cfc12d58f38bf120cd0257e78b599ac5300cb18a1d8a2ab7b12e3655",
- "inputBytes": 1424,
+ "8768ba9852043982dabc8cb33718e6c115e12b3cdecca98751467ad03a441ba6",
+ "inputBytes": 1421,
  "headingMutationRejected": true,
  "headingMutationError":
  "parsed heading differs from the frozen theorem type: ∀ {m : ℕ} {e : Fin m → V} (v : V),\n  Corpus.Axler.IsOrthonormal e →\n    ¬∑ k, ‖⟪v,e k⟫‖ ^ 2 ≤\n        ‖v‖ ^ 2 versus ∀ {m : ℕ} {e : Fin m → V} (v : V), Corpus.Axler.IsOrthonormal e → ∑ k, ‖⟪v,e k⟫‖ ^ 2 ≤ ‖v‖ ^ 2",

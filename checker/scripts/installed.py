@@ -14,8 +14,8 @@ from types import FrameType
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from ArtaCore.Examples.check_release import (
-    ManuscriptResult, UnknownTheorem, check_examples, check_manuscript, indexed_theorems, release_index, theorem_entry,
-    timed_out,
+    ManuscriptResult, UnknownTheorem, check_examples, check_manuscript, indexed_theorems, release_index,
+    run_cli, theorem_entry, timed_out,
 )
 from ArtaCore.Input.check_corpus import after_corpus_check, tracked_text
 
@@ -110,7 +110,4 @@ def deadline(_signal: int, _frame: FrameType | None) -> None:
 if __name__ == "__main__":
     signal.signal(signal.SIGALRM, deadline)
     signal.alarm(4200)
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        sys.exit(str(error))
+    sys.exit(run_cli(lambda: main(sys.argv[1:])))

@@ -26,11 +26,11 @@ section Continuity
 open Arta.Almanac.RealOrComplex
 
 variable {F : Type*}
-Throughout, suppose F is ℝ or ℂ.
+Throughout, suppose F is ℝ or ℂ
 
 Theorem polynomial_continuous
-  Let p ∈ polynomials (F := F).
-  Then Continuous p.
+  Let p ∈ polynomials (F := F)
+  Then Continuous p
 Proof
   Choose m ∈ ℕ such that ∃ a : Fin (m + 1) → F,
       ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
@@ -61,8 +61,8 @@ end Continuity
 section ComplexFacts
 
 Theorem complexified_sum_real_value
-  Let n ∈ ℕ and a : Fin (n + 1) → ℝ and x ∈ ℝ.
-  Then (∑ i, (a i) ⋅ (x : ℂ) ^ i.val) = ((∑ i, a i ⋅ x ^ i.val)).
+  Let n ∈ ℕ and a : Fin (n + 1) → ℝ and x ∈ ℝ
+  Then (∑ i, (a i) ⋅ (x : ℂ) ^ i.val) = ((∑ i, a i ⋅ x ^ i.val))
 Proof
   We claim that ∀ i : Fin (n + 1), (a i) ⋅ (x : ℂ) ^ i.val = ((a i ⋅ x ^ i.val : ℝ))
     Let i ∈ Fin (n + 1)
@@ -80,8 +80,8 @@ Proof
         (g := fun i ↦ a i ⋅ x ^ i.val) real_cast_zero real_cast_add).symm
 
 Theorem imaginary_sum_real_argument
-  Let n ∈ ℕ and a : Fin (n + 1) → ℂ and x ∈ ℝ.
-  Then (∑ i, a i ⋅ x ^ i.val).im = ∑ i, (a i).im ⋅ x ^ i.val.
+  Let n ∈ ℕ and a : Fin (n + 1) → ℂ and x ∈ ℝ
+  Then (∑ i, a i ⋅ x ^ i.val).im = ∑ i, (a i).im ⋅ x ^ i.val
 Proof
   We claim that ∀ i : Fin (n + 1), (a i ⋅ x ^ i.val).im = (a i).im ⋅ x ^ i.val
     Let i ∈ Fin (n + 1)
@@ -101,9 +101,9 @@ Proof
         ‹∀ i : Fin (n + 1), (a i ⋅ x ^ i.val).im = (a i).im ⋅ x ^ i.val› i)
 
 Theorem real_coefficients_of_real_values
-  Let n ∈ ℕ and a : Fin (n + 1) → ℂ.
-  Suppose ∀ x : ℝ, (∑ i, a i ⋅ x ^ i.val).im = 0.
-  Then ∀ i, ((a i).re) = a i.
+  Let n ∈ ℕ and a : Fin (n + 1) → ℂ
+  Suppose ∀ x : ℝ, (∑ i, a i ⋅ x ^ i.val).im = 0
+  Then ∀ i, ((a i).re) = a i
 Proof
   We claim that ∀ x : ℝ, (∑ i, (a i).im ⋅ x ^ i.val) = 0
     Let x ∈ ℝ
@@ -131,11 +131,11 @@ Proof
     := equal_of_parts ‹((a i).re : ℂ).re = (a i).re› this
 
 Theorem real_polynomial_extension
-  Let p ∈ polynomials (F := ℝ) and n ∈ ℕ.
-  Suppose p has degree n.
+  Let p ∈ polynomials (F := ℝ) and n ∈ ℕ
+  Suppose p has degree n
   Then ∃ P ∈ polynomials (F := ℂ), P has degree n ∧
     (∀ x : ℝ, P x = (p x)) ∧
-    ∃ a : Fin (n + 1) → ℝ, ∀ z : ℂ, P z = ∑ i, (a i) ⋅ z ^ i.val.
+    ∃ a : Fin (n + 1) → ℝ, ∀ z : ℂ, P z = ∑ i, (a i) ⋅ z ^ i.val
 Proof
   Choose a : Fin (n + 1) → ℝ such that a (Fin.last n) ≠ 0 ∧
       ∀ x : ℝ, p x = ∑ i, a i ⋅ x ^ i.val
@@ -165,10 +165,10 @@ Proof
     := ⟨P, ‹P ∈ polynomials (F := ℂ)›, ‹HasDegree P n›, this, a, fun _ ↦ rfl⟩
 
 Theorem real_polynomial_restriction
-  Let P ∈ polynomials (F := ℂ) and n ∈ ℕ.
-  Suppose P has degree n.
-  Suppose ∀ x : ℝ, (P x).im = 0.
-  Then ∃ p ∈ polynomials (F := ℝ), p has degree n ∧ ∀ x : ℝ, P x = (p x).
+  Let P ∈ polynomials (F := ℂ) and n ∈ ℕ
+  Suppose P has degree n
+  Suppose ∀ x : ℝ, (P x).im = 0
+  Then ∃ p ∈ polynomials (F := ℝ), p has degree n ∧ ∀ x : ℝ, P x = (p x)
 Proof
   Choose a : Fin (n + 1) → ℂ such that a (Fin.last n) ≠ 0 ∧
       ∀ z : ℂ, P z = ∑ i, a i ⋅ z ^ i.val
@@ -207,15 +207,15 @@ Proof
     := ⟨p, ‹p ∈ polynomials (F := ℝ)›, ‹HasDegree p n›, this⟩
 
 Theorem conjugate_parts
-  Let z ∈ ℂ.
-  Then (star z).re = z.re ∧ (star z).im = -z.im.
+  Let z ∈ ℂ
+  Then (star z).re = z.re ∧ (star z).im = -z.im
 Proof
   By _root_.Complex.conj_re and _root_.Complex.conj_im, the desired result holds
     := ⟨_root_.Complex.conj_re z, _root_.Complex.conj_im z⟩
 
 Theorem conjugate_product_cartesian
-  Let z ∈ ℂ.
-  Then z ⋅ star z = ((z.re ^ 2 + z.im ^ 2 : ℝ)).
+  Let z ∈ ℂ
+  Then z ⋅ star z = ((z.re ^ 2 + z.im ^ 2 : ℝ))
 Proof
   By conjugate_parts and real_part_multiply,
       (z ⋅ star z).re = z.re ^ 2 + z.im ^ 2
@@ -230,9 +230,9 @@ Proof
     := equal_of_parts ‹(z ⋅ star z).re = (((z.re ^ 2 + z.im ^ 2 : ℝ) : ℂ)).re› this
 
 Theorem conjugate_quadratic
-  Let α, z ∈ ℂ.
+  Let α, z ∈ ℂ
   Then (z - α) ⋅ (z - star α) =
-    z ^ 2 + ((-2 ⋅ α.re : ℝ)) ⋅ z + ((α.re ^ 2 + α.im ^ 2 : ℝ)).
+    z ^ 2 + ((-2 ⋅ α.re : ℝ)) ⋅ z + ((α.re ^ 2 + α.im ^ 2 : ℝ))
 Proof
   We have (α + star α).re = (2 ⋅ (α.re : ℂ)).re
       using conjugate_parts, real_part_add, real_part_multiply,
@@ -267,9 +267,9 @@ Proof
       z ^ 2 - 2 ⋅ α.re ⋅ z + ((α.re ^ 2 + α.im ^ 2 : ℝ))›]; ring
 
 Theorem nonreal_pair_irreducible
-  Let α ∈ ℂ.
-  Suppose α.im ≠ 0.
-  Then (-2 ⋅ α.re) ^ 2 < 4 ⋅ (α.re ^ 2 + α.im ^ 2).
+  Let α ∈ ℂ
+  Suppose α.im ≠ 0
+  Then (-2 ⋅ α.re) ^ 2 < 4 ⋅ (α.re ^ 2 + α.im ^ 2)
 Proof
   We claim that 0 < α.im ^ 2
     Suppose for a contradiction that ¬ 0 < α.im ^ 2
@@ -280,9 +280,9 @@ Proof
     := by nlinarith
 
 Theorem irreducible_quadratic_positive
-  Let b, c, x ∈ ℝ.
-  Suppose b ^ 2 < 4 ⋅ c.
-  Then 0 < x ^ 2 + b ⋅ x + c.
+  Let b, c, x ∈ ℝ
+  Suppose b ^ 2 < 4 ⋅ c
+  Then 0 < x ^ 2 + b ⋅ x + c
 Proof
   By real_square_nonnegative, 0 ≤ (x + b / 2) ^ 2
     := real_square_nonnegative (x + b / 2)
@@ -290,11 +290,11 @@ Proof
     := by linarith only [this, ‹b ^ 2 < 4 ⋅ c›]
 
 Theorem nonreal_pair_quotient_real
-  Let p : ℝ → ℝ and P, q : ℂ → ℂ and α ∈ ℂ.
-  Suppose α.im ≠ 0.
-  Suppose ∀ x : ℝ, P x = (p x).
-  Suppose ∀ z : ℂ, P z = (z - α) ⋅ (z - star α) ⋅ q z.
-  Then ∀ x : ℝ, (q x).im = 0.
+  Let p : ℝ → ℝ and P, q : ℂ → ℂ and α ∈ ℂ
+  Suppose α.im ≠ 0
+  Suppose ∀ x : ℝ, P x = (p x)
+  Suppose ∀ z : ℂ, P z = (z - α) ⋅ (z - star α) ⋅ q z
+  Then ∀ x : ℝ, (q x).im = 0
 Proof
   Let x ∈ ℝ
   Define d = x ^ 2 + (-2 ⋅ α.re) ⋅ x + (α.re ^ 2 + α.im ^ 2)
@@ -320,11 +320,11 @@ Proof
     := by nlinarith
 
 Theorem real_linear_product
-  Let l : List ℂ.
-  Suppose ∀ α ∈ l, α.im = 0.
-  Let x ∈ ℝ.
+  Let l : List ℂ
+  Suppose ∀ α ∈ l, α.im = 0
+  Let x ∈ ℝ
   Then (l.map (fun α ↦ (x : ℂ) - α)).prod =
-    (((l.map (fun α ↦ α.re)).map (fun a ↦ x - a)).prod).
+    (((l.map (fun α ↦ α.re)).map (fun a ↦ x - a)).prod)
 Proof
   We claim that ∀ α ∈ l, x - α = ((x - α.re : ℝ))
     Let α ∈ l
@@ -348,9 +348,9 @@ Proof
       (l := (l.map (fun α ↦ α.re)).map (fun a ↦ x - a)) real_cast_one real_cast_multiply]
 
 Theorem complex_polynomial_zero_on_reals
-  Let P ∈ polynomials (F := ℂ).
-  Suppose ∀ x : ℝ, P x = 0.
-  Then P = 0.
+  Let P ∈ polynomials (F := ℂ)
+  Suppose ∀ x : ℝ, P x = 0
+  Then P = 0
 Proof
   Choose n ∈ ℕ such that ∃ a : Fin (n + 1) → ℂ, ∀ z : ℂ, P z = ∑ i, a i ⋅ z ^ i.val
     := ‹P ∈ polynomials (F := ℂ)›
@@ -411,9 +411,9 @@ Proof
     := funext this
 
 Theorem complex_polynomials_equal_on_reals
-  Let P, Q ∈ polynomials (F := ℂ).
-  Suppose ∀ x : ℝ, P x = Q (x).
-  Then P = Q.
+  Let P, Q ∈ polynomials (F := ℂ)
+  Suppose ∀ x : ℝ, P x = Q (x)
+  Then P = Q
 Proof
   Define r = fun z : ℂ ↦ (-1) ⋅ Q z
   By polynomial_scalar_mul, r ∈ polynomials (F := ℂ)

@@ -13,20 +13,20 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 -- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
 -- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
-Throughout, we think of ℝ as a subfield of F.
-Throughout, let V be an inner product space over F.
+Throughout, we think of ℝ as a subfield of F
+Throughout, let V be an inner product space over F
 
 Definition 6.22 IsOrthonormal (orthonormal)
-  Let m ∈ ℕ and e : Fin m → V.
-  e is orthonormal iff ∀ j k, ⟪e j, e k⟫ = if j = k then 1 else 0.
+  Let m ∈ ℕ and e : Fin m → V
+  e is orthonormal iff ∀ j k, ⟪e j, e k⟫ = if j = k then 1 else 0
 
 Theorem orthonormal_norm
-  Let m ∈ ℕ and e : Fin m → V and k ∈ Fin m.
-  Suppose e is orthonormal.
-  Then ‖e k‖ = 1.
+  Let m ∈ ℕ and e : Fin m → V and k ∈ Fin m
+  Suppose e is orthonormal
+  Then ‖e k‖ = 1
 Proof
   We have ⟪e k, e k⟫ = 1
     := by rw [‹IsOrthonormal e› k k, ite_eq_left rfl]
@@ -39,9 +39,9 @@ Proof
       ‹‖e k‖ ^ 2 = 1 ^ 2›
 
 Theorem inner_orthonormal_combination
-  Let m ∈ ℕ and e : Fin m → V and a : Fin m → F and k ∈ Fin m.
-  Suppose e is orthonormal.
-  Then ⟪∑ j, a j • e j, e k⟫ = a k.
+  Let m ∈ ℕ and e : Fin m → V and a : Fin m → F and k ∈ Fin m
+  Suppose e is orthonormal
+  Then ⟪∑ j, a j • e j, e k⟫ = a k
 Proof
   We claim that ∀ j, ⟪a j • e j, e k⟫ = if j = k then a k else 0
     Let j ∈ Fin m
@@ -60,9 +60,9 @@ Proof
     := by rw [inner_sum_first, this, sum_single]
 
 Theorem 6.24 norm_sq_orthonormal_combination (norm of an orthonormal linear combination)
-  Let m ∈ ℕ and e : Fin m → V.
-  Suppose e is orthonormal.
-  Then ∀ a : Fin m → F, ‖∑ k, a k • e k‖ ^ 2 = ∑ k, ‖a k‖ ^ 2.
+  Let m ∈ ℕ and e : Fin m → V
+  Suppose e is orthonormal
+  Then ∀ a : Fin m → F, ‖∑ k, a k • e k‖ ^ 2 = ∑ k, ‖a k‖ ^ 2
 Proof
   We claim that ∀ n : ℕ, ∀ b : Fin n → V, b is orthonormal →
       ∀ c : Fin n → F, ‖∑ k, c k • b k‖ ^ 2 = ∑ k, ‖c k‖ ^ 2
@@ -117,9 +117,9 @@ Proof
     := this m e ‹IsOrthonormal e›
 
 Theorem 6.25 orthonormal_linIndep (orthonormal lists are linearly independent)
-  Let m ∈ ℕ and e : Fin m → V.
-  Suppose e is orthonormal.
-  Then e is linearly independent.
+  Let m ∈ ℕ and e : Fin m → V
+  Suppose e is orthonormal
+  Then e is linearly independent
 Proof
   Let a ∈ Fin m → F
   Suppose ∑ k, a k • e k = 0
@@ -139,9 +139,9 @@ Proof
     := (scalar_norm_zero _).mp this
 
 Theorem 6.26 bessel (Bessel’s inequality)
-  Let m ∈ ℕ and e : Fin m → V and v ∈ V.
-  Suppose e is orthonormal.
-  Then (∑ k, ‖⟪v, e k⟫‖ ^ 2) ≤ ‖v‖ ^ 2.
+  Let m ∈ ℕ and e : Fin m → V and v ∈ V
+  Suppose e is orthonormal
+  Then (∑ k, ‖⟪v, e k⟫‖ ^ 2) ≤ ‖v‖ ^ 2
 Proof
   Let u = ∑ k, ⟪v, e k⟫ • e k
   Let w = v - u
@@ -173,15 +173,15 @@ Proof
     := by rw [← this]; exact ‹‖u‖ ^ 2 ≤ ‖v‖ ^ 2›
 
 Definition 6.27 IsOrthonormalBasis (orthonormal basis)
-  Let U ⊆ V and m ∈ ℕ and e : Fin m → V.
-  Define IsOrthonormalBasis U e = e is orthonormal ∧ e is a basis of U.
+  Let U ⊆ V and m ∈ ℕ and e : Fin m → V
+  Define IsOrthonormalBasis U e = e is orthonormal ∧ e is a basis of U
 
 Theorem 6.28 orthonormal_length_dim (orthonormal lists of the right length are orthonormal bases)
-  Suppose V is finite-dimensional.
-  Let m ∈ ℕ and e : Fin m → V.
-  Suppose e is orthonormal.
-  Suppose m = dim V.
-  Then IsOrthonormalBasis V e.
+  Suppose V is finite-dimensional
+  Let m ∈ ℕ and e : Fin m → V
+  Suppose e is orthonormal
+  Suppose m = dim V
+  Then IsOrthonormalBasis V e
 Proof
   By 6.25, e is linearly independent
     := orthonormal_linIndep ‹IsOrthonormal e›
@@ -192,12 +192,12 @@ Proof
     := ⟨‹IsOrthonormal e›, this⟩
 
 Theorem 6.30 orthonormal_expansion (writing a vector as a linear combination of an orthonormal basis)
-  Let n ∈ ℕ and e : Fin n → V and u, v ∈ V.
-  Suppose IsOrthonormalBasis V e.
+  Let n ∈ ℕ and e : Fin n → V and u, v ∈ V
+  Suppose IsOrthonormalBasis V e
   Then the following hold:
     (a) v = ∑ k, ⟪v, e k⟫ • e k;
     (b) ‖v‖ ^ 2 = ∑ k, ‖⟪v, e k⟫‖ ^ 2;
-    (c) ⟪u, v⟫ = ∑ k, ⟪u, e k⟫ ⋅ star ⟪v, e k⟫.
+    (c) ⟪u, v⟫ = ∑ k, ⟪u, e k⟫ ⋅ star ⟪v, e k⟫
 Proof of (a)
   We have v ∈ span e
     := by rw [‹IsOrthonormalBasis V e›.2.2]; exact True.intro
@@ -237,9 +237,9 @@ Proof of (c)
       ‹(∑ k, ⟪u, ⟪v, e k⟫ • e k⟫) = ∑ k, ⟪u, e k⟫ ⋅ star ⟪v, e k⟫›]
 
 Theorem normalized_norm
-  Let w ∈ V.
-  Suppose w ≠ 0.
-  Then ‖((‖w‖ : F)⁻¹) • w‖ = 1.
+  Let w ∈ V
+  Suppose w ≠ 0
+  Then ‖((‖w‖ : F)⁻¹) • w‖ = 1
 Proof
   By 6.9, ‖w‖ = 0 ↔ w = 0
     := (norm_basic w).1
@@ -251,10 +251,10 @@ Proof
     := by rw [(norm_basic w).2 _]; exact norm_inverse_real_cancel this ‹‖w‖ ≠ 0›
 
 Theorem projection_normalization
-  Let u, w ∈ V.
-  Suppose w ≠ 0.
+  Let u, w ∈ V
+  Suppose w ≠ 0
   Then ⟪u, ((‖w‖ : F)⁻¹) • w⟫ • (((‖w‖ : F)⁻¹) • w) =
-    (⟪u, w⟫ / ‖w‖ ^ 2) • w.
+    (⟪u, w⟫ / ‖w‖ ^ 2) • w
 Proof
   By 6.9, ‖w‖ = 0 ↔ w = 0
     := (norm_basic w).1
@@ -266,9 +266,9 @@ Proof
       normalized_scalar_product _ this]
 
 Theorem projection_perpendicular
-  Let n ∈ ℕ and e : Fin n → V and u ∈ V.
-  Suppose e is orthonormal.
-  Then ∀ k, ⟪u - ∑ j, ⟪u, e j⟫ • e j, e k⟫ = 0.
+  Let n ∈ ℕ and e : Fin n → V and u ∈ V
+  Suppose e is orthonormal
+  Then ∀ k, ⟪u - ∑ j, ⟪u, e j⟫ • e j, e k⟫ = 0
 Proof
   Define a = fun j ↦ ⟪u, e j⟫
   Let k ∈ Fin n
@@ -278,9 +278,9 @@ Proof
     := by rw [inner_sub_first, this]; ring
 
 Theorem combination_initial_last
-  Let n ∈ ℕ and v : Fin (n + 1) → V and a : Fin n → F and b ∈ F.
+  Let n ∈ ℕ and v : Fin (n + 1) → V and a : Fin n → F and b ∈ F
   Then (∑ j, (Fin.snoc a b : Fin (n + 1) → F) j • v j) =
-    (∑ j : Fin n, a j • v j.castSucc) + b • v (Fin.last n).
+    (∑ j : Fin n, a j • v j.castSucc) + b • v (Fin.last n)
 Proof
   We claim that ∀ j : Fin n, (Fin.snoc a b : Fin (n + 1) → F) j.castSucc • v j.castSucc =
       a j • v j.castSucc
@@ -295,9 +295,9 @@ Proof
     := by rw [sum_initial_last, this, snoc_last]
 
 Theorem independent_initial
-  Let n ∈ ℕ and v : Fin (n + 1) → V.
-  Suppose v is linearly independent.
-  Then (the list v 0, …, v (n - 1)) is linearly independent.
+  Let n ∈ ℕ and v : Fin (n + 1) → V
+  Suppose v is linearly independent
+  Then (the list v 0, …, v (n - 1)) is linearly independent
 Proof
   Let a ∈ Fin n → F
   Suppose ∑ j : Fin n, a j • v j.castSucc = 0
@@ -310,9 +310,9 @@ Proof
     := by rw [← snoc_castSucc a 0 j]; exact ‹∀ j, (Fin.snoc a 0 : Fin (n + 1) → F) j = 0› j.castSucc
 
 Theorem independent_last_not_in_span
-  Let n ∈ ℕ and v : Fin (n + 1) → V.
-  Suppose v is linearly independent.
-  Then v (Fin.last n) ∉ span (the list v 0, …, v (n - 1)).
+  Let n ∈ ℕ and v : Fin (n + 1) → V
+  Suppose v is linearly independent
+  Then v (Fin.last n) ∉ span (the list v 0, …, v (n - 1))
 Proof
   Suppose not
   Choose a ∈ Fin n → F such that v (Fin.last n) = ∑ j, a j • v j.castSucc
@@ -327,8 +327,8 @@ Proof
     := by norm_num
 
 Theorem span_upTo_subset
-  Let n ∈ ℕ and v : Fin n → V and k ∈ Fin n.
-  Then span (upTo v k) ⊆ span v.
+  Let n ∈ ℕ and v : Fin n → V and k ∈ Fin n
+  Then span (upTo v k) ⊆ span v
 Proof
   We claim that ∀ j, upTo v k j ∈ span v
     Let j ∈ Fin n
@@ -345,9 +345,9 @@ Proof
     := (span_smallest (upTo v k)).2.2 (span v) this ‹∀ j, upTo v k j ∈ span v›
 
 Theorem member_span_upTo
-  Let n ∈ ℕ and v : Fin n → V and j, k ∈ Fin n.
-  Suppose j ≤ k.
-  Then v j ∈ span (upTo v k).
+  Let n ∈ ℕ and v : Fin n → V and j, k ∈ Fin n
+  Suppose j ≤ k
+  Then v j ∈ span (upTo v k)
 Proof
   By 2.6, upTo v k j ∈ span (upTo v k)
     := (span_smallest (upTo v k)).2.1 j
@@ -355,9 +355,9 @@ Proof
     := by rw [upTo, ite_eq_left ‹j ≤ k›] at this; exact this
 
 Theorem span_equal_of_initial_spans
-  Let n ∈ ℕ and v, e : Fin n → V.
-  Suppose ∀ k, span (upTo v k) = span (upTo e k).
-  Then span v = span e.
+  Let n ∈ ℕ and v, e : Fin n → V
+  Suppose ∀ k, span (upTo v k) = span (upTo e k)
+  Then span v = span e
 Proof
   We claim that ∀ k, v k ∈ span e
     Let k ∈ Fin n
@@ -387,10 +387,10 @@ Proof
     := Arta.Almanac.Sets.subset_antisymm ‹span v ⊆ span e› this
 
 Theorem span_eq_of_independent_length
-  Let n ∈ ℕ and v, e : Fin n → V.
-  Suppose v is linearly independent and e is linearly independent.
-  Suppose span v ⊆ span e.
-  Then span v = span e.
+  Let n ∈ ℕ and v, e : Fin n → V
+  Suppose v is linearly independent and e is linearly independent
+  Suppose span v ⊆ span e
+  Then span v = span e
 Proof
   We have (span e) is finite-dimensional
     := ⟨n, e, rfl⟩
@@ -420,8 +420,8 @@ Proof
     := by rw [← this]; exact ‹IsBasis (Fin.append v b) (span e)›.2
 
 Theorem upTo_last
-  Let n ∈ ℕ and v : Fin (n + 1) → V.
-  Then upTo v (Fin.last n) = v.
+  Let n ∈ ℕ and v : Fin (n + 1) → V
+  Then upTo v (Fin.last n) = v
 Proof
   We claim that ∀ j, upTo v (Fin.last n) j = v j
     Let j ∈ Fin (n + 1)
@@ -433,8 +433,8 @@ Proof
     := funext this
 
 Theorem span_upTo_initial
-  Let n ∈ ℕ and v : Fin (n + 1) → V and k ∈ Fin n.
-  Then span (upTo v k.castSucc) = span (upTo (fun j : Fin n ↦ v j.castSucc) k).
+  Let n ∈ ℕ and v : Fin (n + 1) → V and k ∈ Fin n
+  Then span (upTo v k.castSucc) = span (upTo (fun j : Fin n ↦ v j.castSucc) k)
 Proof
   Define p = fun j : Fin n ↦ v j.castSucc
   We have ¬ Fin.last n ≤ k.castSucc
@@ -483,8 +483,8 @@ Proof
     := Arta.Almanac.Sets.subset_antisymm ‹span (upTo v k.castSucc) ⊆ span (upTo p k)› this
 
 Theorem span_initial_subset
-  Let n ∈ ℕ and v : Fin (n + 1) → V.
-  Then span (fun j : Fin n ↦ v j.castSucc) ⊆ span v.
+  Let n ∈ ℕ and v : Fin (n + 1) → V
+  Then span (fun j : Fin n ↦ v j.castSucc) ⊆ span v
 Proof
   We claim that ∀ j : Fin n, v j.castSucc ∈ span v
     Let j ∈ Fin n
@@ -496,10 +496,10 @@ Proof
     := (span_smallest (fun j : Fin n ↦ v j.castSucc)).2.2 _ this ‹∀ j : Fin n, v j.castSucc ∈ span v›
 
 Theorem orthonormal_snoc
-  Let n ∈ ℕ and e : Fin n → V and w ∈ V.
-  Suppose e is orthonormal.
-  Suppose ‖w‖ = 1 and ∀ j, ⟪w, e j⟫ = 0.
-  Then (Fin.snoc e w) is orthonormal.
+  Let n ∈ ℕ and e : Fin n → V and w ∈ V
+  Suppose e is orthonormal
+  Suppose ‖w‖ = 1 and ∀ j, ⟪w, e j⟫ = 0
+  Then (Fin.snoc e w) is orthonormal
 Proof
   Define b = (Fin.snoc e w : Fin (n + 1) → V)
   We claim that ∀ j : Fin n, ∀ k : Fin (n + 1),
@@ -546,11 +546,11 @@ Proof
 
 @[junk_condition]
 Theorem indexed_norm_sq_ne_zero
-  Let I be a set.
-  Let f : I → V.
-  Suppose ∀ i, f i ≠ 0.
-  Let i ∈ I.
-  Then (‖f i‖ : F) ^ 2 ≠ 0.
+  Let I be a set
+  Let f : I → V
+  Suppose ∀ i, f i ≠ 0
+  Let i ∈ I
+  Then (‖f i‖ : F) ^ 2 ≠ 0
 Proof
   We have (‖f i‖ : F) ≠ 0
     := indexed_norm_coe_ne_zero f ‹∀ i, f i ≠ 0› i
@@ -558,14 +558,14 @@ Proof
     := nonzero_power 2 this
 
 Theorem 6.32 gram_schmidt (Gram–Schmidt procedure)
-  Let m ∈ ℕ and v : Fin m → V.
-  Suppose v is linearly independent.
+  Let m ∈ ℕ and v : Fin m → V
+  Suppose v is linearly independent
   Then ∃ f : Fin m → V, (∀ k, f k ≠ 0) ∧
     (∀ k, f k = v k - ∑ j ∈ Finset.univ.filter (fun j ↦ j < k),
       (⟪v k, f j⟫ / ‖f j‖ ^ 2) • f j) ∧
     (fun k ↦ ((‖f k‖ : F)⁻¹) • f k) is orthonormal ∧
     ∀ k : Fin m, span (upTo v k) =
-      span (upTo (fun j ↦ ((‖f j‖ : F)⁻¹) • f j) k).
+      span (upTo (fun j ↦ ((‖f j‖ : F)⁻¹) • f j) k)
 Proof
   We use induction on m, for every v
   Case 0
@@ -751,8 +751,8 @@ Proof
       := ⟨g, ‹∀ k, g k ≠ 0›, recursion, this⟩
 
 Theorem 6.35 exists_orthonormalBasis (existence of orthonormal basis)
-  Suppose V is finite-dimensional.
-  Then ∃ n : ℕ, ∃ e : Fin n → V, IsOrthonormalBasis V e.
+  Suppose V is finite-dimensional
+  Then ∃ n : ℕ, ∃ e : Fin n → V, IsOrthonormalBasis V e
 Proof
   Choose n ∈ ℕ such that ∃ v : Fin n → V, v is a basis of V using 2.31
     := exists_basis ‹IsFiniteDimensional V›
@@ -777,12 +777,12 @@ Proof
     := ⟨n, e, this⟩
 
 Theorem gram_schmidt_preserves_prefix
-  Let m, n ∈ ℕ and e : Fin m → V and w : Fin n → V and f : Fin (m + n) → V.
-  Suppose e is orthonormal.
-  Suppose ∀ k, f k ≠ 0.
+  Let m, n ∈ ℕ and e : Fin m → V and w : Fin n → V and f : Fin (m + n) → V
+  Suppose e is orthonormal
+  Suppose ∀ k, f k ≠ 0
   Suppose ∀ k, f k = (the list e 0, …, e (m - 1), w 0, …, w (n - 1)) k - ∑ j ∈ Finset.univ.filter (fun j ↦ j < k),
-    (⟪(the list e 0, …, e (m - 1), w 0, …, w (n - 1)) k, f j⟫ / ‖f j‖ ^ 2) • f j.
-  Then ∀ k : Fin m, f (Fin.castAdd n k) = e k.
+    (⟪(the list e 0, …, e (m - 1), w 0, …, w (n - 1)) k, f j⟫ / ‖f j‖ ^ 2) • f j
+  Then ∀ k : Fin m, f (Fin.castAdd n k) = e k
 Proof
   We claim that ∀ r : ℕ, ∀ k : Fin m, k.val = r → f (Fin.castAdd n k) = e k
     Let r ∈ ℕ
@@ -831,11 +831,11 @@ Proof
     := ‹∀ r : ℕ, ∀ k : Fin m, k.val = r → f (Fin.castAdd n k) = e k› k.val k rfl
 
 Theorem 6.36 extend_orthonormal (every orthonormal list extends to an orthonormal basis)
-  Suppose V is finite-dimensional.
-  Let m ∈ ℕ and e : Fin m → V.
-  Suppose e is orthonormal.
+  Suppose V is finite-dimensional
+  Let m ∈ ℕ and e : Fin m → V
+  Suppose e is orthonormal
   Then ∃ n : ℕ, ∃ f : Fin n → V,
-    IsOrthonormalBasis V (the list e 0, …, e (m - 1), f 0, …, f (n - 1)).
+    IsOrthonormalBasis V (the list e 0, …, e (m - 1), f 0, …, f (n - 1))
 Proof
   By 6.25, e is linearly independent
     := orthonormal_linIndep ‹IsOrthonormal e›
@@ -884,11 +884,11 @@ Proof
     := ⟨n, f, this⟩
 
 Theorem 6.37 orthonormal_upper_triangular_iff (upper-triangular matrix with respect to some orthonormal basis)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
   Then (∃ n : ℕ, ∃ e : Fin n → V,
     IsOrthonormalBasis V e ∧ (ℳ(T, e)) is upper triangular) ↔
-    ∃ m : ℕ, ∃ a : Fin m → F, ∀ z : F, minimalPolynomial T z = ∏ k, (z - a k).
+    ∃ m : ℕ, ∃ a : Fin m → F, ∀ z : F, minimalPolynomial T z = ∏ k, (z - a k)
 Proof
   First suppose ∃ n : ℕ, ∃ e : Fin n → V,
       IsOrthonormalBasis V e ∧ (ℳ(T, e)) is upper triangular
@@ -939,11 +939,11 @@ Proof
 
 
 Theorem 6.38 schur (Schur’s theorem)
-  Let W be an inner product space over ℂ.
-  Suppose W is finite-dimensional.
-  Let T be a linear map from W to W.
+  Let W be an inner product space over ℂ
+  Suppose W is finite-dimensional
+  Let T be a linear map from W to W
   Then ∃ n : ℕ, ∃ e : Fin n → W,
-    IsOrthonormalBasis (F := ℂ) W e ∧ (ℳ(T, e)) is upper triangular.
+    IsOrthonormalBasis (F := ℂ) W e ∧ (ℳ(T, e)) is upper triangular
 Proof
   By 5.27(b), ∃ m : ℕ, ∃ a : Fin m → ℂ,
       (∀ z : ℂ, minimalPolynomial T z = ∏ k, (z - a k)) ∧
@@ -955,15 +955,15 @@ Proof
       ⟨_, _, this.choose_spec.choose_spec.1⟩
 
 Definition 6.39 inner_linear_functionals (linear functional)
-  Define inner_linear_functionals = LinearMap V F.
+  Define inner_linear_functionals = LinearMap V F
 
 Definition 6.39(b) innerDual (dual space)
-  Define innerDual = Dual (V := V).
+  Define innerDual = Dual (V := V)
 
 Theorem 6.42 riesz (Riesz representation theorem)
-  Suppose V is finite-dimensional.
-  Let φ be a linear map from V to F.
-  Then ∃! v : V, ∀ u : V, φ u = ⟪u, v⟫.
+  Suppose V is finite-dimensional
+  Let φ be a linear map from V to F
+  Then ∃! v : V, ∀ u : V, φ u = ⟪u, v⟫
 Proof
   Choose n ∈ ℕ such that ∃ e : Fin n → V, IsOrthonormalBasis V e using 6.35
     := exists_orthonormalBasis ‹IsFiniteDimensional V›

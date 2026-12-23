@@ -33,31 +33,31 @@ namespace Corpus.Axler
 arta_book source Axler2024
 
 -- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂".
-Throughout, we think of ℝ as a subfield of ℂ.
+Throughout, we think of ℝ as a subfield of ℂ
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 -- LADR 2.11, lines 1952 and 1955: "degree −∞" and "−∞ < 𝑚".
-Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}.
+Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}
 
 Definition 4.1 complex_parts (real part and imaginary part)
-  Let z ∈ ℂ.
+  Let z ∈ ℂ
   Define Re and Im by
-    Re z = z.re and Im z = z.im.
+    Re z = z.re and Im z = z.im
 
 open Complex renaming I → i in
 Definition 4.2 complex_conjugate_and_absolute_value (complex conjugate and absolute value)
-  Let z ∈ ℂ.
+  Let z ∈ ℂ
   Define conjugate and complexAbsolute by
     conjugate z = Re z - Im z ⋅ i and
-    complexAbsolute z = √(Re z ^ 2 + Im z ^ 2).
+    complexAbsolute z = √(Re z ^ 2 + Im z ^ 2)
 
 open Complex renaming I → i in
 Example 4.3 complex_example (real and imaginary part, complex conjugate, absolute value)
-  Let z ∈ ℂ.
-  Suppose z = 3 + 2 ⋅ i.
+  Let z ∈ ℂ
+  Suppose z = 3 + 2 ⋅ i
   Then Re z = 3 ∧ Im z = 2 ∧
-    conjugate z = 3 - 2 ⋅ i ∧ complexAbsolute z = √13.
+    conjugate z = 3 - 2 ⋅ i ∧ complexAbsolute z = √13
 Proof
   We have Re z = 3 ∧ Im z = 2 using cartesian_parts
     := by rw [Re, Im, ‹z = 3 + 2 ⋅ Complex.I›]; exact cartesian_parts 3 2
@@ -75,7 +75,7 @@ Proof
 
 open Complex renaming I → i in
 Theorem 4.4 complex_properties (properties of complex numbers)
-  Let w, z ∈ ℂ.
+  Let w, z ∈ ℂ
   Then the following hold:
     (sum) z + conjugate z = 2 ⋅ Re z;
     (difference) z - conjugate z = 2 ⋅ Im z ⋅ i;
@@ -87,7 +87,7 @@ Theorem 4.4 complex_properties (properties of complex numbers)
       |Im z| ≤ complexAbsolute z;
     (absolute value of the conjugate) complexAbsolute (conjugate z) = complexAbsolute z;
     (multiplicativity of absolute value) complexAbsolute (w ⋅ z) = complexAbsolute w ⋅ complexAbsolute z;
-    (triangle inequality) complexAbsolute (w + z) ≤ complexAbsolute w + complexAbsolute z.
+    (triangle inequality) complexAbsolute (w + z) ≤ complexAbsolute w + complexAbsolute z
 Proof
   We claim that for all u ∈ ℂ, Re (conjugate u) = Re u ∧ Im (conjugate u) = -Im u,
       and call this parts
@@ -299,16 +299,16 @@ Proof
       conjugate_absolute z, absolute_multiplicative w z, this⟩
 
 Definition 4.5 zeros (zero of a polynomial)
-  Let p : F → F.
-  Define zeros p = {a | p a = 0}.
+  Let p : F → F
+  Define zeros p = {a | p a = 0}
 
 Theorem 4.6 zero_iff_factor (each zero of a polynomial corresponds to a degree-one factor)
-  Let m ∈ ℕ.
-  Suppose 0 < m.
-  Let p ∈ polynomials and a ∈ F.
-  Suppose p has degree m.
+  Let m ∈ ℕ
+  Suppose 0 < m
+  Let p ∈ polynomials and a ∈ F
+  Suppose p has degree m
   Then p a = 0 ↔ ∃ q ∈ polynomials,
-    q has degree (m - 1) ∧ ∀ z : F, p z = (z - a) ⋅ q z.
+    q has degree (m - 1) ∧ ∀ z : F, p z = (z - a) ⋅ q z
 Proof
   First suppose p a = 0
     Choose c ∈ Fin (m + 1) → F such that
@@ -433,11 +433,11 @@ Proof
       := by rw [this]; ring
 
 Theorem 4.8 zeros_le_degree (degree m implies at most m zeros)
-  Let m ∈ ℕ.
-  Suppose 0 < m.
-  Let p ∈ polynomials.
-  Suppose p has degree m.
-  Then ∃ S : Finset F, (∀ z : F, z ∈ S ↔ p z = 0) ∧ S.card ≤ m.
+  Let m ∈ ℕ
+  Suppose 0 < m
+  Let p ∈ polynomials
+  Suppose p has degree m
+  Then ∃ S : Finset F, (∀ z : F, z ∈ S ↔ p z = 0) ∧ S.card ≤ m
 Proof
   We claim that (∀ k : ℕ, 0 < k → ∀ r ∈ polynomials,
       r has degree k → ∃ S : Finset F,
@@ -530,22 +530,22 @@ Proof
   Thus ∃ S : Finset F, (∀ z : F, z ∈ S ↔ p z = 0) ∧ S.card ≤ m, as desired
     := this m ‹0 < m› p ‹p ∈ polynomials› ‹HasDegree p m›
 
-Theorem 4.8 of Axler2024 is proved by zeros_le_degree.
+Theorem 4.8 of Axler2024 is proved by zeros_le_degree
 
 Definition monomials
-  Let n ∈ ℕ.
-  Define monomials n = the list (fun _z : F ↦ 1), (fun z : F ↦ z), …, (fun z : F ↦ z ^ n).
+  Let n ∈ ℕ
+  Define monomials n = the list (fun _z : F ↦ 1), (fun z : F ↦ z), …, (fun z : F ↦ z ^ n)
 
 Theorem monomial_combination_value
-  Let n ∈ ℕ and a ∈ Fin (n + 1) → F and z ∈ F.
-  Then (∑ i, a i • monomials n i) z = ∑ i, a i ⋅ z ^ i.val.
+  Let n ∈ ℕ and a ∈ Fin (n + 1) → F and z ∈ F
+  Then (∑ i, a i • monomials n i) z = ∑ i, a i ⋅ z ^ i.val
 Proof
   By sum_map, (∑ i, a i • monomials n i) z = ∑ i, a i ⋅ z ^ i.val
     := sum_map Finset.univ (f := fun p : F → F ↦ p z) (fun i ↦ a i • monomials n i) rfl (fun _ _ ↦ rfl)
 
 Theorem monomials_span
-  Let n ∈ ℕ.
-  Then span (monomials (F := F) n) = polyLE n.
+  Let n ∈ ℕ
+  Then span (monomials (F := F) n) = polyLE n
 Proof
   We claim that (span (monomials (F := F) n) ⊆ polyLE n)
     Let p ∈ span (monomials (F := F) n)
@@ -574,8 +574,8 @@ Proof
     := Arta.Almanac.Sets.subset_antisymm ‹span (monomials n) ⊆ polyLE n› this
 
 Theorem monomials_independent
-  Let n ∈ ℕ.
-  Then (monomials (F := F) n) is linearly independent.
+  Let n ∈ ℕ
+  Then (monomials (F := F) n) is linearly independent
 Proof
   Let a ∈ Fin (n + 1) → F
   Suppose ∑ i, a i • monomials n i = 0
@@ -587,8 +587,8 @@ Proof
     := zero_polynomial_coefficients this
 
 Theorem monomials_basis
-  Let n ∈ ℕ.
-  Then (monomials (F := F) n) is a basis of (polyLE n).
+  Let n ∈ ℕ
+  Then (monomials (F := F) n) is a basis of (polyLE n)
 Proof
   By monomials_independent, (monomials (F := F) n) is linearly independent
     := monomials_independent n
@@ -598,22 +598,22 @@ Proof
     := ⟨‹LinIndep (monomials n)›, this⟩
 
 Theorem polyLE_subspace
-  Let n ∈ ℕ.
-  Then (polyLE n) is a subspace of (F → F).
+  Let n ∈ ℕ
+  Then (polyLE n) is a subspace of (F → F)
 Proof
   By 2.6 and monomials_span, (polyLE n) is a subspace of (F → F)
     := by rw [← monomials_span]; exact (span_smallest (monomials n)).1
 
 Theorem polyLE_finite_dimensional
-  Let n ∈ ℕ.
-  Then (polyLE (F := F) n) is finite-dimensional.
+  Let n ∈ ℕ
+  Then (polyLE (F := F) n) is finite-dimensional
 Proof
   By monomials_span, (polyLE (F := F) n) is finite-dimensional
     := ⟨n + 1, monomials n, monomials_span n⟩
 
 Theorem polyLE_dimension
-  Let n ∈ ℕ.
-  Then dim (polyLE (F := F) n) = n + 1.
+  Let n ∈ ℕ
+  Then dim (polyLE (F := F) n) = n + 1
 Proof
   By monomials_basis, (monomials (F := F) n) is a basis of (polyLE n)
     := monomials_basis n
@@ -622,15 +622,15 @@ Proof
 
 section SubspaceBasisCriterion
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem independent_basis_in
-  Let U ⊆ V.
-  Suppose U is finite-dimensional.
-  Let n ∈ ℕ and v ∈ Fin n → V.
-  Suppose v is linearly independent and ∀ i, v i ∈ U.
-  Suppose n = dim U.
-  Then v is a basis of U.
+  Let U ⊆ V
+  Suppose U is finite-dimensional
+  Let n ∈ ℕ and v ∈ Fin n → V
+  Suppose v is linearly independent and ∀ i, v i ∈ U
+  Suppose n = dim U
+  Then v is a basis of U
 Proof
   Choose k ∈ ℕ such that ∃ w : Fin k → V, (Fin.append v w) is a basis of U
       using extend_basis_in
@@ -652,10 +652,10 @@ Proof
     := by rw [← this]; exact ‹IsBasis (Fin.append v w) U›
 
 Theorem independent_combination_unique
-  Let N ∈ ℕ and v : Fin N → V and a, b : Fin N → F.
-  Suppose v is linearly independent.
-  Suppose (∑ i, a i • v i) = ∑ i, b i • v i.
-  Then a = b.
+  Let N ∈ ℕ and v : Fin N → V and a, b : Fin N → F
+  Suppose v is linearly independent
+  Suppose (∑ i, a i • v i) = ∑ i, b i • v i
+  Then a = b
 Proof
   We claim that ∀ i : Fin N, (a i - b i) • v i = a i • v i - b i • v i
     Let i ∈ Fin N
@@ -678,9 +678,9 @@ Proof
 end SubspaceBasisCriterion
 
 Theorem ordered_degrees_independent
-  Let n ∈ ℕ and v : Fin (n + 1) → (F → F).
-  Suppose ∀ i, (v i) has degree i.val.
-  Then v is linearly independent.
+  Let n ∈ ℕ and v : Fin (n + 1) → (F → F)
+  Suppose ∀ i, (v i) has degree i.val
+  Then v is linearly independent
 Proof
   We claim that ∀ i : Fin (n + 1), ∃ a : Fin (n + 1) → F,
       a i ≠ 0 ∧ (∀ j, i.val < j.val → a j = 0) ∧
@@ -787,9 +787,9 @@ Proof
   This is a contradiction
 
 Theorem ordered_degrees_basis
-  Let n ∈ ℕ and v : Fin (n + 1) → (F → F).
-  Suppose ∀ i, (v i) has degree i.val.
-  Then v is a basis of (polyLE n).
+  Let n ∈ ℕ and v : Fin (n + 1) → (F → F)
+  Suppose ∀ i, (v i) has degree i.val
+  Then v is a basis of (polyLE n)
 Proof
   By ordered_degrees_independent, v is linearly independent
     := ordered_degrees_independent ‹∀ i, HasDegree (v i) i.val›
@@ -816,9 +816,9 @@ Proof
       ‹∀ i, v i ∈ polyLE n› this.symm
 
 Theorem ordered_degrees_basis_size
-  Let N ∈ ℕ and v : Fin N → (F → F).
-  Suppose 0 < N and ∀ i, (v i) has degree i.val.
-  Then v is a basis of (polyLE (N - 1)).
+  Let N ∈ ℕ and v : Fin N → (F → F)
+  Suppose 0 < N and ∀ i, (v i) has degree i.val
+  Then v is a basis of (polyLE (N - 1))
 Proof
   Choose n ∈ ℕ such that N = n + 1
     := ⟨N - 1, by omega⟩
@@ -829,15 +829,15 @@ Proof
     := this
 
 Definition divisionList
-  Let m, k ∈ ℕ and s : F → F.
+  Let m, k ∈ ℕ and s : F → F
   Define divisionList m k s = the list
     (fun _z : F ↦ 1), (fun z : F ↦ z), …, (fun z : F ↦ z ^ (m - 1)),
-    s, (fun z : F ↦ z ⋅ s z), …, (fun z : F ↦ z ^ (k - 1) ⋅ s z).
+    s, (fun z : F ↦ z ⋅ s z), …, (fun z : F ↦ z ^ (k - 1) ⋅ s z)
 
 Theorem divisionList_degree
-  Let m, k ∈ ℕ and s : F → F.
-  Suppose s has degree m.
-  Then ∀ i : Fin (m + k), (divisionList m k s i) has degree i.val.
+  Let m, k ∈ ℕ and s : F → F
+  Suppose s has degree m
+  Then ∀ i : Fin (m + k), (divisionList m k s i) has degree i.val
 Proof
   Let i ∈ Fin (m + k)
   By append_index_cases, (∃ j : Fin m, i = Fin.castAdd k j) ∨
@@ -866,9 +866,9 @@ Proof
       := by rw [this]; exact ‹HasDegree (divisionList m k s i) (j.val + m)›
 
 Theorem divisionList_append_value
-  Let m, k ∈ ℕ and s : F → F and a : Fin m → F and b : Fin k → F and z ∈ F.
+  Let m, k ∈ ℕ and s : F → F and a : Fin m → F and b : Fin k → F and z ∈ F
   Then (∑ i, Fin.append a b i • divisionList m k s i) z =
-    s z ⋅ (∑ j, b j ⋅ z ^ j.val) + ∑ i, a i ⋅ z ^ i.val.
+    s z ⋅ (∑ j, b j ⋅ z ^ j.val) + ∑ i, a i ⋅ z ^ i.val
 Proof
   By sum_append_pairs_apply, (∑ i, Fin.append a b i • divisionList m k s i) z =
       (∑ i, a i ⋅ z ^ i.val) + ∑ j, b j ⋅ (z ^ j.val ⋅ s z)
@@ -888,10 +888,10 @@ Proof
       (∑ i, a i ⋅ z ^ i.val) + ∑ j, b j ⋅ (z ^ j.val ⋅ s z)›, this]; ring
 
 Theorem division_exists
-  Let p, s ∈ polynomials.
-  Suppose s ≠ 0.
+  Let p, s ∈ polynomials
+  Suppose s ≠ 0
   Then ∃ q ∈ polynomials (F := F), ∃ r ∈ polynomials,
-    p = s ⋅ q + r ∧ degree r < degree s.
+    p = s ⋅ q + r ∧ degree r < degree s
 Proof
   Choose m ∈ ℕ such that s has degree m using polynomial_degree_exists
     := polynomial_degree_exists ‹s ∈ polynomials› ‹s ≠ 0›
@@ -980,11 +980,11 @@ Proof
       := ⟨q, ‹q ∈ polynomials›, r, ‹r ∈ polynomials›, this, ‹degree r < degree s›⟩
 
 Theorem division_unique
-  Let s, q, q', r, r' ∈ polynomials (F := F).
-  Suppose s ≠ 0.
-  Suppose s ⋅ q + r = s ⋅ q' + r'.
-  Suppose degree r < degree s and degree r' < degree s.
-  Then q' = q ∧ r' = r.
+  Let s, q, q', r, r' ∈ polynomials (F := F)
+  Suppose s ≠ 0
+  Suppose s ⋅ q + r = s ⋅ q' + r'
+  Suppose degree r < degree s and degree r' < degree s
+  Then q' = q ∧ r' = r
 Proof
   Choose m ∈ ℕ such that s has degree m using polynomial_degree_exists
     := polynomial_degree_exists ‹s ∈ polynomials› ‹s ≠ 0›
@@ -1083,12 +1083,12 @@ Proof
     := ⟨‹q' = q›, this⟩
 
 Theorem 4.9 division_algorithm (division algorithm for polynomials)
-  Let p, s ∈ polynomials.
-  Suppose s ≠ 0.
+  Let p, s ∈ polynomials
+  Suppose s ≠ 0
   Then ∃ q ∈ polynomials, ∃ r ∈ polynomials,
     p = s ⋅ q + r ∧ degree r < degree s ∧
     ∀ q' ∈ polynomials, ∀ r' ∈ polynomials (F := F),
-      p = s ⋅ q' + r' → degree r' < degree s → q' = q ∧ r' = r.
+      p = s ⋅ q' + r' → degree r' < degree s → q' = q ∧ r' = r
 Proof
   Choose q ∈ polynomials (F := F) such that ∃ r ∈ polynomials,
       p = s ⋅ q + r ∧ degree r < degree s using division_exists
@@ -1123,9 +1123,9 @@ Proof
 
 open Complex renaming I → i in
 Theorem complex_nth_root
-  Let w ∈ ℂ and k ∈ ℕ.
-  Suppose 0 < k.
-  Then ∃ β : ℂ, β ^ k = w.
+  Let w ∈ ℂ and k ∈ ℕ
+  Suppose 0 < k
+  Then ∃ β : ℂ, β ^ k = w
 Proof
   Choose r ∈ ℝ such that ∃ θ : ℝ, 0 ≤ r ∧
       r ⋅ (Real.cos θ + Real.sin θ ⋅ i) = w using polar_coordinates
@@ -1156,9 +1156,9 @@ Proof
       r ⋅ (Real.cos θ + Real.sin θ ⋅ Complex.I) = w›.2⟩
 
 Theorem polynomial_large_outside_disk
-  Let p ∈ polynomials (F := ℂ) and m ∈ ℕ.
-  Suppose p has degree m and 0 < m.
-  Then ∃ R : ℝ, 0 ≤ R ∧ ∀ z : ℂ, R ≤ ‖z‖ → ‖p 0‖ < ‖p z‖.
+  Let p ∈ polynomials (F := ℂ) and m ∈ ℕ
+  Suppose p has degree m and 0 < m
+  Then ∃ R : ℝ, 0 ≤ R ∧ ∀ z : ℂ, R ≤ ‖z‖ → ‖p 0‖ < ‖p z‖
 Proof
   Choose a : Fin (m + 1) → ℂ such that a (Fin.last m) ≠ 0 ∧
       ∀ z : ℂ, p z = ∑ i, a i ⋅ z ^ i.val
@@ -1236,9 +1236,9 @@ Proof
     := ⟨R, ‹0 ≤ R›, this⟩
 
 Theorem polynomial_global_minimum
-  Let p ∈ polynomials (F := ℂ).
-  Suppose ¬ (∃ c : ℂ, ∀ z : ℂ, p z = c).
-  Then ∃ ζ : ℂ, ∀ z : ℂ, ‖p ζ‖ ≤ ‖p z‖.
+  Let p ∈ polynomials (F := ℂ)
+  Suppose ¬ (∃ c : ℂ, ∀ z : ℂ, p z = c)
+  Then ∃ ζ : ℂ, ∀ z : ℂ, ‖p ζ‖ ≤ ‖p z‖
 Proof
   Choose m ∈ ℕ such that 0 < m ∧ p has degree m using nonconstant_polynomial_degree
     := nonconstant_polynomial_degree ‹p ∈ polynomials (F := ℂ)› ‹¬ (∃ c : ℂ, ∀ z : ℂ, p z = c)›
@@ -1276,10 +1276,10 @@ Proof
     := ⟨ζ, this⟩
 
 Theorem normalized_polynomial_dip
-  Let q ∈ polynomials (F := ℂ).
-  Suppose q 0 = 1.
-  Suppose ¬ (∃ c : ℂ, ∀ z : ℂ, q z = c).
-  Then ∃ z : ℂ, ‖q z‖ < 1.
+  Let q ∈ polynomials (F := ℂ)
+  Suppose q 0 = 1
+  Suppose ¬ (∃ c : ℂ, ∀ z : ℂ, q z = c)
+  Then ∃ z : ℂ, ‖q z‖ < 1
 Proof
   Choose m ∈ ℕ such that 0 < m ∧ q has degree m using nonconstant_polynomial_degree
     := nonconstant_polynomial_degree ‹q ∈ polynomials (F := ℂ)› ‹¬ (∃ c : ℂ, ∀ z : ℂ, q z = c)›
@@ -1447,9 +1447,9 @@ Proof
     := ⟨t ⋅ β, this⟩
 
 Theorem 4.12 fta (fundamental theorem of algebra, first version)
-  Let p ∈ polynomials (F := ℂ).
-  Suppose ¬ (∃ c : ℂ, ∀ z : ℂ, p z = c).
-  Then ∃ z : ℂ, p z = 0.
+  Let p ∈ polynomials (F := ℂ)
+  Suppose ¬ (∃ c : ℂ, ∀ z : ℂ, p z = c)
+  Then ∃ z : ℂ, p z = 0
 Proof
   Choose ζ ∈ ℂ such that ∀ z : ℂ, ‖p ζ‖ ≤ ‖p z‖ using polynomial_global_minimum
     := polynomial_global_minimum ‹p ∈ polynomials (F := ℂ)› ‹¬ (∃ c : ℂ, ∀ z : ℂ, p z = c)›
@@ -1521,11 +1521,11 @@ Proof
     := ⟨ζ, this⟩
 
 Theorem factorization_scalar_unique
-  Let c, c' ∈ F and l, l' : List F.
-  Suppose c ≠ 0 and c' ≠ 0.
+  Let c, c' ∈ F and l, l' : List F
+  Suppose c ≠ 0 and c' ≠ 0
   Suppose ∀ z : F, c ⋅ (l.map (fun α ↦ z - α)).prod =
-    c' ⋅ (l'.map (fun α ↦ z - α)).prod.
-  Then c' = c.
+    c' ⋅ (l'.map (fun α ↦ z - α)).prod
+  Then c' = c
 Proof
   Choose a : Fin (l.length + 1) → F such that a (Fin.last l.length) = c ∧
       ∀ z : F, c ⋅ (l.map (fun α ↦ z - α)).prod = ∑ i, a i ⋅ z ^ i.val
@@ -1585,9 +1585,9 @@ Proof
         ∀ z : F, c ⋅ (l.map (fun α ↦ z - α)).prod = ∑ i, a i ⋅ z ^ i.val›.1]
 
 Theorem linear_factors_unique
-  Let l : List F.
+  Let l : List F
   Then ∀ l' : List F, (∀ z : F, (l.map (fun α ↦ z - α)).prod =
-    (l'.map (fun α ↦ z - α)).prod) → l'.Perm l.
+    (l'.map (fun α ↦ z - α)).prod) → l'.Perm l
 Proof
   We use induction on l
   Case nil
@@ -1680,9 +1680,9 @@ Proof
       := list_permutation_transitive ‹l'.Perm (α :: r)› this
 
 Theorem polynomial_factorization_exists
-  Let m ∈ ℕ.
+  Let m ∈ ℕ
   Then ∀ p ∈ polynomials (F := ℂ), p has degree m →
-    ∃ c : ℂ, ∃ l : List ℂ, c ≠ 0 ∧ ∀ z : ℂ, p z = c ⋅ (l.map (fun α ↦ z - α)).prod.
+    ∃ c : ℂ, ∃ l : List ℂ, c ≠ 0 ∧ ∀ z : ℂ, p z = c ⋅ (l.map (fun α ↦ z - α)).prod
 Proof
   We use strong induction on m
   Let p ∈ polynomials (F := ℂ)
@@ -1736,12 +1736,12 @@ Proof
       := ⟨c, α :: l, ‹c ≠ 0 ∧ ∀ z : ℂ, q z = c ⋅ (l.map (fun τ ↦ z - τ)).prod›.1, this⟩
 
 Theorem 4.13 fta2 (fundamental theorem of algebra, second version)
-  Let p ∈ polynomials (F := ℂ).
-  Suppose ¬ (∃ c : ℂ, ∀ z : ℂ, p z = c).
+  Let p ∈ polynomials (F := ℂ)
+  Suppose ¬ (∃ c : ℂ, ∀ z : ℂ, p z = c)
   Then ∃ c : ℂ, ∃ l : List ℂ,
     (∀ z : ℂ, p z = c ⋅ (l.map (fun a ↦ z - a)).prod) ∧
     ∀ c' : ℂ, ∀ l' : List ℂ,
-      (∀ z : ℂ, p z = c' ⋅ (l'.map (fun a ↦ z - a)).prod) → c' = c ∧ l'.Perm l.
+      (∀ z : ℂ, p z = c' ⋅ (l'.map (fun a ↦ z - a)).prod) → c' = c ∧ l'.Perm l
 Proof
   Choose m ∈ ℕ such that 0 < m ∧ p has degree m using nonconstant_polynomial_degree
     := nonconstant_polynomial_degree ‹p ∈ polynomials (F := ℂ)› ‹¬ (∃ c : ℂ, ∀ z : ℂ, p z = c)›
@@ -1789,12 +1789,12 @@ Proof
     := ⟨c, l, ‹c ≠ 0 ∧ ∀ z : ℂ, p z = c ⋅ (l.map (fun α ↦ z - α)).prod›.2, this⟩
 
 Theorem 4.14 conj_zero (polynomials with real coefficients have nonreal zeros in pairs)
-  Let p ∈ polynomials (F := ℂ).
+  Let p ∈ polynomials (F := ℂ)
   Suppose ∃ m : ℕ, ∃ a : Fin (m + 1) → ℝ,
-    ∀ z : ℂ, p z = ∑ k, a k ⋅ z ^ k.val.
-  Let a ∈ ℂ.
-  Suppose p a = 0.
-  Then p (conjugate a) = 0.
+    ∀ z : ℂ, p z = ∑ k, a k ⋅ z ^ k.val
+  Let a ∈ ℂ
+  Suppose p a = 0
+  Then p (conjugate a) = 0
 Proof
   Choose m ∈ ℕ such that ∃ r : Fin (m + 1) → ℝ,
       ∀ z : ℂ, p z = ∑ k, r k ⋅ z ^ k.val
@@ -1839,8 +1839,8 @@ Proof
     := by rw [‹∀ z : ℂ, p z = ∑ k, r k ⋅ z ^ k.val› (conjugate a)]; exact this
 
 Theorem 4.15 quadratic_factorization (factorization of a quadratic polynomial)
-  Let b, c ∈ ℝ.
-  Then (∃ a₁ a₂ : ℝ, ∀ x : ℝ, x ^ 2 + b ⋅ x + c = (x - a₁) ⋅ (x - a₂)) ↔ b ^ 2 ≥ 4 ⋅ c.
+  Let b, c ∈ ℝ
+  Then (∃ a₁ a₂ : ℝ, ∀ x : ℝ, x ^ 2 + b ⋅ x + c = (x - a₁) ⋅ (x - a₂)) ↔ b ^ 2 ≥ 4 ⋅ c
 Proof
   We claim that for all x ∈ ℝ, x ^ 2 + b ⋅ x + c = (x + b / 2) ^ 2 + (c - b ^ 2 / 4)
     Let x ∈ ℝ
@@ -1895,8 +1895,8 @@ Proof
       := by rw [this x]; ring
 
 Theorem conjugate_parts
-  Let z ∈ ℂ.
-  Then (conjugate z).re = z.re ∧ (conjugate z).im = -z.im.
+  Let z ∈ ℂ
+  Then (conjugate z).re = z.re ∧ (conjugate z).im = -z.im
 Proof
   We have (conjugate z).re = z.re using real_part_subtract, real_part_multiply, real_part_real, imaginary_part_real, real_part_i and imaginary_part_i
     := by simp only [conjugate, Re, Im, real_part_subtract, real_part_multiply,
@@ -1908,8 +1908,8 @@ Proof
     := ⟨‹(conjugate z).re = z.re›, this⟩
 
 Theorem conjugate_eq_star
-  Let z ∈ ℂ.
-  Then conjugate z = star z.
+  Let z ∈ ℂ
+  Then conjugate z = star z
 Proof
   By conjugate_parts, (conjugate z).re = (star z).re
     := by rw [(conjugate_parts z).1, (Arta.Almanac.PolynomialFunctions.conjugate_parts z).1]
@@ -1919,10 +1919,10 @@ Proof
     := equal_of_parts ‹(conjugate z).re = (star z).re› this
 
 Theorem real_values_linear_factorization
-  Let p : ℝ → ℝ and c ∈ ℂ and l : List ℂ.
-  Suppose ∀ α ∈ l, α.im = 0.
-  Suppose ∀ x : ℝ, p x = c ⋅ (l.map (fun α ↦ (x : ℂ) - α)).prod.
-  Then ∀ x : ℝ, p x = c.re ⋅ ((l.map (fun α ↦ α.re)).map (fun a ↦ x - a)).prod.
+  Let p : ℝ → ℝ and c ∈ ℂ and l : List ℂ
+  Suppose ∀ α ∈ l, α.im = 0
+  Suppose ∀ x : ℝ, p x = c ⋅ (l.map (fun α ↦ (x : ℂ) - α)).prod
+  Then ∀ x : ℝ, p x = c.re ⋅ ((l.map (fun α ↦ α.re)).map (fun a ↦ x - a)).prod
 Proof
   Let x ∈ ℝ
   By real_linear_product, (p x : ℂ) =
@@ -1940,12 +1940,12 @@ Proof
       ring
 
 Theorem factorization_with_real_roots
-  Let p : ℝ → ℝ and P ∈ polynomials (F := ℂ).
-  Suppose ¬ (∃ d : ℝ, ∀ x : ℝ, p x = d).
-  Suppose ¬ (∃ d : ℂ, ∀ z : ℂ, P z = d).
-  Suppose ∀ x : ℝ, P x = p x.
-  Suppose ∀ α : ℂ, P α = 0 → α.im = 0.
-  Then ∃ c : ℝ, ∃ l : List ℝ, ∀ x : ℝ, p x = c ⋅ (l.map (fun a ↦ x - a)).prod.
+  Let p : ℝ → ℝ and P ∈ polynomials (F := ℂ)
+  Suppose ¬ (∃ d : ℝ, ∀ x : ℝ, p x = d)
+  Suppose ¬ (∃ d : ℂ, ∀ z : ℂ, P z = d)
+  Suppose ∀ x : ℝ, P x = p x
+  Suppose ∀ α : ℂ, P α = 0 → α.im = 0
+  Then ∃ c : ℝ, ∃ l : List ℝ, ∀ x : ℝ, p x = c ⋅ (l.map (fun a ↦ x - a)).prod
 Proof
   Choose c ∈ ℂ such that ∃ l : List ℂ,
       (∀ z : ℂ, P z = c ⋅ (l.map (fun a ↦ z - a)).prod) ∧
@@ -1984,13 +1984,13 @@ Proof
     := ⟨c.re, l.map (fun α ↦ α.re), this⟩
 
 Theorem nonreal_pair_factorization
-  Let P ∈ polynomials (F := ℂ) and n ∈ ℕ and α ∈ ℂ.
-  Suppose P has degree n.
+  Let P ∈ polynomials (F := ℂ) and n ∈ ℕ and α ∈ ℂ
+  Suppose P has degree n
   Suppose ∃ m : ℕ, ∃ a : Fin (m + 1) → ℝ,
-    ∀ z : ℂ, P z = ∑ k, a k ⋅ z ^ k.val.
-  Suppose P α = 0 and α.im ≠ 0.
+    ∀ z : ℂ, P z = ∑ k, a k ⋅ z ^ k.val
+  Suppose P α = 0 and α.im ≠ 0
   Then ∃ k : ℕ, n = k + 2 ∧ ∃ q ∈ polynomials (F := ℂ), q has degree k ∧
-    ∀ z : ℂ, P z = (z - α) ⋅ (z - conjugate α) ⋅ q z.
+    ∀ z : ℂ, P z = (z - α) ⋅ (z - conjugate α) ⋅ q z
 Proof
   By polynomial_root_positive_degree, 0 < n
     := polynomial_root_positive_degree ‹HasDegree P n› ‹P α = 0›
@@ -2055,12 +2055,12 @@ Proof
     := ⟨k, ‹n = k + 2›, q, ‹q ∈ polynomials (F := ℂ)›, ‹HasDegree q k›, this⟩
 
 Theorem real_factorization_exists
-  Let n ∈ ℕ.
+  Let n ∈ ℕ
   Then ∀ p ∈ polynomials (F := ℝ), p has degree n →
     ∃ c : ℝ, ∃ l : List ℝ, ∃ Q : List (ℝ × ℝ),
       (∀ bc ∈ Q, bc.1 ^ 2 < 4 ⋅ bc.2) ∧
       ∀ x : ℝ, p x = c ⋅ (l.map (fun a ↦ x - a)).prod ⋅
-        (Q.map (fun bc ↦ x ^ 2 + bc.1 ⋅ x + bc.2)).prod.
+        (Q.map (fun bc ↦ x ^ 2 + bc.1 ⋅ x + bc.2)).prod
 Proof
   We use strong induction on n
   Let p ∈ polynomials (F := ℝ)
@@ -2233,18 +2233,18 @@ Proof
         := ⟨c, l, empty_quadratic, ‹∀ bc ∈ ([] : List (ℝ × ℝ)), bc.1 ^ 2 < 4 ⋅ bc.2›, this⟩
 
 Definition realRootEntry
-  Let z ∈ ℂ.
-  Define realRootEntry z = if z.im = 0 then some z.re else none.
+  Let z ∈ ℂ
+  Define realRootEntry z = if z.im = 0 then some z.re else none
 
 Definition quadraticRootEntry
-  Let z ∈ ℂ.
-  Define quadraticRootEntry z = if 0 < z.im then some (-2 ⋅ z.re, z.re ^ 2 + z.im ^ 2) else none.
+  Let z ∈ ℂ
+  Define quadraticRootEntry z = if 0 < z.im then some (-2 ⋅ z.re, z.re ^ 2 + z.im ^ 2) else none
 
 open Complex renaming I → i in
 Theorem quadratic_upper_root
-  Let bc ∈ ℝ × ℝ.
-  Suppose bc.1 ^ 2 < 4 ⋅ bc.2.
-  Then ∃ α : ℂ, 0 < α.im ∧ (-2 ⋅ α.re, α.re ^ 2 + α.im ^ 2) = bc.
+  Let bc ∈ ℝ × ℝ
+  Suppose bc.1 ^ 2 < 4 ⋅ bc.2
+  Then ∃ α : ℂ, 0 < α.im ∧ (-2 ⋅ α.re, α.re ^ 2 + α.im ^ 2) = bc
 Proof
   We have 0 ≤ bc.2 - bc.1 ^ 2 / 4
     := by linarith
@@ -2269,8 +2269,8 @@ Proof
     := ⟨α, ‹0 < α.im›, this⟩
 
 Theorem real_root_entries
-  Let x ∈ ℝ.
-  Then realRootEntry x = some x ∧ quadraticRootEntry x = none.
+  Let x ∈ ℝ
+  Then realRootEntry x = some x ∧ quadraticRootEntry x = none
 Proof
   By imaginary_part_real and real_part_real, realRootEntry x = some x
     := by unfold realRootEntry; rw [imaginary_part_real, ite_eq_left rfl, real_part_real]
@@ -2280,12 +2280,12 @@ Proof
     := ⟨‹realRootEntry x = some x›, this⟩
 
 Theorem quadratic_root_pair
-  Let bc ∈ ℝ × ℝ.
-  Suppose bc.1 ^ 2 < 4 ⋅ bc.2.
+  Let bc ∈ ℝ × ℝ
+  Suppose bc.1 ^ 2 < 4 ⋅ bc.2
   Then ∃ α : ℂ,
     (∀ z : ℂ, z ^ 2 + bc.1 ⋅ z + bc.2 = (z - α) ⋅ (z - conjugate α)) ∧
     realRootEntry α = none ∧ realRootEntry (conjugate α) = none ∧
-    quadraticRootEntry α = some bc ∧ quadraticRootEntry (conjugate α) = none.
+    quadraticRootEntry α = some bc ∧ quadraticRootEntry (conjugate α) = none
 Proof
   Choose α ∈ ℂ such that 0 < α.im ∧ (-2 ⋅ α.re, α.re ^ 2 + α.im ^ 2) = bc,
       and call this root using quadratic_upper_root
@@ -2326,12 +2326,12 @@ Proof
       ‹quadraticRootEntry α = some bc›, this⟩
 
 Theorem quadratic_complex_roots
-  Let Q ∈ List (ℝ × ℝ).
+  Let Q ∈ List (ℝ × ℝ)
   Then (∀ bc ∈ Q, bc.1 ^ 2 < 4 ⋅ bc.2) →
     ∃ L : List ℂ,
       (∀ z : ℂ, (L.map (fun α ↦ z - α)).prod =
         (Q.map (fun bc ↦ z ^ 2 + bc.1 ⋅ z + bc.2)).prod) ∧
-      L.filterMap realRootEntry = [] ∧ L.filterMap quadraticRootEntry = Q.
+      L.filterMap realRootEntry = [] ∧ L.filterMap quadraticRootEntry = Q
 Proof
   We use induction on Q
   Case nil
@@ -2407,9 +2407,9 @@ Proof
         ‹R.filterMap realRootEntry = []›, this⟩
 
 Theorem real_root_list_decode
-  Let l ∈ List ℝ.
+  Let l ∈ List ℝ
   Then (l.map (fun a : ℝ ↦ (a : ℂ))).filterMap realRootEntry = l ∧
-    (l.map (fun a : ℝ ↦ (a : ℂ))).filterMap quadraticRootEntry = [].
+    (l.map (fun a : ℝ ↦ (a : ℂ))).filterMap quadraticRootEntry = []
 Proof
   We use induction on l
   Case nil
@@ -2437,13 +2437,13 @@ Proof
       := ⟨‹((a :: l).map (fun r : ℝ ↦ (r : ℂ))).filterMap realRootEntry = a :: l›, this⟩
 
 Theorem real_complex_roots
-  Let l ∈ List ℝ and Q ∈ List (ℝ × ℝ).
-  Suppose ∀ bc ∈ Q, bc.1 ^ 2 < 4 ⋅ bc.2.
+  Let l ∈ List ℝ and Q ∈ List (ℝ × ℝ)
+  Suppose ∀ bc ∈ Q, bc.1 ^ 2 < 4 ⋅ bc.2
   Then ∃ L : List ℂ,
     (∀ x : ℝ, (L.map (fun α ↦ (x : ℂ) - α)).prod =
       ((l.map (fun a ↦ x - a)).prod ⋅
         (Q.map (fun bc ↦ x ^ 2 + bc.1 ⋅ x + bc.2)).prod : ℝ)) ∧
-    L.filterMap realRootEntry = l ∧ L.filterMap quadraticRootEntry = Q.
+    L.filterMap realRootEntry = l ∧ L.filterMap quadraticRootEntry = Q
 Proof
   Choose R ∈ List ℂ such that
       (∀ z : ℂ, (R.map (fun α ↦ z - α)).prod =
@@ -2483,15 +2483,15 @@ Proof
       ‹L.filterMap realRootEntry = l›, this⟩
 
 Theorem real_factorization_complexification
-  Let p : ℝ → ℝ and P ∈ polynomials (F := ℂ).
-  Let c ∈ ℝ and l ∈ List ℝ and Q ∈ List (ℝ × ℝ).
-  Suppose ∀ x : ℝ, P x = p x.
-  Suppose ∀ bc ∈ Q, bc.1 ^ 2 < 4 ⋅ bc.2.
+  Let p : ℝ → ℝ and P ∈ polynomials (F := ℂ)
+  Let c ∈ ℝ and l ∈ List ℝ and Q ∈ List (ℝ × ℝ)
+  Suppose ∀ x : ℝ, P x = p x
+  Suppose ∀ bc ∈ Q, bc.1 ^ 2 < 4 ⋅ bc.2
   Suppose ∀ x : ℝ, p x = c ⋅ (l.map (fun a ↦ x - a)).prod ⋅
-    (Q.map (fun bc ↦ x ^ 2 + bc.1 ⋅ x + bc.2)).prod.
+    (Q.map (fun bc ↦ x ^ 2 + bc.1 ⋅ x + bc.2)).prod
   Then ∃ L : List ℂ,
     (∀ z : ℂ, P z = c ⋅ (L.map (fun α ↦ z - α)).prod) ∧
-    L.filterMap realRootEntry = l ∧ L.filterMap quadraticRootEntry = Q.
+    L.filterMap realRootEntry = l ∧ L.filterMap quadraticRootEntry = Q
 Proof
   Choose L ∈ List ℂ such that
       (∀ x : ℝ, (L.map (fun α ↦ (x : ℂ) - α)).prod =
@@ -2530,16 +2530,16 @@ Proof
     := ⟨L, this, roots.2.1, roots.2.2⟩
 
 Theorem real_factorizations_unique
-  Let p ∈ polynomials (F := ℝ).
-  Suppose ¬ (∃ d : ℝ, ∀ x : ℝ, p x = d).
-  Let c, c' ∈ ℝ and l, l' ∈ List ℝ and Q, Q' ∈ List (ℝ × ℝ).
-  Suppose ∀ bc ∈ Q, bc.1 ^ 2 < 4 ⋅ bc.2.
-  Suppose ∀ bc ∈ Q', bc.1 ^ 2 < 4 ⋅ bc.2.
+  Let p ∈ polynomials (F := ℝ)
+  Suppose ¬ (∃ d : ℝ, ∀ x : ℝ, p x = d)
+  Let c, c' ∈ ℝ and l, l' ∈ List ℝ and Q, Q' ∈ List (ℝ × ℝ)
+  Suppose ∀ bc ∈ Q, bc.1 ^ 2 < 4 ⋅ bc.2
+  Suppose ∀ bc ∈ Q', bc.1 ^ 2 < 4 ⋅ bc.2
   Suppose ∀ x : ℝ, p x = c ⋅ (l.map (fun a ↦ x - a)).prod ⋅
-    (Q.map (fun bc ↦ x ^ 2 + bc.1 ⋅ x + bc.2)).prod.
+    (Q.map (fun bc ↦ x ^ 2 + bc.1 ⋅ x + bc.2)).prod
   Suppose ∀ x : ℝ, p x = c' ⋅ (l'.map (fun a ↦ x - a)).prod ⋅
-    (Q'.map (fun bc ↦ x ^ 2 + bc.1 ⋅ x + bc.2)).prod.
-  Then c' = c ∧ l'.Perm l ∧ Q'.Perm Q.
+    (Q'.map (fun bc ↦ x ^ 2 + bc.1 ⋅ x + bc.2)).prod
+  Then c' = c ∧ l'.Perm l ∧ Q'.Perm Q
 Proof
   Choose n ∈ ℕ such that 0 < n ∧ p has degree n using nonconstant_polynomial_degree
     := nonconstant_polynomial_degree ‹p ∈ polynomials (F := ℝ)› ‹¬ (∃ d : ℝ, ∀ x : ℝ, p x = d)›
@@ -2605,8 +2605,8 @@ Proof
     := ⟨‹c' = c›, ‹l'.Perm l›, this⟩
 
 Theorem 4.16 real_factorization (factorization of a polynomial over ℝ)
-  Let p ∈ polynomials (F := ℝ).
-  Suppose ¬ (∃ c : ℝ, ∀ x : ℝ, p x = c).
+  Let p ∈ polynomials (F := ℝ)
+  Suppose ¬ (∃ c : ℝ, ∀ x : ℝ, p x = c)
   Then ∃ c : ℝ, ∃ l : List ℝ, ∃ Q : List (ℝ × ℝ),
     (∀ bc ∈ Q, bc.1 ^ 2 < 4 ⋅ bc.2) ∧
     (∀ x : ℝ, p x = c ⋅ (l.map (fun a ↦ x - a)).prod ⋅
@@ -2615,7 +2615,7 @@ Theorem 4.16 real_factorization (factorization of a polynomial over ℝ)
       (∀ bc ∈ Q', bc.1 ^ 2 < 4 ⋅ bc.2) →
       (∀ x : ℝ, p x = c' ⋅ (l'.map (fun a ↦ x - a)).prod ⋅
         (Q'.map (fun bc ↦ x ^ 2 + bc.1 ⋅ x + bc.2)).prod) →
-      c' = c ∧ l'.Perm l ∧ Q'.Perm Q.
+      c' = c ∧ l'.Perm l ∧ Q'.Perm Q
 Proof
   Choose n ∈ ℕ such that 0 < n ∧ p has degree n using nonconstant_polynomial_degree
     := nonconstant_polynomial_degree ‹p ∈ polynomials (F := ℝ)› ‹¬ (∃ c : ℝ, ∀ x : ℝ, p x = c)›

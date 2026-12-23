@@ -12,8 +12,8 @@ namespace Paper320
 open Arta.Almanac.Reals
 
 Lemma three_pow_linear_lower
-  Let n ∈ ℕ.
-  Then 2 ⋅ n + 1 ≤ (3 : ℝ) ^ n.
+  Let n ∈ ℕ
+  Then 2 ⋅ n + 1 ≤ (3 : ℝ) ^ n
 Proof
   By bernoulli, 1 + n ⋅ 2 ≤ (1 + 2 : ℝ) ^ n
     := bernoulli (x := 2) n (by norm_num)
@@ -23,13 +23,13 @@ Proof
     := by rw [← ‹(1 + 2 : ℝ) = 3›]; linarith
 
 Lemma finite_depth_error_fraction
-  Let d, n ∈ ℕ.
-  Suppose n ≤ d.
-  Let ε ∈ ℝ.
-  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2.
+  Let d, n ∈ ℕ
+  Suppose n ≤ d
+  Let ε ∈ ℝ
+  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2
   Then ε ⋅ ((3 / 2) ⋅ (3 ^ n - 1) - n) ≤
         (3 ^ (n + 1) - 3 - 2 ⋅ n) / 3 ^ (d + 1) ∧
-        (3 ^ (n + 1) - 3 - 2 ⋅ (n : ℝ)) / 3 ^ (d + 1) < 1.
+        (3 ^ (n + 1) - 3 - 2 ⋅ (n : ℝ)) / 3 ^ (d + 1) < 1
 Proof
   By power_positive, (0 : ℝ) < 3 ^ (d + 1)
     := power_positive (n := d + 1) (by norm_num)
@@ -55,14 +55,14 @@ Proof
     := ⟨‹ε ⋅ ((3 / 2) ⋅ (3 ^ n - 1) - n) ≤ (3 ^ (n + 1) - 3 - 2 ⋅ n) / 3 ^ (d + 1)›, this⟩
 
 Lemma comparisonV_step_bound
-  Let d, n ∈ ℕ.
-  Suppose n ≤ d.
-  Let ε, L ∈ ℝ.
-  Suppose 0 ≤ ε.
-  Suppose 0 ≤ L.
-  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2.
+  Let d, n ∈ ℕ
+  Suppose n ≤ d
+  Let ε, L ∈ ℝ
+  Suppose 0 ≤ ε
+  Suppose 0 ≤ L
+  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2
   Then V ε L (n + 1) ≤ 2 ⋅ ε ⋅ L + 3 ⋅ ε ⋅ L ⋅ (3 ^ n - 1) ∧
-        2 ⋅ ε ⋅ L + 3 ⋅ ε ⋅ L ⋅ (3 ^ n - 1) = ε ⋅ L ⋅ (3 ^ (n + 1) - 1).
+        2 ⋅ ε ⋅ L + 3 ⋅ ε ⋅ L ⋅ (3 ^ n - 1) = ε ⋅ L ⋅ (3 ^ (n + 1) - 1)
 Proof
   By power_positive, (0 : ℝ) < 3 ^ (d + 1)
     := power_positive (n := d + 1) (by norm_num)

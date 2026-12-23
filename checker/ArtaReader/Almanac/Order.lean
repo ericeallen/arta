@@ -31,13 +31,13 @@ attribute [scoped phrase "f is monotone"] Monotone
 attribute [scoped phrase "f is strictly increasing"] StrictMono
 
 variable {X : Type*}
-Throughout, suppose X is preordered.
+Throughout, suppose X is preordered
 
 Theorem le_transitive
-  Let a, b, c ∈ X.
-  Suppose a ≤ b.
-  Suppose b ≤ c.
-  Then a ≤ c.
+  Let a, b, c ∈ X
+  Suppose a ≤ b
+  Suppose b ≤ c
+  Then a ≤ c
 Proof
   Because a ≤ b, a ≤ c, since b ≤ c
     := le_trans (‹a ≤ b›) (‹b ≤ c›)

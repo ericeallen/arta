@@ -15,15 +15,15 @@ export Arta.Almanac.Reals (bernoulli)
 
 arta_book
 
-Throughout, let d ∈ ℕ and ε, L ∈ ℝ, and suppose 0 ≤ ε, 0 ≤ L, and ε ≤ 2 / 3 ^ (d + 1).
+Throughout, let d ∈ ℕ and ε, L ∈ ℝ, and suppose 0 ≤ ε, 0 ≤ L, and ε ≤ 2 / 3 ^ (d + 1)
 
 Definition comparison_sequences
   Define U and V by
     U 0 = L and V 0 = 0,
-    U (ℓ + 1) = (1 + ε) ⋅ U ℓ + 3 ⋅ V ℓ and V (ℓ + 1) = ε ⋅ U ℓ + 3 ⋅ V ℓ.
+    U (ℓ + 1) = (1 + ε) ⋅ U ℓ + 3 ⋅ V ℓ and V (ℓ + 1) = ε ⋅ U ℓ + 3 ⋅ V ℓ
 
 Lemma comparison_bounds
-  For all ℓ ≤ d, U ℓ ≤ 2 ⋅ L ∧ V ℓ ≤ ε ⋅ L ⋅ (3 ^ ℓ - 1).
+  For all ℓ ≤ d, U ℓ ≤ 2 ⋅ L ∧ V ℓ ≤ ε ⋅ L ⋅ (3 ^ ℓ - 1)
 Proof
   Let ℓ ∈ ℕ
   We use strong induction on ℓ
@@ -94,10 +94,10 @@ Proof
       := ⟨this, ‹V ℓ ≤ ε ⋅ L ⋅ (3 ^ ℓ - 1)›⟩
 
 Throughout, let u, v : ℕ → ℝ, and suppose u 0 ≤ L, v 0 ≤ 0, and
-  (for all ℓ < d, u (ℓ + 1) ≤ (1 + ε) ⋅ u ℓ + 3 ⋅ v ℓ ∧ v (ℓ + 1) ≤ ε ⋅ u ℓ + 3 ⋅ v ℓ).
+  (for all ℓ < d, u (ℓ + 1) ≤ (1 + ε) ⋅ u ℓ + 3 ⋅ v ℓ ∧ v (ℓ + 1) ≤ ε ⋅ u ℓ + 3 ⋅ v ℓ)
 
 Lemma profiles_le_comparison
-  For all ℓ ≤ d, u ℓ ≤ U ℓ ∧ v ℓ ≤ V ℓ.
+  For all ℓ ≤ d, u ℓ ≤ U ℓ ∧ v ℓ ≤ V ℓ
 Proof
   Let ℓ ∈ ℕ
   We use induction on ℓ
@@ -128,8 +128,8 @@ Proof
 
 Corollary profiles_bounded
   Suppose 0 ≤ ε, ε ≤ 2 / 3 ^ (d + 1), v 0 ≤ 0, and
-    for all ℓ < d, u (ℓ + 1) ≤ (1 + ε) ⋅ u ℓ + 3 ⋅ v ℓ ∧ v (ℓ + 1) ≤ ε ⋅ u ℓ + 3 ⋅ v ℓ.
-  Then for all ℓ ≤ d, u ℓ ≤ 2 ⋅ L.
+    for all ℓ < d, u (ℓ + 1) ≤ (1 + ε) ⋅ u ℓ + 3 ⋅ v ℓ ∧ v (ℓ + 1) ≤ ε ⋅ u ℓ + 3 ⋅ v ℓ
+  Then for all ℓ ≤ d, u ℓ ≤ 2 ⋅ L
 Proof
   Let ℓ ≤ d
   By profiles_le_comparison, u ℓ ≤ U ℓ

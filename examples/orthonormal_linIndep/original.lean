@@ -1,7 +1,7 @@
 Theorem 6.25 orthonormal_linIndep (orthonormal lists are linearly independent)
-  Let m ∈ ℕ and e : Fin m → V.
-  Suppose e is orthonormal.
-  Then e is linearly independent.
+  Let m ∈ ℕ and e : Fin m → V
+  Suppose e is orthonormal
+  Then e is linearly independent
 Proof
   Let a ∈ Fin m → F
   Suppose ∑ k, a k • e k = 0

@@ -10,24 +10,24 @@ namespace Corpus.Axler
 arta_book source Axler2024
 
 Definition 9.1 BilinearForm (bilinear form)
-  Let F be ℝ or ℂ.
-  Let V be a vector space over F.
+  Let F be ℝ or ℂ
+  Let V be a vector space over F
   A bilinear form on V is a function β : V → V → F such that
     (additivity in the first slot) for all u, v, w ∈ V, β (u + v) w = β u w + β v w;
     (homogeneity in the first slot) for all a ∈ F and u, v ∈ V, β (a • u) v = a ⋅ β u v;
     (additivity in the second slot) for all u, v, w ∈ V, β u (v + w) = β u v + β u w;
-    (homogeneity in the second slot) for all a ∈ F and u, v ∈ V, β u (a • v) = a ⋅ β u v.
+    (homogeneity in the second slot) for all a ∈ F and u, v ∈ V, β u (a • v) = a ⋅ β u v
 
-Throughout, let F be ℝ or ℂ.
-Throughout, let V be a vector space over F.
+Throughout, let F be ℝ or ℂ
+Throughout, let V be a vector space over F
 
 Definition 9.3 bilinear_forms (set of bilinear forms)
-  Define bilinear_forms = BilinearForm V.
+  Define bilinear_forms = BilinearForm V
 
 Theorem bilinear_ext
-  Let β and γ be bilinear forms on V.
-  Suppose ∀ u v : V, β u v = γ u v.
-  Then β = γ.
+  Let β and γ be bilinear forms on V
+  Suppose ∀ u v : V, β u v = γ u v
+  Then β = γ
 Proof
   We have β.toFun = γ.toFun
     := Arta.Almanac.Functions.equal_two_variables ‹∀ u v : V, β u v = γ u v›
@@ -40,7 +40,7 @@ Proof
 
 Definition bilinear_zero (zero bilinear form)
   Define bilinear_zero to be the unique β ∈ BilinearForm V such that
-    ∀ u v : V, β u v = 0.
+    ∀ u v : V, β u v = 0
 Proof of existence and uniqueness
   We claim that ∀ u v w : V, (0 : F) = 0 + 0
     Let u, v, w ∈ V
@@ -71,9 +71,9 @@ noncomputable instance bilinearZero {F : RealOrComplex} {V : Type*} [VectorSpace
   ⟨_root_.Corpus.Axler.bilinear_zero⟩
 
 Definition bilinear_add (addition of bilinear forms)
-  Let β and γ be bilinear forms on V.
+  Let β and γ be bilinear forms on V
   Define β + γ to be the unique δ ∈ BilinearForm V such that
-    ∀ u v : V, δ u v = β u v + γ u v.
+    ∀ u v : V, δ u v = β u v + γ u v
 Proof of existence and uniqueness
   We claim that ∀ u v w : V, β (u + v) w + γ (u + v) w =
       (β u w + γ u w) + (β v w + γ v w)
@@ -118,10 +118,10 @@ Proof of existence and uniqueness
       := bilinear_ext this
 
 Definition bilinear_smul (scalar multiplication of bilinear forms)
-  Let a ∈ F.
-  Let β be a bilinear form on V.
+  Let a ∈ F
+  Let β be a bilinear form on V
   Define a • β to be the unique γ ∈ BilinearForm V such that
-    ∀ u v : V, γ u v = a ⋅ β u v.
+    ∀ u v : V, γ u v = a ⋅ β u v
 Proof of existence and uniqueness
   We claim that ∀ u v w : V, a ⋅ β (u + v) w = a ⋅ β u w + a ⋅ β v w
     Let u, v, w ∈ V
@@ -165,32 +165,32 @@ noncomputable instance bilinearSMul {F : RealOrComplex} {V : Type*} [VectorSpace
     SMul F (BilinearForm V) := ⟨bilinear_smul⟩
 
 Theorem bilinear_zero_apply
-  Let u, v ∈ V.
-  Then (0 : BilinearForm V) u v = 0.
+  Let u, v ∈ V
+  Then (0 : BilinearForm V) u v = 0
 Proof
   Then (0 : BilinearForm V) u v = 0
     := bilinear_zero_spec u v
 
 Theorem bilinear_add_apply
-  Let β and γ be bilinear forms on V.
-  Let u, v ∈ V.
-  Then (β + γ) u v = β u v + γ u v.
+  Let β and γ be bilinear forms on V
+  Let u, v ∈ V
+  Then (β + γ) u v = β u v + γ u v
 Proof
   Then (β + γ) u v = β u v + γ u v
     := bilinear_add_spec β γ u v
 
 Theorem bilinear_smul_apply
-  Let a ∈ F.
-  Let β be a bilinear form on V.
-  Let u, v ∈ V.
-  Then (a • β) u v = a ⋅ β u v.
+  Let a ∈ F
+  Let β be a bilinear form on V
+  Let u, v ∈ V
+  Then (a • β) u v = a ⋅ β u v
 Proof
   Then (a • β) u v = a ⋅ β u v
     := bilinear_smul_spec a β u v
 
 Theorem bilinear_forms_vector_space (bilinear forms form a vector space)
   (BilinearForm V), with the additive identity, addition and scalar multiplication,
-    is a vector space over F.
+    is a vector space over F
 Proof
   We claim that ∀ β γ : BilinearForm V, β + γ = γ + β
     Let β, γ ∈ BilinearForm V
@@ -271,15 +271,15 @@ Proof
       ‹∀ a : F, ∀ β γ : BilinearForm V, a • (β + γ) = a • β + a • γ›, this⟩
 
 Definition 9.4 bilinearMatrix (matrix of a bilinear form)
-  Let β be a bilinear form on V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Define bilinearMatrix β e = fun j k ↦ β (e j) (e k).
+  Let β be a bilinear form on V
+  Let n ∈ ℕ and e : Fin n → V
+  Define bilinearMatrix β e = fun j k ↦ β (e j) (e k)
 
 Definition bilinear_matrix_map (the map taking a bilinear form to its matrix)
-  Let n ∈ ℕ and e : Fin n → V.
+  Let n ∈ ℕ and e : Fin n → V
   Define bilinear_matrix_map e to be the unique M ∈
     LinearMap (BilinearForm V) (Fin n → Fin n → F) such that
-      ∀ β : BilinearForm V, M β = bilinearMatrix β e.
+      ∀ β : BilinearForm V, M β = bilinearMatrix β e
 Proof of existence and uniqueness
   We claim that ∀ β γ : BilinearForm V,
       bilinearMatrix (β + γ) e = bilinearMatrix β e + bilinearMatrix γ e
@@ -321,9 +321,9 @@ Proof of existence and uniqueness
       := linear_map_ext this
 
 Theorem bilinear_zero_left
-  Let β be a bilinear form on V.
-  Let v ∈ V.
-  Then β 0 v = 0.
+  Let β be a bilinear form on V
+  Let v ∈ V
+  Then β 0 v = 0
 Proof
   We have β ((0 : F) • (0 : V)) v = 0 ⋅ β 0 v
     := β.homogeneity_in_the_first_slot 0 0 v
@@ -331,9 +331,9 @@ Proof
     := by rw [zero_smul, Arta.Almanac.RealOrComplex.zero_mul] at this; exact this
 
 Theorem bilinear_zero_right
-  Let β be a bilinear form on V.
-  Let u ∈ V.
-  Then β u 0 = 0.
+  Let β be a bilinear form on V
+  Let u ∈ V
+  Then β u 0 = 0
 Proof
   We have β u ((0 : F) • (0 : V)) = 0 ⋅ β u 0
     := β.homogeneity_in_the_second_slot 0 u 0
@@ -341,9 +341,9 @@ Proof
     := by rw [zero_smul, Arta.Almanac.RealOrComplex.zero_mul] at this; exact this
 
 Theorem bilinear_combination_left
-  Let β be a bilinear form on V.
-  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and v ∈ V.
-  Then β (∑ j, a j • e j) v = ∑ j, a j ⋅ β (e j) v.
+  Let β be a bilinear form on V
+  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and v ∈ V
+  Then β (∑ j, a j • e j) v = ∑ j, a j ⋅ β (e j) v
 Proof
   By bilinear_zero_left, β 0 v = 0
     := bilinear_zero_left β v
@@ -359,9 +359,9 @@ Proof
           exact Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun j _ ↦ this j)
 
 Theorem bilinear_combination_right
-  Let β be a bilinear form on V.
-  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and u ∈ V.
-  Then β u (∑ j, a j • e j) = ∑ j, a j ⋅ β u (e j).
+  Let β be a bilinear form on V
+  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and u ∈ V
+  Then β u (∑ j, a j • e j) = ∑ j, a j ⋅ β u (e j)
 Proof
   By bilinear_zero_right, β u 0 = 0
     := bilinear_zero_right β u
@@ -377,9 +377,9 @@ Proof
           exact Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun j _ ↦ this j)
 
 Theorem bilinear_double_combination
-  Let β be a bilinear form on V.
-  Let n ∈ ℕ and e : Fin n → V and x, y : Fin n → F.
-  Then β (∑ j, x j • e j) (∑ k, y k • e k) = ∑ k, ∑ j, β (e j) (e k) ⋅ x j ⋅ y k.
+  Let β be a bilinear form on V
+  Let n ∈ ℕ and e : Fin n → V and x, y : Fin n → F
+  Then β (∑ j, x j • e j) (∑ k, y k • e k) = ∑ k, ∑ j, β (e j) (e k) ⋅ x j ⋅ y k
 Proof
   We have β (∑ j, x j • e j) (∑ k, y k • e k) =
       ∑ k, y k ⋅ β (∑ j, x j • e j) (e k)
@@ -401,10 +401,10 @@ Proof
           exact sum_equal (S := Finset.univ) (fun k _ ↦ this k)
 
 Theorem bilinear_from_matrix
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Let A ∈ Fin n → Fin n → F.
-  Then ∃ β : BilinearForm V, ∀ j k, β (e j) (e k) = A j k.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Let A ∈ Fin n → Fin n → F
+  Then ∃ β : BilinearForm V, ∀ j k, β (e j) (e k) = A j k
 Proof
   We claim that ∀ j : Fin n, ∃ φ : LinearMap V F, ∀ k, φ (e k) = A j k
     Let j ∈ Fin n
@@ -447,11 +447,11 @@ Proof
       ‹∀ j, T (e j) = φ j›, ‹∀ j k, φ j (e k) = A j k›]
 
 Theorem bilinear_matrix_determines
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Let β and γ be bilinear forms on V.
-  Suppose bilinearMatrix β e = bilinearMatrix γ e.
-  Then β = γ.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Let β and γ be bilinear forms on V
+  Suppose bilinearMatrix β e = bilinearMatrix γ e
+  Then β = γ
 Proof
   We claim that ∀ u v : V, β u v = γ u v
     Let u, v ∈ V
@@ -474,10 +474,10 @@ Proof
     := bilinear_ext this
 
 Theorem bilinear_basis_positive
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Suppose V ≠ {0}.
-  Then 0 < n.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Suppose V ≠ {0}
+  Then 0 < n
 Proof
   Suppose for a contradiction that ¬ 0 < n
   We have n = 0
@@ -498,10 +498,10 @@ Proof
   This is a contradiction
 
 Theorem bilinear_pullback
-  Let U be a vector space over F.
-  Let β be a bilinear form on V.
-  Let S and T be linear maps from U to V.
-  Then ∃ γ : BilinearForm U, ∀ u v : U, γ u v = β (S u) (T v).
+  Let U be a vector space over F
+  Let β be a bilinear form on V
+  Let S and T be linear maps from U to V
+  Then ∃ γ : BilinearForm U, ∀ u v : U, γ u v = β (S u) (T v)
 Proof
   We claim that ∀ u v w : U, β (S (u + v)) (T w) = β (S u) (T w) + β (S v) (T w)
     Let u, v, w ∈ U
@@ -529,9 +529,9 @@ Proof
       ‹∀ u v w : U, β (S u) (T (v + w)) = β (S u) (T v) + β (S u) (T w)›, this⟩, fun _ _ ↦ rfl⟩
 
 Theorem bilinear_compositions
-  Let β be a bilinear form on V.
-  Let T be a linear map from V to V.
-  Then ∃ α ρ : BilinearForm V, ∀ u v : V, α u v = β u (T v) ∧ ρ u v = β (T u) v.
+  Let β be a bilinear form on V
+  Let T be a linear map from V to V
+  Then ∃ α ρ : BilinearForm V, ∀ u v : V, α u v = β u (T v) ∧ ρ u v = β (T u) v
 Proof
   Choose α ∈ BilinearForm V such that ∀ u v : V, α u v = β (I u) (T v)
       using bilinear_pullback
@@ -547,10 +547,10 @@ Proof
       by rw [‹∀ u v : V, ρ u v = β (T u) (I v)›, map_id_spec]⟩
 
 Theorem bilinear_null_subspace
-  Let ρ be a bilinear form on V.
-  Let U ⊆ V and v ∈ V.
-  Suppose U is a subspace of V.
-  Then {u : V | u ∈ U ∧ ρ u v = 0} is a subspace of V.
+  Let ρ be a bilinear form on V
+  Let U ⊆ V and v ∈ V
+  Suppose U is a subspace of V
+  Then {u : V | u ∈ U ∧ ρ u v = 0} is a subspace of V
 Proof
   By 1.34, 0 ∈ U
     := ((subspace_iff U).mp ‹Subspace U›).1
@@ -588,13 +588,13 @@ Proof
         ∀ y ∈ {u : V | u ∈ U ∧ ρ u v = 0}, x + y ∈ {u : V | u ∈ U ∧ ρ u v = 0}›, this⟩
 
 Theorem bilinear_null_snoc_basis
-  Let ρ be a bilinear form on V.
-  Let U ⊆ V and v ∈ V.
-  Suppose U is a subspace of V.
-  Suppose v ∈ U and ρ v v ≠ 0.
-  Let m ∈ ℕ and e : Fin m → V.
-  Suppose e is a basis of {u : V | u ∈ U ∧ ρ u v = 0}.
-  Then (Fin.snoc e v) is a basis of U.
+  Let ρ be a bilinear form on V
+  Let U ⊆ V and v ∈ V
+  Suppose U is a subspace of V
+  Suppose v ∈ U and ρ v v ≠ 0
+  Let m ∈ ℕ and e : Fin m → V
+  Suppose e is a basis of {u : V | u ∈ U ∧ ρ u v = 0}
+  Then (Fin.snoc e v) is a basis of U
 Proof
   Define H = {u : V | u ∈ U ∧ ρ u v = 0}
   We have v ∉ span e
@@ -672,8 +672,8 @@ Proof
     := ⟨‹LinIndep (Fin.snoc e v)›, this⟩
 
 Theorem bilinear_transposed_form
-  Let β be a bilinear form on V.
-  Then ∃ γ : BilinearForm V, ∀ u w : V, γ u w = β w u.
+  Let β be a bilinear form on V
+  Then ∃ γ : BilinearForm V, ∀ u w : V, γ u w = β w u
 Proof
   Then ∃ γ : BilinearForm V, ∀ u w : V, γ u w = β w u
     := ⟨⟨fun u w ↦ β w u,
@@ -684,17 +684,17 @@ Proof
 
 section FiniteDimensional
 
-Throughout, suppose V is finite-dimensional.
-Throughout, suppose V ≠ {0}.
+Throughout, suppose V is finite-dimensional
+Throughout, suppose V ≠ {0}
 
 section
 open Corpus.Axler hiding Injective Surjective
 open Arta.Almanac.Functions
 Theorem 9.5 dim_bilinear_forms (dimension of the vector space of bilinear forms)
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
   Then (bilinear_matrix_map e) is an isomorphism ∧
-    dim (Set.univ : Set (BilinearForm V)) = dim V ^ 2.
+    dim (Set.univ : Set (BilinearForm V)) = dim V ^ 2
 Proof
   Define M = bilinear_matrix_map e
   We claim that ∀ A : Fin n → Fin n → F, ∃ β : BilinearForm V,
@@ -803,13 +803,13 @@ Proof
 end
 
 Theorem 9.6 bilinearMatrix_comp (composition of a bilinear form and an operator)
-  Let β, α and ρ be bilinear forms on V.
-  Let T be a linear map from V to V.
-  Suppose ∀ u v : V, α u v = β u (T v) ∧ ρ u v = β (T u) v.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
+  Let β, α and ρ be bilinear forms on V
+  Let T be a linear map from V to V
+  Suppose ∀ u v : V, α u v = β u (T v) ∧ ρ u v = β (T u) v
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
   Then bilinearMatrix α e = matrix_product (bilinearMatrix β e) (ℳ(T, e)) ∧
-    bilinearMatrix ρ e = matrix_product (transpose (ℳ(T, e))) (bilinearMatrix β e).
+    bilinearMatrix ρ e = matrix_product (transpose (ℳ(T, e))) (bilinearMatrix β e)
 Proof
   We claim that ∀ j k : Fin n, bilinearMatrix α e j k =
       matrix_product (bilinearMatrix β e) (ℳ(T, e)) j k
@@ -846,12 +846,12 @@ Proof
     := ⟨‹bilinearMatrix α e = matrix_product (bilinearMatrix β e) (ℳ(T, e))›, this⟩
 
 Theorem 9.7 bilinearMatrix_change_basis (change-of-basis formula)
-  Let β be a bilinear form on V.
-  Let n ∈ ℕ and e, f : Fin n → V.
-  Suppose e is a basis of V and f is a basis of V.
+  Let β be a bilinear form on V
+  Let n ∈ ℕ and e, f : Fin n → V
+  Suppose e is a basis of V and f is a basis of V
   Then bilinearMatrix β e = matrix_product
     (matrix_product (transpose (matrixOf I e f)) (bilinearMatrix β f))
-    (matrixOf I e f).
+    (matrixOf I e f)
 Proof
   By 3.4, ∃! T : LinearMap V V, ∀ k, T (f k) = e k
     := linear_map_lemma (w := e) ‹IsBasis f Set.univ›
@@ -902,23 +902,23 @@ Proof
 
 
 Definition 9.9 IsSymmetricBilinear (symmetric bilinear form)
-  Let ρ be a bilinear form on V.
-  ρ is a symmetric bilinear form iff ∀ u w : V, ρ u w = ρ w u.
+  Let ρ be a bilinear form on V
+  ρ is a symmetric bilinear form iff ∀ u w : V, ρ u w = ρ w u
 
 Definition symmetric_bilinear_forms (9.9 set of symmetric bilinear forms)
-  Define symmetric_bilinear_forms = {ρ : BilinearForm V | ρ is a symmetric bilinear form}.
+  Define symmetric_bilinear_forms = {ρ : BilinearForm V | ρ is a symmetric bilinear form}
 
 Definition 9.11 IsSymmetricMatrix (symmetric matrix)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  A is a symmetric matrix iff A = transpose A.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  A is a symmetric matrix iff A = transpose A
 
 Theorem bilinear_nonzero_diagonal
-  Let ρ be a bilinear form on V.
-  Suppose ρ is a symmetric bilinear form.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose ¬ (∀ u ∈ U, ∀ w ∈ U, ρ u w = 0).
-  Then ∃ v ∈ U, ρ v v ≠ 0.
+  Let ρ be a bilinear form on V
+  Suppose ρ is a symmetric bilinear form
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose ¬ (∀ u ∈ U, ∀ w ∈ U, ρ u w = 0)
+  Then ∃ v ∈ U, ρ v v ≠ 0
 Proof
   Suppose for a contradiction that ¬ (∃ v ∈ U, ρ v v ≠ 0)
   We claim that ∀ v ∈ U, ρ v v = 0
@@ -947,12 +947,12 @@ Proof
   This is a contradiction
 
 Theorem bilinear_snoc_diagonal
-  Let ρ be a bilinear form on V.
-  Suppose ρ is a symmetric bilinear form.
-  Let m ∈ ℕ and e : Fin m → V and v ∈ V.
-  Suppose (bilinearMatrix ρ e) is diagonal.
-  Suppose ∀ j, ρ (e j) v = 0.
-  Then (bilinearMatrix ρ (Fin.snoc e v)) is diagonal.
+  Let ρ be a bilinear form on V
+  Suppose ρ is a symmetric bilinear form
+  Let m ∈ ℕ and e : Fin m → V and v ∈ V
+  Suppose (bilinearMatrix ρ e) is diagonal
+  Suppose ∀ j, ρ (e j) v = 0
+  Then (bilinearMatrix ρ (Fin.snoc e v)) is diagonal
 Proof
   Let i, k ∈ Fin (m + 1)
   Suppose i ≠ k
@@ -1000,11 +1000,11 @@ Proof
               exact ‹diagonal_matrix (bilinearMatrix ρ e)› j l ‹j ≠ l›
 
 Theorem bilinear_symmetric_diagonal_basis
-  Let ρ be a bilinear form on V.
-  Suppose ρ is a symmetric bilinear form.
-  Let n ∈ ℕ.
+  Let ρ be a bilinear form on V
+  Suppose ρ is a symmetric bilinear form
+  Let n ∈ ℕ
   Then ∀ U : Set V, U is a subspace of V → dim U = n →
-    ∃ m : ℕ, ∃ e : Fin m → V, (e is a basis of U) ∧ (bilinearMatrix ρ e) is diagonal.
+    ∃ m : ℕ, ∃ e : Fin m → V, (e is a basis of U) ∧ (bilinearMatrix ρ e) is diagonal
 Proof
   We use strong induction on n
   Let U ∈ Set V
@@ -1067,11 +1067,11 @@ Proof
       := ⟨m + 1, Fin.snoc e v, ‹IsBasis (Fin.snoc e v) U›, this⟩
 
 Theorem bilinear_symmetric_of_matrix
-  Let ρ be a bilinear form on V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Suppose (bilinearMatrix ρ e) is a symmetric matrix.
-  Then ρ is a symmetric bilinear form.
+  Let ρ be a bilinear form on V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Suppose (bilinearMatrix ρ e) is a symmetric matrix
+  Then ρ is a symmetric bilinear form
 Proof
   Choose γ ∈ BilinearForm V such that ∀ u w : V, γ u w = ρ w u using bilinear_transposed_form
     := bilinear_transposed_form ρ
@@ -1090,7 +1090,7 @@ Proof
     := by rw [← ‹∀ u w : V, γ u w = ρ w u› u w, ‹ρ = γ›]
 
 Theorem 9.12 symmetric_bilinear_diagonalizable (symmetric bilinear forms are diagonalizable)
-  Let ρ be a bilinear form on V.
+  Let ρ be a bilinear form on V
   Then the following are equivalent:
     (a) ρ is a symmetric bilinear form;
     (b) ∀ n : ℕ, ∀ e : Fin n → V, (e is a basis of V) →
@@ -1098,7 +1098,7 @@ Theorem 9.12 symmetric_bilinear_diagonalizable (symmetric bilinear forms are dia
     (c) ∃ n : ℕ, ∃ e : Fin n → V, e is a basis of V ∧
       (bilinearMatrix ρ e) is a symmetric matrix;
     (d) ∃ n : ℕ, ∃ e : Fin n → V, e is a basis of V ∧
-      (bilinearMatrix ρ e) is diagonal.
+      (bilinearMatrix ρ e) is diagonal
 Proof that (a) implies (b)
   Suppose ρ is a symmetric bilinear form
   Let n ∈ ℕ
@@ -1169,13 +1169,13 @@ section
 open Corpus.Axler hiding Injective Surjective
 open Arta.Almanac.Functions
 Theorem 9.13 symmetric_bilinear_orthonormal_diagonal (diagonalization by an orthonormal basis)
-  Let W be an inner product space over ℝ.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let ρ be a bilinear form on W.
-  Suppose ρ is a symmetric bilinear form.
+  Let W be an inner product space over ℝ
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let ρ be a bilinear form on W
+  Suppose ρ is a symmetric bilinear form
   Then ∃ n : ℕ, ∃ e : Fin n → W, IsOrthonormalBasis (F := ℝ) W e ∧
-    (bilinearMatrix ρ e) is diagonal.
+    (bilinearMatrix ρ e) is diagonal
 Proof
   Choose n ∈ ℕ such that ∃ f : Fin n → W, IsOrthonormalBasis (F := ℝ) W f using 6.35
     := exists_orthonormalBasis ‹IsFiniteDimensional W›
@@ -1280,15 +1280,15 @@ end
 
 
 Definition 9.14 IsAlternatingBilinear (alternating bilinear form)
-  Let α be a bilinear form on V.
-  α is an alternating bilinear form iff ∀ v : V, α v v = 0.
+  Let α be a bilinear form on V
+  α is an alternating bilinear form iff ∀ v : V, α v v = 0
 
 Definition alternating_bilinear_forms (9.14 set of alternating bilinear forms)
-  Define alternating_bilinear_forms = {α : BilinearForm V | α is an alternating bilinear form}.
+  Define alternating_bilinear_forms = {α : BilinearForm V | α is an alternating bilinear form}
 
 Theorem 9.16 alternating_bilinear_iff (characterization of alternating bilinear forms)
-  Let α be a bilinear form on V.
-  Then (α is an alternating bilinear form) ↔ ∀ u w : V, α u w = -α w u.
+  Let α be a bilinear form on V
+  Then (α is an alternating bilinear form) ↔ ∀ u w : V, α u w = -α w u
 Proof
   First suppose α is an alternating bilinear form
     Let u, w ∈ V
@@ -1312,7 +1312,7 @@ Proof
       := (equal_negative_iff_zero (α v v)).mp this
 
 Theorem symmetric_bilinear_subspace
-  (symmetric_bilinear_forms (V := V)) is a subspace of (BilinearForm V).
+  (symmetric_bilinear_forms (V := V)) is a subspace of (BilinearForm V)
 Proof
   We claim that (0 : BilinearForm V) ∈ symmetric_bilinear_forms
     Let u, w ∈ V
@@ -1338,7 +1338,7 @@ Proof
         ∀ γ ∈ symmetric_bilinear_forms, β + γ ∈ symmetric_bilinear_forms›, this⟩
 
 Theorem alternating_bilinear_subspace
-  (alternating_bilinear_forms (V := V)) is a subspace of (BilinearForm V).
+  (alternating_bilinear_forms (V := V)) is a subspace of (BilinearForm V)
 Proof
   We claim that (0 : BilinearForm V) ∈ alternating_bilinear_forms
     Let v ∈ V
@@ -1364,9 +1364,9 @@ Proof
         ∀ γ ∈ alternating_bilinear_forms, β + γ ∈ alternating_bilinear_forms›, this⟩
 
 Theorem bilinear_sym_alt_decomposition
-  Let β be a bilinear form on V.
+  Let β be a bilinear form on V
   Then ∃ ρ α : BilinearForm V,
-    (ρ is a symmetric bilinear form) ∧ (α is an alternating bilinear form) ∧ β = ρ + α.
+    (ρ is a symmetric bilinear form) ∧ (α is an alternating bilinear form) ∧ β = ρ + α
 Proof
   Choose γ ∈ BilinearForm V such that ∀ u w : V, γ u w = β w u using bilinear_transposed_form
     := bilinear_transposed_form β
@@ -1391,9 +1391,9 @@ Proof
     := ⟨ρ, α, ‹IsSymmetricBilinear ρ›, ‹IsAlternatingBilinear α›, this⟩
 
 Theorem bilinear_sym_alt_zero
-  Let β be a bilinear form on V.
-  Suppose β is a symmetric bilinear form and β is an alternating bilinear form.
-  Then β = 0.
+  Let β be a bilinear form on V
+  Suppose β is a symmetric bilinear form and β is an alternating bilinear form
+  Then β = 0
 Proof
   We claim that ∀ u w : V, β u w = (0 : BilinearForm V) u w
     Let u, w ∈ V
@@ -1413,7 +1413,7 @@ Theorem 9.17 bilinear_sym_alt (bilinear forms are the direct sum of symmetric an
     (alternating_bilinear_forms (V := V)) is a subspace of (BilinearForm V) ∧
     sum_space ![symmetric_bilinear_forms, alternating_bilinear_forms] =
       (Set.univ : Set (BilinearForm V)) ∧
-    (![symmetric_bilinear_forms, alternating_bilinear_forms (V := V)] is a direct sum).
+    (![symmetric_bilinear_forms, alternating_bilinear_forms (V := V)] is a direct sum)
 Proof
   By symmetric_bilinear_subspace, (symmetric_bilinear_forms (V := V)) is a subspace of (BilinearForm V)
     := symmetric_bilinear_subspace
@@ -1469,19 +1469,19 @@ Proof
 
 
 Definition 9.18 quadForm (quadratic form associated with a bilinear form)
-  Let β be a bilinear form on V.
-  Define quadForm β = fun v ↦ β v v.
+  Let β be a bilinear form on V
+  Define quadForm β = fun v ↦ β v v
 
 Definition IsQuadraticForm (9.18 quadratic form)
-  Let q : V → F.
-  q is a quadratic form iff ∃ β : BilinearForm V, q = quadForm β.
+  Let q : V → F
+  q is a quadratic form iff ∃ β : BilinearForm V, q = quadForm β
 
 Theorem 9.20 quadratic_form_coordinates (quadratic forms on scalar lists)
-  Let n ∈ ℕ.
-  Suppose 0 < n.
-  Let q : (Fin n → F) → F.
+  Let n ∈ ℕ
+  Suppose 0 < n
+  Let q : (Fin n → F) → F
   Then (q is a quadratic form) ↔ ∃ A : Fin n → Fin n → F,
-    ∀ x : Fin n → F, q x = ∑ k, ∑ j, A j k ⋅ x j ⋅ x k.
+    ∀ x : Fin n → F, q x = ∑ k, ∑ j, A j k ⋅ x j ⋅ x k
 Proof
   Define e = fun (k : Fin n) (j : Fin n) ↦ if j = k then (1 : F) else 0
   By coordinate_basis, e is a basis of (Set.univ : Set (Fin n → F))
@@ -1520,17 +1520,17 @@ Proof
 
 
 Definition symmetric_polarization (symmetric bilinear polarization)
-  Let q : V → F.
+  Let q : V → F
   Define symmetric_polarization q = ∃ ρ : BilinearForm V,
-    (ρ is a symmetric bilinear form) ∧ ∀ u w : V, ρ u w = q (u + w) - q u - q w.
+    (ρ is a symmetric bilinear form) ∧ ∀ u w : V, ρ u w = q (u + w) - q u - q w
 
 Theorem 9.21 quadratic_form_conditions (characterizations of quadratic forms)
-  Let q : V → F.
+  Let q : V → F
   Then the following are equivalent:
     (a) q is a quadratic form;
     (b) ∃! ρ : BilinearForm V, (ρ is a symmetric bilinear form) ∧ q = quadForm ρ;
     (c) (∀ a : F, ∀ v : V, q (a • v) = a ^ 2 ⋅ q v) ∧ symmetric_polarization q;
-    (d) (∀ v : V, q (2 • v) = 4 ⋅ q v) ∧ symmetric_polarization q.
+    (d) (∀ v : V, q (2 • v) = 4 ⋅ q v) ∧ symmetric_polarization q
 Proof that (a) implies (b)
   Suppose q is a quadratic form
   Choose β ∈ BilinearForm V such that q = quadForm β
@@ -1656,11 +1656,11 @@ Proof that (d) implies (a)
 
 
 Theorem quadratic_diagonal_coordinates
-  Let ρ be a bilinear form on V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose (bilinearMatrix ρ e) is diagonal.
-  Let x : Fin n → F.
-  Then quadForm ρ (∑ k, x k • e k) = ∑ k, ρ (e k) (e k) ⋅ (x k) ^ 2.
+  Let ρ be a bilinear form on V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose (bilinearMatrix ρ e) is diagonal
+  Let x : Fin n → F
+  Then quadForm ρ (∑ k, x k • e k) = ∑ k, ρ (e k) (e k) ⋅ (x k) ^ 2
 Proof
   We claim that ∀ k j : Fin n, ρ (e j) (e k) ⋅ x j ⋅ x k =
       if j = k then ρ (e k) (e k) ⋅ (x k) ^ 2 else 0
@@ -1690,13 +1690,13 @@ Proof
             ‹∀ k : Fin n, (∑ j, ρ (e j) (e k) ⋅ x j ⋅ x k) = ρ (e k) (e k) ⋅ (x k) ^ 2› k)
 
 Theorem 9.23 quadratic_form_diagonal (diagonalization of quadratic form)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let q : V → F.
-  Suppose q is a quadratic form.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let q : V → F
+  Suppose q is a quadratic form
   Then ∃ n : ℕ, ∃ e : Fin n → V, ∃ μ : Fin n → F,
     (e is a basis of V) ∧
-      ∀ x : Fin n → F, q (∑ k, x k • e k) = ∑ k, μ k ⋅ (x k) ^ 2.
+      ∀ x : Fin n → F, q (∑ k, x k • e k) = ∑ k, μ k ⋅ (x k) ^ 2
 Proof
   By 9.21, ∃! ρ : BilinearForm V, (ρ is a symmetric bilinear form) ∧ q = quadForm ρ
     := (quadratic_form_conditions q).1.mp ‹IsQuadraticForm q›
@@ -1728,14 +1728,14 @@ Proof
 
 
 Theorem 9.23(b) quadratic_form_orthonormal_diagonal (orthonormal diagonalization of quadratic form)
-  Let W be an inner product space over ℝ.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let q : W → ℝ.
-  Suppose q is a quadratic form.
+  Let W be an inner product space over ℝ
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let q : W → ℝ
+  Suppose q is a quadratic form
   Then ∃ n : ℕ, ∃ e : Fin n → W, ∃ μ : Fin n → ℝ,
     IsOrthonormalBasis (F := ℝ) W e ∧
-      ∀ x : Fin n → ℝ, q (∑ k, x k • e k) = ∑ k, μ k ⋅ (x k) ^ 2.
+      ∀ x : Fin n → ℝ, q (∑ k, x k • e k) = ∑ k, μ k ⋅ (x k) ^ 2
 Proof
   By 9.21, ∃! ρ : BilinearForm (F := ℝ) W, (ρ is a symmetric bilinear form) ∧ q = quadForm ρ
     := (quadratic_form_conditions q).1.mp ‹IsQuadraticForm q›

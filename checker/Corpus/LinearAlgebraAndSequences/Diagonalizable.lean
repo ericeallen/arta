@@ -20,84 +20,84 @@ instance vectorAddCommMonoid {F V : Type*} [RCLike F] [VectorSpace V F] : AddCom
 arta_book
 
 Definition LinearOperator (linear operator)
-  Let F be ℝ or ℂ.
-  Let V be a vector space over F.
+  Let F be ℝ or ℂ
+  Let V be a vector space over F
   A linear operator on V is a function T : V → V such that
     (additivity) for all u, v ∈ V, T (u + v) = T u + T v;
-    (homogeneity) for all a ∈ F and v ∈ V, T (a • v) = a • T v.
+    (homogeneity) for all a ∈ F and v ∈ V, T (a • v) = a • T v
 
-Throughout, let F be ℝ or ℂ.
-Throughout, let V be a vector space over F.
+Throughout, let F be ℝ or ℂ
+Throughout, let V be a vector space over F
 
 Definition 2.4 span (span)
-  Let n ∈ ℕ and v : Fin n → V.
-  Define span v = {u : V | ∃ a : Fin n → F, u = ∑ i, a i • v i}.
+  Let n ∈ ℕ and v : Fin n → V
+  Define span v = {u : V | ∃ a : Fin n → F, u = ∑ i, a i • v i}
 
 Definition 2.9 finite_dimensional (finite-dimensional)
-  Define finite_dimensional = ∃ n : ℕ, ∃ v : Fin n → V, span v = Set.univ.
+  Define finite_dimensional = ∃ n : ℕ, ∃ v : Fin n → V, span v = Set.univ
 
 Definition 2.15 independent (linearly independent)
-  Let n ∈ ℕ and v : Fin n → V.
+  Let n ∈ ℕ and v : Fin n → V
   v is linearly independent iff
-    ∀ a : Fin n → F, (∑ i, a i • v i) = 0 → ∀ i, a i = 0.
+    ∀ a : Fin n → F, (∑ i, a i • v i) = 0 → ∀ i, a i = 0
 
 Definition 2.26 basis_of (basis)
-  Let n ∈ ℕ and v : Fin n → V and U ⊆ V.
+  Let n ∈ ℕ and v : Fin n → V and U ⊆ V
   v is a basis of U (plural bases) iff
-    v is linearly independent ∧ (∀ i, v i ∈ U) ∧ span v = U.
+    v is linearly independent ∧ (∀ i, v i ∈ U) ∧ span v = U
 
 Definition basis (basis)
-  Let n ∈ ℕ and v : Fin n → V.
-  v is a basis (plural bases) iff v is a basis of (Set.univ : Set V).
+  Let n ∈ ℕ and v : Fin n → V
+  v is a basis (plural bases) iff v is a basis of (Set.univ : Set V)
 
 Definition 2.35 dimension (dimension)
-  Let U ⊆ V.
+  Let U ⊆ V
   Define dim U = if (∃ n : ℕ, ∃ v : Fin n → V, v is a basis of U) then
-    sInf {n : ℕ | ∃ v : Fin n → V, v is a basis of U} else 0.
+    sInf {n : ℕ | ∃ v : Fin n → V, v is a basis of U} else 0
 
 Definition 1.36 sum_space (sum of subspaces)
-  Let m ∈ ℕ and U : Fin m → Set V.
-  Define sum_space U = {u : V | ∃ w : Fin m → V, (∀ k, w k ∈ U k) ∧ u = ∑ k, w k}.
+  Let m ∈ ℕ and U : Fin m → Set V
+  Define sum_space U = {u : V | ∃ w : Fin m → V, (∀ k, w k ∈ U k) ∧ u = ∑ k, w k}
 
 Theorem 1.40 sum_smallest (cited: Axler2024, Theorem 1.40)
-  Let m ∈ ℕ and U : Fin m → Set V.
-  Suppose ∀ k, (U k) is a subspace of V.
+  Let m ∈ ℕ and U : Fin m → Set V
+  Suppose ∀ k, (U k) is a subspace of V
   Then (sum_space U) is a subspace of V ∧
     (∀ k, U k ⊆ sum_space U) ∧
     (for all W ⊆ V such that W is a subspace of V,
-      (∀ k, U k ⊆ W) → sum_space U ⊆ W).
+      (∀ k, U k ⊆ W) → sum_space U ⊆ W)
 
 Definition 1.41 direct_sum (direct sum)
-  Let m ∈ ℕ and U : Fin m → Set V.
+  Let m ∈ ℕ and U : Fin m → Set V
   U is a direct sum iff
-    ∀ u ∈ sum_space U, ∃! w : Fin m → V, (∀ k, w k ∈ U k) ∧ u = ∑ k, w k.
+    ∀ u ∈ sum_space U, ∃! w : Fin m → V, (∀ k, w k ∈ U k) ∧ u = ∑ k, w k
 
 Theorem 1.45 direct_sum_iff (cited: Axler2024, Theorem 1.45)
-  Let m ∈ ℕ and U : Fin m → Set V.
-  Suppose ∀ k, (U k) is a subspace of V.
+  Let m ∈ ℕ and U : Fin m → Set V
+  Suppose ∀ k, (U k) is a subspace of V
   Then (U is a direct sum) ↔
-    ∀ w : Fin m → V, (∀ k, w k ∈ U k) → (∑ k, w k) = 0 → ∀ k, w k = 0.
+    ∀ w : Fin m → V, (∀ k, w k ∈ U k) → (∑ k, w k) = 0 → ∀ k, w k = 0
 
 Definition 5.8 eigenvector (eigenvector)
-  Let v : V.
-  Let T : LinearOperator (F := F) V.
-  Let μ : F.
-  v is an eigenvector of T with eigenvalue μ iff v ≠ 0 ∧ T v = μ • v.
+  Let v : V
+  Let T : LinearOperator (F := F) V
+  Let μ : F
+  v is an eigenvector of T with eigenvalue μ iff v ≠ 0 ∧ T v = μ • v
 
 Definition 5.5 eigenvalue (eigenvalue)
-  Let μ : F.
-  Let T : LinearOperator (F := F) V.
-  μ is an eigenvalue of T iff ∃ v : V, v is an eigenvector of T with eigenvalue μ.
+  Let μ : F
+  Let T : LinearOperator (F := F) V
+  μ is an eigenvalue of T iff ∃ v : V, v is an eigenvector of T with eigenvalue μ
 
 Definition eigenvalues (distinct eigenvalues)
-  Let m ∈ ℕ and μ : Fin m → F.
-  Let T : LinearOperator (F := F) V.
+  Let m ∈ ℕ and μ : Fin m → F
+  Let T : LinearOperator (F := F) V
   μ lists the distinct eigenvalues of T iff
-    μ is injective ∧ ∀ a : F, a is an eigenvalue of T ↔ ∃ k, μ k = a.
+    μ is injective ∧ ∀ a : F, a is an eigenvalue of T ↔ ∃ k, μ k = a
 
 Theorem sum_coordinate
-  Let n ∈ ℕ and v : Fin n → V and a ∈ F and k : Fin n.
-  Then (∑ i, (if i = k then a else 0) • v i) = a • v k.
+  Let n ∈ ℕ and v : Fin n → V and a ∈ F and k : Fin n
+  Then (∑ i, (if i = k then a else 0) • v i) = a • v k
 Proof
   We claim that ∀ i : Fin n, (if i = k then a else 0) • v i = if i = k then a • v k else 0
     Let i : Fin n
@@ -112,9 +112,9 @@ Proof
     := by rw [sum_equal (S := Finset.univ) (fun i _ ↦ this i), sum_single k (a • v k)]
 
 Theorem independent_nonzero
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is linearly independent.
-  Then ∀ k, v k ≠ 0.
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is linearly independent
+  Then ∀ k, v k ≠ 0
 Proof
   Let k : Fin n
   Suppose v k = 0
@@ -131,47 +131,47 @@ Proof
     := by norm_num
 
 Theorem 2.28 basis_criterion (cited: Axler2024, Theorem 2.28)
-  Let n ∈ ℕ and v : Fin n → V.
-  Then v is a basis ↔ ∀ u : V, ∃! a : Fin n → F, u = ∑ i, a i • v i.
+  Let n ∈ ℕ and v : Fin n → V
+  Then v is a basis ↔ ∀ u : V, ∃! a : Fin n → F, u = ∑ i, a i • v i
 
 Theorem 2.25 subspace_finite_dimensional (cited: Axler2024, Theorem 2.25)
-  Suppose finite_dimensional (F := F) (V := V).
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Then ∃ n : ℕ, ∃ v : Fin n → V, span v = U.
+  Suppose finite_dimensional (F := F) (V := V)
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Then ∃ n : ℕ, ∃ v : Fin n → V, span v = U
 
 Theorem 2.31 exists_basis (cited: Axler2024, Theorem 2.31)
-  Let U ⊆ V.
-  Suppose ∃ n : ℕ, ∃ v : Fin n → V, span v = U.
-  Then ∃ n : ℕ, ∃ v : Fin n → V, v is a basis of U.
+  Let U ⊆ V
+  Suppose ∃ n : ℕ, ∃ v : Fin n → V, span v = U
+  Then ∃ n : ℕ, ∃ v : Fin n → V, v is a basis of U
 
 Theorem 2.37 dim_le (cited: Axler2024, Theorem 2.37)
-  Suppose finite_dimensional (F := F) (V := V).
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Then dim U ≤ dim (Set.univ : Set V).
+  Suppose finite_dimensional (F := F) (V := V)
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Then dim U ≤ dim (Set.univ : Set V)
 
 Theorem 2.38 basis_of_independent (cited: Axler2024, Theorem 2.38)
-  Suppose finite_dimensional (F := F) (V := V).
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose dim (Set.univ : Set V) = n.
-  Suppose v is linearly independent.
-  Then v is a basis.
+  Suppose finite_dimensional (F := F) (V := V)
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose dim (Set.univ : Set V) = n
+  Suppose v is linearly independent
+  Then v is a basis
 
 Theorem 5.11 eigenvectors_independent (cited: Axler2024, Theorem 5.11)
-  Let T : LinearOperator (F := F) V.
-  Let n ∈ ℕ and v : Fin n → V and μ : Fin n → F.
-  Suppose μ is injective.
-  Suppose ∀ k, (v k) is an eigenvector of T with eigenvalue (μ k).
-  Then v is linearly independent.
+  Let T : LinearOperator (F := F) V
+  Let n ∈ ℕ and v : Fin n → V and μ : Fin n → F
+  Suppose μ is injective
+  Suppose ∀ k, (v k) is an eigenvector of T with eigenvalue (μ k)
+  Then v is linearly independent
 
 Theorem eigenvectors_zero
-  Let T : LinearOperator (F := F) V.
-  Let n ∈ ℕ and μ : Fin n → F and w : Fin n → V.
-  Suppose μ is injective.
-  Suppose ∀ k, T (w k) = μ k • w k.
-  Suppose (∑ k, w k) = 0.
-  Then ∀ k, w k = 0.
+  Let T : LinearOperator (F := F) V
+  Let n ∈ ℕ and μ : Fin n → F and w : Fin n → V
+  Suppose μ is injective
+  Suppose ∀ k, T (w k) = μ k • w k
+  Suppose (∑ k, w k) = 0
+  Then ∀ k, w k = 0
 Proof
   Define nonzero = fun k : Fin n ↦ w k ≠ 0
   Define s = Finset.univ.filter nonzero
@@ -223,9 +223,9 @@ Proof
     := by norm_num
 
 Theorem basis_at_dimension
-  Let U ⊆ V.
-  Suppose ∃ n : ℕ, ∃ v : Fin n → V, v is a basis of U.
-  Then ∃ v : Fin (dim U) → V, v is a basis of U.
+  Let U ⊆ V
+  Suppose ∃ n : ℕ, ∃ v : Fin n → V, v is a basis of U
+  Then ∃ v : Fin (dim U) → V, v is a basis of U
 Proof
   By 2.35, ∃ v : Fin (dim U) → V, v is a basis of U, as desired
     := by
@@ -236,26 +236,26 @@ Proof
 
 
 Definition 5.48 diagonal_matrix (diagonal matrix)
-  Let n ∈ ℕ and A : Matrix (Fin n) (Fin n) F.
-  A is diagonal iff ∀ j k, j ≠ k → A j k = 0.
+  Let n ∈ ℕ and A : Matrix (Fin n) (Fin n) F
+  A is diagonal iff ∀ j k, j ≠ k → A j k = 0
 
 Definition operator_matrix (matrix of a linear operator)
-  Let T : LinearOperator (F := F) V.
-  Let n ∈ ℕ and v : Fin n → V.
+  Let T : LinearOperator (F := F) V
+  Let n ∈ ℕ and v : Fin n → V
   Define ℳ(T, v) = fun j k ↦
-    (@Classical.epsilon (Fin n → F) ⟨0⟩ (fun a : Fin n → F ↦ T (v k) = ∑ i, a i • v i)) j.
+    (@Classical.epsilon (Fin n → F) ⟨0⟩ (fun a : Fin n → F ↦ T (v k) = ∑ i, a i • v i)) j
 
 Theorem matrix_expansion (cited: Axler2024, Definition 5.35)
-  Let T : LinearOperator (F := F) V.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is a basis.
-  Then ∀ k, T (v k) = ∑ j, ℳ(T, v) j k • v j.
+  Let T : LinearOperator (F := F) V
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is a basis
+  Then ∀ k, T (v k) = ∑ j, ℳ(T, v) j k • v j
 
 Theorem diagonal_matrix_criterion
-  Let T : LinearOperator (F := F) V.
-  Let n ∈ ℕ and v : Fin n → V and a : Fin n → F.
-  Suppose v is a basis.
-  Then ((ℳ(T, v)) is diagonal ∧ ∀ k, ℳ(T, v) k k = a k) ↔ ∀ k, T (v k) = a k • v k.
+  Let T : LinearOperator (F := F) V
+  Let n ∈ ℕ and v : Fin n → V and a : Fin n → F
+  Suppose v is a basis
+  Then ((ℳ(T, v)) is diagonal ∧ ∀ k, ℳ(T, v) k k = a k) ↔ ∀ k, T (v k) = a k • v k
 Proof
   Recall v is a basis, and call this basisProperty
     := ‹v is a basis›
@@ -298,32 +298,32 @@ Proof
       := ⟨‹(ℳ(T, v)) is diagonal›, this⟩
 
 Definition 5.50 Diagonalizable (diagonalizable)
-  Let T : LinearOperator (F := F) V.
+  Let T : LinearOperator (F := F) V
   T is diagonalizable iff
-    ∃ n : ℕ, ∃ v : Fin n → V, v is a basis ∧ (ℳ(T, v)) is diagonal.
+    ∃ n : ℕ, ∃ v : Fin n → V, v is a basis ∧ (ℳ(T, v)) is diagonal
 
 Definition 3.11 null (null space)
-  Let S : V → V.
-  Define null S = {v : V | S v = 0}.
+  Let S : V → V
+  Define null S = {v : V | S v = 0}
 
 Definition 5.52 eigenspace (eigenspace)
-  Let μ ∈ F.
-  Let T : LinearOperator (F := F) V.
-  Define E(μ, T) = null (fun v ↦ T v - μ • v).
+  Let μ ∈ F
+  Let T : LinearOperator (F := F) V
+  Define E(μ, T) = null (fun v ↦ T v - μ • v)
 
 Theorem eigenspace_membership
-  Let μ ∈ F.
-  Let T : LinearOperator (F := F) V.
-  Let v ∈ V.
-  Then v ∈ E(μ, T) ↔ T v = μ • v.
+  Let μ ∈ F
+  Let T : LinearOperator (F := F) V
+  Let v ∈ V
+  Then v ∈ E(μ, T) ↔ T v = μ • v
 Proof
   By sub_eq_zero, v ∈ E(μ, T) ↔ T v = μ • v, as desired
     := sub_eq_zero _ _
 
 Theorem eigenspaces_subspace
-  Let μ ∈ F.
-  Let T : LinearOperator (F := F) V.
-  Then E(μ, T) is a subspace of V.
+  Let μ ∈ F
+  Let T : LinearOperator (F := F) V
+  Then E(μ, T) is a subspace of V
 Proof
   We have T 0 = μ • 0
     := by rw [← zero_smul (0 : V), T.homogeneity]; simp only [zero_smul, smul_zero]
@@ -365,19 +365,19 @@ Proof
     := (subspace_conditions _).mpr ⟨‹0 ∈ E(μ, T)›, ‹∀ u ∈ E(μ, T), ∀ w ∈ E(μ, T), u + w ∈ E(μ, T)›, this⟩
 
 Theorem 3.94 direct_sum_dimension (cited: Axler2024, Theorem 3.94)
-  Suppose finite_dimensional (F := F) (V := V).
-  Let m ∈ ℕ and U : Fin m → Set V.
-  Suppose ∀ k, (U k) is a subspace of V.
-  Then U is a direct sum ↔ dim (sum_space U) = ∑ k, dim (U k).
+  Suppose finite_dimensional (F := F) (V := V)
+  Let m ∈ ℕ and U : Fin m → Set V
+  Suppose ∀ k, (U k) is a subspace of V
+  Then U is a direct sum ↔ dim (sum_space U) = ∑ k, dim (U k)
 
 Theorem 5.54 eigenspaces_direct_sum (sum of eigenspaces is a direct sum)
-  Let T : LinearOperator (F := F) V.
-  Let m ∈ ℕ and μ : Fin m → F.
-  Suppose μ is injective.
-  Suppose ∀ k, (μ k) is an eigenvalue of T.
+  Let T : LinearOperator (F := F) V
+  Let m ∈ ℕ and μ : Fin m → F
+  Suppose μ is injective
+  Suppose ∀ k, (μ k) is an eigenvalue of T
   Then (fun k ↦ E(μ k, T)) is a direct sum ∧
     (finite_dimensional (F := F) (V := V) →
-      (∑ k, dim E(μ k, T)) ≤ dim (Set.univ : Set V)).
+      (∑ k, dim E(μ k, T)) ≤ dim (Set.univ : Set V))
 Proof
   We claim that ∀ k, E(μ k, T) is a subspace of V
     Let k : Fin m
@@ -419,12 +419,12 @@ Proof
     := ⟨directSum, this⟩
 
 Theorem eigenspace_sum
-  Let X be a set.
-  Let S : Finset X and μ ∈ F.
-  Let T : LinearOperator (F := F) V.
-  Let w : X → V.
-  Suppose ∀ i ∈ S, w i ∈ E(μ, T).
-  Then (∑ i ∈ S, w i) ∈ E(μ, T).
+  Let X be a set
+  Let S : Finset X and μ ∈ F
+  Let T : LinearOperator (F := F) V
+  Let w : X → V
+  Suppose ∀ i ∈ S, w i ∈ E(μ, T)
+  Then (∑ i ∈ S, w i) ∈ E(μ, T)
 Proof
   We have E(μ, T) is a subspace of V
     := eigenspaces_subspace μ T
@@ -435,11 +435,11 @@ Proof
     := sum_closed this.1 this.2.1 ‹∀ i ∈ S, w i ∈ E(μ, T)›
 
 Theorem eigenspace_scalar
-  Let μ, a ∈ F.
-  Let T : LinearOperator (F := F) V.
-  Let v ∈ V.
-  Suppose v ∈ E(μ, T).
-  Then a • v ∈ E(μ, T).
+  Let μ, a ∈ F
+  Let T : LinearOperator (F := F) V
+  Let v ∈ V
+  Suppose v ∈ E(μ, T)
+  Then a • v ∈ E(μ, T)
 Proof
   We have E(μ, T) is a subspace of V
     := eigenspaces_subspace μ T
@@ -450,15 +450,15 @@ Proof
     := this.2.2 a v ‹v ∈ E(μ, T)›
 
 Theorem 5.55 diagonalizable_conditions (conditions equivalent to diagonalizability)
-  Suppose finite_dimensional (F := F) (V := V).
-  Let T : LinearOperator (F := F) V.
-  Let m ∈ ℕ and μ : Fin m → F.
-  Suppose μ lists the distinct eigenvalues of T.
+  Suppose finite_dimensional (F := F) (V := V)
+  Let T : LinearOperator (F := F) V
+  Let m ∈ ℕ and μ : Fin m → F
+  Suppose μ lists the distinct eigenvalues of T
   Then the following are equivalent:
     (a) T is diagonalizable;
     (b) ∃ n : ℕ, ∃ v : Fin n → V, v is a basis ∧ ∀ i, ∃ a : F, (v i) is an eigenvector of T with eigenvalue a;
     (c) sum_space (fun k ↦ E(μ k, T)) = Set.univ ∧ (fun k ↦ E(μ k, T)) is a direct sum;
-    (d) dim (Set.univ : Set V) = ∑ k, dim E(μ k, T).
+    (d) dim (Set.univ : Set V) = ∑ k, dim E(μ k, T)
 Proof
   Recall finite_dimensional (F := F) (V := V), and call this finiteDimension
     := ‹finite_dimensional (F := F) (V := V)›

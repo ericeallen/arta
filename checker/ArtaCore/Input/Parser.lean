@@ -20,6 +20,7 @@ open Lean Meta Elab Term
 syntax (name := formulaRemark) (priority := low) &"Remark" ":" ppSpace Arta.claimChain : arta_sentence
 
 structure ParsedProof where
+  citations : Array (Syntax × Sum Reference Name) := #[]
   membershipPaths : Array (Nat × Array Nat) := #[]
   source : String
   inductions : Array ParsedInduction := #[]
@@ -85,6 +86,7 @@ private structure SuppositionContinuation where
   hypotheses : Option (Array (Nat × Name))
 
 private structure ReadState where
+  citations : Array (Syntax × Sum Reference Name) := #[]
   initial : Telescope := {}
   headingNames : NameSet := {}
   hasParts : Bool := false
@@ -207,7 +209,7 @@ private partial def displayedFormula (source : String) (term : Syntax) : TermEla
 private def fail {α : Type} (stx : Syntax) (message : String) : ReadM α :=
   throwErrorAt stx "pilot parser: {message}; syntax kind {stx.getKind} at byte {(stx.getPos?.getD 0).byteIdx}"
 
-private partial def bare (stx : Syntax) : Syntax :=
+partial def bare (stx : Syntax) : Syntax :=
   if stx.isOfKind ``Lean.Parser.Term.paren then bare stx[1] else stx
 
 /-- Source syntax comparison ignores positions and parentheses, retaining names
@@ -374,7 +376,7 @@ private def writtenLocal? (facts : Facts) (name : Name) : ReadM (Option (FactLab
     return some (⟨d.userName, none, phrase⟩, marker)
   return none
 
-private def cite (source : String) (facts : Facts) (item : Syntax) : ReadM (Sum Reference Name) := do
+private def resolveCitation (source : String) (facts : Facts) (item : Syntax) : ReadM (Sum Reference Name) := do
   let item := if item.isOfKind ``Arta.citedTerm then item[0] else item
   -- `this` names the latest fact wherever it is cited, the word of a
   -- reason or the identifier a `using` list reads; no binder may be named `this`.
@@ -417,6 +419,13 @@ private def cite (source : String) (facts : Facts) (item : Syntax) : ReadM (Sum 
       Arta.ResourceLimit.rethrow error
       fail item s!"cannot resolve citation `{spelling}`: {← error.toMessageData.toString}"
   return .inr name
+
+/-- Keep the authored site next to the parser's resolved reference. The checked
+judgment later gives the identity of each fact, in citation order. -/
+private def cite (source : String) (facts : Facts) (item : Syntax) : ReadM (Sum Reference Name) := do
+  let resolved ← resolveCitation source facts item
+  modify fun state => {state with citations := state.citations.push (item, resolved)}
+  return resolved
 
 private def reason (source : String) (facts : Facts) (nodes : Array Syntax)
     (extra : Array Syntax := #[]) : ReadM Reason := do
@@ -1479,7 +1488,7 @@ private def parseProofWithHeading (source : String) (position : Option (Interfac
   let (proof, bindings) ← finalizeSurfaceBindings state.variablesAlone state.suppositions state.readings proof state.iffSplits
   let inductions ← attachInductionPaths proof state.inductions
   return {
-    source, inductions, membershipPaths := bindings.memberships
+    source, inductions, membershipPaths := bindings.memberships, citations := state.citations
     theoremName := stx[3][0].getId
     statement := statement
     statementText := ← sourceText source statement

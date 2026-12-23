@@ -3,7 +3,7 @@
  "structurallyEqual": false,
  "stage": "complete",
  "recordedWitnesses": 3,
- "recordCommit": "57bb6353facee7a419cb60fa40a4d533472fd5f3",
+ "recordCommit": "d19c46b7e7d2f3825cde1cb9a915d212dd34405d",
  "record": "zero_smul.record.txt",
  "proofNodes": 9,
  "proof": "zero_smul",
@@ -17,8 +17,8 @@
  "kernelCalls": 8016,
  "judgments": 20,
  "inputSha256":
- "05fbe9596fe5551f42f545ff3887f08680181b5c25fce266b412932e507ab993",
- "inputBytes": 663,
+ "0d28f0c406e5417e5adfdc8c666c4780fb3b685bf8ab06db4bf6e699cbe1a364",
+ "inputBytes": 662,
  "headingMutationRejected": true,
  "headingMutationError":
  "parsed heading differs from the frozen theorem type: ∀ (v : V), ¬0 • v = 0 versus ∀ (v : V), 0 • v = 0",

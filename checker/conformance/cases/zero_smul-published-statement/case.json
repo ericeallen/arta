@@ -1,0 +1,121 @@
+{
+ "schema": "arta-case/1",
+ "id": "zero_smul-published-statement",
+ "edition": {
+  "definitionCommit": "70caea691",
+  "languageEdition": "arta-lean-4.36-layout"
+ },
+ "clause": "7.2 headings and statements; 5.2 Rd-written",
+ "book": "Corpus.Axler",
+ "theorem": "Corpus.Axler.zero_smul",
+ "imports": [
+  "Corpus.Axler.Scalars",
+  "ArtaReader.Almanac.Sets",
+  "ArtaReader.Almanac.RingIdentities"
+ ],
+ "standingScope": "Corpus/Axler/Ch1B.lean",
+ "interface": null,
+ "text": "conformance/cases/zero_smul-published-statement/statement.arta.txt",
+ "textSha256": "87e5f04542c7e477f000830e68bfbb80800f29b053b38900f333fb781ff4d9c3",
+ "proofRegion": null,
+ "counterexample": null,
+ "sharedContext": false,
+ "runs": [
+  {
+   "side": "engine",
+   "invocation": {
+    "kind": "export",
+    "junk": null,
+    "proseStrict": null
+   },
+   "pageForm": "bookEntryHeading",
+   "outcome": "accepted",
+   "stages": [
+    {
+     "name": "kernel",
+     "status": "completed"
+    },
+    {
+     "name": "statement page",
+     "status": "completed"
+    }
+   ],
+   "diagnostics": [],
+   "lastGoodPrefix": null
+  }
+ ],
+ "expected": {
+  "reading": {
+   "statement": {
+    "span": {
+     "start": 0,
+     "end": 89
+    },
+    "readings": [
+     {
+      "span": {
+       "start": 60,
+       "end": 88
+      },
+      "mode": "stated",
+      "expected": {
+       "sort": "zero"
+      },
+      "term": {
+       "any": null
+      },
+      "scope": {
+       "witness": null,
+       "binders": []
+      }
+     }
+    ],
+    "binders": [
+     {
+      "id": "F",
+      "name": "F",
+      "kind": "variable",
+      "type": {
+       "any": null
+      },
+      "value": null,
+      "equationFor": null,
+      "visibility": "implicit",
+      "reachableByName": true
+     },
+     {
+      "id": "V",
+      "name": "V",
+      "kind": "variable",
+      "type": {
+       "any": null
+      },
+      "value": null,
+      "equationFor": null,
+      "visibility": "implicit",
+      "reachableByName": true
+     },
+     {
+      "id": "VF",
+      "name": null,
+      "kind": "variable",
+      "type": {
+       "any": null
+      },
+      "value": null,
+      "equationFor": null,
+      "visibility": "instance",
+      "reachableByName": true
+     }
+    ],
+    "conclusion": {
+     "read": {
+      "start": 60,
+      "end": 88
+     }
+    }
+   },
+   "proof": null
+  }
+ }
+}

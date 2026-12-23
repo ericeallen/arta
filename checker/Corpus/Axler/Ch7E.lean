@@ -12,25 +12,25 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 -- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
 -- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
-Throughout, we think of ℝ as a subfield of F.
-Throughout, let V be an inner product space over F.
-Throughout, let W be an inner product space over F.
+Throughout, we think of ℝ as a subfield of F
+Throughout, let V be an inner product space over F
+Throughout, let W be an inner product space over F
 
 Theorem 7.64 adjoint_comp_self_properties (properties of the adjoint times the map)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
   Then the following hold:
     (a) (adjoint T ⋅ T) is positive;
     (b) null (adjoint T ⋅ T) = null T;
     (c) range (adjoint T ⋅ T) = range (adjoint T);
     (d) dim (range T) = dim (range (adjoint T)) ∧
-      dim (range (adjoint T)) = dim (range (adjoint T ⋅ T)).
+      dim (range (adjoint T)) = dim (range (adjoint T ⋅ T))
 Proof of (a), (b), (c) and (d)
   (a) We have adjoint (adjoint T) = T using 7.5
     := (adjoint_properties (U := V)
@@ -131,11 +131,11 @@ Proof of (a), (b), (c) and (d)
     := ⟨‹dim (range T) = dim (range (adjoint T))›, this⟩
 
 Theorem singular_diagonal_basis_action
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Suppose (ℳ(T, e)) is diagonal.
-  Then ∀ k, T (e k) = ℳ(T, e) k k • e k.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Suppose (ℳ(T, e)) is diagonal
+  Then ∀ k, T (e k) = ℳ(T, e) k k • e k
 Proof
   Let k ∈ Fin n
   We claim that ∀ j : Fin n,
@@ -162,11 +162,11 @@ Proof
     := by rw [this]; exact Arta.Almanac.FiniteSums.sum_single k (ℳ(T, e) k k • e k)
 
 Theorem singular_eigenspace_dimension
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and b ∈ F.
-  Suppose IsOrthonormalBasis V e.
-  Suppose ∀ k, T (e k) = a k • e k.
-  Then dim E(b, T) = (Finset.univ.filter (fun k ↦ a k = b)).card.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and b ∈ F
+  Suppose IsOrthonormalBasis V e
+  Suppose ∀ k, T (e k) = a k • e k
+  Then dim E(b, T) = (Finset.univ.filter (fun k ↦ a k = b)).card
 Proof
   Define P = fun k : Fin n ↦ a k = b
   Define indices = Finset.univ.filter P
@@ -273,10 +273,10 @@ Proof
     := dim_eq_length (v := f) this
 
 Theorem singular_adjoint_product_inner
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Let u, v ∈ V.
-  Then ⟪(adjoint T ⋅ T) u, v⟫ = ⟪T u, T v⟫.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Let u, v ∈ V
+  Then ⟪(adjoint T ⋅ T) u, v⟫ = ⟪T u, T v⟫
 Proof
   We have ⟪T v, T u⟫ = ⟪v, adjoint T (T u)⟫ using 7.1
     := (adjoint_spec T).1 ‹IsFiniteDimensional V› v (T u)
@@ -290,9 +290,9 @@ Proof
     := by rw [map_comp_spec]; exact this
 
 Theorem singular_adjoint_product_positive
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Then (adjoint T ⋅ T) is positive.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Then (adjoint T ⋅ T) is positive
 Proof
   We claim that ∀ u v : V, ⟪(adjoint T ⋅ T) u, v⟫ = ⟪u, (adjoint T ⋅ T) v⟫
     Let u, v ∈ V
@@ -324,9 +324,9 @@ Proof
     := ⟨‹adjoint T ⋅ T = adjoint (adjoint T ⋅ T)›, this⟩
 
 Theorem singular_orthonormal_basis_reindex
-  Let n, m ∈ ℕ and e : Fin n → V and q : Fin m ≃ Fin n.
-  Suppose IsOrthonormalBasis V e.
-  Then IsOrthonormalBasis V (e ∘ q).
+  Let n, m ∈ ℕ and e : Fin n → V and q : Fin m ≃ Fin n
+  Suppose IsOrthonormalBasis V e
+  Then IsOrthonormalBasis V (e ∘ q)
 Proof
   We claim that (e ∘ q) is orthonormal
     Let i, j ∈ Fin m
@@ -348,12 +348,12 @@ Proof
     := ⟨‹IsOrthonormal (e ∘ q)›, this⟩
 
 Theorem singular_spectral_data
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
   Then ∃ n : ℕ, ∃ s : Fin n → ℝ, ∃ e : Fin n → V,
     IsOrthonormalBasis V e ∧
       (∀ k, 0 ≤ s k) ∧ (∀ i j, i ≤ j → s j ≤ s i) ∧
-      ∀ k, (adjoint T ⋅ T) (e k) = (s k : F) ^ 2 • e k.
+      ∀ k, (adjoint T ⋅ T) (e k) = (s k : F) ^ 2 • e k
 Proof
   Define A = (adjoint T ⋅ T)
   We consider the cases of V = {0}
@@ -464,13 +464,13 @@ Proof
         ‹∀ k, 0 ≤ s k›, decreasing, this⟩
 
 Definition 7.65 singularValues (singular values)
-  Let T be a linear map from V to W.
+  Let T be a linear map from V to W
   Define singularValues T to be the unique s : Fin (dim V) → ℝ such that
     ((V is finite-dimensional) →
       (∀ k, 0 ≤ s k) ∧ (∀ i j, i ≤ j → s j ≤ s i) ∧
       ∀ a : F, (Finset.univ.filter (fun k ↦ (s k) ^ 2 = a)).card =
         dim E(a, adjoint T ⋅ T)) ∧
-    (¬ (V is finite-dimensional) → s = 0).
+    (¬ (V is finite-dimensional) → s = 0)
 Proof of existence and uniqueness
   We consider the cases of V is finite-dimensional
   Case V is finite-dimensional
@@ -568,11 +568,11 @@ Proof of existence and uniqueness
         := ht.2 ‹¬ IsFiniteDimensional V›
 
 Theorem singular_values_eigenbasis
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
   Then ∃ e : Fin (dim V) → V,
     IsOrthonormalBasis V e ∧
-      ∀ k, (adjoint T ⋅ T) (e k) = (singularValues T k : F) ^ 2 • e k.
+      ∀ k, (adjoint T ⋅ T) (e k) = (singularValues T k : F) ^ 2 • e k
 Proof
   Choose n ∈ ℕ such that ∃ s : Fin n → ℝ, ∃ e : Fin n → V,
       IsOrthonormalBasis V e ∧
@@ -621,23 +621,23 @@ Proof
     := by rw [← this]; exact ⟨spectral.1, spectral.2.2.2⟩
 
 Definition positiveSingularValues (7.65 positive singular values)
-  Let m ∈ ℕ and s : Fin m → ℝ.
-  Let T be a linear map from V to W.
+  Let m ∈ ℕ and s : Fin m → ℝ
+  Let T be a linear map from V to W
   s lists the positive singular values of T iff
     (∀ k, 0 < s k) ∧
-      List.ofFn s = (List.ofFn (singularValues T)).filter (fun a ↦ 0 < a).
+      List.ofFn s = (List.ofFn (singularValues T)).filter (fun a ↦ 0 < a)
 
 Theorem 7.68 positive_singularValues (role of positive singular values)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
   Then the following hold:
     (a) T is injective ↔ ∀ k, singularValues T k ≠ 0;
     (b) (Finset.univ.filter (fun k ↦ 0 < singularValues T k)).card = dim (range T);
     (c) T is surjective ↔
-      (Finset.univ.filter (fun k ↦ 0 < singularValues T k)).card = dim W.
+      (Finset.univ.filter (fun k ↦ 0 < singularValues T k)).card = dim W
 Proof of (a), (b) and (c)
   By 7.65, (∀ k, 0 ≤ singularValues T k) ∧
       (∀ i j, i ≤ j → singularValues T j ≤ singularValues T i) ∧
@@ -737,12 +737,12 @@ Proof of (a), (b) and (c)
       := by rw [this]; exact True.intro
 
 Theorem 7.69 isometry_iff_singularValues (isometries have all singular values equal to one)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let S be a linear map from V to W.
-  Then S is an isometry ↔ ∀ k, singularValues S k = 1.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let S be a linear map from V to W
+  Then S is an isometry ↔ ∀ k, singularValues S k = 1
 Proof of the forward direction and the converse
   Define A = (adjoint S ⋅ S)
   Choose e ∈ Fin (dim V) → V such that
@@ -821,16 +821,16 @@ section
 open Corpus.Axler hiding Injective
 open Arta.Almanac.Functions
 Theorem 7.70 singular_value_decomposition (singular value decomposition)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
-  Let m ∈ ℕ and s : Fin m → ℝ.
-  Suppose s lists the positive singular values of T.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
+  Let m ∈ ℕ and s : Fin m → ℝ
+  Suppose s lists the positive singular values of T
   Then ∃ e : Fin m → V, ∃ f : Fin m → W,
     e is orthonormal ∧ f is orthonormal ∧
-      ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k.
+      ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k
 Proof
   Define σ = singularValues T
   Define positive = fun a : ℝ ↦ decide (0 < a)
@@ -956,12 +956,12 @@ Proof
 end
 
 Definition 7.74 rectangular_diagonal (diagonal matrix)
-  Let m, n ∈ ℕ and A : Fin m → Fin n → F.
-  A is rectangular diagonal iff ∀ j k, j.val ≠ k.val → A j k = 0.
+  Let m, n ∈ ℕ and A : Fin m → Fin n → F
+  A is rectangular diagonal iff ∀ j k, j.val ≠ k.val → A j k = 0
 
 Theorem singular_inner_combination
-  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and v ∈ V.
-  Then ⟪∑ k, a k • e k, v⟫ = ∑ k, a k ⋅ ⟪e k, v⟫.
+  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and v ∈ V
+  Then ⟪∑ k, a k • e k, v⟫ = ∑ k, a k ⋅ ⟪e k, v⟫
 Proof
   Choose L ∈ LinearMap V F such that ∀ u : V, L u = ⟪u, v⟫,
       and call this evaluation using 6.6
@@ -980,8 +980,8 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_equal this
 
 Theorem singular_inner_combination_second
-  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and v ∈ V.
-  Then ⟪v, ∑ k, a k • e k⟫ = ∑ k, star (a k) ⋅ ⟪v, e k⟫.
+  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and v ∈ V
+  Then ⟪v, ∑ k, a k • e k⟫ = ∑ k, star (a k) ⋅ ⟪v, e k⟫
 Proof
   We have ⟪v, ∑ k, a k • e k⟫ = star ⟪∑ k, a k • e k, v⟫
     := InnerProductSpace.inner_product_laws.2.2.2.2 _ _
@@ -1000,10 +1000,10 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_equal this
 
 Theorem singular_inner_separates
-  Suppose V is finite-dimensional.
-  Let x, y ∈ V.
-  Suppose ∀ v : V, ⟪v, x⟫ = ⟪v, y⟫.
-  Then x = y.
+  Suppose V is finite-dimensional
+  Let x, y ∈ V
+  Suppose ∀ v : V, ⟪v, x⟫ = ⟪v, y⟫
+  Then x = y
 Proof
   We claim that ∀ v : V, rieszFunctional x v = rieszFunctional y v
     Let v ∈ V
@@ -1015,9 +1015,9 @@ Proof
     := (riesz_bijection ‹IsFiniteDimensional V›).1 this
 
 Theorem singular_orthonormal_coordinate
-  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and j ∈ Fin n.
-  Suppose e is orthonormal.
-  Then ⟪∑ k, a k • e k, e j⟫ = a j.
+  Let n ∈ ℕ and e : Fin n → V and a : Fin n → F and j ∈ Fin n
+  Suppose e is orthonormal
+  Then ⟪∑ k, a k • e k, e j⟫ = a j
 Proof
   Define terms = fun k ↦ a k ⋅ ⟪e k, e j⟫
   Define indicator = fun k ↦ if k = j then a j else 0
@@ -1044,11 +1044,11 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_single j (a j)
 
 Theorem singular_decomposition_basis_image
-  Let T be a linear map from V to W.
-  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W.
-  Suppose e is orthonormal.
-  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k.
-  Then ∀ j, T (e j) = (s j : F) • f j.
+  Let T be a linear map from V to W
+  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W
+  Suppose e is orthonormal
+  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k
+  Then ∀ j, T (e j) = (s j : F) • f j
 Proof
   Let j ∈ Fin m
   Define terms = fun k ↦ (s k ⋅ ⟪e j, e k⟫) • f k
@@ -1078,18 +1078,18 @@ Proof
       exact this
 
 Theorem 7.75 svd_adjoint_pseudoinverse (singular value decomposition of adjoint and pseudoinverse)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
-  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W.
-  Suppose s lists the positive singular values of T.
-  Suppose ∀ k, 0 < s k.
-  Suppose e is orthonormal and f is orthonormal.
-  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
+  Let m ∈ ℕ and s : Fin m → ℝ and e : Fin m → V and f : Fin m → W
+  Suppose s lists the positive singular values of T
+  Suppose ∀ k, 0 < s k
+  Suppose e is orthonormal and f is orthonormal
+  Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k
   Then (∀ w : W, adjoint T w = ∑ k, (s k ⋅ ⟪w, f k⟫) • e k) ∧
-    ∀ w : W, pseudoinverse T w = ∑ k, (⟪w, f k⟫ / s k) • e k.
+    ∀ w : W, pseudoinverse T w = ∑ k, (⟪w, f k⟫ / s k) • e k
 Proof
   We have e is orthonormal, and call this he
     := ‹IsOrthonormal e›
@@ -1231,12 +1231,12 @@ Proof
     := ⟨adjoint_formula, pseudoinverse_formula⟩
 
 Theorem singular_positive_list
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Suppose W is finite-dimensional.
-  Suppose W ≠ {0}.
-  Let T be a linear map from V to W.
-  Then ∃ s : Fin (dim (range T)) → ℝ, s lists the positive singular values of T.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Suppose W is finite-dimensional
+  Suppose W ≠ {0}
+  Let T be a linear map from V to W
+  Then ∃ s : Fin (dim (range T)) → ℝ, s lists the positive singular values of T
 Proof
   Define positive = fun a : ℝ ↦ decide (0 < a)
   Choose m ∈ ℕ such that ∃ s : Fin m → ℝ, (∀ k, positive (s k) = true) ∧
@@ -1279,12 +1279,12 @@ Proof
     := ⟨‹∀ k, 0 < s k›, filtered.2.1⟩
 
 Theorem 7.80 matrix_svd (matrix version of singular value decomposition)
-  Let p, n, m ∈ ℕ and A : Fin p → Fin n → F.
-  Suppose rank A = m and 1 ≤ m.
+  Let p, n, m ∈ ℕ and A : Fin p → Fin n → F
+  Suppose rank A = m and 1 ≤ m
   Then ∃ B : Fin p → Fin m → F, ∃ D : Fin m → Fin m → F, ∃ C : Fin n → Fin m → F,
     (col B) is orthonormal ∧ D is diagonal ∧
       (∀ k, im (D k k) = 0 ∧ 0 < re (D k k)) ∧
-      (col C) is orthonormal ∧ A = matrix_product (matrix_product B D) (conjTranspose C).
+      (col C) is orthonormal ∧ A = matrix_product (matrix_product B D) (conjTranspose C)
 Proof
   Define standard_domain = fun k : Fin n ↦ fun j : Fin n ↦ if j = k then (1 : F) else 0
   Define standard_codomain = fun k : Fin p ↦ fun j : Fin p ↦ if j = k then (1 : F) else 0

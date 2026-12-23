@@ -10,14 +10,14 @@ namespace Corpus.Axler.TriangularMatrices
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 Theorem product_triangular
-  Let n ∈ ℕ.
-  Let A, B ∈ Fin n → Fin n → F.
-  Suppose A is upper triangular.
-  Suppose B is upper triangular.
-  Then (matrix_product A B) is upper triangular ∧ ∀ k, matrix_product A B k k = A k k ⋅ B k k.
+  Let n ∈ ℕ
+  Let A, B ∈ Fin n → Fin n → F
+  Suppose A is upper triangular
+  Suppose B is upper triangular
+  Then (matrix_product A B) is upper triangular ∧ ∀ k, matrix_product A B k k = A k k ⋅ B k k
 Proof
   We claim that (matrix_product A B) is upper triangular
     Let i, j ∈ Fin n
@@ -54,16 +54,16 @@ Proof
   Then (matrix_product A B) is upper triangular ∧ ∀ k, matrix_product A B k k = A k k ⋅ B k k
     := ⟨‹upper_triangular_matrix (matrix_product A B)›, this⟩
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem power_triangular
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ.
-  Let v ∈ Fin n → V.
-  Suppose v is a basis of V.
-  Suppose (ℳ(T, v)) is upper triangular.
-  Let m ∈ ℕ.
-  Then (ℳ(T ^ m, v)) is upper triangular ∧ ∀ k, ℳ(T ^ m, v) k k = ℳ(T, v) k k ^ m.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ
+  Let v ∈ Fin n → V
+  Suppose v is a basis of V
+  Suppose (ℳ(T, v)) is upper triangular
+  Let m ∈ ℕ
+  Then (ℳ(T ^ m, v)) is upper triangular ∧ ∀ k, ℳ(T ^ m, v) k k = ℳ(T, v) k k ^ m
 Proof
   We use induction on m
   Case zero
@@ -110,10 +110,10 @@ Proof
       := ⟨‹upper_triangular_matrix ℳ(T ^ (m + 1), v)›, this⟩
 
 Theorem combination_difference
-  Let n ∈ ℕ.
-  Let v ∈ Fin n → V.
-  Let a, b ∈ Fin n → F.
-  Then (∑ k, (a k - b k) • v k) = (∑ k, a k • v k) - ∑ k, b k • v k.
+  Let n ∈ ℕ
+  Let v ∈ Fin n → V
+  Let a, b ∈ Fin n → F
+  Then (∑ k, (a k - b k) • v k) = (∑ k, a k • v k) - ∑ k, b k • v k
 Proof
   We claim that ∀ k, a k - b k = a k + -b k
     Let k ∈ Fin n
@@ -130,12 +130,12 @@ Proof
     := by rw [this, combination_add v a (fun k ↦ -b k), combination_neg v b]; exact rfl
 
 Theorem shift_matrix
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ.
-  Let v ∈ Fin n → V.
-  Let a ∈ F.
-  Suppose v is a basis of V.
-  Then ∀ i j, ℳ(T - a • I, v) i j = ℳ(T, v) i j - if i = j then a else 0.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ
+  Let v ∈ Fin n → V
+  Let a ∈ F
+  Suppose v is a basis of V
+  Then ∀ i j, ℳ(T - a • I, v) i j = ℳ(T, v) i j - if i = j then a else 0
 Proof
   Define A = fun i j : Fin n ↦ ℳ(T, v) i j - if i = j then a else 0
   We claim that ∀ k, (T - a • I (V := V)) (v k) = ∑ j, A j k • v j
@@ -164,15 +164,15 @@ Proof
     := fun i j ↦ (congrArg (fun M ↦ M i j) this).symm
 
 Theorem image_sublist_independent
-  Let T be a linear map from V to V.
-  Let n, r ∈ ℕ.
-  Let v ∈ Fin n → V.
-  Let e ∈ Fin r → Fin n.
-  Suppose v is a basis of V.
-  Suppose (ℳ(T, v)) is upper triangular.
-  Suppose e is strictly increasing.
-  Suppose ∀ k, ℳ(T, v) (e k) (e k) ≠ 0.
-  Then (fun k ↦ T (v (e k))) is linearly independent.
+  Let T be a linear map from V to V
+  Let n, r ∈ ℕ
+  Let v ∈ Fin n → V
+  Let e ∈ Fin r → Fin n
+  Suppose v is a basis of V
+  Suppose (ℳ(T, v)) is upper triangular
+  Suppose e is strictly increasing
+  Suppose ∀ k, ℳ(T, v) (e k) (e k) ≠ 0
+  Then (fun k ↦ T (v (e k))) is linearly independent
 Proof
   Define w = fun k : Fin r ↦ T (v (e k))
   Suppose for a contradiction that ¬ (w is linearly independent)
@@ -231,13 +231,13 @@ Proof
     := ‹∀ k, ℳ(T, v) (e k) (e k) ≠ 0› k
 
 Theorem nullity_bound
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ.
-  Let v ∈ Fin n → V.
-  Suppose v is a basis of V.
-  Suppose (ℳ(T, v)) is upper triangular.
-  Then dim (null T) ≤ (Finset.univ.filter (fun k ↦ ℳ(T, v) k k = 0)).card.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let n ∈ ℕ
+  Let v ∈ Fin n → V
+  Suppose v is a basis of V
+  Suppose (ℳ(T, v)) is upper triangular
+  Then dim (null T) ≤ (Finset.univ.filter (fun k ↦ ℳ(T, v) k k = 0)).card
 Proof
   Define P = fun k : Fin n ↦ ℳ(T, v) k k ≠ 0
   Define N = Finset.univ.filter (fun k ↦ ¬ P k)

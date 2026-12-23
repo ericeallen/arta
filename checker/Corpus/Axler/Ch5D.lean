@@ -13,30 +13,30 @@ open Corpus.Axler hiding Injective
 
 arta_book source Axler2024
 
-Throughout, we apply polynomial functions to operators.
+Throughout, we apply polynomial functions to operators
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 Definition 5.48 diagonal_matrix (diagonal matrix)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  A is diagonal iff ∀ j k, j ≠ k → A j k = 0.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  A is diagonal iff ∀ j k, j ≠ k → A j k = 0
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Definition 5.50 Diagonalizable (diagonalizable)
-  Let T be a linear map from V to V.
+  Let T be a linear map from V to V
   T is diagonalizable iff ∃ n : ℕ, ∃ v : Fin n → V,
-    v is a basis of V ∧ (ℳ(T, v)) is diagonal.
+    v is a basis of V ∧ (ℳ(T, v)) is diagonal
 
 Definition 5.52 eigenspace (eigenspace)
-  Let μ ∈ F.
-  Let T be a linear map from V to V.
-  Define E(μ, T) = {v : V | T v = μ • v}.
+  Let μ ∈ F
+  Let T be a linear map from V to V
+  Define E(μ, T) = {v : V | T v = μ • v}
 
 Theorem eigenspace_null (5.52 eigenspace as a null space)
-  Let μ ∈ F.
-  Let T be a linear map from V to V.
-  Then E(μ, T) = null (T - μ • I).
+  Let μ ∈ F
+  Let T be a linear map from V to V
+  Then E(μ, T) = null (T - μ • I)
 Proof
   We claim that ∀ v : V, v ∈ E(μ, T) ↔ v ∈ null (T - μ • I)
     Let v ∈ V
@@ -57,9 +57,9 @@ Proof
     := Arta.Almanac.Sets.equal_of_membership this
 
 Theorem eigenspace_eigenvectors (5.52 eigenspace as the eigenvectors and 0)
-  Let μ ∈ F.
-  Let T be a linear map from V to V.
-  Then E(μ, T) = {v : V | v is an eigenvector of T with eigenvalue μ} ∪ {0}.
+  Let μ ∈ F
+  Let T be a linear map from V to V
+  Then E(μ, T) = {v : V | v is an eigenvector of T with eigenvalue μ} ∪ {0}
 Proof
   We claim that ∀ v : V,
       v ∈ E(μ, T) ↔ v ∈ {w : V | w is an eigenvector of T with eigenvalue μ} ∪ {0}
@@ -80,20 +80,20 @@ Proof
     := Arta.Almanac.Sets.equal_of_membership this
 
 Theorem eigenspace_subspace (5.52 each eigenspace is a subspace)
-  Let μ ∈ F.
-  Let T be a linear map from V to V.
-  Then E(μ, T) is a subspace of V.
+  Let μ ∈ F
+  Let T be a linear map from V to V
+  Then E(μ, T) is a subspace of V
 Proof
   By eigenspace_null and 3.13, E(μ, T) is a subspace of V, as desired
     := by rw [eigenspace_null]; exact null_subspace _
 
 Theorem eigenvectors_zero (5.54 a vanishing sum from distinct eigenspaces)
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and μ : Fin m → F and w : Fin m → V.
-  Suppose μ is injective.
-  Suppose ∀ k, T (w k) = μ k • w k.
-  Suppose (∑ k, w k) = 0.
-  Then ∀ k, w k = 0.
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and μ : Fin m → F and w : Fin m → V
+  Suppose μ is injective
+  Suppose ∀ k, T (w k) = μ k • w k
+  Suppose (∑ k, w k) = 0
+  Then ∀ k, w k = 0
 Proof
   Define nonzero = fun k : Fin m ↦ w k ≠ 0
   Define s = Finset.univ.filter nonzero
@@ -150,13 +150,13 @@ Proof
     := by norm_num
 
 Theorem 5.54 eigenspaces_direct_sum (sum of eigenspaces is a direct sum)
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and μ : Fin m → F.
-  Suppose μ is injective.
-  Suppose ∀ k, (μ k) is an eigenvalue of T.
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and μ : Fin m → F
+  Suppose μ is injective
+  Suppose ∀ k, (μ k) is an eigenvalue of T
   Then (fun k ↦ E(μ k, T)) is a direct sum ∧
     ((V is finite-dimensional) →
-      (∑ k, dim E(μ k, T)) ≤ dim V).
+      (∑ k, dim E(μ k, T)) ≤ dim V)
 Proof
   We claim that ∀ k, E(μ k, T) is a subspace of V
     Let k ∈ Fin m
@@ -192,14 +192,14 @@ Proof
     := ⟨hsum, this⟩
 
 Definition eigenvalues (5.55 distinct eigenvalues)
-  Let m ∈ ℕ and μ : Fin m → F.
-  Let T be a linear map from V to V.
+  Let m ∈ ℕ and μ : Fin m → F
+  Let T be a linear map from V to V
   μ lists the distinct eigenvalues of T iff μ is injective ∧
-    ∀ a : F, a is an eigenvalue of T ↔ ∃ k, μ k = a.
+    ∀ a : F, a is an eigenvalue of T ↔ ∃ k, μ k = a
 
 Theorem single_coefficient_sum (a linear combination with one coefficient)
-  Let n ∈ ℕ and v : Fin n → V and a ∈ F and k ∈ Fin n.
-  Then (∑ i, (if i = k then a else 0) • v i) = a • v k.
+  Let n ∈ ℕ and v : Fin n → V and a ∈ F and k ∈ Fin n
+  Then (∑ i, (if i = k then a else 0) • v i) = a • v k
 Proof
   We claim that ∀ i : Fin n, (if i = k then a else 0) • v i = if i = k then a • v k else 0
     Let i ∈ Fin n
@@ -216,9 +216,9 @@ Proof
                                                := Arta.Almanac.FiniteSums.sum_single k (a • v k)
 
 Theorem independent_vectors_nonzero (a linearly independent list contains no zero vector)
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is linearly independent.
-  Then ∀ k, v k ≠ 0.
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is linearly independent
+  Then ∀ k, v k ≠ 0
 Proof
   Let k ∈ Fin n
   Suppose v k = 0
@@ -237,10 +237,10 @@ Proof
     := by norm_num
 
 Theorem diagonal_matrix_criterion (5.55 a diagonal matrix is equivalent to scaling each basis vector)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V and a : Fin n → F.
-  Suppose v is a basis of V.
-  Then ((ℳ(T, v)) is diagonal ∧ ∀ k, ℳ(T, v) k k = a k) ↔ ∀ k, T (v k) = a k • v k.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V and a : Fin n → F
+  Suppose v is a basis of V
+  Then ((ℳ(T, v)) is diagonal ∧ ∀ k, ℳ(T, v) k k = a k) ↔ ∀ k, T (v k) = a k • v k
 Proof
   First suppose (ℳ(T, v)) is diagonal ∧ ∀ k, ℳ(T, v) k k = a k, and call this h
     Let k ∈ Fin n
@@ -297,20 +297,20 @@ Proof
       := ⟨hdiag, this⟩
 
 Theorem eigenspace_membership (membership in an eigenspace)
-  Let μ ∈ F.
-  Let T be a linear map from V to V.
-  Let v ∈ V.
-  Then v ∈ E(μ, T) ↔ T v = μ • v.
+  Let μ ∈ F
+  Let T be a linear map from V to V
+  Let v ∈ V
+  Then v ∈ E(μ, T) ↔ T v = μ • v
 Proof
   Then v ∈ E(μ, T) ↔ T v = μ • v, as desired
     := Iff.rfl
 
 Theorem eigenspace_scalar (eigenspaces are closed under scalar multiplication)
-  Let μ, a ∈ F.
-  Let T be a linear map from V to V.
-  Let v ∈ V.
-  Suppose v ∈ E(μ, T).
-  Then a • v ∈ E(μ, T).
+  Let μ, a ∈ F
+  Let T be a linear map from V to V
+  Let v ∈ V
+  Suppose v ∈ E(μ, T)
+  Then a • v ∈ E(μ, T)
 Proof
   By eigenspace_subspace, E(μ, T) is a subspace of V
     := eigenspace_subspace μ T
@@ -320,11 +320,11 @@ Proof
     := this a v ‹v ∈ E(μ, T)›
 
 Theorem eigenspace_sum (eigenspaces are closed under finite sums)
-  Let X be a set.
-  Let s : Finset X and w : X → V and μ ∈ F.
-  Let T be a linear map from V to V.
-  Suppose ∀ i ∈ s, w i ∈ E(μ, T).
-  Then (∑ i ∈ s, w i) ∈ E(μ, T).
+  Let X be a set
+  Let s : Finset X and w : X → V and μ ∈ F
+  Let T be a linear map from V to V
+  Suppose ∀ i ∈ s, w i ∈ E(μ, T)
+  Then (∑ i ∈ s, w i) ∈ E(μ, T)
 Proof
   By eigenspace_subspace, E(μ, T) is a subspace of V
     := eigenspace_subspace μ T
@@ -336,10 +336,10 @@ Proof
     := Arta.Almanac.FiniteSums.sum_closed ‹(0 : V) ∈ E(μ, T)› this ‹∀ i ∈ s, w i ∈ E(μ, T)›
 
 Theorem eigenspace_basis_at_dimension (a basis indexed by the dimension of its eigenspace)
-  Let μ ∈ F.
-  Let T be a linear map from V to V.
-  Suppose ∃ n : ℕ, ∃ b : Fin n → V, b is a basis of E(μ, T).
-  Then ∃ b : Fin (dim E(μ, T)) → V, b is a basis of E(μ, T).
+  Let μ ∈ F
+  Let T be a linear map from V to V
+  Suppose ∃ n : ℕ, ∃ b : Fin n → V, b is a basis of E(μ, T)
+  Then ∃ b : Fin (dim E(μ, T)) → V, b is a basis of E(μ, T)
 Proof
   Choose n ∈ ℕ such that ∃ b : Fin n → V, b is a basis of E(μ, T)
     := ‹∃ n : ℕ, ∃ b : Fin n → V, IsBasis b E(μ, T)›
@@ -351,16 +351,16 @@ Proof
     := by rw [this]; exact ⟨b, ‹IsBasis b E(μ, T)›⟩
 
 Theorem 5.55 diagonalizable_conditions (conditions equivalent to diagonalizability)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and μ : Fin m → F.
-  Suppose μ lists the distinct eigenvalues of T.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and μ : Fin m → F
+  Suppose μ lists the distinct eigenvalues of T
   Then the following are equivalent:
     (a) T is diagonalizable;
     (b) ∃ n : ℕ, ∃ v : Fin n → V, v is a basis of V ∧
       ∀ i, (v i) is an eigenvector of T;
     (c) sum_space (fun k ↦ E(μ k, T)) = Set.univ ∧ (fun k ↦ E(μ k, T)) is a direct sum;
-    (d) dim V = ∑ k, dim E(μ k, T).
+    (d) dim V = ∑ k, dim E(μ k, T)
 Proof
   We have V is finite-dimensional, and call this hfinite
     := ‹IsFiniteDimensional V›
@@ -548,12 +548,12 @@ Proof
 
 
 Theorem 5.58 diagonalizable_of_eigenvalues (enough eigenvalues implies diagonalizability)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let μ : Fin (dim V) → F.
-  Suppose μ is injective.
-  Suppose ∀ k, (μ k) is an eigenvalue of T.
-  Then T is diagonalizable.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let μ : Fin (dim V) → F
+  Suppose μ is injective
+  Suppose ∀ k, (μ k) is an eigenvalue of T
+  Then T is diagonalizable
 Proof
   Choose v : Fin (dim V) → V such that
       ∀ k, (v k) is an eigenvector of T with eigenvalue (μ k)
@@ -575,10 +575,10 @@ Proof
     := ⟨dim V, v, hv, this⟩
 
 Theorem direct_sum_decomposition (decomposition into two summands)
-  Let U, W ⊆ V.
-  Suppose sum_space ![U, W] = Set.univ.
-  Let x ∈ V.
-  Then ∃ u ∈ U, ∃ w ∈ W, x = u + w.
+  Let U, W ⊆ V
+  Suppose sum_space ![U, W] = Set.univ
+  Let x ∈ V
+  Then ∃ u ∈ U, ∃ w ∈ W, x = u + w
 Proof
   Because sum_space ![U, W] = Set.univ, x ∈ sum_space ![U, W]
     := by rw [‹sum_space ![U, W] = Set.univ›]; exact True.intro
@@ -593,16 +593,16 @@ Proof
       c 1, ‹(∀ k, c k ∈ (![U, W] : Fin 2 → Set V) k) ∧ x = ∑ k, c k›.1 1, this⟩
 
 Theorem basis_of_two_summands (adjoining bases of complementary subspaces)
-  Suppose V is finite-dimensional.
-  Let U, W ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose W is a subspace of V.
-  Suppose sum_space ![U, W] = Set.univ.
-  Suppose (![U, W]) is a direct sum.
-  Let n, m ∈ ℕ and u : Fin n → V and w : Fin m → V.
-  Suppose u is a basis of U.
-  Suppose w is a basis of W.
-  Then (the list u 0, …, u (n - 1), w 0, …, w (m - 1)) is a basis of V.
+  Suppose V is finite-dimensional
+  Let U, W ⊆ V
+  Suppose U is a subspace of V
+  Suppose W is a subspace of V
+  Suppose sum_space ![U, W] = Set.univ
+  Suppose (![U, W]) is a direct sum
+  Let n, m ∈ ℕ and u : Fin n → V and w : Fin m → V
+  Suppose u is a basis of U
+  Suppose w is a basis of W
+  Then (the list u 0, …, u (n - 1), w 0, …, w (m - 1)) is a basis of V
 Proof
   Define v = the list u 0, …, u (n - 1), w 0, …, w (m - 1)
   We claim that ∀ x : V, x ∈ span v
@@ -643,17 +643,17 @@ Proof
     := isBasis_of_span ‹V is finite-dimensional› ‹Spans v V› this
 
 Lemma diagonal_basis_of_summands (adjoining diagonalizing bases of complementary subspaces)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let a ∈ F and U, N ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose N is a subspace of V.
-  Suppose U is invariant under T.
-  Suppose sum_space ![U, N] = Set.univ.
-  Suppose (![U, N]) is a direct sum.
-  Suppose (T|_U) is diagonalizable.
-  Suppose ∀ x ∈ N, T x = a • x.
-  Then T is diagonalizable.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let a ∈ F and U, N ⊆ V
+  Suppose U is a subspace of V
+  Suppose N is a subspace of V
+  Suppose U is invariant under T
+  Suppose sum_space ![U, N] = Set.univ
+  Suppose (![U, N]) is a direct sum
+  Suppose (T|_U) is diagonalizable
+  Suppose ∀ x ∈ N, T x = a • x
+  Then T is diagonalizable
 Proof
   Choose m ∈ ℕ such that ∃ u : Fin m → U,
       u is a basis of U ∧ (ℳ((T|_U), u)) is diagonal
@@ -708,12 +708,12 @@ Proof
     := ⟨m + n, v, ‹IsBasis v V›, this⟩
 
 Lemma diagonalizable_of_distinct_factors (an annihilating product of distinct factors gives a diagonal basis)
-  Let l ∈ List F.
-  Suppose l.Nodup.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Suppose (fun z : F ↦ (l.map (fun a ↦ z - a)).prod)(T) = 0.
-  Then T is diagonalizable.
+  Let l ∈ List F
+  Suppose l.Nodup
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Suppose (fun z : F ↦ (l.map (fun a ↦ z - a)).prod)(T) = 0
+  Then T is diagonalizable
 Proof
   We use induction on l, for every V
   Case nil
@@ -811,18 +811,18 @@ Proof
         ‹direct_sum ![U, N]› ‹Diagonalizable (T|_U)› ‹∀ x ∈ N, T x = a • x›
 
 Theorem minimalPolynomial_monic (the minimal polynomial is monic)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Then (minimalPolynomial T) is monic.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Then (minimalPolynomial T) is monic
 Proof
   By 5.24, (minimalPolynomial T) is monic, as desired
     := ((minimalPolynomial_spec T).1 ‹IsFiniteDimensional V›).1
 
 Theorem 5.62 diagonalizable_iff (necessary and sufficient condition for diagonalizability)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
   Then T is diagonalizable ↔ ∃ m : ℕ, ∃ μ : Fin m → F,
-    μ is injective ∧ ∀ z : F, minimalPolynomial T z = ∏ k, (z - μ k).
+    μ is injective ∧ ∀ z : F, minimalPolynomial T z = ∏ k, (z - μ k)
 Proof
   First suppose T is diagonalizable
     Choose n ∈ ℕ such that ∃ v : Fin n → V,
@@ -921,12 +921,12 @@ Proof
         annihilates
 
 Theorem 5.65 diagonalizable_restrict (restriction of diagonalizable operator to invariant subspace)
-  Let T be a linear map from V to V.
-  Let U ⊆ V.
-  Suppose T is diagonalizable.
-  Suppose U is a subspace of V.
-  Suppose U is invariant under T.
-  Then (T|_U) is diagonalizable.
+  Let T be a linear map from V to V
+  Let U ⊆ V
+  Suppose T is diagonalizable
+  Suppose U is a subspace of V
+  Suppose U is invariant under T
+  Then (T|_U) is diagonalizable
 Proof
   Choose n ∈ ℕ such that ∃ v : Fin n → V,
       v is a basis of V ∧ (ℳ(T, v)) is diagonal
@@ -967,16 +967,16 @@ Proof
     := (diagonalizable_iff ‹IsFiniteDimensional (Set.univ : Set U)› (T|_U)).mpr this
 
 Definition 5.66 gershgorinDisk (Gershgorin disks)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V and j : Fin n.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V and j : Fin n
   Define gershgorinDisk T v j = {z : F | ‖z - ℳ(T, v) j j‖ ≤
-    ∑ k ∈ Finset.univ.filter (fun k ↦ k ≠ j), ‖ℳ(T, v) j k‖}.
+    ∑ k ∈ Finset.univ.filter (fun k ↦ k ≠ j), ‖ℳ(T, v) j k‖}
 
 Theorem 5.67 gershgorin (Gershgorin disk theorem)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is a basis of V.
-  Then ∀ μ : F, μ is an eigenvalue of T → ∃ j, μ ∈ gershgorinDisk T v j.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is a basis of V
+  Then ∀ μ : F, μ is an eigenvalue of T → ∃ j, μ ∈ gershgorinDisk T v j
 Proof
   We have v is a basis of V, and call this hv
     := ‹IsBasis v V›

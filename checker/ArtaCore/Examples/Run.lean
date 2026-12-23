@@ -126,6 +126,8 @@ def runOne (name : String) (target : Name)
         checkpoint "surface check"
         let proof ← sourceInterface.checkedProof ctx parsed read.judgments scope
         let (_, checked) ← c.check proof goal info.type acceptedValue
+        unless input.isPublished do
+          Observation.observe target info.levelParams checkedInterface.results parsed checked goal
         add [("coreChecked", toJson true), ("leaves", toJson leaves.size), ("kernelCalls", toJson checked.kernelCalls)]
         add [("surfaceChecked", toJson true)]
         unless input.isPublished do

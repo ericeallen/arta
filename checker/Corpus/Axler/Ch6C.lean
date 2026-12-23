@@ -14,15 +14,15 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 -- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
 -- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
-Throughout, we think of ℝ as a subfield of F.
-Throughout, let V be an inner product space over F.
+Throughout, we think of ℝ as a subfield of F
+Throughout, let V be an inner product space over F
 
 Definition 6.46 orthogonalComplement (orthogonal complement)
-  Let U ⊆ V.
-  Define orthogonalComplement U = {v : V | ∀ u ∈ U, ⟪u, v⟫ = 0}.
+  Let U ⊆ V
+  Define orthogonalComplement U = {v : V | ∀ u ∈ U, ⟪u, v⟫ = 0}
 
 Theorem 6.48 orthogonalComplement_properties (properties of orthogonal complement)
   the following hold:
@@ -30,7 +30,7 @@ Theorem 6.48 orthogonalComplement_properties (properties of orthogonal complemen
     (b) orthogonalComplement ({0} : Set V) = Set.univ;
     (c) orthogonalComplement V = {0};
     (d) ∀ U : Set V, U ∩ orthogonalComplement U ⊆ {0};
-    (e) ∀ G H : Set V, G ⊆ H → orthogonalComplement H ⊆ orthogonalComplement G.
+    (e) ∀ G H : Set V, G ⊆ H → orthogonalComplement H ⊆ orthogonalComplement G
 Proof of (a)
   Let U : Set V
   We claim that ∀ u ∈ U, ⟪u, 0⟫ = 0
@@ -116,10 +116,10 @@ Proof of (e)
 
 @[junk_condition]
 Theorem indexed_vector_norm_square_nonzero
-  Let m ∈ ℕ and f : Fin m → V.
-  Suppose ∀ k, f k ≠ 0.
-  Let k ∈ Fin m.
-  Then (‖f k‖ : F) ^ 2 ≠ 0.
+  Let m ∈ ℕ and f : Fin m → V
+  Suppose ∀ k, f k ≠ 0
+  Let k ∈ Fin m
+  Then (‖f k‖ : F) ^ 2 ≠ 0
 Proof
   Because ∀ j, f j ≠ 0, f k ≠ 0
     := ‹∀ k, f k ≠ 0› k
@@ -131,9 +131,9 @@ Proof
     := scalar_square_nonzero this
 
 Theorem orthonormalBasis_in
-  Let U ⊆ V.
-  Suppose U is finite-dimensional.
-  Then ∃ m : ℕ, ∃ e : Fin m → V, IsOrthonormalBasis U e.
+  Let U ⊆ V
+  Suppose U is finite-dimensional
+  Then ∃ m : ℕ, ∃ e : Fin m → V, IsOrthonormalBasis U e
 Proof
   By finite_basis, choose m ∈ ℕ such that ∃ b : Fin m → V, b is a basis of U
     := finite_basis ‹IsFiniteDimensional U›
@@ -194,8 +194,8 @@ Proof
     := ⟨m, e, ‹IsOrthonormal e›, this, ‹Spans e U›⟩
 
 Theorem inner_sum_left
-  Let m ∈ ℕ and v : Fin m → V and w ∈ V.
-  Then ⟪∑ k, v k, w⟫ = ∑ k, ⟪v k, w⟫.
+  Let m ∈ ℕ and v : Fin m → V and w ∈ V
+  Then ⟪∑ k, v k, w⟫ = ∑ k, ⟪v k, w⟫
 Proof
   Define f = fun x ↦ ⟪x, w⟫
   By 6.6, f 0 = 0
@@ -206,8 +206,8 @@ Proof
     := sum_map Finset.univ v ‹f 0 = 0› this
 
 Theorem inner_difference_left
-  Let u, v, w ∈ V.
-  Then ⟪u - v, w⟫ = ⟪u, w⟫ - ⟪v, w⟫.
+  Let u, v, w ∈ V
+  Then ⟪u - v, w⟫ = ⟪u, w⟫ - ⟪v, w⟫
 Proof
   By 1.32, ⟪-v, w⟫ = ⟪(-1) • v, w⟫
     := by rw [neg_one_smul]
@@ -221,9 +221,9 @@ Proof
     := by rw [this, ‹⟪-v, w⟫ = -⟪v, w⟫›]; ring
 
 Theorem orthogonality_symmetric
-  Let u, v ∈ V.
-  Suppose ⟪u, v⟫ = 0.
-  Then ⟪v, u⟫ = 0.
+  Let u, v ∈ V
+  Suppose ⟪u, v⟫ = 0
+  Then ⟪v, u⟫ = 0
 Proof
   Then ⟪v, u⟫ = star ⟪u, v⟫
     := InnerProductSpace.inner_product_laws.2.2.2.2 v u
@@ -231,10 +231,10 @@ Proof
     := by rw [this, ‹⟪u, v⟫ = 0›, conjugate_zero]
 
 Theorem orthonormal_coefficient
-  Let m ∈ ℕ and e : Fin m → V.
-  Suppose e is orthonormal.
-  Let a : Fin m → F and k : Fin m.
-  Then ⟪∑ j, a j • e j, e k⟫ = a k.
+  Let m ∈ ℕ and e : Fin m → V
+  Suppose e is orthonormal
+  Let a : Fin m → F and k : Fin m
+  Then ⟪∑ j, a j • e j, e k⟫ = a k
 Proof
   We claim that ∀ j : Fin m, ⟪a j • e j, e k⟫ = if j = k then a k else 0
     Let j ∈ Fin m
@@ -254,11 +254,11 @@ Proof
       sum_equal (S := Finset.univ) (fun j _ ↦ this j), sum_single k (a k)]
 
 Theorem orthonormal_decomposition
-  Let U ⊆ V and m ∈ ℕ and e : Fin m → V.
-  Suppose IsOrthonormalBasis U e.
-  Let v ∈ V.
+  Let U ⊆ V and m ∈ ℕ and e : Fin m → V
+  Suppose IsOrthonormalBasis U e
+  Let v ∈ V
   Then (∑ k, ⟪v, e k⟫ • e k) ∈ U ∧
-    v - (∑ k, ⟪v, e k⟫ • e k) ∈ orthogonalComplement U.
+    v - (∑ k, ⟪v, e k⟫ • e k) ∈ orthogonalComplement U
 Proof
   Define a = fun k ↦ ⟪v, e k⟫
   Define u = ∑ k, a k • e k
@@ -298,11 +298,11 @@ Proof
     := ⟨‹u ∈ U›, this⟩
 
 Theorem 6.49 orthogonal_direct_sum (direct sum of a subspace and its orthogonal complement)
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is finite-dimensional.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is finite-dimensional
   Then V = sum_space ![U, orthogonalComplement U] ∧
-    ![U, orthogonalComplement U] is a direct sum.
+    ![U, orthogonalComplement U] is a direct sum
 Proof
   By orthonormalBasis_in, choose m ∈ ℕ such that
       ∃ e : Fin m → V, IsOrthonormalBasis U e
@@ -342,11 +342,11 @@ Proof
     := ⟨‹V = sum_space ![U, orthogonalComplement U]›, this⟩
 
 Theorem orthogonal_sum_decomposition
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is finite-dimensional.
-  Let v ∈ V.
-  Then ∃ u ∈ U, ∃ w ∈ orthogonalComplement U, v = u + w.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is finite-dimensional
+  Let v ∈ V
+  Then ∃ u ∈ U, ∃ w ∈ orthogonalComplement U, v = u + w
 Proof
   By 6.49, v ∈ sum_space ![U, orthogonalComplement U]
     := by rw [← (orthogonal_direct_sum ‹Subspace U› ‹IsFiniteDimensional U›).1]; exact True.intro
@@ -360,11 +360,11 @@ Proof
       z 1, ‹(∀ k, z k ∈ ![U, orthogonalComplement U] k) ∧ v = ∑ k, z k›.1 1, this⟩
 
 Theorem 6.51 dim_orthogonalComplement (dimension of orthogonal complement)
-  Suppose V is finite-dimensional.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
+  Suppose V is finite-dimensional
+  Let U ⊆ V
+  Suppose U is a subspace of V
   Then dim (orthogonalComplement U) =
-    (dim V : ℤ) - dim U.
+    (dim V : ℤ) - dim U
 Proof
   By 2.25, U is finite-dimensional
     := subspace_finite_dimensional ‹IsFiniteDimensional V› ‹Subspace U›
@@ -388,10 +388,10 @@ Proof
     := by omega
 
 Theorem 6.52 orthogonalComplement_twice (orthogonal complement of the orthogonal complement)
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is finite-dimensional.
-  Then U = orthogonalComplement (orthogonalComplement U).
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is finite-dimensional
+  Then U = orthogonalComplement (orthogonalComplement U)
 Proof
   We claim that U ⊆ orthogonalComplement (orthogonalComplement U)
     Let u ∈ U
@@ -437,10 +437,10 @@ Proof
     := Arta.Almanac.Sets.subset_antisymm ‹U ⊆ orthogonalComplement (orthogonalComplement U)› this
 
 Theorem 6.54 orthogonalComplement_eq_zero_iff (orthogonal complement is zero iff subspace is the whole space)
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is finite-dimensional.
-  Then orthogonalComplement U = {0} ↔ U = Set.univ.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is finite-dimensional
+  Then orthogonalComplement U = {0} ↔ U = Set.univ
 Proof
   First suppose orthogonalComplement U = {0}
     By 6.52, U = orthogonalComplement (orthogonalComplement U)
@@ -453,12 +453,12 @@ Proof
       := by rw [this]; exact orthogonalComplement_properties.2.2.1
 
 Theorem projection_component_unique
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Let v, u, y ∈ V.
-  Suppose u ∈ U and v - u ∈ orthogonalComplement U.
-  Suppose y ∈ U and v - y ∈ orthogonalComplement U.
-  Then u = y.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Let v, u, y ∈ V
+  Suppose u ∈ U and v - u ∈ orthogonalComplement U
+  Suppose y ∈ U and v - y ∈ orthogonalComplement U
+  Then u = y
 Proof
   By subspace_sub, u - y ∈ U
     := subspace_sub ‹Subspace U› ‹u ∈ U› ‹y ∈ U›
@@ -478,8 +478,8 @@ Proof
     := (sub_eq_zero u y).mp this
 
 Theorem scalar_multiply_difference
-  Let a ∈ F and u, v ∈ V.
-  Then a • (u - v) = a • u - a • v.
+  Let a ∈ F and u, v ∈ V
+  Then a • (u - v) = a • u - a • v
 Proof
   By 1.32, a • (-v) = a • ((-1) • v)
     := by rw [neg_one_smul]
@@ -501,11 +501,11 @@ Proof
     := by rw [this, ‹a • (-v) = -(a • v)›]; inspection
 
 Definition 6.55 orthogonalProjection (orthogonal projection)
-  Let U ⊆ V.
+  Let U ⊆ V
   Define orthogonalProjection U to be the unique P ∈ LinearMap V V such that
     ((U is a subspace of V ∧ U is finite-dimensional) →
       ∀ v : V, P v ∈ U ∧ v - P v ∈ orthogonalComplement U) ∧
-    (¬ (U is a subspace of V ∧ U is finite-dimensional) → P = 0).
+    (¬ (U is a subspace of V ∧ U is finite-dimensional) → P = 0)
 Proof of existence and uniqueness
   We consider the cases of U is a subspace of V ∧ U is finite-dimensional
   Case U is a subspace of V ∧ U is finite-dimensional
@@ -646,25 +646,25 @@ Proof of existence and uniqueness
         := this.2 ‹¬ (Subspace U ∧ IsFiniteDimensional U)›
 
 Theorem projection_specification
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is finite-dimensional.
-  Let v ∈ V.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is finite-dimensional
+  Let v ∈ V
   Then orthogonalProjection U v ∈ U ∧
-    v - orthogonalProjection U v ∈ orthogonalComplement U.
+    v - orthogonalProjection U v ∈ orthogonalComplement U
 Proof
   By 6.55, orthogonalProjection U v ∈ U ∧
       v - orthogonalProjection U v ∈ orthogonalComplement U, as desired
     := (orthogonalProjection_spec U).1 ⟨‹Subspace U›, ‹IsFiniteDimensional U›⟩ v
 
 Theorem projection_value
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is finite-dimensional.
-  Let v, u ∈ V.
-  Suppose u ∈ U.
-  Suppose v - u ∈ orthogonalComplement U.
-  Then orthogonalProjection U v = u.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is finite-dimensional
+  Let v, u ∈ V
+  Suppose u ∈ U
+  Suppose v - u ∈ orthogonalComplement U
+  Then orthogonalProjection U v = u
 Proof
   By projection_specification, orthogonalProjection U v ∈ U ∧
       v - orthogonalProjection U v ∈ orthogonalComplement U
@@ -674,8 +674,8 @@ Proof
       ‹v - u ∈ orthogonalComplement U›
 
 Theorem vector_norm_nonnegative
-  Let v ∈ V.
-  Then 0 ≤ ‖v‖.
+  Let v ∈ V
+  Then 0 ≤ ‖v‖
 Proof
   Then im ⟪v, v⟫ = 0 ∧ 0 ≤ re ⟪v, v⟫
     := InnerProductSpace.inner_product_laws.1 v
@@ -683,9 +683,9 @@ Proof
     := square_root_nonnegative this.2
 
 Theorem 6.57 orthogonalProjection_properties (properties of orthogonal projection)
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is finite-dimensional.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is finite-dimensional
   Then the following hold:
     (a) (∀ u v : V, orthogonalProjection U (u + v) =
       orthogonalProjection U u + orthogonalProjection U v) ∧
@@ -698,7 +698,7 @@ Theorem 6.57 orthogonalProjection_properties (properties of orthogonal projectio
     (g) (orthogonalProjection U) ^ 2 = orthogonalProjection U;
     (h) ∀ v : V, ‖orthogonalProjection U v‖ ≤ ‖v‖;
     (i) ∀ m : ℕ, ∀ e : Fin m → V, IsOrthonormalBasis U e →
-      ∀ v : V, orthogonalProjection U v = ∑ k, ⟪v, e k⟫ • e k.
+      ∀ v : V, orthogonalProjection U v = ∑ k, ⟪v, e k⟫ • e k
 Proof of (a)
   We have ∀ u v : V, orthogonalProjection U (u + v) =
       orthogonalProjection U u + orthogonalProjection U v
@@ -813,9 +813,9 @@ Proof of (i)
     := projection_value ‹Subspace U› ‹IsFiniteDimensional U› this.1 this.2
 
 Theorem inner_second_extensionality
-  Let v, w ∈ V.
-  Suppose ∀ u : V, ⟪u, v⟫ = ⟪u, w⟫.
-  Then v = w.
+  Let v, w ∈ V
+  Suppose ∀ u : V, ⟪u, v⟫ = ⟪u, w⟫
+  Then v = w
 Proof
   Then ⟪v - w, v⟫ = ⟪v - w, w⟫
     := ‹∀ u : V, ⟪u, v⟫ = ⟪u, w⟫› (v - w)
@@ -834,8 +834,8 @@ Proof
     := (sub_eq_zero v w).mp this
 
 Theorem inner_self_norm_square
-  Let v ∈ V.
-  Then ⟪v, v⟫ = ‖v‖ ^ 2.
+  Let v ∈ V
+  Then ⟪v, v⟫ = ‖v‖ ^ 2
 Proof
   Then im ⟪v, v⟫ = 0 ∧ 0 ≤ re ⟪v, v⟫
     := InnerProductSpace.inner_product_laws.1 v
@@ -847,10 +847,10 @@ Proof
     := by rw [← this, ← ‹‖v‖ ^ 2 = RCLike.re ⟪v, v⟫›, real_cast_power]
 
 Theorem inner_map_difference
-  Let X be a vector space over F.
-  Let T be a linear map from V to X.
-  Let u, v ∈ V.
-  Then T (u - v) = T u - T v.
+  Let X be a vector space over F
+  Let T be a linear map from V to X
+  Let u, v ∈ V
+  Then T (u - v) = T u - T v
 Proof
   By 1.32, T (-v) = T ((-1) • v)
     := by rw [neg_one_smul]
@@ -864,9 +864,9 @@ Proof
     := by rw [this, ‹T (-v) = -T v›]; inspection
 
 Theorem functional_difference
-  Let φ be a linear map from V to F.
-  Let u, v ∈ V.
-  Then φ (u - v) = φ u - φ v.
+  Let φ be a linear map from V to F
+  Let u, v ∈ V
+  Then φ (u - v) = φ u - φ v
 Proof
   By 1.32, φ (-v) = φ ((-1) • v)
     := by rw [neg_one_smul]
@@ -880,10 +880,10 @@ Proof
     := by rw [this, ‹φ (-v) = -φ v›]; ring
 
 Theorem inner_maps_equal
-  Let X be a vector space over F.
-  Let S and T be linear maps from V to X.
-  Suppose ∀ v : V, S v = T v.
-  Then S = T.
+  Let X be a vector space over F
+  Let S and T be linear maps from V to X
+  Suppose ∀ v : V, S v = T v
+  Then S = T
 Proof
   We have S.toFun = T.toFun
     := funext ‹∀ v : V, S v = T v›
@@ -892,9 +892,9 @@ Proof
       T.toFun T.additivity T.homogeneity).mpr this
 
 Definition rieszFunctional (6.58 inner product linear functional)
-  Let v ∈ V.
+  Let v ∈ V
   Define rieszFunctional v to be the unique φ ∈ LinearMap V F such that
-    ∀ u : V, φ u = ⟪u, v⟫.
+    ∀ u : V, φ u = ⟪u, v⟫
 Proof of existence and uniqueness
   By 6.6, choose φ ∈ LinearMap V F such that ∀ u : V, φ u = ⟪u, v⟫
     := inner_basic.1 v
@@ -917,8 +917,8 @@ section
 open Corpus.Axler hiding Injective Surjective
 open Arta.Almanac.Functions
 Theorem 6.58 riesz_bijection (Riesz representation theorem, revisited)
-  Suppose V is finite-dimensional.
-  Then (rieszFunctional (V := V)) is a bijection.
+  Suppose V is finite-dimensional
+  Then (rieszFunctional (V := V)) is a bijection
 Proof
   We claim that ((rieszFunctional (V := V)) is injective)
     Let v, w ∈ V
@@ -1099,12 +1099,12 @@ Proof
 end
 
 Theorem 6.61 closest_point (minimizing distance to a subspace)
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is finite-dimensional.
-  Let v ∈ V and u ∈ U.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is finite-dimensional
+  Let v ∈ V and u ∈ U
   Then ‖v - orthogonalProjection U v‖ ≤ ‖v - u‖ ∧
-    (‖v - orthogonalProjection U v‖ = ‖v - u‖ ↔ u = orthogonalProjection U v).
+    (‖v - orthogonalProjection U v‖ = ‖v - u‖ ↔ u = orthogonalProjection U v)
 Proof
   Define p = orthogonalProjection U v
   By projection_specification, p ∈ U ∧ v - p ∈ orthogonalComplement U
@@ -1142,14 +1142,14 @@ Proof
   Thus ‖v - p‖ ≤ ‖v - u‖ ∧ (‖v - p‖ = ‖v - u‖ ↔ u = p), as desired
     := ⟨‹‖v - p‖ ≤ ‖v - u‖›, this⟩
 
-Throughout, let W be an inner product space over F.
+Throughout, let W be an inner product space over F
 
 Theorem 6.67 restriction_bijection (restriction of a linear map to obtain a one-to-one and onto map)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
   Then (∀ u ∈ orthogonalComplement (null T), ∀ v ∈ orthogonalComplement (null T),
     T u = T v → u = v) ∧
-    ∀ w ∈ range T, ∃ v ∈ orthogonalComplement (null T), T v = w.
+    ∀ w ∈ range T, ∃ v ∈ orthogonalComplement (null T), T v = w
 Proof
   By 3.13, (null T) is a subspace of V
     := null_subspace T
@@ -1211,11 +1211,11 @@ Proof
       ∀ v ∈ orthogonalComplement (null T), T u = T v → u = v›, this⟩
 
 Definition 6.68 pseudoinverse (pseudoinverse)
-  Let T be a linear map from V to W.
+  Let T be a linear map from V to W
   Define pseudoinverse T to be the unique S ∈ LinearMap W V such that
     ((V is finite-dimensional) → ∀ w : W,
       S w ∈ orthogonalComplement (null T) ∧ T (S w) = orthogonalProjection (range T) w) ∧
-    (¬ (V is finite-dimensional) → S = 0).
+    (¬ (V is finite-dimensional) → S = 0)
 Proof of existence and uniqueness
   We consider the cases of V is finite-dimensional
   Case V is finite-dimensional
@@ -1367,23 +1367,23 @@ Proof of existence and uniqueness
         := this.2 ‹¬ IsFiniteDimensional V›
 
 Theorem pseudoinverse_specification
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Let w ∈ W.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Let w ∈ W
   Then pseudoinverse T w ∈ orthogonalComplement (null T) ∧
-    T (pseudoinverse T w) = orthogonalProjection (range T) w.
+    T (pseudoinverse T w) = orthogonalProjection (range T) w
 Proof
   By 6.68, pseudoinverse T w ∈ orthogonalComplement (null T) ∧
       T (pseudoinverse T w) = orthogonalProjection (range T) w, as desired
     := (pseudoinverse_spec T).1 ‹IsFiniteDimensional V› w
 
 Theorem pseudoinverse_value
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Let w ∈ W and v ∈ V.
-  Suppose v ∈ orthogonalComplement (null T).
-  Suppose T v = orthogonalProjection (range T) w.
-  Then pseudoinverse T w = v.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Let w ∈ W and v ∈ V
+  Suppose v ∈ orthogonalComplement (null T)
+  Suppose T v = orthogonalProjection (range T) w
+  Then pseudoinverse T w = v
 Proof
   By pseudoinverse_specification, pseudoinverse T w ∈ orthogonalComplement (null T) ∧
       T (pseudoinverse T w) = orthogonalProjection (range T) w
@@ -1397,13 +1397,13 @@ Proof
       _ ‹v ∈ orthogonalComplement (null T)› this
 
 Theorem maps_agree_on_orthogonal_parts
-  Let U ⊆ V.
-  Suppose U is a subspace of V and U is finite-dimensional.
-  Let X be a vector space over F.
-  Let S and T be linear maps from V to X.
-  Suppose ∀ u ∈ U, S u = T u.
-  Suppose ∀ w ∈ orthogonalComplement U, S w = T w.
-  Then S = T.
+  Let U ⊆ V
+  Suppose U is a subspace of V and U is finite-dimensional
+  Let X be a vector space over F
+  Let S and T be linear maps from V to X
+  Suppose ∀ u ∈ U, S u = T u
+  Suppose ∀ w ∈ orthogonalComplement U, S w = T w
+  Then S = T
 Proof
   We claim that ∀ v : V, S v = T v
     Let v ∈ V
@@ -1429,9 +1429,9 @@ Proof
     := inner_maps_equal this
 
 Theorem orthogonal_sum_norm
-  Let u, w ∈ V.
-  Suppose ⟪u, w⟫ = 0.
-  Then ‖w‖ ≤ ‖u + w‖ ∧ (‖w‖ = ‖u + w‖ ↔ u = 0).
+  Let u, w ∈ V
+  Suppose ⟪u, w⟫ = 0
+  Then ‖w‖ ≤ ‖u + w‖ ∧ (‖w‖ = ‖u + w‖ ↔ u = 0)
 Proof
   By 6.12, ‖u + w‖ ^ 2 = ‖u‖ ^ 2 + ‖w‖ ^ 2
     := pythagoras ‹⟪u, w⟫ = 0›
@@ -1457,8 +1457,8 @@ Proof
     := ⟨‹‖w‖ ≤ ‖u + w‖›, this⟩
 
 Theorem translated_difference
-  Let U ⊆ V and u, v ∈ V.
-  Then v ∈ translate u U ↔ v - u ∈ U.
+  Let U ⊆ V and u, v ∈ V
+  Then v ∈ translate u U ↔ v - u ∈ U
 Proof
   First suppose v ∈ translate u U
     Choose w ∈ U such that v = u + w
@@ -1478,12 +1478,12 @@ Proof
       := ⟨v - u, ‹v - u ∈ U›, this⟩
 
 Theorem 6.69 pseudoinverse_algebraic (algebraic properties of the pseudoinverse)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
   Then the following hold:
     (a) (T is invertible) → pseudoinverse T = inverse T;
     (b) T ⋅ pseudoinverse T = orthogonalProjection (range T);
-    (c) pseudoinverse T ⋅ T = orthogonalProjection (orthogonalComplement (null T)).
+    (c) pseudoinverse T ⋅ T = orthogonalProjection (orthogonalComplement (null T))
 Proof of (a)
   Suppose T is invertible
   By 3.63, T is injective ∧ T is surjective
@@ -1617,15 +1617,15 @@ Proof of (c)
         orthogonalProjection (orthogonalComplement (null T)) v›
 
 Theorem 6.70 pseudoinverse_best_solution (pseudoinverse provides best approximate solution or best solution)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to W.
-  Let w ∈ W.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to W
+  Let w ∈ W
   Then the following hold:
     (a) ∀ v : V, ‖T (pseudoinverse T w) - w‖ ≤ ‖T v - w‖ ∧
       (‖T (pseudoinverse T w) - w‖ = ‖T v - w‖ ↔
         v ∈ translate (pseudoinverse T w) (null T));
     (b) ∀ v ∈ translate (pseudoinverse T w) (null T),
-      ‖pseudoinverse T w‖ ≤ ‖v‖ ∧ (‖pseudoinverse T w‖ = ‖v‖ ↔ v = pseudoinverse T w).
+      ‖pseudoinverse T w‖ ≤ ‖v‖ ∧ (‖pseudoinverse T w‖ = ‖v‖ ↔ v = pseudoinverse T w)
 Proof of (a)
   Let v ∈ V
   By 3.18, (range T) is a subspace of W

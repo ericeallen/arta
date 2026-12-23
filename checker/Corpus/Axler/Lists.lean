@@ -12,9 +12,9 @@ section OrderedSublists
 variable {A : Type*}
 
 Theorem sublist_index_lower_bound
-  Let r, N ∈ ℕ and e : Fin r → Fin N.
-  Suppose e is strictly increasing.
-  Then ∀ t : ℕ, ∀ i : Fin r, i.val = t → i.val ≤ (e i).val.
+  Let r, N ∈ ℕ and e : Fin r → Fin N
+  Suppose e is strictly increasing
+  Then ∀ t : ℕ, ∀ i : Fin r, i.val = t → i.val ≤ (e i).val
 Proof
   Let t ∈ ℕ
   We use induction on t
@@ -36,10 +36,10 @@ Proof
       := by omega
 
 Theorem sublist_prefix_position
-  Let r, N, m ∈ ℕ and e : Fin r → Fin N.
-  Suppose e is strictly increasing.
-  Suppose ∀ j : Fin N, j.val < m → j ∈ Set.range e.
-  Then ∀ t : ℕ, ∀ i : Fin r, i.val = t → i.val < m → (e i).val = i.val.
+  Let r, N, m ∈ ℕ and e : Fin r → Fin N
+  Suppose e is strictly increasing
+  Suppose ∀ j : Fin N, j.val < m → j ∈ Set.range e
+  Then ∀ t : ℕ, ∀ i : Fin r, i.val = t → i.val < m → (e i).val = i.val
 Proof
   Let t ∈ ℕ
   We use strong induction on t
@@ -76,11 +76,11 @@ Proof
       := by rw [this]; exact ‹j.val = i.val›
 
 Theorem exists_append_of_keeps
-  Let m, n, r ∈ ℕ and u : Fin m → A and w : Fin n → A and e : Fin r → Fin (m + n).
-  Suppose e is strictly increasing.
-  Suppose ∀ j : Fin (m + n), j.val < m → j ∈ Set.range e.
+  Let m, n, r ∈ ℕ and u : Fin m → A and w : Fin n → A and e : Fin r → Fin (m + n)
+  Suppose e is strictly increasing
+  Suppose ∀ j : Fin (m + n), j.val < m → j ∈ Set.range e
   Then ∃ r' : ℕ, ∃ w' : Fin r' → A, ∃ f : Fin (m + r') ≃ Fin r,
-    Fin.append u w' = (Fin.append u w ∘ e) ∘ f.
+    Fin.append u w' = (Fin.append u w ∘ e) ∘ f
 Proof
   We claim that m ≤ r
     We consider the cases of m = 0

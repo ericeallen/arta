@@ -24,20 +24,20 @@ register_junk_convention "truncated natural subtraction" for "truncated subtract
   truncated_subtraction : ∀ a b : ℕ, a < b → a - b = 0 := fun _ _ h => Nat.sub_eq_zero_of_le h.le
 
 Definition divides
-  Let m, n ∈ ℕ.
-  m divides n iff m ∣ n.
+  Let m, n ∈ ℕ
+  m divides n iff m ∣ n
 
 Theorem power_succ
-  Let a, n ∈ ℕ.
-  Then a ^ (n + 1) = a ^ n ⋅ a.
+  Let a, n ∈ ℕ
+  Then a ^ (n + 1) = a ^ n ⋅ a
 Proof
   Then a ^ (n + 1) = a ^ n ⋅ a, as desired
     := Nat.pow_succ a n
 
 Theorem nonempty_naturals_have_minimum
-  Let S ⊆ ℕ.
-  Suppose S is nonempty.
-  Then sInf S ∈ S.
+  Let S ⊆ ℕ
+  Suppose S is nonempty
+  Then sInf S ∈ S
 Proof
   Because S is nonempty, sInf S ∈ S, as desired
     := Nat.sInf_mem (‹S.Nonempty›)
@@ -45,9 +45,9 @@ Proof
 
 
 Theorem least_witness
-  Let P : ℕ → Prop.
-  Suppose ∃ n, P n.
-  Then ∃ n, P n ∧ ∀ k < n, ¬ P k.
+  Let P : ℕ → Prop
+  Suppose ∃ n, P n
+  Then ∃ n, P n ∧ ∀ k < n, ¬ P k
 Proof
   Because ∃ n, P n, ∃ n, P n ∧ ∀ k < n, ¬ P k, as desired
     := ⟨(Nat.findX (‹∃ n, P n›)).val, (Nat.findX (‹∃ n, P n›)).property⟩
@@ -55,9 +55,9 @@ Proof
 
 
 Theorem subtract_add
-  Let m, n ∈ ℕ.
-  Suppose m ≤ n.
-  Then n - m + m = n.
+  Let m, n ∈ ℕ
+  Suppose m ≤ n
+  Then n - m + m = n
 Proof
   Because m ≤ n, n - m + m = n
     := Nat.sub_add_cancel (‹m ≤ n›)
@@ -65,55 +65,55 @@ Proof
 
 
 Theorem power_le_base
-  Let a, b, n ∈ ℕ.
-  Suppose a ≤ b.
-  Then a ^ n ≤ b ^ n.
+  Let a, b, n ∈ ℕ
+  Suppose a ≤ b
+  Then a ^ n ≤ b ^ n
 Proof
   Because a ≤ b, a ^ n ≤ b ^ n, as desired
     := Nat.pow_le_pow_left (‹a ≤ b›) n
 
 Theorem power_lt_exponent
-  Let a, m, n ∈ ℕ.
-  Suppose 1 < a.
-  Suppose m < n.
-  Then a ^ m < a ^ n.
+  Let a, m, n ∈ ℕ
+  Suppose 1 < a
+  Suppose m < n
+  Then a ^ m < a ^ n
 Proof
   Because 1 < a, a ^ m < a ^ n, since m < n
     := Nat.pow_lt_pow_right (‹1 < a›) (‹m < n›)
 
 Theorem power_positive
-  Let a, n ∈ ℕ.
-  Suppose 0 < a.
-  Then 0 < a ^ n.
+  Let a, n ∈ ℕ
+  Suppose 0 < a
+  Then 0 < a ^ n
 Proof
   Because 0 < a, 0 < a ^ n, as desired
     := Nat.pow_pos (‹0 < a›)
 
 Theorem power_add
-  Let a, m, n ∈ ℕ.
-  Then a ^ (m + n) = a ^ m ⋅ a ^ n.
+  Let a, m, n ∈ ℕ
+  Then a ^ (m + n) = a ^ m ⋅ a ^ n
 Proof
   Then a ^ (m + n) = a ^ m ⋅ a ^ n, as desired
     := Nat.pow_add a m n
 
 Theorem power_mul
-  Let a, m, n ∈ ℕ.
-  Then a ^ (m ⋅ n) = (a ^ m) ^ n.
+  Let a, m, n ∈ ℕ
+  Then a ^ (m ⋅ n) = (a ^ m) ^ n
 Proof
   Then a ^ (m ⋅ n) = (a ^ m) ^ n, as desired
     := Nat.pow_mul a m n
 
 Theorem power_product
-  Let a, b, n ∈ ℕ.
-  Then (a ⋅ b) ^ n = a ^ n ⋅ b ^ n.
+  Let a, b, n ∈ ℕ
+  Then (a ⋅ b) ^ n = a ^ n ⋅ b ^ n
 Proof
   Then (a ⋅ b) ^ n = a ^ n ⋅ b ^ n, as desired
     := Nat.mul_pow a b n
 
 @[junk_condition]
 Theorem self_le_square
-  Let n ∈ ℕ.
-  Then n ≤ n ⋅ n.
+  Let n ∈ ℕ
+  Then n ≤ n ⋅ n
 Proof
   We consider the cases n = 0 and 1 ≤ n
     := by omega
@@ -127,22 +127,22 @@ Proof
       := by omega
 
 Theorem choose_two
-  Let n ∈ ℕ.
-  Then n.choose 2 = (n ⋅ n - n) / 2.
+  Let n ∈ ℕ
+  Then n.choose 2 = (n ⋅ n - n) / 2
 Proof
   Then n.choose 2 = (n ⋅ n - n) / 2, as desired
     := by rw [Nat.choose_two_right, Nat.mul_sub_one]
 
 Theorem real_cast_le
-  Let m, n ∈ ℕ.
-  Then m ≤ (n : ℝ) ↔ m ≤ n.
+  Let m, n ∈ ℕ
+  Then m ≤ (n : ℝ) ↔ m ≤ n
 Proof
   Then m ≤ (n : ℝ) ↔ m ≤ n, as desired
     := Nat.cast_le
 
 Theorem choose_two_cast
-  Let n ∈ ℕ.
-  Then (n.choose 2) = (n : ℝ) ⋅ (n - 1) / 2.
+  Let n ∈ ℕ
+  Then (n.choose 2) = (n : ℝ) ⋅ (n - 1) / 2
 Proof
   Then (n.choose 2) = (n : ℝ) ⋅ (n - 1) / 2, as desired
     := Nat.cast_choose_two ℝ n
@@ -150,9 +150,9 @@ Proof
 
 
 Theorem power_monotone
-  Let a, m, n ∈ ℕ.
-  Suppose 1 ≤ a and m ≤ n.
-  Then a^m ≤ a^n.
+  Let a, m, n ∈ ℕ
+  Suppose 1 ≤ a and m ≤ n
+  Then a^m ≤ a^n
 Proof
   Then a^m ≤ a^n, as desired
     := Nat.pow_le_pow_right ‹1 ≤ a› ‹m ≤ n›
@@ -160,9 +160,9 @@ Proof
 
 
 Theorem odd_of_double_add_one
-  Let n, k ∈ ℕ.
-  Suppose n = 2 ⋅ k + 1.
-  Then Odd n.
+  Let n, k ∈ ℕ
+  Suppose n = 2 ⋅ k + 1
+  Then Odd n
 Proof
   Because n = 2 ⋅ k + 1, Odd n, as desired
     := ⟨k, (‹n = 2 ⋅ k + 1›)⟩
@@ -170,8 +170,8 @@ Proof
 
 
 Theorem natural_boolean_reflexivity
-  Let n ∈ ℕ.
-  Then (n == n) = true.
+  Let n ∈ ℕ
+  Then (n == n) = true
 Proof
   We have n = n
     := rfl
@@ -240,10 +240,10 @@ open Arta.Almanac.Sets
 
 @[junk_condition]
 Theorem list_lookup_index_le_length
-  Let X be a set.
-  Let items : List X and i ∈ ℕ and value ∈ X.
-  Suppose items[i]? = some value.
-  Then i ≤ items.length.
+  Let X be a set
+  Let items : List X and i ∈ ℕ and value ∈ X
+  Suppose items[i]? = some value
+  Then i ≤ items.length
 Proof
   Because items[i]? = some value, i < items.length, and call this bound
     := of_getElem?_eq_some (c := items) (‹items[i]? = some value›)

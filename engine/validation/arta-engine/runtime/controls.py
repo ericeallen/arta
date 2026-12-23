@@ -11,9 +11,9 @@ import sys
 if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from engine.gate import run_supervised
-from engine.runtime.build import (CACHE_DIRS, INPUT_FREE, INPUTS, ROOT, compare_startup, compile_object, link,
+from engine.runtime.build import (INPUT_FREE, INPUTS, ROOT, compare_startup, compile_object, link,
                                   toolchain)
-from validation.git_fixture import isolated_git_env, run_git
+from validation.git_fixture import isolated_git_env
 from validation.gated_controls import BUILD_SECONDS, run_groups
 
 # One Lean compile or run of a control file, or the link-pin probe; each takes seconds.
@@ -479,15 +479,7 @@ def reader_and_startup_controls(work: Path) -> None:
 def stamp_controls(work: Path) -> None:
     """The build's stamp says unmodified for an unedited checkout and modified once a declared input
     is edited, here a reader source, which it missed while its paths were not INPUTS': the regression
-    runner accepts a binary only when its stamp says unmodified. The
-    private checkout becomes a repository of its own, so that the build's git queries read it. It
-    ignores only the cache directories the build writes into its source trees (CACHE_DIRS), and holds
-    nothing but the declared inputs, which every clone of the export has: a rule file copied from the
-    checkout could be one that a clone lacks."""
-    (work / ".gitignore").write_text("".join(f"{name}/\n" for name in sorted(CACHE_DIRS)))
-    run_git("-c", "init.defaultBranch=main", "init", "-q", cwd=work)
-    run_git("add", "--all", cwd=work)
-    run_git("commit", "-q", "-m", "declared inputs", cwd=work)
+    runner accepts a binary only when its stamp says unmodified."""
     stamp = work / ".cache/arta-runtime/reader-build.json"
     reader = Path("engine/reader/ArtaReader/Canonical.lean")
     for edited in (False, True):

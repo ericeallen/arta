@@ -1,0 +1,51 @@
+{
+  "engineRevision": "592aa6db146ec6a24233e87c7c561738f18ced53",
+  "observerRevision": "68881882f41925ae2914910e213e6b36690ce04b",
+  "archiveSha256": "8957a4a7ea7caa1fcb7d3cb5a208444d26d0635eb7eac423ed2cd45e1ee61904",
+  "entries": {
+    "bessel": {
+      "context.arta": "c58c3193d7f9128e67e30fcf9c62e3be019735d9e222efc4a5597698f5ccd086",
+      "solution.ndjson": "2654e7ce6e9463b54e59dbc721d8ebef2f1f8caf3fc53cb4680995a5a49b8040"
+    },
+    "linear_map_zero": {
+      "context.arta": "da77f692c4ff9059fb85cfec77c4b0273b53bb987f4c63f4b19d1ebfe623a23f",
+      "solution.ndjson": "64089dc05b61b733c1fc88b4c90f8281ff3eb2e51e729c57c7f6ec9b1808e00f"
+    },
+    "norm_basic": {
+      "context.arta": "b6300497bd08e88f87b83906b1658d92c36aa3fd51af61c90dd6d702a5ae10a1",
+      "solution.ndjson": "68871080c0cb70f2ace2d3b0aecece61e4017ce256d9992bd4eb05339916ff87"
+    },
+    "ordered_degrees_independent": {
+      "context.arta": "e0604c919836c8edaf7fc2aef114272bea51aa933eb78d7ce2b27cedd877722e",
+      "solution.ndjson": "d0800cf8ff44e0ff87107bd07532fccb32d0e6d5180f850e70b35f3446b4c6c4"
+    },
+    "orthogonality_zero": {
+      "context.arta": "b6300497bd08e88f87b83906b1658d92c36aa3fd51af61c90dd6d702a5ae10a1",
+      "solution.ndjson": "7c41a49838bfb1c983d24be03f3530be0417679b85805e986d8aa6d8d392c013"
+    },
+    "orthonormal_length_dim": {
+      "context.arta": "b6300497bd08e88f87b83906b1658d92c36aa3fd51af61c90dd6d702a5ae10a1",
+      "solution.ndjson": "9e0fcfc99f5d783551aff58f6d4b1f08c6268593adc5f7e73066a7a1c52869f2"
+    },
+    "orthonormal_linIndep": {
+      "context.arta": "b6300497bd08e88f87b83906b1658d92c36aa3fd51af61c90dd6d702a5ae10a1",
+      "solution.ndjson": "358fc69fb1d87e51a7ada644c02221d95ceb4d50d98b12a8f10ccdda1194a193"
+    },
+    "parallelogram": {
+      "context.arta": "b6300497bd08e88f87b83906b1658d92c36aa3fd51af61c90dd6d702a5ae10a1",
+      "solution.ndjson": "d1e2b1c612d8bea6dc34b4eda513689aa7f8f7f640bdeaced44692d617cf380d"
+    },
+    "pythagoras": {
+      "context.arta": "b6300497bd08e88f87b83906b1658d92c36aa3fd51af61c90dd6d702a5ae10a1",
+      "solution.ndjson": "21520e76958023276aa147176c9288e961acc3672f69d7b47342e83a2be1718f"
+    },
+    "scalar_neg_smul": {
+      "context.arta": "85d00493bb794ccdcca8bf093f6ee483a62eeece4b19601e81335bae6bd76b6b",
+      "solution.ndjson": "fd793fcfcefe0762604023073609f876aa5785e50967609e3b554524fa409165"
+    },
+    "zero_smul": {
+      "context.arta": "85d00493bb794ccdcca8bf093f6ee483a62eeece4b19601e81335bae6bd76b6b",
+      "solution.ndjson": "50e6cd459992c57634af291ca1e4aba21e458fc144103dc465678efc5500c328"
+    }
+  }
+}

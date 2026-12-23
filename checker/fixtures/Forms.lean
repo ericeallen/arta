@@ -6,19 +6,19 @@ namespace Forms
 arta_book source Examples transcribing Init.Data.List
 
 Theorem identity (cited: Basics, Theorem 1)
-  Let n ∈ ℕ.
-  Then n = n.
+  Let n ∈ ℕ
+  Then n = n
 
 Theorem use_identity
-  Let n ∈ ℕ.
-  Then n = n.
+  Let n ∈ ℕ
+  Then n = n
 Proof
   By identity, n = n, as desired
     := identity n
 
 Theorem zero_or_positive
-  Let n ∈ ℕ.
-  Then n = 0 ∨ 0 < n.
+  Let n ∈ ℕ
+  Then n = 0 ∨ 0 < n
 Proof
   We consider the cases of n
   Case 0
@@ -29,8 +29,8 @@ Proof
       := Or.inr (Nat.succ_pos m)
 
 Theorem pair
-  Let a, b ∈ ℕ.
-  Then a = a ∧ b = b.
+  Let a, b ∈ ℕ
+  Then a = a ∧ b = b
 Proof
   We claim that a = a
     Then a = a, as desired
@@ -40,7 +40,7 @@ Proof
     := ⟨‹a = a›, this⟩
 
 Theorem positive_pair
-  ∃ x > (0 : ℕ), ∃ y : ℕ, x = y.
+  ∃ x > (0 : ℕ), ∃ y : ℕ, x = y
 Proof
   Take 1, 1
     := Nat.one_pos
@@ -48,9 +48,9 @@ Proof
     := rfl
 
 Theorem exchange
-  Let a, b, c ∈ ℕ.
-  Suppose a = b and b = c.
-  Then c = a.
+  Let a, b, c ∈ ℕ
+  Suppose a = b and b = c
+  Then c = a
 Proof
   Because a = b, b = a
     := (‹a = b›).symm
@@ -58,9 +58,9 @@ Proof
     := Eq.trans (‹b = c›).symm this
 
 Theorem consequence
-  Let a, b ∈ ℕ.
-  Suppose a = b.
-  Then b + 1 = a + 1.
+  Let a, b ∈ ℕ
+  Suppose a = b
+  Then b + 1 = a + 1
 Proof
   We have b = a
     := (‹a = b›).symm

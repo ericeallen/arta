@@ -122,7 +122,7 @@ elab "#elaboration_screen" : command => liftTermElabM do
   -- A heading supposition; the frozen theorem `(h : 0 = 0) → 0 = 0`.
   let (ctxH, _) ← (addVariable {} `h zeroEq).run' {}
   let suppose (formula : String) :=
-    s!"Theorem screen_x1\n  Suppose {formula}.\n  Then 0 = 0.\nProof\n  Then 0 = 0, as desired\n    := rfl\n"
+    s!"Theorem screen_x1\n  Suppose {formula}\n  Then 0 = 0\nProof\n  Then 0 = 0, as desired\n    := rfl\n"
   checkText refused "X1" interface (suppose (zeroEqProgram "X1")) zeroEq ctxH
   checkText none "X1-control" interface (suppose "0 = 0") zeroEq ctxH
   -- A `Let`'s carrier, its type, and its `such that` condition, over the frozen
@@ -130,7 +130,7 @@ elab "#elaboration_screen" : command => liftTermElabM do
   let (ctxX, x) ← (addVariable {} `x nat).run' {}
   let xEq ← withLCtx ctxX #[] <| mkEq x x
   let letting (binding : String) :=
-    s!"Theorem screen_x3\n  Let {binding}.\n  Then x = x.\nProof\n  Then x = x, as desired\n    := rfl\n"
+    s!"Theorem screen_x3\n  Let {binding}\n  Then x = x\nProof\n  Then x = x, as desired\n    := rfl\n"
   checkText refused "X3" interface (letting s!"x ∈ {natProgram "X3"}") xEq ctxX
   checkText refused "binders" interface (letting s!"x : {natProgram "binders"}") xEq ctxX
   checkText none "S1-control" interface (letting "x : ℕ") xEq ctxX
@@ -145,7 +145,7 @@ elab "#elaboration_screen" : command => liftTermElabM do
   -- A statement whose proof has parts, `0 = 0 ∧ 1 = 1`.
   let goal := mkAnd zeroEq (← mkEq (mkNatLit 1) (mkNatLit 1))
   let statement (first : String) :=
-    s!"Theorem screen_parts\n  the following hold:\n    (a) {first};\n    (b) (1 : ℕ) = 1.\n"
+    s!"Theorem screen_parts\n  the following hold:\n    (a) {first};\n    (b) (1 : ℕ) = 1\n"
   let second := "\n  Then (0 : ℕ) = 0 := Eq.refl 0\nProof of (b)\n  Then (1 : ℕ) = 1 := Eq.refl 1\n"
   let parts (first heading : String) := statement first ++ s!"Proof {heading}" ++ second
   checkText refused "X2" interface (parts "(0 : ℕ) = 0" s!"that {zeroEqProgram "X2"}") goal
@@ -157,7 +157,7 @@ elab "#elaboration_screen" : command => liftTermElabM do
     (parts "(0 : ℕ) = 0" s!"of {program "case assumptions" "pure (Lean.mkNatLit 0)"} is well defined") goal
   -- S6: the conclusion of a statement whose proof has parts is elaborated to find them; the
   -- context-free path reads no heading first. X2 and S4 again on that path.
-  let whole := s!"Theorem screen_whole\n  Then {zeroEqProgram "induction"}.\nProof that (0 : ℕ) = 0\n  Then (0 : ℕ) = 0 := Eq.refl 0\n"
+  let whole := s!"Theorem screen_whole\n  Then {zeroEqProgram "induction"}\nProof that (0 : ℕ) = 0\n  Then (0 : ℕ) = 0 := Eq.refl 0\n"
   checkText refused "induction" interface whole zeroEq
   checkParse "syntax kind not declared" "S6-parse" "induction" whole
   checkParse "names no declared part" "X2-parse" "X2p" (parts "(0 : ℕ) = 0" s!"that {zeroEqProgram "X2p"}")

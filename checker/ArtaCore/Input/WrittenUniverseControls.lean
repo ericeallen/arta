@@ -56,9 +56,9 @@ run_cmd liftTermElabM do
       ("quotation in a pair", s!"By ‹{bare}›, ", s!"And.left (And.intro ‹{bare}› ‹{bare}›)", false, false)] do
     let earlier ← if twice then Prod.fst <$> (addVariable {} `first (formula (.succ .zero))).run' {} else pure {}
     let (ctx, latest) ← (addVariable earlier `latest goal).run' {}
-    let first := if twice then "  Suppose PUnit.unit.{1} = PUnit.unit.\n" else ""
+    let first := if twice then "  Suppose PUnit.unit.{1} = PUnit.unit\n" else ""
     let name := if named then ", and call this h" else ""
-    let heading := s!"Theorem reading\n{first}  Suppose {written}{name}.\n  Then {written}.\nProof\n"
+    let heading := s!"Theorem reading\n{first}  Suppose {written}{name}\n  Then {written}\nProof\n"
     let body := s!"  {reason}{bare}, as desired := {term}\n"
     let explicit := heading ++ body.replace bare written
     let source := heading ++ body
@@ -106,7 +106,7 @@ run_cmd liftTermElabM do
     let goal ← Term.elabType stx
     Term.synthesizeSyntheticMVarsNoPostponing
     let goal ← instantiateMVars goal
-    let header := s!"Theorem reading\n  Then {statement}.\nProof\n"
+    let header := s!"Theorem reading\n  Then {statement}\nProof\n"
     let source := header ++ body ++ "\n"
     let input := header ++ (body.replace token closed) ++ "\n"
     Parser.verifyHeading i (← Parser.parseStatement source) {} goal

@@ -42,9 +42,19 @@ register_option arta.collectFailures : Bool := {
     build records, so that its modules are never taken for an ordinary build's"
 }
 
-/-- Whether failures are being collected (`arta.collectFailures`). -/
-def collecting (options : Options) : Bool :=
-  arta.collectFailures.get options
+/-- Whether `arta-lean` reads the file, to decide on it (`deciding`). Kept in the environment, for a
+text can set any option, even one that nothing registers (Mathlib's `sudo set_option`). -/
+initialize decidingExt : EnvExtension Bool ← registerEnvExtension (pure false)
+
+/-- `env`, for `arta-lean` to read a file in: a verdict counts every failure as one, so none is
+collected (`collecting`). -/
+def deciding (env : Environment) : Environment :=
+  decidingExt.setState env true
+
+/-- Whether failures are being collected (`arta.collectFailures`): never while `arta-lean` decides
+on a file (`deciding`), wherever the option is set. -/
+def collecting (env : Environment) (options : Options) : Bool :=
+  arta.collectFailures.get options && !decidingExt.getState env
 
 /-- `message`, marked as a failure collected rather than reported as an error. -/
 def collectedMessage (message : MessageData) : MessageData :=
@@ -54,8 +64,8 @@ def collectedMessage (message : MessageData) : MessageData :=
 as a warning marked `[collected]`, so that elaboration goes on to the next. In the caller's
 monad, whose context the message needs, as a goal does to print. -/
 def reportFailure {m : Type → Type} [Monad m] [MonadLog m] [AddMessageContext m] [MonadOptions m]
-    (ref : Syntax) (message : MessageData) : m Unit := do
-  if collecting (← getOptions) then logWarningAt ref (collectedMessage message)
+    [MonadEnv m] (ref : Syntax) (message : MessageData) : m Unit := do
+  if collecting (← getEnv) (← getOptions) then logWarningAt ref (collectedMessage message)
   else logErrorAt ref message
 
 /-- A module's phase (`arta.phase`): how far its texts are from checked. -/

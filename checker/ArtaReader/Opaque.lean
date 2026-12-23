@@ -254,6 +254,11 @@ section is a step of the proof, which the text must write as a sentence and cite
 a component of `foo x` (`isChainField`), while `h1.trans h2`, transitivity applied to two stated
 facts, is a citation. -/
 
+/-- A fact cited by its statement, `‹p›`. -/
+private def isQuotedFact (stx : Syntax) : Bool :=
+  stx.getKind == `«term‹_›» ||
+    (stx.getNumArgs == 3 && stx[0].isAtom && stx[0].getAtomVal == "‹")
+
 /-- A name, `_`, a literal, a leading-dot name, a constant written as notation with no parts
 (`ℝ`, `∅`), or `‹p›`: what a part refers to without computing. -/
 private def isName (stx : Syntax) : Bool :=
@@ -262,7 +267,7 @@ private def isName (stx : Syntax) : Bool :=
     stx.isOfKind ``Lean.Parser.Term.dotIdent ||
     #[numLitKind, scientificLitKind, strLitKind, charLitKind].contains stx.getKind ||
     (stx.getNumArgs > 0 && !stx.isOfKind nullKind && stx.getArgs.all (·.isAtom)) ||
-    (stx.getNumArgs == 3 && stx[0].isAtom && stx[0].getAtomVal == "‹")
+    isQuotedFact stx
 
 /-- The term parts of `stx`, through the parser's separated lists, skipping its atoms. -/
 private partial def termParts (stx : Syntax) : Array Syntax :=
@@ -669,6 +674,14 @@ private partial def constructorCitation? (data : Syntax → Bool) (stx : Syntax)
         !isValue data (isAssembly data) part && isCitation data part then some part
     else none
 
+/-- Whether `stx` contains any anonymous or named proposition constructor (`constructorParts?`)
+outside quoted formulas (`isName`), matching `nestedConstructorCitation?`'s traversal. -/
+partial def hasConstructor (stx : Syntax) : Bool :=
+  let stx := flattenApp (headCore stx)
+  if isName stx then false
+  else if (constructorParts? stx).isSome then true
+  else stx.getArgs.any hasConstructor
+
 /-- The first constructor holding a direct citation inside another citation's argument.
 Data applications do not introduce a citation, and constructors merely retain their position.
 The body of an argument-passing `fun` starts its own boundary row. -/
@@ -748,7 +761,7 @@ private partial def shapeAt (policy : Policy) (splitting : Bool) (stx : Syntax) 
       else if let some term := given.find? (!isStatedGivenTerm policy.data ·) then
         .error (term, sideConditionMessage term)
     return .tactics citations closer
-  else if stx.getNumArgs == 3 && stx[0].isAtom && stx[0].getAtomVal == "‹" then
+  else if isQuotedFact stx then
     -- A fact cited by its statement, `‹p›`, is one stated fact: its statement is a formula, not a
     -- step, whatever it holds (`if`, `fun`, `Function.update`).
     return .direct
@@ -972,13 +985,21 @@ partial def headType? (head : Syntax) : TermElabM (Option Expr) := do
       return ← constType? found
   return none
 
+/-- The explicitly written type of `show T from e` or `(e : T)`, if one is written. -/
+private def ascribedType? (stx : Syntax) : Option Syntax :=
+  if stx.isOfKind ``Lean.Parser.Term.show then some stx[1]
+  else if stx.isOfKind ``Lean.Parser.Term.typeAscription then
+    if stx[3].isOfKind nullKind then stx[3][0]? else some stx[3]
+  else none
+
 open Meta in
 /-- Whether the application `app`, or another term given as an argument, gives data, which makes
 it a value (`isValue`): an application's head's type concludes in a type of data (`isDataType`),
-or in a proposition, which makes it a proof. A head whose type may conclude in either, a family
+or in a proposition, which makes it a proof; a `show T from e` or `(e : T)` is settled from its
+ascribed type `T` without elaborating `e`. A head whose type may conclude in either, a family
 of `Sort u` as `Fin.insertNth`'s, any other term, `v ∘ e` or `{x | p x}`, and an application
-whose head no name resolves are settled by elaborating it, unless it holds a `by` block, which
-would run. `none` if nothing settles it. -/
+whose head no name resolves are settled by elaborating it, unless it holds a `by` block or a
+quoted fact `‹…›`, which would run before the proof's facts exist. `none` if nothing settles it. -/
 def givesData? (app : Syntax) : TermElabM (Option Bool) := do
   if app.isIdent || app.isAtom then return none
   if app.isOfKind ``Lean.Parser.Term.app then
@@ -991,7 +1012,22 @@ def givesData? (app : Syntax) : TermElabM (Option Bool) := do
       if decided.isSome then return decided
     -- A head no name resolves, `(f + g) x` or `(foo x).mpr`: the application is elaborated.
     | none => pure ()
-  if (app.find? fun part => byKinds.contains part.getKind).isSome then return none
+  if (app.find? fun part => byKinds.contains part.getKind).isSome then
+    return none
+  if let some typeStx := ascribedType? app then
+    if (typeStx.find? fun part => isQuotedFact part).isNone then
+      let decided ← withoutTrace do
+        try
+          let type ← Term.withoutErrToSorry <| Term.elabType typeStx
+          Term.synthesizeSyntheticMVarsNoPostponing
+          let type ← instantiateMVars type
+          if ← isProp type then return some false
+          if ← isDataType type then return some true
+          return none
+        catch _ => return none
+      if decided.isSome then return decided
+  if (app.find? fun part => isQuotedFact part).isSome then
+    return none
   withoutTrace do
     try
       let e ← Term.withoutErrToSorry <| Term.elabTerm app none
@@ -1032,8 +1068,10 @@ def resolve (stx : Syntax) (permissive : Bool := false) :
       candidates := candidates ++ node[1].getSepArgs.flatMap stripped
   let mut visited : Std.HashSet (Nat × Nat) := {}
   for app in candidates do
-    -- A `by` block, a `fun` and a constructor are checked as what they are, never as values.
+    -- A `by` block, a quoted fact `‹…›`, a `fun` and a constructor are checked as what they are,
+    -- never as values.
     if app.isIdent || app.isAtom || app.isMissing || byKinds.contains app.getKind ||
+        isQuotedFact app ||
         app.isOfKind ``Lean.Parser.Term.fun || app.isOfKind ``Lean.Parser.Term.anonymousCtor then
       continue
     let (some start, some stop) := (app.getPos?, app.getTailPos?) | continue
@@ -1092,34 +1130,53 @@ no speculative proof or tactic is run. The check is outside `elaborate`'s error-
 partial def withCheckedConstructorArguments (justification : Syntax) (elaborate : TacticM Expr) :
     TacticM Expr := do
   unless ← checkJustificationStructure do return ← elaborate
-  unless (Justification.nestedConstructorCitation? (fun _ => false) justification).isSome do
+  unless Justification.hasConstructor justification do
     return ← elaborate
   withEnableInfoTree true do
     let firstTree := (← getInfoState).trees.size
     let proof ← elaborate
     let infos ← getInfoState
-    let mut data : Std.HashSet (Nat × Nat) := {}
+    let mut canonicalData : Std.HashSet (Nat × Nat) := {}
+    let mut canonicalProp : Std.HashSet (Nat × Nat) := {}
+    let mut synthData : Std.HashSet (Nat × Nat) := {}
     for i in [firstTree:infos.trees.size] do
-      for ti in termInfos (infos.trees[i]!.substitute infos.assignment) do
-        let (some start, some stop) := (ti.stx.getPos?, ti.stx.getTailPos?) | continue
-        if ← Meta.withLCtx ti.lctx {} do
-            Justification.isDataType (← instantiateMVars (← Meta.inferType ti.expr)) then
-          data := data.insert (start.byteIdx, stop.byteIdx)
+      for (ctx?, ti) in termInfos none (infos.trees[i]!.substitute infos.assignment) do
+        let inferFlags : MetaM (Option (Bool × Bool)) := do
+          let mctx ← match ctx? with
+            | some ci => pure ci.mctx
+            | none => getMCtx
+          Meta.withMCtx mctx <| Meta.withLCtx ti.lctx {} do
+            try
+              let ty ← instantiateMVars (← Meta.inferType ti.expr)
+              return some (← Meta.isProp ty, ← Justification.isDataType ty)
+            catch _ => return none
+        match ti.stx.getPos? (canonicalOnly := true), ti.stx.getTailPos? (canonicalOnly := true) with
+        | some start, some stop =>
+          let span := (start.byteIdx, stop.byteIdx)
+          if let some (isPropTy, isDataTy) ← inferFlags then
+            if isPropTy then canonicalProp := canonicalProp.insert span
+            else if isDataTy then canonicalData := canonicalData.insert span
+        | _, _ =>
+          let (some start, some stop) := (ti.stx.getPos?, ti.stx.getTailPos?) | continue
+          if let some (_, isDataTy) ← inferFlags then
+            if isDataTy then synthData := synthData.insert (start.byteIdx, stop.byteIdx)
     let isData (stx : Syntax) : Bool :=
       match stx.getPos?, stx.getTailPos? with
-      | some start, some stop => data.contains (start.byteIdx, stop.byteIdx)
+      | some start, some stop =>
+        let span := (start.byteIdx, stop.byteIdx)
+        !canonicalProp.contains span && (canonicalData.contains span || synthData.contains span)
       | _, _ => false
     if let some constructor := Justification.nestedConstructorCitation? isData justification then
       throwErrorAt constructor Justification.nestedConstructorMessage
     return proof
 where
-  termInfos : InfoTree → Array TermInfo
-    | .context _ tree => termInfos tree
+  termInfos (ctx? : Option ContextInfo) : InfoTree → Array (Option ContextInfo × TermInfo)
+    | .context partialCtx tree => termInfos (partialCtx.mergeIntoOuter? ctx?) tree
     | .node info children =>
       let here := match info with
-        | .ofTermInfo ti => #[ti]
+        | .ofTermInfo ti => #[(ctx?, ti)]
         | _ => #[]
-      here ++ children.toArray.flatMap termInfos
+      here ++ children.toArray.flatMap (termInfos ctx?)
     | .hole _ => #[]
 
 /-- All outermost justifications are checked, including those of sentences in nested blocks,

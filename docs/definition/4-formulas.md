@@ -120,7 +120,7 @@ in stated mode and by raw in raw mode. The source judgments supply statedTree, t
 supplies raw, and the language must ensure that every stated tree is raw. Appendix C describes
 what the two checks are for: raw admits only declared node kinds and identifiers that are bound in
 the input, local to Γ, or resolved through the open names to a constant of Σ that is not an
-eliminator, and stated further excludes facts, results and references. The metatheory defines
+eliminator, and stated further excludes facts, results and references.[^admissible] The metatheory defines
 neither check; both are parameters of the model.
 
 **What rests on H6.** Of these clauses, the proofs of Chapter 9 use only H6_expected, through every
@@ -170,6 +170,12 @@ belong to the reader state, which H6 leaves abstract, so this edition fixes neit
 declare nor how the reader combines rows, precedences and instances to read a formula. Those rules
 are not yet mechanized. Until they are, a book's notation means what the reader makes of it,
 constrained only by the contract of [Chapter 4, §4.2](#42-what-h6-promises).
+
+[^admissible]: Known nonconformance: Arta Lean's book reader accepts a fact or a result in the term
+    of a local definition, in a witness of `Take`, in the domain of a `Let` and in the property of a
+    `Choose`. The manuscript reader refuses all four. The book reader also binds a name that nothing
+    declares when a claim begins with If: in `If y < 3, then y ≤ 2`, y stands for every natural
+    number. And in a justification it accepts an eliminator, as in `:= Eq.rec rfl ‹a = b›`.
 
 [^ambiguity]: The engine's reader refuses a formula that has two complete readings and asks for
     parentheses. This edition does not yet require that refusal, so here the Definition is weaker

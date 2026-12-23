@@ -369,15 +369,20 @@ class History:
     changelog: str
 
 
-def history() -> History:
-    # Resolve annotated tags to commits. Only tags on this checkout's first-parent
-    # history count, so a later release on another branch cannot ship a milestone here.
+def release_tags() -> dict[str, list[str]]:
+    """Group release names by commit, resolving annotated tags."""
     tags: dict[str, list[str]] = {}
     for line in git("tag", "--list", "v*", "--format=%(refname:strip=2)%09%(*objectname)%09%(objectname)").splitlines():
         tag, peeled, direct = line.split("\t")
         if re.fullmatch(VERSION, tag):
             tags.setdefault(peeled or direct, []).append(tag)
+    return tags
 
+
+def history() -> History:
+    # Only tags on this checkout's first-parent history count, so a later release
+    # on another branch cannot ship a milestone here.
+    tags = release_tags()
     # Each publication changes the exported commit or publishes new prototype bytes.
     # An editorial commit between publications has no changelog entry of its own.
     publications = set(git("log", "--first-parent", "--format=%H", f"{PROTOTYPE}..HEAD", "--",
@@ -524,8 +529,8 @@ def status(run: Measurement, inventory: dict[str, Coverage], summary: str, featu
     lines.extend(("", "## Known limits", "",
                   f"{lean_checks} Checking a mathematical export "
                   "alone leaves the written sentences and their citations unchecked.", "",
-                  "The Host laws are assumptions whose consistency is unproven. "
-                  "A permanent control closes each known route to False.", ""))
+                  "The Host laws are assumptions about Lean. As published they contradict one another, and the repair "
+                  "is planned for v0.4.3. No verdict rests on them: a kernel checks every accepted proof.", ""))
     return "\n".join(lines)
 
 

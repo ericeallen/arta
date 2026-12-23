@@ -104,6 +104,16 @@ private def executable (file : System.FilePath) (text : String) : IO Unit := do
   IO.FS.writeFile file text
   IO.setAccessRights file { user := { read := true, write := true, execution := true } }
 
+/-- The core controls run before the kernel package is built. Give each stand-in the
+real launcher so that it receives the same arguments, environment and signals. -/
+private def withKernelDir (test : System.FilePath → IO α) : IO α :=
+  IO.FS.withTempDir fun dir => do
+    discard <| IO.Process.run {
+      cmd := "engine/gate.py"
+      args := #["--within", "120", "--", "cc", "-std=c11", "engine/kernel/exec.c",
+        "-o", (dir / "arta-exec").toString] }
+    test dir
+
 /-- The rules field of a record, as the wire prints it. -/
 private def rules (result : String) (reason : Option String) : Json :=
   Json.mkObj [("result", .str result), ("reason", toJson reason)]
@@ -142,7 +152,7 @@ so that the audit, the selection and publication decide. Every record goes to `r
 `accepted.py` to validate against the release schema, and every failure is reported. -/
 private def probeControls (records : System.FilePath) : IO Unit := do
   let home ← IO.currentDir
-  let results ← IO.FS.withTempDir fun dir => do
+  let results ← withKernelDir fun dir => do
     let kernel := dir / "kernel.sh"
     executable kernel "#!/bin/sh\necho accepted\nexit 0\n"
     let statement := dir / "statement.arta"
@@ -184,7 +194,7 @@ private def kernelStopControls : IO Unit := do
       "echo \"$$ $checker\" > \"$1.tmp\"\nmv \"$1.tmp\" \"$1\"\nwait\n")]
   let home ← IO.currentDir
   for (what, body) in stand_ins do
-    IO.FS.withTempDir fun dir => do
+    withKernelDir fun dir => do
       -- The check keeps its solution in the current directory.
       IO.Process.setCurrentDir dir
       try
@@ -250,7 +260,7 @@ Hold each pipe separately. Removing the fixture directory releases the holder on
 private def kernelOutputControls : IO Unit := do
   let home ← IO.currentDir
   for (pipe, redirect) in [("stdout", "2>/dev/null"), ("stderr", ">/dev/null")] do
-    IO.FS.withTempDir fun dir => do
+    withKernelDir fun dir => do
       let kernel := dir / "kernel.sh"
       executable kernel ("#!/bin/sh\nfixture=$(dirname \"$0\")\n" ++
         "(i=0; while [ -d \"$fixture\" ] && [ \"$i\" -lt 60 ]; do sleep 1; i=$((i+1)); done) " ++

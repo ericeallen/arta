@@ -31,14 +31,14 @@ arta_book source Axler2024
 
 section SubspaceDimensions
 
-Throughout, let F be ℝ or ℂ.
-Throughout, let V be a vector space over F.
+Throughout, let F be ℝ or ℂ
+Throughout, let V be a vector space over F
 
 Theorem subspace_sum_coe
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Let n ∈ ℕ and w : Fin n → U.
-  Then (∑ i, w i).val = ∑ i, (w i : V).
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Let n ∈ ℕ and w : Fin n → U
+  Then (∑ i, w i).val = ∑ i, (w i : V)
 Proof
   We have ((0 : U) : V) = 0
     := rfl
@@ -51,21 +51,21 @@ Proof
       ‹((0 : U) : V) = 0› this
 
 Theorem subspace_combination_coe
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Let n ∈ ℕ and w : Fin n → U and a : Fin n → F.
-  Then (∑ i, a i • w i).val = ∑ i, a i • (w i : V).
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Let n ∈ ℕ and w : Fin n → U and a : Fin n → F
+  Then (∑ i, a i • w i).val = ∑ i, a i • (w i : V)
 Proof
   By subspace_sum_coe, (∑ i, a i • w i).val = ∑ i, a i • (w i : V), as desired
     := subspace_sum_coe ‹Subspace U› (fun i ↦ a i • w i)
 
 Theorem subspace_basis_lift
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Let n ∈ ℕ and v : Fin n → V and w : Fin n → U.
-  Suppose v is a basis of U.
-  Suppose ∀ i, w i = v i.
-  Then w is a basis of U.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Let n ∈ ℕ and v : Fin n → V and w : Fin n → U
+  Suppose v is a basis of U
+  Suppose ∀ i, w i = v i
+  Then w is a basis of U
 Proof
   We claim that ∀ a : Fin n → F, (∑ i, a i • w i).val = ∑ i, a i • v i
     Let a ∈ Fin n → F
@@ -111,11 +111,11 @@ Proof
     := ⟨‹LinIndep w›, this⟩
 
 Theorem restricted_space_finite_dimension
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is finite-dimensional.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is finite-dimensional
   Then (Set.univ : Set U) is finite-dimensional ∧
-    dim (Set.univ : Set U) = dim U.
+    dim (Set.univ : Set U) = dim U
 Proof
   Choose n ∈ ℕ such that ∃ v : Fin n → V, v is a basis of U using finite_basis
     := finite_basis ‹IsFiniteDimensional U›

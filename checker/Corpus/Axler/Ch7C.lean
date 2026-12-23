@@ -11,27 +11,27 @@ open RCLike (re im)
 namespace Corpus.Axler
 
 arta_book source Axler2024
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 -- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
 -- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
-Throughout, we think of ℝ as a subfield of F.
-Throughout, let V be an inner product space over F.
+Throughout, we think of ℝ as a subfield of F
+Throughout, let V be an inner product space over F
 
 Definition 7.34 IsPositive (positive operator)
-  Let T be a linear map from V to V.
+  Let T be a linear map from V to V
   T is positive iff T is self-adjoint ∧
-    ∀ v : V, im ⟪T v, v⟫ = 0 ∧ 0 ≤ re ⟪T v, v⟫.
+    ∀ v : V, im ⟪T v, v⟫ = 0 ∧ 0 ≤ re ⟪T v, v⟫
 
 Definition 7.36 IsSquareRoot (square root)
-  Let R and T be linear maps from V to V.
-  R is a square root of T iff R ^ 2 = T.
+  Let R and T be linear maps from V to V
+  R is a square root of T iff R ^ 2 = T
 
 Theorem diagonal_basis_action
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Suppose (ℳ(T, e)) is diagonal.
-  Then ∀ k, T (e k) = ℳ(T, e) k k • e k.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Suppose (ℳ(T, e)) is diagonal
+  Then ∀ k, T (e k) = ℳ(T, e) k k • e k
 Proof
   Let k ∈ Fin n
   We claim that (∀ j, ℳ(T, e) j k • e j = (if j = k then ℳ(T, e) k k else 0) • e j)
@@ -51,11 +51,11 @@ Proof
     := by rw [this]; exact scalar_combination_single e (ℳ(T, e) k k) k
 
 Theorem eigenbasis_combination
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V and d : Fin n → F.
-  Suppose ∀ k, T (e k) = d k • e k.
-  Let c : Fin n → F.
-  Then T (∑ k, c k • e k) = ∑ k, (c k ⋅ d k) • e k.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V and d : Fin n → F
+  Suppose ∀ k, T (e k) = d k • e k
+  Let c : Fin n → F
+  Then T (∑ k, c k • e k) = ∑ k, (c k ⋅ d k) • e k
 Proof
   We claim that (∀ k, c k • T (e k) = (c k ⋅ d k) • e k)
     Let k ∈ Fin n
@@ -68,11 +68,11 @@ Proof
       exact Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun k _ ↦ this k)
 
 Theorem operators_equal_on_basis
-  Let S and T be linear maps from V to V.
-  Let n ∈ ℕ and e : Fin n → V.
-  Suppose e is a basis of V.
-  Suppose ∀ k, S (e k) = T (e k).
-  Then S = T.
+  Let S and T be linear maps from V to V
+  Let n ∈ ℕ and e : Fin n → V
+  Suppose e is a basis of V
+  Suppose ∀ k, S (e k) = T (e k)
+  Then S = T
 Proof
   Define w = fun k ↦ T (e k)
   By 3.4, ∃! R : LinearMap V V, ∀ k, R (e k) = w k
@@ -81,13 +81,13 @@ Proof
     := Arta.Almanac.Logic.unique_equal this ‹∀ k, S (e k) = T (e k)› (fun _ ↦ rfl)
 
 Theorem positive_of_orthonormal_eigenbasis
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let R be a linear map from V to V.
-  Let n ∈ ℕ and e : Fin n → V and r : Fin n → ℝ.
-  Suppose IsOrthonormalBasis Set.univ e.
-  Suppose ∀ k, 0 ≤ r k ∧ R (e k) = (r k : F) • e k.
-  Then R is positive.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let R be a linear map from V to V
+  Let n ∈ ℕ and e : Fin n → V and r : Fin n → ℝ
+  Suppose IsOrthonormalBasis Set.univ e
+  Suppose ∀ k, 0 ≤ r k ∧ R (e k) = (r k : F) • e k
+  Then R is positive
 Proof
   Define A = fun j k : Fin n ↦ if j = k then (r k : F) else 0
   We claim that (∀ k, R (e k) = ∑ j, A j k • e j)
@@ -160,9 +160,9 @@ Proof
     := ⟨‹IsSelfAdjoint R›, this⟩
 
 Theorem 7.38 positive_characterizations (characterizations of positive operators)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
   Then the following are equivalent:
     (a) T is positive;
     (b) T is self-adjoint ∧ ∀ a : F, a is an eigenvalue of T →
@@ -172,7 +172,7 @@ Theorem 7.38 positive_characterizations (characterizations of positive operators
         ∀ k, im (ℳ(T, e) k k) = 0 ∧ 0 ≤ re (ℳ(T, e) k k);
     (d) ∃ R : LinearMap V V, R is positive ∧ R is a square root of T;
     (e) ∃ R : LinearMap V V, R is self-adjoint ∧ R is a square root of T;
-    (f) ∃ R : LinearMap (F := F) V V, T = adjoint R ⋅ R.
+    (f) ∃ R : LinearMap (F := F) V V, T = adjoint R ⋅ R
 Proof
   First suppose (a) holds
     We have T is self-adjoint
@@ -347,13 +347,13 @@ Proof
       := ⟨‹IsSelfAdjoint T›, this⟩
 
 Theorem positive_root_eigenvector
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T and R be linear maps from V to V.
-  Suppose R is positive ∧ R is a square root of T.
-  Let v ∈ V and a ∈ ℝ.
-  Suppose 0 ≤ a and T v = (a : F) • v.
-  Then R v = (Real.sqrt a : F) • v.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T and R be linear maps from V to V
+  Suppose R is positive ∧ R is a square root of T
+  Let v ∈ V and a ∈ ℝ
+  Suppose 0 ≤ a and T v = (a : F) • v
+  Then R v = (Real.sqrt a : F) • v
 Proof
   We have R is self-adjoint ∧ ∀ b : F, b is an eigenvalue of R →
       im b = 0 ∧ 0 ≤ re b using 7.38
@@ -466,11 +466,11 @@ Proof
       combination_smul, ← ‹v = ∑ k, c k • e k›]
 
 Theorem 7.39 positive_sqrt_unique (each positive operator has only one positive square root)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is positive.
-  Then ∃! R : LinearMap V V, R is positive ∧ R is a square root of T.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is positive
+  Then ∃! R : LinearMap V V, R is positive ∧ R is a square root of T
 Proof
   We have T is self-adjoint ∧ ∀ a : F, a is an eigenvalue of T →
       im a = 0 ∧ 0 ≤ re a using 7.38
@@ -532,11 +532,11 @@ Proof
 
 
 Definition 7.40 sqrtOp (positive square root)
-  Let T be a linear map from V to V.
+  Let T be a linear map from V to V
   Define sqrtOp T to be the unique R ∈ LinearMap V V such that
     (((V is finite-dimensional) ∧ T is positive) →
       R is positive ∧ R is a square root of T) ∧
-    (¬ ((V is finite-dimensional) ∧ T is positive) → R = 0).
+    (¬ ((V is finite-dimensional) ∧ T is positive) → R = 0)
 Proof of existence and uniqueness
   We consider the cases of (V is finite-dimensional) ∧ T is positive
   Case (V is finite-dimensional) ∧ T is positive
@@ -611,13 +611,13 @@ Proof of existence and uniqueness
         := this.2 ‹¬ (IsFiniteDimensional V ∧ IsPositive T)›
 
 Theorem 7.43 positive_inner_eq_zero (positive quadratic form vanishes only on the null space)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Suppose T is positive.
-  Let v ∈ V.
-  Suppose ⟪T v, v⟫ = 0.
-  Then T v = 0.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Suppose T is positive
+  Let v ∈ V
+  Suppose ⟪T v, v⟫ = 0
+  Then T v = 0
 Proof
   Define R = sqrtOp T
   We have R is positive ∧ R is a square root of T using 7.40

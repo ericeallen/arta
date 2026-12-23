@@ -1241,7 +1241,8 @@ def _form_labels(stx: Syntax, data: bytes) -> dict[str, tuple[tuple[int, int], .
             return (node.span,)
         labels = tuple(span for arg in node.args for span in visit(arg))
         if node.span is not None and (labels or node.kind == "Arta.Theorems.statement"
-                                     or node.kind.startswith("Arta.Preamble.")):
+                                     or node.kind.startswith(("Arta.Preamble.", "Arta.Definitions.",
+                                                              "Arta.Structures.", "Arta.Standing."))):
             start, end = node.span
             key = token_key(data[start:end].decode("utf-8"))
             forms[key] = tuple((len(token_key(data[start:a].decode("utf-8"))),

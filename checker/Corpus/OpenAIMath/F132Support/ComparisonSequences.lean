@@ -19,52 +19,52 @@ open Arta.Almanac.Reals Arta.Almanac.FiniteSums Arta.Almanac.FiniteSets
 
 section
 
-Throughout, let ε, L ∈ ℝ.
+Throughout, let ε, L ∈ ℝ
 
 Definition comparison_sequences
   Define U and V by
     U 0 = L and V 0 = 0,
-    U (ℓ + 1) = (1 + ε) ⋅ U ℓ + 3 ⋅ V ℓ and V (ℓ + 1) = ε ⋅ U ℓ + 3 ⋅ V ℓ.
+    U (ℓ + 1) = (1 + ε) ⋅ U ℓ + 3 ⋅ V ℓ and V (ℓ + 1) = ε ⋅ U ℓ + 3 ⋅ V ℓ
 
 
 end
 
 Lemma comparisonU_zero
-  Let ε, L ∈ ℝ.
-  Then U ε L 0 = L.
+  Let ε, L ∈ ℝ
+  Then U ε L 0 = L
 Proof
   By the definition of U, U ε L 0 = L, as desired
     := rfl
 
 Lemma comparisonV_zero
-  Let ε, L ∈ ℝ.
-  Then V ε L 0 = 0.
+  Let ε, L ∈ ℝ
+  Then V ε L 0 = 0
 Proof
   By the definition of V, V ε L 0 = 0, as desired
     := rfl
 
 Lemma comparisonU_succ
-  Let ε, L ∈ ℝ.
-  Let n ∈ ℕ.
-  Then U ε L (n + 1) = (1 + ε) ⋅ U ε L n + 3 ⋅ V ε L n.
+  Let ε, L ∈ ℝ
+  Let n ∈ ℕ
+  Then U ε L (n + 1) = (1 + ε) ⋅ U ε L n + 3 ⋅ V ε L n
 Proof
   By the definition of U, U ε L (n + 1) = (1 + ε) ⋅ U ε L n + 3 ⋅ V ε L n, as desired
     := U.eq_2 ε L n
 
 Lemma comparisonV_succ
-  Let ε, L ∈ ℝ.
-  Let n ∈ ℕ.
-  Then V ε L (n + 1) = ε ⋅ U ε L n + 3 ⋅ V ε L n.
+  Let ε, L ∈ ℝ
+  Let n ∈ ℕ
+  Then V ε L (n + 1) = ε ⋅ U ε L n + 3 ⋅ V ε L n
 Proof
   By the definition of V, V ε L (n + 1) = ε ⋅ U ε L n + 3 ⋅ V ε L n, as desired
     := V.eq_2 ε L n
 
 Lemma comparison_nonneg
-  Let ε, L ∈ ℝ.
-  Suppose 0 ≤ ε.
-  Suppose 0 ≤ L.
-  Let n ∈ ℕ.
-  Then 0 ≤ U ε L n ∧ 0 ≤ V ε L n.
+  Let ε, L ∈ ℝ
+  Suppose 0 ≤ ε
+  Suppose 0 ≤ L
+  Let n ∈ ℕ
+  Then 0 ≤ U ε L n ∧ 0 ≤ V ε L n
 Proof
   We use induction on n
   Case zero
@@ -93,15 +93,15 @@ Proof
       := ⟨‹0 ≤ U ε L (n + 1)›, this⟩
 
 Lemma profiles_le_comparison
-  Let d ∈ ℕ.
-  Let u, v : ℕ → ℝ.
-  Let ε, L ∈ ℝ.
-  Suppose 0 ≤ ε.
-  Suppose u 0 ≤ L.
-  Suppose v 0 ≤ 0.
-  Suppose ∀ n < d, u (n + 1) ≤ (1 + ε) ⋅ u n + 3 ⋅ v n.
-  Suppose ∀ n < d, v (n + 1) ≤ ε ⋅ u n + 3 ⋅ v n.
-  Then ∀ n ≤ d, u n ≤ U ε L n ∧ v n ≤ V ε L n.
+  Let d ∈ ℕ
+  Let u, v : ℕ → ℝ
+  Let ε, L ∈ ℝ
+  Suppose 0 ≤ ε
+  Suppose u 0 ≤ L
+  Suppose v 0 ≤ 0
+  Suppose ∀ n < d, u (n + 1) ≤ (1 + ε) ⋅ u n + 3 ⋅ v n
+  Suppose ∀ n < d, v (n + 1) ≤ ε ⋅ u n + 3 ⋅ v n
+  Then ∀ n ≤ d, u n ≤ U ε L n ∧ v n ≤ V ε L n
 Proof
   Let n ∈ ℕ
   We use induction on n
@@ -133,10 +133,10 @@ Proof
       := ⟨‹u (n + 1) ≤ U ε L (n + 1)›, this⟩
 
 Lemma comparisonU_sum
-  Let ε, L ∈ ℝ.
-  Let n ∈ ℕ.
+  Let ε, L ∈ ℝ
+  Let n ∈ ℕ
   Then U ε L n = L + ∑ j ∈ Finset.range n,
-        (ε ⋅ U ε L j + 3 ⋅ V ε L j).
+        (ε ⋅ U ε L j + 3 ⋅ V ε L j)
 Proof
   We claim that ∀ j ∈ Finset.range n, U ε L (j + 1) - U ε L j = ε ⋅ U ε L j + 3 ⋅ V ε L j
     Let j ∈ Finset.range n
@@ -148,8 +148,8 @@ Proof
     := by rw [this, sum_equal ‹∀ j ∈ Finset.range n, U ε L (j + 1) - U ε L j = ε ⋅ U ε L j + 3 ⋅ V ε L j›]
 
 Lemma geometric_sum_sub_one
-  Let n ∈ ℕ.
-  Then (∑ j ∈ Finset.range n, ((3 : ℝ) ^ j - 1)) = (3 ^ n - 1) / 2 - n.
+  Let n ∈ ℕ
+  Then (∑ j ∈ Finset.range n, ((3 : ℝ) ^ j - 1)) = (3 ^ n - 1) / 2 - n
 Proof
   By geometric_sum, (∑ j ∈ Finset.range n, (3 : ℝ) ^ j) = (3 ^ n - 1) / (3 - 1)
     := geometric_sum (r := 3) n (by norm_num)
@@ -158,10 +158,10 @@ Proof
     := by rw [sum_subtract, this, sum_constant, card_range]; ring
 
 Lemma comparison_increment_sum_expand
-  Let ε, L ∈ ℝ.
-  Let n ∈ ℕ.
+  Let ε, L ∈ ℝ
+  Let n ∈ ℕ
   Then L + ∑ j ∈ Finset.range n, (2 ⋅ ε ⋅ L + 3 ⋅ ε ⋅ L ⋅ (3 ^ j - 1)) =
-      L + 2 ⋅ ε ⋅ L ⋅ n + 3 ⋅ ε ⋅ L ⋅ ∑ j ∈ Finset.range n, (3 ^ j - 1).
+      L + 2 ⋅ ε ⋅ L ⋅ n + 3 ⋅ ε ⋅ L ⋅ ∑ j ∈ Finset.range n, (3 ^ j - 1)
 Proof
   By sum_add_distrib, sum_constant and mul_sum,
       L + ∑ j ∈ Finset.range n, (2 ⋅ ε ⋅ L + 3 ⋅ ε ⋅ L ⋅ (3 ^ j - 1)) =
@@ -169,12 +169,12 @@ Proof
     := by rw [sum_add_distrib, sum_constant, ← mul_sum, card_range]; ring
 
 Lemma refined_error_lt_one
-  Let d, n ∈ ℕ.
-  Suppose n ≤ d.
-  Let ε ∈ ℝ.
-  Suppose 0 ≤ ε.
-  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2.
-  Then ε ⋅ ((3 / 2) ⋅ (3 ^ n - 1) - n) < 1.
+  Let d, n ∈ ℕ
+  Suppose n ≤ d
+  Let ε ∈ ℝ
+  Suppose 0 ≤ ε
+  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2
+  Then ε ⋅ ((3 / 2) ⋅ (3 ^ n - 1) - n) < 1
 Proof
   By bernoulli, 1 + n ⋅ 2 ≤ (1 + 2 : ℝ) ^ n
     := bernoulli (x := 2) n (by norm_num)
@@ -202,10 +202,10 @@ Proof
 
 section
 
-Throughout, let d ∈ ℕ and ε, L ∈ ℝ, and suppose 0 ≤ ε, 0 ≤ L, and ε ≤ 2 / 3 ^ (d + 1).
+Throughout, let d ∈ ℕ and ε, L ∈ ℝ, and suppose 0 ≤ ε, 0 ≤ L, and ε ≤ 2 / 3 ^ (d + 1)
 
 Lemma comparison_bounds
-  For all ℓ ≤ d, U ε L ℓ ≤ 2 ⋅ L ∧ V ε L ℓ ≤ ε ⋅ L ⋅ (3 ^ ℓ - 1).
+  For all ℓ ≤ d, U ε L ℓ ≤ 2 ⋅ L ∧ V ε L ℓ ≤ ε ⋅ L ⋅ (3 ^ ℓ - 1)
 Proof
   Let ℓ ∈ ℕ
   We use strong induction on ℓ
@@ -282,14 +282,14 @@ Proof
 end
 
 Lemma comparisonU_sum_bound
-  Let d, n ∈ ℕ.
-  Suppose n ≤ d.
-  Let ε, L ∈ ℝ.
-  Suppose 0 ≤ ε.
-  Suppose 0 ≤ L.
-  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2.
+  Let d, n ∈ ℕ
+  Suppose n ≤ d
+  Let ε, L ∈ ℝ
+  Suppose 0 ≤ ε
+  Suppose 0 ≤ L
+  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2
   Then U ε L n ≤ L + 2 ⋅ ε ⋅ L ⋅ n +
-        3 ⋅ ε ⋅ L ⋅ ∑ j ∈ Finset.range n, (3 ^ j - 1).
+        3 ⋅ ε ⋅ L ⋅ ∑ j ∈ Finset.range n, (3 ^ j - 1)
 Proof
   By power_positive, (0 : ℝ) < 3 ^ (d + 1)
     := power_positive (n := d + 1) (by norm_num)
@@ -316,13 +316,13 @@ Proof
     := by linarith
 
 Lemma comparisonU_refined
-  Let d, n ∈ ℕ.
-  Suppose n ≤ d.
-  Let ε, L ∈ ℝ.
-  Suppose 0 ≤ ε.
-  Suppose 0 ≤ L.
-  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2.
-  Then U ε L n ≤ L + ε ⋅ L ⋅ ((3 / 2) ⋅ (3 ^ n - 1) - n).
+  Let d, n ∈ ℕ
+  Suppose n ≤ d
+  Let ε, L ∈ ℝ
+  Suppose 0 ≤ ε
+  Suppose 0 ≤ L
+  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2
+  Then U ε L n ≤ L + ε ⋅ L ⋅ ((3 / 2) ⋅ (3 ^ n - 1) - n)
 Proof
   By comparisonU_sum_bound,
       U ε L n ≤ L + 2 ⋅ ε ⋅ L ⋅ n + 3 ⋅ ε ⋅ L ⋅ ∑ j ∈ Finset.range n, (3 ^ j - 1)
@@ -335,13 +335,13 @@ Proof
     := by linarith
 
 Lemma comparisonU_lt_two
-  Let d, n ∈ ℕ.
-  Suppose n ≤ d.
-  Let ε, L ∈ ℝ.
-  Suppose 0 ≤ ε.
-  Suppose 0 < L.
-  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2.
-  Then U ε L n < 2 ⋅ L.
+  Let d, n ∈ ℕ
+  Suppose n ≤ d
+  Let ε, L ∈ ℝ
+  Suppose 0 ≤ ε
+  Suppose 0 < L
+  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2
+  Then U ε L n < 2 ⋅ L
 Proof
   By comparisonU_refined,
       U ε L n ≤ L + ε ⋅ L ⋅ ((3 / 2) ⋅ (3 ^ n - 1) - n)
@@ -357,13 +357,13 @@ Proof
 
 section
 
-Throughout, let d ∈ ℕ and ε, L ∈ ℝ, and suppose 0 ≤ ε, 0 ≤ L, and ε ≤ 2 / 3 ^ (d + 1).
-Throughout, let u, v : ℕ → ℝ, and suppose u 0 ≤ L.
+Throughout, let d ∈ ℕ and ε, L ∈ ℝ, and suppose 0 ≤ ε, 0 ≤ L, and ε ≤ 2 / 3 ^ (d + 1)
+Throughout, let u, v : ℕ → ℝ, and suppose u 0 ≤ L
 
 Corollary profiles_bounded
   Suppose 0 ≤ ε, ε ≤ 2 / 3 ^ (d + 1), v 0 ≤ 0, and
-    for all ℓ < d, u (ℓ + 1) ≤ (1 + ε) ⋅ u ℓ + 3 ⋅ v ℓ ∧ v (ℓ + 1) ≤ ε ⋅ u ℓ + 3 ⋅ v ℓ.
-  Then for all ℓ ≤ d, u ℓ ≤ 2 ⋅ L.
+    for all ℓ < d, u (ℓ + 1) ≤ (1 + ε) ⋅ u ℓ + 3 ⋅ v ℓ ∧ v (ℓ + 1) ≤ ε ⋅ u ℓ + 3 ⋅ v ℓ
+  Then for all ℓ ≤ d, u ℓ ≤ 2 ⋅ L
 Proof
   Let ℓ ≤ d
   We claim that ∀ n < d, u (n + 1) ≤ (1 + ε) ⋅ u n + 3 ⋅ v n

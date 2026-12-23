@@ -19,10 +19,10 @@ open scoped BigOperators Classical
 section ScalarField
 
 variable {F : Type*}
-Throughout, suppose F is ℝ or ℂ.
+Throughout, suppose F is ℝ or ℂ
 
 Theorem scalar_infinite
-  Infinite F.
+  Infinite F
 Proof
   We have (fun n : ℕ ↦ (n : F)) is injective
     := Nat.cast_injective
@@ -35,18 +35,18 @@ end ScalarField
 attribute [scoped instance] scalar_infinite
 
 variable {F : Type*}
-Throughout, suppose _root_.Field F.
+Throughout, suppose _root_.Field F
 
 section RootBound
 
-Throughout, suppose Infinite F.
+Throughout, suppose Infinite F
 
 Theorem zero_polynomial_coefficients_of_root_bound
   Suppose ∀ k : ℕ, 0 < k → ∀ p : F → F, HasDegree p k →
-    ∃ S : Finset F, (∀ z : F, z ∈ S ↔ p z = 0) ∧ S.card ≤ k.
-  Let m ∈ ℕ and a : Fin (m + 1) → F.
-  Suppose ∀ z : F, (∑ j, a j ⋅ z ^ j.val) = 0.
-  Then ∀ j, a j = 0.
+    ∃ S : Finset F, (∀ z : F, z ∈ S ↔ p z = 0) ∧ S.card ≤ k
+  Let m ∈ ℕ and a : Fin (m + 1) → F
+  Suppose ∀ z : F, (∑ j, a j ⋅ z ^ j.val) = 0
+  Then ∀ j, a j = 0
 Proof
   We claim that ¬ ∃ j, a j ≠ 0
     Suppose ∃ j, a j ≠ 0
@@ -105,12 +105,12 @@ end RootBound
 
 Theorem polynomial_coefficients_unique_of_zero_coefficients
   Suppose ∀ k : ℕ, ∀ c : Fin (k + 1) → F,
-    (∀ z : F, (∑ j, c j ⋅ z ^ j.val) = 0) → ∀ j, c j = 0.
-  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F.
-  Suppose ∀ z : F, (∑ i, a i ⋅ z ^ i.val) = ∑ j, b j ⋅ z ^ j.val.
+    (∀ z : F, (∑ j, c j ⋅ z ^ j.val) = 0) → ∀ j, c j = 0
+  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F
+  Suppose ∀ z : F, (∑ i, a i ⋅ z ^ i.val) = ∑ j, b j ⋅ z ^ j.val
   Then (∀ i : Fin (m + 1), n < i.val → a i = 0) ∧
     (∀ j : Fin (n + 1), m < j.val → b j = 0) ∧
-    (∀ i : Fin (m + 1), ∀ j : Fin (n + 1), i.val = j.val → a i = b j).
+    (∀ i : Fin (m + 1), ∀ j : Fin (n + 1), i.val = j.val → a i = b j)
 Proof
   Define N = max m n + 1
   Define A = padFinite a N
@@ -188,10 +188,10 @@ Proof
 
 Theorem hasDegree_ne_zero_of_zero_coefficients
   Suppose ∀ k : ℕ, ∀ c : Fin (k + 1) → F,
-    (∀ z : F, (∑ j, c j ⋅ z ^ j.val) = 0) → ∀ j, c j = 0.
-  Let p : F → F and m ∈ ℕ.
-  Suppose HasDegree p m.
-  Then p ≠ 0.
+    (∀ z : F, (∑ j, c j ⋅ z ^ j.val) = 0) → ∀ j, c j = 0
+  Let p : F → F and m ∈ ℕ
+  Suppose HasDegree p m
+  Then p ≠ 0
 Proof
   Suppose for a contradiction that p = 0
   Choose a : Fin (m + 1) → F such that
@@ -211,10 +211,10 @@ Theorem hasDegree_unique_of_coefficients_unique
     (∀ z : F, (∑ i, a i ⋅ z ^ i.val) = ∑ i, b i ⋅ z ^ i.val) →
       (∀ i : Fin (j + 1), k < i.val → a i = 0) ∧
       (∀ i : Fin (k + 1), j < i.val → b i = 0) ∧
-      (∀ i : Fin (j + 1), ∀ l : Fin (k + 1), i.val = l.val → a i = b l).
-  Let p : F → F and m, n ∈ ℕ.
-  Suppose HasDegree p m and HasDegree p n.
-  Then m = n.
+      (∀ i : Fin (j + 1), ∀ l : Fin (k + 1), i.val = l.val → a i = b l)
+  Let p : F → F and m, n ∈ ℕ
+  Suppose HasDegree p m and HasDegree p n
+  Then m = n
 Proof
   Choose a : Fin (m + 1) → F such that
       a (Fin.last m) ≠ 0 ∧ ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val

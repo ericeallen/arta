@@ -27,8 +27,8 @@ python3 - "$proof" "$work/wrong.arta.lean" <<'PY'
 from pathlib import Path
 import sys
 source = Path(sys.argv[1]).read_text()
-conclusion = "  Then IsOrthonormalBasis V e."
+conclusion = "  Then IsOrthonormalBasis V e\n"
 assert source.count(conclusion) == 1
-Path(sys.argv[2]).write_text(source.replace(conclusion, "  Then ¬ IsOrthonormalBasis V e."))
+Path(sys.argv[2]).write_text(source.replace(conclusion, "  Then ¬ IsOrthonormalBasis V e\n"))
 PY
 expect_refusal 'parsed heading differs' "$work/wrong.arta.lean" Corpus.Axler.orthonormal_length_dim

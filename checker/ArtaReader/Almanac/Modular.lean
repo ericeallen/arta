@@ -23,17 +23,17 @@ open Arta.Almanac.Primes Arta.Almanac.Ring Arta.Almanac.Field
 
 /-- The number system is shared: modulo zero, these are the integers. -/
 Definition residues
-  Let n ∈ ℕ.
-  Define residues n = ZMod n.
+  Let n ∈ ℕ
+  Define residues n = ZMod n
 
 Definition congruent
-  Let a, b, n ∈ ℕ.
-  a is congruent to b modulo n iff a = (b : ZMod n).
+  Let a, b, n ∈ ℕ
+  a is congruent to b modulo n iff a = (b : ZMod n)
 
 Theorem residue_ring
-  Let n ∈ ℕ.
+  Let n ∈ ℕ
   Then (ZMod n), with the addition, negation, zero, multiplication and one,
-    is a commutative ring.
+    is a commutative ring
 Proof
   Then (ZMod n), with the addition, negation, zero, multiplication and one,
       is a commutative ring, as desired
@@ -41,9 +41,9 @@ Proof
       _root_.mul_add, add_mul, mul_comm⟩
 
 Theorem prime_residue_field
-  Let p ∈ ℕ.
-  Suppose p is a prime.
-  Then (ZMod p), with the addition, multiplication, negation, inversion, zero and one, is a field.
+  Let p ∈ ℕ
+  Suppose p is a prime
+  Then (ZMod p), with the addition, multiplication, negation, inversion, zero and one, is a field
 Proof
   Because p is a prime, (ZMod p), with the addition, multiplication, negation, inversion, zero and one, is a field,
       as desired
@@ -52,23 +52,23 @@ Proof
       (@ZMod.instField p ⟨(‹p is a prime›)⟩).exists_pair_ne⟩
 
 Theorem modulus_eq_zero
-  Let n ∈ ℕ.
-  Then (n : ZMod n) = 0.
+  Let n ∈ ℕ
+  Then (n : ZMod n) = 0
 Proof
   Then (n : ZMod n) = 0, as desired
     := ZMod.natCast_self n
 
 Theorem cast_zero_iff
-  Let a, n ∈ ℕ.
-  Then (a : ZMod n) = 0 ↔ n ∣ a.
+  Let a, n ∈ ℕ
+  Then (a : ZMod n) = 0 ↔ n ∣ a
 Proof
   Then (a : ZMod n) = 0 ↔ n ∣ a, as desired
     := ZMod.natCast_eq_zero_iff a n
 
 Theorem congruent_iff_remainder
-  Let a, b, n ∈ ℕ.
-  Suppose n ≠ 0.
-  Then a is congruent to b modulo n ↔ a % n = b % n.
+  Let a, b, n ∈ ℕ
+  Suppose n ≠ 0
+  Then a is congruent to b modulo n ↔ a % n = b % n
 Proof
   Then a is congruent to b modulo n ↔ a % n = b % n, as desired
     := ZMod.natCast_eq_natCast_iff' a b n

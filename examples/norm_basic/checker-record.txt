@@ -1,6 +1,6 @@
 ACCEPTED
 Arta core derivation.
-Implementation commit: 57bb6353facee7a419cb60fa40a4d533472fd5f3
+Implementation commit: d19c46b7e7d2f3825cde1cb9a915d212dd34405d
 The complete closed term was accepted as a theorem by Lean's kernel.
 The independent checker reconstructed the proof and compared its assembled
 type and value structurally up to bound names with that accepted artifact.
@@ -84,147 +84,147 @@ SOURCE_NODE #[1, 0, 1, 1, 1, 1] LINE 512
 Successful recomputed judgments (postorder):
 
 #[0, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v]
 Goal: 0 ≤ re ⟪v,v⟫
 
 #[0, 1, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, artaParsed.0]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, artaParsed.0]
 Goal: ‖v‖ = 0 ↔ re ⟪v,v⟫ = 0
 
 #[0, 1, 1, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, artaParsed.0, artaParsed.1]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, artaParsed.0, artaParsed.1]
 Goal: im ⟪v,v⟫ = 0
 
 #[0, 1, 1, 1, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, artaParsed.0, artaParsed.1, artaParsed.2]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, artaParsed.0, artaParsed.1, artaParsed.2]
 Goal: ↑(re ⟪v,v⟫) = ⟪v,v⟫
 
 #[0, 1, 1, 1, 1, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3]
 Goal: ‖v‖ = 0 ↔ v = 0
 
 #[0, 1, 1, 1, 1]: Show
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3]
 Goal: ‖v‖ = 0 ↔ v = 0
 
 #[0, 1, 1, 1]: Have
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, artaParsed.0, artaParsed.1, artaParsed.2]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, artaParsed.0, artaParsed.1, artaParsed.2]
 Goal: ‖v‖ = 0 ↔ v = 0
 
 #[0, 1, 1]: Have
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, artaParsed.0, artaParsed.1]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, artaParsed.0, artaParsed.1]
 Goal: ‖v‖ = 0 ↔ v = 0
 
 #[0, 1]: Have
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, artaParsed.0]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, artaParsed.0]
 Goal: ‖v‖ = 0 ↔ v = 0
 
 #[0]: Have
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v]
 Goal: ‖v‖ = 0 ↔ v = 0
 
 #[1, 0, 0, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a]
 Goal: ↑‖a • v‖ ^ 2 = ⟪a • v,a • v⟫
 
 #[1, 0, 0, 1, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.4]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.4]
 Goal: ⟪a • v,a • v⟫ = a ⋅ ⟪v,a • v⟫
 
 #[1, 0, 0, 1, 1, 0]: J-Closer rw
-Signature: 7384 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, a]
+Signature: 7384 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, a]
 Goal: a ⋅ ⟪v,a • v⟫ = a ⋅ star a ⋅ ⟪v,v⟫
 
 #[1, 0, 0, 1, 1, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.4, artaParsed.5]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.4, artaParsed.5]
 Goal: a ⋅ ⟪v,a • v⟫ = a ⋅ star a ⋅ ⟪v,v⟫
 
 #[1, 0, 0, 1, 1, 1, 0]: J-Closer rw
-Signature: 7384 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, a]
+Signature: 7384 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, a]
 Goal: a ⋅ star a ⋅ ⟪v,v⟫ = ↑‖a‖ ^ 2 ⋅ ↑‖v‖ ^ 2
 
 #[1, 0, 0, 1, 1, 1, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.4, artaParsed.5, artaParsed.6]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.4, artaParsed.5, artaParsed.6]
 Goal: a ⋅ star a ⋅ ⟪v,v⟫ = ↑‖a‖ ^ 2 ⋅ ↑‖v‖ ^ 2
 
 #[1, 0, 0, 1, 1, 1, 1, 0]: J-Closer trans
-Signature: 7382 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, a, artaParsed.4, artaParsed.5, artaParsed.6, artaParsed.7]
+Signature: 7382 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, a, artaParsed.4, artaParsed.5, artaParsed.6, artaParsed.7]
 Goal: ↑‖a • v‖ ^ 2 = ↑‖a‖ ^ 2 ⋅ ↑‖v‖ ^ 2
 
 #[1, 0, 0, 1, 1, 1, 1, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.4, artaParsed.5, artaParsed.6, artaParsed.7]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.4, artaParsed.5, artaParsed.6, artaParsed.7]
 Goal: ↑‖a • v‖ ^ 2 = ↑‖a‖ ^ 2 ⋅ ↑‖v‖ ^ 2
 
 #[1, 0, 0, 1, 1, 1, 1]: Show
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.4, artaParsed.5, artaParsed.6, artaParsed.7]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.4, artaParsed.5, artaParsed.6, artaParsed.7]
 Goal: ↑‖a • v‖ ^ 2 = ↑‖a‖ ^ 2 ⋅ ↑‖v‖ ^ 2
 
 #[1, 0, 0, 1, 1, 1]: Have
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.4, artaParsed.5, artaParsed.6]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.4, artaParsed.5, artaParsed.6]
 Goal: ↑‖a • v‖ ^ 2 = ↑‖a‖ ^ 2 ⋅ ↑‖v‖ ^ 2
 
 #[1, 0, 0, 1, 1]: Have
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.4, artaParsed.5]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.4, artaParsed.5]
 Goal: ↑‖a • v‖ ^ 2 = ↑‖a‖ ^ 2 ⋅ ↑‖v‖ ^ 2
 
 #[1, 0, 0, 1]: Have
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.4]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.4]
 Goal: ↑‖a • v‖ ^ 2 = ↑‖a‖ ^ 2 ⋅ ↑‖v‖ ^ 2
 
 #[1, 0, 0]: Have
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a]
 Goal: ↑‖a • v‖ ^ 2 = ↑‖a‖ ^ 2 ⋅ ↑‖v‖ ^ 2
 
 #[1, 0, 0]: O-Block
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a]
 Goal: ↑‖a • v‖ ^ 2 = ↑‖a‖ ^ 2 ⋅ ↑‖v‖ ^ 2
 
 #[1, 0, 1, 0]: J-Closer rw
-Signature: 7386 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, a, artaParsed.8]
+Signature: 7386 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, a, artaParsed.8]
 Goal: ‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2
 
 #[1, 0, 1, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.8]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.8]
 Goal: ‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2
 
 #[1, 0, 1, 1, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.8, artaParsed.9]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.8, artaParsed.9]
 Goal: 0 ≤ ‖a • v‖
 
 #[1, 0, 1, 1, 1, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.8, artaParsed.9, artaParsed.10]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.8, artaParsed.9, artaParsed.10]
 Goal: 0 ≤ ‖a‖ ⋅ ‖v‖
 
 #[1, 0, 1, 1, 1, 1, 0]: O-Just
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.8, artaParsed.9, artaParsed.10, artaParsed.11]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.8, artaParsed.9, artaParsed.10, artaParsed.11]
 Goal: ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 
 #[1, 0, 1, 1, 1, 1]: Show
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.8, artaParsed.9, artaParsed.10, artaParsed.11]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.8, artaParsed.9, artaParsed.10, artaParsed.11]
 Goal: ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 
 #[1, 0, 1, 1, 1]: Have
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.8, artaParsed.9, artaParsed.10]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.8, artaParsed.9, artaParsed.10]
 Goal: ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 
 #[1, 0, 1, 1]: Have
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.8, artaParsed.9]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.8, artaParsed.9]
 Goal: ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 
 #[1, 0, 1]: Have
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a, artaParsed.8]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a, artaParsed.8]
 Goal: ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 
 #[1, 0]: Have
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)», a]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)», a]
 Goal: ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 
 #[1]: Let
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v, «(a)»]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v, «(a)»]
 Goal: ∀ (a : F.carrier), ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 
 #[]: Split
-Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v]
+Signature: 10860 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v]
 Goal: (‖v‖ = 0 ↔ v = 0) ∧ ∀ (a : F.carrier), ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 
 Prop-valued instance arguments inserted by reading (H6):
@@ -238,9 +238,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (InnerProductSpace.inner_product_laws.1 v).1
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -251,15 +251,15 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.VectorSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.app
         (Lean.Expr.const `Corpus.Axler.InnerProductSpace.toVectorSpace [Lean.Level.param `u_1])
-        (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594)))
+        (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2)))
 
 Source: ‖v‖ = 0 ↔ v = 0
 Callee: @innerSpaceNorm F V
@@ -270,9 +270,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖v‖ = 0 ↔ RCLike.re ⟪v, v⟫ = 0
 Callee: @innerSpaceNorm F V
@@ -283,9 +283,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (‹‖v‖ = 0 ↔ RCLike.re ⟪v, v⟫ = 0›).trans ((real_cast_eq_zero (F := F) (RCLike.re ⟪v, v⟫)).symm.trans (Eq.mpr (congrArg (fun z : F ↦ z = 0 ↔ v = 0) this) (inner_definite v)))
 Callee: @innerSpaceNorm F V
@@ -296,9 +296,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @innerSpaceNorm F V
@@ -309,9 +309,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -322,9 +322,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -335,9 +335,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -348,9 +348,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: artaChainOperand0 = a ⋅ ⟪v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -361,9 +361,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: artaChainOperand0 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2
 Callee: @innerSpaceNorm F V
@@ -374,9 +374,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @innerSpaceNorm F V
@@ -387,9 +387,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -400,9 +400,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -413,9 +413,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -426,9 +426,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: norm_sq_eq_inner _
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -439,9 +439,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @innerSpaceNorm F V
@@ -452,9 +452,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -465,9 +465,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -478,9 +478,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -491,9 +491,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: artaChainOperand0 = a ⋅ ⟪v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -504,9 +504,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: inner_smul_first _ _ _
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -517,9 +517,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @innerSpaceNorm F V
@@ -530,9 +530,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -543,9 +543,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -556,9 +556,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -569,9 +569,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: artaChainOperand0 = a ⋅ ⟪v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -582,9 +582,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (inner_basic (F := F) (V := V)).2.2.2.2
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -595,9 +595,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (inner_basic (F := F) (V := V)).2.2.2.2
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -608,9 +608,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (inner_basic (F := F) (V := V)).2.2.2.2
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -621,9 +621,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (inner_basic (F := F) (V := V)).2.2.2.2
 Callee: @LinearMap F V standing1✝.toVectorSpace
@@ -634,9 +634,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (inner_basic (F := F) (V := V)).2.2.2.2
 Callee: @LinearMap F V standing1✝.toVectorSpace
@@ -647,9 +647,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (inner_basic (F := F) (V := V)).2.2.2.2
 Callee: @LinearMap.toFun F V standing1✝.toVectorSpace
@@ -660,9 +660,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (inner_basic (F := F) (V := V)).2.2.2.2
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -673,9 +673,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @innerSpaceNorm F V
@@ -686,9 +686,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -699,9 +699,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -712,9 +712,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -725,9 +725,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: artaChainOperand0 = a ⋅ ⟪v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -738,9 +738,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: artaChainOperand0 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2
 Callee: @innerSpaceNorm F V
@@ -751,9 +751,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @innerSpaceNorm F V
@@ -764,9 +764,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -777,9 +777,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -790,9 +790,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ⟪a • v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -803,9 +803,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: artaChainOperand0 = a ⋅ ⟪v, a • v⟫
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -816,9 +816,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: artaChainOperand0 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2
 Callee: @innerSpaceNorm F V
@@ -829,9 +829,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2
 Callee: @innerSpaceNorm F V
@@ -842,9 +842,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -855,9 +855,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2
 Callee: @innerSpaceNorm F V
@@ -868,9 +868,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @innerSpaceNorm F V
@@ -881,9 +881,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -894,9 +894,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @innerSpaceNorm F V
@@ -907,9 +907,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @innerSpaceNorm F V
@@ -920,9 +920,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -933,9 +933,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @innerSpaceNorm F V
@@ -946,9 +946,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @innerSpaceNorm F V
@@ -959,9 +959,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -972,9 +972,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @innerSpaceNorm F V
@@ -985,9 +985,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @innerSpaceNorm F V
@@ -998,9 +998,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -1011,9 +1011,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @innerSpaceNorm F V
@@ -1024,9 +1024,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @innerSpaceNorm F V
@@ -1037,9 +1037,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -1050,9 +1050,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (propext (real_cast_injective (F := F) (‖a • v‖ ^ 2) (‖a‖ ^ 2 ⋅ ‖v‖ ^ 2))).symm
 Callee: @innerSpaceNorm F V
@@ -1063,9 +1063,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: 0 ≤ ‖a • v‖
 Callee: @innerSpaceNorm F V
@@ -1076,9 +1076,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: 0 ≤ ‖a • v‖
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -1089,9 +1089,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: norm_nonnegative (a • v)
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -1102,9 +1102,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: 0 ≤ ‖a‖ ⋅ ‖v‖
 Callee: @innerSpaceNorm F V
@@ -1115,9 +1115,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: mul_nonneg (scalar_norm_nonnegative a) (norm_nonnegative v)
 Callee: @mul_nonneg ℝ instMulZeroClassOfSemiring ‖a‖ ‖v‖ Real.instPreorder
@@ -1141,9 +1141,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: mul_nonneg (scalar_norm_nonnegative a) (norm_nonnegative v)
 Callee: @IsOrderedRing.toPosMulMono ℝ Real.semiring Real.partialOrder
@@ -1161,9 +1161,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -1174,9 +1174,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ = ‖a‖ ⋅ ‖v‖
 Callee: @innerSpaceNorm F V
@@ -1187,9 +1187,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: 0 ≤ ‖a • v‖
 Callee: @innerSpaceNorm F V
@@ -1200,9 +1200,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: 0 ≤ ‖a • v‖
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -1213,9 +1213,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2
 Callee: @innerSpaceNorm F V
@@ -1226,9 +1226,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -1239,9 +1239,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: ‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2
 Callee: @innerSpaceNorm F V
@@ -1252,9 +1252,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @innerSpaceNorm F V
@@ -1265,9 +1265,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -1278,9 +1278,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @innerSpaceNorm F V
@@ -1291,9 +1291,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @innerSpaceNorm F V
@@ -1304,9 +1304,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -1317,9 +1317,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @innerSpaceNorm F V
@@ -1330,9 +1330,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @innerSpaceNorm F V
@@ -1343,9 +1343,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -1356,9 +1356,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @innerSpaceNorm F V
@@ -1369,9 +1369,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @innerSpaceNorm F V
@@ -1382,9 +1382,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -1395,9 +1395,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @innerSpaceNorm F V
@@ -1408,9 +1408,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @innerSpaceNorm F V
@@ -1421,9 +1421,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @innerSpaceNorm F V
@@ -1434,9 +1434,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @innerSpaceNorm F V
@@ -1447,9 +1447,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: (Arta.Almanac.Reals.nonnegative_square_equality ‹0 ≤ ‖a • v‖› this).mp (Eq.trans ‹‖a • v‖ ^ 2 = ‖a‖ ^ 2 ⋅ ‖v‖ ^ 2› (mul_pow ‖a‖ ‖v‖ 2).symm)
 Callee: @innerSpaceNorm F V
@@ -1460,9 +1460,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509593)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509592)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1509594))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Recorded universe inputs: 17 rule constant records; 51 written readings.
 Every rule constant record was consumed and every written reading was verified.

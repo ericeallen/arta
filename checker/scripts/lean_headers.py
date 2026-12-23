@@ -116,10 +116,15 @@ class Declaration:
 
 
 def code_text(source: str, *, mask_strings: bool = True) -> str:
-    """Mask comments and optionally string/char literals, preserving every source offset and LF."""
+    """Mask comments and optionally string/char literals, preserving every source offset and LF.
+
+    Lean escaped identifiers (`«...»`) are preserved verbatim through `»` so comment openers
+    and quotes inside them are never mistaken for comments or literals.
+    """
     visible: list[str] = []
     index, depth = 0, 0
     quote = ""
+    escaped = False
     while index < len(source):
         pair = source[index:index + 2]
         char = source[index]
@@ -141,6 +146,12 @@ def code_text(source: str, *, mask_strings: bool = True) -> str:
             visible.append(("\n" if char == "\n" else " ") if mask_strings else char)
             index += 1
             continue
+        elif escaped:
+            if char == "»":
+                escaped = False
+            visible.append(char)
+            index += 1
+            continue
         elif pair == "/-":
             depth = 1
             visible.append("  ")
@@ -155,6 +166,11 @@ def code_text(source: str, *, mask_strings: bool = True) -> str:
         elif char == '"':
             quote = char
             visible.append(" " if mask_strings else char)
+            index += 1
+            continue
+        elif char == "«":
+            escaped = True
+            visible.append(char)
             index += 1
             continue
         elif char == "'" and (index == 0 or IDENTIFIER_REST.fullmatch(source[index - 1]) is None) \

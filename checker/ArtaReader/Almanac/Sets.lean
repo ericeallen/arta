@@ -39,130 +39,130 @@ attribute [scoped phrase "s is finite"] Set.Finite
 
 /-- Two sets are disjoint when they share no element. -/
 Definition disjoint_sets
-  Let X be a set.
-  Let A, B ⊆ X.
-  A is disjoint from B iff Disjoint A B.
+  Let X be a set
+  Let A, B ⊆ X
+  A is disjoint from B iff Disjoint A B
 
 /-- Every proper subset is a subset. -/
 Theorem subset_of_proper_subset
-  Let X be a set.
-  Let A, B ⊆ X.
-  Suppose A ⊂ B.
-  Then A ⊆ B.
+  Let X be a set
+  Let A, B ⊆ X
+  Suppose A ⊂ B
+  Then A ⊆ B
 Proof
   Because A ⊂ B, A ⊆ B, as desired
     := ‹A ⊂ B›.1
 
 /-- A proper subset is a subset unequal to the containing set. -/
 Theorem proper_subset_iff_subset_ne
-  Let X be a set.
-  Let A, B ⊆ X.
-  Then A ⊂ B ↔ A ⊆ B ∧ A ≠ B.
+  Let X be a set
+  Let A, B ⊆ X
+  Then A ⊂ B ↔ A ⊆ B ∧ A ≠ B
 Proof
   Then A ⊂ B ↔ A ⊆ B ∧ A ≠ B, as desired
     := Set.ssubset_iff_subset_ne
 
 /-- A proper subset has an inclusion with no reverse inclusion. -/
 Theorem proper_subset_iff_subset_not_subset
-  Let X be a set.
-  Let A, B ⊆ X.
-  Then A ⊂ B ↔ A ⊆ B ∧ ¬ B ⊆ A.
+  Let X be a set
+  Let A, B ⊆ X
+  Then A ⊂ B ↔ A ⊆ B ∧ ¬ B ⊆ A
 Proof
   By definition, A ⊂ B ↔ A ⊆ B ∧ ¬ B ⊆ A, as desired
     := Iff.rfl
 
 /-- A proper subset omits an element of the containing set. -/
 Theorem exists_of_proper_subset
-  Let X be a set.
-  Let A, B ⊆ X.
-  Suppose A ⊂ B.
-  Then there exists x ∈ B such that x ∉ A.
+  Let X be a set
+  Let A, B ⊆ X
+  Suppose A ⊂ B
+  Then there exists x ∈ B such that x ∉ A
 Proof
   Because A ⊂ B, there exists x ∈ B such that x ∉ A, as desired
     := Set.exists_of_ssubset ‹A ⊂ B›
 
 /-- A proper subset of a subset is a proper subset of the containing set. -/
 Theorem proper_subset_of_proper_subset_of_subset
-  Let X be a set.
-  Let A, B, C ⊆ X.
-  Suppose A ⊂ B and B ⊆ C.
-  Then A ⊂ C.
+  Let X be a set
+  Let A, B, C ⊆ X
+  Suppose A ⊂ B and B ⊆ C
+  Then A ⊂ C
 Proof
   Then A ⊂ C, as desired
     := Set.ssubset_of_ssubset_of_subset ‹A ⊂ B› ‹B ⊆ C›
 
 /-- A subset of a proper subset is a proper subset of the containing set. -/
 Theorem proper_subset_of_subset_of_proper_subset
-  Let X be a set.
-  Let A, B, C ⊆ X.
-  Suppose A ⊆ B and B ⊂ C.
-  Then A ⊂ C.
+  Let X be a set
+  Let A, B, C ⊆ X
+  Suppose A ⊆ B and B ⊂ C
+  Then A ⊂ C
 Proof
   Then A ⊂ C, as desired
     := Set.ssubset_of_subset_of_ssubset ‹A ⊆ B› ‹B ⊂ C›
 
 /-- Every proper superset is a superset. -/
 Theorem superset_of_proper_superset
-  Let X be a set.
-  Let A, B ⊆ X.
-  Suppose A ⊃ B.
-  Then A ⊇ B.
+  Let X be a set
+  Let A, B ⊆ X
+  Suppose A ⊃ B
+  Then A ⊇ B
 Proof
   Because A ⊃ B, A ⊇ B, as desired
     := ‹A ⊃ B›.1
 
 /-- A proper superset is a superset unequal to the contained set. -/
 Theorem proper_superset_iff_superset_ne
-  Let X be a set.
-  Let A, B ⊆ X.
-  Then A ⊃ B ↔ A ⊇ B ∧ A ≠ B.
+  Let X be a set
+  Let A, B ⊆ X
+  Then A ⊃ B ↔ A ⊇ B ∧ A ≠ B
 Proof
   Then A ⊃ B ↔ A ⊇ B ∧ A ≠ B, as desired
     := lt_iff_le_and_ne' (a := A) (b := B)
 
 /-- A proper superset has an inclusion with no reverse inclusion. -/
 Theorem proper_superset_iff_superset_not_superset
-  Let X be a set.
-  Let A, B ⊆ X.
-  Then A ⊃ B ↔ A ⊇ B ∧ ¬ B ⊇ A.
+  Let X be a set
+  Let A, B ⊆ X
+  Then A ⊃ B ↔ A ⊇ B ∧ ¬ B ⊇ A
 Proof
   By definition, A ⊃ B ↔ A ⊇ B ∧ ¬ B ⊇ A, as desired
     := Iff.rfl
 
 /-- A proper superset contains an element omitted by the smaller set. -/
 Theorem exists_of_proper_superset
-  Let X be a set.
-  Let A, B ⊆ X.
-  Suppose A ⊃ B.
-  Then there exists x ∈ A such that x ∉ B.
+  Let X be a set
+  Let A, B ⊆ X
+  Suppose A ⊃ B
+  Then there exists x ∈ A such that x ∉ B
 Proof
   Because A ⊃ B, there exists x ∈ A such that x ∉ B, as desired
     := Set.exists_of_ssubset ‹A ⊃ B›
 
 /-- A proper superset of a superset is a proper superset of the contained set. -/
 Theorem proper_superset_of_proper_superset_of_superset
-  Let X be a set.
-  Let A, B, C ⊆ X.
-  Suppose A ⊃ B and B ⊇ C.
-  Then A ⊃ C.
+  Let X be a set
+  Let A, B, C ⊆ X
+  Suppose A ⊃ B and B ⊇ C
+  Then A ⊃ C
 Proof
   Then A ⊃ C, as desired
     := Set.ssubset_of_subset_of_ssubset ‹B ⊇ C› ‹A ⊃ B›
 
 /-- A superset of a proper superset is a proper superset of the contained set. -/
 Theorem proper_superset_of_superset_of_proper_superset
-  Let X be a set.
-  Let A, B, C ⊆ X.
-  Suppose A ⊇ B and B ⊃ C.
-  Then A ⊃ C.
+  Let X be a set
+  Let A, B, C ⊆ X
+  Suppose A ⊇ B and B ⊃ C
+  Then A ⊃ C
 Proof
   Then A ⊃ C, as desired
     := Set.ssubset_of_ssubset_of_subset ‹B ⊃ C› ‹A ⊇ B›
 
 Theorem subset_reflexive
-  Let X be a set.
-  Let A ⊆ X.
-  Then A ⊆ A.
+  Let X be a set
+  Let A ⊆ X
+  Then A ⊆ A
 Proof
   Then A ⊆ A, as desired
     := Set.Subset.refl A
@@ -174,9 +174,9 @@ attribute [scoped phrase "X has no elements"] HasNoElements
 
 /-- A type with no elements is empty. -/
 Theorem empty_of_no_element
-  Let X be a set.
-  Suppose X has no elements.
-  Then IsEmpty X.
+  Let X be a set
+  Suppose X has no elements
+  Then IsEmpty X
 Proof
   Because X has no elements, IsEmpty X, as desired
     := ⟨(‹X has no elements›)⟩
@@ -184,9 +184,9 @@ Proof
 
 
 Theorem equal_singleton
-  Let X be a set.
-  Let S ⊆ X and a ∈ X.
-  Then S = {a} ↔ a ∈ S ∧ ∀ x ∈ S, x = a.
+  Let X be a set
+  Let S ⊆ X and a ∈ X
+  Then S = {a} ↔ a ∈ S ∧ ∀ x ∈ S, x = a
 Proof
   Then S = {a} ↔ a ∈ S ∧ ∀ x ∈ S, x = a, as desired
     := Set.eq_singleton_iff_unique_mem
@@ -194,20 +194,20 @@ Proof
 
 
 Theorem subset_antisymm
-  Let X be a set.
-  Let A, B ⊆ X.
-  Suppose A ⊆ B.
-  Suppose B ⊆ A.
-  Then A = B.
+  Let X be a set
+  Let A, B ⊆ X
+  Suppose A ⊆ B
+  Suppose B ⊆ A
+  Then A = B
 Proof
   Because A ⊆ B, A = B, since B ⊆ A
     := Set.Subset.antisymm (‹A ⊆ B›) (‹B ⊆ A›)
 
 Theorem eq_univ_of_forall
-  Let X be a set.
-  Let A ⊆ X.
-  Suppose ∀ x, x ∈ A.
-  Then A = Set.univ.
+  Let X be a set
+  Let A ⊆ X
+  Suppose ∀ x, x ∈ A
+  Then A = Set.univ
 Proof
   Because ∀ x, x ∈ A, A = Set.univ, as desired
     := Set.eq_univ_of_forall (‹∀ x, x ∈ A›)
@@ -215,19 +215,19 @@ Proof
 
 
 Theorem equal_of_membership
-  Let X be a set.
-  Let A, B ⊆ X.
-  Suppose ∀ x, x ∈ A ↔ x ∈ B.
-  Then A = B.
+  Let X be a set
+  Let A, B ⊆ X
+  Suppose ∀ x, x ∈ A ↔ x ∈ B
+  Then A = B
 Proof
   Because ∀ x, x ∈ A ↔ x ∈ B, A = B, as desired
     := Set.ext (‹∀ x, x ∈ A ↔ x ∈ B›)
 
 Theorem equal_of_membership_eq
-  Let X be a set.
-  Let A, B ⊆ X.
-  Suppose ∀ x, (x ∈ A) = (x ∈ B).
-  Then A = B.
+  Let X be a set
+  Let A, B ⊆ X
+  Suppose ∀ x, (x ∈ A) = (x ∈ B)
+  Then A = B
 Proof
   It suffices to show that ∀ x, x ∈ A ↔ x ∈ B
     := equal_of_membership
@@ -240,9 +240,9 @@ Proof
 
 
 Theorem nonempty_iff_ne_empty
-  Let X be a set.
-  Let S ⊆ X.
-  Then S is nonempty ↔ S ≠ ∅.
+  Let X be a set
+  Let S ⊆ X
+  Then S is nonempty ↔ S ≠ ∅
 Proof
   Then S is nonempty ↔ S ≠ ∅
     := Set.nonempty_iff_ne_empty

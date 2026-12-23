@@ -62,7 +62,7 @@ reader interprets as data and never runs (Chapter 4). A chunk declares rows of f
 operations of a structure, the noun that names the structure, phrases, and symbols. A book reads
 with the rows of the chunks it imports, directly or not. The rows for nouns, phrases and the inner
 product ⟪u, v⟫ are *scoped*: a book reads them only where it opens the namespace that declares
-them ([Chapter 7, §7.1](7-books-and-modules.md#71-books-chapters-and-items)).
+them ([Chapter 7, §7.1](7-books-and-modules.md#71-books-chapters-and-items)).[^rows]
 
 **Operations.** A structure's definition says how each of its operations is written. These are the
 rows of the almanac's structures:
@@ -177,12 +177,28 @@ The rows for π, ℕ ∪ {-∞} and -∞ are also scoped. A scoped chunk of rang
 [^consequence]: The word table's own text for the consequence group, printed in
     Arta Lean's private specification at commit 31dd5d414, states Arta Lean's stricter rule: the
     justification must use a fact introduced since the last variable introduced alone. That
-    rule is a known nonconformance of Arta Lean ([Chapter 6, §6.8](6-derived-forms.md#68-binders)), not a rule of this Definition.
+    rule is a known nonconformance of both readers of Arta Lean ([Chapter 6, §6.8](6-derived-forms.md#68-binders)), not a rule of this Definition.
 
-[^trans]: Known nonconformance: Arta Lean composes any two relations that an instance of the
-    host's Trans class composes. Those include every relation with a transitivity instance composed
-    with itself, a set with no fixed bound, and Arta Lean therefore accepts chains that this
-    table refuses.
+[^trans]: Known nonconformance: Arta Lean's manuscript reader composes any two relations that an
+    instance of the host's Trans class composes, and Arta Lean's book reader does the same for
+    non-membership relations. Those include every relation with a transitivity instance composed
+    with itself, a set with no fixed bound, and both readers therefore accept chains that this
+    table refuses. For membership (`∈`), however, Arta Lean's book reader bypasses `Trans`: a
+    chain ending in `∈` is accepted only after `=` (refusing, for example, `≤` followed by `∈`
+    even when a `Trans` instance exists), while a chain starting from `x ∈ S` continues only by
+    `=` or a relation carrying members of `S` along (such as `⊆`, which this table refuses after
+    `∈`). And a book refuses some chains that this table composes, because the instance that
+    composes them is outside its scope: ≥ and > with themselves and with each other, ∣ with ∣, and
+    over ℝ also < with < and < with ≤. It refuses a negated relation other than ≠, such as ∤ or
+    ∉, in a chain.
+
+[^rows]: Known nonconformance: three chunks of the almanac in Arta Lean v0.4.2, `DirichletZeros`,
+    `PrimeTransforms` and `PrimeWeights`, declare 30 rows that this section does not list. No chunk
+    declares the range {m, …, n}, or the bounded sum and product over it. And three phrases can be
+    used only where `Throughout`, not a statement's own `Let`, introduces the structure:
+    `x is a root of p`, `f is integrable with respect to μ` and `μ is a probability measure`. After
+    a statement's own `Let R be a commutative ring`, a type of Mathlib's that needs the ring, such
+    as `Polynomial R`, is refused too.
 
 [^nouns]: The engine at e739a5fbb reads no noun from a chunk. It has a fixed table of three, `ℝ or
     ℂ`, `a vector space over F` and `an inner product space over F`, which the almanac declares too,

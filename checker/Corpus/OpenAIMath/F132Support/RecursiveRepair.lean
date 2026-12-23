@@ -18,19 +18,19 @@ namespace Paper320
 open Arta.Almanac.FiniteSets Arta.Almanac.FiniteSums Arta.Almanac.Combinatorics
 
 Lemma repaired_target_location
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i, j : Fin k.
-  Let c, c' : Fin r.
-  Let a ∈ I.
-  Suppose rowClause T label F q (flip x {((j, c), a)}) i = true.
-  Suppose F (Fin.last H) (recursiveChild x i c') = false.
-  Then (i, c') = (j, c).
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i, j : Fin k
+  Let c, c' : Fin r
+  Let a ∈ I
+  Suppose rowClause T label F q (flip x {((j, c), a)}) i = true
+  Suppose F (Fin.last H) (recursiveChild x i c') = false
+  Then (i, c') = (j, c)
 Proof
   Suppose for a contradiction that (i, c') ≠ (j, c)
   By rowClause_eq_true_iff,
@@ -45,20 +45,20 @@ Proof
     := ‹F (Fin.last H) (recursiveChild x i c') = false›
 
 Lemma repaired_gate_location
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i, j, j' : Fin k.
-  Let c : Fin r.
-  Let a ∈ I.
-  Suppose rowClause T label F q (flip x {((j, c), a)}) i = true.
-  Suppose T.Adj i j'.
-  Suppose F (gateIndex q) (recursiveChild x j' (label i j')) = true.
-  Then (j', label i j') = (j, c).
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i, j, j' : Fin k
+  Let c : Fin r
+  Let a ∈ I
+  Suppose rowClause T label F q (flip x {((j, c), a)}) i = true
+  Suppose T.Adj i j'
+  Suppose F (gateIndex q) (recursiveChild x j' (label i j')) = true
+  Then (j', label i j') = (j, c)
 Proof
   Suppose for a contradiction that (j', label i j') ≠ (j, c)
   By rowClause_eq_true_iff,
@@ -75,21 +75,21 @@ Proof
     := ‹F (gateIndex q) (recursiveChild x j' (label i j')) = true›
 
 Lemma repaired_target_candidate
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i : Fin k.
-  Let c : Fin r.
-  Let a ∈ I.
-  Suppose rowClause T label F q (flip x {((i, c), a)}) i = true.
-  Suppose F (Fin.last H) (flip (recursiveChild x i c) {a}) ≠ F (Fin.last H) (recursiveChild x i c).
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i : Fin k
+  Let c : Fin r
+  Let a ∈ I
+  Suppose rowClause T label F q (flip x {((i, c), a)}) i = true
+  Suppose F (Fin.last H) (flip (recursiveChild x i c) {a}) ≠ F (Fin.last H) (recursiveChild x i c)
   Then i ∈ targetCandidates T label F q x ∧
       F (Fin.last H) (recursiveChild x i c) = false ∧
-      F (Fin.last H) (flip (recursiveChild x i c) {a}) = true.
+      F (Fin.last H) (flip (recursiveChild x i c) {a}) = true
 Proof
   By rowClause_eq_true_iff,
       ∀ d, F (Fin.last H) (recursiveChild (flip x {((i, c), a)}) i d) = true
@@ -162,21 +162,21 @@ Proof
     := ⟨this, targetOff, targetOn⟩
 
 Lemma repaired_gate_candidate
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i, j : Fin k.
-  Let a ∈ I.
-  Suppose rowClause T label F q (flip x {((j, label i j), a)}) i = true.
-  Suppose T.Adj i j.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i, j : Fin k
+  Let a ∈ I
+  Suppose rowClause T label F q (flip x {((j, label i j), a)}) i = true
+  Suppose T.Adj i j
   Suppose F (gateIndex q) (flip (recursiveChild x j (label i j)) {a}) ≠
-        F (gateIndex q) (recursiveChild x j (label i j)).
+        F (gateIndex q) (recursiveChild x j (label i j))
   Then i ∈ gateCandidates T label F q x ∧ F (gateIndex q) (recursiveChild x j (label i j)) = true ∧
-        F (gateIndex q) (flip (recursiveChild x j (label i j)) {a}) = false.
+        F (gateIndex q) (flip (recursiveChild x j (label i j)) {a}) = false
 Proof
   By rowClause_eq_true_iff,
       ∀ j', T.Adj i j' → F (gateIndex q) (recursiveChild (flip x {((j, label i j), a)}) j' (label i j')) = false
@@ -248,24 +248,24 @@ Proof
     := ⟨this, gateOn, gateOff⟩
 
 Lemma rowClause_repair_cases
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Let i, j : Fin k.
-  Let c : Fin r.
-  Let a ∈ I.
-  Suppose rowClause T label F q x i = false.
-  Suppose rowClause T label F q (flip x {((j, c), a)}) i = true.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Let i, j : Fin k
+  Let c : Fin r
+  Let a ∈ I
+  Suppose rowClause T label F q x i = false
+  Suppose rowClause T label F q (flip x {((j, c), a)}) i = true
   Then (i ∈ targetCandidates T label F q x ∧ j = i ∧
         F (Fin.last H) (recursiveChild x j c) = false ∧
         F (Fin.last H) (flip (recursiveChild x j c) {a}) = true) ∨
       (i ∈ gateCandidates T label F q x ∧ T.Adj i j ∧ c = label i j ∧
         F (gateIndex q) (recursiveChild x j c) = true ∧
-        F (gateIndex q) (flip (recursiveChild x j c) {a}) = false).
+        F (gateIndex q) (flip (recursiveChild x j c) {a}) = false)
 Proof
   We have rowClause T label F q (flip x {((j, c), a)}) i ≠ rowClause T label F q x i
     := by

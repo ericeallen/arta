@@ -26,15 +26,15 @@ def compose (f : (I → Bool) → Bool) (g : (J → Bool) → Bool) :
   fun x ↦ f (fun i ↦ g (fun j ↦ x (i, j)))
 
 Lemma compose_flip_sensitive_iff
-  Let f : (I → Bool) → Bool.
-  Let g : (J → Bool) → Bool.
-  Let x : I × J → Bool.
-  Let i ∈ I.
-  Let j ∈ J.
+  Let f : (I → Bool) → Bool
+  Let g : (J → Bool) → Bool
+  Let x : I × J → Bool
+  Let i ∈ I
+  Let j ∈ J
   Then compose f g (flip x {(i, j)}) ≠ compose f g x ↔
         g (flip (fun a ↦ x (i, a)) {j}) ≠ g (fun a ↦ x (i, a)) ∧
         f (flip (fun k ↦ g (fun a ↦ x (k, a))) {i}) ≠
-          f (fun k ↦ g (fun a ↦ x (k, a))).
+          f (fun k ↦ g (fun a ↦ x (k, a)))
 Proof
   Define y = fun k ↦ g (fun a ↦ x (k, a))
   Define y' = fun k ↦ g (fun a ↦ flip x {(i, j)} (k, a))
@@ -93,22 +93,22 @@ Proof
         exact (and_iff_right ‹g (flip (fun a ↦ x (i, a)) {j}) ≠ g (fun a ↦ x (i, a))›).symm
 
 Lemma compose_zero
-  Let f : (I → Bool) → Bool.
-  Let g : (J → Bool) → Bool.
-  Suppose g (fun _ ↦ false) = false.
-  Then compose f g (fun _ ↦ false) = f (fun _ ↦ false).
+  Let f : (I → Bool) → Bool
+  Let g : (J → Bool) → Bool
+  Suppose g (fun _ ↦ false) = false
+  Then compose f g (fun _ ↦ false) = f (fun _ ↦ false)
 Proof
   Because g (fun _ ↦ false) = false, compose f g (fun _ ↦ false) = f (fun _ ↦ false), as desired
     := by simp only [compose, ‹g (fun _ ↦ false) = false›]
 
 Lemma compose_flip_product_zero
-  Let f : (I → Bool) → Bool.
-  Let g : (J → Bool) → Bool.
-  Let C : Finset I.
-  Let D : Finset J.
-  Suppose g (fun _ ↦ false) = false.
-  Suppose g (flip (fun _ ↦ false) D) ≠ g (fun _ ↦ false).
-  Then compose f g (flip (fun _ ↦ false) (C ×ˢ D)) = f (flip (fun _ ↦ false) C).
+  Let f : (I → Bool) → Bool
+  Let g : (J → Bool) → Bool
+  Let C : Finset I
+  Let D : Finset J
+  Suppose g (fun _ ↦ false) = false
+  Suppose g (flip (fun _ ↦ false) D) ≠ g (fun _ ↦ false)
+  Then compose f g (flip (fun _ ↦ false) (C ×ˢ D)) = f (flip (fun _ ↦ false) C)
 Proof
   By boolean_changed, g (flip (fun _ ↦ false) D) = Bool.not (g (fun _ ↦ false))
     := boolean_changed ‹g (flip (fun _ ↦ false) D) ≠ g (fun _ ↦ false)›
@@ -142,14 +142,14 @@ section Finite
 variable [Fintype I] [Fintype J]
 
 Lemma sensitivityAt_compose
-  Let f : (I → Bool) → Bool.
-  Let g : (J → Bool) → Bool.
-  Let x : I × J → Bool.
+  Let f : (I → Bool) → Bool
+  Let g : (J → Bool) → Bool
+  Let x : I × J → Bool
   Then sensitivityAt (compose f g) x =
         ∑ i ∈ Finset.univ.filter (fun i ↦
           f (flip (fun k ↦ g (fun a ↦ x (k, a))) {i}) ≠
             f (fun k ↦ g (fun a ↦ x (k, a)))),
-          sensitivityAt g (fun a ↦ x (i, a)).
+          sensitivityAt g (fun a ↦ x (i, a))
 Proof
   Define y = fun k ↦ g (fun a ↦ x (k, a))
   Define outerSensitive = fun i : I ↦ f (flip y {i}) ≠ f y
@@ -178,10 +178,10 @@ Proof
       exact this
 
 Lemma sensitivityAt_compose_le
-  Let f : (I → Bool) → Bool.
-  Let g : (J → Bool) → Bool.
-  Let x : I × J → Bool.
-  Then sensitivityAt (compose f g) x ≤ sensitivity f ⋅ sensitivity g.
+  Let f : (I → Bool) → Bool
+  Let g : (J → Bool) → Bool
+  Let x : I × J → Bool
+  Then sensitivityAt (compose f g) x ≤ sensitivity f ⋅ sensitivity g
 Proof
   Define y = fun k ↦ g (fun a ↦ x (k, a))
   By sensitivityAt_compose, sensitivityAt (compose f g) x =
@@ -202,9 +202,9 @@ Proof
     := by omega
 
 Lemma sensitivity_compose_le
-  Let f : (I → Bool) → Bool.
-  Let g : (J → Bool) → Bool.
-  Then sensitivity (compose f g) ≤ sensitivity f ⋅ sensitivity g.
+  Let f : (I → Bool) → Bool
+  Let g : (J → Bool) → Bool
+  Then sensitivity (compose f g) ≤ sensitivity f ⋅ sensitivity g
 Proof
   By sensitivityAt_compose_le, ∀ x, sensitivityAt (compose f g) x ≤ sensitivity f ⋅ sensitivity g
     := sensitivityAt_compose_le f g
@@ -212,22 +212,22 @@ Proof
     := sensitivity_le (f := compose f g) this
 
 Lemma compose_disjoint_sensitive_families
-  Let P be a set.
-  Let Q be a set.
-  Suppose Fintype P.
-  Suppose Fintype Q.
-  Let f : (I → Bool) → Bool.
-  Let g : (J → Bool) → Bool.
-  Suppose g (fun _ ↦ false) = false.
-  Let C : P → Finset I.
-  Let D : Q → Finset J.
-  Suppose ∀ p, (C p) is nonempty.
-  Suppose ∀ q, (D q) is nonempty.
-  Suppose Pairwise fun p p' ↦ Disjoint (C p) (C p').
-  Suppose Pairwise fun q q' ↦ Disjoint (D q) (D q').
-  Suppose ∀ p, f (flip (fun _ ↦ false) (C p)) ≠ f (fun _ ↦ false).
-  Suppose ∀ q, g (flip (fun _ ↦ false) (D q)) ≠ g (fun _ ↦ false).
-  Then Fintype.card P ⋅ Fintype.card Q ≤ blockSensitivityAt (compose f g) (fun _ ↦ false).
+  Let P be a set
+  Let Q be a set
+  Suppose Fintype P
+  Suppose Fintype Q
+  Let f : (I → Bool) → Bool
+  Let g : (J → Bool) → Bool
+  Suppose g (fun _ ↦ false) = false
+  Let C : P → Finset I
+  Let D : Q → Finset J
+  Suppose ∀ p, (C p) is nonempty
+  Suppose ∀ q, (D q) is nonempty
+  Suppose Pairwise fun p p' ↦ Disjoint (C p) (C p')
+  Suppose Pairwise fun q q' ↦ Disjoint (D q) (D q')
+  Suppose ∀ p, f (flip (fun _ ↦ false) (C p)) ≠ f (fun _ ↦ false)
+  Suppose ∀ q, g (flip (fun _ ↦ false) (D q)) ≠ g (fun _ ↦ false)
+  Then Fintype.card P ⋅ Fintype.card Q ≤ blockSensitivityAt (compose f g) (fun _ ↦ false)
 Proof
   We have Pairwise fun p p' ↦ Disjoint (C p) (C p'), and call this outerDisjoint
     := by assumption
@@ -265,11 +265,11 @@ Proof
     := by simp only [card_product_type] at this; exact this
 
 Lemma blockSensitivityAt_compose_zero_le
-  Let f : (I → Bool) → Bool.
-  Let g : (J → Bool) → Bool.
-  Suppose g (fun _ ↦ false) = false.
+  Let f : (I → Bool) → Bool
+  Let g : (J → Bool) → Bool
+  Suppose g (fun _ ↦ false) = false
   Then blockSensitivityAt f (fun _ ↦ false) ⋅ blockSensitivityAt g (fun _ ↦ false) ≤
-        blockSensitivityAt (compose f g) (fun _ ↦ false).
+        blockSensitivityAt (compose f g) (fun _ ↦ false)
 Proof
   Choose C : Finset (Finset I) such that C.card = blockSensitivityAt f (fun _ ↦ false) ∧
       (∀ A ∈ C, ∀ B ∈ C, A ≠ B → Disjoint A B) ∧

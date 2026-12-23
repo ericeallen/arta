@@ -48,11 +48,6 @@ def Command.target : Command → String
   | .citations .. => "arta-lean dev citations"
   | .scope .. | .scopeCore | .scopeIndex .. => "arta-lean dev scope"
 
-def Command.needsPackageOptions : Command → Bool
-  | .erase .. | .extract .. | .certify .. | .tokens .. | .core ..
-  | .justifications .. => true
-  | _ => false
-
 def Command.isScope : Command → Bool
   | .scope .. | .scopeCore | .scopeIndex .. => true
   | _ => false
@@ -226,11 +221,13 @@ def parse (args : List String) (cwd : System.FilePath) : Except String Request :
     | command :: _ => throw s!"wrong number of operands for {tool} {command}"
   return .run command (command? == some "explain")
 
-def installed (args : List String) : IO.Process.SpawnArgs :=
-  { cmd := "python3", args := #["-I", "scripts/installed.py"] ++ args.toArray }
+def installed (args : List String) : IO IO.Process.SpawnArgs := do
+  let checker := (← IO.getEnv "ARTA_LEAN_CHECKER").map System.FilePath.mk |>.getD "."
+  let script := (checker / "scripts/installed.py").toString
+  return { cmd := "python3", args := #["-I", script] ++ args.toArray }
 
 def releaseCommand (args : List String) : IO UInt32 := do
-  (← IO.Process.spawn (installed args)).wait
+  (← IO.Process.spawn (← installed args)).wait
 
 private structure ManuscriptResult where
   target : String
@@ -252,7 +249,7 @@ private def failedCheck (mode : Mode) (target message : String) : CheckResult :=
     [⟨"check-unavailable", message, none⟩], .inconclusive, "Could not complete the check."⟩
 
 private def manuscript (file name : String) : IO CheckResult := do
-  let out ← IO.Process.output (installed ["check", file, name])
+  let out ← IO.Process.output (← installed ["check", file, name])
   if out.exitCode != 0 then
     let stderr := out.stderr.trimAscii.toString
     return failedCheck .indexed name
@@ -301,12 +298,13 @@ private def runCheck (mode : Mode) (target : String) (json : Bool) (action : IO 
     else pure (failedCheck mode target e.toString)
   result.emit json
 
-/-- Reading the Lake configuration resets Lean's search path. Restore it after loading options. -/
-private unsafe def prepareReader (needsOptions : Bool) : IO Options := do
-  let options ← if needsOptions then packageOptions else pure {}
+/-- What `configuration` reads from Lake's configuration, with the reader made ready. Reading it
+resets Lean's search path, which is restored after. -/
+private unsafe def prepareReader {α : Type} (configuration : IO α) : IO α := do
+  let found ← configuration
   initSearchPath (← findSysroot)
   enableInitializersExecution
-  return options
+  return found
 
 unsafe def run (command : Command) : IO UInt32 := do
   if !command.isScope && (← IO.getEnv "ARTA_SCOPE_MIGRATION").isSome then
@@ -315,18 +313,18 @@ unsafe def run (command : Command) : IO UInt32 := do
     | .check file _ _ _ json => return ← (failedCheck .author file why).emit json
     | .manuscript _ name json => return ← (failedCheck .indexed name why).emit json
     | _ => return ← finish command.target 2 why
-  let options ← if command.needsPackageOptions then do
-      IO.eprintln warning
-      prepareReader true
-    else match command with
-      | .scope .. | .scopeCore | .scopeIndex .. | .junk .. | .citations .. | .vocabulary =>
-        prepareReader false
-      | _ => pure {}
+  let setupFor (file : String) : IO FileSetup := do
+    IO.eprintln warning
+    prepareReader (fileSetup file)
   match command with
   | .check file junk notABook proseStrict json =>
     runCheck .author file json do
-      let options ← prepareReader true
-      check file (if proseStrict then Arta.Prose.arta.prose.strict.set options true else options)
+      let setup ← prepareReader (fileSetup file)
+      -- The flag decides, also over a lakefile that sets the option by its `weak.` name.
+      let strict := Arta.Prose.arta.prose.strict
+      let options := if proseStrict then strict.set (setup.options.erase (`weak ++ strict.name)) true
+        else setup.options
+      check file { setup with options }
         (junk := junk) (notABook := notABook)
   | .manuscript file name json => runCheck .indexed name json (manuscript file name)
   | .newFile file name => return ← releaseCommand (["new", file] ++ name.toList)
@@ -335,19 +333,22 @@ unsafe def run (command : Command) : IO UInt32 := do
     IO.eprintln warning
     return ← releaseCommand ["replay"]
   | .doctor => return ← releaseCommand ["doctor"]
-  | .erase file => erase file options
-  | .extract file measure => extractCommand file options (measure := measure)
-  | .certify file explain json => certifyFileCommand file options explain (json := json)
-  | .tokens file => tokensCommand file options
-  | .core file elaborated =>
-    if elaborated then coreSlotsCommand file options else coreTextCommand file options
-  | .justifications file parseOnly => justificationsCommand file options (parseOnly := parseOnly)
-  | .vocabulary => vocabulary
-  | .junk root pfx mode => junkCommand root pfx mode
-  | .citations root pfx => citationsCommand root pfx
-  | .scope roots json assumed => scopeCommand roots json assumed
-  | .scopeCore => scopeCoreCommand
-  | .scopeIndex roots => scopeIndexCommand roots
+  | .erase file => do erase file (← setupFor file)
+  | .extract file measure => do extractCommand file (← setupFor file) (measure := measure)
+  | .certify file explain json => do certifyFileCommand file (← setupFor file) explain (json := json)
+  | .tokens file => do tokensCommand file (← setupFor file)
+  | .core file elaborated => do
+    let setup ← setupFor file
+    if elaborated then coreSlotsCommand file setup else coreTextCommand file setup
+  | .justifications file parseOnly => do justificationsCommand file (← setupFor file) (parseOnly := parseOnly)
+  | .vocabulary => do prepareReader (pure ()); vocabulary
+  | .junk root pfx mode => do prepareReader (pure ()); junkCommand root pfx mode
+  | .citations root pfx => do prepareReader (pure ()); citationsCommand root pfx
+  | .scope roots json assumed => do
+    prepareReader (pure ())
+    scopeCommand roots json assumed
+  | .scopeCore => do prepareReader (pure ()); scopeCoreCommand
+  | .scopeIndex roots => do prepareReader (pure ()); scopeIndexCommand roots
 
 end ArtaCli.CommandLine
 

@@ -25,12 +25,12 @@ register_junk_convention "zero polynomial coefficient-list length"
     fun _ _ ↦ _root_.Polynomial.natDegree_zero
 
 variable {F : Type*}
-Throughout, suppose _root_.Field F.
+Throughout, suppose _root_.Field F
 
 Theorem evaluation_representation
-  Let P : _root_.Polynomial F and z ∈ F.
+  Let P : _root_.Polynomial F and z ∈ F
   Then, under zero polynomial coefficient-list length,
-    P.eval z = ∑ i : Fin (P.natDegree + 1), P.coeff i.val ⋅ z ^ i.val.
+    P.eval z = ∑ i : Fin (P.natDegree + 1), P.coeff i.val ⋅ z ^ i.val
 Proof
   We have P.eval z = ∑ i ∈ Finset.range (P.natDegree + 1), P.coeff i ⋅ z ^ i
     := _root_.Polynomial.eval_eq_sum_range z
@@ -38,9 +38,9 @@ Proof
     := by rw [this, Fin.sum_univ_eq_sum_range (fun i : ℕ ↦ P.coeff i ⋅ z ^ i)]
 
 Theorem evaluation_is_polynomial
-  Let P : _root_.Polynomial F.
+  Let P : _root_.Polynomial F
   Then, under zero polynomial coefficient-list length,
-    (fun z : F ↦ P.eval z) is a polynomial function.
+    (fun z : F ↦ P.eval z) is a polynomial function
 Proof
   Take P.natDegree
   Take fun i : Fin (P.natDegree + 1) ↦ P.coeff i.val
@@ -48,15 +48,15 @@ Proof
     := evaluation_representation P
 
 Definition toPolynomial
-  Let p : F → F.
+  Let p : F → F
   Define toPolynomial p = if p is a polynomial function then
-    fromCoefficients (coefficientRepresentation p).2 else 0.
+    fromCoefficients (coefficientRepresentation p).2 else 0
 
 Theorem toPolynomial_eval
-  Let p : F → F.
-  Suppose p is a polynomial function.
-  Let z ∈ F.
-  Then (toPolynomial p).eval z = p z.
+  Let p : F → F
+  Suppose p is a polynomial function
+  Let z ∈ F
+  Then (toPolynomial p).eval z = p z
 Proof
   By coefficientRepresentation_spec and fromCoefficients_eval, the desired result holds
     := by rw [toPolynomial, ite_eq_left ‹PolynomialFunction p›, fromCoefficients_eval,
@@ -64,12 +64,12 @@ Proof
 
 section InfiniteField
 
-Throughout, suppose Infinite F.
+Throughout, suppose Infinite F
 
 Theorem toPolynomial_of_representation
-  Let m ∈ ℕ and p : F → F and a : Fin (m + 1) → F.
-  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val.
-  Then toPolynomial p = fromCoefficients a.
+  Let m ∈ ℕ and p : F → F and a : Fin (m + 1) → F
+  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
+  Then toPolynomial p = fromCoefficients a
 Proof
   We have p is a polynomial function
     := ⟨m, a, ‹∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val›⟩
@@ -82,8 +82,8 @@ Proof
     := _root_.Polynomial.funext this
 
 Theorem toPolynomial_evaluation
-  Let P : _root_.Polynomial F.
-  Then toPolynomial (fun z : F ↦ P.eval z) = P.
+  Let P : _root_.Polynomial F
+  Then toPolynomial (fun z : F ↦ P.eval z) = P
 Proof
   We have (fun z : F ↦ P.eval z) is a polynomial function
     := evaluation_is_polynomial P
@@ -95,9 +95,9 @@ Proof
     := _root_.Polynomial.funext this
 
 Theorem degree_evaluation
-  Let P : _root_.Polynomial F.
+  Let P : _root_.Polynomial F
   Then, under total polynomial degree,
-    degree (fun z : F ↦ P.eval z) = P.degree.
+    degree (fun z : F ↦ P.eval z) = P.degree
 Proof
   We consider the cases of P = 0
   Case P = 0
@@ -118,9 +118,9 @@ Proof
       := by rw [this, _root_.Polynomial.degree_eq_natDegree ‹P ≠ 0›]
 
 Theorem toPolynomial_degree
-  Let p : F → F.
-  Suppose p is a polynomial function.
-  Then, under total polynomial degree, (toPolynomial p).degree = degree p.
+  Let p : F → F
+  Suppose p is a polynomial function
+  Then, under total polynomial degree, (toPolynomial p).degree = degree p
 Proof
   We claim that ∀ z : F, (toPolynomial p).eval z = p z
     Let z ∈ F
@@ -132,8 +132,8 @@ Proof
     := by rw [← degree_evaluation, this]
 
 Theorem toPolynomial_coefficient
-  Let p : F → F and k ∈ ℕ.
-  Then (toPolynomial p).coeff k = polynomialCoefficient p k.
+  Let p : F → F and k ∈ ℕ
+  Then (toPolynomial p).coeff k = polynomialCoefficient p k
 Proof
   We consider the cases of p is a polynomial function
   Case p is a polynomial function

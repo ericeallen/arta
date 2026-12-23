@@ -13,16 +13,16 @@ open Lean Meta Elab Term Command
 private def fakeZero : Nat := 0
 
 private def structuralSource (field : String := "k") (base : String := "0") : String :=
-  s!"Theorem generic_nat_control\n  Then n = n.\nProof\n  We use induction on n using Nat.twoStepInduction\n  Case {base}\n    Then 0 = 0 := Eq.refl 0\n  Case 1\n    Then 1 = 1 := Eq.refl 1\n  Case {field} + 2\n    Then {field} + 2 = {field} + 2 := congrArg (fun r : Nat ↦ r + 2) ih{field}\n"
+  s!"Theorem generic_nat_control\n  Then n = n\nProof\n  We use induction on n using Nat.twoStepInduction\n  Case {base}\n    Then 0 = 0 := Eq.refl 0\n  Case 1\n    Then 1 = 1 := Eq.refl 1\n  Case {field} + 2\n    Then {field} + 2 = {field} + 2 := congrArg (fun r : Nat ↦ r + 2) ih{field}\n"
 
 private def defaultSource : String :=
-  "Theorem generic_nat_default\n  Then n = n.\nProof\n  We use induction on n\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case k + 1\n    Then k + 1 = k + 1 := congrArg Nat.succ ih\n"
+  "Theorem generic_nat_default\n  Then n = n\nProof\n  We use induction on n\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case k + 1\n    Then k + 1 = k + 1 := congrArg Nat.succ ih\n"
 
 private def multipleSource : String :=
-  "Theorem generic_multiple_control\n  Then P m n.\nProof\n  We use induction on m and n using Nat.gcd.induction\n  Case H0 j\n    Then P 0 j := base j\n  Case H1 i j positive\n    Then P i j := step i j positive ih\n"
+  "Theorem generic_multiple_control\n  Then P m n\nProof\n  We use induction on m and n using Nat.gcd.induction\n  Case H0 j\n    Then P 0 j := base j\n  Case H1 i j positive\n    Then P i j := step i j positive ih\n"
 
 private def listSource : String :=
-  "Theorem generic_list_control\n  Then xs = xs.\nProof\n  We use induction on xs using List.rec\n  Case []\n    Then (List.nil : List Nat) = List.nil := Eq.refl List.nil\n  Case x :: ys\n    Then List.cons x ys = List.cons x ys := congrArg (List.cons x) ihys\n"
+  "Theorem generic_list_control\n  Then xs = xs\nProof\n  We use induction on xs using List.rec\n  Case []\n    Then (List.nil : List Nat) = List.nil := Eq.refl List.nil\n  Case x :: ys\n    Then List.cons x ys = List.cons x ys := congrArg (List.cons x) ihys\n"
 
 private def unrelatedHypothesisSource : String :=
   structuralSource.replace "  We use induction on n"
@@ -30,10 +30,10 @@ private def unrelatedHypothesisSource : String :=
     |>.replace "Then 0 = 0 := Eq.refl 0" "By the induction hypothesis, 0 = 0 := ih"
 
 private def nestedHypothesisSource : String :=
-  "Theorem generic_nested_hypothesis_control\n  Then ∀ n m : ℕ, n = n.\nProof\n  Let n ∈ ℕ\n  Let m ∈ ℕ\n  We use induction on n\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case n + 1\n    We use induction on m using Nat.twoStepInduction\n    Case 0\n      By the induction hypothesis, n + 1 = n + 1 := congrArg Nat.succ ih\n    Case 1\n      Then n + 1 = n + 1 := congrArg Nat.succ ih\n    Case k + 2\n      Then n + 1 = n + 1 := ihk\n"
+  "Theorem generic_nested_hypothesis_control\n  Then ∀ n m : ℕ, n = n\nProof\n  Let n ∈ ℕ\n  Let m ∈ ℕ\n  We use induction on n\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case n + 1\n    We use induction on m using Nat.twoStepInduction\n    Case 0\n      By the induction hypothesis, n + 1 = n + 1 := congrArg Nat.succ ih\n    Case 1\n      Then n + 1 = n + 1 := congrArg Nat.succ ih\n    Case k + 2\n      Then n + 1 = n + 1 := ihk\n"
 
 private def copiedOwnerSource : String :=
-  "Theorem generic_copied_owner_control\n  Then n = n.\nProof\n  We have n = n, and call this ih\n    := Eq.refl n\n  We use induction on n\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case n + 1\n    We have n + 1 = n + 1, and call this usedActual\n      := congrArg Nat.succ (‹(fun t : Nat ↦ ∀ h : t = t, t = t) n› (Eq.refl n))\n    By the induction hypothesis and usedActual, n + 1 = n + 1 := Eq.trans usedActual ih\n"
+  "Theorem generic_copied_owner_control\n  Then n = n\nProof\n  We have n = n, and call this ih\n    := Eq.refl n\n  We use induction on n\n  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case n + 1\n    We have n + 1 = n + 1, and call this usedActual\n      := congrArg Nat.succ (‹(fun t : Nat ↦ ∀ h : t = t, t = t) n› (Eq.refl n))\n    By the induction hypothesis and usedActual, n + 1 = n + 1 := Eq.trans usedActual ih\n"
 
 private def refuses (fragment : String) (action : TermElabM Unit) : TermElabM Unit := do
   let failure ← try withoutModifyingState action; pure none
@@ -214,8 +214,8 @@ elab "#generic_induction_controls" : command => liftTermElabM do
     |>.replace "By the induction hypothesis, " "By hk, "
     |>.replace "congrArg Nat.succ ih" "congrArg Nat.succ hk"
   discard <| verify interface named nestedGoal
-  let indexed := (structuralSource "k").replace "  Then n = n.\nProof\n"
-      "  Then ∀ n m : ℕ, n = n.\nProof\n  Let n ∈ ℕ\n  Let m ∈ ℕ\n"
+  let indexed := (structuralSource "k").replace "  Then n = n\nProof\n"
+      "  Then ∀ n m : ℕ, n = n\nProof\n  Let n ∈ ℕ\n  Let m ∈ ℕ\n"
     |>.replace "    Then k + 2 = k + 2 := congrArg (fun r : Nat ↦ r + 2) ihk"
       "    We use induction on m\n    Case 0\n      By ihk, k + 2 = k + 2 := congrArg (fun r : Nat ↦ r + 2) ihk\n    Case j + 1\n      Then k + 2 = k + 2 := ih"
   discard <| verify interface indexed nestedGoal
@@ -301,12 +301,12 @@ elab "#induction_equation " spelling:str : command => liftTermElabM do
         let lead := if written == "By hm" then "By hm," else if written == "By hidden" then s!"By «{hidden}»," else "Then"
         let using_ := if written == "using hm" then " using hm" else ""
         let proofName := if written == "By hidden" then "‹n = x + 0›" else if explicitName then "hm" else written
-        let text := s!"Theorem induction_value\n  Then P (x + 0).\nProof\n  We use strong induction on {clause}\n  {lead} P (x + 0){using_} := Eq.mp (congrArg P {proofName}) (strongStep {binder} (fun k hk ↦ ih k hk k (Eq.refl k)))\n"
+        let text := s!"Theorem induction_value\n  Then P (x + 0)\nProof\n  We use strong induction on {clause}\n  {lead} P (x + 0){using_} := Eq.mp (congrArg P {proofName}) (strongStep {binder} (fun k hk ↦ ih k hk k (Eq.refl k)))\n"
         let goal ← (Parser.readingContext interface (← getLCtx)).readWritten (.text "P (x + 0)")
           (some (.sort .zero)) |>.run' {}
         if written == "contradicts hm" then
           withLocalDeclD `inconsistent (Lean.mkConst ``False) fun _ => do
-            let against := "Theorem induction_value\n  Then P (x + 0).\nProof\n  We use strong induction on m = x + 0\n  We have ¬(m = x + 0), which contradicts hm := fun _ ↦ And.left (And.intro inconsistent (strongStep m (fun k hk ↦ ih k hk k (Eq.refl k))))\n"
+            let against := "Theorem induction_value\n  Then P (x + 0)\nProof\n  We use strong induction on m = x + 0\n  We have ¬(m = x + 0), which contradicts hm := fun _ ↦ And.left (And.intro inconsistent (strongStep m (fun k hk ↦ ih k hk k (Eq.refl k))))\n"
             discard <| verify interface against goal
           logInfo "INDUCTION_NAME/accepted which contradicts hm"
         else if written == "By hidden" then

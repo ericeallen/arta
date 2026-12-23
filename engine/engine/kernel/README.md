@@ -143,7 +143,9 @@ temporary directory. The installed tools and input snapshots are read-only. On
 Linux/arm64 the pinned x86-64 con-agua runs through QEMU. macOS runs the tools
 natively, using Rosetta on Apple silicon for con-agua. Each starts through
 `arta-exec` ([exec.c](exec.c)), a separate program outside the audited link, which
-gives it the driver's fixed variables as its whole environment.
+gives it the driver's fixed variables as its whole environment. On macOS and
+Linux alike, `arta check` starts `arta-kernel` itself through `arta-exec`, with
+four variables as its whole environment.
 Linux requires bubblewrap and returns no verdict if it cannot establish confinement.
 
 ### Linux sandbox manifest
@@ -310,9 +312,9 @@ privileged container, since bubblewrap nests namespaces. Inside it,
 which [`rust-linux.sha256`](rust-linux.sha256) pins, the two source archives,
 and Cargo's `registry/cache` and `registry/index` from an online build.
 
-**The release's executables.** A release that changes the checkers attaches
-the checker executables, with their SHA-256 in its `SHA256SUMS`. v0.3.1 is
-the latest that does, and later releases leave them on its release page.
+**The release's executables.** A release that rebuilds the engine attaches
+the checker executables, with their SHA-256 in its `SHA256SUMS`. v0.4.2 is
+the latest that does.
 They are `con-agua-macos-x86_64` and `con-agua-linux-x86_64`, which are executables `check_link.py` lists, and
 `con-ron-macos-arm64`, `con-leche-macos-arm64` and their
 `checkers-macos-arm64.json`, the publisher's `build_checkers.py` build for
@@ -330,13 +332,12 @@ step that made them into con-leche, with which you can relink it with a
 modified GMP; its `README.txt` says how), `gmp-6.3.0.tar.xz` (GMP's unmodified
 source), and `lean-4.35.0-darwin_aarch64.tar.zst` (the Lean toolchain archive
 the relink step uses). The executables are a convenience in
-place of the builds above. `build.sh` still checks con-agua's digest, but
-con-ron and con-leche have no pinned digest: using them trusts the release's
-publisher. A rebuild with the toolchains above reproduces con-leche byte for
-byte. con-ron records its build time and a linker UUID that depends on the
-build directory, so a rebuild matches it except in those bytes and the code
-signature over them. From the engine root, with the downloaded files in
-`$ASSETS`:
+place of the builds above. `build.sh` checks the digest of each: con-agua's
+against `check_link.py`, those of con-ron and con-leche against
+`build_checkers.py`. A rebuild with the toolchains above reproduces all three
+byte for byte. If you do not rebuild them, you trust the release's publisher
+that the executables come from those sources. From the engine root, with the
+downloaded files in `$ASSETS`:
 
 ```bash
 (cd "$ASSETS" && shasum -a 256 -c SHA256SUMS --ignore-missing)

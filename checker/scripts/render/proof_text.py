@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Final
 
 from lean_headers import BOOK_NUMBER, HEADING_WORDS
@@ -127,7 +128,37 @@ class Sentence:
     heading: bool = False
 
 
+@dataclass(frozen=True)
+class StatementSentence:
+    """One laid-out sentence of an Arta statement, keeping its written rows and indentation."""
+    source: str
+    line: int
+
+
+class UnsupportedStatement(ValueError):
+    """A statement or standing preamble uses a construct outside the shapes `scripts/render`
+    reads with certainty. Lane R (`arta-lean render`) reads Lean's own parse."""
+
+    def __init__(self, line: int, reason: str, path: Path | None = None) -> None:
+        self.line = line
+        self.reason = reason
+        self.path = path
+        super().__init__(self._format())
+
+    def _format(self) -> str:
+        prefix = f"{self.path}: " if self.path is not None else ""
+        return f"{prefix}line {self.line}: {self.reason}"
+
+    def locate(self, path: Path) -> None:
+        self.path = path
+        self.args = (self._format(),)
+
+    def __str__(self) -> str:
+        return self._format()
+
+
 ProofItem = Sentence | Quote
+StatementItem = StatementSentence | Sentence | Quote
 
 
 @dataclass(frozen=True)
@@ -585,7 +616,7 @@ class _CommentLayout:
 
 def _literal_continuations(text: str, spans: tuple[Comment, ...],
                            literals: tuple[tuple[int, int], ...]) -> frozenset[int]:
-    intervals = iter(sorted([(span.start, span.end) for span in spans]
+    intervals = iter(sorted([(span.start, span.end) for span in spans if span.kind == "block"]
                             + list(literals)))
     interval = next(intervals, None)
     continuations: set[int] = set()
@@ -656,78 +687,425 @@ def is_proof_heading(text: str) -> bool:
     return text.startswith(("Proof of ", "Proof that "))
 
 
+def _code_column(line: str) -> int:
+    """Column of the first code token on a comment-masked line (`2-concrete-syntax.md:100`)."""
+    return len(line) - len(line.lstrip(" \t"))
+
+
+def _strip_noted_justifications(masked_lines: Sequence[str]) -> tuple[list[str], frozenset[int]]:
+    """Return `masked_lines` without noted-fact (`By …` / `Note …`) justifications, and the row
+    indices belonging to those justifications, using the shared `_declaration_assign` rule."""
+    kept: list[str] = [masked_lines[0]] if masked_lines else []
+    just_rows: set[int] = set()
+    noted_col: int | None = None
+    in_just = False
+    noted_prefix = ""
+    for index in range(1, len(masked_lines)):
+        code = masked_lines[index]
+        stripped = code.strip()
+        if not stripped:
+            kept.append("")
+            continue
+        col = _code_column(code)
+        if noted_col is not None and col <= noted_col:
+            noted_col = None
+            in_just = False
+            noted_prefix = ""
+        if noted_col is None:
+            if re.match(r"^(?:By|Note)\b", stripped):
+                noted_col = col
+                inline = _statement_inline_justification(code, "", already_masked=True)
+                if inline is not None:
+                    kept.append(code[:inline].rstrip())
+                    just_rows.add(index)
+                    in_just = True
+                else:
+                    kept.append(code)
+                    noted_prefix = code + "\n"
+            else:
+                kept.append(code)
+            continue
+        if in_just:
+            kept.append("")
+            just_rows.add(index)
+            continue
+        inline = _statement_inline_justification(code, noted_prefix, already_masked=True)
+        if inline is not None:
+            kept.append(code[:inline].rstrip())
+            just_rows.add(index)
+            in_just = True
+        else:
+            kept.append(code)
+            noted_prefix += code + "\n"
+    return kept, frozenset(just_rows)
+
+
 def _body_start(lines: list[str], start: int, end: int) -> tuple[str, int, str] | None:
     """The header, following line, and comments after the written proof introducer."""
     masked = without_comments("\n".join(lines[start:end])).split("\n")
+    numbered = _numbered_header(lines[start])
+    header_code_lines, noted_just_rows = (
+        _strip_noted_justifications(masked) if numbered else (masked, frozenset()))
     for k in range(start, end):
-        code = masked[k - start]
-        if is_proof_heading(code.strip()) and _numbered_header(lines[start]):
+        idx = k - start
+        code = masked[idx]
+        if is_proof_heading(code.strip()) and numbered:
             header = "\n".join(lines[start:k]).strip()
             return header, k, ""
-        proof_word = code.strip() == "Proof" and _numbered_header(lines[start])
-        proof_term = re.search(r"(:=\s*by)\s*$", code)
+        proof_word = code.strip() == "Proof" and numbered
+        proof_term = None if idx in noted_just_rows else re.search(r"(:=\s*by)\s*$", code)
         if proof_word or proof_term:
             last = [] if proof_word or proof_term is None else [lines[k][:proof_term.start()]]
             header = "\n".join(lines[start:k] + last).strip()
             # Statement-local lets can themselves use `:= by`; only the declaration's
-            # assignment introduces its proof, not one inside a let or a term proof.
+            # assignment introduces its proof, not one inside a let, a noted fact, or a term proof.
             introducer_end = code.index("Proof") + len("Proof") if proof_word else (
                 proof_term.end(1) if proof_term is not None else len(code))
             if proof_word:
-                # A statement's noted fact carries its justification on its own lines, `:= j`, as a
-                # proof's sentence does: not the declaration's assignment.
-                assigned = _declaration_assign(_without_justification_lines(header))
+                # A statement's noted fact carries its justification inline or on deeper lines,
+                # `:= j`, as a proof's sentence does: not the declaration's assignment.
+                assigned = _declaration_assign("\n".join(header_code_lines[:idx]), already_masked=True)
                 return (header, k + 1, lines[k][introducer_end:]) if assigned is None else None
             assert proof_term is not None
-            assignment = _declaration_assign(header + "\n" + proof_term.group(1))
+            prefix_code = "\n".join(header_code_lines[:idx] + [code[:proof_term.start()]])
+            assignment = _declaration_assign(prefix_code + "\n" + proof_term.group(1), already_masked=True)
             if assignment is not None:
-                return (header, k + 1, lines[k][introducer_end:]) if assignment == len(header) + 1 else None
+                return (header, k + 1, lines[k][introducer_end:]) if assignment == len(prefix_code) + 1 else None
     return None
 
 
-def _without_justification_lines(header: str) -> str:
-    """`header` without the justification lines of a statement's noted facts: each later line that
-    begins with `:=`, and the lines after it indented more deeply than that line's sentence."""
-    kept: list[str] = []
-    sentence_column: int | None = None
-    skipping: int | None = None
-    for index, line in enumerate(header.split("\n")):
+def _statement_region(source: str, statement: str, first_line: int) -> tuple[list[str], int]:
+    """The statement's written rows with opening indentation restored, and its 1-based start line."""
+    if not statement.strip():
+        return [], first_line + 1
+    first_nl = source.find("\n")
+    search_from = first_nl + 1 if first_nl >= 0 else 0
+    while True:
+        start = source.find(statement, search_from)
+        if start < 0:
+            return statement.split("\n"), first_line + 1
+        line_start = source.rfind("\n", 0, start) + 1
+        leading = source[line_start:start]
+        if not leading.strip():
+            offset_lines = source.count("\n", 0, line_start)
+            return (leading + statement).split("\n"), first_line + offset_lines
+        search_from = start + 1
+
+
+def _statement_inline_justification(text: str, prefix: str = "", *, already_masked: bool = False) -> int | None:
+    """First top-level `:=` in `text` outside brackets, quotes and `let … := …` formula bindings."""
+    found = _declaration_assign(prefix + text, after=len(prefix), already_masked=already_masked)
+    return None if found is None else found - len(prefix)
+
+
+def _read_inline_justification(source: _Lines, i: int, head: str, column: int) -> tuple[str, int]:
+    """An inline justification `head` starting at `column` on row `i`, plus any following lines
+    indented more deeply than `column`."""
+    lines = [head]
+    j = i + 1
+    while j < len(source.lines) and (not source.lines[j].strip() or _indent(source.lines[j]) > column):
+        lines.append(source.lines[j])
+        j += 1
+    while len(lines) > 1 and not lines[-1].strip():
+        lines.pop()
+    if len(lines) == 1:
+        return head, i + 1
+    tail = [row[column:] if len(row) >= column else row.strip() for row in lines[1:]]
+    return "\n".join([head, *tail]), j
+
+
+_NOTED_GUARD_TOKENS: Final = re.compile(
+    r'"(?:\\.|[^"\\])*"|«[^»]*»|(?<![\w\'.])(?:let|have|letI|haveI|let_fun|suffices)(?![\w\'.])'
+    r'|:=|[()[\]{}⟨⟩⦃⦄⟪⟫]'
+)
+_ASSIGN_GUARD_TOKENS: Final = re.compile(
+    r'"(?:\\.|[^"\\])*"|«[^»]*»|:=|[()[\]{}⟨⟩⦃⦄⟪⟫]'
+)
+_STATEMENT_BINDING_KEYWORDS: Final = frozenset(("let", "have", "letI", "haveI", "let_fun", "suffices"))
+_OTHER_BINDING_KEYWORD: Final = re.compile(r"(?<![\w'.])(?:have|letI|haveI|let_fun|suffices)(?![\w'.])")
+
+
+def check_statement_assigns(source: str, line: int, *, standing: bool = False) -> None:
+    """Refuse top-level `:=` in a non-noted statement or standing outside handled single-line `let`."""
+    masked = without_comments(source)
+    depth = 0
+    for token in _ASSIGN_GUARD_TOKENS.finditer(masked):
+        value = token[0]
+        if value in _OPENING:
+            depth += 1
+        elif value in _CLOSING:
+            depth = max(0, depth - 1)
+        elif depth == 0 and value == ":=":
+            assign_line = line + masked.count("\n", 0, token.start())
+            if standing:
+                raise UnsupportedStatement(
+                    assign_line,
+                    "assignment `:=` in standing preamble is not supported by scripts/render",
+                )
+            line_start = masked.rfind("\n", 0, token.start()) + 1
+            line_end = masked.find("\n", token.end())
+            before = masked[line_start:token.start()]
+            after = masked[token.end():(len(masked) if line_end < 0 else line_end)]
+            let_match = re.search(r"(?<![\w'.])let(?![\w'.])", before)
+            if (let_match is None
+                    or _OTHER_BINDING_KEYWORD.search(before[let_match.end():]) is not None
+                    or re.match(r"\s*by\b", after) is not None):
+                raise UnsupportedStatement(
+                    assign_line,
+                    "statement assignment `:=` outside single-line `let` or brackets is not supported by scripts/render",
+                )
+
+
+def _check_noted_sentence_supported(rows: Sequence[str], comments: _CommentLayout,
+                                    first: int, end: int, base_line: int) -> None:
+    """Refuse noted statement sentences outside the shapes scripts/render reads with certainty."""
+    for k in range(first, end):
+        code = comments.code[k]
+        if code.strip() and _code_column(code) > _indent(rows[k]):
+            raise UnsupportedStatement(
+                base_line + k,
+                "leading block comment in a noted statement sentence is not supported by scripts/render",
+            )
+    masked_joined = "\n".join(comments.code[k] for k in range(first, end))
+    depth = 0
+    has_justification = False
+    for token in _NOTED_GUARD_TOKENS.finditer(masked_joined):
+        value = token[0]
+        if value in _OPENING:
+            depth += 1
+        elif value in _CLOSING:
+            depth = max(0, depth - 1)
+        elif depth == 0 and value == ":=":
+            has_justification = True
+            break
+        elif depth == 0 and value in _STATEMENT_BINDING_KEYWORDS:
+            kw_line = base_line + first + masked_joined.count("\n", 0, token.start())
+            raise UnsupportedStatement(
+                kw_line,
+                f"formula-local `{value}` inside a noted statement sentence is not supported by scripts/render",
+            )
+    if not has_justification:
+        raise UnsupportedStatement(
+            base_line + first,
+            "noted statement sentence without a justification is not supported by scripts/render",
+        )
+
+
+def _read_noted_sentence(rows: list[str], first_line: int) -> Sentence:
+    """Read one layout-bounded noted-fact statement sentence with its justification attached."""
+    source = _Lines(list(rows), first_line)
+    layout: list[ProofLine] = []
+    parts: list[str] = []
+    comments = growing_comments()
+    justification: str | None = None
+    note: str | None = None
+    i = 0
+    while i < len(source.lines):
+        if not source.lines[i].strip():
+            i += 1
+            continue
+        if justification is not None:
+            raise UnsupportedStatement(
+                source.first + i,
+                "comment or trailing code after noted statement justification is not supported by scripts/render",
+            )
+        line = source.lines[i]
         stripped = line.strip()
-        if skipping is not None and stripped and _indent(line) > skipping:
+        prefix = ("\n".join(parts) + "\n") if parts else ""
+        if comments.open:
+            more, comment = _code_and_comment(stripped, prefix)
+            inline = _statement_inline_justification(more, prefix)
+            if inline is None:
+                written = ProofLine(more, _indent(line), source.first + i, comment)
+                next_i = i + 1
+            else:
+                just_text, next_i = _read_inline_justification(
+                    source, i, more[inline:].strip(), _indent(line) + inline)
+                written = ProofLine(more[:inline].rstrip(), _indent(line), source.first + i,
+                                    comment, just_text)
+            layout.append(written)
+            parts.append(written.text)
+            comments.append(written.text + "\n")
+            if written.justification is not None:
+                justification = written.justification
+            i = next_i
             continue
-        skipping = None
-        if index > 0 and stripped.startswith(":=") and sentence_column is not None:
-            skipping = sentence_column
+        if i > 0 and stripped.startswith(":="):
+            justification_column = _indent(line)
+            justification, i = _read_justification(source, i)
+            owner = next(k for k in range(len(layout) - 1, -1, -1) if layout[k].text)
+            layout[owner] = replace(
+                layout[owner], justification=justification,
+                justification_indent=max(0, justification_column - layout[owner].column))
             continue
-        if stripped:
-            sentence_column = _indent(line) if index > 0 else sentence_column
-        kept.append(line)
-    return "\n".join(kept)
+        if stripped.startswith("--"):
+            parts_note = stripped[2:].strip()
+            note = f"{note}; {parts_note}" if note else parts_note
+            layout.append(ProofLine("", _indent(line), source.first + i, parts_note))
+            i += 1
+            continue
+        if stripped.startswith("/-"):
+            start = i
+            block_comment, i, remaining = _docstring(source.lines, i, "/-")
+            source = _Lines(remaining, source.first)
+            layout.append(ProofLine("", _indent(line), source.first + start, block_comment))
+            continue
+        more, comment = _code_and_comment(stripped)
+        inline = _statement_inline_justification(more, prefix)
+        if inline is None:
+            written = ProofLine(more, _indent(line), source.first + i, comment)
+            next_i = i + 1
+        else:
+            just_text, next_i = _read_inline_justification(
+                source, i, more[inline:].strip(), _indent(line) + inline)
+            written = ProofLine(more[:inline].rstrip(), _indent(line), source.first + i,
+                                comment, just_text)
+        layout.append(written)
+        parts.append(written.text)
+        comments.append(written.text + "\n")
+        if written.justification is not None:
+            justification = written.justification
+        if comment and not note:
+            note = comment
+        i = next_i
+    text = " ".join(p for p in parts if p)
+    return Sentence(text, note, justification, first_line, (), tuple(layout))
 
 
-def statement_sentences(source: str, statement: str, first_line: int) -> tuple[ProofItem, ...] | None:
-    """The sentences of a ArtaReader 2 statement whose preamble notes a fact with its justification,
-    read as a proof's sentences are, each justification its sentence's (`_read_sentence`); `None`
-    for a statement without one. `source` is the declaration's source, whose heading line is
-    `first_line`, and `statement` the statement's text after the heading."""
-    rows = source.split("\n")[1:1 + len(statement.split("\n"))]
-    if not any(row.strip().startswith(":=") for row in rows) or not rows:
+def _line_offset(source: str, line_number: int) -> int | None:
+    """Character offset of 1-based `line_number` in `source`, or `None` if out of range."""
+    if line_number < 1:
         return None
-    column = min(_indent(row) for row in rows if row.strip())
-    items, _ = read_block(_Lines(rows, first_line + 1), 0, column)
-    return items
+    offset = 0
+    for _ in range(line_number - 1):
+        nl = source.find("\n", offset)
+        if nl < 0:
+            return None
+        offset = nl + 1
+    return offset
+
+
+def _statement_comment_layout(region_text: str, base_line: int) -> _CommentLayout:
+    """Comment mask and multiline continuations for a statement slice starting at `base_line`."""
+    spans = comments_in(region_text)
+    mask = current_publication_mask()
+    if mask is None:
+        literals = literal_spans(region_text)
+    else:
+        base_offset = _line_offset(mask.source, base_line)
+        end_offset = base_offset + len(region_text) if base_offset is not None else -1
+        if base_offset is not None and mask.source[base_offset:end_offset] == region_text:
+            literals = tuple(
+                (max(0, a - base_offset), min(len(region_text), b - base_offset))
+                for a, b in mask.tokens if b > base_offset and a < end_offset
+            )
+        else:
+            literals = literal_spans(region_text)
+    continuations = _literal_continuations(region_text, spans, literals)
+    return _CommentLayout(tuple(without_comments(region_text, spans).split("\n")), continuations)
+
+
+def statement_sentences(source: str, statement: str, first_line: int) -> tuple[StatementItem, ...]:
+    """Split an Arta statement into its laid-out sentences, keeping aligned `such that` clauses
+    within their structure sentence and attaching justifications only to noted facts."""
+    rows, base_line = _statement_region(source, statement, first_line)
+    if not any(row.strip() for row in rows):
+        return ()
+    comments = _statement_comment_layout("\n".join(rows), base_line)
+    items: list[StatementItem] = []
+    i = 0
+    while i < len(rows):
+        while i < len(rows) and not rows[i].strip():
+            i += 1
+        if i >= len(rows):
+            break
+        line = rows[i]
+        stripped = line.strip()
+        if stripped.startswith("--"):
+            comment_col = _indent(line)
+            start, texts = i, []
+            while i < len(rows) and rows[i].strip().startswith("--") and _indent(rows[i]) == comment_col:
+                texts.append(rows[i].strip()[2:].strip())
+                i += 1
+            text = " ".join(texts)
+            items.append(Quote(text, text.startswith('"'), base_line + start))
+            continue
+        if stripped.startswith(("/--", "/-!")) or (
+                stripped.startswith("/-") and not comments.code[i].strip()):
+            opener = "/--" if stripped.startswith("/--") else "/-!" if stripped.startswith("/-!") else "/-"
+            start = i
+            text, next_i, remaining = _docstring(rows, i, opener)
+            items.append(Quote(text, False, base_line + start))
+            if remaining is not rows:
+                rows = remaining
+                comments = _statement_comment_layout("\n".join(rows), base_line)
+            i = next_i
+            continue
+        first = i
+        sent_col = _code_column(comments.code[first]) if comments.code[first].strip() else _indent(line)
+        first_code = comments.code[first].lstrip()
+        is_structure = bool(re.match(r"^(?:A|An)\s+(?!is\b)", first_code))
+        is_noted = bool(re.match(r"^(?:By|Note)\b", first_code))
+        last_code = first
+        j = first + 1
+        while j < len(rows):
+            if not rows[j].strip():
+                j += 1
+                continue
+            if j not in comments.continuations and rows[j].lstrip().startswith(("/--", "/-!")):
+                break
+            code = comments.code[j]
+            if not code.strip():
+                # Ordinary comment-only lines play no part in layout (2-concrete-syntax.md:99-100).
+                j += 1
+                continue
+            if j in comments.continuations:
+                last_code = j
+                j += 1
+                continue
+            col = _code_column(code)
+            if col > sent_col:
+                last_code = j
+                j += 1
+                continue
+            if col == sent_col and is_structure and re.match(r"^such\s+that(?:\s|$)", code.lstrip()):
+                last_code = j
+                j += 1
+                continue
+            break
+        sent_end = last_code + 1
+        while sent_end < j and sent_end in comments.continuations:
+            sent_end += 1
+        sentence_rows = rows[first:sent_end]
+        if is_noted:
+            _check_noted_sentence_supported(rows, comments, first, sent_end, base_line)
+            items.append(_read_noted_sentence(sentence_rows, base_line + first))
+        else:
+            if re.match(r"^(?:such\s+that|together\s+with|where)\b", first_code):
+                raise UnsupportedStatement(
+                    base_line + first,
+                    f"standalone `{first_code.split()[0]}` clause in statement is not supported by scripts/render",
+                )
+            sentence_text = "\n".join(sentence_rows)
+            check_statement_assigns(sentence_text, base_line + first)
+            items.append(StatementSentence(sentence_text, base_line + first))
+        i = sent_end
+    return tuple(items)
 
 
 _HEADER_TOKENS: Final = re.compile(
     r'"(?:\\.|[^"\\])*"|«[^»]*»|(?<![\w\'.])let(?![\w\'.])|:=|[()[\]{}⟨⟩⦃⦄⟪⟫]|(?m:^[ \t]*\|(?![|>]))')
 
 
-def _declaration_assign(text: str, *, equations: bool = False) -> int | None:
-    """The declaration's `:=`, excluding statement-local lets; optionally its first equation
-    when recovering the header of a declaration with no assignment."""
+def _declaration_assign(text: str, *, equations: bool = False, after: int = 0,
+                        already_masked: bool = False) -> int | None:
+    """The first top-level `:=` at or after `after`, excluding brackets, quotes, and formula-local
+    `let … := …` bindings; optionally the first equation `|` when recovering the header of a
+    declaration with no assignment."""
+    masked = text if already_masked else without_comments(text)
     depth = 0
     lets = 0
-    for token in _HEADER_TOKENS.finditer(without_comments(text)):
+    for token in _HEADER_TOKENS.finditer(masked):
         value = token[0]
         if value in _OPENING:
             depth += 1
@@ -735,12 +1113,12 @@ def _declaration_assign(text: str, *, equations: bool = False) -> int | None:
             depth -= 1
         elif depth == 0 and value == "let":
             lets += 1
-        elif equations and depth == 0 and value.lstrip().startswith("|"):
+        elif equations and depth == 0 and value.lstrip().startswith("|") and token.start() >= after:
             return token.start()
         elif depth == 0 and value == ":=":
             if lets:
                 lets -= 1
-            else:
+            elif token.start() >= after:
                 return token.start()
     return None
 
@@ -972,6 +1350,20 @@ def _read_document(text: str, *, read_options: OptionReader,
                     pass
             c2 = written_keyword in HEADING_WORDS and not legacy
             if c2:
+                if body is None:
+                    decl_col = _indent(declaration_lines[i])
+                    for k in range(i + 1, end):
+                        if k in comments.continuations:
+                            continue
+                        row_code = comments.code[k]
+                        row_stripped = row_code.strip()
+                        if _code_column(row_code) <= decl_col and (
+                                row_stripped == "Proof" or is_proof_heading(row_stripped)):
+                            check_statement_assigns("\n".join(declaration_lines[i + 1:k]), i + 2)
+                            raise UnsupportedStatement(
+                                k + 1,
+                                "unexpected statement construct prevented splitting `Proof` section",
+                            )
                 title = after_name.strip()
                 # A citation may stand on the next line and belongs to the heading.
                 citation = re.match(r"^\(cited:[^\n]+\)\s*", header_source)

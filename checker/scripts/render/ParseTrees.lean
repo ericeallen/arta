@@ -134,7 +134,9 @@ unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution
   -- Use the CLI's frontend: it collects asynchronous errors at each command and
   -- matches Lake's options, including guarded commands that inspect async tasks.
-  let (state, messages, _) ← ArtaCli.elaborate file options (validate := false)
+  -- Lake calls a file in none of its libraries `_unknown`.
+  let module := if setup.name == `_unknown then `_stdin else setup.name
+  let (state, messages, _) ← ArtaCli.elaborate file { module, options } (validate := false)
   if messages.hasErrors then
     for message in messages.toList do
       IO.eprintln (← message.toString)

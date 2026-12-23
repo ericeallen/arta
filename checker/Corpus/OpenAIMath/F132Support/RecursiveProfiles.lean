@@ -22,15 +22,15 @@ structure NestedFamily {H : ℕ} {I : Type}
   accepts_of_le : ∀ {q q' : Fin H} {x}, q ≤ q' → F q' x = true → F q x = true
 
 Lemma NestedFamily.rejects_of_le
-  Let H ∈ ℕ.
-  Let I be a set.
-  Let F : Fin H → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Let q, q' : Fin H.
-  Let x : I → Bool.
-  Suppose q ≤ q'.
-  Suppose F q x = false.
-  Then F q' x = false.
+  Let H ∈ ℕ
+  Let I be a set
+  Let F : Fin H → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Let q, q' : Fin H
+  Let x : I → Bool
+  Suppose q ≤ q'
+  Suppose F q x = false
+  Then F q' x = false
 Proof
   We consider the cases F q' x = false and F q' x = true
     := (Bool.eq_false_or_eq_true (F q' x)).symm
@@ -58,15 +58,15 @@ def jointSensitivity {H : ℕ} {I : Type} [Fintype I]
       jointSensitivityAt (F q) (F q') x else 0
 
 Lemma sensitivityAt_le_sideSensitivity
-  Let H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let F : Fin H → (I → Bool) → Bool.
-  Let b ∈ Bool.
-  Let q : Fin H.
-  Let x : I → Bool.
-  Suppose F q x = b.
-  Then sensitivityAt (F q) x ≤ sideSensitivity F b.
+  Let H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let F : Fin H → (I → Bool) → Bool
+  Let b ∈ Bool
+  Let q : Fin H
+  Let x : I → Bool
+  Suppose F q x = b
+  Then sensitivityAt (F q) x ≤ sideSensitivity F b
 Proof
   We have sensitivityAt (F q) x ≤ (if F q x = b then sensitivityAt (F q) x else 0)
     := by simp only [ite_eq_left ‹F q x = b›, Nat.le_refl]
@@ -77,31 +77,31 @@ Proof
     := le_sup_of_le (by simp only [member_univ]) this
 
 Lemma sideSensitivity_le
-  Let H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let F : Fin H → (I → Bool) → Bool.
-  Let b ∈ Bool.
-  Let B ∈ ℕ.
-  Suppose ∀ q x, F q x = b → sensitivityAt (F q) x ≤ B.
-  Then sideSensitivity F b ≤ B.
+  Let H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let F : Fin H → (I → Bool) → Bool
+  Let b ∈ Bool
+  Let B ∈ ℕ
+  Suppose ∀ q x, F q x = b → sensitivityAt (F q) x ≤ B
+  Then sideSensitivity F b ≤ B
 Proof
   By guarded_sup_le, sideSensitivity F b ≤ B, as desired
     := sup_le (fun q _ ↦ guarded_sup_le
       (fun x _ hx ↦ ‹∀ q x, F q x = b → sensitivityAt (F q) x ≤ B› q x hx))
 
 Lemma jointSensitivityAt_le_jointSensitivity
-  Let H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let F : Fin H → (I → Bool) → Bool.
-  Let b ∈ Bool.
-  Let q, q' : Fin H.
-  Let x : I → Bool.
-  Suppose q < q'.
-  Suppose F q x = b.
-  Suppose F q' x = b.
-  Then jointSensitivityAt (F q) (F q') x ≤ jointSensitivity F b.
+  Let H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let F : Fin H → (I → Bool) → Bool
+  Let b ∈ Bool
+  Let q, q' : Fin H
+  Let x : I → Bool
+  Suppose q < q'
+  Suppose F q x = b
+  Suppose F q' x = b
+  Then jointSensitivityAt (F q) (F q') x ≤ jointSensitivity F b
 Proof
   We have q < q' ∧ F q x = b ∧ F q' x = b
     := ⟨‹q < q'›, ‹F q x = b›, ‹F q' x = b›⟩
@@ -118,15 +118,15 @@ Proof
     := le_sup_of_le (by simp only [member_univ]) this
 
 Lemma jointSensitivity_le
-  Let H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let F : Fin H → (I → Bool) → Bool.
-  Let b ∈ Bool.
-  Let B ∈ ℕ.
+  Let H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let F : Fin H → (I → Bool) → Bool
+  Let b ∈ Bool
+  Let B ∈ ℕ
   Suppose ∀ q q' x, q < q' → F q x = b → F q' x = b →
-        jointSensitivityAt (F q) (F q') x ≤ B.
-  Then jointSensitivity F b ≤ B.
+        jointSensitivityAt (F q) (F q') x ≤ B
+  Then jointSensitivity F b ≤ B
 Proof
   By guarded_sup_le, jointSensitivity F b ≤ B, as desired
     := sup_le (fun q _ ↦ sup_le (fun q' _ ↦ guarded_sup_le
@@ -134,11 +134,11 @@ Proof
         jointSensitivityAt (F q) (F q') x ≤ B› q q' x valid.1 valid.2.1 valid.2.2)))
 
 Lemma jointSensitivityAt_le_left
-  Let I be a set.
-  Suppose Fintype I.
-  Let f, g : (I → Bool) → Bool.
-  Let x : I → Bool.
-  Then jointSensitivityAt f g x ≤ sensitivityAt f x.
+  Let I be a set
+  Suppose Fintype I
+  Let f, g : (I → Bool) → Bool
+  Let x : I → Bool
+  Then jointSensitivityAt f g x ≤ sensitivityAt f x
 Proof
   By card_monotone, it suffices to show that
       (Finset.univ.filter fun i ↦ f (flip x {i}) ≠ f x ∧ g (flip x {i}) ≠ g x) ⊆
@@ -155,22 +155,22 @@ Proof
     := (member_filter (S := Finset.univ) (p := _) (x := i)).mpr this
 
 Lemma jointSensitivityAt_comm
-  Let I be a set.
-  Suppose Fintype I.
-  Let f, g : (I → Bool) → Bool.
-  Let x : I → Bool.
-  Then jointSensitivityAt f g x = jointSensitivityAt g f x.
+  Let I be a set
+  Suppose Fintype I
+  Let f, g : (I → Bool) → Bool
+  Let x : I → Bool
+  Then jointSensitivityAt f g x = jointSensitivityAt g f x
 Proof
   By the definition of jointSensitivityAt, jointSensitivityAt f g x = jointSensitivityAt g f x, as
       desired
     := by rw [jointSensitivityAt, jointSensitivityAt, filter_ext (fun _ _ ↦ and_comm)]
 
 Lemma jointSensitivity_one
-  Let I be a set.
-  Suppose Fintype I.
-  Let F : Fin 1 → (I → Bool) → Bool.
-  Let b ∈ Bool.
-  Then jointSensitivity F b = 0.
+  Let I be a set
+  Suppose Fintype I
+  Let F : Fin 1 → (I → Bool) → Bool
+  Let b ∈ Bool
+  Then jointSensitivity F b = 0
 Proof
   We claim that ∀ q q' : Fin 1, ∀ x : I → Bool, q < q' → F q x = b → F q' x = b →
       jointSensitivityAt (F q) (F q') x ≤ 0

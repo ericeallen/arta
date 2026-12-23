@@ -15,19 +15,19 @@ namespace Paper320
 open Arta.Almanac.Reals
 
 Lemma quantitative_profile_bounds
-  Let d, L, M, r ∈ ℕ.
-  Suppose 0 < M.
-  Suppose ((max r 16 : ℕ) : ℝ) / M ⋅ 3 ^ (d + 1) ≤ 2.
-  Let S, J : ℕ → Bool → ℕ.
-  Suppose S 0 false ≤ L.
-  Suppose S 0 true ≤ L ⋅ M.
-  Suppose J 0 false = 0.
-  Suppose J 0 true = 0.
-  Suppose ∀ n < d, S (n + 1) false ≤ 16 ⋅ S n false + S n true + 3 ⋅ J n true.
-  Suppose ∀ n < d, S (n + 1) true ≤ M ^ 2 ⋅ S n false + r ⋅ S n true.
-  Suppose ∀ n < d, J (n + 1) false ≤ 16 ⋅ S n false + 3 ⋅ J n true.
-  Suppose ∀ n < d, J (n + 1) true ≤ M ^ 2 ⋅ J n false + r ⋅ S n true.
-  Then ∀ n ≤ d, S n false ≤ 2 ⋅ L ⋅ M ^ n ∧ S n true ≤ 2 ⋅ L ⋅ M ^ (n + 1).
+  Let d, L, M, r ∈ ℕ
+  Suppose 0 < M
+  Suppose ((max r 16 : ℕ) : ℝ) / M ⋅ 3 ^ (d + 1) ≤ 2
+  Let S, J : ℕ → Bool → ℕ
+  Suppose S 0 false ≤ L
+  Suppose S 0 true ≤ L ⋅ M
+  Suppose J 0 false = 0
+  Suppose J 0 true = 0
+  Suppose ∀ n < d, S (n + 1) false ≤ 16 ⋅ S n false + S n true + 3 ⋅ J n true
+  Suppose ∀ n < d, S (n + 1) true ≤ M ^ 2 ⋅ S n false + r ⋅ S n true
+  Suppose ∀ n < d, J (n + 1) false ≤ 16 ⋅ S n false + 3 ⋅ J n true
+  Suppose ∀ n < d, J (n + 1) true ≤ M ^ 2 ⋅ J n false + r ⋅ S n true
+  Then ∀ n ≤ d, S n false ≤ 2 ⋅ L ⋅ M ^ n ∧ S n true ≤ 2 ⋅ L ⋅ M ^ (n + 1)
 Proof
   Let ε : ℝ = ((max r 16 : ℕ) : ℝ) / M
   Let u : ℕ → ℝ = fun n ↦ normalizedMax M n (S n false) (S n true)

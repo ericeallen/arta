@@ -16,7 +16,9 @@ derivation assembles has the derivation's goal as its type in the verifier, so a
 rules accept does not fail in the kernel. T2, the outline theorem, says more: at every position of
 an accepted proof, the subterm there proves the goal there, in the context there; every reason is
 met; every continuation uses what it must; and every closer stays within its bounds.
-Both rest on the host contract of Appendix C and on no axiom of their own.
+Both rest on the host contract of Appendix C and on no axiom of their own. As published, clauses of
+that contract contradict one another, so until they are repaired neither theorem says anything
+about Lean ([Chapter 9, §9.4](#94-what-the-theorems-rest-on)).
 
 ## 9.1 Hypotheses
 
@@ -187,9 +189,11 @@ At private commit 3736ceef6, `Audit.lean` prints the axioms on which the proofs 
 the theorem named T2 depend. The dependencies of `verifiedOutline` are outside that audit's
 coverage.
 
-**What remains open for Lean.** The theorems hold of every host that meets Appendix C. Whether Lean
-meets it is a separate question, which Appendix C answers clause by clause under "Status for
-Lean". Three clauses are open there:
+**What remains open for Lean.** The theorems hold of every host that meets Appendix C. As
+published, the clauses of Appendix C on equation marks contradict one another, so no host meets
+them, and until they are repaired the theorems say nothing about Lean. Whether Lean meets the other
+clauses is a separate question, which Appendix C answers clause by clause under "Status for Lean".
+Three of those clauses are open as well:
 
 1. **Unique typing**, which would give H4b, is Conjecture 7 of Carneiro's *Lean4Lean* (TYPES 2025).
 2. **Telescope strengthening**, X3, is its Conjecture 10, with the typed form in Corollary 11(2).

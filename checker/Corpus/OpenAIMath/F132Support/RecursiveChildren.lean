@@ -22,12 +22,12 @@ def rowChildren {k r : ℕ} (T : Tournament k) (label : Fin k → Fin k → Fin 
     (Finset.univ.filter (T.Adj i)).image (fun j ↦ (j, label i j))
 
 Lemma rowChildren_disjoint
-  Let k, r ∈ ℕ.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let i : Fin k.
+  Let k, r ∈ ℕ
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let i : Fin k
   Then Disjoint (Finset.univ.image fun c : Fin r ↦ (i, c))
-        ((Finset.univ.filter (T.Adj i)).image fun j ↦ (j, label i j)).
+        ((Finset.univ.filter (T.Adj i)).image fun j ↦ (j, label i j))
 Proof
   It suffices to show that
       ∀ p ∈ Finset.univ.image (fun c : Fin r ↦ (i, c)),
@@ -51,11 +51,11 @@ Proof
     := (congrArg (T.Adj i) ‹j = i›).mp ‹T.Adj i j›
 
 Lemma rowChildren_card
-  Let k, r ∈ ℕ.
-  Let T : Tournament k.
-  Let label : Fin k → Fin k → Fin r.
-  Let i : Fin k.
-  Then (rowChildren T label i).card = r + (Finset.univ.filter (T.Adj i)).card.
+  Let k, r ∈ ℕ
+  Let T : Tournament k
+  Let label : Fin k → Fin k → Fin r
+  Let i : Fin k
+  Then (rowChildren T label i).card = r + (Finset.univ.filter (T.Adj i)).card
 Proof
   We have (fun c : Fin r ↦ (i, c)) is injective
     := fun _ _ h ↦ congrArg Prod.snd h
@@ -76,11 +76,11 @@ Proof
       exact rowChildren_disjoint T label i
 
 Lemma regular_rowChildren_card
-  Let M, r ∈ ℕ.
-  Let T : RegularTournament M.
-  Let label : Fin (2 ⋅ M ^ 2 + 1) → Fin (2 ⋅ M ^ 2 + 1) → Fin r.
-  Let i : Fin (2 ⋅ M ^ 2 + 1).
-  Then (rowChildren T.toTournament label i).card = r + M ^ 2.
+  Let M, r ∈ ℕ
+  Let T : RegularTournament M
+  Let label : Fin (2 ⋅ M ^ 2 + 1) → Fin (2 ⋅ M ^ 2 + 1) → Fin r
+  Let i : Fin (2 ⋅ M ^ 2 + 1)
+  Then (rowChildren T.toTournament label i).card = r + M ^ 2
 Proof
   By rowChildren_card and RegularTournament.outdegree,
       (rowChildren T.toTournament label i).card = r + M ^ 2, as desired

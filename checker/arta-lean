@@ -2,12 +2,52 @@
 set -eu
 export LEAN_NUM_THREADS=2
 export ARTA_LEAN_CALLER="$(pwd -P)"
-cd "$(dirname "$0")"
+target="$0"
+while [ -L "$target" ]; do
+    link="$(readlink "$target")"
+    case "$link" in
+        /*) target="$link" ;;
+        *) target="$(dirname "$target")/$link" ;;
+    esac
+done
+CHECKER_DIR="$(CDPATH= cd -- "$(dirname "$target")" && pwd -P)"
+export ARTA_LEAN_CHECKER="$CHECKER_DIR"
 if [ "$#" -eq 1 ] && [ "$1" = doctor ]; then
-    exec python3 -I scripts/installed.py doctor
+    exec python3 -I "$CHECKER_DIR/scripts/installed.py" doctor
 fi
-if [ ! -x .lake/build/bin/arta-lean ] || ! command -v lake >/dev/null; then
+if [ ! -x "$CHECKER_DIR/.lake/build/bin/arta-lean" ] || ! command -v lake >/dev/null; then
     echo 'Arta Lean needs Lake and a built checker. Run ./arta-lean doctor in checker/.' >&2
     exit 3
 fi
-exec lake env .lake/build/bin/arta-lean "$@"
+if [ "$#" -eq 1 ] && [ "$1" = replay ] && [ -z "${ARTA_SCOPE_MIGRATION+x}" ]; then
+    printf '%s\n' 'Arta Lean is for cooperative authors. Checking an author file runs its Lean code. Use only files you trust.' >&2
+    cd "$CHECKER_DIR"
+    exec python3 -I "$CHECKER_DIR/scripts/installed.py" replay
+fi
+ws_dir="$ARTA_LEAN_CALLER"
+found_ws=""
+while :; do
+    if [ -f "$ws_dir/lakefile.toml" ] || [ -f "$ws_dir/lakefile.lean" ]; then
+        found_ws="$ws_dir"
+        break
+    fi
+    parent="$(dirname "$ws_dir")"
+    if [ "$parent" = "$ws_dir" ]; then
+        break
+    fi
+    ws_dir="$parent"
+done
+if [ -n "$found_ws" ] && [ "$found_ws" != "$CHECKER_DIR" ]; then
+    cd "$found_ws"
+    exec lake env sh -c '
+        ws_lib="$1/.lake/build/lib/lean"
+        shift
+        if [ -d "$ws_lib" ]; then
+            export LEAN_PATH="$ws_lib${LEAN_PATH:+:$LEAN_PATH}"
+        fi
+        exec "$@"
+    ' _ "$found_ws" "$CHECKER_DIR/.lake/build/bin/arta-lean" "$@"
+else
+    cd "$CHECKER_DIR"
+    exec lake env "$CHECKER_DIR/.lake/build/bin/arta-lean" "$@"
+fi

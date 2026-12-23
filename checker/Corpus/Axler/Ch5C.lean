@@ -12,14 +12,14 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, we apply polynomial functions to operators.
+Throughout, we apply polynomial functions to operators
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 @[junk_condition]
 Theorem linear_factor_product_polynomial
-  Let l : List F.
-  Then (fun z : F ↦ (l.map (fun a ↦ z - a)).prod) is a polynomial.
+  Let l : List F
+  Then (fun z : F ↦ (l.map (fun a ↦ z - a)).prod) is a polynomial
 Proof
   Then (fun z : F ↦ (l.map (fun a ↦ z - a)).prod) is a polynomial, as desired
       using linear_factors_polynomial
@@ -27,31 +27,31 @@ Proof
 
 section OperatorMatrices
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Definition 5.35 operator_matrix (matrix of an operator)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V.
-  Define ℳ(T, v) = matrixOf T v v.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V
+  Define ℳ(T, v) = matrixOf T v v
 
 end OperatorMatrices
 
 Definition 5.37 diagonal (diagonal of a matrix)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  Define diagonal A = fun k ↦ A k k.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  Define diagonal A = fun k ↦ A k k
 
 Definition 5.38 upper_triangular_matrix (upper-triangular matrix)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
-  A is upper triangular iff ∀ j k, k < j → A j k = 0.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
+  A is upper triangular iff ∀ j k, k < j → A j k = 0
 
 section UpperTriangularOperators
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem shifted_operator_apply (subtracting a scalar multiple of the identity)
-  Let T be a linear map from V to V.
-  Let a ∈ F and x ∈ V.
-  Then (T - a • I (V := V)) x = T x - a • x.
+  Let T be a linear map from V to V
+  Let a ∈ F and x ∈ V
+  Then (T - a • I (V := V)) x = T x - a • x
 Proof
   By operator_difference_apply,
       (T - a • I (V := V)) x = T x - (a • I) x
@@ -64,13 +64,13 @@ Proof
     := by rw [‹(T - a • I (V := V)) x = T x - (a • I) x›, this]
 
 Definition upTo (5.39 initial part of a list)
-  Let n ∈ ℕ and v : Fin n → V and k : Fin n.
-  Define upTo v k = fun j : Fin n ↦ if j ≤ k then v j else 0.
+  Let n ∈ ℕ and v : Fin n → V and k : Fin n
+  Define upTo v k = fun j : Fin n ↦ if j ≤ k then v j else 0
 
 Theorem initial_span_member (vectors in an initial part belong to its span)
-  Let n ∈ ℕ and v : Fin n → V and j, k ∈ Fin n.
-  Suppose j ≤ k.
-  Then v j ∈ span (upTo v k).
+  Let n ∈ ℕ and v : Fin n → V and j, k ∈ Fin n
+  Suppose j ≤ k
+  Then v j ∈ span (upTo v k)
 Proof
   By 2.6, upTo v k j ∈ span (upTo v k)
     := (span_smallest (upTo v k)).2.1 j
@@ -78,9 +78,9 @@ Proof
     := by simp only [upTo, ite_eq_left ‹j ≤ k›] at this; exact this
 
 Theorem initial_span_subset (nested initial parts have nested spans)
-  Let n ∈ ℕ and v : Fin n → V and j, k ∈ Fin n.
-  Suppose j ≤ k.
-  Then span (upTo v j) ⊆ span (upTo v k).
+  Let n ∈ ℕ and v : Fin n → V and j, k ∈ Fin n
+  Suppose j ≤ k
+  Then span (upTo v j) ⊆ span (upTo v k)
 Proof
   We claim that ∀ i, upTo v j i ∈ span (upTo v k)
     Let i ∈ Fin n
@@ -105,10 +105,10 @@ Proof
     := (span_smallest (upTo v j)).2.2 _ this ‹∀ i, upTo v j i ∈ span (upTo v k)›
 
 Theorem span_invariant_of_images (a span is invariant when it contains the images of its generators)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose ∀ k, T (v k) ∈ span v.
-  Then (span v) is invariant under T.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose ∀ k, T (v k) ∈ span v
+  Then (span v) is invariant under T
 Proof
   We have (span v) is a subspace of V, and call this hspan
     := (span_smallest v).1
@@ -140,10 +140,10 @@ Proof
     := ⟨hspan, this⟩
 
 Theorem finite_subspace_carrier (a finite-dimensional subspace as a vector space)
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is finite-dimensional.
-  Then (Set.univ : Set U) is finite-dimensional.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is finite-dimensional
+  Then (Set.univ : Set U) is finite-dimensional
 Proof
   Choose n ∈ ℕ such that ∃ v : Fin n → V, v spans U
     := ‹IsFiniteDimensional U›
@@ -186,12 +186,12 @@ Proof
 
 section CarrierBasis
 
-Throughout, let U ⊆ V, and suppose U is a subspace of V.
+Throughout, let U ⊆ V, and suppose U is a subspace of V
 
 Theorem carrier_basis_in_subspace (a subspace basis viewed in the ambient space)
-  Let n ∈ ℕ and b : Fin n → U.
-  Suppose b is a basis of U.
-  Then (fun k ↦ (b k : V)) is a basis of U.
+  Let n ∈ ℕ and b : Fin n → U
+  Suppose b is a basis of U
+  Then (fun k ↦ (b k : V)) is a basis of U
 Proof
   Define v = fun k ↦ (b k : V)
   By subspace_combination_coe,
@@ -232,13 +232,13 @@ Proof
 end CarrierBasis
 
 Theorem 5.39 upper_triangular_conditions (conditions for upper-triangular matrix)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is a basis of V.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is a basis of V
   Then the following are equivalent:
     (a) (ℳ(T, v)) is upper triangular;
     (b) ∀ k, (span (upTo v k)) is invariant under T;
-    (c) ∀ k, T (v k) ∈ span (upTo v k).
+    (c) ∀ k, T (v k) ∈ span (upTo v k)
 Proof
   First suppose (a) holds
     We claim that ∀ k, T (v k) ∈ span (upTo v k)
@@ -333,8 +333,8 @@ Proof
 
 
 Theorem vector_add_subtract (cancelling the last summand)
-  Let x, y ∈ V.
-  Then (x + y) - y = x.
+  Let x, y ∈ V
+  Then (x + y) - y = x
 Proof
   Then (x + y) - y = x + (y + -y)
                      := VectorSpace.associativity x y (-y)
@@ -344,13 +344,13 @@ Proof
                      := VectorSpace.additive_identity x
 
 Definition operator_product (product of a list of operators)
-  Let l ∈ List (LinearMap V V).
-  Define operator_product l = l.foldr (fun R S ↦ R ⋅ S) I.
+  Let l ∈ List (LinearMap V V)
+  Define operator_product l = l.foldr (fun R S ↦ R ⋅ S) I
 
 Theorem linear_map_subtraction (linearity preserves subtraction)
-  Let P be a linear map from V to V.
-  Let x, y ∈ V.
-  Then P (x - y) = P x - P y.
+  Let P be a linear map from V to V
+  Let x, y ∈ V
+  Then P (x - y) = P x - P y
 Proof
   By 1.32, x - y = x + (-1) • y
     := by rw [neg_one_smul y]; exact rfl
@@ -360,9 +360,9 @@ Proof
     := by rw [‹x - y = x + (-1 : F) • y›, this, neg_one_smul (P y)]; exact rfl
 
 Theorem operator_product_append (adjoining the last factor to a product of operators)
-  Let l ∈ List (LinearMap V V).
-  Let S be a linear map from V to V.
-  Then (l ++ [S]).foldr (fun R S ↦ R ⋅ S) I = l.foldr (fun R S ↦ R ⋅ S) I ⋅ S.
+  Let l ∈ List (LinearMap V V)
+  Let S be a linear map from V to V
+  Then (l ++ [S]).foldr (fun R S ↦ R ⋅ S) I = l.foldr (fun R S ↦ R ⋅ S) I ⋅ S
 Proof
   We use induction on l
   Case []
@@ -378,10 +378,10 @@ Proof
         (rs.foldr (fun R S ↦ R ⋅ S) I) S).symm
 
 Theorem operator_zero_on_span (an operator vanishing on a list vanishes on its span)
-  Let P be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose ∀ j, P (v j) = 0.
-  Then ∀ u ∈ span v, P u = 0.
+  Let P be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose ∀ j, P (v j) = 0
+  Then ∀ u ∈ span v, P u = 0
 Proof
   Let u ∈ span v
   Choose a ∈ Fin n → F such that u = ∑ j, a j • v j
@@ -404,12 +404,12 @@ Proof
               := Arta.Almanac.FiniteSums.sum_zero Finset.univ
 
 Theorem upper_triangular_lowers (subtracting a diagonal entry lowers its basis vector)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V and μ : Fin n → F.
-  Suppose v is a basis of V.
-  Suppose (ℳ(T, v)) is upper triangular.
-  Suppose ∀ k, ℳ(T, v) k k = μ k.
-  Then ∀ k, (T - μ k • I (V := V)) (v k) ∈ span (before v k).
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V and μ : Fin n → F
+  Suppose v is a basis of V
+  Suppose (ℳ(T, v)) is upper triangular
+  Suppose ∀ k, ℳ(T, v) k k = μ k
+  Then ∀ k, (T - μ k • I (V := V)) (v k) ∈ span (before v k)
 Proof
   Let k ∈ Fin n
   We claim that ∀ j, k < j → ℳ(T, v) j k • v j = 0
@@ -467,12 +467,12 @@ Proof
     := ⟨c, this⟩
 
 Theorem 5.40 upper_triangular_equation (equation satisfied by operator with upper-triangular matrix)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V and μ : Fin n → F.
-  Suppose v is a basis of V.
-  Suppose (ℳ(T, v)) is upper triangular.
-  Suppose ∀ k, ℳ(T, v) k k = μ k.
-  Then (List.ofFn (fun k ↦ T - μ k • I)).foldr (fun R S ↦ R ⋅ S) I = 0.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V and μ : Fin n → F
+  Suppose v is a basis of V
+  Suppose (ℳ(T, v)) is upper triangular
+  Suppose ∀ k, ℳ(T, v) k k = μ k
+  Then (List.ofFn (fun k ↦ T - μ k • I)).foldr (fun R S ↦ R ⋅ S) I = 0
 Proof
   We have v is a basis of V, and call this hv
     := ‹IsBasis v V›
@@ -581,10 +581,10 @@ Proof
       exact this
 
 Theorem polyApply_linear_factors (a product of linear factors applied to an operator)
-  Let l ∈ List F.
-  Let T be a linear map from V to V.
+  Let l ∈ List F
+  Let T be a linear map from V to V
   Then (fun z : F ↦ (l.map (fun a ↦ z - a)).prod)(T) =
-    (l.map (fun a ↦ T - a • I)).foldr (fun R S ↦ R ⋅ S) I.
+    (l.map (fun a ↦ T - a • I)).foldr (fun R S ↦ R ⋅ S) I
 Proof
   We use induction on l
   Case []
@@ -607,10 +607,10 @@ Proof
       := by rw [this, polyApply_linear_factor, ih]; exact rfl
 
 Theorem carrier_dimension (the dimension of a subspace as a vector space)
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is finite-dimensional.
-  Then dim (Set.univ : Set U) = dim U.
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is finite-dimensional
+  Then dim (Set.univ : Set U) = dim U
 Proof
   By finite_subspace_carrier, (Set.univ : Set U) is finite-dimensional
     := finite_subspace_carrier ‹Subspace U› ‹IsFiniteDimensional U›
@@ -627,10 +627,10 @@ Proof
     := by rw [dim_eq_length ‹IsBasis b U›, this]
 
 Theorem independent_ordered_sublist (an ordered sublist of an independent list is independent)
-  Let n, m ∈ ℕ and v : Fin n → V and e : Fin m → Fin n.
-  Suppose v is linearly independent.
-  Suppose e is strictly increasing.
-  Then (v ∘ e) is linearly independent.
+  Let n, m ∈ ℕ and v : Fin n → V and e : Fin m → Fin n
+  Suppose v is linearly independent
+  Suppose e is strictly increasing
+  Then (v ∘ e) is linearly independent
 Proof
   Suppose for a contradiction that ¬ ((v ∘ e) is linearly independent)
   By 2.19, choose k ∈ Fin m such that (v ∘ e) k ∈ span (before (v ∘ e) k)
@@ -658,9 +658,9 @@ Proof
     := independent_not_mem_before (k := e k) ‹v is linearly independent›
 
 Theorem independent_before (the vectors before a position in an independent list are independent)
-  Let n ∈ ℕ and v : Fin n → V and k ∈ Fin n.
-  Suppose v is linearly independent.
-  Then (before v k) is linearly independent.
+  Let n ∈ ℕ and v : Fin n → V and k ∈ Fin n
+  Suppose v is linearly independent
+  Then (before v k) is linearly independent
 Proof
   Define e = Arta.Almanac.FiniteSets.takeIndex v k
   We claim that e is strictly increasing
@@ -676,12 +676,12 @@ Proof
     := by rw [this]; exact ‹LinIndep (v ∘ e)›
 
 Theorem map_span_into (a linear map carries a span into a subspace containing the images)
-  Let T be a linear map from V to V.
-  Let U ⊆ V.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose U is a subspace of V.
-  Suppose ∀ k, T (v k) ∈ U.
-  Then ∀ x ∈ span v, T x ∈ U.
+  Let T be a linear map from V to V
+  Let U ⊆ V
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose U is a subspace of V
+  Suppose ∀ k, T (v k) ∈ U
+  Then ∀ x ∈ span v, T x ∈ U
 Proof
   Let x ∈ span v
   Choose a : Fin n → F such that x = ∑ k, a k • v k
@@ -706,9 +706,9 @@ Proof
     := by rw [this]; exact ‹(∑ k, T (a k • v k)) ∈ U›
 
 Theorem initial_span_before (an earlier initial span is contained in the span before a later position)
-  Let n ∈ ℕ and v : Fin n → V and j, k ∈ Fin n.
-  Suppose j < k.
-  Then span (upTo v j) ⊆ span (before v k).
+  Let n ∈ ℕ and v : Fin n → V and j, k ∈ Fin n
+  Suppose j < k
+  Then span (upTo v j) ⊆ span (before v k)
 Proof
   We claim that ∀ i, upTo v j i ∈ span (before v k)
     Let i ∈ Fin n
@@ -733,11 +733,11 @@ Proof
     := (span_smallest (upTo v j)).2.2 _ this ‹∀ i, upTo v j i ∈ span (before v k)›
 
 Theorem upper_triangular_diagonal_eigenvalue (each diagonal entry of an upper-triangular matrix is an eigenvalue)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V and k ∈ Fin n.
-  Suppose v is a basis of V.
-  Suppose (ℳ(T, v)) is upper triangular.
-  Then (ℳ(T, v) k k) is an eigenvalue of T.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V and k ∈ Fin n
+  Suppose v is a basis of V
+  Suppose (ℳ(T, v)) is upper triangular
+  Then (ℳ(T, v) k k) is an eigenvalue of T
 Proof
   Define b = before v k
   Define c = Fin.snoc (α := fun _ ↦ V) b (v k)
@@ -859,11 +859,11 @@ Proof
     := ⟨(x : V) - (y : V), ‹(x : V) - (y : V) ≠ 0›, this⟩
 
 Theorem 5.41 eigenvalues_upper_triangular (determination of eigenvalues from upper-triangular matrix)
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v : Fin n → V.
-  Suppose v is a basis of V.
-  Suppose (ℳ(T, v)) is upper triangular.
-  Then ∀ μ : F, μ is an eigenvalue of T ↔ ∃ k, ℳ(T, v) k k = μ.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v : Fin n → V
+  Suppose v is a basis of V
+  Suppose (ℳ(T, v)) is upper triangular
+  Then ∀ μ : F, μ is an eigenvalue of T ↔ ∃ k, ℳ(T, v) k k = μ
 Proof
   We have v is a basis of V, and call this hv
     := ‹IsBasis v V›
@@ -909,9 +909,9 @@ Proof
       := by rw [← ‹ℳ(T, v) k k = μ›]; exact this
 
 Theorem operators_equal (operators agreeing on every vector are equal)
-  Let S and T be linear maps from V to V.
-  Suppose ∀ x : V, S x = T x.
-  Then S = T.
+  Let S and T be linear maps from V to V
+  Suppose ∀ x : V, S x = T x
+  Then S = T
 Proof
   Because (∀ x : V, S x = T x), S.toFun = T.toFun
     := funext ‹∀ x : V, S x = T x›
@@ -920,12 +920,12 @@ Proof
       this
 
 Theorem carrier_initial_span (an initial span in a subspace is an initial span in the ambient space)
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Let n ∈ ℕ.
-  Let b : Fin n → U.
-  Let k ∈ Fin n.
-  Then ∀ x, x ∈ span (upTo b k) → (x : V) ∈ span (upTo (fun j ↦ (b j : V)) k).
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Let n ∈ ℕ
+  Let b : Fin n → U
+  Let k ∈ Fin n
+  Then ∀ x, x ∈ span (upTo b k) → (x : V) ∈ span (upTo (fun j ↦ (b j : V)) k)
 Proof
   Let x
   Suppose x ∈ span (upTo b k)
@@ -958,8 +958,8 @@ Proof
     := ⟨a, this⟩
 
 Lemma vector_sub_add (adding back a subtracted vector)
-  Let x, y ∈ V.
-  Then (x - y) + y = x.
+  Let x, y ∈ V
+  Then (x - y) + y = x
 Proof
   We have -y + y = 0
     := by rw [VectorSpace.commutativity (-y) y]; exact inverse_equation y
@@ -971,9 +971,9 @@ Proof
                      := VectorSpace.additive_identity x
 
 Lemma shifted_range_invariant (the range of T minus a scalar is invariant)
-  Let T be a linear map from V to V.
-  Let a ∈ F.
-  Then (range (T - a • I)) is invariant under T.
+  Let T be a linear map from V to V
+  Let a ∈ F
+  Then (range (T - a • I)) is invariant under T
 Proof
   By linear_factor_polynomial, (fun z : F ↦ z - a) is a polynomial
     := linear_factor_polynomial a
@@ -983,10 +983,10 @@ Proof
     := by rw [polyApply_linear_factor] at this; exact this
 
 Lemma product_zero_on_shifted_range (removing one factor annihilates the range of that factor)
-  Let T be a linear map from V to V.
-  Let a ∈ F and l ∈ List F.
-  Suppose (fun z : F ↦ ((a :: l).map (fun b ↦ z - b)).prod)(T) = 0.
-  Then ∀ u ∈ range (T - a • I (V := V)), (fun z : F ↦ (l.map (fun b ↦ z - b)).prod)(T) u = 0.
+  Let T be a linear map from V to V
+  Let a ∈ F and l ∈ List F
+  Suppose (fun z : F ↦ ((a :: l).map (fun b ↦ z - b)).prod)(T) = 0
+  Then ∀ u ∈ range (T - a • I (V := V)), (fun z : F ↦ (l.map (fun b ↦ z - b)).prod)(T) u = 0
 Proof
   Define p = fun z : F ↦ z - a
   Define q = fun z : F ↦ (l.map (fun b ↦ z - b)).prod
@@ -1015,14 +1015,14 @@ Proof
     := by rw [← ‹(T - a • I (V := V)) v = u›]; exact this
 
 Lemma polynomial_zero_restriction (an annihilating polynomial on a subspace annihilates the restriction)
-  Let T be a linear map from V to V.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is invariant under T.
-  Let p : F → F.
-  Suppose p is a polynomial.
-  Suppose ∀ u ∈ U, p(T) u = 0.
-  Then p(T|_U) = 0.
+  Let T be a linear map from V to V
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is invariant under T
+  Let p : F → F
+  Suppose p is a polynomial
+  Suppose ∀ u ∈ U, p(T) u = 0
+  Then p(T|_U) = 0
 Proof
   We claim that ∀ u : U, p(T|_U) u =
       (0 : LinearMap U U) u
@@ -1040,8 +1040,8 @@ Proof
     := operators_equal this
 
 Lemma initial_span_append_first (initial spans in the first part of an appended list)
-  Let n, m ∈ ℕ and u : Fin n → V and v : Fin m → V and k ∈ Fin n.
-  Then span (upTo u k) ⊆ span (upTo (Fin.append u v) (Fin.castAdd m k)).
+  Let n, m ∈ ℕ and u : Fin n → V and v : Fin m → V and k ∈ Fin n
+  Then span (upTo u k) ⊆ span (upTo (Fin.append u v) (Fin.castAdd m k))
 Proof
   Define W = span (upTo (Fin.append u v) (Fin.castAdd m k))
   By 2.6, W is a subspace of V
@@ -1067,8 +1067,8 @@ Proof
     := (span_smallest (upTo u k)).2.2 W ‹Subspace W› this
 
 Lemma span_before_append_second (the first part lies in every initial span of the second part)
-  Let n, m ∈ ℕ and u : Fin n → V and v : Fin m → V and k ∈ Fin m.
-  Then span u ⊆ span (upTo (Fin.append u v) (Fin.natAdd n k)).
+  Let n, m ∈ ℕ and u : Fin n → V and v : Fin m → V and k ∈ Fin m
+  Then span u ⊆ span (upTo (Fin.append u v) (Fin.natAdd n k))
 Proof
   Define W = span (upTo (Fin.append u v) (Fin.natAdd n k))
   By 2.6, W is a subspace of V
@@ -1085,17 +1085,17 @@ Proof
     := (span_smallest u).2.2 W ‹Subspace W› this
 
 Lemma triangular_basis_extension (extending a triangular basis of the shifted range)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let a ∈ F and U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is invariant under T.
-  Suppose U = range (T - a • I (V := V)).
-  Let m ∈ ℕ and u : Fin m → U.
-  Suppose u is a basis of U.
-  Suppose (ℳ((T|_U), u)) is upper triangular.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let a ∈ F and U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is invariant under T
+  Suppose U = range (T - a • I (V := V))
+  Let m ∈ ℕ and u : Fin m → U
+  Suppose u is a basis of U
+  Suppose (ℳ((T|_U), u)) is upper triangular
   Then ∃ n : ℕ, ∃ v : Fin n → V,
-    v is a basis of V ∧ (ℳ(T, v)) is upper triangular.
+    v is a basis of V ∧ (ℳ(T, v)) is upper triangular
 Proof
   Define b = fun j ↦ (u j : V)
   By carrier_basis_in_subspace, b is a basis of U
@@ -1159,9 +1159,9 @@ Proof
     := ⟨m + r, v, hv, this⟩
 
 Lemma one_annihilator_zero_space (the constant one annihilates only the zero space)
-  Let T be a linear map from V to V.
-  Suppose (fun _ : F ↦ 1)(T) = 0.
-  Then ∀ x : V, x = 0.
+  Let T be a linear map from V to V
+  Suppose (fun _ : F ↦ 1)(T) = 0
+  Then ∀ x : V, x = 0
 Proof
   By polyApply_constant, (fun _ : F ↦ 1)(T) = 1 • I
     := polyApply_constant T 1
@@ -1176,12 +1176,12 @@ Proof
     := by rw [← map_id_spec x, ‹I = 0›]; exact map_zero_spec x
 
 Lemma triangular_of_linear_factors (an annihilating product gives a triangular basis)
-  Let l ∈ List F.
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Suppose (fun z : F ↦ (l.map (fun a ↦ z - a)).prod)(T) = 0.
+  Let l ∈ List F
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Suppose (fun z : F ↦ (l.map (fun a ↦ z - a)).prod)(T) = 0
   Then ∃ n : ℕ, ∃ v : Fin n → V,
-    v is a basis of V ∧ (ℳ(T, v)) is upper triangular.
+    v is a basis of V ∧ (ℳ(T, v)) is upper triangular
 Proof
   We use induction on l, for every V
   Case nil
@@ -1231,11 +1231,11 @@ Proof
         ‹Subspace U› ‹invariant_subspace U T› rfl this.1 this.2
 
 Theorem 5.44 upper_triangular_iff (necessary and sufficient condition to have an upper-triangular matrix)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
   Then (∃ n : ℕ, ∃ v : Fin n → V,
     v is a basis of V ∧ (ℳ(T, v)) is upper triangular) ↔
-      ∃ m : ℕ, ∃ μ : Fin m → F, ∀ z : F, minimalPolynomial T z = ∏ k, (z - μ k).
+      ∃ m : ℕ, ∃ μ : Fin m → F, ∀ z : F, minimalPolynomial T z = ∏ k, (z - μ k)
 Proof
   First suppose ∃ n : ℕ, ∃ v : Fin n → V,
       v is a basis of V ∧ (ℳ(T, v)) is upper triangular
@@ -1304,11 +1304,11 @@ Proof
 end UpperTriangularOperators
 
 Theorem 5.47 complex_upper_triangular (if F = ℂ, then every operator on V has an upper-triangular matrix)
-  Let W be a vector space over ℂ.
-  Suppose W is finite-dimensional.
-  Let T be a linear map from W to W.
+  Let W be a vector space over ℂ
+  Suppose W is finite-dimensional
+  Let T be a linear map from W to W
   Then ∃ n : ℕ, ∃ v : Fin n → W,
-    v is a basis of W ∧ (ℳ(T, v)) is upper triangular.
+    v is a basis of W ∧ (ℳ(T, v)) is upper triangular
 Proof
   By minimalPolynomial_factors, choose m ∈ ℕ such that ∃ μ : Fin m → ℂ,
       (∀ z : ℂ, minimalPolynomial T z = ∏ k, (z - μ k)) ∧

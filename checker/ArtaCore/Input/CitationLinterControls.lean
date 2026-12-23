@@ -23,8 +23,8 @@ section
 
 #guard_msgs in
 Theorem identity (cited: Basics, Theorem 1)
-  Let n ∈ ℕ.
-  Then n = n.
+  Let n ∈ ℕ
+  Then n = n
 
 variable [Extra]
 
@@ -38,7 +38,7 @@ Note: This linter can be disabled with `set_option linter.concreteInstances fals
 #guard_msgs in
 open Nat in
 Theorem mixed
-  Extra.token = Extra.token.
+  Extra.token = Extra.token
 Proof
   By identity, Extra.token = Extra.token, as desired
     := identity Extra.token
@@ -46,7 +46,7 @@ Proof
 #guard_msgs in
 set_option linter.concreteInstances false in
 Theorem silenced
-  Extra.token = Extra.token.
+  Extra.token = Extra.token
 Proof
   By identity, Extra.token = Extra.token, as desired
     := identity Extra.token
@@ -63,7 +63,7 @@ Note: This linter can be disabled with `set_option linter.concreteInstances fals
 #guard_msgs in
 set_option linter.concreteInstances true in
 Theorem enabled
-  Extra.token = Extra.token.
+  Extra.token = Extra.token
 Proof
   By identity, Extra.token = Extra.token, as desired
     := identity Extra.token

@@ -2,7 +2,7 @@
  "surfaceChecked": true,
  "stage": "complete",
  "sourceNodes": 5,
- "recordCommit": "57bb6353facee7a419cb60fa40a4d533472fd5f3",
+ "recordCommit": "d19c46b7e7d2f3825cde1cb9a915d212dd34405d",
  "proof": "orthogonality_zero",
  "parsed": true,
  "mutationRejected": true,
@@ -13,13 +13,13 @@
  "kernelChecked": true,
  "kernelCalls": 3860,
  "interfaceSeeds": ["Corpus.Axler.inner_basic", "Corpus.Axler.inner_definite"],
- "inputBytes": 381,
+ "inputBytes": 380,
  "headingMutationRejected": true,
  "headingMutationError":
  "parsed heading differs from the frozen theorem type: (¬∀ (v : V), Corpus.Axler.IsOrthogonal 0 v) ∧\n  ∀ (v : V),\n    Corpus.Axler.IsOrthogonal v v ↔\n      v = 0 versus (∀ (v : V), Corpus.Axler.IsOrthogonal 0 v) ∧ ∀ (v : V), Corpus.Axler.IsOrthogonal v v ↔ v = 0",
  "headingChecked": true,
- "elapsedMs": 45203,
+ "elapsedMs": 115299,
  "coreRevision": "1.0",
  "coreChecked": true,
  "checkedSource":
- "Theorem 6.11 orthogonality_zero (orthogonality and zero)\n  the following hold:\n    (a) ∀ v : V, 0 is orthogonal to v;\n    (b) ∀ v : V, v is orthogonal to v ↔ v = 0.\nProof of (a)\n  Let v ∈ V\n  By 6.6, 0 is orthogonal to v, as desired\n    := inner_basic.2.1 v\nProof of (b)\n  Let v ∈ V\n  By inner_definite, v is orthogonal to v ↔ v = 0, as desired\n    := inner_definite v\n"}
+ "Theorem 6.11 orthogonality_zero (orthogonality and zero)\n  the following hold:\n    (a) ∀ v : V, 0 is orthogonal to v;\n    (b) ∀ v : V, v is orthogonal to v ↔ v = 0\nProof of (a)\n  Let v ∈ V\n  By 6.6, 0 is orthogonal to v, as desired\n    := inner_basic.2.1 v\nProof of (b)\n  Let v ∈ V\n  By inner_definite, v is orthogonal to v ↔ v = 0, as desired\n    := inner_definite v\n"}

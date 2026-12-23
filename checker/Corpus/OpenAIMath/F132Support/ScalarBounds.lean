@@ -13,13 +13,13 @@ namespace Paper320
 open Arta.Almanac.Reals
 
 Lemma geometric_error_le
-  Let d, n ∈ ℕ.
-  Suppose n ≤ d.
-  Let ε, L ∈ ℝ.
-  Suppose 0 ≤ ε.
-  Suppose 0 ≤ L.
-  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2.
-  Then (3 / 2) ⋅ ε ⋅ L ⋅ (3 ^ n - 1) ≤ L.
+  Let d, n ∈ ℕ
+  Suppose n ≤ d
+  Let ε, L ∈ ℝ
+  Suppose 0 ≤ ε
+  Suppose 0 ≤ L
+  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2
+  Then (3 / 2) ⋅ ε ⋅ L ⋅ (3 ^ n - 1) ≤ L
 Proof
   By power_monotone, (3 : ℝ) ^ (n + 1) ≤ 3 ^ (d + 1)
     := power_monotone (by norm_num) (by omega)
@@ -37,17 +37,17 @@ Proof
     := by nlinarith [multiply_nonnegative ‹0 ≤ ε› ‹0 ≤ L›]
 
 Lemma coupled_profiles_bound
-  Let d ∈ ℕ.
-  Let u, v : ℕ → ℝ.
-  Let ε, L ∈ ℝ.
-  Suppose 0 ≤ ε.
-  Suppose 0 ≤ L.
-  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2.
-  Suppose u 0 ≤ L.
-  Suppose v 0 ≤ 0.
-  Suppose ∀ n < d, u (n + 1) ≤ (1 + ε) ⋅ u n + 3 ⋅ v n.
-  Suppose ∀ n < d, v (n + 1) ≤ ε ⋅ u n + 3 ⋅ v n.
-  Then ∀ n ≤ d, u n ≤ 2 ⋅ L ∧ v n ≤ ε ⋅ L ⋅ (3 ^ n - 1).
+  Let d ∈ ℕ
+  Let u, v : ℕ → ℝ
+  Let ε, L ∈ ℝ
+  Suppose 0 ≤ ε
+  Suppose 0 ≤ L
+  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2
+  Suppose u 0 ≤ L
+  Suppose v 0 ≤ 0
+  Suppose ∀ n < d, u (n + 1) ≤ (1 + ε) ⋅ u n + 3 ⋅ v n
+  Suppose ∀ n < d, v (n + 1) ≤ ε ⋅ u n + 3 ⋅ v n
+  Then ∀ n ≤ d, u n ≤ 2 ⋅ L ∧ v n ≤ ε ⋅ L ⋅ (3 ^ n - 1)
 Proof
   By power_positive, (0 : ℝ) < 3 ^ (d + 1)
     := power_positive (n := d + 1) (by norm_num)
@@ -80,12 +80,12 @@ arta_book
 
 
 Lemma epsilon_choice
-  Let d, M ∈ ℕ.
-  Suppose 1 ≤ d.
-  Suppose 9 ^ (d + 1) ≤ M.
+  Let d, M ∈ ℕ
+  Suppose 1 ≤ d
+  Suppose 9 ^ (d + 1) ≤ M
   Then ((max (Nat.ceil (Real.sqrt M)) 16 : ℕ) : ℝ) / M ≤
         2 / Real.sqrt M ∧
-      2 / Real.sqrt M ≤ 2 / 3 ^ (d + 1).
+      2 / Real.sqrt M ≤ 2 / 3 ^ (d + 1)
 Proof
   By power_monotone, (9 : ℝ) ^ 2 ≤ 9 ^ (d + 1)
     := power_monotone (by norm_num) (by omega)
@@ -139,31 +139,31 @@ Proof
     := ⟨‹max (Nat.ceil (Real.sqrt M)) 16 / M ≤ 2 / Real.sqrt M›, this⟩
 
 Lemma geometric_error_le
-  Let d, n ∈ ℕ.
-  Suppose n ≤ d.
-  Let ε, L ∈ ℝ.
-  Suppose 0 ≤ ε.
-  Suppose 0 ≤ L.
-  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2.
-  Then (3 / 2) ⋅ ε ⋅ L ⋅ (3 ^ n - 1) ≤ L.
+  Let d, n ∈ ℕ
+  Suppose n ≤ d
+  Let ε, L ∈ ℝ
+  Suppose 0 ≤ ε
+  Suppose 0 ≤ L
+  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2
+  Then (3 / 2) ⋅ ε ⋅ L ⋅ (3 ^ n - 1) ≤ L
 Proof
   By OAI.Paper320.geometric_error_le,
       (3 / 2) ⋅ ε ⋅ L ⋅ (3 ^ n - 1) ≤ L, as desired
     := OAI.Paper320.geometric_error_le (d := d) (n := n) (ε := ε) (L := L) ‹n ≤ d› ‹0 ≤ ε› ‹0 ≤ L› ‹ε ⋅ 3 ^ (d + 1) ≤ 2›
 
 Lemma strengthened_profile_bound
-  Let d ∈ ℕ.
-  Let u, v : ℕ → ℝ.
-  Let ε, L ∈ ℝ.
-  Suppose 0 ≤ ε.
-  Suppose 0 ≤ L.
-  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2.
-  Suppose u 0 ≤ L.
-  Suppose v 0 ≤ 0.
-  Suppose ∀ n < d, u (n + 1) ≤ (1 + ε) ⋅ u n + 3 ⋅ v n.
-  Suppose ∀ n < d, v (n + 1) ≤ ε ⋅ u n + 3 ⋅ v n.
+  Let d ∈ ℕ
+  Let u, v : ℕ → ℝ
+  Let ε, L ∈ ℝ
+  Suppose 0 ≤ ε
+  Suppose 0 ≤ L
+  Suppose ε ⋅ 3 ^ (d + 1) ≤ 2
+  Suppose u 0 ≤ L
+  Suppose v 0 ≤ 0
+  Suppose ∀ n < d, u (n + 1) ≤ (1 + ε) ⋅ u n + 3 ⋅ v n
+  Suppose ∀ n < d, v (n + 1) ≤ ε ⋅ u n + 3 ⋅ v n
   Then ∀ n ≤ d, u n ≤ L + (3 / 2) ⋅ ε ⋅ L ⋅ (3 ^ n - 1) ∧
-        v n ≤ ε ⋅ L ⋅ (3 ^ n - 1).
+        v n ≤ ε ⋅ L ⋅ (3 ^ n - 1)
 Proof
   By power_positive, (0 : ℝ) < 3 ^ (d + 1)
     := power_positive (n := d + 1) (by norm_num)
@@ -187,17 +187,17 @@ Proof
     := ⟨‹u n ≤ L + (3 / 2) ⋅ ε ⋅ L ⋅ (3 ^ n - 1)›, this⟩
 
 Lemma quantitative_normalized_profile_bound
-  Let d ∈ ℕ.
-  Let u, v : ℕ → ℝ.
-  Let ε, L ∈ ℝ.
-  Suppose 0 ≤ ε.
-  Suppose 0 ≤ L.
-  Suppose ε ≤ 2 / 3 ^ (d + 1).
-  Suppose u 0 ≤ L.
-  Suppose v 0 ≤ 0.
-  Suppose ∀ n < d, u (n + 1) ≤ (1 + ε) ⋅ u n + 3 ⋅ v n.
-  Suppose ∀ n < d, v (n + 1) ≤ ε ⋅ u n + 3 ⋅ v n.
-  Then ∀ n ≤ d, u n ≤ 2 ⋅ L ∧ v n ≤ ε ⋅ L ⋅ (3 ^ n - 1).
+  Let d ∈ ℕ
+  Let u, v : ℕ → ℝ
+  Let ε, L ∈ ℝ
+  Suppose 0 ≤ ε
+  Suppose 0 ≤ L
+  Suppose ε ≤ 2 / 3 ^ (d + 1)
+  Suppose u 0 ≤ L
+  Suppose v 0 ≤ 0
+  Suppose ∀ n < d, u (n + 1) ≤ (1 + ε) ⋅ u n + 3 ⋅ v n
+  Suppose ∀ n < d, v (n + 1) ≤ ε ⋅ u n + 3 ⋅ v n
+  Then ∀ n ≤ d, u n ≤ 2 ⋅ L ∧ v n ≤ ε ⋅ L ⋅ (3 ^ n - 1)
 Proof
   By power_positive, (0 : ℝ) < 3 ^ (d + 1)
     := power_positive (n := d + 1) (by norm_num)

@@ -19,14 +19,14 @@ attribute [local instance] Arta.Almanac.Normed.toNormedSpace
 /-- A compatible Hermitian form on the declared normed vector space, conjugate-linear in the
 first argument and linear in the second (Mathlib's convention; Axler's is the reverse). -/
 Definition InnerProductStructure (inner product space)
-  Let F be ℝ or ℂ.
+  Let F be ℝ or ℂ
   An inner product space over F is a normed space V over F together with
     an inner product, written ⟪u, v⟫ ∈ F, for u, v ∈ V,
   such that
     (norm compatibility) for all v ∈ V, ‖v‖ ^ 2 = RCLike.re (⟪v, v⟫);
     (conjugate symmetry) for all u, v ∈ V, star (⟪v, u⟫) = ⟪u, v⟫;
     (additivity) for all u, v, w ∈ V, (⟪u + v, w⟫ : F) = ⟪u, w⟫ + ⟪v, w⟫;
-    (conjugate homogeneity) for all a ∈ F and u, v ∈ V, (⟪a • u, v⟫ : F) = star a ⋅ ⟪u, v⟫.
+    (conjugate homogeneity) for all a ∈ F and u, v ∈ V, (⟪a • u, v⟫ : F) = star a ⋅ ⟪u, v⟫
 
 end Structures
 
@@ -51,67 +51,67 @@ noncomputable def toMathlib {F V : Type*} [RCLike F] [InnerProductStructure V F]
     add_left := InnerProductStructure.additivity
     smul_left := fun u v a => InnerProductStructure.conjugate_homogeneity a u v }
 
-Throughout, let F be ℝ or ℂ, and let V be an inner product space over F.
+Throughout, let F be ℝ or ℂ, and let V be an inner product space over F
 
 Definition orthogonal
-  Let u, v ∈ V.
-  u is orthogonal to v iff (⟪u, v⟫ : F) = 0.
+  Let u, v ∈ V
+  u is orthogonal to v iff (⟪u, v⟫ : F) = 0
 
 Definition orthonormal
-  Let I be a set.
-  Let v : I → V.
-  v is orthonormal iff Orthonormal F v.
+  Let I be a set
+  Let v : I → V
+  v is orthonormal iff Orthonormal F v
 
 /-- Conjugate symmetry of the inner product. -/
 Theorem inner_symmetry
-  Let u, v ∈ V.
-  Then star (⟪v, u⟫ : F) = ⟪u, v⟫.
+  Let u, v ∈ V
+  Then star (⟪v, u⟫ : F) = ⟪u, v⟫
 Proof
   Then star (⟪v, u⟫ : F) = ⟪u, v⟫, as desired
     := inner_conj_symm (𝕜 := F) u v
 
 Theorem inner_add
-  Let u, v, w ∈ V.
-  Then (⟪u + v, w⟫ : F) = ⟪u, w⟫ + ⟪v, w⟫.
+  Let u, v, w ∈ V
+  Then (⟪u + v, w⟫ : F) = ⟪u, w⟫ + ⟪v, w⟫
 Proof
   Then (⟪u + v, w⟫ : F) = ⟪u, w⟫ + ⟪v, w⟫, as desired
     := inner_add_left (𝕜 := F) u v w
 
 /-- Conjugate linearity in the first argument (Mathlib's convention; Axler's is the reverse). -/
 Theorem inner_scalar
-  Let a ∈ F and u, v ∈ V.
-  Then (⟪a • u, v⟫) = star a ⋅ ⟪u, v⟫.
+  Let a ∈ F and u, v ∈ V
+  Then (⟪a • u, v⟫) = star a ⋅ ⟪u, v⟫
 Proof
   Then (⟪a • u, v⟫) = star a ⋅ ⟪u, v⟫, as desired
     := inner_smul_left (𝕜 := F) u v a
 
 Theorem inner_self_zero_iff
-  Let v ∈ V.
-  Then (⟪v, v⟫ : F) = 0 ↔ v = 0.
+  Let v ∈ V
+  Then (⟪v, v⟫ : F) = 0 ↔ v = 0
 Proof
   Then (⟪v, v⟫ : F) = 0 ↔ v = 0, as desired
     := inner_self_eq_zero (𝕜 := F) (x := v)
 
 Theorem cauchy_schwarz
-  Let u, v ∈ V.
-  Then ‖(⟪u, v⟫ : F)‖ ≤ ‖u‖ ⋅ ‖v‖.
+  Let u, v ∈ V
+  Then ‖(⟪u, v⟫ : F)‖ ≤ ‖u‖ ⋅ ‖v‖
 Proof
   Then ‖(⟪u, v⟫ : F)‖ ≤ ‖u‖ ⋅ ‖v‖, as desired
     := norm_inner_le_norm (𝕜 := F) u v
 
 Theorem orthogonal_symmetry
-  Let u, v ∈ V.
-  Suppose u is orthogonal to v.
-  Then v is orthogonal to u.
+  Let u, v ∈ V
+  Suppose u is orthogonal to v
+  Then v is orthogonal to u
 Proof
   Because u is orthogonal to v, v is orthogonal to u, as desired
     := (inner_eq_zero_symm (𝕜 := F) (x := u) (y := v)).mp (‹u is orthogonal to v›)
 
 Theorem orthonormal_unit
-  Let I be a set.
-  Let v : I → V and i ∈ I.
-  Suppose v is orthonormal.
-  Then ‖v i‖ = 1.
+  Let I be a set
+  Let v : I → V and i ∈ I
+  Suppose v is orthonormal
+  Then ‖v i‖ = 1
 Proof
   Because v is orthonormal, ‖v i‖ = 1, as desired
     := (‹v is orthonormal›).norm_eq_one i

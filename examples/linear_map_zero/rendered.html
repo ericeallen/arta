@@ -496,8 +496,8 @@ body {
 <main>
 <section class="result" id="linear_map_zero">
 <h2><span class="title">Theorem 3.10 <span class="lean-name">linear_map_zero</span> (linear maps take 0 to 0)</span></h2>
-<div class="stmt"> <div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Let <span class="m" title="T"><math><mi>T</mi></math></span> be a linear map from V to W.</span></div></div>
-<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Then <span class="m" title="T 0 = 0"><math><mrow><mi>T</mi><mspace width="0.1667em"></mspace><mn>0</mn><mo>=</mo><mn>0</mn></mrow></math></span>.</span></div></div></div>
+<div class="stmt"> <div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Let <span class="m" title="T"><math><mi>T</mi></math></span> be a linear map from V to W</span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Then <span class="m" title="T 0 = 0"><math><mrow><mi>T</mi><mspace width="0.1667em"></mspace><mn>0</mn><mo>=</mo><mn>0</mn></mrow></math></span></span></div></div></div>
 <div class="proof"><p class="proof-head">Proof</p>
 <div class="blk" style="margin-left: 2ch"><div class="proof-line" style="margin-left: 0ch"><div class="s" id="L5"><span class="txt">Define <span class="m" title="z = T 0"><math><mrow><mi>z</mi><mo>=</mo><mi>T</mi><mspace width="0.1667em"></mspace><mn>0</mn></mrow></math></span></span></div></div>
 <div class="proof-line" style="margin-left: 0ch"><div class="s" id="L6"><input type="checkbox" class="jt" id="j6" aria-label="Justification for line 6"><label class="jl" for="j6" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="z = T (0 + 0)"><math><mrow><mi>z</mi><mo>=</mo><mi>T</mi><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>0</mn><mo>+</mo><mn>0</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span><pre class="just">:= rw [VectorSpace.additive_identity (F := F) (0 : V)]</pre></div></div>
@@ -506,8 +506,8 @@ body {
 <div class="proof-line" style="margin-left: 0ch"><div class="s" id="L12"><input type="checkbox" class="jt" id="j12" aria-label="Justification for line 12"><label class="jl" for="j12" title="Show the justification">⊢</label><span class="txt">Hence <span class="m" title="T 0 = 0"><math><mrow><mi>T</mi><mspace width="0.1667em"></mspace><mn>0</mn><mo>=</mo><mn>0</mn></mrow></math></span>, as desired</span><pre class="just">:= rw [inverse_equation (F := F) (V := W), VectorSpace.associativity (F := F) (V := W), inverse_equation (F := F) (V := W), VectorSpace.additive_identity (F := F) (V := W), this.symm]</pre></div></div></div>
 <p class="qed">∎</p></div>
 <details class="src"><summary>Lean source (line 1)</summary><pre>Theorem 3.10 linear_map_zero (linear maps take 0 to 0)
-  Let T be a linear map from V to W.
-  Then T 0 = 0.
+  Let T be a linear map from V to W
+  Then T 0 = 0
 Proof
   Define z = T 0
   We have z = T (0 + 0)

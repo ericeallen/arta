@@ -14,50 +14,50 @@ namespace Corpus.OpenAIMath.F049Book
 
 arta_book
 
-Throughout, let B be a commutative ring.
+Throughout, let B be a commutative ring
 
 Definition S
-  Let H, U, V, W ∈ B.
+  Let H, U, V, W ∈ B
   Define S H U V W =
-    2 ⋅ U ^ 3 ⋅ V + 3 ⋅ U ^ 4 ⋅ W + H ⋅ (V ^ 2 - 3 ⋅ U ^ 2 ⋅ W ^ 2) + H ^ 2 ⋅ W ^ 3.
+    2 ⋅ U ^ 3 ⋅ V + 3 ⋅ U ^ 4 ⋅ W + H ⋅ (V ^ 2 - 3 ⋅ U ^ 2 ⋅ W ^ 2) + H ^ 2 ⋅ W ^ 3
 
 Definition lifting_ideal
-  Let h, x, y, s ∈ B.
+  Let h, x, y, s ∈ B
   Define I(h, x, y, s) = Ideal.span
     {(X 0 ^ 3 + C h ⋅ X 1 - C x : MvPolynomial (Fin 3) B), -X 0 ^ 2 + C h ⋅ X 2 - C y,
-      S (C h) (X 0) (X 1) (X 2) - C s}.
+      S (C h) (X 0) (X 1) (X 2) - C s}
 
 Definition lifting_algebra
-  Let h, x, y, s ∈ B.
-  Define C(h, x, y, s) = MvPolynomial (Fin 3) B ⧸ I(h, x, y, s).
+  Let h, x, y, s ∈ B
+  Define C(h, x, y, s) = MvPolynomial (Fin 3) B ⧸ I(h, x, y, s)
 
 Definition linear_relation
-  Let h, x, y ∈ B.
-  Define r(h, x, y) = (C h ⋅ X 1 - C y ⋅ X 0 - C x : MvPolynomial (Fin 2) B).
+  Let h, x, y ∈ B
+  Define r(h, x, y) = (C h ⋅ X 1 - C y ⋅ X 0 - C x : MvPolynomial (Fin 2) B)
 
 Definition plane_algebra
-  Let h, x, y ∈ B.
-  Define A(h, x, y) = MvPolynomial (Fin 2) B ⧸ Ideal.span {r(h, x, y)}.
+  Let h, x, y ∈ B
+  Define A(h, x, y) = MvPolynomial (Fin 2) B ⧸ Ideal.span {r(h, x, y)}
 
 Definition linear_ideal
-  Let h, x, y, s ∈ B.
+  Let h, x, y, s ∈ B
   Define J(h, x, y, s) = Ideal.span
     {(C h ⋅ X 1 - C y ⋅ X 0 - C x : MvPolynomial (Fin 3) B), C h ⋅ X 2 - C y - X 0 ^ 2,
-      C y ^ 2 ⋅ X 2 - C s + C h ⋅ X 1 ^ 2 - 2 ⋅ X 0 ⋅ C y ⋅ X 1}.
+      C y ^ 2 ⋅ X 2 - C s + C h ⋅ X 1 ^ 2 - 2 ⋅ X 0 ⋅ C y ⋅ X 1}
 
 Definition linear_algebra
-  Let h, x, y, s ∈ B.
-  Define D(h, x, y, s) = MvPolynomial (Fin 3) B ⧸ J(h, x, y, s).
+  Let h, x, y, s ∈ B
+  Define D(h, x, y, s) = MvPolynomial (Fin 3) B ⧸ J(h, x, y, s)
 
 attribute [reducible] lifting_algebra plane_algebra linear_algebra
 
 section Lifting
 
 Lemma 2.1 lift (elementary lifting lemma)
-  Let h, x, y, s ∈ B.
-  Suppose x ^ 2 + y ^ 3 = h ⋅ s.
-  Suppose Ideal.span {h, y} = ⊤.
-  Then Nonempty (C(h, x, y, s) ≃ₐ[B] Polynomial B).
+  Let h, x, y, s ∈ B
+  Suppose x ^ 2 + y ^ 3 = h ⋅ s
+  Suppose Ideal.span {h, y} = ⊤
+  Then Nonempty (C(h, x, y, s) ≃ₐ[B] Polynomial B)
 Proof
   Recall x ^ 2 + y ^ 3 = h ⋅ s, and call this cusp
     := ‹x ^ 2 + y ^ 3 = h ⋅ s›

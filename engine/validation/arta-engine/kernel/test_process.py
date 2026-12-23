@@ -241,11 +241,12 @@ def main() -> None:
             fixed = [f"PATH={toolchain}/bin:/usr/bin:/bin".encode(), f"LEAN_SYSROOT={toolchain}".encode(),
                      b"LEAN_NUM_THREADS=2", b"LEAN_ABORT_ON_PANIC=1"]
             envp = root / "envp"
+            scratch = b"TMPDIR=" + os.fsencode(root)
             for label, inherited in (
                 ("an entry without '='", [b"NOEQ_ARTA_PROBE", b"PATH=/evil/bin", b"HOME=/evil/home",
                                           b"LEAN_PATH=/evil/lean", b"LEAN_NUM_THREADS=64", b"DUP_ARTA=1",
                                           b"DUP_ARTA=2", b"TMPDIR=."]),
-                ("a name that is not UTF-8 and an empty name", [b"ARTA_KERNEL_\xff=1", b"=EMPTY_NAME"]),
+                ("a name that is not UTF-8 and an empty name", [b"ARTA_KERNEL_\xff=1", b"=EMPTY_NAME", scratch]),
             ):
                 envp.write_bytes(b"".join(entry + b"\n" for entry in inherited))
                 seen.unlink(missing_ok=True)
@@ -254,13 +255,14 @@ def main() -> None:
                 assert (result.returncode, result.stdout) == (0, b"accepted\n"), (label, result)
                 entries = seen.read_bytes().splitlines()
                 assert entries[:4] == fixed and len(entries) == 5, (label, entries)
-                assert entries[4].startswith(b"HOME=/") and entries[4] != b"HOME=/evil/home", (label, entries)
+                assert entries[4].startswith(b"HOME=" + os.fsencode(root) + b"/"), (label, entries)
                 print(f"Checked a checker's environment against {label}.", flush=True)
             # arta-exec's own contract: the pairs are the program's whole environment, whatever
             # arta-exec inherits, and a value may be anything, `--` included. A malformed command
             # line runs nothing and writes nothing to stdout.
             arta_exec = bin_dir / "arta-exec"
-            envp.write_bytes(b"NOEQ_ARTA_PROBE\nINHERITED=1\n")
+            # The kernel also inherits this file in the empty arta-exec environment control below.
+            envp.write_bytes(b"NOEQ_ARTA_PROBE\nINHERITED=1\n" + scratch + b"\n")
             for pairs, environ in (([], []), (["A", "1", "B", "x=y"], [b"A=1", b"B=x=y"]),
                                    (["A", "--"], [b"A=--"]), (["A", ""], [b"A="])):
                 seen.unlink(missing_ok=True)

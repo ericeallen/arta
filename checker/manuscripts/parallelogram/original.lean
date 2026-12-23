@@ -1,6 +1,6 @@
 Theorem 6.21 parallelogram (parallelogram equality)
-  Let u, v ∈ V.
-  Then ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 = 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2).
+  Let u, v ∈ V
+  Then ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 = 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2)
 Proof
   We have ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 =
                                       ⟪u + v, u + v⟫ + ⟪u - v, u - v⟫

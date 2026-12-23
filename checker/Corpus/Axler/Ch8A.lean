@@ -12,32 +12,32 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, we apply polynomial functions to operators.
+Throughout, we apply polynomial functions to operators
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 namespace PowerSubspaces
 
 open Arta.Almanac.FiniteSums
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 section SubspaceCarriers
 
-Throughout, let U ⊆ V, and suppose U is a subspace of V.
+Throughout, let U ⊆ V, and suppose U is a subspace of V
 
 Theorem subspace_type_combination
-  Let n ∈ ℕ and u : Fin n → U and a : Fin n → F.
-  Then (∑ k, a k • u k).val = ∑ k, a k • (u k : V).
+  Let n ∈ ℕ and u : Fin n → U and a : Fin n → F
+  Then (∑ k, a k • u k).val = ∑ k, a k • (u k : V)
 Proof
   Then (∑ k, a k • u k).val = ∑ k, a k • (u k : V)
     := sum_map (S := Finset.univ) (f := fun x : U ↦ (x : V))
       (g := fun k ↦ a k • u k) rfl (fun _ _ ↦ rfl)
 
 Theorem subspace_type_basis
-  Let n ∈ ℕ and u : Fin n → U.
-  Suppose (fun k ↦ (u k : V)) is a basis of U.
-  Then u is a basis of U.
+  Let n ∈ ℕ and u : Fin n → U
+  Suppose (fun k ↦ (u k : V)) is a basis of U
+  Then u is a basis of U
 Proof
   We claim that u is linearly independent
     Let a ∈ Fin n → F
@@ -64,8 +64,8 @@ Proof
     := ⟨‹LinIndep u›, this⟩
 
 Theorem subspace_type_finite
-  Suppose U is finite-dimensional.
-  Then (Set.univ : Set U) is finite-dimensional.
+  Suppose U is finite-dimensional
+  Then (Set.univ : Set U) is finite-dimensional
 Proof
   Choose n ∈ ℕ such that ∃ u : Fin n → V, u is a basis of U using finite_basis
     := finite_basis ‹IsFiniteDimensional U›
@@ -85,8 +85,8 @@ Proof
     := ⟨n, b, this.2⟩
 
 Theorem subspace_type_dimension
-  Suppose U is finite-dimensional.
-  Then dim (Set.univ : Set U) = dim U.
+  Suppose U is finite-dimensional
+  Then dim (Set.univ : Set U) = dim U
 Proof
   Choose n ∈ ℕ such that ∃ u : Fin n → V, u is a basis of U using finite_basis
     := finite_basis ‹IsFiniteDimensional U›
@@ -108,9 +108,9 @@ Proof
     := by rw [this]; exact (dim_eq_length (v := u) ‹IsBasis u U›).symm
 
 Theorem subspace_type_basis_out
-  Let n ∈ ℕ and u ∈ Fin n → U.
-  Suppose u is a basis of U.
-  Then (fun k ↦ (u k : V)) is a basis of U.
+  Let n ∈ ℕ and u ∈ Fin n → U
+  Suppose u is a basis of U
+  Then (fun k ↦ (u k : V)) is a basis of U
 Proof
   Define v = fun k ↦ (u k : V)
   We claim that v is linearly independent
@@ -146,8 +146,8 @@ Proof
     := ⟨‹LinIndep v›, this⟩
 
 Theorem subspace_type_nonzero
-  Suppose U ≠ {0}.
-  Then (Set.univ : Set U) ≠ {0}.
+  Suppose U ≠ {0}
+  Then (Set.univ : Set U) ≠ {0}
 Proof
   Suppose (Set.univ : Set U) = {0}
   We claim that ∀ v ∈ U, v = 0
@@ -167,8 +167,8 @@ Proof
   This is a contradiction
 
 Theorem subspace_type_sub
-  Let u, v : U.
-  Then (u - v).val = u - v.
+  Let u, v : U
+  Then (u - v).val = u - v
 Proof
   We have u - v = u + -v
     := rfl
@@ -185,28 +185,28 @@ end PowerSubspaces
 
 section PowerCalculations
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem opPower_zero_apply
-  Let T be a linear map from V to V.
-  Let v ∈ V.
-  Then (T ^ 0) v = v.
+  Let T be a linear map from V to V
+  Let v ∈ V
+  Then (T ^ 0) v = v
 Proof
   Then (T ^ 0) v = v, as desired
     := rfl
 
 Theorem opPower_succ_apply
-  Let T be a linear map from V to V.
-  Let k ∈ ℕ and v ∈ V.
-  Then (T ^ (k + 1)) v = T ((T ^ k) v).
+  Let T be a linear map from V to V
+  Let k ∈ ℕ and v ∈ V
+  Then (T ^ (k + 1)) v = T ((T ^ k) v)
 Proof
   By opPower_successor and operator_composition_apply, (T ^ (k + 1)) v = T ((T ^ k) v), as desired
     := by rw [opPower_successor, operator_composition_apply]
 
 Theorem opPower_add_apply
-  Let T be a linear map from V to V.
-  Let m, n ∈ ℕ and v ∈ V.
-  Then (T ^ (m + n)) v = (T ^ m) ((T ^ n) v).
+  Let T be a linear map from V to V
+  Let m, n ∈ ℕ and v ∈ V
+  Then (T ^ (m + n)) v = (T ^ m) ((T ^ n) v)
 Proof
   We use induction on m
   Case zero
@@ -219,8 +219,8 @@ Proof
       := by rw [Nat.add_right_comm m 1 n, opPower_succ_apply, this, opPower_succ_apply]
 
 Theorem operator_shift_zero
-  Let T be a linear map from V to V.
-  Then T - 0 • I = T.
+  Let T be a linear map from V to V
+  Then T - 0 • I = T
 Proof
   We have T - 0 • I = T + -(0 • I)
     := rfl
@@ -228,9 +228,9 @@ Proof
     := by rw [this, zero_smul, ← neg_one_smul, smul_zero, VectorSpace.additive_identity]
 
 Theorem opPower_apply_commute
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v ∈ V.
-  Then (T ^ n) (T v) = T ((T ^ n) v).
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v ∈ V
+  Then (T ^ n) (T v) = T ((T ^ n) v)
 Proof
   By opPower_add_apply, (T ^ (n + 1)) v = (T ^ n) ((T ^ 1) v)
     := opPower_add_apply T n 1 v
@@ -238,17 +238,17 @@ Proof
     := by simp only [opPower_succ_apply, opPower_zero_apply] at this; exact this.symm
 
 Theorem operator_neg_apply
-  Let T be a linear map from V to V.
-  Let v ∈ V.
-  Then (-T) v = -(T v).
+  Let T be a linear map from V to V
+  Let v ∈ V
+  Then (-T) v = -(T v)
 Proof
   By 1.32 and map_smul_apply, (-T) v = -(T v), as desired
     := by rw [← neg_one_smul T, map_smul_apply, neg_one_smul]
 
 Theorem operator_sub_apply
-  Let S and T be linear maps from V to V.
-  Let v ∈ V.
-  Then (S - T) v = S v - T v.
+  Let S and T be linear maps from V to V
+  Let v ∈ V
+  Then (S - T) v = S v - T v
 Proof
   We have S - T = S + -T
     := rfl
@@ -256,18 +256,18 @@ Proof
     := by rw [this, map_add_apply, operator_neg_apply]; exact rfl
 
 Theorem operator_shift_apply
-  Let T be a linear map from V to V.
-  Let μ ∈ F and v ∈ V.
-  Then (T - μ • I (V := V)) v = T v - μ • v.
+  Let T be a linear map from V to V
+  Let μ ∈ F and v ∈ V
+  Then (T - μ • I (V := V)) v = T v - μ • v
 Proof
   By operator_sub_apply and map_smul_apply, (T - μ • I (V := V)) v = T v - μ • v, as desired
     := by rw [operator_sub_apply, map_smul_apply, map_id_spec]
 
 Theorem scalar_zero_of_smul_zero
-  Let a ∈ F and v ∈ V.
-  Suppose a • v = 0.
-  Suppose v ≠ 0.
-  Then a = 0.
+  Let a ∈ F and v ∈ V
+  Suppose a • v = 0
+  Suppose v ≠ 0
+  Then a = 0
 Proof
   Suppose not
   By ScalarField.multiplicative_inverse, a⁻¹ ⋅ a = 1
@@ -278,11 +278,11 @@ Proof
   This is a contradiction
 
 Theorem opPower_eigen_apply
-  Let T be a linear map from V to V.
-  Let v ∈ V and μ ∈ F.
-  Suppose T v = μ • v.
-  Let k ∈ ℕ.
-  Then (T ^ k) v = μ ^ k • v.
+  Let T be a linear map from V to V
+  Let v ∈ V and μ ∈ F
+  Suppose T v = μ • v
+  Let k ∈ ℕ
+  Then (T ^ k) v = μ ^ k • v
 Proof
   We use induction on k
   Case zero
@@ -296,13 +296,13 @@ Proof
         ← VectorSpace.scalar_associativity, Arta.Almanac.RealOrComplex.scalar_nat_power_successor]
 
 Theorem shifted_power_restriction
-  Let T be a linear map from V to V.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is invariant under T.
-  Let μ ∈ F and n ∈ ℕ and u : U.
+  Let T be a linear map from V to V
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is invariant under T
+  Let μ ∈ F and n ∈ ℕ and u : U
   Then (((T|_U) - μ • I (V := U)) ^ n) u =
-    ((T - μ • I (V := V)) ^ n) u.
+    ((T - μ • I (V := V)) ^ n) u
 Proof
   We use induction on n
   Case zero
@@ -327,12 +327,12 @@ Proof
       := by rw [opPower_succ_apply, this, opPower_succ_apply, operator_shift_apply, ih]
 
 Theorem power_restriction
-  Let T be a linear map from V to V.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is invariant under T.
-  Let n ∈ ℕ and u : U.
-  Then ((T|_U) ^ n) u = (T ^ n) u.
+  Let T be a linear map from V to V
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is invariant under T
+  Let n ∈ ℕ and u : U
+  Then ((T|_U) ^ n) u = (T ^ n) u
 Proof
   By shifted_power_restriction,
       (((T|_U) - (0 : F) • I (V := U)) ^ n) u =
@@ -349,30 +349,30 @@ open Arta.Almanac.FiniteSums
 
 @[junk_condition]
 Theorem power_polynomial
-  Let p ∈ F → F.
-  Suppose p is a polynomial.
-  Let n ∈ ℕ.
-  Then (fun z ↦ p z ^ n) is a polynomial.
+  Let p ∈ F → F
+  Suppose p is a polynomial
+  Let n ∈ ℕ
+  Then (fun z ↦ p z ^ n) is a polynomial
 Proof
   Then (fun z ↦ p z ^ n) is a polynomial
     := Arta.Almanac.PolynomialFunctions.power_polynomial ‹PolynomialFunction p› n
 
 @[junk_condition]
 Theorem shifted_power_polynomial
-  Let μ ∈ F and n ∈ ℕ.
-  Then (fun z : F ↦ (z - μ) ^ n) is a polynomial.
+  Let μ ∈ F and n ∈ ℕ
+  Then (fun z : F ↦ (z - μ) ^ n) is a polynomial
 Proof
   By linear_factor_polynomial, (fun z : F ↦ z - μ) is a polynomial
     := linear_factor_polynomial μ
   By power_polynomial, (fun z : F ↦ (z - μ) ^ n) is a polynomial, as desired
     := power_polynomial this n
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem constant_apply
-  Let T be a linear map from V to V.
-  Let c ∈ F.
-  Then (fun _ : F ↦ c)(T) = c • I.
+  Let T be a linear map from V to V
+  Let c ∈ F
+  Then (fun _ : F ↦ c)(T) = c • I
 Proof
   Define a = fun _ : Fin 1 ↦ c
   We claim that ∀ z : F, c = ∑ i, a i ⋅ z ^ i.val
@@ -387,9 +387,9 @@ Proof
     := by rw [this, sum_one]; exact rfl
 
 Theorem linear_factor_apply
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Then (fun z : F ↦ z - μ)(T) = T - μ • I.
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Then (fun z : F ↦ z - μ)(T) = T - μ • I
 Proof
   Define a = (![-μ, 1] : Fin 2 → F)
   We claim that ∀ z : F, z - μ = ∑ i, a i ⋅ z ^ i.val
@@ -418,11 +418,11 @@ Proof
     := linear_map_ext this
 
 Theorem power_apply
-  Let T be a linear map from V to V.
-  Let p ∈ F → F.
-  Suppose p is a polynomial.
-  Let n ∈ ℕ.
-  Then (fun z ↦ p z ^ n)(T) = (p(T)) ^ n.
+  Let T be a linear map from V to V
+  Let p ∈ F → F
+  Suppose p is a polynomial
+  Let n ∈ ℕ
+  Then (fun z ↦ p z ^ n)(T) = (p(T)) ^ n
 Proof
   We use induction on n
   Case zero
@@ -460,9 +460,9 @@ Proof
       := this.trans ‹((fun z ↦ p z ^ n) ⋅ p)(T) = (p(T)) ^ (n + 1)›
 
 Theorem shifted_power_apply
-  Let T be a linear map from V to V.
-  Let μ ∈ F and n ∈ ℕ.
-  Then (fun z : F ↦ (z - μ) ^ n)(T) = (T - μ • I (V := V)) ^ n.
+  Let T be a linear map from V to V
+  Let μ ∈ F and n ∈ ℕ
+  Then (fun z : F ↦ (z - μ) ^ n)(T) = (T - μ • I (V := V)) ^ n
 Proof
   By linear_factor_polynomial, (fun z : F ↦ z - μ) is a polynomial
     := linear_factor_polynomial μ
@@ -473,10 +473,10 @@ Proof
     := by rw [this, linear_factor_apply]
 
 Theorem commute
-  Let T be a linear map from V to V.
-  Let α, μ ∈ F and m, n ∈ ℕ and v ∈ V.
+  Let T be a linear map from V to V
+  Let α, μ ∈ F and m, n ∈ ℕ and v ∈ V
   Then ((T - α • I (V := V)) ^ m) (((T - μ • I (V := V)) ^ n) v) =
-    ((T - μ • I (V := V)) ^ n) (((T - α • I (V := V)) ^ m) v).
+    ((T - μ • I (V := V)) ^ n) (((T - α • I (V := V)) ^ m) v)
 Proof
   By linear_factor_polynomial, (fun z : F ↦ z - α) is a polynomial
     := linear_factor_polynomial α
@@ -502,8 +502,8 @@ Proof
     := by rw [← operator_composition_apply, this, operator_composition_apply]
 
 Theorem zero_shift_power
-  Let n ∈ ℕ.
-  Then (fun z : F ↦ (z - 0) ^ n) = (fun z : F ↦ z ^ n).
+  Let n ∈ ℕ
+  Then (fun z : F ↦ (z - 0) ^ n) = (fun z : F ↦ z ^ n)
 Proof
   We claim that ∀ z : F, (z - 0) ^ n = z ^ n
     Let z ∈ F
@@ -516,16 +516,16 @@ Proof
 
 @[junk_condition]
 Theorem monomial_polynomial
-  Let n ∈ ℕ.
-  Then (fun z : F ↦ z ^ n) is a polynomial.
+  Let n ∈ ℕ
+  Then (fun z : F ↦ z ^ n) is a polynomial
 Proof
   Then (fun z : F ↦ z ^ n) is a polynomial
     := Arta.Almanac.PolynomialFunctions.monomial_polynomial n
 
 Theorem monomial_apply
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ.
-  Then (fun z : F ↦ z ^ n)(T) = T ^ n.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ
+  Then (fun z : F ↦ z ^ n)(T) = T ^ n
 Proof
   By zero_shift_power, (fun z : F ↦ (z - 0) ^ n) = (fun z : F ↦ z ^ n)
     := zero_shift_power n
@@ -546,13 +546,13 @@ namespace PowerSubspaces
 
 open Arta.Almanac.FiniteSums Arta.Almanac.FiniteSets
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem independent_nonzero
-  Let n ∈ ℕ and v ∈ Fin n → V.
-  Suppose v is linearly independent.
-  Let k ∈ Fin n.
-  Then v k ≠ 0.
+  Let n ∈ ℕ and v ∈ Fin n → V
+  Suppose v is linearly independent
+  Let k ∈ Fin n
+  Then v k ≠ 0
 Proof
   Suppose v k = 0
   By 2.6, (span (before v k)) is a subspace of V
@@ -565,14 +565,14 @@ Proof
     := independent_not_mem_before (k := k) ‹LinIndep v›
 
 Theorem append_basis
-  Suppose V is finite-dimensional.
-  Let U, W ⊆ V.
-  Suppose U is a subspace of V and W is a subspace of V.
-  Suppose sum_space ![U, W] = Set.univ.
-  Suppose ![U, W] is a direct sum.
-  Let m, n ∈ ℕ and u ∈ Fin m → V and w ∈ Fin n → V.
-  Suppose u is a basis of U and w is a basis of W.
-  Then (the list u 0, …, u (m - 1), w 0, …, w (n - 1)) is a basis of V.
+  Suppose V is finite-dimensional
+  Let U, W ⊆ V
+  Suppose U is a subspace of V and W is a subspace of V
+  Suppose sum_space ![U, W] = Set.univ
+  Suppose ![U, W] is a direct sum
+  Let m, n ∈ ℕ and u ∈ Fin m → V and w ∈ Fin n → V
+  Suppose u is a basis of U and w is a basis of W
+  Then (the list u 0, …, u (m - 1), w 0, …, w (n - 1)) is a basis of V
 Proof
   Define v = the list u 0, …, u (m - 1), w 0, …, w (n - 1)
   By 2.6, (span v) is a subspace of V
@@ -614,13 +614,13 @@ end PowerSubspaces
 
 section Powers
 
-Throughout, let V be a vector space over F.
-Throughout, suppose V is finite-dimensional.
-Throughout, suppose V ≠ {0}.
+Throughout, let V be a vector space over F
+Throughout, suppose V is finite-dimensional
+Throughout, suppose V ≠ {0}
 
 Theorem 8.1 null_pow_mono (sequence of increasing null spaces)
-  Let T be a linear map from V to V.
-  Then null (T ^ 0) = {0} ∧ ∀ k : ℕ, null (T ^ k) ⊆ null (T ^ (k + 1)).
+  Let T be a linear map from V to V
+  Then null (T ^ 0) = {0} ∧ ∀ k : ℕ, null (T ^ k) ⊆ null (T ^ (k + 1))
 Proof
   We claim that null (T ^ 0) = {0}
     We have 0 ∈ null (T ^ 0)
@@ -644,9 +644,9 @@ Proof
     := ⟨‹null (T ^ 0) = {0}›, this⟩
 
 Theorem null_pow_subset_add
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ.
-  Then ∀ k : ℕ, null (T ^ m) ⊆ null (T ^ (m + k)).
+  Let T be a linear map from V to V
+  Let m ∈ ℕ
+  Then ∀ k : ℕ, null (T ^ m) ⊆ null (T ^ (m + k))
 Proof
   Let k ∈ ℕ
   We use induction on k
@@ -668,10 +668,10 @@ Proof
       := by rw [← Nat.add_assoc]; exact this
 
 Theorem 8.2 null_pow_stable (equality in the sequence of null spaces)
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ.
-  Suppose null (T ^ m) = null (T ^ (m + 1)).
-  Then ∀ k : ℕ, null (T ^ m) = null (T ^ (m + k)).
+  Let T be a linear map from V to V
+  Let m ∈ ℕ
+  Suppose null (T ^ m) = null (T ^ (m + 1))
+  Then ∀ k : ℕ, null (T ^ m) = null (T ^ (m + k))
 Proof
   We claim that ∀ k : ℕ, null (T ^ (m + k)) = null (T ^ (m + k + 1))
     Let k ∈ ℕ
@@ -704,11 +704,11 @@ Proof
       := by rw [← Nat.add_assoc, this]; exact ‹∀ k : ℕ, null (T ^ (m + k)) = null (T ^ (m + k + 1))› k
 
 Theorem dimension_strict_inclusion
-  Let U, W ⊆ V.
-  Suppose U is a subspace of V and W is a subspace of V.
-  Suppose U ⊆ W.
-  Suppose ¬ W ⊆ U.
-  Then dim U < dim W.
+  Let U, W ⊆ V
+  Suppose U is a subspace of V and W is a subspace of V
+  Suppose U ⊆ W
+  Suppose ¬ W ⊆ U
+  Then dim U < dim W
 Proof
   By 2.25, U is finite-dimensional
     := subspace_finite_dimensional ‹IsFiniteDimensional V› ‹Subspace U›
@@ -750,9 +750,9 @@ Proof
     := by omega
 
 Theorem 8.3 null_pow_dim_stable (null spaces stop growing)
-  Let T be a linear map from V to V.
+  Let T be a linear map from V to V
   Then ∀ k : ℕ, null (T ^ (dim V)) =
-    null (T ^ (dim V + k)).
+    null (T ^ (dim V + k))
 Proof
   Define n = dim V
   By 8.2, it suffices to show that null (T ^ n) = null (T ^ (n + 1))
@@ -817,11 +817,11 @@ Proof
     := dim_le ‹IsFiniteDimensional V› this
 
 Theorem 8.4 null_range_pow_direct_sum (V is the direct sum of null T to dim V and range T to dim V)
-  Let T be a linear map from V to V.
+  Let T be a linear map from V to V
   Then sum_space ![null (T ^ (dim V)),
     range (T ^ (dim V))] = Set.univ ∧
     ![null (T ^ (dim V)),
-      range (T ^ (dim V))] is a direct sum.
+      range (T ^ (dim V))] is a direct sum
 Proof
   Define n = dim V
   Define U = null (T ^ n)
@@ -877,7 +877,7 @@ Proof
     := ⟨this, ‹direct_sum ![U, W]›⟩
 
 Theorem dimension_positive
-  0 < dim V.
+  0 < dim V
 Proof
   By 8.1, null ((I (V := V)) ^ 0) = {0}
     := (null_pow_mono ‹IsFiniteDimensional V›
@@ -899,9 +899,9 @@ Proof
     := by rw [dimension_zero] at this; exact this
 
 Theorem null_pow_subset_dimension
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ.
-  Then null (T ^ m) ⊆ null (T ^ (dim V)).
+  Let T be a linear map from V to V
+  Let m ∈ ℕ
+  Then null (T ^ m) ⊆ null (T ^ (dim V))
 Proof
   Let v ∈ null (T ^ m)
   By null_pow_subset_add, v ∈ null (T ^ (m + dim V))
@@ -915,19 +915,19 @@ Proof
     := by rw [this, Nat.add_comm]; exact ‹v ∈ null (T ^ (m + dim V))›
 
 Definition 8.8 generalized_eigenvector (generalized eigenvector)
-  Let v ∈ V.
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
+  Let v ∈ V
+  Let T be a linear map from V to V
+  Let μ ∈ F
   v is a generalized eigenvector of T with eigenvalue μ iff
-    v ≠ 0 ∧ ∃ k : ℕ, 0 < k ∧ ((T - μ • I (V := V)) ^ k) v = 0.
+    v ≠ 0 ∧ ∃ k : ℕ, 0 < k ∧ ((T - μ • I (V := V)) ^ k) v = 0
 
 Theorem generalized_eigenvector_iff (8.8 generalized eigenvectors and the dimension power)
-  Let v ∈ V.
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Suppose v ≠ 0.
+  Let v ∈ V
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Suppose v ≠ 0
   Then v is a generalized eigenvector of T with eigenvalue μ ↔
-    ((T - μ • I (V := V)) ^ (dim V)) v = 0.
+    ((T - μ • I (V := V)) ^ (dim V)) v = 0
 Proof
   First suppose v is a generalized eigenvector of T with eigenvalue μ
     Choose k ∈ ℕ such that 0 < k ∧ ((T - μ • I (V := V)) ^ k) v = 0
@@ -944,11 +944,11 @@ Proof
         ‹((T - μ • I (V := V)) ^ (dim V)) v = 0›⟩
 
 Theorem eigenvalue_of_generalized_eigenvector (8.8 a generalized eigenvector's value is an eigenvalue)
-  Let v ∈ V.
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Suppose v is a generalized eigenvector of T with eigenvalue μ.
-  Then μ is an eigenvalue of T.
+  Let v ∈ V
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Suppose v is a generalized eigenvector of T with eigenvalue μ
+  Then μ is an eigenvalue of T
 Proof
   Define S = T - μ • I (V := V)
   Choose m ∈ ℕ such that 0 < m ∧ (S ^ m) v = 0
@@ -978,13 +978,13 @@ Proof
     := (eigenvalue_conditions ‹IsFiniteDimensional V› T μ).1.mpr this
 
 Theorem generalized_eigenvector_restriction
-  Let T be a linear map from V to V.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is invariant under T.
-  Let u : U and μ ∈ F.
-  Suppose u is a generalized eigenvector of (T|_U) with eigenvalue μ.
-  Then (u : V) is a generalized eigenvector of T with eigenvalue μ.
+  Let T be a linear map from V to V
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is invariant under T
+  Let u : U and μ ∈ F
+  Suppose u is a generalized eigenvector of (T|_U) with eigenvalue μ
+  Then (u : V) is a generalized eigenvector of T with eigenvalue μ
 Proof
   We claim that (u : V) ≠ 0
     Suppose (u : V) = 0
@@ -1003,10 +1003,10 @@ Proof
       ‹0 < k ∧ (((T|_U) - μ • I (V := U)) ^ k) u = 0›.1, this⟩
 
 Theorem one_dimensional_generalized_basis
-  Let T be a linear map from V to V.
-  Suppose dim V = 1.
+  Let T be a linear map from V to V
+  Suppose dim V = 1
   Then ∃ n : ℕ, ∃ v : Fin n → V, v is a basis of V ∧
-    ∀ k, ∃ μ : F, (v k) is a generalized eigenvector of T with eigenvalue μ.
+    ∀ k, ∃ μ : F, (v k) is a generalized eigenvector of T with eigenvalue μ
 Proof
   By 2.31, choose n ∈ ℕ such that ∃ v : Fin n → V, v is a basis of V
     := exists_basis ‹IsFiniteDimensional V›
@@ -1049,14 +1049,14 @@ end Powers
 
 section ComplexPowers
 
-Throughout, let W be a vector space over ℂ.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose W ≠ {0}.
+Throughout, let W be a vector space over ℂ
+Throughout, suppose W is finite-dimensional
+Throughout, suppose W ≠ {0}
 
 Theorem 8.9 exists_generalized_eigenbasis (a basis of generalized eigenvectors)
-  Let T be a linear map from W to W.
+  Let T be a linear map from W to W
   Then ∃ n : ℕ, ∃ v : Fin n → W, v is a basis of W ∧
-    ∀ k, ∃ μ : ℂ, (v k) is a generalized eigenvector of T with eigenvalue μ.
+    ∀ k, ∃ μ : ℂ, (v k) is a generalized eigenvector of T with eigenvalue μ
 Proof
   We use strong induction on dim W, for every W
   By dimension_positive, 0 < n
@@ -1231,17 +1231,17 @@ end ComplexPowers
 
 section Powers
 
-Throughout, let V be a vector space over F.
-Throughout, suppose V is finite-dimensional.
-Throughout, suppose V ≠ {0}.
+Throughout, let V be a vector space over F
+Throughout, suppose V is finite-dimensional
+Throughout, suppose V ≠ {0}
 
 Theorem 8.11 generalized_eigenvector_unique (generalized eigenvector corresponds to a unique eigenvalue)
-  Let v ∈ V.
-  Let T be a linear map from V to V.
-  Let α, μ ∈ F.
-  Suppose v is a generalized eigenvector of T with eigenvalue α.
-  Suppose v is a generalized eigenvector of T with eigenvalue μ.
-  Then α = μ.
+  Let v ∈ V
+  Let T be a linear map from V to V
+  Let α, μ ∈ F
+  Suppose v is a generalized eigenvector of T with eigenvalue α
+  Suppose v is a generalized eigenvector of T with eigenvalue μ
+  Then α = μ
 Proof
   Define A = T - α • I (V := V)
   Define B = T - μ • I (V := V)
@@ -1301,11 +1301,11 @@ section
 open Corpus.Axler hiding Injective
 open Arta.Almanac.Functions
 Theorem 8.12 generalized_eigenvectors_linIndep (linearly independent generalized eigenvectors)
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and v : Fin m → V and μ : Fin m → F.
-  Suppose μ is injective.
-  Suppose ∀ k, (v k) is a generalized eigenvector of T with eigenvalue (μ k).
-  Then v is linearly independent.
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and v : Fin m → V and μ : Fin m → F
+  Suppose μ is injective
+  Suppose ∀ k, (v k) is a generalized eigenvector of T with eigenvalue (μ k)
+  Then v is linearly independent
 Proof
   Suppose not
   Define dependent_length = fun k : ℕ ↦ ∃ w : Fin k → V, ∃ ν : Fin k → F,
@@ -1487,13 +1487,13 @@ Proof
 end
 
 Definition 8.14 Nilpotent (nilpotent)
-  Let T be a linear map from V to V.
-  T is nilpotent iff ∃ k : ℕ, 0 < k ∧ T ^ k = 0.
+  Let T be a linear map from V to V
+  T is nilpotent iff ∃ k : ℕ, 0 < k ∧ T ^ k = 0
 
 Theorem nilpotent_iff_generalized (8.14 nilpotence and generalized eigenvectors)
-  Let T be a linear map from V to V.
+  Let T be a linear map from V to V
   Then T is nilpotent ↔ ∀ v : V, v ≠ 0 →
-    v is a generalized eigenvector of T with eigenvalue 0.
+    v is a generalized eigenvector of T with eigenvalue 0
 Proof
   First suppose T is nilpotent
     Choose k ∈ ℕ such that 0 < k ∧ T ^ k = 0
@@ -1527,9 +1527,9 @@ Proof
       := ⟨n, this, ‹T ^ n = 0›⟩
 
 Theorem 8.16 nilpotent_pow_dim (nilpotent operator raised to dimension of domain is zero)
-  Let T be a linear map from V to V.
-  Suppose T is nilpotent.
-  Then T ^ (dim V) = 0.
+  Let T be a linear map from V to V
+  Suppose T is nilpotent
+  Then T ^ (dim V) = 0
 Proof
   Choose k ∈ ℕ such that 0 < k ∧ T ^ k = 0
     := ‹Nilpotent T›
@@ -1546,9 +1546,9 @@ Proof
     := linear_map_ext this
 
 Theorem 8.17 nilpotent_eigenvalues (eigenvalues of nilpotent operator)
-  Let T be a linear map from V to V.
-  Suppose T is nilpotent.
-  Then 0 is an eigenvalue of T ∧ ∀ μ : F, μ is an eigenvalue of T → μ = 0.
+  Let T be a linear map from V to V
+  Suppose T is nilpotent
+  Then 0 is an eigenvalue of T ∧ ∀ μ : F, μ is an eigenvalue of T → μ = 0
 Proof
   Choose k ∈ ℕ such that 0 < k ∧ T ^ k = 0
     := ‹Nilpotent T›
@@ -1590,15 +1590,15 @@ end Powers
 
 section ComplexPowers
 
-Throughout, let W be a vector space over ℂ.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose W ≠ {0}.
+Throughout, let W be a vector space over ℂ
+Throughout, suppose W is finite-dimensional
+Throughout, suppose W ≠ {0}
 
 Theorem 8.17(b) nilpotent_of_only_zero_eigenvalue (zero is the only eigenvalue implies nilpotence over ℂ)
-  Let T be a linear map from W to W.
-  Suppose (0 : ℂ) is an eigenvalue of T.
-  Suppose ∀ μ : ℂ, μ is an eigenvalue of T → μ = 0.
-  Then T is nilpotent.
+  Let T be a linear map from W to W
+  Suppose (0 : ℂ) is an eigenvalue of T
+  Suppose ∀ μ : ℂ, μ is an eigenvalue of T → μ = 0
+  Then T is nilpotent
 Proof
   By minimalPolynomial_factors, choose m ∈ ℕ such that ∃ μ : Fin m → ℂ,
       (∀ z : ℂ, minimalPolynomial T z = ∏ k, (z - μ k)) ∧
@@ -1653,17 +1653,17 @@ end ComplexPowers
 
 section Powers
 
-Throughout, let V be a vector space over F.
-Throughout, suppose V is finite-dimensional.
-Throughout, suppose V ≠ {0}.
+Throughout, let V be a vector space over F
+Throughout, suppose V is finite-dimensional
+Throughout, suppose V ≠ {0}
 
 Theorem 8.18 nilpotent_conditions (minimal polynomial and upper-triangular matrix of nilpotent operator)
-  Let T be a linear map from V to V.
+  Let T be a linear map from V to V
   Then the following are equivalent:
     (a) T is nilpotent;
     (b) ∃ m : ℕ, 0 < m ∧ ∀ z : F, minimalPolynomial T z = z ^ m;
     (c) ∃ n : ℕ, ∃ v : Fin n → V,
-      v is a basis of V ∧ ∀ j k, k ≤ j → ℳ(T, v) j k = 0.
+      v is a basis of V ∧ ∀ j k, k ≤ j → ℳ(T, v) j k = 0
 Proof
   First suppose (a) holds
     Choose n ∈ ℕ such that 0 < n ∧ T ^ n = 0

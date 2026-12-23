@@ -17,7 +17,7 @@ open Arta.Almanac.Ring
 open Arta.Standing (Scalars)
 
 Definition RingAlgebra (algebra)
-  Let R be a commutative ring.
+  Let R be a commutative ring
   An algebra over R is a commutative ring A together with
     a scalar multiplication, written r • a ∈ A, for r ∈ R and a ∈ A, and
     a scalar embedding, written embed r ∈ A, for r ∈ R,
@@ -26,7 +26,7 @@ Definition RingAlgebra (algebra)
     (preserves one) embed (1 : R) = 1;
     (preserves addition) for all r, s ∈ R, embed (r + s) = embed r + embed s;
     (preserves multiplication) for all r, s ∈ R, embed (r ⋅ s) = embed r ⋅ embed s;
-    (scalar action) for all r ∈ R and a ∈ A, r • a = embed r ⋅ a.
+    (scalar action) for all r ∈ R and a ∈ A, r • a = embed r ⋅ a
 
 section Adaptor
 
@@ -44,22 +44,22 @@ def toMathlib {R A : Type*} [CommutativeRing R] [RingAlgebra A R] : _root_.Algeb
 end Adaptor
 
 Definition AlgebraMap (algebra homomorphism)
-  Let R be a commutative ring.
-  Let A and B be algebras over R.
+  Let R be a commutative ring
+  Let A and B be algebras over R
   An algebra homomorphism over R from A to B is a function f : A → B such that
     (preserves zero) f 0 = 0;
     (preserves one) f 1 = 1;
     (preserves addition) for all a, b ∈ A, f (a + b) = f a + f b;
     (preserves multiplication) for all a, b ∈ A, f (a ⋅ b) = f a ⋅ f b;
-    (preserves scalars) for all r ∈ R, f (embed r) = embed r.
+    (preserves scalars) for all r ∈ R, f (embed r) = embed r
 
-Throughout, let R be a commutative ring, and let A be an algebra over R.
+Throughout, let R be a commutative ring, and let A be an algebra over R
 
 Definition subalgebra
-  Let S ⊆ A.
+  Let S ⊆ A
   S is a subalgebra iff
     (0 : A) ∈ S ∧ (1 : A) ∈ S ∧ (∀ a ∈ S, ∀ b ∈ S, a + b ∈ S) ∧
-    (∀ a ∈ S, ∀ b ∈ S, a ⋅ b ∈ S) ∧ ∀ r : R, embed r ∈ S.
+    (∀ a ∈ S, ∀ b ∈ S, a ⋅ b ∈ S) ∧ ∀ r : R, embed r ∈ S
 
 def toSubalgebra (S : Set A) (hS : subalgebra (R := R) S) : Subalgebra R A :=
   { carrier := S, zero_mem' := hS.1, one_mem' := hS.2.1,
@@ -68,24 +68,24 @@ def toSubalgebra (S : Set A) (hS : subalgebra (R := R) S) : Subalgebra R A :=
     algebraMap_mem' := hS.2.2.2.2 }
 
 Theorem scalar_mul_product
-  Let r ∈ R and a, b ∈ A.
-  Then r • (a ⋅ b) = (r • a) ⋅ b.
+  Let r ∈ R and a, b ∈ A
+  Then r • (a ⋅ b) = (r • a) ⋅ b
 Proof
   Then r • (a ⋅ b) = (r • a) ⋅ b, as desired
     := (smul_mul_assoc r a b).symm
 
 Theorem embedding_add
-  Let r, s ∈ R.
-  Then (embed (r + s) : A) = embed r + embed s.
+  Let r, s ∈ R
+  Then (embed (r + s) : A) = embed r + embed s
 Proof
   Then (embed (r + s) : A) = embed r + embed s, as desired
     := (algebraMap R A).map_add r s
 
 Theorem subalgebra_contains_scalars
-  Let S ⊆ A.
-  Suppose S is a subalgebra.
-  Let r ∈ R.
-  Then (embed r) ∈ S.
+  Let S ⊆ A
+  Suppose S is a subalgebra
+  Let r ∈ R
+  Then (embed r) ∈ S
 Proof
   Because S is a subalgebra, (embed r) ∈ S, as desired
     := (toSubalgebra S (‹S is a subalgebra›)).algebraMap_mem r
@@ -100,10 +100,10 @@ def AlgebraMap.toMathlib {S : Type*} [RingAlgebra S R] (f : AlgebraMap R A S) : 
     commutes' := f.preserves_scalars }
 
 Theorem hom_preserves_scalars
-  Let S be an algebra over R.
-  Let f be an algebra homomorphism over R from A to S.
-  Let r ∈ R and a ∈ A.
-  Then f (r • a) = r • f a.
+  Let S be an algebra over R
+  Let f be an algebra homomorphism over R from A to S
+  Let r ∈ R and a ∈ A
+  Then f (r • a) = r • f a
 Proof
   Then f (r • a) = r • f a, as desired
     := map_smul (AlgebraMap.toMathlib f) r a
@@ -122,7 +122,7 @@ attribute [instance 200] native_map_nonunital native_map_linear
 section Presentations
 
 variable {K : Type*} {P : Type*} {Q : Type*}
-Throughout, suppose K is a Mathlib commutative ring, P is a Mathlib commutative ring, Q is a Mathlib commutative ring, K makes P a Mathlib algebra, and K makes Q a Mathlib algebra.
+Throughout, suppose K is a Mathlib commutative ring, P is a Mathlib commutative ring, Q is a Mathlib commutative ring, K makes P a Mathlib algebra, and K makes Q a Mathlib algebra
 
 /-- If a pair generates the unit ideal, then it has a Bezout relation. -/
 theorem bezout_of_span_pair (a b : K) (h : _root_.Ideal.span ({a, b}) = ⊤) :
@@ -664,7 +664,7 @@ end Presentations
 section FinitePresentations
 
 variable {K P Q : Type*}
-Throughout, suppose K is a Mathlib commutative ring, P is a Mathlib commutative ring, Q is a Mathlib commutative ring, K makes P a Mathlib algebra, and K makes Q a Mathlib algebra.
+Throughout, suppose K is a Mathlib commutative ring, P is a Mathlib commutative ring, Q is a Mathlib commutative ring, K makes P a Mathlib algebra, and K makes Q a Mathlib algebra
 
 /-- Vanishing on a set of relations gives the unique descended algebra map. -/
 theorem quotient_lift_unique (r : Set P) (f : P →ₐ[K] Q) (hr : ∀ a ∈ r, f a = 0) :
@@ -873,7 +873,7 @@ end FinitePresentations
 section AdjoiningVariables
 
 variable {K : Type*} {m n k ℓ : ℕ}
-Throughout, suppose K is a Mathlib commutative ring.
+Throughout, suppose K is a Mathlib commutative ring
 
 /-- Inclusion of an initial block of variables. -/
 def initialVariables (i : Fin m) (h : m ≤ n := by assumption) : Fin n := Fin.castLE h i

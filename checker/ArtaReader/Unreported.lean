@@ -56,7 +56,7 @@ def failureReported : CoreM Bool := do
   let log ← Core.getMessageLog
   if log.hasErrors then return true
   let options ← getOptions
-  unless collecting options || !(arta.draftLog.get options).isEmpty do return false
+  unless collecting (← getEnv) options || !(arta.draftLog.get options).isEmpty do return false
   let warns (m : Message) : Bool := m.severity == .warning
   return log.reported.any warns || log.unreported.any warns
 

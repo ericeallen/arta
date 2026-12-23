@@ -1,0 +1,2 @@
+Theorem 1.30 zero_smul (the number 0 times a vector)
+  Then for all v ∈ V, 0 • v = 0.

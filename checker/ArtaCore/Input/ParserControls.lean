@@ -25,13 +25,13 @@ private def requireRefusal (fragment : String) (action : TermElabM Unit) : TermE
       throwError "surface control expected {fragment}, got {message}"
 
 run_cmd liftTermElabM do
-  let source := "Theorem grouped\n  Then (0 : ℕ) = 0.\nProof\n" ++
+  let source := "Theorem grouped\n  Then (0 : ℕ) = 0\nProof\n" ++
     "  Choose x, y ∈ ℕ such that x = y := ⟨0, 0, rfl⟩\n  Then (0 : ℕ) = 0, as desired := rfl\n"
   requireRefusal (← (Parser.outsidePrototype "choice" "multiple witnesses in one Choose").toString) do
     discard <| Parser.parseProof source
 
 run_cmd liftTermElabM do
-  let header := "Theorem form\n  Then (0 : ℕ) = 0.\nProof\n"
+  let header := "Theorem form\n  Then (0 : ℕ) = 0\nProof\n"
   let cases (arm : String) :=
     "  We consider the cases (0 : ℕ) = 0 and (0 : ℕ) ≠ 0 := Classical.em _\n" ++
     s!"  Case {arm}\n    Then 0 = 0 := rfl\n  Case (0 : ℕ) ≠ 0\n    Then 0 = 0 := rfl\n"
@@ -69,7 +69,7 @@ elab "#parser_controls" : command => liftTermElabM do
     "$[\"name\"][\"value\"]"
   logInfo "STRUCTURAL_CONTROLS: self, literal whitespace, binder name, Hence passed"
 
-  let body := "\n  Then (0 : Nat) = 0.\nProof\n  Then (0 : Nat) = 0 := rfl\n"
+  let body := "\n  Then (0 : Nat) = 0\nProof\n  Then (0 : Nat) = 0 := rfl\n"
   discard <| Parser.parseProof ("Theorem ordinary" ++ body)
   for (heading, form) in [
       ("private Theorem concealed", "a theorem heading with declaration modifiers"),
@@ -77,7 +77,7 @@ elab "#parser_controls" : command => liftTermElabM do
     requireRefusal ("outside the indexed grammar: " ++ form ++ " (theorem headings)") do
       discard <| Parser.parseProof (heading ++ body)
 
-  let heading := "Theorem parser_optional_slot\n  Then 0 = 0.\nProof\n"
+  let heading := "Theorem parser_optional_slot\n  Then 0 = 0\nProof\n"
   for (suffix, message) in [
       (", since 0 = 0", "outside the indexed grammar: a claim link with a since clause (reasons)"),
       (" for every c : ℕ", "outside the indexed grammar: a claim link with a range (ranges)")] do
@@ -87,7 +87,7 @@ elab "#parser_controls" : command => liftTermElabM do
         pure ()
   logInfo "SOURCE_CONTROL_REJECTED: range and since clauses on the first and later links"
 
-  let statement := "Theorem multipart\n  the following hold:\n    (a) (0 : ℕ) = 0;\n    (b) (1 : ℕ) = 1.\n"
+  let statement := "Theorem multipart\n  the following hold:\n    (a) (0 : ℕ) = 0;\n    (b) (1 : ℕ) = 1\n"
   let parts := statement ++ "Proof of (a)\n  Then 0 = 0 := rfl\nProof of (b)\n  Then 1 = 1"
   requireRefusal "outside the indexed grammar: the claim ending `completing the proof` (proof endings)" do
     discard <| Parser.parseProof (parts ++ ", completing the proof := rfl\n")
@@ -95,7 +95,7 @@ elab "#parser_controls" : command => liftTermElabM do
     discard <| Parser.parseProof (parts ++ " := rfl\n  This completes the proof\n")
 
   let inductionSupposition (clause : String) :=
-    "Theorem clause\n  Let n ∈ ℕ.\n  Then n = n → n = n.\nProof\n  Suppose n = n" ++
+    "Theorem clause\n  Let n ∈ ℕ\n  Then n = n → n = n\nProof\n  Suppose n = n" ++
     clause ++ "\n  Then n = n, as desired := this\n"
   discard <| Parser.parseProof (inductionSupposition "")
   for values in ["all smaller values of n", "n - 1"] do
@@ -105,7 +105,7 @@ elab "#parser_controls" : command => liftTermElabM do
 
   -- Sentence reasons belong to the enclosing O-Block; `using` stays on
   -- its own link. Check terminal chains and chains with a continuation.
-  let chainSource := "Theorem parser_chain\n  Then 0 = 0.\nProof\n  By Eq.symm, 0 = 0 using Eq.refl\n                 := Eq.refl 0\n                = 0 using Eq.trans\n                 := Eq.refl 0\n"
+  let chainSource := "Theorem parser_chain\n  Then 0 = 0\nProof\n  By Eq.symm, 0 = 0 using Eq.refl\n                 := Eq.refl 0\n                = 0 using Eq.trans\n                 := Eq.refl 0\n"
   for terminal in [true, false] do
     let source := chainSource ++ if terminal then "" else "  Then 0 = 0 := this\n"
     let parsed ← Parser.parseProof source

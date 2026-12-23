@@ -1,5 +1,6 @@
 import ArtaReader.Opaque
 import ArtaReader.IdentificationProof
+import ArtaReader.SkippedKernel
 
 /-!
 # No proofs in formulas
@@ -166,6 +167,7 @@ formula writes `f` without its proof arguments and each is found among the facts
 or is reflexivity. Reducible, so that
 what holds of `f` holds of it by unfolding. -/
 def declareWrapper (f name : Name) : TermElabM Unit := do
+  refuseSkippedKernel
   let info ← getConstInfo f
   let levels := info.levelParams.map Level.param
   let filled ← forallTelescope info.type fun xs _ => xs.mapM fun x => do

@@ -10,25 +10,25 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, we apply polynomial functions to operators.
+Throughout, we apply polynomial functions to operators
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 section GeneralizedEigenspaces
 
-Throughout, let V be a vector space over F.
-Throughout, suppose V is finite-dimensional.
-Throughout, suppose V ≠ {0}.
+Throughout, let V be a vector space over F
+Throughout, suppose V is finite-dimensional
+Throughout, suppose V ≠ {0}
 
 Definition 8.19 generalizedEigenspace (generalized eigenspace)
-  Let μ ∈ F.
-  Let T be a linear map from V to V.
-  Define G(μ, T) = {v : V | ∃ k : ℕ, 0 < k ∧ ((T - μ • I (V := V)) ^ k) v = 0}.
+  Let μ ∈ F
+  Let T be a linear map from V to V
+  Define G(μ, T) = {v : V | ∃ k : ℕ, 0 < k ∧ ((T - μ • I (V := V)) ^ k) v = 0}
 
 Theorem generalized_eigenspace_eigenvectors (8.19 generalized eigenspace as the generalized eigenvectors and 0)
-  Let μ ∈ F.
-  Let T be a linear map from V to V.
-  Then G(μ, T) = {v : V | v is a generalized eigenvector of T with eigenvalue μ} ∪ {0}.
+  Let μ ∈ F
+  Let T be a linear map from V to V
+  Then G(μ, T) = {v : V | v is a generalized eigenvector of T with eigenvalue μ} ∪ {0}
 Proof
   We claim that G(μ, T) ⊆ {v : V | v is a generalized eigenvector of T with eigenvalue μ} ∪ {0}
     Let v ∈ G(μ, T)
@@ -55,9 +55,9 @@ Proof
       ‹G(μ, T) ⊆ {v : V | generalized_eigenvector v T μ} ∪ {0}› this
 
 Theorem eigenspace_subset_generalized (8.19 eigenspace is contained in generalized eigenspace)
-  Let μ ∈ F.
-  Let T be a linear map from V to V.
-  Then E(μ, T) ⊆ G(μ, T).
+  Let μ ∈ F
+  Let T be a linear map from V to V
+  Then E(μ, T) ⊆ G(μ, T)
 Proof
   Let v ∈ E(μ, T)
   By eigenspace_null, v ∈ null (T - μ • I (V := V))
@@ -68,9 +68,9 @@ Proof
     := ⟨1, Nat.zero_lt_succ 0, this⟩
 
 Theorem 8.20 generalizedEigenspace_eq_null (description of generalized eigenspaces)
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Then G(μ, T) = null ((T - μ • I (V := V)) ^ (dim V)).
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Then G(μ, T) = null ((T - μ • I (V := V)) ^ (dim V))
 Proof
   We claim that G(μ, T) ⊆ null ((T - μ • I (V := V)) ^ (dim V))
     Let v ∈ G(μ, T)
@@ -92,18 +92,18 @@ Proof
       ‹G(μ, T) ⊆ null ((T - μ • I) ^ (dim V))› this
 
 Theorem generalizedEigenspace_subspace (8.20 generalized eigenspace is a subspace)
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Then G(μ, T) is a subspace of V.
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Then G(μ, T) is a subspace of V
 Proof
   By 8.20 and 3.13, G(μ, T) is a subspace of V, as desired
     := by rw [generalizedEigenspace_eq_null ‹IsFiniteDimensional V›
       ‹V ≠ {0}› T μ]; exact null_subspace _
 
 Theorem generalizedEigenspace_shift_invariant (8.20 generalized eigenspace is invariant under the shifted operator)
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Then G(μ, T) is invariant under (T - μ • I (V := V)).
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Then G(μ, T) is invariant under (T - μ • I (V := V))
 Proof
   Define S = T - μ • I (V := V)
   By generalizedEigenspace_subspace, G(μ, T) is a subspace of V
@@ -124,12 +124,12 @@ section
 open Corpus.Axler hiding Injective
 open Arta.Almanac.Functions
 Theorem generalized_eigenvectors_zero
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and μ : Fin m → F and w : Fin m → V.
-  Suppose μ is injective.
-  Suppose ∀ k, w k ≠ 0 → (w k) is a generalized eigenvector of T with eigenvalue (μ k).
-  Suppose (∑ k, w k) = 0.
-  Then ∀ k, w k = 0.
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and μ : Fin m → F and w : Fin m → V
+  Suppose μ is injective
+  Suppose ∀ k, w k ≠ 0 → (w k) is a generalized eigenvector of T with eigenvalue (μ k)
+  Suppose (∑ k, w k) = 0
+  Then ∀ k, w k = 0
 Proof
   Define nonzero = fun k : Fin m ↦ w k ≠ 0
   Define s = Finset.univ.filter nonzero
@@ -190,10 +190,10 @@ end
 
 
 Theorem generalizedEigenspace_dimension_positive
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Suppose μ is an eigenvalue of T.
-  Then 0 < dim G(μ, T).
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Suppose μ is an eigenvalue of T
+  Then 0 < dim G(μ, T)
 Proof
   Define U = G(μ, T)
   By generalizedEigenspace_subspace, U is a subspace of V
@@ -237,21 +237,21 @@ noncomputable def generalizedRestriction {F : RealOrComplex} {V : Type*} [Vector
 
 section ComplexDecomposition
 
-Throughout, let W be a vector space over ℂ.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose W ≠ {0}.
+Throughout, let W be a vector space over ℂ
+Throughout, suppose W is finite-dimensional
+Throughout, suppose W ≠ {0}
 
 Theorem 8.22 generalized_eigenspace_decomposition (generalized eigenspace decomposition)
-  Let T be a linear map from W to W.
-  Let m ∈ ℕ and μ : Fin m → ℂ.
-  Suppose μ lists the distinct eigenvalues of T.
-  By generalizedEigenspace_subspace, ∀ k, G(μ k, T) is a subspace of W.
+  Let T be a linear map from W to W
+  Let m ∈ ℕ and μ : Fin m → ℂ
+  Suppose μ lists the distinct eigenvalues of T
+  By generalizedEigenspace_subspace, ∀ k, G(μ k, T) is a subspace of W
     := fun k ↦ generalizedEigenspace_subspace ‹IsFiniteDimensional W› ‹W ≠ {0}› T (μ k)
   Then the following hold:
     (a) ∀ k, G(μ k, T) is invariant under T;
     (b) ∀ k, (generalizedRestriction T (μ k)) is nilpotent;
     (c) sum_space (fun k ↦ G(μ k, T)) = Set.univ ∧
-      (fun k ↦ G(μ k, T)) is a direct sum.
+      (fun k ↦ G(μ k, T)) is a direct sum
 Proof
   Define U = fun k : Fin m ↦ G(μ k, T)
   Define n = dim W
@@ -355,21 +355,21 @@ end ComplexDecomposition
 
 section Multiplicities
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Definition 8.23 eigenvalueMultiplicity (multiplicity)
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Define eigenvalueMultiplicity T μ = dim G(μ, T).
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Define eigenvalueMultiplicity T μ = dim G(μ, T)
 
 Theorem eigenvalueMultiplicity_eq_null (8.23 multiplicity as the dimension of a null space)
-  Suppose V is finite-dimensional.
-  Suppose V ≠ {0}.
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Suppose μ is an eigenvalue of T.
+  Suppose V is finite-dimensional
+  Suppose V ≠ {0}
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Suppose μ is an eigenvalue of T
   Then eigenvalueMultiplicity T μ =
-    dim (null ((T - μ • I (V := V)) ^ (dim V))).
+    dim (null ((T - μ • I (V := V)) ^ (dim V)))
 Proof
   By 8.20, G(μ, T) = null ((T - μ • I (V := V)) ^ (dim V))
     := generalizedEigenspace_eq_null ‹IsFiniteDimensional V›
@@ -381,15 +381,15 @@ end Multiplicities
 
 section ComplexMultiplicities
 
-Throughout, let W be a vector space over ℂ.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose W ≠ {0}.
+Throughout, let W be a vector space over ℂ
+Throughout, suppose W is finite-dimensional
+Throughout, suppose W ≠ {0}
 
 Theorem 8.25 sum_multiplicities (sum of the multiplicities equals dimension)
-  Let T be a linear map from W to W.
-  Let m ∈ ℕ and μ : Fin m → ℂ.
-  Suppose μ lists the distinct eigenvalues of T.
-  Then ∑ k, eigenvalueMultiplicity T (μ k) = dim W.
+  Let T be a linear map from W to W
+  Let m ∈ ℕ and μ : Fin m → ℂ
+  Suppose μ lists the distinct eigenvalues of T
+  Then ∑ k, eigenvalueMultiplicity T (μ k) = dim W
 Proof
   Define U = fun k : Fin m ↦ G(μ k, T)
   By 8.22, sum_space U = Set.univ ∧ U is a direct sum
@@ -410,31 +410,31 @@ end ComplexMultiplicities
 
 section MultiplicityTerminology
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Definition algebraicMultiplicity (8.25 algebraic multiplicity)
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Define algebraicMultiplicity T μ = eigenvalueMultiplicity T μ.
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Define algebraicMultiplicity T μ = eigenvalueMultiplicity T μ
 
 Definition geometricMultiplicity (8.25 geometric multiplicity)
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  Define geometricMultiplicity T μ = dim E(μ, T).
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  Define geometricMultiplicity T μ = dim E(μ, T)
 
 end MultiplicityTerminology
 
 section CharacteristicPolynomials
 
-Throughout, let W be a vector space over ℂ.
+Throughout, let W be a vector space over ℂ
 
 section
 open Corpus.Axler hiding Injective
 open Arta.Almanac.Functions
 Theorem finite_eigenvalue_list
-  Suppose W is finite-dimensional.
-  Let T be a linear map from W to W.
-  Then ∃ m : ℕ, ∃ μ : Fin m → ℂ, μ lists the distinct eigenvalues of T.
+  Suppose W is finite-dimensional
+  Let T be a linear map from W to W
+  Then ∃ m : ℕ, ∃ μ : Fin m → ℂ, μ lists the distinct eigenvalues of T
 Proof
   By minimalPolynomial_factors, choose n ∈ ℕ such that ∃ ν : Fin n → ℂ,
       (∀ z : ℂ, minimalPolynomial T z = ∏ k, (z - ν k)) ∧
@@ -487,12 +487,12 @@ Proof
 end
 
 Theorem eigenvalue_image_membership
-  Let T be a linear map from W to W.
-  Let m ∈ ℕ.
-  Let μ ∈ Fin m → ℂ.
-  Suppose μ lists the distinct eigenvalues of T.
-  Let a ∈ ℂ.
-  Then a ∈ Finset.univ.image μ ↔ a is an eigenvalue of T.
+  Let T be a linear map from W to W
+  Let m ∈ ℕ
+  Let μ ∈ Fin m → ℂ
+  Suppose μ lists the distinct eigenvalues of T
+  Let a ∈ ℂ
+  Then a ∈ Finset.univ.image μ ↔ a is an eigenvalue of T
 Proof
   First suppose a ∈ Finset.univ.image μ
     By Arta.Almanac.FiniteSets.member_image, choose k ∈ Fin m such that k ∈ Finset.univ ∧ μ k = a
@@ -508,14 +508,14 @@ Proof
       := (Arta.Almanac.FiniteSets.member_image (s := Finset.univ) (f := μ) (y := a)).mpr this
 
 Theorem eigenvalue_product_independent
-  Let T be a linear map from W to W.
-  Let m, n ∈ ℕ.
-  Let μ ∈ Fin m → ℂ.
-  Let ν ∈ Fin n → ℂ.
-  Suppose μ lists the distinct eigenvalues of T.
-  Suppose ν lists the distinct eigenvalues of T.
-  Let f ∈ ℂ → ℂ.
-  Then (∏ k, f (μ k)) = ∏ j, f (ν j).
+  Let T be a linear map from W to W
+  Let m, n ∈ ℕ
+  Let μ ∈ Fin m → ℂ
+  Let ν ∈ Fin n → ℂ
+  Suppose μ lists the distinct eigenvalues of T
+  Suppose ν lists the distinct eigenvalues of T
+  Let f ∈ ℂ → ℂ
+  Then (∏ k, f (μ k)) = ∏ j, f (ν j)
 Proof
   Define s = Finset.univ.image μ
   Define r = Finset.univ.image ν
@@ -537,12 +537,12 @@ Proof
     := by rw [this]; exact Arta.Almanac.FiniteSums.product_injective_image (S := Finset.univ) (g := f) ‹eigenvalues ν T›.1
 
 Definition 8.26 characteristicPolynomial (characteristic polynomial)
-  Let T be a linear map from W to W.
+  Let T be a linear map from W to W
   Define characteristicPolynomial T to be the unique p : ℂ → ℂ such that
     ((W is finite-dimensional) → ∀ m : ℕ, ∀ μ : Fin m → ℂ,
       (μ lists the distinct eigenvalues of T) →
       ∀ z : ℂ, p z = ∏ k, (z - μ k) ^ eigenvalueMultiplicity T (μ k)) ∧
-    (¬ (W is finite-dimensional) → p = fun _ ↦ 0).
+    (¬ (W is finite-dimensional) → p = fun _ ↦ 0)
 Proof of existence and uniqueness
   We consider the cases of W is finite-dimensional
   Case W is finite-dimensional
@@ -606,18 +606,18 @@ end CharacteristicPolynomials
 
 section ComplexMultiplicities
 
-Throughout, let W be a vector space over ℂ.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose W ≠ {0}.
+Throughout, let W be a vector space over ℂ
+Throughout, suppose W is finite-dimensional
+Throughout, suppose W ≠ {0}
 
 Theorem generalized_dimension_power
-  Let T be a linear map from W to W.
-  Let m ∈ ℕ and μ : Fin m → ℂ.
-  Suppose μ lists the distinct eigenvalues of T.
-  Let k ∈ Fin m.
-  Let v ∈ W.
-  Suppose v ∈ G(μ k, T).
-  Then ((T - μ k • I (F := ℂ) (V := W)) ^ (eigenvalueMultiplicity T (μ k))) v = 0.
+  Let T be a linear map from W to W
+  Let m ∈ ℕ and μ : Fin m → ℂ
+  Suppose μ lists the distinct eigenvalues of T
+  Let k ∈ Fin m
+  Let v ∈ W
+  Suppose v ∈ G(μ k, T)
+  Then ((T - μ k • I (F := ℂ) (V := W)) ^ (eigenvalueMultiplicity T (μ k))) v = 0
 Proof
   Define U = G(μ k, T)
   Define A = T - μ k • I (F := ℂ) (V := W)
@@ -665,10 +665,10 @@ Proof
     := by rw [← this]; exact (power_restriction ‹Subspace U› ‹invariant_subspace U A› (dim U) u).symm
 
 Theorem 8.28 characteristicPolynomial_degree_zeros (degree and zeros of characteristic polynomial)
-  Let T be a linear map from W to W.
+  Let T be a linear map from W to W
   Then the following hold:
     (a) (characteristicPolynomial T) has degree (dim W);
-    (b) ∀ μ : ℂ, characteristicPolynomial T μ = 0 ↔ μ is an eigenvalue of T.
+    (b) ∀ μ : ℂ, characteristicPolynomial T μ = 0 ↔ μ is an eigenvalue of T
 Proof
   By finite_eigenvalue_list, choose m ∈ ℕ such that ∃ μ : Fin m → ℂ, μ lists the distinct eigenvalues of T
     := finite_eigenvalue_list ‹IsFiniteDimensional W› T
@@ -732,10 +732,10 @@ Proof
 
 @[junk_condition]
 Theorem characteristic_polynomial
-  Let T be a linear map from W to W.
-  Let q : ℂ → ℂ.
-  Suppose q = characteristicPolynomial T.
-  Then q is a polynomial.
+  Let T be a linear map from W to W
+  Let q : ℂ → ℂ
+  Suppose q = characteristicPolynomial T
+  Then q is a polynomial
 Proof
   By 8.28, (characteristicPolynomial T) has degree (dim W)
     := (characteristicPolynomial_degree_zeros ‹IsFiniteDimensional W› ‹W ≠ {0}› T).1
@@ -745,10 +745,10 @@ Proof
     := by rw [‹q = characteristicPolynomial T›]; exact this
 
 Theorem 8.29 cayley_hamilton (Cayley–Hamilton theorem)
-  Let T be a linear map from W to W.
-  Let q : ℂ → ℂ.
-  Suppose q = characteristicPolynomial T.
-  Then q(T) = 0.
+  Let T be a linear map from W to W
+  Let q : ℂ → ℂ
+  Suppose q = characteristicPolynomial T
+  Then q(T) = 0
 Proof
   By characteristic_polynomial, q is a polynomial
     := characteristic_polynomial ‹IsFiniteDimensional W› ‹W ≠ {0}›
@@ -860,9 +860,9 @@ Proof
     := linear_map_ext this
 
 Theorem 8.30 characteristicPolynomial_multiple (characteristic polynomial is a multiple of minimal polynomial)
-  Let T be a linear map from W to W.
+  Let T be a linear map from W to W
   Then ∃ s : ℂ → ℂ, s is a polynomial ∧
-    ∀ z : ℂ, characteristicPolynomial T z = minimalPolynomial T z ⋅ s z.
+    ∀ z : ℂ, characteristicPolynomial T z = minimalPolynomial T z ⋅ s z
 Proof
   Define n = dim W
   By 8.28, (characteristicPolynomial T) has degree n
@@ -881,12 +881,12 @@ Proof
       ‹PolynomialFunction (characteristicPolynomial T)›).mp this
 
 Theorem 8.31 multiplicity_diagonal (multiplicity of an eigenvalue equals number of times on diagonal)
-  Let T be a linear map from W to W.
-  Let n ∈ ℕ and v : Fin n → W.
-  Suppose v is a basis of W.
-  Suppose (ℳ(T, v)) is upper triangular.
+  Let T be a linear map from W to W
+  Let n ∈ ℕ and v : Fin n → W
+  Suppose v is a basis of W
+  Suppose (ℳ(T, v)) is upper triangular
   Then ∀ μ : ℂ, μ is an eigenvalue of T →
-    (Finset.univ.filter (fun k ↦ ℳ(T, v) k k = μ)).card = eigenvalueMultiplicity T μ.
+    (Finset.univ.filter (fun k ↦ ℳ(T, v) k k = μ)).card = eigenvalueMultiplicity T μ
 Proof
   Define D = fun a : ℂ ↦ (Finset.univ.filter (fun k ↦ ℳ(T, v) k k = a)).card
   We claim that ∀ a : ℂ, a is an eigenvalue of T → eigenvalueMultiplicity T a ≤ D a
@@ -979,40 +979,40 @@ Proof
 end ComplexMultiplicities
 
 Definition blockOffset (8.35 position of a diagonal block)
-  Let m ∈ ℕ and d : Fin m → ℕ and k : Fin m.
-  Define blockOffset d k = ∑ j ∈ Finset.univ.filter (fun j ↦ j < k), d j.
+  Let m ∈ ℕ and d : Fin m → ℕ and k : Fin m
+  Define blockOffset d k = ∑ j ∈ Finset.univ.filter (fun j ↦ j < k), d j
 
 Definition 8.35 HasDiagonalBlocks (block diagonal matrix)
-  Let n, m ∈ ℕ and A : Fin n → Fin n → F and d : Fin m → ℕ.
-  Let B : (k : Fin m) → Fin (d k) → Fin (d k) → F.
+  Let n, m ∈ ℕ and A : Fin n → Fin n → F and d : Fin m → ℕ
+  Let B : (k : Fin m) → Fin (d k) → Fin (d k) → F
   A has diagonal blocks B of sizes d iff
     n = ∑ k, d k ∧ (∀ k, 0 < d k) ∧
     ∀ i j, A i j = ∑ k, ∑ r : Fin (d k), ∑ s : Fin (d k),
       if i.val = blockOffset d k + r.val ∧ j.val = blockOffset d k + s.val
-      then B k r s else 0.
+      then B k r s else 0
 
 Definition BlockDiagonal (8.35 block diagonal matrices)
-  Let n ∈ ℕ and A : Fin n → Fin n → F.
+  Let n ∈ ℕ and A : Fin n → Fin n → F
   A is block diagonal iff ∃ m : ℕ, ∃ d : Fin m → ℕ,
     ∃ B : (k : Fin m) → Fin (d k) → Fin (d k) → F,
-      A has diagonal blocks B of sizes d.
+      A has diagonal blocks B of sizes d
 
 section ComplexBlocks
 
-Throughout, let W be a vector space over ℂ.
-Throughout, suppose W is finite-dimensional.
-Throughout, suppose W ≠ {0}.
+Throughout, let W be a vector space over ℂ
+Throughout, suppose W is finite-dimensional
+Throughout, suppose W ≠ {0}
 
 Theorem direct_sum_basis
-  Let m ∈ ℕ.
-  Let d ∈ Fin m → ℕ.
-  Let U ∈ Fin m → Set W.
-  Let b ∈ (k : Fin m) → Fin (d k) → W.
-  Suppose ∀ k, (U k) is a subspace of W.
-  Suppose ∀ k, (b k) is a basis of (U k).
-  Suppose U is a direct sum.
-  Suppose dim W = ∑ k, d k.
-  Then (Arta.Almanac.FiniteSums.concat b) is a basis of W.
+  Let m ∈ ℕ
+  Let d ∈ Fin m → ℕ
+  Let U ∈ Fin m → Set W
+  Let b ∈ (k : Fin m) → Fin (d k) → W
+  Suppose ∀ k, (U k) is a subspace of W
+  Suppose ∀ k, (b k) is a basis of (U k)
+  Suppose U is a direct sum
+  Suppose dim W = ∑ k, d k
+  Then (Arta.Almanac.FiniteSums.concat b) is a basis of W
 Proof
   Define v = Arta.Almanac.FiniteSums.concat b
   We claim that v is linearly independent
@@ -1051,15 +1051,15 @@ Proof
       ‹dim W = ∑ k, d k›.symm this
 
 Theorem matrix_of_blocks
-  Let T be a linear map from W to W.
-  Let m ∈ ℕ.
-  Let d ∈ Fin m → ℕ.
-  Let b ∈ (k : Fin m) → Fin (d k) → W.
-  Let B ∈ (k : Fin m) → Fin (d k) → Fin (d k) → ℂ.
-  Suppose (Arta.Almanac.FiniteSums.concat b) is a basis of W.
-  Suppose ∀ k, 0 < d k.
-  Suppose ∀ k s, T (b k s) = ∑ r, B k r s • b k r.
-  Then (ℳ(T, Arta.Almanac.FiniteSums.concat b)) has diagonal blocks B of sizes d.
+  Let T be a linear map from W to W
+  Let m ∈ ℕ
+  Let d ∈ Fin m → ℕ
+  Let b ∈ (k : Fin m) → Fin (d k) → W
+  Let B ∈ (k : Fin m) → Fin (d k) → Fin (d k) → ℂ
+  Suppose (Arta.Almanac.FiniteSums.concat b) is a basis of W
+  Suppose ∀ k, 0 < d k
+  Suppose ∀ k s, T (b k s) = ∑ r, B k r s • b k r
+  Then (ℳ(T, Arta.Almanac.FiniteSums.concat b)) has diagonal blocks B of sizes d
 Proof
   Define v = Arta.Almanac.FiniteSums.concat b
   Define A = fun i j : Fin (∑ k, d k) ↦ ∑ k, ∑ r : Fin (d k), ∑ s : Fin (d k),
@@ -1159,15 +1159,15 @@ Proof
     := ⟨rfl, ‹∀ k, 0 < d k›, this⟩
 
 Theorem generalized_eigenspace_nilpotent_bases
-  Let T be a linear map from W to W.
-  Let m ∈ ℕ and μ : Fin m → ℂ and d : Fin m → ℕ.
-  Suppose μ lists the distinct eigenvalues of T.
-  Suppose ∀ k, d k = eigenvalueMultiplicity T (μ k).
-  By generalizedEigenspace_subspace, ∀ k, G(μ k, T) is a subspace of W.
+  Let T be a linear map from W to W
+  Let m ∈ ℕ and μ : Fin m → ℂ and d : Fin m → ℕ
+  Suppose μ lists the distinct eigenvalues of T
+  Suppose ∀ k, d k = eigenvalueMultiplicity T (μ k)
+  By generalizedEigenspace_subspace, ∀ k, G(μ k, T) is a subspace of W
     := fun k ↦ generalizedEigenspace_subspace ‹IsFiniteDimensional W› ‹W ≠ {0}› T (μ k)
   Then ∀ k, ∃ u : Fin (d k) → G(μ k, T),
     IsBasis (F := ℂ) u (Set.univ : Set G(μ k, T)) ∧
-      ∀ i j, j ≤ i → ℳ(generalizedRestriction T (μ k), u) i j = 0.
+      ∀ i j, j ≤ i → ℳ(generalizedRestriction T (μ k), u) i j = 0
 Proof
   Define U = fun k : Fin m ↦ G(μ k, T)
   We claim that ∀ k, (U k) is a subspace of W
@@ -1220,13 +1220,13 @@ Proof
     := by rw [← this]; exact ⟨w, ‹IsBasis w (U k) ∧ ∀ i j, j ≤ i → ℳ(S, w) i j = 0›⟩
 
 Theorem generalized_eigenspace_triangular_blocks
-  Let T be a linear map from W to W.
-  Let m ∈ ℕ and μ : Fin m → ℂ and d : Fin m → ℕ.
-  Suppose μ lists the distinct eigenvalues of T.
-  Suppose ∀ k, d k = eigenvalueMultiplicity T (μ k).
+  Let T be a linear map from W to W
+  Let m ∈ ℕ and μ : Fin m → ℂ and d : Fin m → ℕ
+  Suppose μ lists the distinct eigenvalues of T
+  Suppose ∀ k, d k = eigenvalueMultiplicity T (μ k)
   Then ∀ k, ∃ b : Fin (d k) → W, ∃ B : Fin (d k) → Fin (d k) → ℂ,
       b is a basis of G(μ k, T) ∧ B is upper triangular ∧ (∀ j, B j j = μ k) ∧
-      ∀ j, T (b j) = ∑ i, B i j • b i.
+      ∀ j, T (b j) = ∑ i, B i j • b i
 Proof
   Define U = fun k : Fin m ↦ G(μ k, T)
   We claim that ∀ k, (U k) is a subspace of W
@@ -1303,14 +1303,14 @@ Proof
     := ⟨b, B, ‹IsBasis b (U k)›, ‹upper_triangular_matrix B›, ‹∀ j, B j j = μ k›, this⟩
 
 Theorem 8.37 upper_triangular_blocks (block diagonal matrix with upper-triangular blocks)
-  Let T be a linear map from W to W.
-  Let m ∈ ℕ and μ : Fin m → ℂ and d : Fin m → ℕ.
-  Suppose μ lists the distinct eigenvalues of T.
-  Suppose ∀ k, d k = eigenvalueMultiplicity T (μ k).
+  Let T be a linear map from W to W
+  Let m ∈ ℕ and μ : Fin m → ℂ and d : Fin m → ℕ
+  Suppose μ lists the distinct eigenvalues of T
+  Suppose ∀ k, d k = eigenvalueMultiplicity T (μ k)
   Then ∃ n : ℕ, ∃ v : Fin n → W,
     ∃ B : (k : Fin m) → Fin (d k) → Fin (d k) → ℂ,
       v is a basis of W ∧ (ℳ(T, v)) has diagonal blocks B of sizes d ∧
-      ∀ k, (B k) is upper triangular ∧ ∀ j, B k j j = μ k.
+      ∀ k, (B k) is upper triangular ∧ ∀ j, B k j j = μ k
 Proof
   Define U = fun k : Fin m ↦ G(μ k, T)
   We claim that ∀ k, (U k) is a subspace of W

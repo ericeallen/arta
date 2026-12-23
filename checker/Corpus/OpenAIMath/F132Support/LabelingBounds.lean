@@ -15,8 +15,8 @@ arta_book
 namespace Paper320
 
 Lemma le_ceil_sqrt_sq
-  Let M ∈ ℕ.
-  Then M ≤ (Nat.ceil (Real.sqrt M))^2.
+  Let M ∈ ℕ
+  Then M ≤ (Nat.ceil (Real.sqrt M))^2
 Proof
   Note Real.sqrt M ≤ Nat.ceil (Real.sqrt M)
     := Arta.Almanac.Reals.natural_ceiling _
@@ -31,9 +31,9 @@ Proof
       (by rw [Arta.Almanac.Reals.natural_cast_power]; exact this)
 
 Lemma labeling_space_large
-  Let M ∈ ℕ.
-  Suppose 3 ≤ M.
-  Then 120 ≤ (2⋅M^2+1)⋅(2⋅M^2+1).
+  Let M ∈ ℕ
+  Suppose 3 ≤ M
+  Then 120 ≤ (2⋅M^2+1)⋅(2⋅M^2+1)
 Proof
   Note 19 ≤ 2⋅M^2+1
     := by nlinarith [‹3 ≤ M›]

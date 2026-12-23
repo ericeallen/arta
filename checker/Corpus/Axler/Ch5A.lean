@@ -12,19 +12,19 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
-Throughout, let F be ℝ or ℂ.
+Throughout, let F be ℝ or ℂ
 
 section Operators
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Definition 5.1 Operator (operator)
-  Define Operator = LinearMap V V.
+  Define Operator = LinearMap V V
 
 Definition 5.2 invariant_subspace (invariant subspace)
-  Let U ⊆ V.
-  Let T be a linear map from V to V.
-  U is invariant under T iff U is a subspace of V ∧ ∀ u ∈ U, T u ∈ U.
+  Let U ⊆ V
+  Let T be a linear map from V to V
+  U is invariant under T iff U is a subspace of V ∧ ∀ u ∈ U, T u ∈ U
 
 /-- An invariant image, with its membership proof supplied by the stated invariance. -/
 def invariantImage {F : RealOrComplex} {V : Type*} [VectorSpace V F]
@@ -35,13 +35,13 @@ def invariantImage {F : RealOrComplex} {V : Type*} [VectorSpace V F]
 
 section InvariantRestriction
 
-Throughout, let T ∈ LinearMap V V.
-Throughout, let U ⊆ V, and suppose U is a subspace of V.
-Throughout, suppose U is invariant under T.
+Throughout, let T ∈ LinearMap V V
+Throughout, let U ⊆ V, and suppose U is a subspace of V
+Throughout, suppose U is invariant under T
 
 Definition restrictOp (5.2 restriction to an invariant subspace)
   Define restrictOp : LinearMap U U by
-    restrictOp u = invariantImage T U u.
+    restrictOp u = invariantImage T U u
 Proof of (additivity)
   Let u, v : U
   We have T (u + v) = T u + T v
@@ -57,15 +57,15 @@ Proof of (homogeneity)
     := Subtype.ext this
 
 Theorem restrictOp_spec
-  Let u : U.
-  Then restrictOp u = T u.
+  Let u : U
+  Then restrictOp u = T u
 Proof
   Then restrictOp u = T u, as desired
     := rfl
 
 Theorem restrictOp_unique
-  Let R ∈ LinearMap U U.
-  Then (∀ u : U, R u = T u) → R = restrictOp.
+  Let R ∈ LinearMap U U
+  Then (∀ u : U, R u = T u) → R = restrictOp
 Proof
   Suppose ∀ u : U, R u = T u
   We claim that (∀ u : U, R u = restrictOp u)
@@ -84,22 +84,22 @@ end
 end InvariantRestriction
 
 Definition restrictOperator (restriction to an invariant subspace)
-  Let T be a linear map from V to V.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is invariant under T.
+  Let T be a linear map from V to V
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is invariant under T
   Define T |_ U, grouping as ^ does, =
-    restrictOp (T := T) (U := U) ‹U is a subspace of V› ‹U is invariant under T›.
+    restrictOp (T := T) (U := U) ‹U is a subspace of V› ‹U is invariant under T›
 
 Definition 5.5 eigenvalue (eigenvalue)
-  Let μ ∈ F.
-  Let T be a linear map from V to V.
-  μ is an eigenvalue of T iff ∃ v : V, v ≠ 0 ∧ T v = μ • v.
+  Let μ ∈ F
+  Let T be a linear map from V to V
+  μ is an eigenvalue of T iff ∃ v : V, v ≠ 0 ∧ T v = μ • v
 
 Theorem operator_difference_apply
-  Let S and T be linear maps from V to V.
-  Let v ∈ V.
-  Then (S - T) v = S v - T v.
+  Let S and T be linear maps from V to V
+  Let v ∈ V
+  Then (S - T) v = S v - T v
 Proof
   By 1.32, -T = (-1 : F) • T
     := (neg_one_smul T).symm
@@ -118,9 +118,9 @@ Proof
       ‹(-T) v = ((-1) • T) v›, this, neg_one_smul]; exact rfl
 
 Theorem shifted_operator_zero
-  Let T be a linear map from V to V.
-  Let μ ∈ F and v ∈ V.
-  Then (T - μ • I (V := V)) v = 0 ↔ T v = μ • v.
+  Let T be a linear map from V to V
+  Let μ ∈ F and v ∈ V
+  Then (T - μ • I (V := V)) v = 0 ↔ T v = μ • v
 Proof
   We have (μ • I) v = μ • I v using map_smul
     := map_smul_spec μ I v
@@ -132,14 +132,14 @@ Proof
       rw [this]; exact sub_eq_zero _ _
 
 Theorem 5.7 eigenvalue_conditions (equivalent conditions to be an eigenvalue)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let μ ∈ F
   Then the following are equivalent:
     (a) μ is an eigenvalue of T;
     (b) ¬ ((fun v ↦ (T - μ • I (V := V)) v) is injective);
     (c) ¬ ((fun v ↦ (T - μ • I (V := V)) v) is surjective);
-    (d) ¬ ((T - μ • I) is invertible).
+    (d) ¬ ((T - μ • I) is invertible)
 Proof
   We claim that (μ is an eigenvalue of T ↔
       ¬ ((fun v ↦ (T - μ • I (V := V)) v) is injective))
@@ -186,22 +186,22 @@ Proof
       rfl (T - μ • I)).2.1]
 
 Definition 5.8 eigenvector (eigenvector)
-  Let v ∈ V.
-  Let T be a linear map from V to V.
-  Let μ ∈ F.
-  v is an eigenvector of T with eigenvalue μ iff v ≠ 0 ∧ T v = μ • v.
+  Let v ∈ V
+  Let T be a linear map from V to V
+  Let μ ∈ F
+  v is an eigenvector of T with eigenvalue μ iff v ≠ 0 ∧ T v = μ • v
 
 Definition Eigenvector (5.8 eigenvector of an operator)
-  Let v ∈ V.
-  Let T be a linear map from V to V.
+  Let v ∈ V
+  Let T be a linear map from V to V
   v is an eigenvector of T iff
-    ∃ μ : F, v is an eigenvector of T with eigenvalue μ.
+    ∃ μ : F, v is an eigenvector of T with eigenvalue μ
 
 Theorem scalar_times_nonzero
-  Let a ∈ F and v ∈ V.
-  Suppose v ≠ 0.
-  Suppose a • v = 0.
-  Then a = 0.
+  Let a ∈ F and v ∈ V
+  Suppose v ≠ 0
+  Suppose a • v = 0
+  Then a = 0
 Proof
   Suppose not
   We have a ⋅ a⁻¹ = 1
@@ -219,9 +219,9 @@ Proof
       rw [this, ‹a • v = 0›, smul_zero]
 
 Theorem operator_combination
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and a : Fin n → F and v : Fin n → V.
-  Then T (∑ k, a k • v k) = ∑ k, a k • T (v k).
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and a : Fin n → F and v : Fin n → V
+  Then T (∑ k, a k • v k) = ∑ k, a k • T (v k)
 Proof
   By 3.10, T 0 = 0
     := linear_map_zero T
@@ -240,11 +240,11 @@ section
 open Arta.Almanac.Functions
 open Corpus.Axler hiding Injective
 Theorem 5.11 eigenvectors_linIndep (linearly independent eigenvectors)
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and v : Fin m → V and μ : Fin m → F.
-  Suppose μ is injective.
-  Suppose ∀ k, (v k) is an eigenvector of T with eigenvalue (μ k).
-  Then v is linearly independent.
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and v : Fin m → V and μ : Fin m → F
+  Suppose μ is injective
+  Suppose ∀ k, (v k) is an eigenvector of T with eigenvalue (μ k)
+  Then v is linearly independent
 Proof
   Suppose not
   Define dependent_length = fun k : ℕ ↦ ∃ w : Fin k → V, ∃ ν : Fin k → F, ν is injective ∧ (∀ i, (w i) is an eigenvector of T with eigenvalue (ν i)) ∧ ¬ (w is linearly independent)
@@ -432,12 +432,12 @@ Proof
   This is a contradiction
 
 Theorem 5.12 eigenvalues_le_dim (operator cannot have more eigenvalues than dimension of vector space)
-  Suppose V is finite-dimensional.
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and μ : Fin m → F.
-  Suppose μ is injective.
-  Suppose ∀ k, (μ k) is an eigenvalue of T.
-  Then m ≤ dim V.
+  Suppose V is finite-dimensional
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and μ : Fin m → F
+  Suppose μ is injective
+  Suppose ∀ k, (μ k) is an eigenvalue of T
+  Then m ≤ dim V
 Proof
   Choose v ∈ Fin m → V such that ∀ k, (v k) is an eigenvector of T with eigenvalue (μ k)
     := ⟨fun k ↦ (‹∀ k, eigenvalue (μ k) T› k).choose,
@@ -458,21 +458,21 @@ Proof
 end
 
 Definition 5.13 operatorPower (powers of an operator)
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ.
-  Define operatorPower T m = T ^ m.
+  Let T be a linear map from V to V
+  Let m ∈ ℕ
+  Define operatorPower T m = T ^ m
 
 Theorem opPower_zero
-  Let T be a linear map from V to V.
-  Then T ^ 0 = I.
+  Let T be a linear map from V to V
+  Then T ^ 0 = I
 Proof
   Then T ^ 0 = I, as desired
     := rfl
 
 Theorem opPower_successor
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ.
-  Then T ^ (n + 1) = T ⋅ T ^ n.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ
+  Then T ^ (n + 1) = T ⋅ T ^ n
 Proof
   We use induction on n
   Case 0
@@ -485,9 +485,9 @@ Proof
       := this
 
 Theorem opPower_add
-  Let T be a linear map from V to V.
-  Let m, n ∈ ℕ.
-  Then (T ^ m) ⋅ (T ^ n) = T ^ (m + n).
+  Let T be a linear map from V to V
+  Let m, n ∈ ℕ
+  Then (T ^ m) ⋅ (T ^ n) = T ^ (m + n)
 Proof
   We use induction on m
   Case 0
@@ -520,16 +520,16 @@ Proof
           Nat.add_right_comm m 1 n]
 
 Theorem opPower_one
-  Let T be a linear map from V to V.
-  Then T ^ 1 = T.
+  Let T be a linear map from V to V
+  Then T ^ 1 = T
 Proof
   Then T ^ 1 = T, as desired
     := rfl
 
 Theorem opPower_commutes
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ.
-  Then T ⋅ (T ^ n) = (T ^ n) ⋅ T.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ
+  Then T ⋅ (T ^ n) = (T ^ n) ⋅ T
 Proof
   By opPower_add, (T ^ 1) ⋅ (T ^ n) = T ^ (1 + n)
     := opPower_add T 1 n
@@ -543,17 +543,17 @@ Proof
     := by rw [this, ‹T ⋅ (T ^ n) = T ^ (1 + n)›, Nat.add_comm]
 
 Theorem monoid_power_successor
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ.
-  Then T ^ (n + 1) = T ^ n ⋅ T.
+  Let T be a linear map from V to V
+  Let n ∈ ℕ
+  Then T ^ (n + 1) = T ^ n ⋅ T
 Proof
   Then T ^ (n + 1) = T ^ n ⋅ T, as desired
     := rfl
 
 Theorem opPower_commutes_apply
-  Let T be a linear map from V to V.
-  Let n ∈ ℕ and v ∈ V.
-  Then T ((T ^ n) v) = (T ^ n) (T v).
+  Let T be a linear map from V to V
+  Let n ∈ ℕ and v ∈ V
+  Then T ((T ^ n) v) = (T ^ n) (T v)
 Proof
   By opPower_commutes, T ⋅ (T ^ n) = (T ^ n) ⋅ T
     := opPower_commutes T n
@@ -563,11 +563,11 @@ Proof
         ← operator_composition_apply (T ^ n) T v, this]
 
 Theorem opPower_eigenvector
-  Let T be a linear map from V to V.
-  Let v ∈ V and μ ∈ F.
-  Suppose T v = μ • v.
-  Let n ∈ ℕ.
-  Then (T ^ n) v = μ ^ n • v.
+  Let T be a linear map from V to V
+  Let v ∈ V and μ ∈ F
+  Suppose T v = μ • v
+  Let n ∈ ℕ
+  Then (T ^ n) v = μ ^ n • v
 Proof
   We use induction on n
   Case 0
@@ -595,15 +595,15 @@ Proof
           ← VectorSpace.scalar_associativity, ← scalar_power_successor]
 
 Definition 5.13(c) negativePower (negative powers of an invertible operator)
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ.
-  Define negativePower T m = ((inverse T) ^ m).
+  Let T be a linear map from V to V
+  Let m ∈ ℕ
+  Define negativePower T m = ((inverse T) ^ m)
 
 Theorem operator_polynomial_representation_unique
-  Let T be a linear map from V to V.
-  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F.
-  Suppose ∀ z : F, (∑ i, a i ⋅ z ^ i.val) = ∑ j, b j ⋅ z ^ j.val.
-  Then (∑ i, a i • T ^ i.val) = ∑ j, b j • T ^ j.val.
+  Let T be a linear map from V to V
+  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F
+  Suppose ∀ z : F, (∑ i, a i ⋅ z ^ i.val) = ∑ j, b j ⋅ z ^ j.val
+  Then (∑ i, a i • T ^ i.val) = ∑ j, b j • T ^ j.val
 Proof
   By Arta.Almanac.PolynomialFunctions.polynomial_coefficients_unique, (∀ i : Fin (m + 1), n < i.val → a i = 0) ∧
       (∀ j : Fin (n + 1), m < j.val → b j = 0) ∧
@@ -649,19 +649,19 @@ Proof
       ‹∀ j : Fin (n + 1), m + 1 ≤ j.val → g j = 0› this
 
 Definition 5.14 polynomialEvaluation (polynomial applied to an operator)
-  Let p : F → F.
-  Let T be a linear map from V to V.
+  Let p : F → F
+  Let T be a linear map from V to V
   Define polynomialEvaluation p T =
     if p is a polynomial then
       ∑ k : Fin ((coefficientRepresentation p).1 + 1),
         polynomialCoefficient p k.val • T ^ k.val
-    else 0.
+    else 0
 
 Theorem polynomialEvaluation_representation
-  Let p : F → F.
-  Let T be a linear map from V to V.
-  Suppose p is a polynomial.
-  Then polynomialEvaluation p T = ∑ k, (coefficientRepresentation p).2 k • T ^ k.val.
+  Let p : F → F
+  Let T be a linear map from V to V
+  Suppose p is a polynomial
+  Then polynomialEvaluation p T = ∑ k, (coefficientRepresentation p).2 k • T ^ k.val
 Proof
   By coefficientRepresentation_spec,
       ∀ z : F, p z = ∑ k, (coefficientRepresentation p).2 k ⋅ z ^ k.val
@@ -684,11 +684,11 @@ Proof
       exact sum_equal (S := Finset.univ) (fun k _ ↦ this k)
 
 Theorem polynomialEvaluation_spec
-  Let p : F → F.
-  Let T be a linear map from V to V.
+  Let p : F → F
+  Let T be a linear map from V to V
   Then (p is a polynomial) → ∀ m : ℕ, ∀ a : Fin (m + 1) → F,
       (∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val) →
-      polynomialEvaluation p T = ∑ k, a k • T ^ k.val.
+      polynomialEvaluation p T = ∑ k, a k • T ^ k.val
 Proof
   Suppose p is a polynomial
   Let m ∈ ℕ and a : Fin (m + 1) → F
@@ -712,15 +712,15 @@ Proof
 attribute [application_domain PolynomialFunction [0]] polynomialEvaluation
 arta_application polynomialEvaluation "polynomial functions to operators"
 
-Throughout, we apply polynomial functions to operators.
+Throughout, we apply polynomial functions to operators
 
 Theorem polynomialEvaluation_congr
-  Let p, q : F → F.
-  Let T be a linear map from V to V.
-  Suppose p is a polynomial.
-  Suppose q is a polynomial.
-  Suppose p = q.
-  Then p(T) = q(T).
+  Let p, q : F → F
+  Let T be a linear map from V to V
+  Suppose p is a polynomial
+  Suppose q is a polynomial
+  Suppose p = q
+  Then p(T) = q(T)
 Proof
   Substituting p for q
     := ‹p = q›
@@ -728,9 +728,9 @@ Proof
     := rfl
 
 Theorem operator_sum_apply
-  Let n ∈ ℕ and S : Fin n → LinearMap V V.
-  Let v ∈ V.
-  Then (∑ i, S i) v = ∑ i, S i v.
+  Let n ∈ ℕ and S : Fin n → LinearMap V V
+  Let v ∈ V
+  Then (∑ i, S i) v = ∑ i, S i v
 Proof
   We have (0 : LinearMap V V) v = 0 using map_zero
     := map_zero_spec v
@@ -744,21 +744,21 @@ Proof
 
 @[junk_condition]
 Theorem represented_function_polynomial
-  Let p : F → F.
-  Let m ∈ ℕ and a : Fin (m + 1) → F.
-  Suppose ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val.
-  Then p is a polynomial.
+  Let p : F → F
+  Let m ∈ ℕ and a : Fin (m + 1) → F
+  Suppose ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val
+  Then p is a polynomial
 Proof
   Then p is a polynomial, as desired
     := ⟨m, a, this⟩
 
 Theorem polyApply_apply
-  Let p : F → F.
-  Let T be a linear map from V to V.
-  Let m ∈ ℕ and a : Fin (m + 1) → F.
-  Suppose ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val.
-  Let v ∈ V.
-  Then p(T) v = ∑ k, a k • (T ^ k.val) v.
+  Let p : F → F
+  Let T be a linear map from V to V
+  Let m ∈ ℕ and a : Fin (m + 1) → F
+  Suppose ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val
+  Let v ∈ V
+  Then p(T) v = ∑ k, a k • (T ^ k.val) v
 Proof
   We have p is a polynomial
     := ⟨m, a, ‹∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val›⟩
@@ -776,20 +776,20 @@ Proof
 
 end Operators
 
-Throughout, we apply polynomial functions to operators.
+Throughout, we apply polynomial functions to operators
 
 Definition 5.16 polynomial_product (product of polynomials)
-  Let p, q : F → F.
-  Define polynomial_product p q = fun z ↦ p z ⋅ q z.
+  Let p, q : F → F
+  Define polynomial_product p q = fun z ↦ p z ⋅ q z
 
 Theorem vector_convolution
-  Let V be a vector space over F.
-  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F.
-  Let κ : (Fin (m + 1) × Fin (n + 1)) → Fin (m + n + 1).
-  Suppose ∀ ij, (κ ij).val = ij.1.val + ij.2.val.
-  Let v : ℕ → V.
+  Let V be a vector space over F
+  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F
+  Let κ : (Fin (m + 1) × Fin (n + 1)) → Fin (m + n + 1)
+  Suppose ∀ ij, (κ ij).val = ij.1.val + ij.2.val
+  Let v : ℕ → V
   Then (∑ k, (∑ ij ∈ Finset.univ.filter (fun ij ↦ κ ij = k), a ij.1 ⋅ b ij.2) • v k.val) =
-    ∑ i, ∑ j, (a i ⋅ b j) • v (i.val + j.val).
+    ∑ i, ∑ j, (a i ⋅ b j) • v (i.val + j.val)
 Proof
   Define d = fun ij : Fin (m + 1) × Fin (n + 1) ↦ a ij.1 ⋅ b ij.2
   Define h = fun k : Fin (m + n + 1) ↦ fun r : F ↦ r • v k.val
@@ -830,10 +830,10 @@ Proof
 
 @[junk_condition]
 Theorem polynomial_product_polynomial (5.16 the product of polynomials is a polynomial)
-  Let p, q : F → F.
-  Suppose p is a polynomial.
-  Suppose q is a polynomial.
-  Then (p ⋅ q) is a polynomial.
+  Let p, q : F → F
+  Suppose p is a polynomial
+  Suppose q is a polynomial
+  Then (p ⋅ q) is a polynomial
 Proof
   Then (p ⋅ q) is a polynomial
     := Arta.Almanac.PolynomialFunctions.polynomial_product_polynomial
@@ -841,16 +841,16 @@ Proof
 
 section PolynomialOperators
 
-Throughout, let V be a vector space over F.
+Throughout, let V be a vector space over F
 
 Theorem polynomial_operator_product_expansion
-  Let p, q : F → F.
-  Let T be a linear map from V to V.
-  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F.
-  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val.
-  Suppose ∀ z : F, q z = ∑ j, b j ⋅ z ^ j.val.
-  Let v ∈ V.
-  Then p(T) (q(T) v) = ∑ i, ∑ j, (a i ⋅ b j) • (T ^ (i.val + j.val)) v.
+  Let p, q : F → F
+  Let T be a linear map from V to V
+  Let m, n ∈ ℕ and a : Fin (m + 1) → F and b : Fin (n + 1) → F
+  Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
+  Suppose ∀ z : F, q z = ∑ j, b j ⋅ z ^ j.val
+  Let v ∈ V
+  Then p(T) (q(T) v) = ∑ i, ∑ j, (a i ⋅ b j) • (T ^ (i.val + j.val)) v
 Proof
   By polyApply_apply, p(T) (q(T) v) =
       ∑ i, a i • (T ^ i.val) (q(T) v), and call this houter
@@ -896,11 +896,11 @@ Proof
     := by rw [houter, sum_equal (S := Finset.univ) (fun i _ ↦ this i)]
 
 Theorem polyApply_product
-  Let p, q : F → F.
-  Let T be a linear map from V to V.
-  Suppose p is a polynomial.
-  Suppose q is a polynomial.
-  Then (p ⋅ q)(T) = (p(T)) ⋅ (q(T)).
+  Let p, q : F → F
+  Let T be a linear map from V to V
+  Suppose p is a polynomial
+  Suppose q is a polynomial
+  Then (p ⋅ q)(T) = (p(T)) ⋅ (q(T))
 Proof
   Choose m ∈ ℕ such that ∃ a : Fin (m + 1) → F, ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
     := ‹PolynomialFunction p›
@@ -954,13 +954,13 @@ Proof
     := linear_map_ext this
 
 Theorem 5.17 polyApply_mul (multiplicative properties)
-  Let p, q : F → F.
-  Let T be a linear map from V to V.
-  Suppose p is a polynomial.
-  Suppose q is a polynomial.
+  Let p, q : F → F
+  Let T be a linear map from V to V
+  Suppose p is a polynomial
+  Suppose q is a polynomial
   Then the following hold:
     (a) (p ⋅ q)(T) = p(T) ⋅ q(T);
-    (b) p(T) ⋅ q(T) = q(T) ⋅ p(T).
+    (b) p(T) ⋅ q(T) = q(T) ⋅ p(T)
 Proof
   We claim that p ⋅ q = q ⋅ p
     We claim that (∀ z : F, (p ⋅ q) z = (q ⋅ p) z)
@@ -986,11 +986,11 @@ Proof
     := by rw [this, polyApply_product (p := q) (q := p) (T := T) ‹PolynomialFunction q› ‹PolynomialFunction p›]
 
 Theorem polyApply_commutes_apply
-  Let T be a linear map from V to V.
-  Let p : F → F.
-  Suppose p is a polynomial.
-  Let v ∈ V.
-  Then T (p(T) v) = p(T) (T v).
+  Let T be a linear map from V to V
+  Let p : F → F
+  Suppose p is a polynomial
+  Let v ∈ V
+  Then T (p(T) v) = p(T) (T v)
 Proof
   Choose m ∈ ℕ such that ∃ a : Fin (m + 1) → F, ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val
     := ‹PolynomialFunction p›
@@ -1012,10 +1012,10 @@ Proof
       ‹p(T) (T v) = ∑ k, a k • (T ^ k.val) (T v)›]
 
 Theorem 5.18 null_range_invariant (null space and range of p(T) are invariant under T)
-  Let T be a linear map from V to V.
-  Let p : F → F.
-  Suppose p is a polynomial.
-  Then (null (p(T))) is invariant under T ∧ (range (p(T))) is invariant under T.
+  Let T be a linear map from V to V
+  Let p : F → F
+  Suppose p is a polynomial
+  Then (null (p(T))) is invariant under T ∧ (range (p(T))) is invariant under T
 Proof
   We claim that (null (p(T))) is invariant under T
     By 3.13, (null (p(T))) is a subspace of V
@@ -1052,12 +1052,12 @@ Proof
     := ⟨‹Subspace (range (p(T)))›, this⟩
 
 Theorem opPower_restrict_apply
-  Let T be a linear map from V to V.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is invariant under T.
-  Let n ∈ ℕ and u : U.
-  Then ((T|_U) ^ n) u = (T ^ n) u.
+  Let T be a linear map from V to V
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is invariant under T
+  Let n ∈ ℕ and u : U
+  Then ((T|_U) ^ n) u = (T ^ n) u
 Proof
   We use induction on n
   Case 0
@@ -1080,14 +1080,14 @@ Proof
           T (((T|_U) ^ n) u)›, this, opPower_successor, operator_composition_apply]
 
 Theorem polyApply_restrict_apply
-  Let T be a linear map from V to V.
-  Let U ⊆ V.
-  Suppose U is a subspace of V.
-  Suppose U is invariant under T.
-  Let p : F → F.
-  Suppose p is a polynomial.
-  Let u : U.
-  Then p(T|_U) u = p(T) u.
+  Let T be a linear map from V to V
+  Let U ⊆ V
+  Suppose U is a subspace of V
+  Suppose U is invariant under T
+  Let p : F → F
+  Suppose p is a polynomial
+  Let u : U
+  Then p(T|_U) u = p(T) u
 Proof
   Choose m ∈ ℕ such that ∃ a : Fin (m + 1) → F, ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val
     := ‹PolynomialFunction p›

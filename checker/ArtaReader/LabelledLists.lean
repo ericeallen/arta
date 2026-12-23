@@ -141,25 +141,38 @@ where
     go (String.Pos.Raw.next input pos) depth found c.isWhitespace
 
 /-- `p` read within its statement sentence, ending at one of the places `stops` finds or at the
-sentence's end: the first at which `p` reads all the text before it. -/
+sentence's end: the first at which `p` reads all the code before it. Resets the parser cache at
+every changed `setEndPos` bound and consumes trailing whitespace/comments after the item. -/
 def endingAtFn (stops : String → String.Pos.Raw → String.Pos.Raw → Array String.Pos.Raw)
     (toEnd : Bool) (p : ParserFn) : ParserFn := fun c s =>
   let start := s.pos
-  let bound := Preamble.sentenceBound c s start
-  let candidates := stops c.inputString start bound
-  let candidates := if toEnd then candidates.push bound else candidates
-  let attempt (stop : String.Pos.Raw) : Option ParserState :=
-    if h : stop ≤ c.inputString.rawEndPos then
-      let r := p (c.setEndPos stop h) s
-      if !r.hasError && r.pos ≥ trimmedEnd c.inputString start stop then some r else none
-    else none
-  match candidates.findSome? attempt with
-  | some r => r
-  | none => match candidates[0]? with
-    | some stop =>
-      if h : stop ≤ c.inputString.rawEndPos then p (c.setEndPos stop h) s
-      else s.mkError "a condition"
-    | none => s.mkError "a condition"
+  let boundRes : Except String String.Pos.Raw :=
+    if c.quotDepth > 0 then .ok c.endPos else Preamble.sentenceBoundChecked c s start
+  match boundRes with
+  | .error msg => s.mkUnexpectedErrorAt msg start
+  | .ok bound =>
+    let candidates := stops c.inputString start bound
+    let candidates := if toEnd then candidates.push bound else candidates
+    let attempt (stop : String.Pos.Raw) : Option ParserState :=
+      if h : stop ≤ c.inputString.rawEndPos then
+        let r := withResetCacheFn p (c.setEndPos stop h) s
+        let codeEnd := (Layout.lastTokenEndChecked c s start stop).toOption.join.getD
+          (trimmedEnd c.inputString start stop)
+        if !r.hasError && r.pos ≥ codeEnd then
+          let resumed := whitespace c r
+          let trailing := c.substring (startPos := r.pos) (stopPos := resumed.pos)
+          some (if r.stxStack.size > s.stxStack.size then
+              resumed.popSyntax.pushSyntax (r.stxStack.back.addTrailing trailing)
+            else resumed)
+        else none
+      else none
+    match candidates.findSome? attempt with
+    | some r => r
+    | none => match candidates[0]? with
+      | some stop =>
+        if h : stop ≤ c.inputString.rawEndPos then withResetCacheFn p (c.setEndPos stop h) s
+        else s.mkError "a condition"
+      | none => s.mkError "a condition"
 
 /-- The formula of a statement's item: a term ending before the next item's separator and label,
 or at the sentence's end (`itemStops`). -/
@@ -205,11 +218,11 @@ syntax iffLeft := iffLeftFormula &"iff"
 following are equivalent: …`, `P iff (a) p, and (b) q`. -/
 syntax labelledBody := (atomic(iffLeft) <|> listHead)? statementList
 
-/-- `Then <labelled list>.`: a statement's conclusion that states a labelled list. Its priority is
-low: a conclusion an ordinary formula also reads, as `Then (range n).card = n.`, whose `(range n)`
+/-- `Then <labelled list>`: a statement's conclusion that states a labelled list. Its priority is
+low: a conclusion an ordinary formula also reads, as `Then (range n).card = n`, whose `(range n)`
 looks like a label, is that formula. -/
 syntax (name := labelledConclusion) (priority := low)
-  withPosition(((&"Then" labelledBody) <|> labelledBody) Arta.Preamble.period) :
+  statementBoundary((&"Then" labelledBody) <|> labelledBody) :
   arta_conclusion
 
 /-! ## What a labelled conclusion states -/

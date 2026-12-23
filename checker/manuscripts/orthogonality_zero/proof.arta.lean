@@ -1,7 +1,7 @@
 Theorem 6.11 orthogonality_zero (orthogonality and zero)
   the following hold:
     (a) ∀ v : V, 0 is orthogonal to v;
-    (b) ∀ v : V, v is orthogonal to v ↔ v = 0.
+    (b) ∀ v : V, v is orthogonal to v ↔ v = 0
 Proof of (a)
   Let v ∈ V
   By 6.6, 0 is orthogonal to v, as desired

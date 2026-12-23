@@ -8,13 +8,13 @@ namespace ArtaCore.Input.CopyControls
 open Lean Meta Elab Term Command
 
 private def headingSource : String :=
-  "Theorem copied_heading_control\n  Then n = n.\nProof\n  We use induction on n\n  Case 0\n    Thus 0 = 0 := headingFact\n  Case n + 1\n    Thus n + 1 = n + 1 := Eq.trans (congrArg Nat.succ (ih (Eq.refl n))) headingFact\n"
+  "Theorem copied_heading_control\n  Then n = n\nProof\n  We use induction on n\n  Case 0\n    Thus 0 = 0 := headingFact\n  Case n + 1\n    Thus n + 1 = n + 1 := Eq.trans (congrArg Nat.succ (ih (Eq.refl n))) headingFact\n"
 
 private def argumentSource : String :=
-  "Theorem copied_argument_control\n  Then n = n.\nProof\n  We have n = n, and call this writtenFact\n    := headingFact\n  We use induction on n\n  Case 0\n    Hence 0 = 0 using writtenFact := writtenFact\n  Case n + 1\n    Hence n + 1 = n + 1 := Eq.trans (congrArg Nat.succ (ih (Eq.refl n) (Eq.refl n))) writtenFact\n"
+  "Theorem copied_argument_control\n  Then n = n\nProof\n  We have n = n, and call this writtenFact\n    := headingFact\n  We use induction on n\n  Case 0\n    Hence 0 = 0 using writtenFact := writtenFact\n  Case n + 1\n    Hence n + 1 = n + 1 := Eq.trans (congrArg Nat.succ (ih (Eq.refl n) (Eq.refl n))) writtenFact\n"
 
 private def excludedSource : String :=
-  (headingSource.replace "Then n = n." "Then ∀ k : ℕ, n = n.").replace
+  (headingSource.replace "Then n = n\n" "Then ∀ k : ℕ, n = n\n").replace
     "Proof\n" "Proof\n  Let k : ℕ\n"
 
 private def refusal (fragment : String) (action : TermElabM Unit) : TermElabM Unit := do

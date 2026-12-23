@@ -36,25 +36,30 @@ open Lean Parser
 /-- ArtaReader's sentences. A form is declared `syntax (name := …) … : arta_sentence`, and
 read only by `sentence`. -/
 declare_syntax_cat arta_sentence (behavior := both)
+@[term_parser high] def artaSentenceQuot : Parser := Layout.categoryQuot `arta_sentence
 
 /-- A sentence's lead (G5): words that begin a sentence and assert nothing, `Then`, `Note that`,
 `Now`, before its reasons and its move. Read only by `generalSentence`. -/
 declare_syntax_cat arta_lead (behavior := both)
+@[term_parser high] def artaLeadQuot : Parser := Layout.categoryQuot `arta_lead
 
 /-- A sentence's reasons (G6), before its move: `By X,`, `Because p,`, a reason word such as
 `Thus`, or a subject, `3.21 implies that`. Each asserts what the proof of the move's obligations
 uses. Read only by `generalSentence`, in order, as many as the text gives. -/
 declare_syntax_cat arta_reason (behavior := both)
+@[term_parser high] def artaReasonQuot : Parser := Layout.categoryQuot `arta_reason
 
 /-- A sentence's move (G7) that is no sentence of its own: the claim, which a lead or a reason
 begins (`Then q`, `By X, q`). Every sentence form of `arta_sentence` is a move too, read after
 a lead or a reason (`By X, there exist …`). Read only by `generalSentence`'s chooser
 (`moveFn`). -/
 declare_syntax_cat arta_move (behavior := both)
+@[term_parser high] def artaMoveQuot : Parser := Layout.categoryQuot `arta_move
 
 /-- One thing a reason cites (G6's `Cited`): a name, a number, a fact in words. A list of them
 is `Arta.citedList`, in every place a reason cites. -/
 declare_syntax_cat arta_cited (behavior := both)
+@[term_parser high] def artaCitedQuot : Parser := Layout.categoryQuot `arta_cited
 
 /-- What `proofSentence` reads in place of a sentence that does not parse, collecting failures:
 never parsed from text, so this category is never read. -/
@@ -366,6 +371,208 @@ partial def holdsEmptyBlock (stx : Syntax) : Bool :=
   (stx.isOfKind ``Lean.Parser.Tactic.tacticSeq1Indented && stx[0].getNumArgs == 0) ||
     stx.getArgs.any holdsEmptyBlock
 
+/-- Whether the token at `s.pos` begins a plain Lean tactic and no Arta sentence/mode/lead/reason,
+so that proof-sentence period checks never intercept ordinary Lean tactics inside `:= by` blocks. -/
+def isPureLeanTactic (c : ParserContext) (s : ParserState) : Bool :=
+  let read := tokenFn [] c s
+  if read.hasError then false else
+  let text := Layout.tokenText read.stxStack.back
+  if text == "(" then false else
+  let word := Name.mkSimple text
+  let categories := (parserExtension.getState c.env).categories
+  let begins (category : Name) : Bool :=
+    (categories.find? category).any fun cat => (cat.tables.leadingTable.get? word).isSome
+  let isArta := begins `arta_sentence || begins `arta_lead || begins `arta_reason ||
+    (text.front.isUpper && begins `arta_cited) || sentenceModeCategories.any begins
+  begins `tactic && !isArta
+
+/-- Whether the token at `pos` may open a second proof sentence on the same line. -/
+def isProofSentenceOpener (c : ParserContext) (s : ParserState) (pos : String.Pos.Raw) : Bool :=
+  let read := tokenFn [] c (s.setPos pos)
+  if read.hasError then false else
+  let text := Layout.tokenText read.stxStack.back
+  if text == "(" then true else
+  let word := Name.mkSimple text
+  let categories := (parserExtension.getState c.env).categories
+  let begins (category : Name) : Bool :=
+    (categories.find? category).any fun cat => (cat.tables.leadingTable.get? word).isSome
+  text.front.isUpper && (beginsWithSentenceWord c (s.setPos pos) ||
+    sentenceModeCategories.any begins)
+
+/-! ## Period advice
+
+The reader says "Delete the final period. A sentence ends by layout." at a byte `b` in two cases
+only, and in each a reading confirms it.
+
+1. The sentence reads as written, and `b` is the last byte of its own text: the end of the words or
+   formula its form read, before a justification or the block beneath it (`ownTextEnds`). Those
+   ends are taken from the syntax the form produced. A `by` inside a term, of either kind
+   (`byKinds`), is part of the term, never the sentence's block (`ownFinalPeriod?`).
+2. The sentence does not read as written, `b` is a period at the end of one of its lines (or
+   before a justification's `:=` on its line, which ends the line's text as a line break does),
+   and the same text with `b` removed and nothing else changed reads completely as that sentence,
+   its block included (`readsWithoutByte`). The candidates are tried in order, at most
+   `periodCandidateBound` of them, and the first that reads is named (`confirmedPeriod?`).
+
+Otherwise the reader reports the failure it has: the refusal of a sentence of its block if one was
+refused, else the parse failure. No check runs over text before it has been read. A final-period
+refusal of an inner sentence is kept even where the whole text reads another way (`Scoped`'s
+`unreadBlock`). -/
+
+/-- The kinds of `by`, a term's tactic block: part of a formula or a justification, never a
+sentence's block. The same kinds as `ArtaReader/Opaque.lean`'s. -/
+def byKinds : Array Name := #[``Lean.Parser.Term.byTactic, ``Lean.Parser.Term.byTactic']
+
+/-- Whether `stx` is a block of sentences: a nonempty indented one (`tacticSeq1Indented`) or a
+bracketed one. Its readers never look for one inside a `by` (`byKinds`). -/
+def isSentenceBlock (stx : Syntax) : Bool :=
+  (stx.isOfKind ``Lean.Parser.Tactic.tacticSeq1Indented && stx[0].getNumArgs > 0) ||
+    stx.isOfKind ``Lean.Parser.Tactic.tacticSeqBracketed
+
+/-- Where the sentence `stx`'s own text ends: the end of the last token of each stretch of its
+words and formulas that a justification (`Arta.justification`) or the block beneath it
+(`isSentenceBlock`) follows, and of its last stretch, in order. A justification's term and a
+block's sentences are not its own text. A `by` inside a term (`byKinds`) is part of the term, and
+its tactics are not searched for a block. Of a `choice`, the readings span the same text: the
+first is read. -/
+partial def ownTextEnds (stx : Syntax) : Array String.Pos.Raw :=
+  let (ends, last?) := go stx (#[], none)
+  match last? with
+  | some last => ends.push last
+  | none => ends
+where
+  /-- `stx`'s tokens added to `acc`: the ends found so far, and the end of the current stretch. -/
+  go (stx : Syntax) (acc : Array String.Pos.Raw × Option String.Pos.Raw) :
+      Array String.Pos.Raw × Option String.Pos.Raw :=
+    let (ends, current) := acc
+    if stx.isOfKind `Arta.justification || isSentenceBlock stx then
+      match current with
+      | some last => (ends.push last, none)
+      | none => acc
+    else if byKinds.contains stx.getKind || stx.isAtom || stx.isIdent then
+      match stx.getTailPos? with
+      | some tail => (ends, some tail)
+      | none => acc
+    else if stx.isOfKind choiceKind then
+      if stx.getNumArgs > 0 then go stx[0] acc else acc
+    else stx.getArgs.foldl (fun acc arg => go arg acc) acc
+
+/-- Case 1: the first end of the read sentence `stx`'s own text (`ownTextEnds`) whose last byte is
+a period, that byte. -/
+def ownFinalPeriod? (c : ParserContext) (stx : Syntax) : Option String.Pos.Raw :=
+  (ownTextEnds stx).findSome? fun tail =>
+    if tail.byteIdx == 0 then none else
+    let last := String.Pos.Raw.prev c.inputString tail
+    if String.Pos.Raw.get c.inputString last == '.' then some last else none
+
+/-- Where the block the sentence `stx` reads by its own syntax begins (`isSentenceBlock`), as
+`Case p`'s, `In each case,`'s, a claim's, or a scoped sentence's; not inside a justification or a
+`by` (`byKinds`). `none` if it reads none. -/
+partial def ownBlockStart? (stx : Syntax) : Option String.Pos.Raw :=
+  if stx.isOfKind `Arta.justification || byKinds.contains stx.getKind then none
+  else if isSentenceBlock stx then stx.getPos?
+  else if stx.isOfKind choiceKind then (stx.getArgs[0]?).bind ownBlockStart?
+  else stx.getArgs.findSome? ownBlockStart?
+
+/-- The most candidates case 2 tries for one sentence (`confirmedPeriod?`). -/
+def periodCandidateBound : Nat := 16
+
+/-- The option set while case 2 reads a sentence with a byte removed (`readsWithoutByte`): the
+sentences read then give no case-2 advice of their own, so that the trial reads each once. -/
+def confirmingPeriodOption : Name := `arta.confirmingPeriod
+
+/-- Whether case 2's trial reading is running (`confirmingPeriodOption`). -/
+def confirmingPeriod (options : Options) : Bool :=
+  options.getBool confirmingPeriodOption
+
+/-- Whether `read`, from `s.pos`, reads without error in the input with the byte at `b` removed and
+nothing else changed: the positions after `b`, the end of the input and the saved position move
+back by one. The reading starts from an empty cache, collects no failures, and is run with
+`confirmingPeriodOption`; nothing of it is kept but the verdict. -/
+def readsWithoutByte (read : ParserFn) (c : ParserContext) (s : ParserState)
+    (b : String.Pos.Raw) : Bool :=
+  let input := c.inputString
+  let after := String.Pos.Raw.next input b
+  let edited :=
+    String.Pos.Raw.extract input 0 b ++ String.Pos.Raw.extract input after input.rawEndPos
+  let shift (pos : String.Pos.Raw) : String.Pos.Raw :=
+    if pos ≥ after then ⟨pos.byteIdx - (after.byteIdx - b.byteIdx)⟩ else pos
+  let endPos := shift c.endPos
+  if h : endPos ≤ edited.rawEndPos then
+    let ictx := InputContext.mk edited c.fileName endPos h
+    let options := (c.options.setBool confirmingPeriodOption true).setBool
+      `arta.collectFailures false
+    let trial := adaptUncacheableContextFn (fun core =>
+      { core with toInputContext := ictx, options := options,
+                  savedPos? := core.savedPos?.map shift }) read
+    !(trial c { s with cache := initCacheForInput edited, errorMsg := none }).hasError
+  else false
+
+/-- The periods that end a line of the text from `start` to `stop`, in order: the last byte of a
+token that its line's code ends with, or that a justification's `:=` follows on its line, by
+Lean's own lexer. Fails explicitly with `scanFuelMessage` if the scan runs out of fuel with input
+pending. -/
+partial def lineEndPeriodsChecked (c : ParserContext) (s : ParserState)
+    (start stop : String.Pos.Raw) (fuel : Nat := Layout.scanFuel) :
+    Except String (Array String.Pos.Raw) :=
+  let within := Layout.contextUpTo c stop
+  go within (whitespace within (s.setPos start)) #[] fuel
+where
+  go (within : ParserContext) (s : ParserState) (found : Array String.Pos.Raw) :
+      Nat → Except String (Array String.Pos.Raw)
+    | 0 =>
+      if !s.hasError && s.pos < stop && !within.atEnd s.pos then .error Layout.scanFuelMessage
+      else .ok found
+    | fuel + 1 =>
+      if s.hasError || s.pos ≥ stop || within.atEnd s.pos then .ok found else
+      let read := tokenFn [] within s
+      if read.hasError then
+        let next := String.Pos.Raw.next within.inputString s.pos
+        go within (whitespace within (s.setPos next)) found fuel
+      else
+        let token := read.stxStack.back
+        let next := read.popSyntax
+        let endsLine := Layout.endsLine token || next.pos ≥ stop || within.atEnd next.pos
+        -- A justification on the same line ends the line's text as a line break does.
+        let beforeJustification :=
+          let after := tokenFn [] within next
+          !after.hasError && Layout.tokenText after.stxStack.back == ":="
+        let found := match token.getTailPos? (canonicalOnly := false) with
+          | some tail =>
+            if (endsLine || beforeJustification) && tail.byteIdx > 0 &&
+                String.Pos.Raw.get within.inputString (String.Pos.Raw.prev within.inputString tail)
+                  == '.' then
+              found.push (String.Pos.Raw.prev within.inputString tail)
+            else found
+          | none => found
+        go within next found fuel
+
+/-- Case 2: of the periods that end the lines of the sentence from `start` to `stop`
+(`lineEndPeriodsChecked`), the first, of at most `periodCandidateBound`, without which `read`
+reads (`readsWithoutByte`). `none` if none does, or if the scan runs out of fuel. -/
+def confirmedPeriod? (read : ParserFn) (c : ParserContext) (s : ParserState)
+    (start stop : String.Pos.Raw) : Option String.Pos.Raw :=
+  match lineEndPeriodsChecked c s start stop with
+  | .error _ => none
+  | .ok candidates =>
+    (candidates.toList.take periodCandidateBound).find? (readsWithoutByte read c (s.setPos start))
+
+/-- A period between two sentences on one line, from `start` to `stop`: one followed on its line
+by a word that begins a sentence (`isProofSentenceOpener`), confirmed by reading: the text from
+`start` to it reads as a sentence. -/
+def sameLinePeriod? (c : ParserContext) (s : ParserState) (start stop : String.Pos.Raw) :
+    Option String.Pos.Raw :=
+  match Layout.findSameLineDotCandidatesChecked c s start stop isProofSentenceOpener with
+  | .error _ => none
+  | .ok candidates => candidates.find? fun dotPos =>
+    let codeEnd := (Layout.lastTokenEndChecked c s start dotPos).toOption.join.getD dotPos
+    let r := readFormsFn c (s.setPos start) dotPos
+    !r.hasError && r.pos ≥ codeEnd
+
+/-- Whether `s` failed with a final-period refusal. -/
+def isPeriodRefusal (s : ParserState) : Bool :=
+  s.errorMsg.any (·.unexpected == Layout.finalPeriodMessage)
+
 /-- What the lines after a proof's sentence hold (`readScopedFn`). -/
 inductive Scoped where
   /-- The sentence opens a scope, and the lines are its block: the two, read. -/
@@ -374,8 +581,10 @@ inductive Scoped where
   error, should the sentence not read whole. -/
   | stray (error : ParserState)
   /-- The text before the block reads as a sentence that opens a scope, but the block does not
-  read: where it fails, should the sentence not read whole. -/
+  read: where it fails. A final-period refusal there is kept, however else the text reads. -/
   | unreadBlock (failure : ParserState)
+  /-- The lines could not be scanned (`Layout.scanFuelMessage`). -/
+  | refused (error : ParserState)
   /-- The lines hold no block. -/
   | none
 
@@ -389,45 +598,65 @@ later lines hold one. Where the block would begin is found by layout alone: at t
 may begin a block (`mayBeginBlock`), no later line of the sentence left of it. The sentence is the
 opener and its block if the text before that line reads as a form that opens a scope
 (`opensScope`) and the text from it to `stop` reads as a block of sentences; else it is read
-whole. With the result, the state the whole reading starts from: `s`, with the sentence readings
-made here (`withReadingsOf`). -/
+whole. Returns the `Scoped` verdict and the state the whole reading starts from
+(`withReadingsOf`). No period is checked here: the reading is (`readSentenceFn`). -/
 def readScopedFn (c : ParserContext) (s : ParserState) (stop : String.Pos.Raw) :
     Scoped × ParserState :=
-  let lines := Layout.linesAfter c s s.pos stop
-  let first? := (lines.zip (leastColumnsAfter lines)).find? fun (line, least) =>
-    least.all (line.column ≤ ·) && mayBeginBlock c s line
-  match first? with
-  | none => (.none, s)
-  | some (line, _) =>
-    let head := readFormsFn c s line.begins
-    let base := withReadingsOf s head
-    if head.hasError || head.pos < line.begins || holdsEmptyBlock head.stxStack.back then
-      (.none, base)
-    else if h : stop ≤ c.inputString.rawEndPos then
-      let block := Lean.Parser.Tactic.tacticSeq1Indented.fn (c.setEndPos stop h) head
-      if block.hasError || block.pos < stop then
-        (if opensScope head.stxStack.back && block.hasError then .unreadBlock block else .none,
-          withReadingsOf base block)
-      else if opensScope head.stxStack.back then
-        -- Read: the whole reading is not tried, so nothing is carried to it.
-        let node := mkNode ``scopedSentence #[head.stxStack.back, block.stxStack.back]
-        (.block ((block.popSyntax.popSyntax).pushSyntax node), s)
-      else
-        -- A sentence and a block of sentences beneath it, but a sentence that opens no scope.
-        let written := ((String.Pos.Raw.extract c.inputString s.pos line.begins).splitOn "\n").head!
-        (.stray (s.mkUnexpectedErrorAt s!"`{written.trimAscii}` opens no scope, so the \
-          sentences after it stay at its level: only `Let`, `Choose`, `Suppose` in all its \
-          modes, a strong induction and a step open a scope that may be indented, as a claim's \
-          and a case's always is" line.begins), withReadingsOf base block)
-    else (.none, base)
+  match Layout.linesAfterChecked c s s.pos stop with
+  | .error msg => (.refused (s.mkUnexpectedErrorAt msg s.pos), s)
+  | .ok lines =>
+    let first? := (lines.zip (leastColumnsAfter lines)).find? fun (line, least) =>
+      least.all (line.column ≤ ·) && mayBeginBlock c s line
+    match first? with
+    | none => (.none, s)
+    | some (line, _) =>
+      let head := readFormsFn c s line.begins
+      let base := withReadingsOf s head
+      if head.hasError || head.pos < line.begins || holdsEmptyBlock head.stxStack.back then
+        (.none, base)
+      else if h : stop ≤ c.inputString.rawEndPos then
+        let block := Lean.Parser.Tactic.tacticSeq1Indented.fn (c.setEndPos stop h) head
+        if block.hasError || block.pos < stop then
+          if opensScope head.stxStack.back && block.hasError then
+            (.unreadBlock block, withReadingsOf base block)
+          else (.none, withReadingsOf base block)
+        else if opensScope head.stxStack.back then
+          -- Read: the whole reading is not tried, so nothing is carried to it.
+          let node := mkNode ``scopedSentence #[head.stxStack.back, block.stxStack.back]
+          (.block ((block.popSyntax.popSyntax).pushSyntax node), s)
+        else
+          -- A sentence and a block of sentences beneath it, but a sentence that opens no scope.
+          let written := ((String.Pos.Raw.extract c.inputString s.pos line.begins).splitOn "\n").head!
+          (.stray (s.mkUnexpectedErrorAt s!"`{written.trimAscii}` opens no scope, so the \
+            sentences after it stay at its level: only `Let`, `Choose`, `Suppose` in all its \
+            modes, a strong induction and a step open a scope that may be indented, as a claim's \
+            and a case's always is" line.begins), withReadingsOf base block)
+      else (.none, base)
 
 /-- Read the sentence at `s.pos` (see the module's description). In a syntax quotation, as
 `` `(tactic| Let $x ∈ $s) ``, written inline in code where layout means nothing, a sentence has
-no region of its own: of the forms that read it, those reading furthest are compared. With
-`unread`, as a proof's sentence, a sentence that opens a scope may take its block
-(`readScopedFn`), and while failures are collected a sentence beginning with a sentence's word that
-does not parse is read as an `unreadSentence` (`unreadSentenceFn`). -/
-def readSentenceFn (unread : Bool) : ParserFn := fun c s =>
+no region of its own: of the forms that read it, those reading furthest are compared. Outside
+quotations, `readOnceFn` and `Layout.boundedEndChecked` keep the incoming block context so the
+sentence's end is found from the block's column (even when the sentence's line begins with a
+block comment or is a contained sentence on a continuation line); once `.ok stop` is found, the
+saved layout position is set once before any form runs (`readScopedFn` and `readFormsFn`): for a
+block-level sentence (`unread = true`), `Layout.lineMarginPos c start`; for a contained sentence
+(`unread = false`, reached only through `Arta.sentence`), the incoming saved position's column
+projected onto the contained sentence's own line (`Layout.marginPosOnLine c start (column of
+c.savedPos?)`), or `Layout.lineIndentPos c start` when no saved position is set, so a contained
+sentence inherits its enclosing block-level sentence's margin on both same-line and
+continuation-line starts. With `unread`, as a proof's sentence, a sentence that opens a scope may
+take its block (`readScopedFn`), and while failures are collected a sentence beginning with a
+sentence's word that does not parse is read as an `unreadSentence` (`unreadSentenceFn`).
+
+Period advice follows "Period advice" above. A sentence that reads is refused at the period
+that ends its own text, if one does (case 1, `ownFinalPeriod?`), or at a period that separates it
+from a second sentence on one line, if the text before that period reads as a sentence
+(`sameLinePeriod?`). A sentence that does not read reports a final-period refusal it already
+has, as a sentence of its block's; else the period at the end of one of its lines without which it
+reads (case 2, `confirmedPeriod?`), not while such a trial is itself running; else a same-line
+period as above; else the failure it has. -/
+partial def readSentenceFn (unread : Bool) : ParserFn := fun c s =>
   let start := s.pos
   if c.quotDepth > 0 then readFormsFn c s c.endPos
   else if start ≥ c.endPos then
@@ -435,31 +664,71 @@ def readSentenceFn (unread : Bool) : ParserFn := fun c s =>
     -- alone on its line: none, read without a token there, so that what it would have cached
     -- under that end, the end of the input, is not left for the sentence the next line begins.
     s.mkErrorAt "a sentence" start
-  else readOnceFn unread (fun c s =>
-    let stop := Layout.sentenceEnd c s start (Layout.blockColumn c start)
-    -- A sentence that does not parse, `failure`: an error, or, collecting failures, unread.
-    let fail (failure : ParserState) : ParserState :=
-      if unread && collecting c.options && beginsWithSentenceWord c s then
-        unreadSentenceFn c s start failure
-      else failure
-    if (Layout.wordsAt c s stop).head? == some ":=" then
-      -- A justification belongs to its sentence only indented more deeply, as the layout
-      -- convention has it; here it would be read as a sentence of its own.
-      fail (s.mkUnexpectedErrorAt "justification is not indented more deeply than its sentence"
-        stop)
-    else
-      let (withBlock, base) := if unread then readScopedFn c s stop else (.none, s)
-      match withBlock with
-      | .block read => read
-      | other =>
-        let read := readFormsFn c base stop
-        if !read.hasError then read
-        else match other with
-          | .stray error => fail error
-          -- The opener read and its block did not: the failure that got further says most,
-          -- as a sentence of the block that does not parse.
-          | .unreadBlock block => fail (if block.pos > read.pos then block else read)
-          | .block _ | .none => fail read) c s
+  else
+    readOnceFn unread (fun outer s =>
+      -- The context the sentence is read in, before its margin is saved: case 2's trial reads
+      -- the sentence again from it.
+      let c := outer
+      -- A sentence that does not parse, `failure`: an error, or, collecting failures, unread.
+      let fail (failure : ParserState) : ParserState :=
+        if unread && collecting c.env c.options && beginsWithSentenceWord c s then
+          unreadSentenceFn c s start failure
+        else failure
+      match Layout.boundedEndChecked c s start with
+      | .error msg => fail (s.mkUnexpectedErrorAt msg start)
+      | .ok stop =>
+        if (Layout.wordsAt c s stop).head? == some ":=" then
+          -- A justification belongs to its sentence only indented more deeply, as the layout
+          -- convention has it; here it would be read as a sentence of its own.
+          fail (s.mkUnexpectedErrorAt "justification is not indented more deeply than its sentence"
+            stop)
+        else
+          let marginPos :=
+            if unread then Layout.lineMarginPos c start
+            else match c.savedPos? with
+              | some saved => Layout.marginPosOnLine c start (c.fileMap.toPosition saved).column
+              | none => Layout.lineIndentPos c start
+          Layout.withSavedPosFn marginPos (fun c s =>
+            let checkPeriods := !(unread && isPureLeanTactic c s)
+            -- The sentence read: case 1, then a period between two sentences on one line.
+            let readWhole (read : ParserState) : ParserState :=
+              if !checkPeriods then read else
+              match ownFinalPeriod? c read.stxStack.back with
+              | some period => fail (s.mkUnexpectedErrorAt Layout.finalPeriodMessage period)
+              | none =>
+                let ownStop := (ownBlockStart? read.stxStack.back).getD stop
+                match sameLinePeriod? c s start ownStop with
+                | some period => fail (s.mkUnexpectedErrorAt Layout.sameLinePeriodMessage period)
+                | none => read
+            -- The sentence not read, with the failure it has: a final-period refusal it already
+            -- has; else case 2; else a period between two sentences on one line; else `failure`.
+            let unreadWhole (failure : ParserState) : ParserState :=
+              if !checkPeriods || isPeriodRefusal failure then fail failure else
+              let confirmed := if confirmingPeriod c.options then none
+                else confirmedPeriod? (readSentenceFn unread) outer s start stop
+              match confirmed with
+              | some period => fail (s.mkUnexpectedErrorAt Layout.finalPeriodMessage period)
+              | none =>
+                match sameLinePeriod? c s start stop with
+                | some period => fail (s.mkUnexpectedErrorAt Layout.sameLinePeriodMessage period)
+                | none => fail failure
+            let (withBlock, base) :=
+              if unread && checkPeriods then readScopedFn c s stop else (.none, s)
+            match withBlock with
+            | .block read => readWhole read
+            | .refused error => fail error
+            -- A sentence of the block refused at a final period: kept, however else the text
+            -- reads.
+            | .unreadBlock block =>
+              if isPeriodRefusal block then fail block else
+              let read := readFormsFn c base stop
+              if read.hasError then unreadWhole block else readWhole read
+            | .stray error =>
+              let read := readFormsFn c base stop
+              if read.hasError then unreadWhole error else readWhole read
+            | .none =>
+              let read := readFormsFn c base stop
+              if read.hasError then unreadWhole read else readWhole read) c s) c s
 
 /-- Read the sentence at `s.pos`, as a form's part that is a sentence, as in "To prove that p,
 S", is read: one that does not parse is an error, so that the form does not read it. -/

@@ -1,9 +1,9 @@
 ACCEPTED
 Arta core derivation. Parsed-tree derivation.
-Implementation commit: 57bb6353facee7a419cb60fa40a4d533472fd5f3
+Implementation commit: d19c46b7e7d2f3825cde1cb9a915d212dd34405d
 Input: examples/linear_map_zero/proof.arta.lean
-Input SHA-256: 883c9630b722a7ab3a18c642b183fc1bddffce05aa2a8cf2e63eb931ff40eb48
-Input bytes: 571
+Input SHA-256: e7b288daf55864c65ac98311454b393e60aa39d6b1495ae4b4bbf7306a0e9341
+Input bytes: 569
 The complete closed term was accepted as a theorem by Lean's kernel.
 The independent checker reconstructed this parsed tree and compared its closed
 type and value structurally up to bound names with that accepted artifact.
@@ -52,9 +52,9 @@ Signature: 7383 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.3354454138._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1585065744._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 Goal: z = T (0 + 0)
@@ -67,9 +67,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.3354454138._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1585065744._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -81,9 +81,9 @@ Signature: 7383 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.3354454138._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1585065744._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 artaParsed.0 : z = T (0 + 0)
@@ -98,9 +98,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.3354454138._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1585065744._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -114,9 +114,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.3354454138._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1585065744._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -130,9 +130,9 @@ Signature: 7383 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.3354454138._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1585065744._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 artaParsed.2 : z + -z = z + z + -z
@@ -150,9 +150,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.3354454138._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1585065744._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -171,9 +171,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.3354454138._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1585065744._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -192,9 +192,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.3354454138._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1585065744._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -213,9 +213,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.3354454138._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1585065744._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -237,9 +237,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.3354454138._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1585065744._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -262,9 +262,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.3354454138._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1585065744._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
 T : LinearMap V W
 Goal: T 0 = 0
 Term (display): let z := T 0;
@@ -4277,9 +4277,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.VectorSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271339)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271338)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271340))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: z = T (0 + 0)
 Callee: @LinearMap.toFun F V standing1✝
@@ -4290,9 +4290,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.VectorSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271339)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271338)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271340))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: LinearMap.additivity T 0 0
 Callee: @LinearMap.additivity F V standing1✝
@@ -4303,9 +4303,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.VectorSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271339)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271338)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271340))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: z + -z = (z + z) + -z
 Callee: @vectorAddCommGroup F W
@@ -4316,9 +4316,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.VectorSpace.scalars [Lean.Level.param `u_2])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271341)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271338)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271342))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 3)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 4))
 
 Source: z + -z = (z + z) + -z
 Callee: @vectorAddCommGroup F W
@@ -4329,9 +4329,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.VectorSpace.scalars [Lean.Level.param `u_2])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271341)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271338)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271342))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 3)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 4))
 
 Source: congrArg (fun y : W ↦ y + -z) this
 Callee: @vectorAddCommGroup F W
@@ -4342,9 +4342,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.VectorSpace.scalars [Lean.Level.param `u_2])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271341)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271338)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271342))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 3)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 4))
 
 Source: T 0 = 0
 Callee: @LinearMap.toFun F V standing1✝
@@ -4355,9 +4355,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.VectorSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271339)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271338)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271340))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: this.symm
 Callee: @vectorAddCommGroup F W
@@ -4368,9 +4368,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.VectorSpace.scalars [Lean.Level.param `u_2])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271341)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271338)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271342))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 3)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 4))
 
 Source: this.symm
 Callee: @vectorAddCommGroup F W
@@ -4381,9 +4381,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.VectorSpace.scalars [Lean.Level.param `u_2])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271341)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271338)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 271342))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 3)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 4))
 
 Recorded universe inputs: 6 rule constant records; 14 written readings.
 Every rule constant record was consumed and every written reading was verified.

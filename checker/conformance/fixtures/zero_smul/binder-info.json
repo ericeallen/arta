@@ -1,0 +1,169 @@
+{
+  "declarations": {
+    "AddCommGroup.toDivisionAddCommMonoid": [
+      "implicit",
+      "instance"
+    ],
+    "Arta.Almanac.Field.ScalarField.additive_identity": [
+      "implicit",
+      "instance",
+      "explicit"
+    ],
+    "Arta.Almanac.Field.ScalarField.toAdd": [
+      "implicit",
+      "instance"
+    ],
+    "Arta.Almanac.Field.ScalarField.toZero": [
+      "implicit",
+      "instance"
+    ],
+    "Arta.Almanac.RealOrComplex.scalar_field": [
+      "implicit",
+      "instance"
+    ],
+    "Arta.Standing.numeralScalars": [
+      "implicit",
+      "implicit",
+      "instance",
+      "instance"
+    ],
+    "Corpus.Axler.RealOrComplex.carrier": [
+      "explicit"
+    ],
+    "Corpus.Axler.RealOrComplex.rclike": [
+      "explicit"
+    ],
+    "Corpus.Axler.VectorSpace": [
+      "explicit",
+      "explicit"
+    ],
+    "Corpus.Axler.VectorSpace.additive_identity": [
+      "implicit",
+      "implicit",
+      "instance",
+      "explicit"
+    ],
+    "Corpus.Axler.VectorSpace.associativity": [
+      "implicit",
+      "implicit",
+      "instance",
+      "explicit",
+      "explicit",
+      "explicit"
+    ],
+    "Corpus.Axler.VectorSpace.distributivity_over_scalars": [
+      "implicit",
+      "implicit",
+      "instance",
+      "explicit",
+      "explicit",
+      "explicit"
+    ],
+    "Corpus.Axler.VectorSpace.scalars": [
+      "implicit",
+      "implicit",
+      "instance"
+    ],
+    "Corpus.Axler.VectorSpace.toAdd": [
+      "implicit",
+      "explicit",
+      "instance"
+    ],
+    "Corpus.Axler.VectorSpace.toSMul": [
+      "implicit",
+      "implicit",
+      "instance"
+    ],
+    "Corpus.Axler.VectorSpace.toZero": [
+      "implicit",
+      "explicit",
+      "instance"
+    ],
+    "Corpus.Axler.inverse_equation": [
+      "implicit",
+      "implicit",
+      "instance",
+      "explicit"
+    ],
+    "Corpus.Axler.scalarVectorSpace": [
+      "implicit"
+    ],
+    "Corpus.Axler.vectorAddCommGroup": [
+      "implicit",
+      "implicit",
+      "instance",
+      "instance"
+    ],
+    "Eq": [
+      "implicit",
+      "explicit",
+      "explicit"
+    ],
+    "Eq.symm": [
+      "implicit",
+      "implicit",
+      "implicit",
+      "explicit"
+    ],
+    "HAdd.hAdd": [
+      "implicit",
+      "implicit",
+      "implicit",
+      "instance",
+      "explicit",
+      "explicit"
+    ],
+    "HSMul.hSMul": [
+      "implicit",
+      "implicit",
+      "implicit",
+      "instance",
+      "explicit",
+      "explicit"
+    ],
+    "Neg.neg": [
+      "implicit",
+      "instance",
+      "explicit"
+    ],
+    "NegZeroClass.toNeg": [
+      "implicit",
+      "instance"
+    ],
+    "OfNat.ofNat": [
+      "implicit",
+      "explicit",
+      "instance"
+    ],
+    "SubNegZeroMonoid.toNegZeroClass": [
+      "implicit",
+      "instance"
+    ],
+    "SubtractionCommMonoid.toSubtractionMonoid": [
+      "implicit",
+      "instance"
+    ],
+    "SubtractionMonoid.toSubNegZeroMonoid": [
+      "implicit",
+      "instance"
+    ],
+    "Zero.toOfNat0": [
+      "implicit",
+      "instance"
+    ],
+    "congrArg": [
+      "implicit",
+      "implicit",
+      "implicit",
+      "implicit",
+      "explicit",
+      "explicit"
+    ],
+    "instHAdd": [
+      "implicit",
+      "instance"
+    ]
+  },
+  "import": "ArtaCore.Examples.ExtensionRun",
+  "sourceCommit": "b6b80a88ad0eecc65f8ed08818c0a458498a881f"
+}

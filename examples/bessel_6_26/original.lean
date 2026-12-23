@@ -1,7 +1,7 @@
 Theorem 6.26 bessel (Bessel’s inequality)
-  Let m ∈ ℕ and e : Fin m → V and v ∈ V.
-  Suppose e is orthonormal.
-  Then (∑ k, ‖⟪v, e k⟫‖ ^ 2) ≤ ‖v‖ ^ 2.
+  Let m ∈ ℕ and e : Fin m → V and v ∈ V
+  Suppose e is orthonormal
+  Then (∑ k, ‖⟪v, e k⟫‖ ^ 2) ≤ ‖v‖ ^ 2
 Proof
   Let u = ∑ k, ⟪v, e k⟫ • e k
   Let w = v - u

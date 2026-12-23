@@ -9,11 +9,11 @@ import ArtaReader.Plumbing
 
 A text fixes variables and assumptions for a stretch of text:
 
-    Throughout, let d ∈ ℕ and ε, L ∈ ℝ, and suppose 0 ≤ ε, 0 ≤ L, and ε ≤ 2 / 3 ^ (d + 1).
-    Throughout, let F be a field, and let V be a vector space over F.
+    Throughout, let d ∈ ℕ and ε, L ∈ ℝ, and suppose 0 ≤ ε, 0 ≤ L, and ε ≤ 2 / 3 ^ (d + 1)
+    Throughout, let F be a field, and let V be a vector space over F
 
 `Throughout,` is followed by a statement preamble's `let` and `suppose` clauses, joined by
-`, and`, and ends with a period (`ArtaReader.Preamble`). It declares Lean `variable`s:
+`, and`, and ends by layout (`ArtaReader.Preamble`). It declares Lean `variable`s:
 
 - **Variables**, with the preamble's readings (`x ∈ T` with `T` a type is `x : T`, `x ⊆ T` is
   `x : Set T`). A variable is implicit exactly when it is a type, or a later variable's type or a
@@ -198,12 +198,12 @@ syntax standingLetSep := atomic(Preamble.listSep lookahead(&"let" <|> &"Let"))
 /-- `suppose <suppositions>`: a standing assumption's suppositions. -/
 syntax standingSuppose := (&"suppose" <|> &"Suppose") (&"that")? Preamble.suppositions
 
-/-- `Throughout, let … , and suppose … .`: standing variables and suppositions, to the end of the
+/-- `Throughout, let … , and suppose …`: standing variables and suppositions, to the end of the
 file or of the section or namespace it is written in; a theorem takes a supposition when it uses
 all its variables, and a later `Throughout` about a variable replaces it. -/
-syntax (name := throughout) withPosition(throughoutWord ", "
+syntax (name := throughout) throughoutBoundary(throughoutWord ", "
   ((sepBy1(standingLet, ", ", standingLetSep) (Preamble.listSep standingSuppose)?) <|>
-    standingSuppose) Preamble.period) :
+    standingSuppose)) :
   command
 
 /-- A standing assumption's binders are section variables, which the declarations after it use,

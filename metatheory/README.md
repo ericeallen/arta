@@ -11,7 +11,9 @@ The Lean definitions specify how an Arta proof assembles a host term. Four pages
 
 **The outline theorem (T2)** locates the typed subterm for each sentence and obligation, establishes that the recorded reasons are met, and bounds the dependencies of each closer call. [T2 statement](Arta/Metatheory.lean#L31) · [The three conclusions](Arta/Outline.lean#L85)
 
-Both theorems are proved in Lean for an abstract host. The scope notes state the host assumptions and explain which universe instances the library registers, what it checks about equations and core constants, and why the checker must validate every equation mark at the root. [Theorem guide](GUIDE.md) · [Scope of the metatheory](METATHEORY-LIMITS.md)
+Both theorems are proved in Lean for an abstract host. The host's clauses on equation marks contradict one another, so no host meets them, and until they are repaired in v0.4.3 the two theorems say nothing about Lean. No verdict rests on them: Lean's kernel checks every accepted theorem. The scope notes state the host assumptions and explain which universe instances the library registers, what it checks about equations and core constants, and why the checker must validate every equation mark at the root. [Theorem guide](GUIDE.md) · [Scope of the metatheory](METATHEORY-LIMITS.md)
+
+*The Definition of Arta* prints its rules from a later version of this calculus, which is not published yet. The two differ: here a cited fact need only occur in the term, and in the Definition some occurrences do not count.
 
 ## Checking proofs
 

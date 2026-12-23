@@ -1,6 +1,6 @@
 ACCEPTED
 Arta core derivation.
-Implementation commit: 57bb6353facee7a419cb60fa40a4d533472fd5f3
+Implementation commit: d19c46b7e7d2f3825cde1cb9a915d212dd34405d
 The complete closed term was accepted as a theorem by Lean's kernel.
 The independent checker reconstructed the proof and compared its assembled
 type and value structurally up to bound names with that accepted artifact.
@@ -35,31 +35,31 @@ SOURCE_NODE #[1, 0] LINE 546
 Successful recomputed judgments (postorder):
 
 #[0, 0, 0]: O-Just
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v]
 Goal: IsOrthogonal 0 v
 
 #[0, 0]: Show
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, v]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v]
 Goal: IsOrthogonal 0 v
 
 #[0]: Let
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17]
 Goal: ∀ (v : V), IsOrthogonal 0 v
 
 #[1, 0, 0]: O-Just
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, «(a)», v]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, «(a)», v]
 Goal: IsOrthogonal v v ↔ v = 0
 
 #[1, 0]: Show
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, «(a)», v]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, «(a)», v]
 Goal: IsOrthogonal v v ↔ v = 0
 
 #[1]: Let
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17, «(a)»]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, «(a)»]
 Goal: ∀ (v : V), IsOrthogonal v v ↔ v = 0
 
 #[]: Split
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.385348435._hygCtx._hyg.17]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17]
 Goal: (∀ (v : V), IsOrthogonal 0 v) ∧ ∀ (v : V), IsOrthogonal v v ↔ v = 0
 
 Prop-valued instance arguments inserted by reading (H6):
@@ -73,9 +73,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747558)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747557)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747559))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: inner_basic.2.1 v
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -86,9 +86,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747558)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747557)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747559))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: inner_basic.2.1 v
 Callee: @LinearMap F V standing1✝.toVectorSpace
@@ -99,9 +99,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747558)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747557)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747559))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: inner_basic.2.1 v
 Callee: @LinearMap F V standing1✝.toVectorSpace
@@ -112,9 +112,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747558)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747557)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747559))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: inner_basic.2.1 v
 Callee: @LinearMap.toFun F V standing1✝.toVectorSpace
@@ -125,9 +125,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747558)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747557)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747559))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: inner_basic.2.1 v
 Callee: @Arta.Standing.numeralScalars V F.carrier
@@ -138,9 +138,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747558)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747557)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747559))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Source: v is orthogonal to v ↔ v = 0
 Callee: @IsOrthogonal F V standing1✝
@@ -151,9 +151,9 @@ Instance (Expr): Lean.Expr.app
   (Lean.Expr.app
     (Lean.Expr.app
       (Lean.Expr.const `Corpus.Axler.InnerProductSpace.scalars [Lean.Level.param `u_1])
-      (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747558)))
-    (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747557)))
-  (Lean.Expr.fvar (Lean.Name.mkNum `_uniq 1747559))
+      (Lean.Expr.fvar (Lean.Name.mkNum `fvar 0)))
+    (Lean.Expr.fvar (Lean.Name.mkNum `fvar 1)))
+  (Lean.Expr.fvar (Lean.Name.mkNum `fvar 2))
 
 Recorded universe inputs: 3 rule constant records; 6 written readings.
 Every rule constant record was consumed and every written reading was verified.

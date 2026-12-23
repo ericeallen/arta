@@ -1,16 +1,22 @@
 import ArtaCore.Examples.ExtensionRun
 
-/-! The eleven released proofs, read as data by the fixed example drivers. -/
+/-! Check one released proof, read as data by its fixed example driver. -/
+namespace ArtaCore.Examples
+open Lean Elab Command
+
+private structure PublishedEntry where
+  key : String
+  deriving FromJson
+
+private def checkPublishedFile : Term.TermElabM Unit := do
+  let entry ← IO.FS.readFile "published.json"
+  let published : PublishedEntry ← IO.ofExcept (Json.parse entry >>= fromJson?)
+  try
+    checkPublishedExample published.key
+  finally
+    ArtaCore.Input.Parser.closeModuleReaders
+
+end ArtaCore.Examples
+
 #core_pilot_context
-#core_parse_check "zero_smul"
-#core_parse_check "scalar_neg_smul"
-#core_parse_check "linear_map_zero"
-#core_parse_check "ordered_degrees_independent"
-#core_parse_check "pythagoras"
-#core_parse_check "bessel_6_26"
-#admit_6_25
-#admit_6_21
-open RCLike (re im)
-#retry_6ab "norm_basic"
-#retry_6ab "orthogonality_zero"
-#retry_6ab "orthonormal_length_dim"
+run_cmd Lean.Elab.Command.liftTermElabM ArtaCore.Examples.checkPublishedFile

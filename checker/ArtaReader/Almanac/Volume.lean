@@ -14,13 +14,13 @@ open Set Arta.Almanac.Sets
 open Arta.Almanac.Functions
 
 Definition rectangle
-  Let n ∈ ℕ and u, r : Fin n → ℝ.
-  Define rectangle u r = Set.pi Set.univ (fun k ↦ Set.Ioo (u k) (u k + r k)).
+  Let n ∈ ℕ and u, r : Fin n → ℝ
+  Define rectangle u r = Set.pi Set.univ (fun k ↦ Set.Ioo (u k) (u k + r k))
 
 Theorem rectangle_measure
-  Let n ∈ ℕ and u, r : Fin n → ℝ.
-  Suppose ∀ k, 0 ≤ r k.
-  Then MeasureTheory.volume (rectangle u r) = ENNReal.ofReal (∏ k, r k).
+  Let n ∈ ℕ and u, r : Fin n → ℝ
+  Suppose ∀ k, 0 ≤ r k
+  Then MeasureTheory.volume (rectangle u r) = ENNReal.ofReal (∏ k, r k)
 Proof
   We have MeasureTheory.volume (rectangle u r) = ∏ k, ENNReal.ofReal (r k)
     := by simp only [rectangle, Real.volume_pi_Ioo, add_sub_cancel_left]
@@ -29,9 +29,9 @@ Proof
 
 /-- In the sup metric on `Fin n → ℝ`, an open ball is an open cube. -/
 Theorem ball_rectangle
-  Let n ∈ ℕ and u : Fin n → ℝ and r ∈ ℝ.
-  Suppose 0 < r.
-  Then Metric.ball u r = rectangle (fun k ↦ u k - r) (fun _ ↦ 2 ⋅ r).
+  Let n ∈ ℕ and u : Fin n → ℝ and r ∈ ℝ
+  Suppose 0 < r
+  Then Metric.ball u r = rectangle (fun k ↦ u k - r) (fun _ ↦ 2 ⋅ r)
 Proof
   Because 0 < r, Metric.ball u r = Set.pi Set.univ (fun k ↦ Set.Ioo (u k - r) (u k + r))
     := by simp only [ball_pi u (‹0 < r›), Real.ball_eq_Ioo]
@@ -46,13 +46,13 @@ Proof
 /-- A countable cover by closed balls with controlled total volume; in the sup metric on
 `Fin n → ℝ`, these balls are closed cubes. -/
 Theorem countable_closed_cubes
-  Let n ∈ ℕ and S ⊆ (Fin n → ℝ) and ε ∈ ℝ≥0∞.
-  Suppose ε ≠ 0.
+  Let n ∈ ℕ and S ⊆ (Fin n → ℝ) and ε ∈ ℝ≥0∞
+  Suppose ε ≠ 0
   Then ∃ t : Set (Fin n → ℝ), ∃ r : (Fin n → ℝ) → ℝ,
     t.Countable ∧ (∀ x ∈ t, 0 < r x) ∧
     S ⊆ ⋃ x ∈ t, Metric.closedBall x (r x) ∧
     (∑' x : t, MeasureTheory.volume (Metric.closedBall x.val (r x.val))) ≤
-      MeasureTheory.volume S + ε.
+      MeasureTheory.volume S + ε
 Proof
   Define radii = fun _ : Fin n → ℝ ↦ Set.Ioi (0 : ℝ)
   We claim that (∀ x ∈ S, ∀ δ > 0, (radii x ∩ Set.Ioo 0 δ) is nonempty)
@@ -80,16 +80,16 @@ Proof
     := ⟨cover.1, cover.2.2.1, cover.2.2.2⟩
 
 Theorem enumerate_rectangles
-  Let n ∈ ℕ and S ⊆ (Fin n → ℝ).
-  Let t ⊆ (Fin n → ℝ) and u, r : t → Fin n → ℝ.
-  Suppose t.Countable.
-  Suppose ∀ x, ∀ k, 0 < r x k.
-  Suppose S ⊆ ⋃ x, rectangle (u x) (r x).
+  Let n ∈ ℕ and S ⊆ (Fin n → ℝ)
+  Let t ⊆ (Fin n → ℝ) and u, r : t → Fin n → ℝ
+  Suppose t.Countable
+  Suppose ∀ x, ∀ k, 0 < r x k
+  Suppose S ⊆ ⋃ x, rectangle (u x) (r x)
   Then ∃ I : Set ℕ, ∃ U R : ℕ → Fin n → ℝ,
     (∀ i ∈ I, ∀ k, 0 < R i k) ∧
     S ⊆ ⋃ i ∈ I, rectangle (U i) (R i) ∧
     (∑' i, if i ∈ I then ENNReal.ofReal (∏ k, R i k) else 0) =
-      ∑' x, ENNReal.ofReal (∏ k, r x k).
+      ∑' x, ENNReal.ofReal (∏ k, r x k)
 Proof
   Because t.Countable, choose q ∈ t → ℕ such that q is injective, and call this injective
     := @Countable.exists_injective_nat t (‹t.Countable›).to_subtype
@@ -154,14 +154,14 @@ Proof
       reindexed.trans this⟩
 
 Theorem rectangle_covers_bound
-  Let n ∈ ℕ and S ⊆ (Fin n → ℝ) and ε ∈ ℝ≥0∞ and c ∈ ℝ.
-  Suppose ε ≠ 0.
-  Suppose 1 < c.
+  Let n ∈ ℕ and S ⊆ (Fin n → ℝ) and ε ∈ ℝ≥0∞ and c ∈ ℝ
+  Suppose ε ≠ 0
+  Suppose 1 < c
   Then ∃ I : Set ℕ, ∃ U R : ℕ → Fin n → ℝ,
     (∀ i ∈ I, ∀ k, 0 < R i k) ∧
     S ⊆ ⋃ i ∈ I, rectangle (U i) (R i) ∧
     (∑' i, if i ∈ I then ENNReal.ofReal (∏ k, R i k) else 0) ≤
-      ENNReal.ofReal (c ^ n) ⋅ (MeasureTheory.volume S + ε).
+      ENNReal.ofReal (c ^ n) ⋅ (MeasureTheory.volume S + ε)
 Proof
   Choose t, r such that (t : Set (Fin n → ℝ)).Countable ∧ (∀ x ∈ t, 0 < r x) ∧
       S ⊆ ⋃ x ∈ t, Metric.closedBall x (r x) ∧
@@ -268,9 +268,9 @@ Proof
     := ⟨enumerated.1, enumerated.2.1, total.le.trans this⟩
 
 Theorem limit_dilations
-  Let n ∈ ℕ and a, b ∈ ℝ≥0∞.
-  Suppose ∀ c : ℝ, 1 < c → a ≤ ENNReal.ofReal (c ^ n) ⋅ b.
-  Then a ≤ b.
+  Let n ∈ ℕ and a, b ∈ ℝ≥0∞
+  Suppose ∀ c : ℝ, 1 < c → a ≤ ENNReal.ofReal (c ^ n) ⋅ b
+  Then a ≤ b
 Proof
   Define power = fun c : ℝ ↦ ENNReal.ofReal (c ^ n)
   Define scaled = fun c : ℝ ↦ power c ⋅ b
@@ -294,13 +294,13 @@ Proof
     := ge_of_tendsto ‹Filter.Tendsto scaled (nhdsWithin 1 (Set.Ioi 1)) (nhds b)› this
 
 Theorem infimum_from_rectangles
-  Let n ∈ ℕ and S ⊆ (Fin n → ℝ) and A ⊆ ℝ≥0∞.
-  Suppose ∀ a ∈ A, MeasureTheory.volume S ≤ a.
+  Let n ∈ ℕ and S ⊆ (Fin n → ℝ) and A ⊆ ℝ≥0∞
+  Suppose ∀ a ∈ A, MeasureTheory.volume S ≤ a
   Suppose ∀ I : Set ℕ, ∀ U R : ℕ → Fin n → ℝ,
     (∀ i ∈ I, ∀ k, 0 < R i k) →
     S ⊆ ⋃ i ∈ I, rectangle (U i) (R i) →
-    (∑' i, if i ∈ I then ENNReal.ofReal (∏ k, R i k) else 0) ∈ A.
-  Then sInf A = MeasureTheory.volume S.
+    (∑' i, if i ∈ I then ENNReal.ofReal (∏ k, R i k) else 0) ∈ A
+  Then sInf A = MeasureTheory.volume S
 Proof
   Because ∀ a ∈ A, MeasureTheory.volume S ≤ a, MeasureTheory.volume S ≤ sInf A
     := le_sInf (‹∀ a ∈ A, MeasureTheory.volume S ≤ a›)
@@ -336,11 +336,11 @@ Proof
     := le_antisymm this ‹MeasureTheory.volume S ≤ sInf A›
 
 Theorem measure_countable_cover
-  Let n ∈ ℕ and S ⊆ (Fin n → ℝ) and I ⊆ ℕ.
-  Let B : ℕ → Set (Fin n → ℝ) and a : ℕ → ℝ≥0∞.
-  Suppose S ⊆ ⋃ i ∈ I, B i.
-  Suppose ∀ i ∈ I, MeasureTheory.volume (B i) = a i.
-  Then MeasureTheory.volume S ≤ ∑' i, if i ∈ I then a i else 0.
+  Let n ∈ ℕ and S ⊆ (Fin n → ℝ) and I ⊆ ℕ
+  Let B : ℕ → Set (Fin n → ℝ) and a : ℕ → ℝ≥0∞
+  Suppose S ⊆ ⋃ i ∈ I, B i
+  Suppose ∀ i ∈ I, MeasureTheory.volume (B i) = a i
+  Then MeasureTheory.volume S ≤ ∑' i, if i ∈ I then a i else 0
 Proof
   Because S ⊆ ⋃ i ∈ I, B i, MeasureTheory.volume S ≤ MeasureTheory.volume (⋃ i ∈ I, B i)
     := MeasureTheory.measure_mono (‹S ⊆ ⋃ i ∈ I, B i›)
@@ -357,9 +357,9 @@ Proof
           exact ‹MeasureTheory.volume S ≤ ∑' i : I, MeasureTheory.volume (B i.val)›
 
 Theorem orthogonal_image
-  Let n ∈ ℕ and q : Fin n → Fin n → ℝ and S ⊆ (Fin n → ℝ).
-  Suppose ∀ i j, (∑ k, q i k ⋅ q j k) = if i = j then 1 else 0.
-  Then MeasureTheory.volume ((fun x ↦ fun k ↦ ∑ i, x i ⋅ q i k) '' S) = MeasureTheory.volume S.
+  Let n ∈ ℕ and q : Fin n → Fin n → ℝ and S ⊆ (Fin n → ℝ)
+  Suppose ∀ i j, (∑ k, q i k ⋅ q j k) = if i = j then 1 else 0
+  Then MeasureTheory.volume ((fun x ↦ fun k ↦ ∑ i, x i ⋅ q i k) '' S) = MeasureTheory.volume S
 Proof
   Define M = Matrix.of (fun k i ↦ q i k)
   We claim that ((Matrix.transpose M) ⋅ M = 1)
@@ -398,17 +398,17 @@ Proof
     := by rw [this]; exact ‹MeasureTheory.volume ((Matrix.toLin' M) '' S) = MeasureTheory.volume S›
 
 Theorem translated_measure
-  Let n ∈ ℕ and u : Fin n → ℝ and S ⊆ (Fin n → ℝ).
-  Then MeasureTheory.volume ((fun x ↦ u + x) '' S) = MeasureTheory.volume S.
+  Let n ∈ ℕ and u : Fin n → ℝ and S ⊆ (Fin n → ℝ)
+  Then MeasureTheory.volume ((fun x ↦ u + x) '' S) = MeasureTheory.volume S
 Proof
   Then MeasureTheory.volume ((fun x ↦ u + x) '' S) = MeasureTheory.volume S, as desired
     := by rw [Set.image_add_left, MeasureTheory.measure_preimage_add]
 
 Theorem diagonal_image
-  Let n ∈ ℕ and s : Fin n → ℝ and S ⊆ (Fin n → ℝ).
-  Suppose ∀ k, 0 ≤ s k.
+  Let n ∈ ℕ and s : Fin n → ℝ and S ⊆ (Fin n → ℝ)
+  Suppose ∀ k, 0 ≤ s k
   Then MeasureTheory.volume ((fun x ↦ fun k ↦ s k ⋅ x k) '' S) =
-    ENNReal.ofReal (∏ k, s k) ⋅ MeasureTheory.volume S.
+    ENNReal.ofReal (∏ k, s k) ⋅ MeasureTheory.volume S
 Proof
   Define M = Matrix.diagonal s
   Because ∀ k, 0 ≤ s k, 0 ≤ ∏ k, s k
@@ -433,25 +433,25 @@ Proof
       ENNReal.ofReal (∏ k, s k) ⋅ MeasureTheory.volume S›
 
 Definition coverInfimum
-  Let X be a set.
-  Let B be a set.
-  Let n ∈ ℕ and good : B → Prop and box : B → X → (Fin n → ℝ) → Set X and S ⊆ X.
+  Let X be a set
+  Let B be a set
+  Let n ∈ ℕ and good : B → Prop and box : B → X → (Fin n → ℝ) → Set X and S ⊆ X
   Define coverInfimum good box S = sInf {a : ℝ≥0∞ |
     ∃ e : B, ∃ I : Set ℕ, ∃ u : ℕ → X, ∃ r : ℕ → Fin n → ℝ,
       good e ∧ (∀ i ∈ I, ∀ k, 0 < r i k) ∧
       S ⊆ ⋃ i ∈ I, box e (u i) (r i) ∧
-      a = ∑' i, if i ∈ I then ENNReal.ofReal (∏ k, r i k) else 0}.
+      a = ∑' i, if i ∈ I then ENNReal.ofReal (∏ k, r i k) else 0}
 
 Theorem coverInfimum_coordinates
-  Let X be a set.
-  Let B be a set.
-  Let n ∈ ℕ and good : B → Prop and box : B → X → (Fin n → ℝ) → Set X and S ⊆ X.
-  Let c : X ≃ (Fin n → ℝ) and e₀ ∈ B.
-  Suppose good e₀.
+  Let X be a set
+  Let B be a set
+  Let n ∈ ℕ and good : B → Prop and box : B → X → (Fin n → ℝ) → Set X and S ⊆ X
+  Let c : X ≃ (Fin n → ℝ) and e₀ ∈ B
+  Suppose good e₀
   Suppose ∀ e, good e → ∀ u r, (∀ k, 0 < r k) →
-    MeasureTheory.volume (c '' box e u r) = ENNReal.ofReal (∏ k, r k).
-  Suppose ∀ u r, (∀ k, 0 < r k) → c '' box e₀ u r = rectangle (c u) r.
-  Then coverInfimum good box S = MeasureTheory.volume (c '' S).
+    MeasureTheory.volume (c '' box e u r) = ENNReal.ofReal (∏ k, r k)
+  Suppose ∀ u r, (∀ k, 0 < r k) → c '' box e₀ u r = rectangle (c u) r
+  Then coverInfimum good box S = MeasureTheory.volume (c '' S)
 Proof
   Define costs = {a : ℝ≥0∞ |
     ∃ e : B, ∃ I : Set ℕ, ∃ u : ℕ → X, ∃ r : ℕ → Fin n → ℝ,
@@ -526,13 +526,13 @@ Proof
     := infimum_from_rectangles ‹∀ a ∈ costs, MeasureTheory.volume (c '' S) ≤ a› this
 
 Definition frameBox
-  Let n ∈ ℕ and u, r : Fin n → ℝ and q : Fin n → Fin n → ℝ.
+  Let n ∈ ℕ and u, r : Fin n → ℝ and q : Fin n → Fin n → ℝ
   Define frameBox u r q =
-    (fun a ↦ fun k ↦ u k + ∑ i, (r i ⋅ a i) ⋅ q i k) '' rectangle 0 (fun _ ↦ 1).
+    (fun a ↦ fun k ↦ u k + ∑ i, (r i ⋅ a i) ⋅ q i k) '' rectangle 0 (fun _ ↦ 1)
 
 Theorem unit_rectangle_membership
-  Let n ∈ ℕ and a : Fin n → ℝ.
-  Then a ∈ rectangle 0 (fun _ ↦ 1) ↔ ∀ k, 0 < a k ∧ a k < 1.
+  Let n ∈ ℕ and a : Fin n → ℝ
+  Then a ∈ rectangle 0 (fun _ ↦ 1) ↔ ∀ k, 0 < a k ∧ a k < 1
 Proof
   Then a ∈ rectangle 0 (fun _ ↦ 1) ↔ ∀ k, 0 < a k ∧ a k < 1, as desired
     := by simp only [rectangle, Set.mem_pi, Set.mem_univ, forall_true_left, Pi.zero_apply,
@@ -551,10 +551,10 @@ theorem dilated_cube {n : ℕ} (r : Fin n → ℝ) (positive : ∀ k, 0 < r k) :
         funext fun k ↦ mul_div_cancel₀ (y k) (positive k).ne'⟩⟩
 
 Theorem frameBox_measure
-  Let n ∈ ℕ and u, r : Fin n → ℝ and q : Fin n → Fin n → ℝ.
-  Suppose ∀ k, 0 < r k.
-  Suppose ∀ i j, (∑ k, q i k ⋅ q j k) = if i = j then 1 else 0.
-  Then MeasureTheory.volume (frameBox u r q) = ENNReal.ofReal (∏ k, r k).
+  Let n ∈ ℕ and u, r : Fin n → ℝ and q : Fin n → Fin n → ℝ
+  Suppose ∀ k, 0 < r k
+  Suppose ∀ i j, (∑ k, q i k ⋅ q j k) = if i = j then 1 else 0
+  Then MeasureTheory.volume (frameBox u r q) = ENNReal.ofReal (∏ k, r k)
 Proof
   Define cube = rectangle (0 : Fin n → ℝ) (fun _ ↦ 1)
   Define dilation = fun a : Fin n → ℝ ↦ fun k ↦ r k ⋅ a k
@@ -582,9 +582,9 @@ Proof
         this]
 
 Theorem diagonal_frameBox
-  Let n ∈ ℕ and u, r : Fin n → ℝ.
-  Suppose ∀ k, 0 < r k.
-  Then frameBox u r (fun i k ↦ if i = k then 1 else 0) = rectangle u r.
+  Let n ∈ ℕ and u, r : Fin n → ℝ
+  Suppose ∀ k, 0 < r k
+  Then frameBox u r (fun i k ↦ if i = k then 1 else 0) = rectangle u r
 Proof
   Define affine = fun k ↦ fun x : ℝ ↦ r k ⋅ x + u k
   We claim that (∀ k, affine k '' Set.Ioo 0 1 = Set.Ioo (u k) (u k + r k)), and call this intervals
@@ -618,18 +618,18 @@ Proof
     := by rw [frameBox, this]; exact ‹Pi.map affine '' rectangle 0 (fun _ ↦ 1) = rectangle u r›
 
 Definition boxInfimum
-  Let X be a set.
-  Let n ∈ ℕ and box : X → (Fin n → ℝ) → Set X and S ⊆ X.
+  Let X be a set
+  Let n ∈ ℕ and box : X → (Fin n → ℝ) → Set X and S ⊆ X
   Define boxInfimum box S = sInf {a : ℝ≥0∞ |
     ∃ I : Set ℕ, ∃ u : ℕ → X, ∃ r : ℕ → Fin n → ℝ,
       (∀ i ∈ I, ∀ k, 0 < r i k) ∧ S ⊆ ⋃ i ∈ I, box (u i) (r i) ∧
-      a = ∑' i, if i ∈ I then ENNReal.ofReal (∏ k, r i k) else 0}.
+      a = ∑' i, if i ∈ I then ENNReal.ofReal (∏ k, r i k) else 0}
 
 Theorem boxInfimum_coordinates
-  Let X be a set.
-  Let n ∈ ℕ and box : X → (Fin n → ℝ) → Set X and S ⊆ X and c : X ≃ (Fin n → ℝ).
-  Suppose ∀ u r, (∀ k, 0 < r k) → c '' box u r = rectangle (c u) r.
-  Then boxInfimum box S = MeasureTheory.volume (c '' S).
+  Let X be a set
+  Let n ∈ ℕ and box : X → (Fin n → ℝ) → Set X and S ⊆ X and c : X ≃ (Fin n → ℝ)
+  Suppose ∀ u r, (∀ k, 0 < r k) → c '' box u r = rectangle (c u) r
+  Then boxInfimum box S = MeasureTheory.volume (c '' S)
 Proof
   Define good = fun _ : Unit ↦ True
   Define boxes = fun _ : Unit ↦ box
@@ -660,12 +660,12 @@ Proof
     := this.trans ‹coverInfimum good boxes S = MeasureTheory.volume (c '' S)›
 
 Theorem scale_infima
-  Let A, B ⊆ ℝ≥0∞ and C ∈ ℝ≥0∞.
-  Suppose C ≠ 0.
-  Suppose C ≠ ∞.
-  Suppose ∀ a ∈ A, C ⋅ a ∈ B.
-  Suppose ∀ b ∈ B, ∃ a ∈ A, b = C ⋅ a.
-  Then sInf B = C ⋅ sInf A.
+  Let A, B ⊆ ℝ≥0∞ and C ∈ ℝ≥0∞
+  Suppose C ≠ 0
+  Suppose C ≠ ∞
+  Suppose ∀ a ∈ A, C ⋅ a ∈ B
+  Suppose ∀ b ∈ B, ∃ a ∈ A, b = C ⋅ a
+  Then sInf B = C ⋅ sInf A
 Proof
   Define scaled = fun a : A ↦ C ⋅ a.val
   We claim that (sInf B ≤ C ⋅ sInf A)
@@ -698,10 +698,10 @@ Proof
     := le_antisymm ‹sInf B ≤ C ⋅ sInf A› this
 
 Theorem scaled_box_costs
-  Let n ∈ ℕ and s : Fin n → ℝ and I ⊆ ℕ and r : ℕ → Fin n → ℝ.
-  Suppose ∀ k, 0 < s k.
+  Let n ∈ ℕ and s : Fin n → ℝ and I ⊆ ℕ and r : ℕ → Fin n → ℝ
+  Suppose ∀ k, 0 < s k
   Then (∑' i, if i ∈ I then ENNReal.ofReal (∏ k, r i k ⋅ s k) else 0) =
-    ENNReal.ofReal (∏ k, s k) ⋅ ∑' i, if i ∈ I then ENNReal.ofReal (∏ k, r i k) else 0.
+    ENNReal.ofReal (∏ k, s k) ⋅ ∑' i, if i ∈ I then ENNReal.ofReal (∏ k, r i k) else 0
 Proof
   Define C = ENNReal.ofReal (∏ k, s k)
   Define cost = fun i ↦ if i ∈ I then ENNReal.ofReal (∏ k, r i k) else 0
@@ -725,9 +725,9 @@ Proof
     := this.trans ENNReal.tsum_mul_left
 
 Theorem positive_side_quotients
-  Let n ∈ ℕ and s, R : Fin n → ℝ.
-  Suppose ∀ k, 0 < s k.
-  Then ∃ r : Fin n → ℝ, ∀ k, r k ⋅ s k = R k ∧ (0 < R k → 0 < r k).
+  Let n ∈ ℕ and s, R : Fin n → ℝ
+  Suppose ∀ k, 0 < s k
+  Then ∃ r : Fin n → ℝ, ∀ k, r k ⋅ s k = R k ∧ (0 < R k → 0 < r k)
 Proof
   We claim that (∀ k, ∃ a : ℝ, a ⋅ s k = R k ∧ (0 < R k → 0 < a))
     Let k ∈ Fin n
@@ -748,13 +748,13 @@ Proof
     := Classical.skolem.mp this
 
 Theorem boxInfimum_image
-  Let X be a set.
-  Let n ∈ ℕ and box, target : X → (Fin n → ℝ) → Set X and S ⊆ X.
-  Let T : X → X and s : Fin n → ℝ.
-  Suppose T is a bijection.
-  Suppose ∀ k, 0 < s k.
-  Suppose ∀ u r, (∀ k, 0 < r k) → T '' box u r = target (T u) (fun k ↦ r k ⋅ s k).
-  Then boxInfimum target (T '' S) = ENNReal.ofReal (∏ k, s k) ⋅ boxInfimum box S.
+  Let X be a set
+  Let n ∈ ℕ and box, target : X → (Fin n → ℝ) → Set X and S ⊆ X
+  Let T : X → X and s : Fin n → ℝ
+  Suppose T is a bijection
+  Suppose ∀ k, 0 < s k
+  Suppose ∀ u r, (∀ k, 0 < r k) → T '' box u r = target (T u) (fun k ↦ r k ⋅ s k)
+  Then boxInfimum target (T '' S) = ENNReal.ofReal (∏ k, s k) ⋅ boxInfimum box S
 Proof
   Define A = {a : ℝ≥0∞ | ∃ I : Set ℕ, ∃ u : ℕ → X, ∃ r : ℕ → Fin n → ℝ,
     (∀ i ∈ I, ∀ k, 0 < r i k) ∧ S ⊆ ⋃ i ∈ I, box (u i) (r i) ∧

@@ -192,7 +192,7 @@ def nounPhraseFn : ParserFn := fun c s =>
         ((r.popSyntax.pushSyntax constant).pushSyntax
           (.node .none number #[])).pushSyntax parts
 
-/-- A noun phrase (`nounPhraseFn`), read only before its sentence's period. -/
+/-- A noun phrase (`nounPhraseFn`), read only up to its sentence's layout boundary. -/
 def nounPhrase : Parser where
   fn := nodeFn `Arta.Structures.nounPhrase (Preamble.boundedFn none nounPhraseFn)
   info := { firstTokens := .tokens ["ident"] }
@@ -271,13 +271,13 @@ syntax fieldList := sepBy1(fieldClause, ", ", fieldSep, allowTrailingSep)
 /-- The axioms, `such that (label) …; …`. -/
 syntax axiomList := &"such" &"that" Arta.Definitions.labelledList
 
-/-- `A <noun phrase> is a set V together with <data> such that <axioms>.` (see the module's
+/-- `A <noun phrase> is a set V together with <data> such that <axioms>` (see the module's
 description); also `is a vector space V over F together with …` and `is a function T : V → W such
-that …`. It is read to its heading's end, not to its first line's (`withLineStart`), so that `such
-that` may stand at the sentence's own indentation. -/
-syntax structureSentence := withLineStart((&"A" <|> &"An") nounText
+that …`. It is read to its heading's end, not to its first line's (`lineStartBoundary`), so that
+`such that` may stand at the sentence's own indentation. -/
+syntax structureSentence := lineStartBoundary((&"A" <|> &"An") nounText
   (Arta.Definitions.pluralNote)? &"is" (&"a" <|> &"an") carrierText
-  (&"together" "with" ppIndent(fieldList))? (ppIndent(axiomList))? Arta.Preamble.period)
+  (&"together" "with" ppIndent(fieldList))? (ppIndent(axiomList))?)
 
 /-- A structure's definition: the preamble of a statement, then the structure's sentence. -/
 syntax (name := structureBody) (ppLine arta_preamble_sentence)* ppLine structureSentence :

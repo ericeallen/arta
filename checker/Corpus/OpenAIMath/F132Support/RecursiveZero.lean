@@ -17,19 +17,19 @@ namespace Paper320
 open Arta.Almanac.FiniteSets
 
 Lemma target_change_union_bound
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let T : Tournament k.
-  Let A : GoodLabeling T r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Suppose 0 < r.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let T : Tournament k
+  Let A : GoodLabeling T r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Suppose 0 < r
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
   Then ((targetCandidates T A.label F q x).biUnion fun i ↦
       childChanges F (Fin.last H) x i (targetWitness F x (i := i))).card ≤
-          16 ⋅ sideSensitivity F false.
+          16 ⋅ sideSensitivity F false
 Proof
   Let TC = targetCandidates T A.label F q x
   We claim that ∀ i ∈ TC, (childChanges F (Fin.last H) x i (targetWitness F x (i := i))).card ≤
@@ -58,20 +58,20 @@ Proof
     := by linarith [‹(TC.biUnion fun i ↦ childChanges F (Fin.last H) x i (targetWitness F x (i := i))).card ≤ TC.card ⋅ sideSensitivity F false›, Nat.mul_le_mul_right (sideSensitivity F false) this]
 
 Lemma recursive_sensitivity_zero_at
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let T : Tournament k.
-  Let A : GoodLabeling T r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Suppose 0 < r.
-  Let q : Fin H.
-  Let x : ((Fin k × Fin r) × I) → Bool.
-  Suppose recursiveFamily T A.label F q x = false.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let T : Tournament k
+  Let A : GoodLabeling T r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Suppose 0 < r
+  Let q : Fin H
+  Let x : ((Fin k × Fin r) × I) → Bool
+  Suppose recursiveFamily T A.label F q x = false
   Then sensitivityAt (recursiveFamily T A.label F q) x ≤
         16 ⋅ sideSensitivity F false + sideSensitivity F true +
-            3 ⋅ jointSensitivity F true.
+            3 ⋅ jointSensitivity F true
 Proof
   Let TC = targetCandidates T A.label F q x
   Let GC = gateCandidates T A.label F q x
@@ -274,17 +274,17 @@ Proof
     := by rw [← Nat.add_assoc, Nat.add_right_comm] at this; exact this
 
 Lemma recursive_side_zero
-  Let k, r, H ∈ ℕ.
-  Let I be a set.
-  Suppose Fintype I.
-  Let T : Tournament k.
-  Let A : GoodLabeling T r.
-  Let F : Fin (H + 1) → (I → Bool) → Bool.
-  Suppose NestedFamily F.
-  Suppose 0 < r.
+  Let k, r, H ∈ ℕ
+  Let I be a set
+  Suppose Fintype I
+  Let T : Tournament k
+  Let A : GoodLabeling T r
+  Let F : Fin (H + 1) → (I → Bool) → Bool
+  Suppose NestedFamily F
+  Suppose 0 < r
   Then sideSensitivity (recursiveFamily T A.label F) false ≤
         16 ⋅ sideSensitivity F false + sideSensitivity F true +
-            3 ⋅ jointSensitivity F true.
+            3 ⋅ jointSensitivity F true
 Proof
   By sideSensitivity_le, it suffices to show that ∀ q x,
       recursiveFamily T A.label F q x = false →
