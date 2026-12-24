@@ -26,7 +26,10 @@ You need:
   `SyntaxError: invalid syntax`, so install a newer Python and put it ahead of `/usr/bin` on your `PATH`;
 - about 13 GiB of free disk: 3 GiB for the Lean 4.36.0 toolchain, which elan downloads the first time `lake` runs,
   and 9.4 GiB for the build and the archives it downloads. The first build took 13 minutes on Apple silicon; the
-  table below gives the measurements.
+  table below gives the measurements;
+- 16 GiB of memory to check a proof from Axler's section 6B, such as the worked example, and to run
+  `./arta-lean replay`, which checks three of them. The build, `doctor` and the two starters passed on Linux with 7.65
+  GiB.
 
 Clone the repository with Git. Its `main` branch is the latest release, and each release is also a tag.
 
@@ -317,9 +320,10 @@ In a book module that supplies indexed headings, put `set_option genCtorIdx fals
 `inductive` declaration. Without it, Lean attaches replacement code to the constructors, and the reader of indexed
 headings refuses that code.
 
-**A book of several files in its own Lake project.** Give the project the same `lean-toolchain` as `checker/` and a `lakefile.toml` that requires the checker package:
+**A book of several files in its own Lake project.** Give the project the same `lean-toolchain` as `checker/`, a `lakefile.toml` that requires the checker package, as below, and a root file `MyBook.lean` that imports the chapters, one line each, such as `import MyBook.Chapter1`.
 
 ```toml
+packagesDir = "/path/to/arta/checker/.lake/packages"
 name = "myBook"
 defaultTargets = ["MyBook"]
 allowNonModules = true
@@ -338,7 +342,7 @@ path = "/path/to/arta/checker"
 name = "MyBook"
 ```
 
-Declare each chapter with `arta_book` in its namespace; chunks live only under `ArtaReader.Almanac` in the checker package. From the book's root directory, run `lake build` to build the book's modules (in a writable `checker/` clone, Lake also builds any shipped `ArtaReader.Almanac.*` chunks the book imports on demand; against a read-only `checker/`, build the needed chunks there first with `lake build ArtaReader.Almanac.<Chunk>`). Then check each chapter from the book's directory with `/path/to/arta/checker/arta-lean check MyBook/Chapter2.lean`, or from the book root with `lake exe arta-lean check MyBook/Chapter2.lean`: either way, Lake keeps your workspace so chapters resolve their imports from your project as well as from `ArtaReader` and the shipped Almanac.
+Declare each chapter with `arta_book` in its namespace; chunks live only under `ArtaReader.Almanac` in the checker package. From the book's root directory, run `lake build` to build the book's modules (in a writable `checker/` clone, Lake also builds any shipped `ArtaReader.Almanac.*` chunks the book imports on demand; against a read-only `checker/`, build the needed chunks there first with `lake build ArtaReader.Almanac.<Chunk>`). The `packagesDir` line lets the book use the packages that `checker/` has already built. Without it, the first build compiles a second Mathlib, which took 20 minutes and 7.7 GiB in our test on macOS. If your project has a `lake-manifest.json` from an older release of Arta, delete that file before you build; `lake build` writes a new one. With the old one, Lake would keep using the packages in the project's own folder, or move those of `checker/` back to that release's. Then check each chapter from the book's directory with `/path/to/arta/checker/arta-lean check MyBook/Chapter2.lean`, or from the book root with `lake exe arta-lean check MyBook/Chapter2.lean`: either way, Lake keeps your workspace so chapters resolve their imports from your project as well as from `ArtaReader` and the shipped Almanac. Check the chapters, not `MyBook.lean`: `check` refuses a file that holds only imports. To clean the project, name it: `lake clean myBook`. `lake clean` alone also deletes what `checker/` has built, its Mathlib included; `lake exe cache get` and `lake build` in `checker/` bring it back.
 
 ### Updating a v0.4.0 or v0.4.1 book
 
@@ -418,6 +422,9 @@ The worked example gives a second proof of Axler's Theorem 6.28:
 Arta Lean · indexed manuscript · selected theorem only
 Corpus.Axler.orthonormal_length_dim: accepted — The heading, kernel, independent artifact and surface checks passed.
 ```
+
+This check needs much memory. On macOS the most that we measured was 14.5 GiB, and on Linux 13.0 GiB. It passed there
+with 16 GiB, and with 7.65 GiB it ended `inconclusive` ([Known issues](#known-issues)).
 
 [Published proof of 6.28](manuscripts/orthonormal_length_dim/proof.arta.lean)
 
@@ -616,14 +623,19 @@ same way, except for the two rows marked as new. The repair is planned for v0.4.
 | --- | --- | --- |
 | `1 / 2` in an exponent, as in `(2 : ℝ) ^ (1 / 2)`; before `•`, as in `(1 / 2) • x`; or in a sum's terms, as in `1 / 1 + ⋯ + 1 / 3` | A quotient of whole numbers, rounded down. So `1 / 2` is 0, even when x is a real number. Between integers, −7/2 is −4. In `x + 1 / 2`, with x real, nothing is rounded. | `(1 / 2 : ℝ)`; in a sum, `(1 / 1 : ℝ) + ⋯ + (1 / 3 : ℝ)` |
 | `x + ⋯ + n ⋅ x` | All whole numbers from x to n ⋅ x. For x = 2 and n = 3 the sum is 2 + 3 + 4 + 5 + 6 = 20. | `1 ⋅ x + ⋯ + n ⋅ x`, which is x + 2 ⋅ x + ⋯ + n ⋅ x: 12 for x = 2 and n = 3 |
+| `∑ i, x i + y i` | (∑ i, x i) + y i, because a sum ends at the next +. Where i already has a meaning, this is accepted, with that i at the end. | `∑ i, (x i + y i)` |
+| Arithmetic in `Fin n`, the whole numbers below n | It wraps around: `∑ i : Fin 4, i = 2` is accepted, and for the last i, `i + 1` is 0. | `(i : ℕ)`, as in `∑ i : Fin 4, (i : ℕ)` |
 | `t ∈ [0, 1]` | t is 0 or 1, because the brackets write a list. | `t ∈ Set.Icc (0 : ℝ) 1` |
 | `Let y`, `Let ε > 0` or `Let ε ∈ Set.Ioo 0 1`, where no set of numbers is named | A type that the page does not show, often ℕ. After `Let ε > 0` and `Suppose ε < 1` everything follows, since no natural number lies between 0 and 1. And `Let x be real` makes x a complex number. | `Let ε ∈ ℝ`, then `Suppose ε > 0` |
 | `Let x ∈ ℝ, x > 0`, or `Let x ∈ ℝ and x > 0` | Two letters named x. The second is a natural number, and everything after it is about that one, so `Then x ≥ 1` is accepted. | `Let x ∈ ℝ`, then `Suppose x > 0` |
+| `Suppose 0 < a, b < 1` | 0 < a and b < 1, not that both lie between 0 and 1. A theorem that you cite with such a line can claim more than its source does. | `Suppose 0 < a and a < 1`, then `Suppose 0 < b and b < 1` |
+| `Let aₙ ∈ ℝ` | One number, not a sequence. A letter below the line is only part of a name, and `for all n` does not touch it. | `Let a : ℕ → ℝ`, and `a n` |
 | `Suppose if a > 0, then b > 0 and b < 5` | Two suppositions: `if a > 0, then b > 0`, and `b < 5`. The word `and` ends `∃ k` too, so a k after it is an earlier k. | `∧` for one supposition, or two sentences |
 | `for all x and y ∈ S`, or `Choose x and y ∈ S` | Only y is in S. | `for all x, y ∈ S`, or `Choose x, y ∈ S` |
 | `Suppose S, T ⊆ U` | S has an element, and T ⊆ U. | `Suppose S ⊆ U and T ⊆ U` |
 | `Suppose for all n, a < f n, a < 5, and b = 2` | For all n and all a below f n, a < 5; and b = 2. | `for all n : ℕ, a < f n`, and a sentence for each of the others |
 | `for all n : ℕ, n = 0 iff (a) p, and (b) q` | The quantifier ends before `iff`: every n is 0 if and only if p and q hold. | `for all n : ℕ, (n = 0 ↔ p ∧ q)` |
+| `∀ n, A ↔ B ↔ C`, or in a claim a next line that begins with `↔` | After ∀ or ∃, a second ↔ is read outside the quantifier: (∀ n, A ↔ B) ↔ C. So is one that begins the next line of a claim, even the first: (∀ n, A) ↔ B. A false claim about n can then be accepted, also in a theorem's statement. | `∀ n, (A ↔ B) ∧ (B ↔ C)`; for one equivalence `∀ n, (A ↔ B)` on one line |
 | `In each case, …` after `We consider the cases of n = 0` | Arta leaves out a case that it can settle by itself, so the sentence speaks of the other case alone. | `We consider the cases n = 0 and n ≠ 0` |
 | A letter that already has a meaning, as in `for every y such that y > 0` after `Let y ∈ ℕ`, or `S(3)` after a definition of `S(n)` | The earlier y or S. | A new letter |
 | `Applying (fun y ↦ y ⋅ x) to both sides of h` | Arta's own variable is named x and takes the place of yours: from a = b you get a ⋅ a = b ⋅ b. | A letter other than x |
@@ -661,8 +673,9 @@ registers such a pair. `KNOWN_WRONG_READINGS` in
   `use_nat s ((Subtype.mk (p := fun _ : Nat ↦ r) 0 (hqr (hpq ‹p›))).1)`, which quotes its fact. It still accepts
   others, among them a step that names the fact, as in `(hqr (hpq hp))`; one inside arithmetic, as in
   `Classical.choose (hex (hqr (hpq ‹p›))) + 1`; and one in or beside a written type, as in
-  `({Classical.choose (hex (hqr (hpq ‹p›)))} : Set Nat)`. State each step as a sentence of its own. The fix is planned
-  for v0.5.0.
+  `({Classical.choose (hex (hqr (hpq ‹p›)))} : Set Nat)`. A proof written in Lean above the `arta_book` line is refused
+  if it is called `theorem`, but accepted if it is called `def` or `abbrev`. v0.4.1 has this too. State each step as a
+  sentence of its own. The fix is planned for v0.5.0.
 - **Where a proof came from.** A book may not use data that holds a proof from a library outside its scope. The check
   misses some of it: when the library marks the data's type irreducible, when the proof lies in a pair inside a pair (a
   triple is enough) or in a similar nesting, when the data brings its own type with it, and when a part of the data is
@@ -672,10 +685,19 @@ registers such a pair. `KNOWN_WRONG_READINGS` in
   from. If a proof uses a library's data, look up how the library defines it, and cite each result that the proof takes
   from it. v0.4.0 and v0.4.1 have this too. A later release will fix this.
   [The Definition, Chapter 7](../docs/definition/7-books-and-modules.md), lists the cases.
+  Numbered order does not look into the book's own definitions: a `def` that holds the library's version of a result
+  hides it from the check. v0.4.1 has this too.
 - **A second meaning for a sign.** A book may not change what `+` means on ℕ, but the check misses some ways to do it:
   `abbrev Count := Nat` with `instance : Add Count`; `@[instance] def`; the same for numerals, casts and open sets; and
   a product defined for every set, as in `Define x ⋅ y = x`. Look for such lines in a book before you trust its
   formulas. v0.4.1 has this too. The fix is planned for v0.4.3.
+- **A second meaning for a library's name.** A book can give a name of the library's a meaning of its own, and the check
+  then takes the book's meaning in two places where the page does not show it. In `Let A ⊆ ℕ`, Arta writes the type of A
+  with the name `Set`. So after `abbrev Set (_ : Type) : Type := Unit`, the theorem that any two sets of natural numbers
+  are equal passes. The conditions in the table of junk values use such names too. So if a book defines its own
+  `Summable` to say that the partial sums converge, `∑' n, u n` passes for every series that converges, though Lean's
+  value is 0 if it does not converge absolutely. Choose another name for your own notion. v0.4.1 has this too. The fix
+  is planned for v0.4.3.
 - **A fact noted in a statement.** A statement can give a fact with its reason, as in `By one_is_two, (2 : ℕ) = 1`. If
   an imported book left that reason unproved, the check still counts the sentence as justified; in a proof it refuses
   the same citation. So cite such a result in the proof, and check the imported book too. v0.4.1 has this too. The fix
@@ -685,7 +707,9 @@ registers such a pair. `KNOWN_WRONG_READINGS` in
   parts is not read at all; the theorem itself is checked in full. Write a helper as an Arta lemma of its own, before the
   theorem. v0.4.1 has this too. The fix is planned for v0.4.3.
 - **A condition that only Lean states.** A `variable` line above a theorem can say more than the theorem's text:
-  `variable (i : Fin k)` gives i < k. Write `Let i : Fin k` in the theorem. v0.4.1 has this too.
+  `variable (i : Fin k)` gives i < k. Such a line can also assume what is false: `variable [Fintype ℕ]` says that ℕ is
+  finite, and then every theorem with a sum over ℕ in its statement can be proved. Write `Let i : Fin k` in the theorem.
+  v0.4.1 has this too.
 - **A value that Mathlib assigns.** The check for junk values knows a fixed list of operations and says nothing of the
   others. ζ(1), for example, is a value that Mathlib assigns at the pole of the zeta function, so suppose `s ≠ 1` where
   your text means ζ(s). v0.4.1 has this too.
@@ -700,6 +724,22 @@ registers such a pair. `KNOWN_WRONG_READINGS` in
   a registered pattern carry proofs, under the Lean options in force at the first declaration it judges. If a book
   changes `backward.whnf.reducibleClassField` later in the file, the check can admit an instance that it should refuse,
   or refuse one that it should admit. Keep that option the same throughout a file.
+- **What the Arta engine's statement page says.** When your heading differs from the printed one, the page says that
+  “the kernel checked the reworded statement equal to the registered theorem”. The engine's reader compares the two; the
+  kernel never sees the page. The engine does not refuse a changed label of a part: the page shows
+  `(for some norms only)` where the source has `(a)`. And the page shows no reading of the statement, though the
+  Definition says that it does. v0.4.0 and v0.4.1 have this too.
+- **A part's heading with a `with` clause.** In a heading such as
+  `Proof that (ℝ, with the openness open_set s = IsOpen s, is a topological space)`, the check reads the clause from the
+  wrong place in the file. So it refuses a right heading, with `this heading names no part of the obligation`. And if
+  another clause stands at that place, it accepts a heading that says something else than its part proves. The theorem's
+  statement is read correctly. Give the property a name with a definition, and put that name in the heading. v0.4.0 and
+  v0.4.1 have this too. The fix is planned for v0.4.3.
+- **A structure given by its operations.** In a book, the check accepts a sentence which says that a set with given
+  operations is a structure, as in
+  `U, with the additive identity, addition and scalar multiplication of V, is a vector space over F`. The clause may
+  define what it names, as in `ℝ, with the openness open_set s = IsOpen s, is a topological space`. The Definition does
+  not have this form yet, and in an indexed manuscript the check refuses it.
 
 ### What is refused or slow though it is right
 
@@ -711,17 +751,48 @@ registers such a pair. `KNOWN_WRONG_READINGS` in
   tree. On one large formula whose subterms are heavily shared, that comparison alone took 2,233,825 heartbeats on this
   release's checker; the checker allows a result 200,000. Whether a whole book is refused for this reason was not
   measured on this release. We know no way around this yet. The fix is planned for v0.4.3.
+- **A proof with many reasons of the same kind.** The check looks for a derivation of each proof and stops after 200,000
+  attempts. If it has found none by then, it calls a right proof `defective`, as if the text had an error. The message
+  then says `stopped at the row bound` or, for the evident facts below,
+  `the context gives no instance or field stating 0 < 2`. A wrong proof can get these messages too, so look first at the
+  other messages. Every proof of the books here passes. We know three kinds of text that do not:
+  - Several sentences in one claim or case that begin `Because f = (fun _ : ℕ ↦ 0), …`, if the proof goes on after that
+    claim or case. How many it takes depends on the rest of the proof; four can be enough. The cause is the variable
+    without a name. Write one, as in `fun k : ℕ ↦ 0`, or give the fact a label and cite it, as in `By hf, f 1 = 0`. The
+    notations `{k + k | k : ℕ}` and `⋃ i ∈ I, A i` contain such a variable too; there, use the label.
+  - Forty sentences that begin with an evident fact that the proof has not stated, as in `Because 0 < 2, …`. Write
+    `Note 0 < 2` before them.
+  - Several sentences in one claim or case that begin `Because f (n + 1) = 0, …` after `Define m = n + 1`, if the proof
+    goes on after that claim or case. Here too, four can be enough. The check reads n + 1 as m there, and does not see
+    at once that the proof has stated the fact. Write the name, as in `Because f m = 0, …`, or give the fact a label and
+    cite it, as in `By hf, …`.
+
+  The fix is planned for v0.4.3. v0.4.1 has this too.
+- **`linarith`, `nlinarith` and `norm_num` in an indexed manuscript.** These closers find a proof, and the check then
+  often refuses it, because the proof uses a lemma or an instance that Arta's list for the closer lacks. It calls the
+  text `defective`, as if it had an error, and the message says `constant outside signature`. In our tests `linarith`
+  and `nlinarith` failed on every claim about natural numbers and on every equality, and `norm_num` failed on most
+  claims. Use `omega` for natural numbers, and `ring` for an equality that holds by algebra alone. `omega` fails in the
+  same way on some claims, in our tests on those with `↔`, `%`, `/` or `∣`. It sees a fact in its brackets only if the
+  proof has stated it, so state a library's fact in a sentence first and write `omega [this]`. v0.4.1 has this too.
 - **A leftover period before a continuation line.** It is refused at its own line, but with Lean's message for a
   misplaced `·` or for field notation in place of “Delete the final period”. Delete the period all the same.
 - **A decimal with nothing after its point,** such as `1.`. Write `1.0`. On one line, `:= f 1. x` is refused with “Put
   the next sentence on a new line”. If a formula split over two lines has a leftover period, the message may name the
   point of such a decimal, and deleting that point changes the number's type.
-- **An indexed check that runs out of memory.** If a helper process of the check dies, the verdict is `defective`, as if
-  the manuscript had an error, and the message says `heading reader exited with code`. Free some memory and check again.
-- **An ordinary Lean export, in the Arta engine.** `arta check --export` refuses an ordinary Lean export of a valid
-  proof, because it also wants every record of the registered foundation and of the engine's own export for that
-  theorem, even those that the proof does not use. The solutions that ship with the engine pass. For an export of your
-  own we know no way around this yet.
+- **An indexed check that runs out of memory.** If the system stops a helper process of the check, the verdict is
+  `inconclusive`, or `defective` as if the manuscript had an error, depending on when the process stopped. The message
+  says `exited with code 137`, `resource vanished (error code: 32, broken pipe)` or `heading reader has been closed`.
+  The manuscript is not at fault. Free some memory and check again.
+- **An export of your own, in the Arta engine.** `arta check --export` accepts the solutions that ship with the engine.
+  It refuses an export that you make from this release's corpus, even of the registered proof itself, and that refusal
+  says nothing about your proof. The registered statements were made with Mathlib v4.36.0-rc1, and the corpus uses
+  Mathlib v4.36.0, where some definitions beneath ℝ have changed. The engine also wants every record of its own export
+  for that theorem, even those that your proof does not use, and it refuses a new lemma whose name begins with
+  `Corpus.Axler`. There is no supported way around this yet. v0.4.0 and v0.4.1 have this too.
+- **A statement page that you write yourself, in the Arta engine.** Start from the page that ships with the theorem. The
+  engine turns away some pages that the Definition allows, such as one with `Let u, v: V`, with a tab after `Suppose`,
+  with a part labeled `(ii)`, or with a byte order mark. v0.4.0 and v0.4.1 have this too.
 
 ## Commands
 

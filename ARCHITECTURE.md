@@ -224,8 +224,8 @@ The [reading guide](engine/ArtaEngine/README.md) says what each part of the sour
 The plan moves between the two tracks (Diagram 5). v0.3.0 brings the first of the already-written engine into use: the
 spine that reads a statement and checks an exported proof. v0.4.0, the Arta Lean MVP, checks theorems you state
 yourself. v0.4.1 clarifies the documentation. In v0.4.2, statement sentences in Arta Lean no longer end with a period;
-the engine's statement pages keep theirs, and the release carries engine fixes. v0.4.3 adds book rendering, skills for
-agents and books that bring chunks of their own. v0.4.4 imports the results of a compiled Lean development. v0.5.0
+the engine's statement pages keep theirs, and the release carries an engine fix. v0.4.3 adds book rendering, skills
+for agents and books that bring chunks of their own. v0.4.4 imports the results of a compiled Lean development. v0.5.0
 brings Arta Lean into sync with the Definition, closing the known nonconformances and the justification issue (Arta Lean
 is still for files you trust). In v0.5.1, Arta Lean itself checks what v0.4.3 asks the reader to inspect in a book's own
 chunks. Then v0.6.0 brings in most of the rest of the engine: the sentence rules, closers, the full core and user-stated

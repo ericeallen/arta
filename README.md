@@ -51,9 +51,11 @@ reads the text against a fixed grammar and runs none of the author's code, so it
   `arta check PAGE --theorem T --export FILE`. It checks no other theorems. It does not read written proofs yet.
 <!-- END ARTA TRACKS -->
 
-Arta Lean, in `checker/`, is the track to write proofs in today. The engine, in `engine/`, will implement the whole
-language and read formulas in the book's own notation. It reads written proofs from v0.6.0, and it will read every
-text Arta Lean has published the same way, or refuse it for a reason stated in advance.
+Arta Lean, in `checker/`, is the track to write proofs in today. In this release the engine accepts the exports that
+ship with it, and refuses one that you make from this release's corpus
+([Known issues](checker/README.md#what-is-refused-or-slow-though-it-is-right)). The engine, in `engine/`, will implement
+the whole language and read formulas in the book's own notation. It reads written proofs from v0.6.0, and it will read
+every text Arta Lean has published the same way, or refuse it for a reason stated in advance.
 
 ## Writing and checking a proof with Arta Lean
 
@@ -64,7 +66,10 @@ You need:
 - Python 3.10 or later, first on your `PATH` as `python3`. The `python3` that comes with the Xcode tools is 3.9, and
   with it `doctor`, `new`, `theorems`, `replay` and the check of an indexed manuscript stop at a `SyntaxError`;
 - about 13 GiB of free disk: 3 GiB for the Lean toolchain that elan downloads, and 9.4 GiB for the build and the
-  archives it downloads.
+  archives it downloads;
+- 16 GiB of memory to check a proof from Axler's section 6B, such as the worked example, and to run
+  `./arta-lean replay`, which checks three of them. The build, `doctor` and the two starters passed on Linux with 7.65
+  GiB.
 
 Clone the repository, whose `main` branch is the latest release, and build Arta Lean:
 
@@ -119,6 +124,9 @@ proof of Theorem 6.28:
 ```sh
 ./arta-lean check manuscripts/worked-6.28.arta.lean --theorem orthonormal_length_dim
 ```
+
+This check needs much memory. On macOS the most that we measured was 14.5 GiB, and on Linux 13.0 GiB. It passed there
+with 16 GiB, and with 7.65 GiB it ended `inconclusive` ([Known issues](checker/README.md#known-issues)).
 
 These checks need a Git clone. So does `./arta-lean replay`, which checks the published proof of each indexed theorem
 again.

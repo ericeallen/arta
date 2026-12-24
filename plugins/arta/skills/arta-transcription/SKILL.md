@@ -135,8 +135,8 @@ Arta Lean · author file · book
 - **Library results only in transcriptions.** `transcribing L` admits `L`'s results only in the
   proofs of `@[transcribes]` results. Elsewhere the check refuses a proof whose term names them
   ("in a proof that transcribes nothing … cite the book's own transcription of it"), unless they
-  come from a book or from one of Lean's logic modules, such as `Init.Data.Prod`: those every
-  proof may use.
+  come from a book or from one of Lean's logic modules, such as `Init.Data.Prod`. Those results
+  are in scope in an unmarked proof too. A marked proof still has to keep the library's order.
 - Do not transcribe Mathlib, ArtaReader or a library that contains the book itself. The check does
   not yet refuse every such tag.
 - Declare a library `mutual` block as one result with parts:

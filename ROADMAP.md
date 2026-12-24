@@ -14,7 +14,7 @@ today.
 | v0.3.1 | 2026-12-14 | Kernel input cleanup and the Definition | yes |
 | v0.4.0 | 2026-12-15 | The Arta Lean MVP: your own theorems | yes |
 | v0.4.1 | 2026-12-18 | Clearer documentation | yes |
-| v0.4.2 | — | Statements without final periods, and engine fixes | yes |
+| v0.4.2 | — | Statements without final periods, and an engine fix | yes |
 | v0.4.3 | — | Rendering your book, and skills for agents | no |
 | v0.4.4 | — | Importing Lean results into Arta Lean | no |
 | v0.5.0 | — | Arta Lean in sync with the Definition | no |
@@ -108,7 +108,7 @@ checker's README documents definitions and worded phrases and notes a known just
 Arta* records the statement-period transition and the `‹φ›` nonconformance through v0.4.1. What Arta Lean builds and
 checks does not change.
 
-## v0.4.2: statements without final periods, and engine fixes
+## v0.4.2: statements without final periods, and an engine fix
 
 In Arta Lean, statement sentences lose their final period, matching *The Definition of Arta*. `arta-lean check` refuses
 a statement sentence that still ends with one, and names its line. To update a book written for v0.4.0 or v0.4.1, delete
@@ -140,10 +140,9 @@ The release also repairs the [Host laws](#what-no-release-claims) and the
 
 The plugin adds its third skill, `arta-style`, for choosing among accepted spellings and making a proof read like its
 source, alongside `arta-lean` and `arta-transcription` updated for v0.4.2's language (a book in its own Lake project,
-and definitions and worded predicates) and the promoted book-author commands `arta-lean certify` and
-`arta-lean citations`. The skills' vocabulary, error catalog, starters, command help and indexed-manuscript form and
-closer summaries are generated from the built checker and checked against drift, and every fenced example in the skills
-is checked against the checker.
+and definitions and worded predicates). The skills' vocabulary, error catalog, starters, command help and
+indexed-manuscript form and closer summaries are generated from the built checker and checked against drift, and every
+fenced example in the skills is checked against the checker.
 
 ## v0.4.4: importing Lean results
 
