@@ -2,6 +2,7 @@
 
 ## v0.4.2
 
+- Correct the guides after the platform checks
 - Write statement sentences without a final period
 
 ## v0.4.1
