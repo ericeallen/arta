@@ -15,11 +15,12 @@ today.
 | v0.4.0 | 2026-12-15 | The Arta Lean MVP: your own theorems | yes |
 | v0.4.1 | 2026-12-18 | Clearer documentation | yes |
 | v0.4.2 | 2026-12-23 | Statements without final periods, and an engine fix | yes |
-| v0.4.3 | — | Rendering your book, and skills for agents | yes |
+| v0.4.3 | 2026-12-27 | Rendering your book, and skills for agents | yes |
 | v0.4.4 | — | Logic in words, and no case left out | no |
-| v0.5.0 | — | Arta Lean in sync with the Definition | no |
-| v0.5.1 | — | Arta Lean checks a book's own chunks | no |
-| v0.5.2 | — | Importing Lean results into Arta Lean | no |
+| v0.5.0 | — | The book reader and its certificate agree with the Definition | no |
+| v0.5.1 | — | Both readers agree with the Definition, with one command for books and manuscripts | no |
+| v0.5.2 | — | Arta Lean checks a book's own chunks | no |
+| v0.5.3 | — | Importing Lean results into Arta Lean | no |
 | v0.6.0 | — | The engine reads written proofs | no |
 | v0.7.0 | — | Books as data | no |
 
@@ -154,31 +155,40 @@ starters and the forms of a manuscript. The skills do not hold these pages yet.
 
 ## v0.4.4: logic in words, and no case left out
 
-The pages that `arta-lean render` makes print logic in words: “and”, “or”, “if … then”, “if and only if”, and “it is not
-the case that” where no slashed sign such as ≠ or ∉ says it. This changes how a page prints a text, not what the text
-states or what is checked.
+`arta-lean render` prints logic in words where the reading is clear, as in “m > 0 and n > 0”. A blue line marks
+what Arta checked. A book's notation table takes three more forms of key, a constant function (`fun _ ↦ #1`),
+a function with the type of its variable (`fun #x : #1 ↦ #2`) and a tuple (`![#1, #2]`).
 
-A proof no longer needs a `Take` that adds nothing. `φ k, as desired` closes `∃ k, φ k` where the claim itself writes
-that ∃ and a sentence has introduced k. A book's notation table takes two more forms of key: a constant function, as in
-`fun _ ↦ #1`, and a tuple, as in `![#1, #2]`.
+Arta refuses a proof whose text leaves out a case that the proof needs. If Arta cannot tell whether a step is
+missing and finds no other fault, it gives no verdict (`unknown-step`). It also checks the text of a proof that
+rests on an open result, taking the result as given. The file still fails the check.
 
-A check refuses a text that leaves out a case, a [known issue](checker/README.md#what-a-passing-check-does-not-tell-you)
-of v0.4.3.
+More proofs now need a `Take`. For the goal `∃ k : ℕ, n ≤ k`, a proof that ends with `Then n ≤ n, as desired`
+must first say `Take n`. The [guide](checker/README.md#updating-a-book-from-v043) says when the goal's own
+letter suffices, what a substitution has to state and how to cite the supposition of a case.
+The [edition notice](checker/EDITION-v0.4.4.md) gives two endings that v0.4.3 refused and v0.4.4 accepts.
 
-## v0.5.0: Arta Lean in sync with the Definition
+## v0.5.0: the book reader and its certificate
 
-Arta Lean reads *The Definition of Arta* as written. Both of its readers, the one for manuscripts and the one for books,
-read every form the Definition gives with the meaning it states, and the footnotes that record differences through
-v0.4.x are gone. The Definition in turn states what a justification may contain, and the known justification issue is
-closed. Arta Lean is still for files you trust: it is not yet safe to run on strangers' files.
+Arta Lean reads each sentence of a book as *The Definition of Arta* prescribes. The certificate of a proof records
+that same reading. The Definition states what a justification may contain, and the book reader enforces that rule.
+We bring the published books into agreement with these rules in one revision.
 
-**Tagged when** the conformance suite passes with no allowance for Arta Lean.
+**Tagged when** the conformance suite passes with no allowance for the reader of books or its certificate.
 
-## v0.5.1: Arta Lean checks a book's own chunks
+## v0.5.1: both readers and one check command
+
+The reader of manuscripts now agrees with the Definition too. One command checks both books and manuscripts.
+An author can mark a definition as taken from a source. Arta prints a list of the words that a reader of the book
+must already know. Arta Lean is still for files you trust.
+
+**Tagged when** the conformance suite passes with no allowance for either reader.
+
+## v0.5.2: Arta Lean checks a book's own chunks
 
 Arta Lean itself checks what v0.4.3 asks the reader to inspect in a book's own chunks.
 
-## v0.5.2: importing Lean results
+## v0.5.3: importing Lean results
 
 `arta-lean import` brings a new Lean development into Arta as a book that states its main theorems. Each statement is
 checked to have exactly its source theorem's type, and each proof is cited from the compiled development until it is

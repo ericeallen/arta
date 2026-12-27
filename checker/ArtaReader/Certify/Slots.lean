@@ -26,7 +26,9 @@ context (the goal, its negation, the names `If p` binds, a name cited) are fille
 
 The gate (§6, 5.3): every slot filled, and each **stable**: elaborated once more in the same
 context, it erases to the same term. Nothing here is trusted: the round trip of step 5.5
-re-elaborates every formula in the context the checker reports.
+re-elaborates every formula in the context the checker reports. The one exception is the letter of
+`taking x = t`, which the proved rows read in the claim as the proof records it. The walk is trusted to say
+what the letters of the text's claim are, and the slot is not filled where they differ (`misnamedWitness?`).
 
 The variables are numbered as the walk's context orders them, the theorem's binders first, the
 context the walk began in left out (`WalkRecord.outside`); step 5.5's readings check that this
@@ -385,6 +387,33 @@ partial def boundVariableType? (statement : Expr) (name : Name) : MetaM (Option 
     if n.eraseMacroScopes == name.eraseMacroScopes then return some α
     withLocalDeclD n α fun x => boundVariableType? (body.instantiate1 x) name
   | _ => return none
+
+/-- Which ∃ of `statement`, after its leading `∀`s, is the first whose binder `isNamed`: how many stand before it. -/
+partial def existentialNamed? (statement : Expr) (isNamed : Name → Bool) : MetaM (Option Nat) :=
+  forallTelescopeReducing statement fun _ body => go body 0
+where
+  go (statement : Expr) (before : Nat) : MetaM (Option Nat) := do
+    let some (type, property) := (← whnfR statement).app2? ``Exists | return none
+    let .lam binder _ body _ := property.consumeMData | return none
+    if isNamed binder then return some before
+    withLocalDeclD binder type fun x => go (body.instantiate1 x) (before + 1)
+
+/-- Why `value` is not known to be the witness that the text means by `taking name = value`. The proved rows
+look for `name` in the claim as the proof records it (`ArtaSemantics.namedWitnessIn`), with the letters
+that the proof chose. The walk alone knows the text's. The rows take also a letter that no text can write, as Lean marks
+that of a notation, and the text means none of these. -/
+def misnamedWitness? (record : WalkRecord) (name : Name) (value : Syntax) : MetaM (Option String) := do
+  let claims := record.witnessed.filter fun claim => rangeOf? claim.value == rangeOf? value
+  if claims.isEmpty then return some s!"the walk read no claim that names the witness for {name}"
+  let name := name.eraseMacroScopes
+  for { lctx, recorded, written, .. } in claims do
+    let (meant?, found?) ← withLCtx lctx {} do
+      return (← existentialNamed? written fun binder => Names.writable binder && binder == name,
+        ← existentialNamed? recorded (·.eraseMacroScopes == name))
+    if meant?.isNone then return some s!"the claim, as the text writes it, binds no {name}"
+    unless found? == meant? do
+      return some s!"the claim, as the text writes it, does not bind {name} where the proof's does"
+  return none
 
 /-- The type a slot is elaborated against, in its snapshot. -/
 def expectedType? (goal : Expr) : Expected → TermElabM (Option Expr)
@@ -782,6 +811,9 @@ def fill (record : WalkRecord) (earlier : Array SlotOutcome) (slot : FormulaSlot
     | return { slot, fill := .unfilled "the formula has no position" }
   let some snapshot := snapshotFor? record range slot.point
     | return { slot, fill := .unfilled "the walk read no sentence that contains it" }
+  if let .namedWitness _ name := slot.expected then
+    if let some why ← misnamedWitness? record (identName name) slot.stx then
+      return { slot, fill := .unfilled why }
   let aliases := caseAliases record snapshot.lctx range slot.point
   -- Elaborated in its snapshot.
   -- Labels name the conditions or the statement's items the walk had there (`ArtaReader.Labels`).
@@ -1265,14 +1297,21 @@ def fillingSlots (record : WalkRecord) (log : IO.Ref ProofSlots) : Slots FillM w
       { p with implicits := p.implicits.modify (p.implicits.size - 1) ({ · with shown }) }
     return value
 
-/-- Validate `block`, a proof of `type` by `value`, recording the walk, then translate it with each
-slot filled from the record. -/
-def proofSlots (name : Name) (block : Syntax) (type value : Expr) (sections : Array (Name × Name)) :
-    TermElabM ProofSlots := do
+/-- What the walk of `block` finds, a proof by `value` of `type`, which `statement` writes, and what it records for
+`proofSlots`. -/
+def walk (statement : Validate.StatementSource) (block : Syntax) (type value : Expr) (sections : Array (Name × Name)) :
+    TermElabM (Validate.Found × WalkRecord) := do
   let record ← IO.mkRef ({} : WalkRecord)
   -- The walk within a budget of its own, as `check` runs it, whatever ran before it.
-  let mismatches ← withCurrHeartbeats <| Validate.validate block type value sections (some record)
-  let walked ← record.get
+  let found ← withCurrHeartbeats <| Validate.validate statement block type value sections (some record)
+  return (found, ← record.get)
+
+/-- Translate `block`, the proof of `name`, with each slot filled from what its walk `found` and recorded (`walk`). A walk
+that stopped has not recorded all, so what stopped it is thrown. -/
+def proofSlots (name : Name) (block : Syntax) (found : Validate.Found) (walked : WalkRecord) :
+    TermElabM ProofSlots := do
+  if let some stop := found.stop? then throw stop
+  let mismatches := found.mismatches
   let unfoldings ← walked.unfoldings.filterMapM fun u => do
     match ← eraseUnder walked u.lctx #[] u.before, ← eraseUnder walked u.lctx #[] u.after with
     | .ok before, .ok after => return some ((before, after), u.beforeCases, u.replacesLocalType)
@@ -1307,11 +1346,13 @@ partial def slotsCommand (cmd : Syntax) : CommandElabM (Array ProofSlots) := do
   let blocks := Validate.theoremBlocksIn (← getEnv) cmd
   unless blocks.isEmpty do
     return ← blocks.foldlM (init := #[]) fun reports (id, block) => do
-      return reports ++ (← theoremSlots id block)
+      return reports ++ (← theoremSlots id (Validate.statementSource (← getEnv) cmd id) block)
   cmd.getArgs.foldlM (init := #[]) fun acc arg => return acc ++ (← slotsCommand arg)
 where
-  /-- The slots of the theorem named `id` whose proof is `block`, if it has a ArtaReader proof. -/
-  theoremSlots (id block : Syntax) : CommandElabM (Array ProofSlots) := do
+  /-- The slots of the theorem named `id`, which `statement` writes, and whose proof is `block`, if it has
+  a ArtaReader proof. -/
+  theoremSlots (id : Syntax) (statement : Validate.StatementSource) (block : Syntax) :
+      CommandElabM (Array ProofSlots) := do
     let some name ← Validate.declarationName? id
       | return #[]
     let some (.thmInfo info) := (← getEnv).find? name | return #[]
@@ -1321,8 +1362,10 @@ where
       let sections ← (scope.varUIds.zip xs).mapM fun (uid, x) =>
         return (uid, (← x.fvarId!.getUserName).eraseMacroScopes)
       -- One theorem's exception is its own verdict, as `check` reports it at its command.
-      tryCatchRuntimeEx (proofSlots name block info.type info.value sections) fun e => do
-        return { name, failed? := some (← e.toMessageData.toString) }
+      tryCatchRuntimeEx
+        (do let (found, walked) ← walk statement block info.type info.value sections
+            proofSlots name block found walked)
+        fun e => return { name, failed? := some (← e.toMessageData.toString) }
     return #[report]
 
 /-! ## Reports -/

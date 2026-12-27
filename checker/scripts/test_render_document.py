@@ -11,19 +11,22 @@ import ast
 from collections.abc import Callable, Iterator, Mapping, Sequence
 import copy
 from dataclasses import dataclass, fields, is_dataclass, replace
+from functools import cache, partial, reduce
 import hashlib
 import html
 import itertools
 import json
+import operator
 import os
 from pathlib import Path, PurePosixPath
+import random
 import re
 import shutil
 import string
 import subprocess
 import sys
 import tempfile
-from typing import Final, Literal, cast
+from typing import Final, Literal, cast, get_args
 import unicodedata
 import unittest
 from unittest.mock import patch
@@ -33,9 +36,11 @@ sys.path.insert(0, str(SCRIPTS))
 
 from arta_render import PdfFailed, typeset_pdf  # noqa: E402
 from ArtaCore import processes
-from render.comment_tex import _COMMANDS, _ENVIRONMENTS  # noqa: E402
+from render.comment_tex import _COMMANDS, _ENVIRONMENTS, _ROW_COMMANDS, _ROW_SIGNS  # noqa: E402
 from render.document import (  # noqa: E402
     ByteSpan,
+    CharNode,
+    CitationInline,
     CommentInline,
     CommentNode,
     CompoundNode,
@@ -44,28 +49,63 @@ from render.document import (  # noqa: E402
     DocumentError,
     DroppedContentError,
     ElementEmitter,
+    formula_leaves,
     FormulaInline,
     FormulaNode,
     FormulaNodeKind,
+    FormulaRole,
     has_visible_content,
     IdentNode,
-    NumNode,
+    Inline,
     LeafNode,
+    NumNode,
     parse_document,
     ProjNode,
     ProofStepPart,
+    ProseInline,
     RawSourceNode,
     ResultElement,
     StandingElement,
     StatementClausePart,
+    StrNode,
     SymbolNode,
     SymbolRole,
     visible_text,
+    WhitespaceInline,
     WhitespaceNode,
+)
+from render import reading, token_check  # noqa: E402
+from render.identifiers import NUMBER_SETS  # noqa: E402
+from render.forms import (  # noqa: E402
+    forms,
+    loose_claims,
+    on_the_line,
+    pieces,
+    range_comma,
+    Replacement,
+    set_form,
+    Slot,
+    WORDS_OF_LOGIC,
 )
 from render.markup import HtmlMarkup, LatexMarkup, Markup, ProofRow, site_css, Typeset  # noqa: E402
 from render.mathml import Converted, Request  # noqa: E402
-from render.notation import Rule, TRADITIONAL_TABLE, Table, load_table  # noqa: E402
+from render.notation import (  # noqa: E402
+    load_table,
+    NotationError,
+    PApp,
+    parse_pattern,
+    PAscribe,
+    PBracket,
+    PFun,
+    PHole,
+    PInfix,
+    PName,
+    PTuple,
+    PWord,
+    Rule,
+    Table,
+    TRADITIONAL_TABLE,
+)
 from render.page import PageBody, PageOptions, build_page, contents_of, render_standalone, selectors  # noqa: E402
 from render.provenance import (  # noqa: E402
     ArtaLeanCheckedClaim,
@@ -80,13 +120,16 @@ from render.provenance import (  # noqa: E402
     VerbatimCheckJson,
 )
 from render.publish import PublishError  # noqa: E402
+from render.sentence import ALONE, Beside, around  # noqa: E402
 from render.site import PageInput, PresentationOptions, render  # noqa: E402
+from render.token_check import DroppedToken, Emission, Place, Placed  # noqa: E402
 
 FIXTURES: Final = SCRIPTS / "render_document_fixtures"
 JsonObj = dict[str, object]
 # The modules this round writes; each part adds its own.
-REWRITTEN_MODULES: Final = ("document.py", "source_math.py", "token_check.py", "table_check.py", "notation.py",
-                             "levels.py", "page.py", "site.py", "markup.py")
+REWRITTEN_MODULES: Final = ("document.py", "forms.py", "leaf_tex.py", "source_math.py", "token_check.py",
+                             "reading.py", "table_check.py", "notation.py", "levels.py", "page.py", "site.py",
+                             "markup.py")
 
 # The worked example of a document.
 WORKED_SOURCE: Final = ("import ArtaReader\r\nnamespace B\r\narta_book\r\n@[/- ref 9.99 -/ ref 1.23]\r\n"
@@ -210,6 +253,12 @@ def with_a_comment(tree: FormulaNode, raw: bytes) -> Iterator[tuple[bytes, Formu
         for place, after in enumerate(around.children[1:], start=1):
             at = after.span.start
             yield raw[:at] + note + raw[at:], written(tree, around, place, at)
+
+
+def kept_signs(tex: str) -> list[str]:
+    """The connectives that a formula's TeX shows as signs and not in words, in order."""
+    signs = {r"\land": "∧", r"\lor": "∨", r"\leftrightarrow": "↔"}
+    return [signs[sign] for sign in re.findall(r"\\(?:land|lor|leftrightarrow)\b", tex)]
 
 
 def formula_trees(node: object) -> list[FormulaNode]:
@@ -480,6 +529,9 @@ class DecoderTests(unittest.TestCase):
         for module in REWRITTEN_MODULES:
             self.assertNotIn("type: ignore", (SCRIPTS / "render" / module).read_text(), module)
 
+    def test_the_program_that_writes_the_fixtures_starts_by_its_path(self) -> None:
+        processes.output([sys.executable, str(SCRIPTS / "regenerate_render_fixtures.py"), "--help"], cwd="/")
+
 
 class EmitterTests(unittest.TestCase):
     """Every unit closed once, never empty, and present in what wraps it."""
@@ -582,7 +634,7 @@ PARENTHESIS_SENSITIVE: Final = (
     # Only core division is a fraction. Its bar groups, so the parentheses around all of its top or
     # its bottom are the place above or below the bar.
     ("division", "a / b = a ⋅ b⁻¹ ∧ (a + 1) / (b + 1) = (a + 1) ⋅ (b + 1)⁻¹",
-     r"\frac{a}{b} = \artabreak a \cdot \artabreak b^{-1} \mathrel{\land} \artabreak "
+     r"\frac{a}{b} = \artabreak a \cdot \artabreak b^{-1} \text{ and } \artabreak "
      r"\frac{a + \artabreak 1}{b + 1} = \artabreak ( a + \artanobreak 1 ) \cdot \artabreak "
      r"{( b + \artanobreak 1 )}^{-1}"),
     ("barTopAndBottom", "(a + b) / (c - d) = (a + b) / (c - d)",
@@ -657,20 +709,63 @@ MIXED_SYMBOLS: Final = (
 # the letter `e` as the sign of a constant, and how it must be typeset.
 WORDS_IN_FORMULAS: Final = (
     ("phraseInFormula", "a is a double ↔ a is a double",
-     r"a \; \mathrm{is} \; \mathrm{a} \; \mathrm{double} \; \leftrightarrow "
+     r"a \; \mathrm{is} \; \mathrm{a} \; \mathrm{double} \text{ if and only if } "
      r"a \; \mathrm{is} \; \mathrm{a} \; \mathrm{double}"),
     ("phraseUnderQuantifier", "0 = 0 ∧ ∀ a : Nat, a is a double → a is a double",
-     r"0 = \artabreak 0 \mathrel{\land} \artabreak \forall a : \mathrm{Nat} , "
-     r"a \; \artabreak \mathrm{is} \; \mathrm{a} \; \mathrm{double} \; \to \artabreak "
+     r"0 = \artabreak 0 \text{ and } \artabreak \text{for every }a \in \mathbb{N} \text{, } "
+     r"\text{if }a \; \artabreak \mathrm{is} \; \mathrm{a} \; \mathrm{double} \text{, then } \artabreak "
      r"a \; \artabreak \mathrm{is} \; \mathrm{a} \; \mathrm{double}"),
     ("wordFormulaInFormula", "a = a ∨ (there exists a unique b ∈ Nat such that b = a)",
-     r"a = \artabreak a \mathrel{\lor} \artabreak "
+     r"a = \artabreak a \text{ or } \artabreak "
      r"( \mathrm{there} \; \mathrm{exists} \; \mathrm{a} \; \mathrm{unique} \; b \in \mathrm{Nat} \; "
      r"\artabreakinside \mathrm{such} \; \mathrm{that} \; b = \artabreakinside a )"),
     ("notationInWords", "0 < n ↔ n is a positive number",
-     r"0 < n \leftrightarrow n \; \mathrm{is} \; \mathrm{a} \; \mathrm{positive} \; \mathrm{number}"),
+     r"0 < n \text{ if and only if } n \; \mathrm{is} \; \mathrm{a} \; \mathrm{positive} \; \mathrm{number}"),
     ("signOfOneLetter", "e + n = e + n",
      r"e + n = e + n"),
+    # Several variables under one quantifier.
+    ("severalVariables", "(∀ m n : Nat, m = n → n = m) ∧ ∃ m n : Nat, m = n",
+     r"( \text{for every }m \text{, } n \in \mathbb{N} \text{, } \text{if }m = \artanobreak n \text{, then } "
+     r"\artanobreak n = \artanobreak m ) \text{ and } \artabreak \text{there exist }m \text{, } n \in \mathbb{N} "
+     r"\text{ such that } m = \artabreak n"),
+    ("severalVariablesWithoutAType", "(∀ m n, Nat.succ m = Nat.succ n → m = n) ∧ ∃ m n, Nat.succ m = n",
+     r"( \text{for every }m \text{, } n \text{, } \artabreakinside \text{if }\mathrm{Nat.succ} \, \artabreakinside m = "
+     r"\artabreakinside \mathrm{Nat.succ} \, \artabreakinside n \text{, then } \artabreakinside m = \artabreakinside n "
+     r") \text{ and } \artabreak \text{there exist }m \text{, } n \text{ such that } \mathrm{Nat.succ} \, "
+     r"\artabreakbetween m = \artabreak n"),
+    ("severalVariablesInParentheses",
+     "(∀ (m n : Nat) (k : Nat), m = n → m + k = n + k) ∧ ∃ (m n : Nat) (k : Nat), m + n = k",
+     r"( \text{for every }m \text{, } n \in \mathbb{N} \text{, } k \in \mathbb{N} \text{, } \artabreakinside \text{if "
+     r"}m = \artabreakinside n \text{, then } \artabreakinside m + \artabreakinside k = \artabreakinside n + "
+     r"\artabreakinside k ) \text{ and } \artabreak \text{there exist }m \text{, } n \in \mathbb{N} \text{, } k \in "
+     r"\mathbb{N} \text{ such that } m + \artabreak n = \artabreak k"),
+    ("severalFunctions",
+     "(∀ f g : Nat → Nat, f = g → g = f) ∧ ∃ (n : Nat) (f g : Nat → Nat), f n = g n + 0",
+     r"( \text{for every }f \text{, } g : \mathbb{N} \to \artanobreak \mathbb{N} \text{, } \text{if }f = "
+     r"\artanobreak g \text{, then } \artanobreak g = \artanobreak f ) \text{ and } \artabreak \text{there exist }n "
+     r"\in \mathbb{N} \text{, } f \text{, } g : \mathbb{N} \to \artabreak \mathbb{N} \text{ such that } f \, "
+     r"\artabreakbetween n = \artabreak g \, \artabreakbetween n + \artabreak 0"),
+    ("noneOfSeveralVariables", "¬ ∃ m n : Nat, m + n = n",
+     r"\text{there are no }m \text{, } n \in \mathbb{N} \text{ such that } m + n = n"),
+    # A claim that words open, closed before what is not its own.
+    ("quantifierBeforeIff", "(0 = 0 ∧ ∀ a : Nat, a = a) ↔ 1 = 1",
+     r"\text{both }0 = 0 \text{ and } ( \text{for every }a \in \mathbb{N} \text{, } a = \artanobreak a ) "
+     r"\text{ if and only if } 1 = 1"),
+    ("aNotationThatEndsInAClaim", "(0 = 0 ∧ every number satisfies 1 = 1) ↔ 1 = 1",
+     r"\text{both }0 = \artabreak 0 \text{ and } \artabreak ( \mathrm{every} \; \mathrm{number} \; \mathrm{satisfies} \; "
+     r"1 = \artanobreak 1 ) \text{ if and only if } \artabreak 1 = \artabreak 1"),
+    ("negationBeforeAnd", "¬ (n = 0 ↔ n = 1) ∧ n = n",
+     r"( \text{it is not the case that }( n = \artanobreak 0 \text{ if and only if } \artanobreak "
+     r"n = \artanobreak 1 ) ) \text{ and } n = n"),
+    ("negationBeforeARelation", "¬ (n = 0 ∧ n = 1) ↔ 1 = 1",
+     r"( \text{it is not the case that }\text{both }n = \artanobreak 0 \text{ and } \artanobreak n = \artanobreak 1 ) "
+     r"\text{ if and only if } 1 = 1"),
+    # The type of a variable keeps its signs, and the claims about it print in words.
+    ("aFamilyOfFunctions", "∃ F : ∀ m : Nat, Fin (m + 1) → Nat, ∀ m : Nat, ∀ i : Fin (m + 1), F m i = m",
+     r"\text{there is }F : ( \forall m : \mathbb{N} , \mathrm{Fin} \, \artabreakinside ( m + \artanobreak 1 ) \to "
+     r"\artanobreak \mathbb{N} ) \text{ such that } \text{for every }m \in \mathbb{N} \text{, } \text{for every }i \in "
+     r"\mathrm{Fin} \, \artabreakbetween ( m + \artanobreak 1 ) \text{, } F \, \artabreakbetween m \, "
+     r"\artabreakbetween i = \artabreak m"),
 )
 
 # The formulas of each conclusion in `sources/with_clause.lean`, and how each must be typeset.
@@ -679,18 +774,18 @@ IN_A_WITH_CLAUSE: Final = (
     ("insideAFormula", (("(Nat, with the choice u ⋄ v = u, is a choosing set) ∧ 0 = 0",
                          r"( \mathrm{Nat} , \artabreakinside \mathrm{with}  \; \mathrm{the} \; \mathrm{choice} \;  "
                          r"u \, \artabreakinside ⋄ \, \artabreakinside v = \artabreakinside u , \artabreakinside "
-                         r"\mathrm{is} \; \mathrm{a} \; \mathrm{choosing} \; \mathrm{set} ) \mathrel{\land} "
+                         r"\mathrm{is} \; \mathrm{a} \; \mathrm{choosing} \; \mathrm{set} ) \text{ and } "
                          r"\artabreak 0 = \artabreak 0"),)),
     ("aSignOfItsOwn", (("Int", r"\mathrm{Int}"), ("u ⊞ v = u", r"u \, ⊞ \, v = u"))),
     ("takenFromASet", (("(U, with the choice of V, is a choosing set) → U = U",
-                        r"( U , \artabreakinside \mathrm{with}  \; \mathrm{the} \; \mathrm{choice} \; "
+                        r"\text{if }( U , \artabreakinside \mathrm{with}  \; \mathrm{the} \; \mathrm{choice} \; "
                         r"\mathrm{of} \;  V , \artabreakinside \mathrm{is} \; \mathrm{a} \; \mathrm{choosing} \; "
-                        r"\mathrm{set} ) \to \artabreak U = \artabreak U"),)),
+                        r"\mathrm{set} ) \text{, then } \artabreak U = \artabreak U"),)),
     ("inAChain", (("True ↔ (Nat, with the choice u ⋄ v = u, is a choosing set) ∧ 0 = 0",
-                   r"\mathrm{True} \leftrightarrow \artabreak ( \mathrm{Nat} , \artabreakinside \mathrm{with}  \; "
+                   r"\mathrm{True} \text{ if and only if } \artabreak \text{both }( \mathrm{Nat} , \artabreakinside \mathrm{with}  \; "
                    r"\mathrm{the} \; \mathrm{choice} \;  u \, \artabreakinside ⋄ \, \artabreakinside v = "
                    r"\artabreakinside u , \artabreakinside \mathrm{is} \; \mathrm{a} \; \mathrm{choosing} \; "
-                   r"\mathrm{set} ) \mathrel{\land} \artabreak 0 = \artabreak 0"),)),
+                   r"\mathrm{set} ) \text{ and } \artabreak 0 = \artabreak 0"),)),
 )
 
 
@@ -758,6 +853,18 @@ class FormulaTests(unittest.TestCase):
         self.assertIn("<mi>a</mi>", page)
         self.assertIn('<mi mathvariant="normal">a</mi>', page)
 
+    def test_a_forall_that_lean_read_as_a_type_keeps_its_sign_where_it_stands_alone(self) -> None:
+        """In `Define family : ∀ m : Nat, …` no sign and no word says that a type stands there: the checker does."""
+        from render.source_math import formula_tex
+        doc = parsed("words_in_formulas")
+        [body] = (part for element in doc.elements
+                  if isinstance(element, ResultElement) and element.metadata.short_name == "Family"
+                  for part in element.parts if isinstance(part, StatementClausePart))
+        self.assertEqual([formula_tex(part.tree, doc.raw) for part in body.inline if isinstance(part, FormulaInline)],
+                         [r"\mathrm{family}",
+                          r"\forall m : \mathrm{Nat} , \mathrm{Fin} \, ( m + \artanobreak 1 ) \to \mathrm{Nat}",
+                          r"\mathrm{family} \, m \, i = m"])
+
     def test_a_numbered_theorem_whose_sentences_lean_can_read_is_a_heading(self) -> None:
         """Lean's own form of a numbered theorem reads the text to its end too, and a command with two readings is no
         heading to the writer, which then shows it as code."""
@@ -779,7 +886,7 @@ class FormulaTests(unittest.TestCase):
             IN_A_WITH_CLAUSE)
         # So it is in the proofs, where a step of a chain is set by itself.
         typeset = [formula_tex(tree, doc.raw) for tree in formula_trees(doc)]
-        self.assertTrue(any(tex.startswith(r"\leftrightarrow ( \mathrm{Nat}") for tex in typeset))
+        self.assertTrue(any(tex.startswith(r"\text{if and only if } \text{both }( \mathrm{Nat}") for tex in typeset))
         self.assertEqual([tex for tex in typeset if re.search(r"\\mathrm\{[uvUV]\}", tex)], [])
 
     def test_symbol_may_hold_any_sign_of_the_keyboard(self) -> None:
@@ -839,16 +946,16 @@ class FormulaTests(unittest.TestCase):
 
     def test_dropped_or_missing_token_is_rejected(self) -> None:
         from unittest import mock
-        from render import source_math
+        from render import leaf_tex, source_math
         from render.token_check import DroppedToken
         doc, formulas = conclusion_formulas("formula_kinds")
         tree = formulas["powParen"].tree
-        original = source_math._symbol_tex
+        original = leaf_tex._symbol_tex
 
         def drop_dot(text: str, node: SymbolNode, *, script: bool) -> str:
             return "" if text == "⋅" else original(text, node, script=script)
 
-        with mock.patch.object(source_math, "_symbol_tex", drop_dot):
+        with mock.patch.object(leaf_tex, "_symbol_tex", drop_dot):
             with self.assertRaises(DroppedToken) as raised:
                 source_math.formula_tex(tree, doc.raw)
         self.assertIn("'⋅'", str(raised.exception))
@@ -1163,11 +1270,11 @@ TEX_OF_A_COMMENT: Final = (r"\begin{array}{c|cc} p & 2 & 5 \\ \hline p + 1 & 3 &
 class CommentFormulaTests(unittest.TestCase):
     """The TeX that an author writes in a comment."""
 
-    def test_temml_knows_every_word_that_a_comment_may_use(self) -> None:
+    def test_temml_knows_every_word_that_a_comment_or_a_row_may_use(self) -> None:
         from render.mathml import to_mathml
-        answers = to_mathml([Request(f"\\{word}", False) for word in (*sorted(_COMMANDS), "artaunknown")])
+        answers = to_mathml([Request(f"\\{word}", False) for word in (*sorted(_COMMANDS | _ROW_COMMANDS), "artaunknown")])
         self.assertEqual(re.findall(r"Unsupported function name: \\(\w+)", " ".join(made.error or "" for made in answers)),
-                         ["ensuremath", "artaunknown"])  # print writes the first itself, around a sign in a text
+                         ["ensuremath", "mbox", "artaunknown"])  # print writes the first itself, around a sign in a text
 
     def test_table_has_its_rule_and_a_sign_its_name(self) -> None:
         document = parse_document(json.dumps(of_prose(", ".join(f"`{tex}`" for tex in TEX_OF_A_COMMENT))))
@@ -1199,6 +1306,65 @@ class CommentFormulaTests(unittest.TestCase):
         lines = str(stopped.exception).splitlines()
         self.assertEqual([line[:line.index("`: ") + 1] for line in lines],
                          [f"B, line {line}: {source}" for line, source, _ in refused])
+
+
+class PrintReadsNoFileTests(unittest.TestCase):
+    """No setting keeps LuaLaTeX from reading a file or from running Lua. So nothing that an author wrote puts a command into
+    the LaTeX of a page, but for the mathematics of a comment or a table's row."""
+
+    def test_no_word_of_a_text_becomes_a_command(self) -> None:
+        """Every word of eight letters or more would read a file: in the fixtures' prose, names, literals, comments, headings
+        and citations, and in the title."""
+        def hostile(value: object, command: str, key: str = "") -> object:
+            if isinstance(value, dict):
+                return {name: hostile(held, command, name) for name, held in value.items()}
+            if isinstance(value, list):
+                return [hostile(held, command, key) for held in value]
+            if not isinstance(value, str) or key.lower().endswith("kind") or key in ("role", "schema"):
+                return value
+            return re.sub("[A-Za-z]{8,}", lambda word: (command + "x" * len(word[0]))[:len(word[0]) - 1] + "}", value)
+
+        for name in sorted(path.stem for path in FIXTURES.glob("*.json")):
+            for command in (r"\input{", "^^5cinput{"):
+                with self.subTest(name, command=command):
+                    document = cast(JsonObj, hostile(fixture(name), command))
+                    raw = "".join(cast(str, element["text"]) for element in elements(document)).encode()
+                    page = render_standalone(
+                        parse_document(json.dumps({**document, "sourceSha256": hashlib.sha256(raw).hexdigest()})),
+                        LatexMarkup(show_justifications=True), PageOptions(load_table(None, None), show_justifications=True),
+                        f"t {command}notes}}")
+                    self.assertIn("{}input" if command[0] == "\\" else "{}5cinput", page)
+                    self.assertNotRegex(page, r"\\input|\^\^")
+
+    ROW: Final = "[patterns]\n\"#1 + #2\" = '%s'\n"
+
+    def test_a_row_that_may_do_more_than_set_mathematics_is_not_printed(self) -> None:
+        document = parsed("calculation")
+        for tex in (r"\input{notes}#1 + #2", r"#1 + #2\text{\directlua{os.exit()}}", r"\openin1=notes #1 + #2", r"\include{notes}#1 + #2",
+                    r"\csname input\endcsname notes #1 + #2", r"\begin{input}#1\end{input} + #2", "^^5cinput notes #1 + #2",
+                    r"\def\a{#1}\a + #2", r"\catcode`\|=0 |input notes #1 + #2", r"\usepackage{notes}#1 + #2",
+                    r"\includegraphics{notes}#1 + #2", r"\inputℓ #1 + #2"):
+            with self.subTest(tex):
+                options = PageOptions(TableTests.table(self.ROW % tex))
+                with self.assertRaisesRegex(NotationError, r"'#1 \+ #2' cannot be printed: "):
+                    render_standalone(document, LatexMarkup(), options, "t")
+                build_page(document, HtmlMarkup(), options)  # Temml reads no file, and says itself what it does not know
+
+    def test_a_row_that_sets_mathematics_is_printed(self) -> None:
+        for tex in (r"#1 \between #2", r"#1 \xrightarrow{\varliminf} \mathring{#2}", r"\text{the sum of $#1$ and $#2$}",
+                    r"#1 +\artabreak #2", r"\begin{aligned} #1 \\ + #2 \end{aligned}", "#1 ≬ #2"):
+            with self.subTest(tex):
+                page = render_standalone(parsed("calculation"), LatexMarkup(), PageOptions(TableTests.table(self.ROW % tex)), "t")
+                self.assertIn(tex[:tex.index("#1")] or tex[tex.index("#1") + 2:tex.index("#2")].strip(), page)
+
+    def test_a_row_may_print_each_command_that_the_levels_know(self) -> None:
+        from render import levels
+        known = {name[1:] for names in (
+            levels.SIGNS, levels._PREFIXES, levels._OPERATORS, levels._TERMS, levels._FONTS, levels._GROUPS, levels._TEXT,
+            levels._UNSEEN, levels._OPENING, levels._CLOSING, levels._BARS, levels._SPACES) for name in names if re.fullmatch(r"\\[A-Za-z]+", name)}
+        # No package of the page defines these.
+        self.assertEqual(known - _COMMANDS - _ROW_COMMANDS, {
+            "bm", "bigcupplus", "bigdoublevee", "bigdoublewedge", "argmax", "argmin", "plim"})
 
 
 class SmallFormulaTests(unittest.TestCase):
@@ -1288,7 +1454,7 @@ BIG_OPERATORS: Final = (
     # A condition is a second row. Only the comma that ends the range is a place; any other is itself.
     ("condition", "∑ i ∈ S with i ≤ m, f i", r"\sum _{\substack{i \in S \\ i \le m}} f \, i"),
     ("commaInCondition", "∑ i ∈ S with ∀ j ∈ S, j ≤ i, f i",
-     r"\sum _{\substack{i \in S \\ \forall j \in S , j \le i}} f \, i"),
+     r"\sum _{\substack{i \in S \\ \text{for every }j \in S \text{, } j \le i}} f \, i"),
     ("commaInRange", "∑ i ∈ ({m, n} : Finset ℕ), f i",
      r"\sum _{i \in ( \{ m , n \} : \mathrm{Finset} \, \mathbb{N} )} f \, i"),
     ("nested", "∑ i ∈ S, ∑ j ∈ S, f (i ⋅ j)", r"\sum _{i \in S} \sum _{j \in S} f \, ( i \cdot \artanobreak j )"),
@@ -1455,6 +1621,4165 @@ class BigOperatorTests(unittest.TestCase):
                 self.assertEqual((beside in display, beneath in display), (False, True), display)
 
 
+class LogicInWordsTests(unittest.TestCase):
+    """Logical connectives (`∧`, `∨`, `↔`) print in English words through `decide_connective`,
+    and negated relations with a slashed sign print that sign (never an equivalent relation)."""
+
+    @staticmethod
+    def _build(expr: object) -> tuple[bytes, FormulaNode]:
+        """Build exact `(raw, FormulaNode)` for a small logic expression tree:
+        - `str`: identifier leaf; the name of a number set is the library's
+        - `("paren", inner)`
+        - `("ascribe", inner, typ)`
+        - `("¬", inner)` and `("#", inner)` (with space before non-paren)
+        - `("quant", sign, binders, body)`, each binder a variable or `(tag, variables, type)`, whose type may be None
+        - `("dotted", name)`: `.name`
+        - `("term", expr)`: a term where a string would be a word
+        - `("as", node_kind, expr)`: `expr` as a node of another kind
+        - `("match", term, (pattern, value), …)`: `match term with | pattern => value …`
+        - `(op, left, right)` for binary infix relation or connective (`∧`, `∨`, `↔`, `=`, `<`, …)."""
+        precs = {"↔": 20, "→": 25, "∨": 30, "∧": 35}
+        binder_brackets = {"explicitBinder": "()", "implicitBinder": "{}", "strictBinder": "⦃⦄", "instanceBinder": "[]"}
+        kw_words = frozenset({"is", "not", "a", "an", "with", "of", "such", "that", "for", "all", "there", "exists"})
+        buf = bytearray()
+
+        def emit_word_sym(word: str) -> SymbolNode:
+            w0 = len(buf)
+            buf.extend(word.encode("utf-8"))
+            role: SymbolRole = "keyword" if word in kw_words else "other"
+            return SymbolNode(ByteSpan(w0, len(buf)), role, None)
+
+        def together(pieces: Sequence[FormulaNode]) -> Sequence[FormulaNode]:
+            """Several pieces of a binder in a group of their own, as the checker writes them; one stands by itself."""
+            return pieces if len(pieces) < 2 else (CompoundNode(
+                ByteSpan(pieces[0].span.start, pieces[-1].span.stop), "group", None, None, tuple(pieces)),)
+
+        def emit(node: object) -> FormulaNode:
+            start = len(buf)
+            if isinstance(node, str):
+                buf.extend(node.encode("utf-8"))
+                if node.isdigit():
+                    return NumNode(ByteSpan(start, len(buf)))
+                if node in ("∅", "⊤", "⊥", "∞"):
+                    return SymbolNode(ByteSpan(start, len(buf)), "other", None)
+                return IdentNode(ByteSpan(start, len(buf)), node, False, False, library=node in NUMBER_SETS)
+            assert isinstance(node, tuple)
+            tag = node[0]
+            if tag == "sym":
+                return emit_word_sym(node[1])
+            if tag == "term":
+                return emit(node[1])
+            if tag == "as":
+                compound = emit(node[2])
+                assert isinstance(compound, CompoundNode)
+                return replace(compound, node_kind=node[1])
+            if tag == "match":
+                alternatives = (("flatPhrase", ("sym", "|"), ("term", pattern), "=>", ("term", value))
+                                for pattern, value in node[2:])
+                return emit(("as", "matchExpr", ("flatPhrase", ("sym", "match"), ("term", node[1]), "with",
+                                                ("flatPhrase", *alternatives))))
+            if tag == "dotted":
+                buf.extend(b".")
+                dot = SymbolNode(ByteSpan(start, len(buf)), "other", None)
+                return CompoundNode(ByteSpan(start, len(buf) + len(node[1])), "group", None, None, (dot, emit(node[1])))
+            if tag == "phrase":
+                # ("phrase", subject, part1, part2, ...) matching Arta.Phrases.phrase lowering:
+                # single word after subject unwraps nullKind to `[subject, ws, sym]`; 2+ parts wrap in a body group.
+                subj = emit(node[1])
+                s1 = len(buf); buf.extend(b" "); ws1 = WhitespaceNode(ByteSpan(s1, len(buf)))
+                parts = node[2:]
+                if len(parts) == 1:
+                    p0 = emit_word_sym(parts[0]) if isinstance(parts[0], str) else emit(parts[0])
+                    return CompoundNode(ByteSpan(start, len(buf)), "group", None, None, (subj, ws1, p0))
+                b_start = len(buf)
+                body_children: list[FormulaNode] = []
+                for idx, part in enumerate(parts):
+                    if idx:
+                        ws_s = len(buf); buf.extend(b" ")
+                        body_children.append(WhitespaceNode(ByteSpan(ws_s, len(buf))))
+                    if isinstance(part, str):
+                        body_children.append(emit_word_sym(part))
+                    else:
+                        body_children.append(emit(part))
+                body_node = CompoundNode(ByteSpan(b_start, len(buf)), "group", None, None, tuple(body_children))
+                return CompoundNode(ByteSpan(start, len(buf)), "group", None, None, (subj, ws1, body_node))
+            if tag == "flatPhrase":
+                # ("flatPhrase", subject, part1, part2, ...) matching flat scoped-notation lowering.
+                children: list[FormulaNode] = [emit(node[1])]
+                for part in node[2:]:
+                    ws_s = len(buf); buf.extend(b" ")
+                    children.append(WhitespaceNode(ByteSpan(ws_s, len(buf))))
+                    children.append(emit_word_sym(part) if isinstance(part, str) else emit(part))
+                return CompoundNode(ByteSpan(start, len(buf)), "group", None, None, tuple(children))
+            if tag == "fun":
+                # The checker writes what stands after `fun` as a node of its own.
+                value = ("as", "quant", ("flatPhrase", node[1], "↦", node[2]))
+                return emit(("as", "quant", ("flatPhrase", ("sym", "fun"), value)))
+            if tag == "withPhrase":
+                # ("withPhrase", subject, clause_text, clause_term, phrase_words...)
+                _, subj_e, clause_text, clause_term, *words = node
+                subj = emit(subj_e)
+                c1_s = len(buf); buf.extend(b","); c1 = SymbolNode(ByteSpan(c1_s, len(buf)), "separator", None)
+                w1_s = len(buf); buf.extend(b" "); ws1 = WhitespaceNode(ByteSpan(w1_s, len(buf)))
+                wk_s = len(buf); buf.extend(b"with"); wk = SymbolNode(ByteSpan(wk_s, len(buf)), "keyword", None)
+                ct_s = len(buf); buf.extend(clause_text.encode("utf-8"))
+                ct = SymbolNode(ByteSpan(ct_s, len(buf)), "other", None)
+                term = emit(clause_term)
+                c2_s = len(buf); buf.extend(b","); c2 = SymbolNode(ByteSpan(c2_s, len(buf)), "separator", None)
+                w2_s = len(buf); buf.extend(b" "); ws2 = WhitespaceNode(ByteSpan(w2_s, len(buf)))
+                b_start = len(buf)
+                body_children = []
+                for idx, word in enumerate(words):
+                    if idx:
+                        ws_s = len(buf); buf.extend(b" ")
+                        body_children.append(WhitespaceNode(ByteSpan(ws_s, len(buf))))
+                    body_children.append(emit_word_sym(word) if isinstance(word, str) else emit(word))
+                body_node = CompoundNode(ByteSpan(b_start, len(buf)), "group", None, None, tuple(body_children))
+                return CompoundNode(ByteSpan(start, len(buf)), "group", None, None,
+                                    (subj, c1, ws1, wk, ct, term, c2, ws2, body_node))
+            if tag == "app":
+                # ("app", head, arg1, arg2, ...)
+                children = [emit(node[1])]
+                for arg in node[2:]:
+                    ws_s = len(buf); buf.extend(b" ")
+                    children.append(WhitespaceNode(ByteSpan(ws_s, len(buf))))
+                    children.append(emit(arg))
+                return CompoundNode(ByteSpan(start, len(buf)), "app", None, None, tuple(children))
+            if tag == "quant":
+                # ("quant", binder_sym, binders_tuple, body) where each binder item is an expr or ("typed", vars, typ)
+                # or ("relBinder", var, rel, rhs).
+                _, q_sym, binders, body = node
+                q0 = len(buf); buf.extend(q_sym.encode("utf-8"))
+                q_node = SymbolNode(ByteSpan(q0, len(buf)), "binderOp", None)
+                q_children: list[FormulaNode] = [q_node]
+                for b_item in binders:
+                    ws_s = len(buf); buf.extend(b" ")
+                    q_children.append(WhitespaceNode(ByteSpan(ws_s, len(buf))))
+                    if isinstance(b_item, tuple) and b_item[0] == "typed":
+                        _, b_vars, b_typ = b_item
+                        g_start = len(buf)
+                        g_children: list[FormulaNode] = []
+                        for idx, v in enumerate(b_vars):
+                            if idx:
+                                ws_v = len(buf); buf.extend(b" ")
+                                g_children.append(WhitespaceNode(ByteSpan(ws_v, len(buf))))
+                            g_children.append(emit(v))
+                        g_children = [*together(g_children)]
+                        ws_c1 = len(buf); buf.extend(b" ")
+                        g_children.append(WhitespaceNode(ByteSpan(ws_c1, len(buf))))
+                        t_start = len(buf)
+                        c0 = len(buf); buf.extend(b":")
+                        colon = SymbolNode(ByteSpan(c0, len(buf)), "separator", None)
+                        ws_c2 = len(buf); buf.extend(b" ")
+                        ws_c2_node = WhitespaceNode(ByteSpan(ws_c2, len(buf)))
+                        t_node = emit(b_typ)
+                        g_children.append(CompoundNode(ByteSpan(t_start, len(buf)), "group", None, None,
+                                                       (colon, ws_c2_node, t_node)))
+                        q_children.append(CompoundNode(ByteSpan(g_start, len(buf)), "group", None, None,
+                                                       tuple(g_children)))
+                    elif isinstance(b_item, tuple) and b_item[0] == "directTyped":
+                        _, b_vars, b_typ = b_item
+                        v_nodes: list[FormulaNode] = []
+                        for idx, v in enumerate(b_vars):
+                            if idx:
+                                ws_v = len(buf); buf.extend(b" ")
+                                v_nodes.append(WhitespaceNode(ByteSpan(ws_v, len(buf))))
+                            v_nodes.append(emit(v))
+                        q_children.extend(together(v_nodes))
+                        ws_c1 = len(buf); buf.extend(b" ")
+                        q_children.append(WhitespaceNode(ByteSpan(ws_c1, len(buf))))
+                        t_start = len(buf)
+                        c0 = len(buf); buf.extend(b":")
+                        colon = SymbolNode(ByteSpan(c0, len(buf)), "separator", None)
+                        ws_c2 = len(buf); buf.extend(b" ")
+                        ws_c2_node = WhitespaceNode(ByteSpan(ws_c2, len(buf)))
+                        t_node = emit(b_typ)
+                        q_children.append(CompoundNode(ByteSpan(t_start, len(buf)), "group", None, None,
+                                                       (colon, ws_c2_node, t_node)))
+                    elif isinstance(b_item, tuple) and b_item[0] in binder_brackets:
+                        kind_b, b_vars, b_typ = b_item
+                        o_ch, c_ch = tuple(binder_brackets[kind_b])
+                        g_start = len(buf)
+                        o0 = len(buf); buf.extend(o_ch.encode("utf-8"))
+                        g_children = [SymbolNode(ByteSpan(o0, len(buf)), "openDelim", None)]
+                        for idx, v in enumerate(b_vars):
+                            if idx:
+                                ws_v = len(buf); buf.extend(b" ")
+                                g_children.append(WhitespaceNode(ByteSpan(ws_v, len(buf))))
+                            g_children.append(emit(v))
+                        g_children = [g_children[0], *together(g_children[1:])]
+                        if b_typ is not None:
+                            ws_c1 = len(buf); buf.extend(b" ")
+                            g_children.append(WhitespaceNode(ByteSpan(ws_c1, len(buf))))
+                            t_start = len(buf)
+                            c0 = len(buf); buf.extend(b":")
+                            colon = SymbolNode(ByteSpan(c0, len(buf)), "separator", None)
+                            ws_c2 = len(buf); buf.extend(b" ")
+                            ws_c2_node = WhitespaceNode(ByteSpan(ws_c2, len(buf)))
+                            t_node = emit(b_typ)
+                            g_children.append(CompoundNode(ByteSpan(t_start, len(buf)), "group", None, None,
+                                                           (colon, ws_c2_node, t_node)))
+                        cl0 = len(buf); buf.extend(c_ch.encode("utf-8"))
+                        g_children.append(SymbolNode(ByteSpan(cl0, len(buf)), "closeDelim", None))
+                        q_children.append(CompoundNode(ByteSpan(g_start, len(buf)), "group", None, None,
+                                                       tuple(g_children)))
+                    elif isinstance(b_item, tuple) and b_item[0] == "relBinder":
+                        _, b_var, b_rel, b_rhs = b_item
+                        q_children.append(emit(b_var))
+                        ws_r1 = len(buf); buf.extend(b" ")
+                        q_children.append(WhitespaceNode(ByteSpan(ws_r1, len(buf))))
+                        r_start = len(buf)
+                        op0 = len(buf); buf.extend(b_rel.encode("utf-8"))
+                        rel_sym = SymbolNode(ByteSpan(op0, len(buf)), "infixRel", 50)
+                        ws_r2 = len(buf); buf.extend(b" ")
+                        ws_r2_node = WhitespaceNode(ByteSpan(ws_r2, len(buf)))
+                        rhs_node = emit(b_rhs)
+                        q_children.append(CompoundNode(ByteSpan(r_start, len(buf)), "group", None, None,
+                                                       (rel_sym, ws_r2_node, rhs_node)))
+                    else:
+                        q_children.append(emit(b_item))
+                if len(binders) > 1:
+                    q_children = [*q_children[:2], *together(q_children[2:])]
+                c0 = len(buf); buf.extend(b",")
+                comma = SymbolNode(ByteSpan(c0, len(buf)), "separator", None)
+                q_children.append(comma)
+                ws_b = len(buf); buf.extend(b" ")
+                q_children.append(WhitespaceNode(ByteSpan(ws_b, len(buf))))
+                q_children.append(emit(body))
+                return CompoundNode(ByteSpan(start, len(buf)), "quant", None, None, tuple(q_children))
+            if tag == "paren":
+                buf.extend(b"(")
+                open_p = SymbolNode(ByteSpan(start, start + 1), "openDelim", None)
+                inner = emit(node[1])
+                c_start = len(buf)
+                buf.extend(b")")
+                close_p = SymbolNode(ByteSpan(c_start, c_start + 1), "closeDelim", None)
+                return CompoundNode(ByteSpan(start, len(buf)), "paren", None, None, (open_p, inner, close_p))
+            if tag == "ascribe":
+                buf.extend(b"(")
+                open_p = SymbolNode(ByteSpan(start, start + 1), "openDelim", None)
+                inner = emit(node[1])
+                s1 = len(buf); buf.extend(b" "); ws1 = WhitespaceNode(ByteSpan(s1, len(buf)))
+                c0 = len(buf); buf.extend(b":"); colon = SymbolNode(ByteSpan(c0, len(buf)), "separator", None)
+                s2 = len(buf); buf.extend(b" "); ws2 = WhitespaceNode(ByteSpan(s2, len(buf)))
+                typ = emit(node[2])
+                c_start = len(buf); buf.extend(b")")
+                close_p = SymbolNode(ByteSpan(c_start, c_start + 1), "closeDelim", None)
+                return CompoundNode(ByteSpan(start, len(buf)), "ascribe", ":", None,
+                                    (open_p, inner, ws1, colon, ws2, typ, close_p))
+            if tag in ("¬", "#"):
+                buf.extend(tag.encode("utf-8"))
+                neg = SymbolNode(ByteSpan(start, len(buf)), "prefixOp", 40)
+                s1 = len(buf); buf.extend(b" "); ws = WhitespaceNode(ByteSpan(s1, len(buf)))
+                arg = emit(node[1])
+                return CompoundNode(ByteSpan(start, len(buf)), "prefix", tag, 40, (neg, ws, arg))
+            if tag == "setBuilder":
+                # ("setBuilder", var, domain, cond) -> `{x ∈ S | cond}`
+                _, var, domain, cond = node
+                buf.extend(b"{"); o_brace = SymbolNode(ByteSpan(start, len(buf)), "openDelim", None)
+                v_node = emit(var)
+                s1 = len(buf); buf.extend(b" "); ws1 = WhitespaceNode(ByteSpan(s1, len(buf)))
+                m0 = len(buf); buf.extend("∈".encode("utf-8")); mem = SymbolNode(ByteSpan(m0, len(buf)), "infixRel", 50)
+                s2 = len(buf); buf.extend(b" "); ws2 = WhitespaceNode(ByteSpan(s2, len(buf)))
+                d_node = emit(domain)
+                s3 = len(buf); buf.extend(b" "); ws3 = WhitespaceNode(ByteSpan(s3, len(buf)))
+                b0 = len(buf); buf.extend(b"|"); bar = SymbolNode(ByteSpan(b0, len(buf)), "separator", None)
+                s4 = len(buf); buf.extend(b" "); ws4 = WhitespaceNode(ByteSpan(s4, len(buf)))
+                c_node = emit(cond)
+                c0 = len(buf); buf.extend(b"}"); c_brace = SymbolNode(ByteSpan(c0, len(buf)), "closeDelim", None)
+                return CompoundNode(ByteSpan(start, len(buf)), "setBuilder", None, None,
+                                    (o_brace, v_node, ws1, mem, ws2, d_node, ws3, bar, ws4, c_node, c_brace))
+            if tag == "setBuilderTyped":
+                # ("setBuilderTyped", vars, domain, cond[, bar[, style]])
+                # style: "flat" -> `{x : T | cond}`, "nested" -> `{group(x, group(:, T)) | cond}`,
+                #        "comma" -> `{x, y : T | cond}`
+                sb_vars = node[1]
+                sb_dom = node[2]
+                sb_cond = node[3]
+                sb_bar = node[4] if len(node) > 4 else "|"
+                sb_style = node[5] if len(node) > 5 else "flat"
+                assert isinstance(sb_vars, tuple) and isinstance(sb_bar, str) and isinstance(sb_style, str)
+                buf.extend(b"{"); o_brace = SymbolNode(ByteSpan(start, len(buf)), "openDelim", None)
+                sb_children: list[FormulaNode] = [o_brace]
+                if sb_style == "nested":
+                    g0 = len(buf)
+                    g_kids: list[FormulaNode] = []
+                    for vi, v in enumerate(sb_vars):
+                        if vi:
+                            ws_v = len(buf); buf.extend(b" "); g_kids.append(WhitespaceNode(ByteSpan(ws_v, len(buf))))
+                        g_kids.append(emit(v))
+                    ws_c0 = len(buf); buf.extend(b" "); g_kids.append(WhitespaceNode(ByteSpan(ws_c0, len(buf))))
+                    cg0 = len(buf)
+                    c0 = len(buf); buf.extend(b":"); colon = SymbolNode(ByteSpan(c0, len(buf)), "separator", None)
+                    ws_c1 = len(buf); buf.extend(b" "); ws_c1n = WhitespaceNode(ByteSpan(ws_c1, len(buf)))
+                    d_node = emit(sb_dom)
+                    g_kids.append(CompoundNode(ByteSpan(cg0, len(buf)), "group", None, None, (colon, ws_c1n, d_node)))
+                    sb_children.append(CompoundNode(ByteSpan(g0, len(buf)), "group", None, None, tuple(g_kids)))
+                else:
+                    for vi, v in enumerate(sb_vars):
+                        if vi:
+                            if sb_style == "comma":
+                                cm0 = len(buf); buf.extend(b",")
+                                sb_children.append(SymbolNode(ByteSpan(cm0, len(buf)), "separator", None))
+                            ws_v = len(buf); buf.extend(b" "); sb_children.append(WhitespaceNode(ByteSpan(ws_v, len(buf))))
+                        sb_children.append(emit(v))
+                    s1 = len(buf); buf.extend(b" "); sb_children.append(WhitespaceNode(ByteSpan(s1, len(buf))))
+                    c0 = len(buf); buf.extend(b":"); sb_children.append(SymbolNode(ByteSpan(c0, len(buf)), "separator", None))
+                    s2 = len(buf); buf.extend(b" "); sb_children.append(WhitespaceNode(ByteSpan(s2, len(buf))))
+                    sb_children.append(emit(sb_dom))
+                s3 = len(buf); buf.extend(b" "); sb_children.append(WhitespaceNode(ByteSpan(s3, len(buf))))
+                b0 = len(buf); buf.extend(sb_bar.encode("utf-8"))
+                sb_children.append(SymbolNode(ByteSpan(b0, len(buf)), "separator", None))
+                s4 = len(buf); buf.extend(b" "); sb_children.append(WhitespaceNode(ByteSpan(s4, len(buf))))
+                sb_children.append(emit(sb_cond))
+                e0 = len(buf); buf.extend(b"}"); sb_children.append(SymbolNode(ByteSpan(e0, len(buf)), "closeDelim", None))
+                return CompoundNode(ByteSpan(start, len(buf)), "setBuilder", None, None, tuple(sb_children))
+            if tag == "inner":
+                # ("inner", left, right) -> `⟪left, right⟫`
+                buf.extend("⟪".encode("utf-8")); o_ip = SymbolNode(ByteSpan(start, len(buf)), "openDelim", None)
+                l_node = emit(node[1])
+                cm0 = len(buf); buf.extend(b","); cm = SymbolNode(ByteSpan(cm0, len(buf)), "separator", None)
+                s1 = len(buf); buf.extend(b" "); ws1 = WhitespaceNode(ByteSpan(s1, len(buf)))
+                r_node = emit(node[2])
+                c0 = len(buf); buf.extend("⟫".encode("utf-8")); c_ip = SymbolNode(ByteSpan(c0, len(buf)), "closeDelim", None)
+                return CompoundNode(ByteSpan(start, len(buf)), "delim", None, None,
+                                    (o_ip, l_node, cm, ws1, r_node, c_ip))
+            if tag == "bigSym":
+                # ("bigSym", sym, idx, body) -> `⨁ j, y j` or `∐ j, K j`
+                sym_str = node[1]
+                assert isinstance(sym_str, str)
+                buf.extend(sym_str.encode("utf-8")); s_sym = SymbolNode(ByteSpan(start, len(buf)), "binderOp", None)
+                s1 = len(buf); buf.extend(b" "); ws1 = WhitespaceNode(ByteSpan(s1, len(buf)))
+                idx_node = emit(node[2])
+                cm0 = len(buf); buf.extend(b","); cm = SymbolNode(ByteSpan(cm0, len(buf)), "separator", None)
+                s2 = len(buf); buf.extend(b" "); ws2 = WhitespaceNode(ByteSpan(s2, len(buf)))
+                b_node = emit(node[3])
+                return CompoundNode(ByteSpan(start, len(buf)), "bigOperator", sym_str, 65,
+                                    (s_sym, ws1, idx_node, cm, ws2, b_node))
+            if tag == "regroupedIff":
+                # ("regroupedIff", left, right[, sep]) -> `Arta.relation` lowered as `group` around `↔`
+                sep = node[3] if len(node) >= 4 else "\n    "
+                assert isinstance(sep, str)
+                left = emit(node[1])
+                s1 = len(buf); buf.extend(sep.encode("utf-8")); ws1 = WhitespaceNode(ByteSpan(s1, len(buf)))
+                op_start = len(buf); buf.extend("↔".encode("utf-8"))
+                op_sym = SymbolNode(ByteSpan(op_start, len(buf)), "infixRel", 20)
+                s2 = len(buf); buf.extend(b" "); ws2 = WhitespaceNode(ByteSpan(s2, len(buf)))
+                right = emit(node[2])
+                return CompoundNode(ByteSpan(start, len(buf)), "group", None, None, (left, ws1, op_sym, ws2, right))
+            if tag == "propArrow":
+                left = emit(node[1])
+                s1 = len(buf); buf.extend(b" "); ws1 = WhitespaceNode(ByteSpan(s1, len(buf)))
+                op_start = len(buf); buf.extend("→".encode("utf-8"))
+                op_sym = SymbolNode(ByteSpan(op_start, len(buf)), "infixRel", 25)
+                s2 = len(buf); buf.extend(b" "); ws2 = WhitespaceNode(ByteSpan(s2, len(buf)))
+                right = emit(node[2])
+                return CompoundNode(ByteSpan(start, len(buf)), "propArrow", "→", 25, (left, ws1, op_sym, ws2, right))
+            assert isinstance(tag, str) and len(node) == 3
+            left = emit(node[1])
+            s1 = len(buf); buf.extend(b" "); ws1 = WhitespaceNode(ByteSpan(s1, len(buf)))
+            op_start = len(buf); buf.extend(tag.encode("utf-8"))
+            role: SymbolRole = "infixOp" if tag in ("∧", "∨") else "infixRel"
+            prec = precs.get(tag, 50)
+            op_sym = SymbolNode(ByteSpan(op_start, len(buf)), role, prec)
+            s2 = len(buf); buf.extend(b" "); ws2 = WhitespaceNode(ByteSpan(s2, len(buf)))
+            right = emit(node[2])
+            return CompoundNode(ByteSpan(start, len(buf)), "infix", tag, prec, (left, ws1, op_sym, ws2, right))
+
+        tree = emit(expr)
+        return bytes(buf), tree
+
+    def test_connective_words_lists_nesting_and_kept_signs(self) -> None:
+        from render.source_math import formula_tex
+        cases: tuple[tuple[str, object, str, str, int], ...] = (
+            ("and", ("∧", "P", "Q"), r"P \text{ and } Q", "P and Q", 0),
+            ("or", ("∨", "P", "Q"), r"P \text{ or } Q", "P or Q", 0),
+            ("iff", ("↔", "P", "Q"), r"P \text{ if and only if } Q", "P if and only if Q", 0),
+            ("and3", ("∧", "P", ("∧", "Q", "R")), r"P \text{, } Q \text{ and } R", "P, Q and R", 0),
+            ("and4", ("∧", "P", ("∧", "Q", ("∧", "R", "S"))),
+             r"P \text{, } Q \text{, } R \text{ and } S", "P, Q, R and S", 0),
+            ("or3", ("∨", "P", ("∨", "Q", "R")), r"P \text{, } Q \text{ or } R", "P, Q or R", 0),
+            # Nested `both … and …` and `either … or …` (both parenthesized and unparenthesized).
+            ("andInOrParens", ("∨", ("paren", ("∧", "P", "Q")), "R"),
+             r"\text{either }\text{both }P \text{ and } Q \text{, or } R", "either both P and Q, or R", 0),
+            ("andInOrBare", ("∨", ("∧", "P", "Q"), "R"),
+             r"\text{either }\text{both }P \text{ and } Q \text{, or } R", "either both P and Q, or R", 0),
+            ("orWithAndRight", ("∨", "P", ("paren", ("∧", "Q", "R"))),
+             r"\text{either }P \text{ or } \text{both }Q \text{ and } R", "either P or both Q and R", 0),
+            ("orBothAnd", ("∨", ("paren", ("∧", "P", "Q")), ("paren", ("∧", "R", "S"))),
+             r"\text{either }\text{both }P \text{ and } Q \text{, or } \text{both }R \text{ and } S",
+             "either both P and Q, or both R and S", 0),
+            ("orInAndLeft", ("∧", ("paren", ("∨", "P", "Q")), "R"),
+             r"\text{both }\text{either }P \text{ or } Q \text{, and } R", "both either P or Q, and R", 0),
+            ("orInAndRight", ("∧", "P", ("paren", ("∨", "Q", "R"))),
+             r"\text{both }P \text{ and } \text{either }Q \text{ or } R", "both P and either Q or R", 0),
+            ("andBothOr", ("∧", ("paren", ("∨", "P", "Q")), ("paren", ("∨", "R", "S"))),
+             r"\text{both }\text{either }P \text{ or } Q \text{, and } \text{either }R \text{ or } S",
+             "both either P or Q, and either R or S", 0),
+            ("andIff", ("↔", ("∧", "P", "Q"), "R"),
+             r"\text{both }P \text{ and } Q \text{ if and only if } R", "both P and Q if and only if R", 0),
+            ("iffAnd", ("↔", "P", ("∧", "Q", "R")),
+             r"P \text{ if and only if } \text{both }Q \text{ and } R", "P if and only if both Q and R", 0),
+            ("orIff", ("↔", ("∨", "P", "Q"), "R"),
+             r"\text{either }P \text{ or } Q \text{ if and only if } R", "either P or Q if and only if R", 0),
+            ("iffOr", ("↔", "P", ("∨", "Q", "R")),
+             r"P \text{ if and only if } \text{either }Q \text{ or } R", "P if and only if either Q or R", 0),
+            ("and3WithOrLast", ("∧", "P", ("∧", "Q", ("paren", ("∨", "R", "S")))),
+             r"P \text{, } Q \text{ and } \text{either }R \text{ or } S", "P, Q and either R or S", 0),
+            ("or3WithAndLast", ("∨", "P", ("∨", "Q", ("paren", ("∧", "R", "S")))),
+             r"P \text{, } Q \text{ or } \text{both }R \text{ and } S", "P, Q or both R and S", 0),
+            ("iffAnd3Right", ("↔", "P", ("∧", "Q", ("∧", "R", "S"))),
+             r"P \text{ if and only if } Q \text{, } R \text{ and } S", "P if and only if Q, R and S", 0),
+            # Written parentheses kept on biconditional or deeper nestings.
+            ("iffInAnd", ("∧", ("paren", ("↔", "P", "Q")), "R"),
+             r"( P \text{ if and only if } \artanobreak Q ) \text{ and } R", "(P if and only if Q) and R", 0),
+            ("depth3Parens", ("∧", ("paren", ("∨", ("paren", ("∧", "P", "Q")), "R")), "S"),
+             r"( \text{either }\text{both }P \text{ and } \artanobreak Q \text{, or } \artanobreak R ) \text{ and } S",
+             "(either both P and Q, or R) and S", 0),
+            ("and3InOrParens", ("∨", ("paren", ("∧", "P", ("∧", "Q", "R"))), "S"),
+             r"( P \text{, } \artanobreak Q \text{ and } \artanobreak R ) \text{ or } S", "(P, Q and R) or S", 0),
+            # Unparenthesized nestings with no unambiguous reading in words keep their signs and are counted.
+            ("ambigAnd3InOr", ("∨", ("∧", "P", ("∧", "Q", "R")), "S"),
+             r"P \mathrel{\land} Q \mathrel{\land} R \mathrel{\lor} S", "P∧Q∧R∨S", 3),
+            ("ambigOrWithAnd3", ("∨", "P", ("∧", "Q", ("∧", "R", "S"))),
+             r"P \mathrel{\lor} Q \mathrel{\land} R \mathrel{\land} S", "P∨Q∧R∧S", 3),
+            ("ambigAndInOr3First", ("∨", ("∧", "P", "Q"), ("∨", "R", "S")),
+             r"P \mathrel{\land} Q \mathrel{\lor} R \mathrel{\lor} S", "P∧Q∨R∨S", 3),
+            ("ambigAnd3IffLeft", ("↔", ("∧", "P", ("∧", "Q", "R")), "S"),
+             r"P \mathrel{\land} Q \mathrel{\land} R \leftrightarrow S", "P∧Q∧R↔S", 3),
+            ("ambigDepth2IffLeft", ("↔", ("∨", ("∧", "P", "Q"), "R"), "S"),
+             r"P \mathrel{\land} Q \mathrel{\lor} R \leftrightarrow S", "P∧Q∨R↔S", 3),
+        )
+        for name, expr, expected_tex, expected_visible, expected_kept in cases:
+            raw, tree = self._build(expr)
+            with self.subTest(name):
+                tex = formula_tex(tree, raw)
+                self.assertEqual(tex, expected_tex)
+                self.assertEqual(len(kept_signs(tex)), expected_kept)
+                # Both HTML/MathML and LaTeX render cleanly without fallback.
+                html_out = HtmlMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertNotIn("lean-fallback", html_out)
+                self.assertEqual(visible_text(html_out), expected_visible)
+                latex_out = LatexMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertEqual(latex_out, f"${tex}$")
+                if name in ("andInOrParens", "andInOrBare"):
+                    self.assertNotIn("either P and Q, or R", visible_text(html_out))
+                for c_raw, c_tree in with_a_comment(tree, raw):
+                    self.assertEqual(formula_tex(c_tree, c_raw).count(r"\artacomment{/-{} why -{}/}"), 1)
+
+    def test_slashed_negation_signs_and_negative_cases(self) -> None:
+        from render.source_math import formula_tex
+        from render.leaf_tex import SLASHED_RELATIONS
+        expected_glyphs = {
+            "=": "≠", "∈": "∉", "∣": "∤", "⊆": "⊈", "⊇": "⊉",
+            "⊂": "⊄", "⊃": "⊅", "<": "≮", ">": "≯", "≤": "≰", "≥": "≱",
+        }
+        self.assertEqual(set(SLASHED_RELATIONS), set(expected_glyphs))
+        for rel, tex_cmd in SLASHED_RELATIONS.items():
+            for parens in (False, True):
+                expr: object = ("¬", ("paren", (rel, "a", "b"))) if parens else ("¬", (rel, "a", "b"))
+                raw, tree = self._build(expr)
+                with self.subTest(rel=rel, parens=parens):
+                    tex = formula_tex(tree, raw)
+                    self.assertEqual(tex, f"a {tex_cmd} b")
+                    html_out = HtmlMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                    self.assertNotIn("lean-fallback", html_out)
+                    self.assertIn(f"<mo>{expected_glyphs[rel]}</mo>", html_out)
+                    # Never replace `<` with `≥` or `≤` with `>` etc.
+                    if rel == "<":
+                        self.assertNotIn(r"\ge", tex)
+                    if rel == "≤":
+                        self.assertNotIn(">", tex)
+                    for c_raw, c_tree in with_a_comment(tree, raw):
+                        self.assertEqual(formula_tex(c_tree, c_raw).count(r"\artacomment{/-{} why -{}/}"), 1)
+        # Negating an already-slashed sign, a compound, or a type ascription falls through to "it is not the case that".
+        for label, expr, expected in (
+            ("notNe", ("¬", ("paren", ("≠", "a", "b"))), r"\text{it is not the case that }a \ne b"),
+            ("notAnd", ("¬", ("paren", ("∧", "P", "Q"))), r"\text{it is not the case that }\text{both }P \text{ and } Q"),
+            ("notOr", ("¬", ("paren", ("∨", "P", "Q"))), r"\text{neither }P \text{ nor } Q"),
+            ("notAscribe", ("¬", ("ascribe", ("<", "a", "b"), "Prop")), r"\text{it is not the case that }( a < b : \mathrm{Prop} )"),
+            ("doubleNotLt", ("¬", ("paren", ("¬", ("paren", ("<", "a", "b"))))), r"\text{it is not the case that }( a \nless \artanobreak b )"),
+        ):
+            raw, tree = self._build(expr)
+            with self.subTest(label):
+                self.assertEqual(formula_tex(tree, raw), expected)
+
+    def test_token_check_refuses_equivalent_or_dropped_negation(self) -> None:
+        from render import source_math
+        from render.leaf_tex import SLASHED_RELATIONS
+        from render.token_check import DroppedToken
+        raw, tree = self._build(("¬", ("paren", ("<", "a", "b"))))
+        # Replacing `<` with `\ge` (equivalent statement) or keeping `<` (dropped `¬`) is refused by `check_tokens`.
+        for bad_tex in (r"\ge", "<"):
+            with self.subTest(bad_tex=bad_tex), \
+                    patch.object(source_math, "SLASHED_RELATIONS", {**SLASHED_RELATIONS, "<": bad_tex}), \
+                    self.assertRaises(DroppedToken) as raised:
+                source_math.formula_tex(tree, raw)
+            self.assertIn("negation did not slash its relation", str(raised.exception))
+        # Grouping parens with a type ascription are never stripped by `both`/`either`.
+        a_raw, a_tree = self._build(("∨", ("ascribe", ("∧", "P", "Q"), "Prop"), "R"))
+        self.assertEqual(source_math.formula_tex(a_tree, a_raw),
+                         r"( P \mathrel{\land} Q : \mathrm{Prop} ) \mathrel{\lor} R")
+        # Each new place row rejects unlisted signs.
+        for place_name, expr, sign in (
+            ("BOTH_AND", ("∨", ("paren", ("∧", "P", "Q")), "R"), "("),
+            ("BOTH_AND", ("∨", ("paren", ("∧", "P", "Q")), "R"), ")"),
+            ("EITHER_OR", ("∧", ("paren", ("∨", "P", "Q")), "R"), "("),
+            ("EITHER_OR", ("∧", ("paren", ("∨", "P", "Q")), "R"), ")"),
+            ("SLASHED_RELATION", ("¬", ("paren", ("<", "a", "b"))), "¬"),
+            ("SLASHED_RELATION", ("¬", ("paren", ("<", "a", "b"))), "("),
+            ("SLASHED_RELATION", ("¬", ("paren", ("<", "a", "b"))), ")"),
+        ):
+            p_raw, p_tree = self._build(expr)
+            place = getattr(source_math, place_name)
+            with self.subTest(place=place_name, sign=sign), \
+                    patch.object(source_math, place_name, replace(place, signs=place.signs - {sign})), \
+                    self.assertRaises(DroppedToken) as raised:
+                source_math.formula_tex(p_tree, p_raw)
+            self.assertEqual((raised.exception.reason, raised.exception.written),
+                             (f"no sign of the place {place.name!r}", sign))
+
+    def test_nor_stands_only_at_the_signs_of_the_disjunction_denied(self) -> None:
+        """A disjunction in parentheses or in a set, under a negated one, keeps its "or"."""
+        from render import source_math
+        from render.token_check import DroppedToken
+        a, b, c = (("=", name, "0") for name in "abc")
+        kept_pair = ("¬", ("paren", ("∨", ("paren", ("∨", a, b)), c)))
+        for expr, expected in (
+            (kept_pair, "neither (a=0 or b=0) nor c=0"),
+            (("¬", ("paren", ("∨", a, ("paren", ("∨", b, c))))), "neither a=0 nor (b=0 or c=0)"),
+            (("¬", ("paren", ("∨", a, ("∈", "y", ("setBuilder", "x", "S", ("∨", b, c)))))),
+             "neither a=0 nor y∈{x∈S|b=0 or c=0}"),
+        ):
+            raw, tree = self._build(expr)
+            with self.subTest(raw.decode()):
+                tex = source_math.formula_tex(tree, raw)
+                self.assertEqual(visible_text(HtmlMarkup().resolve(
+                    "\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))), expected)
+        raw, tree = self._build(kept_pair)
+        with patch.object(source_math, "NOR_TEX", r"\text{ or }"), self.assertRaises(DroppedToken) as raised:
+            source_math.formula_tex(tree, raw)
+        self.assertIn("negated disjunction did not emit 'nor'", str(raised.exception))
+
+    def test_a_part_that_words_open_is_closed_unless_its_brackets_end_there(self) -> None:
+        """"For every x, …", "there is x such that …", "if …, then …", "it is not the case that …", "neither … nor …"
+        and a form of words that a book declares take in all that follows. So parentheses close each of them that
+        something follows in the same brackets, and no comma does."""
+        from render import source_math
+        a, b, c, d = (("=", name, "0") for name in "abcd")
+        every, some, no = ("quant", "∀", ("x",), c), ("quant", "∃", ("x",), c), ("¬", ("quant", "∃", ("x",), c))
+        diagonal = ("∧", ("phrase", "M", "is", "diagonal"), ("quant", "∀", ("k",), ("=", ("app", "M", "k", "k"), "k")))
+        not_iff, not_all_three = ("¬", ("paren", ("↔", a, b))), ("¬", ("paren", ("∧", a, ("∧", b, c))))
+        differs = ("fun", "j", ("≠", "x", "y"))
+        # Forms of words, as the checker writes its own and as a book declares them.
+        in_s = ("flatPhrase", "x", ("flatPhrase", ("sym", "∈"), ("term", "S")))
+        each = ("flatPhrase", ("sym", "for"), "every", in_s, ",", c)
+        if_then = ("flatPhrase", ("sym", "if"), a, ",", "then", c)
+        exists = ("flatPhrase", ("sym", "there"), "exists", in_s, ("flatPhrase", ("sym", "such"), "that", c))
+        almost = ("flatPhrase", ("sym", "almost"), "every", ("term", "x"), "∈", "ℤ", "obeys", c)
+        infinitely = ("flatPhrase", ("sym", "infinitely many"), ("term", "x"), "∈", "ℕ", "satisfy", c)
+        some_with = ("flatPhrase", ("sym", "there"), "is", ("term", "x"), "with", c)
+        obeys = ("flatPhrase", ("sym", "every"), ("term", "x"), "obeys", c)
+        often = ("flatPhrase", ("sym", "infinitely"), "often", c)
+        a_limit = ("flatPhrase", ("sym", "a"), "limit", "of", ("term", "u"), "is", ("term", "L"))
+        cases = ("match", "x", ("0", c), ("_", d))
+        a_map = ("flatPhrase", ("sym", "a"), "map", ("term", "f"), ("flatPhrase", ("sym", "from"), ("term", "X"), "to",
+                                                                    ("term", "Y")))
+        an_injection, the_map = (("flatPhrase", ("sym", article), *a_map[2:]) for article in ("an", "the"))
+
+        def negated(claim: object, times: int = 1) -> object:
+            return claim if not times else ("¬", negated(claim, times - 1))
+
+        def any_of(*claims: object) -> object:
+            return claims[0] if len(claims) == 1 else ("∨", claims[0], any_of(*claims[1:]))
+
+        def all_of(*claims: object) -> object:
+            return claims[0] if len(claims) == 1 else ("∧", claims[0], all_of(*claims[1:]))
+
+        def none_of(*claims: object) -> object:
+            return negated(("paren", any_of(*claims)))
+
+        case_not = "it is not the case that "
+        for expr, expected in (
+            # A list, first, inside or last.
+            (all_of("P", ("¬", "Q"), "R", ("quant", "∀", ("x",), ("∧", "S", "T"))),
+             "P, (it is not the case that Q), R and for every x, S and T"),
+            (any_of("P", ("¬", "Q"), "R", ("quant", "∀", ("x",), ("∨", "S", "T"))),
+             "P, (it is not the case that Q), R or for every x, S or T"),
+            (all_of("P", ("¬", ("paren", ("∧", "Q", "R"))), "S", ("quant", "∀", ("x",), ("∧", "T", "U"))),
+             "P, (it is not the case that both Q and R), S and for every x, T and U"),
+            (all_of("P", ("¬", "Q"), "R"), "P, (it is not the case that Q) and R"),
+            (all_of(d, not_iff, c), "d=0, (it is not the case that (a=0 if and only if b=0)) and c=0"),
+            (all_of(not_iff, c, d), "(it is not the case that (a=0 if and only if b=0)), c=0 and d=0"),
+            (all_of(d, not_iff), "d=0 and it is not the case that (a=0 if and only if b=0)"),
+            # The first of two.
+            (("∧", ("¬", "P"), "Q"), "(it is not the case that P) and Q"),
+            (("∧", not_iff, c), "(it is not the case that (a=0 if and only if b=0)) and c=0"),
+            (("∨", not_all_three, d), "(it is not the case that (a=0, b=0 and c=0)) or d=0"),
+            (("↔", not_iff, c), "(it is not the case that (a=0 if and only if b=0)) if and only if c=0"),
+            (("∧", ("¬", ("paren", ("propArrow", a, b))), c), "(it is not the case that if a=0, then b=0) and c=0"),
+            (("∧", ("¬", ("paren", each)), b), "(it is not the case that foreveryx∈S,c=0) and b=0"),
+            (("∧", ("¬", ("paren", almost)), b), "(it is not the case that almosteveryx∈ℤobeysc=0) and b=0"),
+            (("∧", ("¬", ("paren", exists)), b), "(it is not the case that thereexistsx∈Ssuchthatc=0) and b=0"),
+            # Before "nor".
+            (none_of("P", negated(("paren", any_of("Q", "R")), 2), "S"),
+             f"neither P, nor ({case_not}neither Q nor R), nor S"),
+            (none_of("P", negated(("paren", any_of("Q", "R")), 3), "S"),
+             f"neither P, nor ({case_not * 2}neither Q nor R), nor S"),
+            (none_of(negated(("paren", any_of(*"PQR")), 2), "S", "T"),
+             f"neither ({case_not}neither P, nor Q, nor R), nor S, nor T"),
+            (none_of(negated(("paren", any_of(*"PQRS")), 2), "T"),
+             f"neither ({case_not}neither P, nor Q, nor R, nor S) nor T"),
+            (none_of(negated(("paren", any_of(*"PQR")), 3), "S", "T"),
+             f"neither ({case_not * 2}neither P, nor Q, nor R), nor S, nor T"),
+            (none_of(negated(("paren", any_of(*"PQRS")), 3), "T"),
+             f"neither ({case_not * 2}neither P, nor Q, nor R, nor S) nor T"),
+            (none_of(("¬", ("paren", ("∧", "P", negated(("paren", any_of(*"QRS")), 2)))), "T", "U"),
+             f"neither ({case_not}both P and {case_not}neither Q, nor R, nor S), nor T, nor U"),
+            (none_of(("¬", ("paren", ("∧", "P", negated(("paren", any_of(*"QRST")), 2)))), "U"),
+             f"neither ({case_not}both P and {case_not}neither Q, nor R, nor S, nor T) nor U"),
+            (none_of(("¬", "P"), "Q", "R"), "neither (it is not the case that P), nor Q, nor R"),
+            # Before ", then".
+            (("propArrow", ("¬", "P"), "Q"), "if (it is not the case that P), then Q"),
+            (("propArrow", ("paren", every), b), "if (for every x, c=0), then b=0"),
+            (("flatPhrase", ("sym", "if"), each, ",", "then", b), "if(foreveryx∈S,c=0),thenb=0"),
+            # In a condition, and in a case of a match.
+            (("flatPhrase", ("sym", "for"), "every", in_s, ("flatPhrase", ("sym", "such"), "that", often), ",", b),
+             "foreveryx∈Ssuchthat(infinitelyoftenc=0),b=0"),
+            (("match", "x", ("0", often), ("_", b)), "matchxwith|0=>(infinitelyoftenc=0)|_=>b=0"),
+            # The last part of "both … and …" or "either … or …".
+            (("↔", ("paren", ("∧", a, every)), b), "both a=0 and (for every x, c=0) if and only if b=0"),
+            (("↔", ("paren", ("∨", a, every)), b), "either a=0 or (for every x, c=0) if and only if b=0"),
+            (("↔", ("paren", ("∧", a, some)), b), "both a=0 and (there is x such that c=0) if and only if b=0"),
+            (("↔", ("paren", ("∧", a, no)), b), "both a=0 and (there is no x such that c=0) if and only if b=0"),
+            (("↔", ("paren", diagonal), ("quant", "∀", ("k",), c)),  # Axler 5.55
+             "both Misdiagonal and (for every k, Mkk=k) if and only if for every k, c=0"),
+            (("∧", ("paren", ("∨", a, every)), b), "both either a=0 or (for every x, c=0), and b=0"),
+            (("¬", ("quant", "∃", ("x",), ("↔", ("paren", ("∧", a, every)), b))),
+             "there is no x such that both a=0 and (for every x, c=0) if and only if b=0"),
+            *((("↔", ("paren", ("∧", a, form)), b), f"both a=0 and ({words}) if and only if b=0") for form, words in (
+                (each, "foreveryx∈S,c=0"), (if_then, "ifa=0,thenc=0"), (exists, "thereexistsx∈Ssuchthatc=0"),
+                (almost, "almosteveryx∈ℤobeysc=0"), (infinitely, "infinitelymanyx∈ℕsatisfyc=0"),
+                (some_with, "thereisxwithc=0"), (obeys, "everyxobeysc=0"), (often, "infinitelyoftenc=0"),
+                (a_limit, "alimitofuisL"),
+                (cases, "matchxwith|0=>c=0|_=>d=0"))),
+            # An arrow keeps its sign beside a `↔`, and so does a run that no words bracket.
+            (("↔", ("propArrow", "P", ("propArrow", "Q", "R")), "S"), "P→(if Q, then R) if and only if S"),
+            (("↔", ("propArrow", "P", "Q"), ("∨", ("∧", "R", ("∧", "S", "T")), "U")), "P→Q↔R∧S∧T∨U"),
+            (("∨", ("∧", "P", ("∧", ("¬", "Q"), "R")), "S"), "P∧(it is not the case that Q)∧R∨S"),
+            # What ends in such a part ends where it does.
+            (("=", ("app", "F", differs), "S"), "F(funj↦x≠y)=S"),
+            (("∧", ("=", "p", ("¬", "q")), "r"), "p=(it is not the case that q) and r"),
+            (("∧", ("¬", ("paren", ("=", "p", differs))), c), "p≠(funj↦x≠y) and c=0"),
+            # A symbol that a book declares to stand by itself is a term, whether it is spelled as a name or, after a
+            # sign or a word that a term must follow, as any word.
+            *((("∧", ("¬", ("paren", ("=", "p", claim(("sym", symbol))))), c), f"p≠({words}{shown}) and c=0")
+              for symbol, shown in (("bareShelf", "bareShelf"), ("P₀", "P0"), ("e", "e"), ("top", "top"))
+              for claim, words in (
+                  (lambda value: ("fun", ("term", "x"), value), "funx↦"),
+                  (lambda value: ("flatPhrase", ("sym", "if"), ("term", "q"), "then", ("term", "x"), "else", value),
+                   "ifqthenxelse"),
+                  (CLAIM_FORMS["let"].typed, "letx:=a;"),
+                  (lambda value: ("as", "letExpr", (
+                      "flatPhrase", ("sym", "let"), ("flatPhrase", "x", ":=", ("term", "a")), value)), "letx:=a"),
+                  (lambda value: ("match", "x", ("0", "q"), ("_", value)), "matchxwith|0=>q|_=>"))),
+            *((("↔", claim(("sym", symbol)), b), f"({words}{symbol}) if and only if b=0")
+              for symbol in ("bareShelf", "top") for claim, words in (
+                  (CLAIM_FORMS["every"].typed, "foreveryx∈S,"), (CLAIM_FORMS["some"].typed, "thereexistsx∈Ssuchthat"),
+                  (lambda value: ("flatPhrase", ("sym", "if"), ("term", "p"), ",", "then", value), "ifp,then"),
+                  (lambda value: ("quant", "∃!", ("x",), value), "∃!x,"))),
+            (("flatPhrase", ("sym", "if"), ("term", "p"), "then",
+              ("flatPhrase", ("sym", "if"), ("term", "q"), "then", ("term", "x"), "else", ("sym", "bareShelf")), "else",
+              ("term", "y")), "ifpthen(ifqthenxelsebareShelf)elsey"),
+            (("∧", ("phrase", ("sym", "topShelf"), "sends", ("term", "Z"), "to", ("term", "X")), b),
+             "topShelfsendsZtoX and b=0"),
+            # Where nothing follows but a closing bracket nothing is added, nor above a bar or in an exponent.
+            (("∧", a, every), "a=0 and for every x, c=0"),
+            (("fun", ("flatPhrase", "x", ("term", "y")), ("∧", "P", "Q")), "funxy↦P and Q"),
+            (("↔", a, ("∧", b, every)), "a=0 if and only if both b=0 and for every x, c=0"),
+            (("as", "letExpr", ("flatPhrase", ("sym", "let"), ("term", "x"), ":=", ("term", ("∧", "P", "Q")), ";",
+                                ("term", a))), "letx:=P and Q;a=0"),
+            (("=", "f", ("as", "quant", ("flatPhrase", ("sym", "fun"), ("as", "quant", (
+                "flatPhrase", "x", "=>", ("term", ("∧", "P", "Q"))))))), "f=funx=>P and Q"),
+            (("=", ("flatPhrase", ("sym", "("), differs, ("sym", ")"), ("paren", "T")), "S"), "(funj↦x≠y)(T)=S"),
+            (("∧", ("∈", "x", ("setBuilder", "x", "S", every)), b), "x∈{x∈S|for every x, c=0} and b=0"),
+            # Words after a term open nothing, and words that only name a function or a thing open no claim.
+            (("∧", ("phrase", "p", "sends", ("term", "Z"), "to", ("term", "X")), b), "psendsZtoX and b=0"),
+            (("↔", ("paren", ("∧", a, ("phrase", "x", "is", "a", "basis", "of", ("term", "U")))), b),
+             "both a=0 and xisabasisofU if and only if b=0"),
+            *((("∧", ("phrase", ("sym", symbol), "meets", ("term", "X"), "at", ("term", "y")), b),
+               f"{symbol}meetsXaty and b=0") for symbol in "ℝ_∅⊤⊥∞"),
+            (("=", ("flatPhrase", ("sym", "the"), "character", "induced", "by", ("term", "χ")), "ψ"),
+             "thecharacterinducedbyχ=ψ"),
+            (("∧", ("=", ("flatPhrase", ("sym", "dim"), ("term", "V")), "n"), b), "dimV=n and b=0"),
+            (("=", ("flatPhrase", ("sym", "if"), a, "then", ("term", "x"), "else", ("term", "y")), "z"),
+             "(ifa=0thenxelsey)=z"),
+            (("=", ("flatPhrase", "x", ",", ("term", "y")), "z"), "x,y=z"),
+            (("∧", ("=", ("bigSym", "lim", "x", "y"), "0"), b), "limx\u2061y=0 and b=0"),
+            (("=", ("flatPhrase", ("sym", "Γ("), ("flatPhrase", ("sym", "if"), ("term", ("∧", "P", "Q")), "then",
+                                                  ("term", "x"), "else", ("term", "y")), ")"), "z"),
+             "Γ(ifP and Qthenxelsey)=z"),
+            (("∧", ("flatPhrase", ("sym", "count("), ("term", "u"), ")", "is", "of", "order", "at", ("term", "n")), b),
+             "count(u)isoforderatn and b=0"),
+            (("=", ("flatPhrase", ("term", "S"), ("as", "delim", ("flatPhrase", ("sym", "‖"), differs, ("sym", "‖")))),
+              "T"), "S‖funj↦x≠y‖=T"),
+            # A noun phrase names what the next words of the form speak of.
+            *((("flatPhrase", ("sym", "there"), "is", noun, ("flatPhrase", ("sym", "such"), "that", c)),
+               f"thereis{article}mapffromXtoYsuchthatc=0")
+              for noun, article in ((a_map, "a"), (an_injection, "an"), (the_map, "the"))),
+            (("∧", ("flatPhrase", ("sym", "there"), "is", a_map), b), "(thereisamapffromXtoY) and b=0"),
+        ):
+            raw, tree = self._build(expr)
+            with self.subTest(raw.decode()):
+                tex = source_math.formula_tex(tree, raw)
+                self.assertEqual(visible_text(HtmlMarkup().resolve(
+                    "\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))), expected)
+                for noted_raw, noted in with_a_comment(tree, raw):
+                    before, after = source_math.formula_tex(noted, noted_raw).split(r"\artacomment{/-{} why -{}/}")
+                    self.assertEqual(sentence(before + after), sentence(tex))
+
+        # A last word ends the form that it stands in.
+        for word in ("injective", "étale", "σ-finite", "Cauchy"):
+            raw, tree = self._build(("∧", ("flatPhrase", ("sym", "the"), "map", "of", ("term", "X"), "is", word), b))
+            with self.subTest(word):
+                self.assertEqual(source_math.closing_parentheses(tree, raw), set())
+
+        # Whatever sign opens it, in each kind of node that the checker gives it. What a table of notation sets is one
+        # sign.
+        opening: tuple[tuple[FormulaNodeKind, tuple[str, ...], bool], ...] = (
+            ("quant", ("∀", "∃", "∃!", "∀ᶠ", "∃ᶠ", "fun", "λ", "Σ", "Π"), True), ("letExpr", ("let", "have"), True),
+            ("group", ("∀", "Π"), True), ("quant", ("∑", "∏", "∫", "∑ᶠ", "⋃", "⋃₀"), False))
+        for kind, signs, opens in opening:
+            for sign in signs:
+                claim = ("as", kind, ("flatPhrase", ("sym", sign), ("term", "x"), "⋯", b))
+                raw, tree = self._build(("∧", ("¬", ("paren", ("=", "p", claim))), c))
+                span = next(node.span for node in compounds(tree) if raw[node.span.start:].startswith(sign.encode()))
+                with self.subTest(sign, kind=kind):
+                    self.assertEqual(source_math.closing_parentheses(tree, raw), {span} if opens else set())
+                    rule = {span: source_math.Replacement("Z", "a rule")}
+                    self.assertEqual(source_math.closing_parentheses(tree, raw, rule), set())
+                    self.assertEqual(forms(tree, raw, rule), {})
+
+    def test_a_claim_in_words_that_do_not_show_its_end_takes_parentheses(self) -> None:
+        """A reader takes the Q of "P holds whenever Q" for a claim that may go on, and its P for the end of one. The
+        last term of a phrase may go on wherever no preposition stands before it, and a word inside that joins claims
+        joins what stands on both sides of it."""
+        from render import source_math
+        a, b = ("=", "a", "0"), ("=", "b", "0")
+        in_s = ("flatPhrase", "x", ("flatPhrase", ("sym", "∈"), ("term", "S")))
+        whenever = ("phrase", "P", "holds", "whenever", ("term", "Q"))
+        unless = ("phrase", "P", "holds", "unless", ("term", "Q"), "fails")
+        witness = ("phrase", "x", "is", "a", "witness", "that", ("term", "P"))
+        said = "(PholdswheneverQ)"
+        for expr, expected in (
+            # Beside each sign of logic, on either side.
+            (("∧", whenever, "R"), f"{said} and R"), (("∧", "R", whenever), f"R and {said}"),
+            (("∧", ("paren", whenever), "R"), f"{said} and R"), (("∨", a, whenever), f"a=0 or {said}"),
+            (("∧", "R", ("∧", whenever, "S")), f"R, {said} and S"), (("↔", whenever, "R"), f"{said} if and only if R"),
+            (("↔", "R", whenever), f"R if and only if {said}"), (("propArrow", whenever, "R"), f"if {said}, then R"),
+            (("¬", ("paren", ("∨", whenever, a))), f"neither {said} nor a=0"),
+            (("¬", ("paren", ("∨", a, whenever))), f"neither a=0 nor {said}"),
+            (("↔", ("propArrow", "P", whenever), ("paren", ("∧", "R", "S"))), f"P→{said} if and only if both R and S"),
+            (("¬", ("paren", whenever)), f"it is not the case that {said}"),
+            (("¬", whenever), f"it is not the case that {said}"),
+            (("¬", ("paren", witness)), "it is not the case that (xisawitnessthatP)"),
+            (("∧", ("¬", witness), a), "(it is not the case that (xisawitnessthatP)) and a=0"),
+            # Alone, or right after what a word opens, it needs none.
+            (("quant", "∀", ("x",), whenever), "for every x, PholdswheneverQ"),
+            (("quant", "∃", ("x",), whenever), "there is x such that PholdswheneverQ"),
+            (("propArrow", a, whenever), "if a=0, then PholdswheneverQ"),
+            (("∧", ("∈", "x", ("setBuilder", "x", "S", whenever)), a), "x∈{x∈S|PholdswheneverQ} and a=0"),
+            (("flatPhrase", ("sym", "for"), "every", in_s, ",", whenever), "foreveryx∈S,PholdswheneverQ"),
+            (("flatPhrase", ("sym", "for"), "every", in_s, ("flatPhrase", ("sym", "such"), "that", whenever), ",", a),
+             f"foreveryx∈Ssuchthat{said},a=0"),
+            # A joining word inside, and a plain word at the end.
+            (("∧", unless, "R"), "(PholdsunlessQfails) and R"), (("∧", "R", unless), "R and (PholdsunlessQfails)"),
+            (("∧", ("phrase", "x", "occurs", "once"), a), "xoccursonce and a=0"),
+            # A last term after a word that is no preposition, however the checker writes the phrase.
+            (("∧", ("phrase", "x", "satisfies", "h"), a), "(xsatisfiesh) and a=0"),
+            (("∧", ("flatPhrase", "x", "satisfies", ("term", "h")), a), "(xsatisfiesh) and a=0"),
+            (("∧", ("phrase", "x", "satisfies", ("term", "claim")), a), "(xsatisfiesclaim) and a=0"),
+            (("flatPhrase", ("sym", "↔"), ("phrase", "x", "satisfies", "h")), "if and only if (xsatisfiesh)"),
+            (("flatPhrase", ("sym", "↔"), ("propArrow", "P", ("phrase", "x", "satisfies", "h"))),
+             "if and only if P→(xsatisfiesh)"),
+            (("∧", ("as", "infix", ("flatPhrase", "x", "divides", ("term", "y"))), a), "(xdividesy) and a=0"),
+            (("∧", ("flatPhrase", ("sym", "count("), ("term", "u"), ")", "is", "at", "most", ("term", "n")), a),
+             "(count(u)isatmostn) and a=0"),
+            (("∧", ("phrase", "x", "has", ("sym", "count("), ("term", "u"), ")"), a), "(xhascount(u)) and a=0"),
+            (("∧", ("phrase", "x", "is", "of", "order", "at", ("term", "n")), a), "xisoforderatn and a=0"),
+            (("∧", ("app", "f", ("sym", "top"), "x"), a), "ftopx and a=0"),
+            # What a word opens needs none at the end of a formula.
+            *((("∧", a, ("as", kind, ("flatPhrase", ("sym", "eventually"), ("term", "P")))), "a=0 and eventuallyP")
+              for kind in ("group", "prefix")),
+            (("∧", a, ("flatPhrase", ("sym", "a"), "witness", ("term", "x"), "satisfies", ("term", "P"))),
+             "a=0 and awitnessxsatisfiesP"),
+            (("¬", ("paren", ("phrase", "x", "is", "a", "cut", "of", "length", ("term", "n")))),
+             "it is not the case that (xisacutoflengthn)"),
+            (("¬", ("paren", ("phrase", "x", "is", "a", "basis", "of", ("term", "U")))), "x is not abasisofU"),
+            # Before the next word of a form that a book declares, or where a term ends in it.
+            (("flatPhrase", ("sym", "if"), ("flatPhrase", ("sym", "a"), "witness", ("term", "x"), "satisfies",
+                                            ("term", "P")), ",", "then", ("∧", "Q", "R")),
+             "if(awitnessxsatisfiesP),thenQ and R"),
+            (("∧", ("=", "h", ("flatPhrase", ("sym", "the"), "claim", "that", ("term", "P"))), a),
+             "h=(theclaimthatP) and a=0"),
+        ):
+            raw, tree = self._build(expr)
+            with self.subTest(raw.decode()):
+                tex = source_math.formula_tex(tree, raw)
+                self.assertEqual(visible_text(HtmlMarkup().resolve(
+                    "\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))), expected)
+                for noted_raw, noted in with_a_comment(tree, raw):
+                    before, after = source_math.formula_tex(noted, noted_raw).split(r"\artacomment{/-{} why -{}/}")
+                    self.assertEqual(sentence(before + after), sentence(tex))
+        # Without those parentheses the formula keeps its signs.
+        with patch.object(source_math, "closing_parentheses", return_value=frozenset()):
+            for expr in (("∧", "R", whenever), ("∧", ("phrase", "x", "satisfies", "h"), a)):
+                raw, tree = self._build(expr)
+                with self.subTest(raw.decode()):
+                    self.assertEqual(sentence(source_math.formula_tex(tree, raw)), as_typed(raw))
+
+    def test_a_list_after_the_comma_of_a_quantifier_takes_parentheses(self) -> None:
+        """In "for every x, P, Q and R" the claim P would read as one more variable."""
+        from render.source_math import formula_tex
+        listed = ("∧", "P", ("∧", "Q", "R"))
+        in_s = ("flatPhrase", "x", ("flatPhrase", ("sym", "∈"), ("term", "S")))
+        for expr, expected in (
+            (("quant", "∀", ("x",), listed), "for every x, (P, Q and R)"),
+            (("quant", "∀", ("x",), ("∨", "P", ("∨", "Q", "R"))), "for every x, (P, Q or R)"),
+            (("∧", "S", ("quant", "∀", ("x",), ("quant", "∀", ("y",), listed))),
+             "S and for every x, for every y, (P, Q and R)"),
+            (("quant", "∃!", ("x",), listed), "∃!x,(P, Q and R)"),
+            (("flatPhrase", ("sym", "for"), "every", in_s, ",", listed), "foreveryx∈S,(P, Q and R)"),
+            # No comma stands before these.
+            (("quant", "∃", ("x",), listed), "there is x such that P, Q and R"),
+            (("propArrow", "S", listed), "if S, then P, Q and R"),
+            (("flatPhrase", ("sym", "if"), ("term", "S"), ",", "then", listed), "ifS,thenP, Q and R"),
+            (("quant", "∀", ("x",), ("∧", "P", "Q")), "for every x, P and Q"),
+            (("quant", "∀", ("x",), ("↔", "S", listed)), "for every x, S if and only if P, Q and R"),
+            (("quant", "∀", ("x",), ("¬", ("paren", ("∨", "P", ("∨", "Q", "R"))))),
+             "for every x, neither P, nor Q, nor R"),
+        ):
+            raw, tree = self._build(expr)
+            with self.subTest(raw.decode()):
+                tex = formula_tex(tree, raw)
+                self.assertEqual(visible_text(HtmlMarkup().resolve(
+                    "\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))), expected)
+
+    def test_a_part_of_a_formula_is_closed_as_in_the_whole(self) -> None:
+        """A line of a calculation begins at a relation, and a comment may be a node of its own."""
+        from render import source_math
+        a, b, c, d = (("=", name, "0") for name in "abcd")
+        not_iff, differs = ("¬", ("paren", ("↔", a, b))), ("fun", "j", ("≠", "x", "y"))
+        # The checker writes the first line of a chain as a node of another kind, and each later one from its relation on.
+        raw, tree = self._build(("=", ("app", "F", differs), "S"))
+        assert isinstance(tree, CompoundNode)
+        self.assertEqual(sentence(source_math.formula_tex(replace(tree, node_kind="group", op=None, prec=None), raw)),
+                         sentence(source_math.formula_tex(tree, raw)))
+        raw, tree = self._build(("↔", d, ("∧", not_iff, ("∧", b, c))))
+        [relation] = source_math.divisions(tree)
+        self.assertEqual(" ".join(sentence(source_math.formula_tex(source_math.divide(tree, relation.span.start)[1], raw))),
+                         "if and only if ( it is not the case that ( a = 0 if and only if b = 0 ) ) , b = 0 and c = 0")
+
+        # A group that holds only a comment, which the decoder admits, opens no claim, and no words say it.
+        raw = "/- why -/ ∧ P".encode()
+        note = CommentNode(ByteSpan(0, 9), "block")
+        tree = CompoundNode(ByteSpan(0, len(raw)), "infix", "∧", 35, (
+            CompoundNode(note.span, "group", None, None, (note,)), WhitespaceNode(ByteSpan(9, 10)),
+            SymbolNode(ByteSpan(10, 13), "infixOp", 35), WhitespaceNode(ByteSpan(13, 14)),
+            IdentNode(ByteSpan(14, 15), "P", False, False)))
+        self.assertEqual(source_math.formula_tex(tree, raw), r"\artacomment{/-{} why -{}/} \mathrel{\land} P")
+
+    def test_a_formula_that_its_words_do_not_say_keeps_its_signs(self) -> None:
+        """All of it, with its parentheses as typed. "Finite = V is finite-dimensional and W is finite-dimensional", in
+        Axler's Chapter 9, would be a claim about V and another about W, and it defines `finite`."""
+        from render.source_math import formula_tex
+        a, b, c = (("=", name, "0") for name in "abc")
+        in_s = ("flatPhrase", "x", ("flatPhrase", ("sym", "∈"), ("term", "S")))
+        v_is, w_is = (("paren", ("phrase", name, "is", "integrable")) for name in "vw")
+        for expr in (
+            ("=", "finite", ("∧", v_is, w_is)),
+            ("∧", ("flatPhrase", "u", ",", ("term", "v"), "are", "orthogonal"), a),
+            # An arrow that the checker does not mark as one between claims, and one beside `↔`.
+            ("→", ("∧", a, b), c), ("∧", ("¬", "P"), ("paren", ("→", ("∨", a, b), c))),
+            ("↔", ("¬", ("paren", ("∨", "P", "Q"))), ("propArrow", a, ("∧", b, c))),
+            # A type in the parentheses of a claim.
+            ("∨", ("ascribe", ("∧", "P", "Q"), "Prop"), "R"), ("¬", ("ascribe", ("↔", "P", "Q"), "Prop")),
+            # No word or sign ends the value of a `let`, or a case of a `match`.
+            ("as", "letExpr", ("flatPhrase", ("sym", "let"), ("flatPhrase", "x", ":=", ("term", "y")), ("∧", a, b))),
+            ("match", "x", ("0", ("∧", "P", "Q")), ("_", ("quant", "∀", ("y",), "R"))),
+            # Where a condition ends.
+            ("flatPhrase", ("sym", "if"), ("↔", "P", "Q"), ",", "then", ("∨", "R", "S")),
+            ("flatPhrase", ("sym", "for"), "every", in_s,
+             ("flatPhrase", ("sym", "such"), "that", ("∧", a, ("∧", b, c))), ",", ("¬", "P")),
+            # A word of the form inside brackets.
+            ("flatPhrase", ("sym", "if"), ("sym", "tally("), ("term", ("∧", "P", "Q")), "given", ("term", "R"), ")",
+             "then", a),
+        ):
+            raw, tree = self._build(expr)
+            with self.subTest(raw.decode()):
+                self.assertEqual(sentence(formula_tex(tree, raw)), as_typed(raw))
+                for noted_raw, noted in with_a_comment(tree, raw):
+                    before, after = formula_tex(noted, noted_raw).split(r"\artacomment{/-{} why -{}/}")
+                    self.assertEqual(sentence(before + after), as_typed(raw))
+
+    def test_a_notation_with_a_word_of_logic_of_its_own_keeps_the_signs_beside_it(self) -> None:
+        """A reader cannot tell the "or" of "x is a or b" from that of `∨`, nor the name `or` from either. He knows the
+        words of "if A, then B", and an "and" between two variables of a quantifier in words."""
+        from render.source_math import formula_tex
+        a, b = ("=", "a", "0"), ("=", "b", "0")
+        c, d = ("term", "c"), ("term", "d")
+        expr: object
+        for claim in (("phrase", "x", "is", "between", c, "and", d), ("phrase", "x", "is", c, "or", d),
+                      ("flatPhrase", ("sym", "either"), c, "or", d, "is", "positive"),
+                      ("flatPhrase", ("sym", "neither"), c, "nor", d, "is", "positive"),
+                      ("phrase", "x", "is", "either", d), ("phrase", "x", "nor", d), ("phrase", "x", "is", "neither"),
+                      ("phrase", "x", "then", d), ("flatPhrase", ("sym", "if"), a, "and", b, ",", "then", b),
+                      ("phrase", "u", "both", "converge"), ("phrase", "f", "is", "not", "integrable"),
+                      ("phrase", "x", "holds", "if", d), ("phrase", "x", "holds", "if and only if", d),
+                      ("phrase", "x", "holds", "iff", d), ("phrase", "x", "and", "only", "then"),
+                      ("app", "f", "or", "g"), ("app", "f", ("sym", "and"), "g"), ("=", "not", "c"),
+                      ("flatPhrase", ("sym", "every"), c, "and", d, "satisfy", "x"),
+                      ("flatPhrase", ("sym", "every"), ("flatPhrase", c, "and", d), "satisfy", "x"),
+                      ("flatPhrase", ("sym", "in every"), c, "and", d, ",", "x"),
+                      ("flatPhrase", ("sym", "for"), "every", c, "or", d, ",", "x"),
+                      ("flatPhrase", ("sym", "for"), "all", c, ",", "x", "and", "for", "all", d, ",", "y")):
+            for expr in (("∧", claim, a), ("∨", a, ("∧", b, claim)), ("¬", ("paren", claim)), ("propArrow", a, claim),
+                         ("quant", "∀", ("y",), ("paren", claim))):
+                raw, tree = LogicInWordsTests._build(expr)
+                with self.subTest(raw.decode()):
+                    self.assertEqual(sentence(formula_tex(tree, raw)), as_typed(raw))
+        x_in_s, y_in_t = (("flatPhrase", name, ("flatPhrase", ("sym", "∈"), ("term", its_set)))
+                          for name, its_set in ("xS", "yT"))
+        listed = ("flatPhrase", x_in_s, "and", ("flatPhrase", ("sym", "every"), y_in_t))
+        for expr, expected in (
+            (("flatPhrase", ("sym", "for"), "every", listed, ",", ("∧", a, b)), "for every x ∈ S and every y ∈ T , "),
+            (("flatPhrase", ("sym", "for"), "every", ("term", "x"), "and", "every", ("term", "y"), ",", ("∧", a, b)),
+             "for every x and every y , "),
+            (("flatPhrase", ("sym", "there"), "exist", x_in_s, "and", y_in_t, "such", "that", ("∧", a, b)),
+             "there exist x ∈ S and y ∈ T such that "),
+            *((("flatPhrase", ("sym", word), x_in_s, "and", y_in_t, ",", ("∧", a, b)), f"{word} x ∈ S and y ∈ T , ")
+              for word in ("for", "there", "every", "each", "all", "some", "any", "no", "almost", "infinitely")),
+            (("flatPhrase", ("sym", "if"), a, ",", "then", ("∧", a, b)), "if a = 0 , then "),
+            (("∧", ("app", "and_elim", "x"), ("∧", a, b)), r"and\_elim x , "),
+            (("app", "f", "order", ("paren", ("∧", a, b))), "f order ( ")):
+            raw, tree = LogicInWordsTests._build(expr)
+            with self.subTest(raw.decode()):
+                self.assertEqual(" ".join(sentence(formula_tex(tree, raw))).rstrip(" )"), f"{expected}a = 0 and b = 0")
+
+    def test_a_forall_or_an_arrow_that_makes_a_type_keeps_its_sign(self) -> None:
+        """Each of the two also makes types. It prints in words only where a claim stands, and the type of a variable
+        that begins with one keeps its colon."""
+        from render.source_math import divide, formula_tex
+        a, b = ("=", "a", "0"), ("=", "b", "0")
+        family = ("quant", "∀", (("typed", ("m",), "ℕ"),), ("→", ("app", "Fin", "m"), "Bool"))
+        every = ("quant", "∀", ("x",), ("app", "P", "x"))
+        for expr, expected in (
+            # The type of a variable. Lean marks the last three as propositions.
+            (("quant", "∃", (("typed", ("F",), family),), a), "there is F:(∀m:ℕ,Finm→Bool) such that a=0"),
+            (("quant", "∀", (("typed", ("F",), ("paren", family)),), a), "for every F:(∀m:ℕ,Finm→Bool), a=0"),
+            (("quant", "∃", (("typed", ("F",), ("paren", ("quant", "∀", (
+                ("explicitBinder", ("m",), "ℕ"), ("explicitBinder", ("n",), "ℤ")), ("app", "Fin", "m")))),), a),
+             "there is F:(∀(m:ℕ)(n:ℤ),Finm) such that a=0"),
+            (("setBuilderTyped", ("F",), family, ("∧", a, b), "|", "comma"), "{F:(∀m:ℕ,Finm→Bool)|a=0 and b=0}"),
+            (("ascribe", "F", family), "(F:∀m:ℕ,Finm→Bool)"),
+            (("quant", "∀", (("typed", ("h",), every),), a), "for every h:(∀x,Px), a=0"),
+            (("quant", "∀", (("typed", ("h",), ("propArrow", "P", ("propArrow", "Q", "R"))),), a),
+             "for every h:P→Q→R, a=0"),
+            (("quant", "∃", (("typed", ("h",), ("quant", "∀", ("x",), ("propArrow", "P", "Q"))),), a),
+             "there is h:(∀x,P→Q) such that a=0"),
+            # What an arrow between types joins, an argument, a side of an equation, and the value of a function.
+            (("→", ("paren", family), "β"), "(∀m:ℕ,Finm→Bool)→β"),
+            (("∧", ("=", ("app", "card", ("paren", family)), "4"), a), "card(∀m:ℕ,Finm→Bool)=4 and a=0"),
+            (("∧", ("=", ("#", ("paren", family)), "4"), a), "#(∀m:ℕ,Finm→Bool)=4 and a=0"),
+            (("∧", ("=", "p", ("paren", every)), ("=", "q", ("paren", ("propArrow", "P", "Q")))),
+             "p=(∀x,Px) and q=(P→Q)"),
+            (("∧", ("=", "p", ("paren", ("fun", ("term", "x"), every))), a), "p=(funx↦∀x,Px) and a=0"),
+            (("∧", ("=", "p", ("paren", ("as", "quant", ("flatPhrase", ("sym", "fun"), ("as", "quant", (
+                "flatPhrase", "x", "=>", every)))))), a), "p=(funx=>∀x,Px) and a=0"),
+            (("∧", ("=", ("bigSym", "⨆", "i", ("paren", every)), "p"), a), "⨆i(∀x,Px)=p and a=0"),
+            (("=", "p", ("match", "x", ("0", every), ("_", "q"))), "p=matchxwith|0=>(∀x,Px)|_=>q"),
+            # A term in a form of words that a book declares.
+            (("flatPhrase", ("sym", "for"), "every", ("term", "F"), ":", ("term", family), ",", a),
+             "foreveryF:(∀m:ℕ,Finm→Bool),a=0"),
+            # The body of a sum or a product of types, but not what a claim in it says.
+            *((("quant", sign, (("typed", ("k",), "ℕ"),), family), f"{sign}k:ℕ,∀m:ℕ,Finm→Bool") for sign in "ΣΠ"),
+            (("quant", "Σ", (("typed", ("k",), "ℕ"),), ("setBuilder", "x", "S", every)), "Σk:ℕ,{x∈S|for every x, Px}"),
+            # A type that stands alone, as the checker writes one that Lean has read.
+            (("as", "group", family), "∀m:ℕ,Finm→Bool"),
+            # Claims.
+            (("quant", "∃", ("y",), every), "there is y such that for every x, Px"),
+            (("∧", ("=", "p", ("paren", ("quant", "∃", ("y",), every))), a),
+             "p=(there is y such that for every x, Px) and a=0"),
+            *((("=", "p", ("paren", ("quant", sign, ("x",), every))), f"p=({shown}x,for every x, Px)")
+              for sign, shown in (("∃!", "∃!"), ("∀ᶠ", "∀f"), ("∃ᶠ", "∃f"))),
+            (("setBuilder", "x", "S", ("propArrow", "P", every)), "{x∈S|if P, then for every x, Px}"),
+            (("app", "f", ("flatPhrase", ("sym", "‹"), ("term", every), "›")), "f‹for every x, Px›"),
+        ):
+            raw, tree = self._build(expr)
+            with self.subTest(raw.decode()):
+                self.assertEqual(visible_text(HtmlMarkup().resolve(
+                    "\x000\x00", Typeset((Request(formula_tex(tree, raw), False),), (raw.decode(),)))), expected)
+        # Half of a divided equation between types is no claim, though it stands alone.
+        raw, tree = self._build(("=", ("paren", family), "β"))
+        half, _ = divide(tree, raw.index(b"="))
+        self.assertEqual(sentence(formula_tex(half, raw, whole=tree)), as_typed(raw[:raw.index(b" =")]))
+
+    def test_a_formula_that_stands_for_a_type_keeps_the_signs_that_make_one(self) -> None:
+        """In `Define family : ∀ m : ℕ, …` only the document says so, by the formula's role, where Lean has not read the
+        text. A claim in the type still prints in words."""
+        family = ("quant", "∀", (("typed", ("m",), "T"),), ("→", ("app", "F", "m"), "U"))
+        table = load_table("FormulaKinds", TRADITIONAL_TABLE)
+        for expr, as_a_type, as_a_term in (
+            (family, "∀ m : T , F m → U", "for every m ∈ T , F m → U"),
+            (("paren", family), "( ∀ m : T , F m → U )", "( for every m ∈ T , F m → U )"),
+            (("quant", "∀", ("n",), family), "∀ n , ∀ m : T , F m → U",
+             "for every n , for every m ∈ T , F m → U"),
+            (("setBuilder", "x", "S", ("∧", "P", ("quant", "∀", ("y",), "Q"))),
+             "{ x ∈ S | P and for every y , Q }", "{ x ∈ S | P and for every y , Q }")):
+            raw, tree = self._build(expr)
+            with self.subTest(raw.decode()):
+                self.assertEqual(" ".join(printed_with(table, "type")(raw, tree)), as_a_type)
+                self.assertEqual(" ".join(printed_with(table)(raw, tree)), as_a_term)
+
+    def test_a_comma_or_a_bracket_of_a_term_parts_no_claims(self) -> None:
+        """So a formula with one beside its signs of logic still prints in words."""
+        from render.source_math import formula_tex, Replacement
+        a = ("=", "a", "0")
+        for expr, expected in (
+            (("quant", "∀", "x", ("=", "x", ("bigSym", "⨁", "j", "y"))), "for every x, x=⨁jy"),
+            (("quant", "∀", "x", ("=", "x", ("as", "quant", ("flatPhrase", ("sym", "∑ᶠ"), ("term", "j"), ",", "y")))),
+             "for every x, x=∑fj,y"),
+            (("∧", ("=", ("inner", "u", "v"), "0"), a), "⟪u,v⟫=0 and a=0"),
+            (("∧", ("∈", "x", ("flatPhrase", ("sym", "("), ("term", "u"), ",", ("term", "v"), "]")), a),
+             "x∈(u,v] and a=0"),
+            (("∧", ("∈", "x", ("flatPhrase", ("sym", "trays("), ("term", "M"), ")")), a), "x∈trays(M) and a=0"),
+            (("∧", ("app", "f", ("flatPhrase", ("sym", "("), ")")), a), "f() and a=0"),
+            (("∧", ("∈", "p", ("flatPhrase", "R", ("sym", "[X]"))), a), "p∈R[X] and a=0"),
+            (("∧", a, ("=", "y", ("flatPhrase", ("sym", "e^("), ("term", "x"), ")"))), "a=0 and y=ex"),
+            (("∧", ("=", ("flatPhrase", ("sym", "span{"), ("term", "x"), "|", ("∧", "P", "Q"), "}"), "V"), a),
+             "span{x|P and Q}=V and a=0"),
+            (("∧", ("∈", "z", ("setBuilderTyped", ("x", "y"), "T", ("∧", "P", "Q"), "|", "comma")), a),
+             "z∈{x,y∈T|P and Q} and a=0"),
+            (("flatPhrase", ("sym", "for"), "every", ("term", "x"), ",", ("term", "y"), "∈", ("term", "S"), ",",
+              ("∧", "P", "Q")), "foreveryx,y∈S,P and Q"),
+        ):
+            raw, tree = self._build(expr)
+            with self.subTest(raw.decode()):
+                self.assertEqual(visible_text(HtmlMarkup().resolve(
+                    "\x000\x00", Typeset((Request(formula_tex(tree, raw), False),), (raw.decode(),)))), expected)
+        # What a rule of notation sets is one term, whatever it was typed as.
+        raw, tree = self._build(("∧", ("=", "x", ("app", "f", ("paren", ("∧", "P", "Q")))), a))
+        rule = {part.span: Replacement("Z", "a rule") for part in compounds(tree) if part.node_kind == "app"}
+        self.assertEqual(" ".join(sentence(formula_tex(tree, raw, rule))), "x = Z and a = 0")
+        # A comma among the words of a claim may part two, whether a name or a symbol begins it.
+        for subject in ("K", ("sym", "ℝ")):
+            claim = ("flatPhrase", subject, ",", "with", ("term", "x"), ",", "is", "a", "field")
+            raw, tree = self._build(("∧", claim, a))
+            with self.subTest(raw.decode()):
+                self.assertEqual(sentence(formula_tex(tree, raw)), as_typed(raw))
+
+    def test_the_pieces_of_a_form_the_slots_of_a_set_and_the_comma_of_a_range(self) -> None:
+        """The words after a term are pieces of its form, though the checker writes them as a group of their own. What
+        begins with a term or a bracket is one piece, and so is all that follows a word."""
+        def texts(nodes: Sequence[FormulaNode], raw: bytes) -> tuple[str, ...]:
+            return tuple(raw[node.span.start:node.span.stop].decode() for node in nodes)
+
+        expr: object
+        words: tuple[object, ...]
+        prime = ("flatPhrase", ("sym", "is"), "prime")
+        for expr, expected in (
+            (("flatPhrase", "x", prime), ("x", "is", "prime")),
+            (("flatPhrase", ("sym", "ℝ"), prime), ("ℝ", "is", "prime")),
+            (("flatPhrase", "x", ("flatPhrase", ("sym", "∈"), ("term", "S"))), ("x", "∈", "S")),
+            (("flatPhrase", "x", ("flatPhrase", "y", prime)), ("x", "y is prime")),
+            (("flatPhrase", "x", ("flatPhrase", ("sym", "("), ("term", "y"), ")")), ("x", "( y )")),
+            (("flatPhrase", "x", ("flatPhrase", ("sym", "count("), ("term", "y"), ")")), ("x", "count( y )")),
+            (("flatPhrase", ("sym", "a"), prime), ("a", "is prime")),
+            (("flatPhrase", ("sym", "Γ("), prime), ("Γ(", "is prime")),
+            (("flatPhrase", "K", ",", "with", ("flatPhrase", ("sym", "-"), ("term", "x")), ",", prime),
+             ("K", ",", "with", "- x", ",", "is", "prime")),
+            (("fun", "x", ("term", "y")), ("fun", "x", "↦", "y")),
+            (("as", "quant", ("flatPhrase", ("sym", "λ"), ("as", "quant", ("flatPhrase", "x", "↦", ("term", "y"))))),
+             ("λ", "x", "↦", "y")),
+            (("app", "f", ("fun", "x", ("term", "y"))), ("f", "fun x ↦ y")),
+        ):
+            raw, tree = self._build(expr)
+            assert isinstance(tree, CompoundNode)
+            with self.subTest(raw.decode()):
+                self.assertEqual(texts(pieces(tree, raw), raw), expected)
+
+        x, y = ("term", "x"), ("term", "y")
+        # A form ends in a slot, whatever symbol stands in it.
+        for expr in (("fun", x, ("sym", "top")), ("flatPhrase", ("sym", "if"), x, "then", y, "else", ("sym", "top"))):
+            raw, tree = self._build(expr)
+            with self.subTest(raw.decode()):
+                last = forms(tree, raw)[tree.span].rest[-1]
+                assert isinstance(last, Slot)
+                self.assertEqual(texts(last.terms, raw), ("top",))
+
+        for words, slots in (
+            (("{", x, "|", y, "}"), (("x",), ("y",))), (("{", x, "//", y, "}"), (("x",), ("y",))),
+            (("span{", x, "∈", "S", "|", y, "}"), (("x", "∈", "S"), ("y",))),
+            (("span", "{", x, "|", y, "}"), (("x",), ("y",))),
+            (("{", x, "}"), None), (("{", "|", x, "|", "}"), None), (("(", x, "|", y, ")"), None),
+            (("{", x, "|", y, "}", "+"), None), (("(", x, "|", y, "}"), None),
+        ):
+            raw, tree = self._build(("flatPhrase", ("sym", words[0]), *words[1:]))
+            assert isinstance(tree, CompoundNode)
+            form = set_form(tree, raw)
+            with self.subTest(raw.decode()):
+                self.assertEqual(None if form is None else tuple(texts(part.terms, raw) for part in form.rest
+                                                                 if isinstance(part, Slot)), slots)
+
+        for words, has_range in (
+            (("∑ᶠ", x, ",", y), True), (("ℝ", ",", x), False), (("(", x, ",", y, ")"), False),
+            (("if", x, ",", y), False), (("∃", x, ",", y), False), (("∑ᶠ", x, y), False),
+        ):
+            raw, tree = self._build(("flatPhrase", ("sym", words[0]), *words[1:]))
+            assert isinstance(tree, CompoundNode)
+            comma = range_comma(tree, raw)
+            with self.subTest(raw.decode()):
+                self.assertEqual(() if comma is None else texts((comma,), raw), (",",) if has_range else ())
+
+    @classmethod
+    def _node_to_json(cls, node: FormulaNode, offset: int) -> JsonObj:
+        span: JsonObj = {"start": node.span.start + offset, "end": node.span.stop + offset}
+        if isinstance(node, IdentNode):
+            return {"kind": "ident", "span": span, "name": node.name, "quoted": node.quoted, "inTactic": node.in_tactic}
+        if isinstance(node, NumNode):
+            return {"kind": "num", "span": span}
+        if isinstance(node, SymbolNode):
+            return {"kind": "symbol", "span": span, "role": node.role, "prec": node.prec}
+        if isinstance(node, WhitespaceNode):
+            return {"kind": "whitespace", "span": span}
+        assert isinstance(node, CompoundNode)
+        return {"kind": "node", "span": span, "nodeKind": node.node_kind, "op": node.op, "prec": node.prec,
+                "children": [cls._node_to_json(c, offset) for c in node.children]}
+
+    @classmethod
+    def _page_document(cls, *, suppose: object, statement: object, claim: object, set_builder: object) -> JsonObj:
+        """Build a valid `arta-render-doc/1` page holding a supposition, a statement, a closed claim,
+        and a set-builder condition, so full-page HTML/MathML and LaTeX assembly can be tested end to end."""
+        buf = bytearray()
+
+        def add(text: str) -> tuple[int, int]:
+            start = len(buf)
+            buf.extend(text.encode("utf-8"))
+            return start, len(buf)
+
+        def ws(text: str) -> JsonObj:
+            s, e = add(text)
+            return {"kind": "whitespace", "span": {"start": s, "end": e}}
+
+        def formula_inline(expr: object, role: str) -> JsonObj:
+            raw, tree = cls._build(expr)
+            offset = len(buf)
+            buf.extend(raw)
+            return {"kind": "formula", "role": role, "display": None,
+                    "span": {"start": offset, "end": len(buf)}, "tree": cls._node_to_json(tree, offset)}
+
+        def prose_inline(text: str) -> JsonObj:
+            s, e = add(text)
+            return {"kind": "prose", "span": {"start": s, "end": e}}
+
+        res_start = len(buf)
+        parts: list[JsonObj] = []
+        h_s, h_e = add("Theorem 1.1 demo")
+        parts.append({"kind": "heading", "lead": "Theorem", "span": {"start": h_s, "end": h_e},
+                      "inline": [{"kind": "prose", "span": {"start": h_s, "end": h_e}}]})
+        parts.append(ws("\n  "))
+        sup_s = len(buf)
+        sup_inlines = [prose_inline("Suppose "), formula_inline(suppose, "term")]
+        parts.append({"kind": "statementClause", "clauseKind": "preamble", "indent": 2, "isListItem": False,
+                      "justification": None, "label": None, "span": {"start": sup_s, "end": len(buf)},
+                      "inline": sup_inlines})
+        parts.append(ws("\n  "))
+        st_s = len(buf)
+        st_inlines = [prose_inline("Then "), formula_inline(statement, "term")]
+        parts.append({"kind": "statementClause", "clauseKind": "conclusion", "indent": 2, "isListItem": False,
+                      "justification": None, "label": None, "span": {"start": st_s, "end": len(buf)},
+                      "inline": st_inlines})
+        parts.append(ws("\n"))
+        ph_s, ph_e = add("Proof")
+        parts.append({"kind": "proofHeader", "headerKind": "proof", "indent": 0, "span": {"start": ph_s, "end": ph_e},
+                      "inline": [{"kind": "prose", "span": {"start": ph_s, "end": ph_e}}]})
+        parts.append(ws("\n  "))
+        cl_s = len(buf)
+        cl_inlines = [prose_inline("We claim that "), formula_inline(claim, "term")]
+        cl_ws = ws("\n    ")
+        sub_s = len(buf)
+        sub_inlines = [prose_inline("Then "), formula_inline(claim, "term")]
+        sub_step: JsonObj = {"kind": "proofStep", "aligned": False, "indent": 4, "justification": None,
+                             "relation": None, "span": {"start": sub_s, "end": len(buf)},
+                             "inline": sub_inlines, "children": []}
+        parts.append({"kind": "proofStep", "aligned": False, "indent": 2, "justification": None, "relation": None,
+                      "span": {"start": cl_s, "end": len(buf)}, "inline": cl_inlines, "children": [cl_ws, sub_step]})
+        parts.append(ws("\n  "))
+        sb_s = len(buf)
+        sb_inlines = [prose_inline("Then "), formula_inline(set_builder, "term"), prose_inline(", as desired")]
+        parts.append({"kind": "proofStep", "aligned": False, "indent": 2, "justification": None, "relation": None,
+                      "span": {"start": sb_s, "end": len(buf)}, "inline": sb_inlines, "children": []})
+        res_end = len(buf)
+        raw_bytes = bytes(buf)
+        result_el: JsonObj = {
+            "kind": "result", "disclosures": [], "span": {"start": res_start, "end": res_end},
+            "text": raw_bytes.decode("utf-8"), "parts": parts,
+            "metadata": {"anchor": "LogicPage-demo", "citedPremise": None, "conventions": [],
+                         "declKind": "theorem", "fullName": "LogicPage.demo", "line": 1, "module": "_stdin",
+                         "ref": "1.1", "selectors": ["LogicPage.demo", "demo", "1.1"], "shortName": "demo",
+                         "title": None},
+        }
+        return {"schema": "arta-render-doc/1", "module": "_stdin", "namespace": "LogicPage",
+                "sourceLabel": "logic_page.lean", "sourceBytes": len(raw_bytes),
+                "sourceSha256": hashlib.sha256(raw_bytes).hexdigest(), "elements": [result_el]}
+
+    def test_page_across_statements_suppositions_claims_and_set_builders(self) -> None:
+        """Full HTML (real Temml MathML) and LaTeX pages render logic in words and slashed negations
+        across statements, suppositions, closed claims, and set-builder conditions, with `finalize` passing."""
+        from render.leaf_tex import SLASHED_RELATIONS
+        expected_glyphs = {
+            "=": "≠", "∈": "∉", "∣": "∤", "⊆": "⊈", "⊇": "⊉",
+            "⊂": "⊄", "⊃": "⊅", "<": "≮", ">": "≯", "≤": "≰", "≥": "≱",
+        }
+        # Page covering supposition, statement, closed claim, and set-builder condition with nested connectives
+        # and slashed negations.
+        doc_json = self._page_document(
+            suppose=("∧", ("=", "a", "b"), ("¬", ("paren", ("<", "a", "c")))),
+            statement=("↔", ("paren", ("∨", ("paren", ("∧", "P", "Q")), "R")), ("∧", "S", ("paren", ("∨", "T", "U")))),
+            claim=("∨", ("paren", ("∧", ("=", "a", "b"), ("¬", ("paren", ("<", "a", "c"))))), ("=", "b", "c")),
+            set_builder=("=",
+                         ("setBuilder", "x", "S",
+                          ("∨", ("paren", ("∧", ("=", "x", "a"), ("¬", ("paren", ("∣", "2", "x"))))), ("=", "x", "b"))),
+                         ("setBuilder", "x", "S",
+                          ("∧", ("=", "x", "a"), ("∧", ("¬", ("<", "x", "b")), ("¬", ("≤", "x", "c")))))),
+        )
+        # Real Temml web page (verifies finalize + zero fallbacks + visible text).
+        parsed_doc = parse_document(json.dumps(doc_json))
+        out = render([PageInput(parsed_doc, PurePosixPath("logic.html"), "Logic", DRAFT)], PresentationOptions())
+        self.assertEqual(out.status, "rendered", out.errors)
+        html_page = out.files[PurePosixPath("logic.html")]
+        main_html = html_page[html_page.index("<main"):]
+        self.assertNotIn("lean-fallback", main_html)
+        self.assertIn('<details class="claim"', main_html)
+        vis = " ".join(visible_text(main_html).split())
+        self.assertIn("Suppose a=b and a≮c", vis)
+        self.assertIn("Then (either both P and Q, or R) if and only if both S and either T or U", vis)
+        self.assertIn("We claim that either both a=b and a≮c, or b=c", vis)
+        self.assertIn("{x∈S|either both x=a and 2∤x, or x=b}={x∈S|x=a, x≮b and x≰c}", vis)
+        self.assertNotIn("a≥c", vis)
+        # Full LaTeX page (verifies finalize + exact TeX words and slashed macros).
+        latex_page = printed_page(parsed_doc, DRAFT)
+        latex_body = latex_page[latex_page.index("\\begin{document}"):]
+        latex_plain = re.sub(r"\\artabreak(?:between|inside|name)? |\\artanobreak ", "", latex_body)
+        self.assertIn(r"a = b \text{ and } a \nless c", latex_plain)
+        self.assertIn(r"( \text{either }\text{both }P \text{ and } Q \text{, or } R ) \text{ if and only if } \text{both }S \text{ and } \text{either }T \text{ or } U", latex_plain)
+        self.assertIn(r"\text{either }\text{both }a = b \text{ and } a \nless c \text{, or } b = c", latex_plain)
+        self.assertIn(r"\text{either }\text{both }x = a \text{ and } 2 \nmid x \text{, or } x = b", latex_plain)
+        self.assertIn(r"x = a \text{, } x \nless b \text{ and } x \nleq c", latex_plain)
+        self.assertNotIn(r"\ge", latex_body)
+
+        # Page test for every row of item 1 (and, or, iff, 3-item lists, both…and / either…or, ambiguous fallback)
+        # and item 3 first bullet (all 11 slashed relations with and without parens).
+        rows: list[tuple[str, object, str, str]] = [
+            ("and", ("∧", "P", "Q"), "Then P and Q", r"P \text{ and } Q"),
+            ("or", ("∨", "P", "Q"), "Then P or Q", r"P \text{ or } Q"),
+            ("iff", ("↔", "P", "Q"), "Then P if and only if Q", r"P \text{ if and only if } Q"),
+            ("and3", ("∧", "P", ("∧", "Q", "R")), "Then P, Q and R", r"P \text{, } Q \text{ and } R"),
+            ("or3", ("∨", "P", ("∨", "Q", "R")), "Then P, Q or R", r"P \text{, } Q \text{ or } R"),
+            ("eitherBoth", ("∨", ("paren", ("∧", "P", "Q")), "R"),
+             "Then either both P and Q, or R", r"\text{either }\text{both }P \text{ and } Q \text{, or } R"),
+            ("bothEither", ("∧", ("paren", ("∨", "P", "Q")), "R"),
+             "Then both either P or Q, and R", r"\text{both }\text{either }P \text{ or } Q \text{, and } R"),
+            ("ambigKept", ("∨", ("∧", "P", ("∧", "Q", "R")), "S"),
+             "Then P∧Q∧R∨S", r"P \mathrel{\land} Q \mathrel{\land} R \mathrel{\lor} S"),
+        ]
+        for rel, macro in SLASHED_RELATIONS.items():
+            glyph = expected_glyphs[rel]
+            rows.append((f"not_{rel}_parens", ("¬", ("paren", (rel, "a", "b"))), f"Then a{glyph}b", f"a {macro} b"))
+            rows.append((f"not_{rel}_bare", ("¬", (rel, "a", "b")), f"Then a{glyph}b", f"a {macro} b"))
+
+        for label, expr, expected_html_vis, expected_latex in rows:
+            with self.subTest(row=label):
+                row_doc = self._page_document(suppose=expr, statement=expr, claim=expr,
+                                              set_builder=("setBuilder", "x", "S", expr))
+                row_parsed = parse_document(json.dumps(row_doc))
+                row_out = render([PageInput(row_parsed, PurePosixPath("r.html"), "R", DRAFT)], PresentationOptions())
+                self.assertEqual(row_out.status, "rendered", row_out.errors)
+                row_main = row_out.files[PurePosixPath("r.html")]
+                row_main = row_main[row_main.index("<main"):]
+                self.assertNotIn("lean-fallback", row_main)
+                row_vis = " ".join(visible_text(row_main).split())
+                self.assertIn(expected_html_vis, row_vis)
+                row_latex = printed_page(row_parsed, DRAFT)
+                self.assertIn(expected_latex, row_latex[row_latex.index("\\begin{document}"):])
+
+    def test_existing_fixtures_render_logic_in_words_with_zero_kept_signs(self) -> None:
+        """Checker-generated fixtures render all connectives in words across HTML and LaTeX pages,
+        with zero kept connective signs across the entire fixture corpus."""
+        from render.source_math import formula_tex
+
+        def walk_trees(obj: object) -> list[FormulaNode]:
+            if isinstance(obj, FormulaInline):
+                return [obj.tree]
+            if isinstance(obj, get_args(FormulaNode)):
+                return [obj]
+            if isinstance(obj, (tuple, list)):
+                return [t for item in obj for t in walk_trees(item)]
+            if hasattr(obj, "__dataclass_fields__"):
+                return [t for f in obj.__dataclass_fields__ for t in walk_trees(getattr(obj, f))]
+            return []
+
+        kept_total = 0
+        for fixture_path in sorted(FIXTURES.glob("*.json")):
+            doc = parse_document(fixture_path.read_bytes())
+            for tree in walk_trees(doc.elements):
+                kept_total += len(kept_signs(formula_tex(tree, doc.raw)))
+        self.assertEqual(kept_total, 0)
+
+        for name, expected_snippets in (
+            ("claims", ("n=0 or 1≤n", "n=0 if and only if n+n=0")),
+            ("with_clause", ("x⋄y=x or x⋄y=y",
+                             "True if and only if both (Nat,withthechoiceu⋄v=u,isachoosingset) and 0=0",
+                             "if and only if both (Nat,withthechoiceu⋄v=u,isachoosingset) and 0=0")),
+            ("words_in_formulas", ("aisadouble if and only if aisadouble",
+                                   "0=0 and for every a∈ℕ,",
+                                   "there is k∈ℕ such that n=k+k",
+                                   "a=a or (thereexistsauniqueb∈Natsuchthatb=a)",
+                                   "0<n if and only if nisapositivenumber")),
+            ("formula_kinds", (" and ",)),
+        ):
+            with self.subTest(fixture=name):
+                doc = parsed(name)
+                out = render([PageInput(doc, PurePosixPath(f"{name}.html"), name, DRAFT)], PresentationOptions())
+                self.assertEqual(out.status, "rendered", out.errors)
+                html_page = out.files[PurePosixPath(f"{name}.html")]
+                main_html = html_page[html_page.index("<main"):]
+                self.assertNotIn("lean-fallback", main_html)
+                vis = " ".join(visible_text(main_html).split())
+                for snippet in expected_snippets:
+                    self.assertIn(snippet, vis)
+                built(name, latex=True)
+
+    def test_copula_negation_and_page(self) -> None:
+        """Negating a phrase with a copula inserts `not` after the copula (`f is not integrable`);
+        a word phrase without a copula falls back to `it is not the case that …`;
+        `token_check` accounts for every word."""
+        from render import source_math
+        from render.token_check import DroppedToken
+
+        cases: tuple[tuple[str, object, str, str], ...] = (
+            ("isIntegrableParens", ("¬", ("paren", ("phrase", "f", "is", "integrable"))),
+             r"f \text{ is not } \mathrm{integrable}", "f is not integrable"),
+            ("isIntegrableBare", ("¬", ("phrase", "f", "is", "integrable")),
+             r"f \text{ is not } \mathrm{integrable}", "f is not integrable"),
+            ("isAbelian", ("¬", ("paren", ("phrase", "G", "is", "abelian"))),
+             r"G \text{ is not } \mathrm{abelian}", "G is not abelian"),
+            ("isADouble", ("¬", ("paren", ("phrase", "a", "is", "a", "double"))),
+             r"a \text{ is not } \mathrm{a} \; \mathrm{double}", "a is not adouble"),
+            ("flatPositiveNumber", ("¬", ("paren", ("flatPhrase", "n", "is", "a", "positive", "number"))),
+             r"n \text{ is not } \mathrm{a} \; \mathrm{positive} \; \mathrm{number}", "n is not apositivenumber"),
+            ("areOrthogonal", ("¬", ("paren", ("phrase", "u", "are", "orthogonal"))),
+             r"u \text{ are not } \mathrm{orthogonal}", "u are not orthogonal"),
+            ("hyphenated", ("¬", ("paren", ("phrase", "V", "is", "finite-dimensional"))),
+             r"V \text{ is not } \text{finite-dimensional}", "V is not finite-dimensional"),
+            ("operandSubject", ("¬", ("paren", ("phrase", "∅", "is", "nonempty"))),
+             r"\emptyset \text{ is not } \mathrm{nonempty}", "∅ is not nonempty"),
+            ("parenSubject", ("¬", ("paren", ("phrase", ("paren", ("-", "T", "I")), "is", "invertible"))),
+             r"( T - \artanobreak I ) \text{ is not } \mathrm{invertible}", "(T−I) is not invertible"),
+            ("withClausePhrase",
+             ("¬", ("paren", ("withPhrase", "Nat", " the choice ", ("=", "u", "v"), "is", "a", "choosing", "set"))),
+             r"\mathrm{Nat} , \mathrm{with}  \; \mathrm{the} \; \mathrm{choice} \;  u = \artabreak v , \text{ is not } \mathrm{a} \; \mathrm{choosing} \; \mathrm{set}",
+             "Nat,withthechoiceu=v, is not achoosingset"),
+            # Words without a copula fall back to `it is not the case that …`.
+            ("noCopulaConverges", ("¬", ("paren", ("phrase", "f", "converges"))),
+             r"\text{it is not the case that }f \; \mathrm{converges}",
+             "it is not the case that fconverges"),
+            ("noCopulaBareConverges", ("¬", ("phrase", "f", "converges")),
+             r"\text{it is not the case that }f \; \mathrm{converges}",
+             "it is not the case that fconverges"),
+            ("noCopulaSpans", ("¬", ("paren", ("phrase", "v", "spans", ("app", "U")))),
+             r"\text{it is not the case that }( v \; \mathrm{spans} \; U )",
+             "it is not the case that (vspansU)"),
+            ("noCopulaHasDegree", ("¬", ("paren", ("phrase", "p", "has", "degree", ("app", "m")))),
+             r"\text{it is not the case that }( p \; \mathrm{has} \; \mathrm{degree} \; m )",
+             "it is not the case that (phasdegreem)"),
+        )
+        for name, expr, expected_tex, expected_vis in cases:
+            raw, tree = self._build(expr)
+            with self.subTest(name):
+                tex = source_math.formula_tex(tree, raw)
+                self.assertEqual(tex, expected_tex)
+                html_out = HtmlMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertNotIn("lean-fallback", html_out)
+                self.assertEqual(visible_text(html_out), expected_vis)
+                latex_out = LatexMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertEqual(latex_out, f"${tex}$")
+                for c_raw, c_tree in with_a_comment(tree, raw):
+                    self.assertEqual(source_math.formula_tex(c_tree, c_raw).count(r"\artacomment{/-{} why -{}/}"), 1)
+
+        # Already-negated phrases (`f is not integrable`, `f does not converge`) are NOT double-negated by copula.
+        already_raw, already_tree = self._build(("¬", ("paren", ("phrase", "f", "is", "not", "integrable"))))
+        assert isinstance(already_tree, CompoundNode)
+        self.assertIsNone(source_math.decide_copula_negation(already_tree, already_raw))
+        self.assertNotIn("is not not", source_math.formula_tex(already_tree, already_raw))
+        does_raw, does_tree = self._build(("¬", ("paren", ("phrase", "f", "does", "not", "converge"))))
+        assert isinstance(does_tree, CompoundNode)
+        self.assertIsNone(source_math.decide_copula_negation(does_tree, does_raw))
+
+        # `token_check` refuses dropped `not` or unlisted signs in `COPULA_NEGATION`.
+        c_raw, c_tree = self._build(("¬", ("paren", ("phrase", "f", "is", "integrable"))))
+        for bad_tex in (r"\mathrm{is}", r"\text{ is }"):
+            with self.subTest(bad_tex=bad_tex), \
+                    patch.object(source_math, "COPULA_NEGATIONS", {**token_check.COPULA_NEGATIONS, "is": bad_tex}), \
+                    self.assertRaises(DroppedToken) as raised:
+                source_math.formula_tex(c_tree, c_raw)
+            self.assertIn("negation did not insert 'not' after its copula", str(raised.exception))
+        for sign in ("¬", "(", ")"):
+            place = token_check.COPULA_NEGATION
+            with self.subTest(sign=sign), \
+                    patch.object(source_math, "COPULA_NEGATION", replace(place, signs=place.signs - {sign})), \
+                    self.assertRaises(DroppedToken) as raised:
+                source_math.formula_tex(c_tree, c_raw)
+            self.assertEqual((raised.exception.reason, raised.exception.written),
+                             (f"no sign of the place {place.name!r}", sign))
+
+        # Full-page HTML/MathML and LaTeX test across suppositions, statements, closed claims, and set-builder.
+        cop_expr = ("¬", ("paren", ("phrase", "f", "is", "integrable")))
+        noncop_expr = ("¬", ("paren", ("phrase", "f", "converges")))
+        doc_json = self._page_document(
+            suppose=("∧", cop_expr, ("¬", ("paren", ("phrase", "G", "is", "abelian")))),
+            statement=("∨", cop_expr, noncop_expr),
+            claim=("¬", ("paren", ("phrase", "u", "are", "orthogonal"))),
+            set_builder=("setBuilder", "f", "S", ("∧", cop_expr, noncop_expr)),
+        )
+        parsed_doc = parse_document(json.dumps(doc_json))
+        out = render([PageInput(parsed_doc, PurePosixPath("copula.html"), "Copula", DRAFT)], PresentationOptions())
+        self.assertEqual(out.status, "rendered", out.errors)
+        main_html = out.files[PurePosixPath("copula.html")]
+        main_html = main_html[main_html.index("<main"):]
+        self.assertNotIn("lean-fallback", main_html)
+        self.assertIn('<details class="claim"', main_html)
+        vis = " ".join(visible_text(main_html).split())
+        self.assertIn("Suppose f is not integrable and G is not abelian", vis)
+        self.assertIn("Then f is not integrable or it is not the case that fconverges", vis)
+        self.assertIn("We claim that u are not orthogonal", vis)
+        self.assertIn("{f∈S|f is not integrable and it is not the case that fconverges}", vis)
+        latex_page = printed_page(parsed_doc, DRAFT)
+        latex_body = latex_page[latex_page.index("\\begin{document}"):]
+        latex_plain = re.sub(r"\\artabreak(?:between|inside|name)? |\\artanobreak ", "", latex_body)
+        self.assertIn(r"f \text{ is not } \mathrm{integrable} \text{ and } G \text{ is not } \mathrm{abelian}", latex_plain)
+        self.assertIn(r"f \text{ is not } \mathrm{integrable} \text{ or } \text{it is not the case that }f \; \mathrm{converges}", latex_plain)
+        self.assertIn(r"u \text{ are not } \mathrm{orthogonal}", latex_plain)
+
+    def test_negated_existential_and_page(self) -> None:
+        """`¬∃ x, φ` and `¬ (∃ x, φ)` print `there is no x such that φ` via `decide_negated_existential`,
+        preserving scope parentheses when followed by an infix operator; `token_check` accounts for each word."""
+        from render import source_math
+        from render.token_check import DroppedToken
+
+        cases: tuple[tuple[str, object, str, str], ...] = (
+            ("bareSimple", ("¬", ("quant", "∃", ("x",), ("app", "P", "x"))),
+             r"\text{there is no }x \text{ such that } P \, x", "there is no x such that Px"),
+            ("parenSimple", ("¬", ("paren", ("quant", "∃", ("x",), ("app", "P", "x")))),
+             r"\text{there is no }x \text{ such that } P \, x", "there is no x such that Px"),
+            ("typedBinder", ("¬", ("quant", "∃", (("typed", ("x",), "ℝ"),), ("<", "x", "0"))),
+             r"\text{there is no }x \in \mathbb{R} \text{ such that } x < 0",
+             "there is no x∈ℝ such that x<0"),
+            ("typedNatBinder", ("¬", ("quant", "∃", (("typed", ("k",), "Nat"),), ("=", "n", ("+", "k", "k")))),
+             r"\text{there is no }k \in \mathbb{N} \text{ such that } n = k + k",
+             "there is no k∈ℕ such that n=k+k"),
+            ("memBinder", ("¬", ("quant", "∃", (("relBinder", "j", "∈", "S"),), ("≠", "j", "i"))),
+             r"\text{there is no }j \in S \text{ such that } j \ne i",
+             "there is no j∈S such that j≠i"),
+            ("gtBinder", ("¬", ("quant", "∃", (("relBinder", "ε", ">", "0"),), ("=", "ε", "0"))),
+             r"\text{there is no }ε > 0 \text{ such that } ε = 0",
+             "there is no ε>0 such that ε=0"),
+            ("multiBinder", ("¬", ("quant", "∃", (("typed", ("x", "y"), "ℝ"),), ("≠", ("app", "f", "x"), ("app", "f", "y")))),
+             r"\text{there are no }x \text{, } y \in \mathbb{R} \text{ such that } f \, x \ne f \, y",
+             "there are no x, y∈ℝ such that fx≠fy"),
+            ("compoundBody", ("¬", ("quant", "∃", ("j",), ("∧", ("≠", "j", "i"), ("=", ("app", "y", "j"), "1")))),
+             r"\text{there is no }j \text{ such that } j \ne i \text{ and } y \, j = 1",
+             "there is no j such that j≠i and yj=1"),
+            # Scope safety: `¬ (∃ x, P x) ∧ Q` keeps outer parens so it stays distinct from `¬ ∃ x, (P x ∧ Q)`.
+            ("leftOfAnd", ("∧", ("¬", ("paren", ("quant", "∃", ("x",), ("app", "P", "x")))), "Q"),
+             r"( \text{there is no }x \text{ such that } P \, x ) \text{ and } Q",
+             "(there is no x such that Px) and Q"),
+            ("leftOfArrow", ("→", ("¬", ("paren", ("quant", "∃", ("c",), ("=", "p", "c")))), ("=", "p", "0")),
+             r"( \text{there is no }c \text{ such that } p = \artanobreak c ) \to p = 0",
+             "(there is no c such that p=c)→p=0"),
+            ("rightOfAnd", ("∧", "Q", ("¬", ("paren", ("quant", "∃", ("x",), ("app", "P", "x"))))),
+             r"Q \text{ and } \text{there is no }x \text{ such that } P \, x",
+             "Q and there is no x such that Px"),
+            ("alreadyParenLeft", ("∧", ("paren", ("¬", ("paren", ("quant", "∃", ("x",), ("app", "P", "x"))))), "Q"),
+             r"( \text{there is no }x \text{ such that } P \, x ) \text{ and } Q",
+             "(there is no x such that Px) and Q"),
+            ("nestedExists", ("quant", "∃", ("c",), ("¬", ("quant", "∃", ("x",), ("=", "x", "c")))),
+             r"\text{there is }c \text{ such that } \text{there is no }x \text{ such that } x = c",
+             "there is c such that there is no x such that x=c"),
+        )
+        for name, expr, expected_tex, expected_vis in cases:
+            raw, tree = self._build(expr)
+            with self.subTest(name):
+                tex = source_math.formula_tex(tree, raw)
+                self.assertEqual(tex, expected_tex)
+                html_out = HtmlMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertNotIn("lean-fallback", html_out)
+                self.assertEqual(visible_text(html_out), expected_vis)
+                latex_out = LatexMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertEqual(latex_out, f"${tex}$")
+                for c_raw, c_tree in with_a_comment(tree, raw):
+                    self.assertEqual(source_math.formula_tex(c_tree, c_raw).count(r"\artacomment{/-{} why -{}/}"), 1)
+
+        # `¬ ∃! x, P x` and `¬ ∀ x, P x` are NOT `¬∃` ("there is no").
+        for label, expr in (
+            ("notExistsUnique", ("¬", ("quant", "∃!", ("x",), ("app", "P", "x")))),
+            ("notForall", ("¬", ("quant", "∀", ("x",), ("app", "P", "x")))),
+        ):
+            n_raw, n_tree = self._build(expr)
+            assert isinstance(n_tree, CompoundNode)
+            with self.subTest(label):
+                self.assertIsNone(source_math.decide_negated_existential(n_tree, n_raw))
+                self.assertNotIn("there is no", source_math.formula_tex(n_tree, n_raw))
+
+        # `token_check` refuses dropped `,` (`such that`) or unlisted signs in `NEGATED_EXISTENTIAL`.
+        e_raw, e_tree = self._build(("¬", ("paren", ("quant", "∃", ("x",), ("app", "P", "x")))))
+        with patch.object(source_math, "SUCH_THAT_TEX", ","), self.assertRaises(DroppedToken) as raised:
+            source_math.formula_tex(e_tree, e_raw)
+        self.assertIn("negated existential did not emit 'such that'", str(raised.exception))
+        for sign in ("¬", "∃", "(", ")"):
+            place = token_check.NEGATED_EXISTENTIAL
+            with self.subTest(sign=sign), \
+                    patch.object(source_math, "NEGATED_EXISTENTIAL", replace(place, signs=place.signs - {sign})), \
+                    self.assertRaises(DroppedToken) as raised:
+                source_math.formula_tex(e_tree, e_raw)
+            self.assertEqual((raised.exception.reason, raised.exception.written),
+                             (f"no sign of the place {place.name!r}", sign))
+
+        # Full-page HTML/MathML and LaTeX test across suppositions, statements, closed claims, and set-builder.
+        ne_mem = ("¬", ("quant", "∃", (("relBinder", "j", "∈", "S"),), ("≠", "j", "i")))
+        ne_typed = ("¬", ("paren", ("quant", "∃", (("typed", ("x",), "ℝ"),), ("<", "x", "0"))))
+        doc_json = self._page_document(
+            suppose=ne_mem,
+            statement=("∧", ("¬", ("paren", ("quant", "∃", ("x",), ("app", "P", "x")))), "Q"),
+            claim=ne_typed,
+            set_builder=("setBuilder", "i", "S", ne_mem),
+        )
+        parsed_doc = parse_document(json.dumps(doc_json))
+        out = render([PageInput(parsed_doc, PurePosixPath("neg_exists.html"), "NegExists", DRAFT)], PresentationOptions())
+        self.assertEqual(out.status, "rendered", out.errors)
+        main_html = out.files[PurePosixPath("neg_exists.html")]
+        main_html = main_html[main_html.index("<main"):]
+        self.assertNotIn("lean-fallback", main_html)
+        self.assertIn('<details class="claim"', main_html)
+        vis = " ".join(visible_text(main_html).split())
+        self.assertIn("Suppose there is no j∈S such that j≠i", vis)
+        self.assertIn("Then (there is no x such that Px) and Q", vis)
+        self.assertIn("We claim that there is no x∈ℝ such that x<0", vis)
+        self.assertIn("{i∈S|there is no j∈S such that j≠i}", vis)
+        latex_page = printed_page(parsed_doc, DRAFT)
+        latex_body = latex_page[latex_page.index("\\begin{document}"):]
+        latex_plain = re.sub(r"\\artabreak(?:between|inside|name)? |\\artanobreak ", "", latex_body)
+        self.assertIn(r"\text{there is no }j \in S \text{ such that } j \ne i", latex_plain)
+        self.assertIn(r"( \text{there is no }x \text{ such that } P \, x ) \text{ and } Q", latex_plain)
+        self.assertIn(r"\text{there is no }x \in \mathbb{R} \text{ such that } x < 0", latex_plain)
+
+    def test_case_negation_and_page(self) -> None:
+        """Any remaining `¬ φ` (including non-copular phrases, compounds, already-slashed signs,
+        atoms, `¬∀`, `¬∃!`) prints `it is not the case that φ` via `decide_case_negation`."""
+        from render import source_math
+        from render.token_check import DroppedToken
+
+        cases: tuple[tuple[str, object, str, str], ...] = (
+            ("atom", ("¬", "P"), r"\text{it is not the case that }P", "it is not the case that P"),
+            ("app", ("¬", ("app", "Adj", "i", "j")),
+             r"\text{it is not the case that }\mathrm{Adj} \, i \, j", "it is not the case that Adjij"),
+            ("alreadySlashedNe", ("¬", ("paren", ("≠", "a", "b"))),
+             r"\text{it is not the case that }a \ne b", "it is not the case that a≠b"),
+            ("alreadySlashedNotin", ("¬", ("paren", ("∉", "x", "S"))),
+             r"\text{it is not the case that }x \notin S", "it is not the case that x∉S"),
+            ("alreadySlashedNless", ("¬", ("paren", ("≮", "a", "b"))),
+             r"\text{it is not the case that }a \nless b", "it is not the case that a≮b"),
+            ("compoundAnd", ("¬", ("paren", ("∧", "P", "Q"))),
+             r"\text{it is not the case that }\text{both }P \text{ and } Q",
+             "it is not the case that both P and Q"),
+            ("compoundOr", ("¬", ("paren", ("∨", "P", "Q"))),
+             r"\text{neither }P \text{ nor } Q",
+             "neither P nor Q"),
+            ("compoundIff", ("¬", ("paren", ("↔", "P", "Q"))),
+             r"\text{it is not the case that }( P \text{ if and only if } \artanobreak Q )",
+             "it is not the case that (P if and only if Q)"),
+            ("compoundArrow", ("¬", ("paren", ("→", "P", "Q"))),
+             r"\text{it is not the case that }( P \to \artanobreak Q )",
+             "it is not the case that (P→Q)"),
+            ("forallParens", ("¬", ("paren", ("quant", "∀", ("x",), ("app", "P", "x")))),
+             r"\text{it is not the case that }\text{for every }x \text{, } P \, x",
+             "it is not the case that for every x, Px"),
+            ("forallBare", ("¬", ("quant", "∀", ("x",), ("app", "P", "x"))),
+             r"\text{it is not the case that }\text{for every }x \text{, } P \, x",
+             "it is not the case that for every x, Px"),
+            ("existsUnique", ("¬", ("quant", "∃!", ("x",), ("app", "P", "x"))),
+             r"\text{it is not the case that }\exists! x , P \, x",
+             "it is not the case that ∃!x,Px"),
+            ("doubleNegAtom", ("¬", ("paren", ("¬", "P"))),
+             r"\text{it is not the case that }( \text{it is not the case that }P )",
+             "it is not the case that (it is not the case that P)"),
+            # Scope safety: `¬ P ∧ Q` and `¬ (a ≠ b) ∧ Q` stay distinct from `¬ (P ∧ Q)` and `¬ (a ≠ b ∧ Q)`
+            # using `both … , and` / `either … , or` (no parentheses in prose).
+            ("notPAndQ", ("∧", ("¬", "P"), "Q"),
+             r"( \text{it is not the case that }P ) \text{ and } Q",
+             "(it is not the case that P) and Q"),
+            ("notNeAndQ", ("∧", ("¬", ("paren", ("≠", "a", "b"))), "Q"),
+             r"( \text{it is not the case that }a \ne \artanobreak b ) \text{ and } Q",
+             "(it is not the case that a≠b) and Q"),
+            ("pAndNotQ", ("∧", "P", ("¬", "Q")),
+             r"P \text{ and } \text{it is not the case that }Q",
+             "P and it is not the case that Q"),
+            ("pAndNotOr", ("∧", "P", ("¬", ("paren", ("∨", "Q", "R")))),
+             r"P \text{ and } \text{neither }Q \text{ nor } R",
+             "P and neither Q nor R"),
+            ("notAndOrR", ("∨", ("¬", ("paren", ("∧", "P", "Q"))), "R"),
+             r"( \text{it is not the case that }\text{both }P \text{ and } \artanobreak Q ) \text{ or } R",
+             "(it is not the case that both P and Q) or R"),
+        )
+        for name, expr, expected_tex, expected_vis in cases:
+            raw, tree = self._build(expr)
+            with self.subTest(name):
+                tex = source_math.formula_tex(tree, raw)
+                self.assertEqual(tex, expected_tex)
+                html_out = HtmlMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertNotIn("lean-fallback", html_out)
+                self.assertEqual(visible_text(html_out), expected_vis)
+                latex_out = LatexMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertEqual(latex_out, f"${tex}$")
+                for c_raw, c_tree in with_a_comment(tree, raw):
+                    self.assertEqual(source_math.formula_tex(c_tree, c_raw).count(r"\artacomment{/-{} why -{}/}"), 1)
+
+        # `decide_case_negation` declines slashed, copula, and `¬∃` targets (non-copular phrases are handled).
+        for label, expr in (
+            ("slashed", ("¬", ("paren", ("<", "a", "b")))),
+            ("copula", ("¬", ("paren", ("phrase", "f", "is", "integrable")))),
+            ("negExists", ("¬", ("quant", "∃", ("x",), ("app", "P", "x")))),
+        ):
+            s_raw, s_tree = self._build(expr)
+            assert isinstance(s_tree, CompoundNode)
+            with self.subTest(label):
+                self.assertIsNone(source_math.decide_case_negation(s_tree, s_raw))
+
+        # `token_check` accounts for `NOT_THE_CASE` and rejects unlisted signs.
+        nc_raw, nc_tree = self._build(("¬", ("paren", ("≠", "a", "b"))))
+        for sign in ("¬", "(", ")"):
+            place = token_check.NOT_THE_CASE
+            with self.subTest(sign=sign), \
+                    patch.object(source_math, "NOT_THE_CASE", replace(place, signs=place.signs - {sign})), \
+                    self.assertRaises(DroppedToken) as raised:
+                source_math.formula_tex(nc_tree, nc_raw)
+            self.assertEqual((raised.exception.reason, raised.exception.written),
+                             (f"no sign of the place {place.name!r}", sign))
+
+        # Full-page HTML/MathML and LaTeX test across suppositions, statements, closed claims, and set-builder.
+        not_and = ("¬", ("paren", ("∧", "P", "Q")))
+        not_ne = ("¬", ("paren", ("≠", "a", "b")))
+        not_forall = ("¬", ("paren", ("quant", "∀", ("x",), ("=", "x", "0"))))
+        doc_json = self._page_document(
+            suppose=not_ne,
+            statement=not_and,
+            claim=not_forall,
+            set_builder=("setBuilder", "a", "S", ("∧", not_ne, ("¬", "P"))),
+        )
+        parsed_doc = parse_document(json.dumps(doc_json))
+        out = render([PageInput(parsed_doc, PurePosixPath("not_case.html"), "NotCase", DRAFT)], PresentationOptions())
+        self.assertEqual(out.status, "rendered", out.errors)
+        main_html = out.files[PurePosixPath("not_case.html")]
+        main_html = main_html[main_html.index("<main"):]
+        self.assertNotIn("lean-fallback", main_html)
+        self.assertIn('<details class="claim"', main_html)
+        vis = " ".join(visible_text(main_html).split())
+        self.assertIn("Suppose it is not the case that a≠b", vis)
+        self.assertIn("Then it is not the case that both P and Q", vis)
+        self.assertIn("We claim that it is not the case that for every x, x=0", vis)
+        self.assertIn("{a∈S|(it is not the case that a≠b) and it is not the case that P}", vis)
+        latex_page = printed_page(parsed_doc, DRAFT)
+        latex_body = latex_page[latex_page.index("\\begin{document}"):]
+        latex_plain = re.sub(r"\\artabreak(?:between|inside|name)? |\\artanobreak ", "", latex_body)
+        self.assertIn(r"\text{it is not the case that }a \ne b", latex_plain)
+        self.assertIn(r"\text{it is not the case that }\text{both }P \text{ and } Q", latex_plain)
+        self.assertIn(r"\text{it is not the case that }\text{for every }x \text{, } x = 0", latex_plain)
+
+    def test_negated_compounds_and_page(self) -> None:
+        """`¬(P ∨ Q)` prints `neither P nor Q` and `¬(P ∧ Q)` prints `it is not the case that both P and Q`,
+        with no parentheses in the prose, accounted for by `NEITHER_NOR` / `NOT_THE_CASE` + `BOTH_AND`."""
+        from render import source_math
+        from render.token_check import DroppedToken
+
+        cases: tuple[tuple[str, object, str, str], ...] = (
+            ("neitherNor", ("¬", ("paren", ("∨", "P", "Q"))),
+             r"\text{neither }P \text{ nor } Q", "neither P nor Q"),
+            ("neitherNorRels", ("¬", ("paren", ("∨", ("<", "a", "b"), ("<", "b", "c")))),
+             r"\text{neither }a < b \text{ nor } b < c", "neither a<b nor b<c"),
+            ("neitherNor3", ("¬", ("paren", ("∨", "P", ("∨", "Q", "R")))),
+             r"\text{neither }P \text{, nor } Q \text{, nor } R", "neither P, nor Q, nor R"),
+            ("neitherBothAndLeft", ("¬", ("paren", ("∨", ("paren", ("∧", "P", "Q")), "R"))),
+             r"\text{neither }\text{both }P \text{ and } Q \text{, nor } R",
+             "neither both P and Q, nor R"),
+            ("neitherBothAndRight", ("¬", ("paren", ("∨", "P", ("paren", ("∧", "Q", "R"))))),
+             r"\text{neither }P \text{ nor } \text{both }Q \text{ and } R",
+             "neither P nor both Q and R"),
+            ("neitherBothAndBoth", ("¬", ("paren", ("∨", ("paren", ("∧", "P", "Q")), ("paren", ("∧", "R", "S"))))),
+             r"\text{neither }\text{both }P \text{ and } Q \text{, nor } \text{both }R \text{ and } S",
+             "neither both P and Q, nor both R and S"),
+            ("neither3WithAndLast", ("¬", ("paren", ("∨", "P", ("∨", "Q", ("paren", ("∧", "R", "S")))))),
+             r"\text{neither }P \text{, nor } Q \text{, nor } \text{both }R \text{ and } S",
+             "neither P, nor Q, nor both R and S"),
+            ("notBoth", ("¬", ("paren", ("∧", "P", "Q"))),
+             r"\text{it is not the case that }\text{both }P \text{ and } Q",
+             "it is not the case that both P and Q"),
+            ("notBothRels", ("¬", ("paren", ("∧", ("<", "a", "b"), ("<", "b", "c")))),
+             r"\text{it is not the case that }\text{both }a < b \text{ and } b < c",
+             "it is not the case that both a<b and b<c"),
+            ("notBothEitherLeft", ("¬", ("paren", ("∧", ("paren", ("∨", "P", "Q")), "R"))),
+             r"\text{it is not the case that }\text{both }\text{either }P \text{ or } Q \text{, and } R",
+             "it is not the case that both either P or Q, and R"),
+            ("notBothEitherRight", ("¬", ("paren", ("∧", "P", ("paren", ("∨", "Q", "R"))))),
+             r"\text{it is not the case that }\text{both }P \text{ and } \text{either }Q \text{ or } R",
+             "it is not the case that both P and either Q or R"),
+            ("notBothEitherBoth", ("¬", ("paren", ("∧", ("paren", ("∨", "P", "Q")), ("paren", ("∨", "R", "S"))))),
+             r"\text{it is not the case that }\text{both }\text{either }P \text{ or } Q \text{, and } \text{either }R \text{ or } S",
+             "it is not the case that both either P or Q, and either R or S"),
+            ("notDoubleParens", ("¬", ("paren", ("paren", ("∨", "P", "Q")))),
+             r"\text{neither }P \text{ nor } Q", "neither P nor Q"),
+            ("pOrNotBoth", ("∨", "P", ("¬", ("paren", ("∧", "Q", "R")))),
+             r"P \text{ or } \text{it is not the case that }\text{both }Q \text{ and } R",
+             "P or it is not the case that both Q and R"),
+            ("neitherNorAndR", ("∧", ("¬", ("paren", ("∨", "P", "Q"))), "R"),
+             r"( \text{neither }P \text{ nor } \artanobreak Q ) \text{ and } R",
+             "(neither P nor Q) and R"),
+            ("notAnd3Fallback", ("¬", ("paren", ("∧", "P", ("∧", "Q", "R")))),
+             r"\text{it is not the case that }( P \text{, } \artanobreak Q \text{ and } \artanobreak R )",
+             "it is not the case that (P, Q and R)"),
+            ("ambigNotOrFallback", ("¬", ("paren", ("∨", ("∧", "P", ("∧", "Q", "R")), "S"))),
+             r"\text{it is not the case that }( P \mathrel{\land} \artanobreak Q \mathrel{\land} \artanobreak R \mathrel{\lor} \artanobreak S )",
+             "it is not the case that (P∧Q∧R∨S)"),
+            ("ascribedOrKeepsParens", ("¬", ("ascribe", ("∨", "P", "Q"), "Prop")),
+             r"\neg ( P \mathrel{\lor} Q : \mathrm{Prop} )", "¬(P∨Q:Prop)"),
+        )
+        for name, expr, expected_tex, expected_vis in cases:
+            raw, tree = self._build(expr)
+            with self.subTest(name):
+                tex = source_math.formula_tex(tree, raw)
+                self.assertEqual(tex, expected_tex)
+                html_out = HtmlMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertNotIn("lean-fallback", html_out)
+                self.assertEqual(visible_text(html_out), expected_vis)
+                if name in ("neitherNor", "neitherNorRels", "neitherNor3", "neitherBothAndLeft",
+                            "neitherBothAndRight", "neitherBothAndBoth", "notBoth", "notBothRels",
+                            "notBothEitherLeft", "notBothEitherRight", "notBothEitherBoth", "pOrNotBoth"):
+                    self.assertNotIn("(", expected_vis)
+                    self.assertNotIn(")", expected_vis)
+                latex_out = LatexMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertEqual(latex_out, f"${tex}$")
+                for c_raw, c_tree in with_a_comment(tree, raw):
+                    self.assertEqual(source_math.formula_tex(c_tree, c_raw).count(r"\artacomment{/-{} why -{}/}"), 1)
+
+        # `token_check` refuses missing `'nor'` or unlisted signs in `NEITHER_NOR`.
+        nn_raw, nn_tree = self._build(("¬", ("paren", ("∨", "P", "Q"))))
+        with patch.object(source_math, "NOR_TEX", r"\text{ or }"), self.assertRaises(DroppedToken) as raised:
+            source_math.formula_tex(nn_tree, nn_raw)
+        self.assertIn("negated disjunction did not emit 'nor'", str(raised.exception))
+        nn3_raw, nn3_tree = self._build(("¬", ("paren", ("∨", "P", ("∨", "Q", "R")))))
+        with patch.object(source_math, "COMMA_NOR_TEX", r"\text{, }"), self.assertRaises(DroppedToken) as raised:
+            source_math.formula_tex(nn3_tree, nn3_raw)
+        self.assertIn("negated disjunction did not emit 'nor'", str(raised.exception))
+        for sign in ("¬", "(", ")"):
+            place = token_check.NEITHER_NOR
+            with self.subTest(sign=sign), \
+                    patch.object(source_math, "NEITHER_NOR", replace(place, signs=place.signs - {sign})), \
+                    self.assertRaises(DroppedToken) as raised:
+                source_math.formula_tex(nn_tree, nn_raw)
+            self.assertEqual((raised.exception.reason, raised.exception.written),
+                             (f"no sign of the place {place.name!r}", sign))
+
+        # Full-page HTML/MathML and LaTeX test across suppositions, statements, closed claims, and set-builder.
+        neither_expr = ("¬", ("paren", ("∨", ("=", "a", "0"), ("=", "b", "0"))))
+        not_both_expr = ("¬", ("paren", ("∧", ("<", "a", "0"), ("<", "b", "0"))))
+        nested_neither = ("¬", ("paren", ("∨", ("paren", ("∧", "P", "Q")), "R")))
+        doc_json = self._page_document(
+            suppose=neither_expr,
+            statement=not_both_expr,
+            claim=nested_neither,
+            set_builder=("setBuilder", "x", "S", ("¬", ("paren", ("∨", ("=", "x", "0"), ("=", "x", "1"))))),
+        )
+        parsed_doc = parse_document(json.dumps(doc_json))
+        out = render([PageInput(parsed_doc, PurePosixPath("neg_comp.html"), "NegComp", DRAFT)], PresentationOptions())
+        self.assertEqual(out.status, "rendered", out.errors)
+        main_html = out.files[PurePosixPath("neg_comp.html")]
+        main_html = main_html[main_html.index("<main"):]
+        self.assertNotIn("lean-fallback", main_html)
+        self.assertIn('<details class="claim"', main_html)
+        vis = " ".join(visible_text(main_html).split())
+        rendered_vis = vis[:vis.index("Arta source")]
+        self.assertIn("Suppose neither a=0 nor b=0", rendered_vis)
+        self.assertIn("Then it is not the case that both a<0 and b<0", rendered_vis)
+        self.assertIn("We claim that neither both P and Q, nor R", rendered_vis)
+        self.assertIn("{x∈S|neither x=0 nor x=1}", rendered_vis)
+        self.assertNotIn("(", rendered_vis)
+        self.assertNotIn(")", rendered_vis)
+        latex_page = printed_page(parsed_doc, DRAFT)
+        latex_body = latex_page[latex_page.index("\\begin{document}"):]
+        latex_plain = re.sub(r"\\artabreak(?:between|inside|name)? |\\artanobreak ", "", latex_body)
+        self.assertIn(r"\text{neither }a = 0 \text{ nor } b = 0", latex_plain)
+        self.assertIn(r"\text{it is not the case that }\text{both }a < 0 \text{ and } b < 0", latex_plain)
+        self.assertIn(r"\text{neither }\text{both }P \text{ and } Q \text{, nor } R", latex_plain)
+        self.assertIn(r"\text{neither }x = 0 \text{ nor } x = 1", latex_plain)
+
+    def test_quantifiers_and_typed_binders_and_page(self) -> None:
+        """`∃ x, φ` prints `there is x such that φ` and `∀ x, φ` prints `for every x, φ` via
+        `decide_quantifier`, with typed binders printed as `x ∈ ℕ` (never `: Nat`), accounted
+        for by `EXISTENTIAL`, `UNIVERSAL`, and `TYPED_BINDER` in `token_check`."""
+        from render import source_math
+        from render.token_check import DroppedToken, is_binder_in_brackets
+
+        cases: tuple[tuple[str, object, str, str], ...] = (
+            ("existsBare", ("quant", "∃", ("x",), ("app", "P", "x")),
+             r"\text{there is }x \text{ such that } P \, x", "there is x such that Px"),
+            ("forallBare", ("quant", "∀", ("x",), ("app", "P", "x")),
+             r"\text{for every }x \text{, } P \, x", "for every x, Px"),
+            ("existsNat", ("quant", "∃", (("typed", ("k",), "Nat"),), ("=", "n", ("+", "k", "k"))),
+             r"\text{there is }k \in \mathbb{N} \text{ such that } n = k + k",
+             "there is k∈ℕ such that n=k+k"),
+            ("forallDirectNat", ("quant", "∀", (("directTyped", ("a",), "Nat"),), ("=", "a", "a")),
+             r"\text{for every }a \in \mathbb{N} \text{, } a = a", "for every a∈ℕ, a=a"),
+            ("forallInt", ("quant", "∀", (("directTyped", ("z",), "Int"),), ("=", "z", "z")),
+             r"\text{for every }z \in \mathbb{Z} \text{, } z = z", "for every z∈ℤ, z=z"),
+            ("forallRat", ("quant", "∀", (("directTyped", ("q",), "Rat"),), ("=", "q", "q")),
+             r"\text{for every }q \in \mathbb{Q} \text{, } q = q", "for every q∈ℚ, q=q"),
+            ("forallReal", ("quant", "∀", (("directTyped", ("x",), "Real"),), ("=", "x", "x")),
+             r"\text{for every }x \in \mathbb{R} \text{, } x = x", "for every x∈ℝ, x=x"),
+            ("forallComplex", ("quant", "∀", (("directTyped", ("w",), "Complex"),), ("=", "w", "w")),
+             r"\text{for every }w \in \mathbb{C} \text{, } w = w", "for every w∈ℂ, w=w"),
+            ("forallUnicodeN", ("quant", "∀", (("directTyped", ("n",), "ℕ"),), ("≤", "0", "n")),
+             r"\text{for every }n \in \mathbb{N} \text{, } 0 \le n", "for every n∈ℕ, 0≤n"),
+            ("forallSetType", ("quant", "∀", (("directTyped", ("v",), "V"),), ("=", "v", "v")),
+             r"\text{for every }v \in V \text{, } v = v", "for every v∈V, v=v"),
+            ("forallMultiDirect", ("quant", "∀", (("directTyped", ("x", "y"), "Nat"),), ("=", "x", "y")),
+             r"\text{for every }x \text{, } y \in \mathbb{N} \text{, } x = y",
+             "for every x, y∈ℕ, x=y"),
+            ("forallTwoHoles", ("quant", "∀", (("directTyped", (("sym", "_"), ("sym", "_")), "Nat"),), ("=", "0", "0")),
+             r"\text{for every }\_ \text{, } \_ \in \mathbb{N} \text{, } 0 = 0", "for every _, _∈ℕ, 0=0"),
+            ("forallHoleFirst", ("quant", "∀", (("sym", "_"), ("explicitBinder", ("x",), "Nat")), ("=", "x", "0")),
+             r"\text{for every }\_ \text{, } ( x \in \mathbb{N} ) \text{, } x = 0", "for every _, (x∈ℕ), x=0"),
+            ("forallUntypedThenTyped",
+             ("quant", "∀", ("x", ("explicitBinder", ("y", "z"), "Nat"), "w"), ("=", "x", "y")),
+             r"\text{for every }x \text{, } ( y \text{, } z \in \mathbb{N} ) \text{, } w \text{, } x = y",
+             "for every x, (y, z∈ℕ), w, x=y"),
+            ("forallUntypedThenImplicit",
+             ("quant", "∀", ("x", ("implicitBinder", ("y",), "Nat")), ("∧", "P", "Q")),
+             r"\text{for every }x \text{, } \{ y \in \mathbb{N} \} \text{, } P \text{ and } Q",
+             "for every x, {y∈ℕ}, P and Q"),
+            ("noneOfAnUntypedAndATyped",
+             ("¬", ("quant", "∃", ("v", ("explicitBinder", ("c",), "Real")), ("=", "c", "v"))),
+             r"\text{there are no }v \text{, } ( c \in \mathbb{R} ) \text{ such that } c = v",
+             "there are no v, (c∈ℝ) such that c=v"),
+            ("forallUntypedThenFunction",
+             ("quant", "∀", (("explicitBinder", ("x", "y"), None), ("explicitBinder", ("f",), ("→", "Nat", "Nat"))),
+              "P"),
+             r"\text{for every }x \text{, } y \text{, } ( f : \mathbb{N} \to \mathbb{N} ) \text{, } P",
+             "for every x, y, (f:ℕ→ℕ), P"),
+            ("forallUntypedThenBounded",
+             ("quant", "∀",
+              ("x", ("explicitBinder", (("flatPhrase", "y", ("flatPhrase", ("sym", ">"), ("term", "0"))),), None)),
+              "P"),
+             r"\text{for every }x \text{, } ( y \, > \, 0 ) \text{, } P", "for every x, (y>0), P"),
+            ("forallNamesInParentheses",
+             ("quant", "∀", ("x", ("explicitBinder", ("y", "z"), None)), ("=", "x", "y")),
+             r"\text{for every }x \text{, } y \text{, } z \text{, } x = y", "for every x, y, z, x=y"),
+            ("forallTwo", ("quant", "∀", ("x", "y"), ("=", "x", "y")),
+             r"\text{for every }x \text{, } y \text{, } x = y", "for every x, y, x=y"),
+            ("existsTwo", ("quant", "∃", (("typed", ("m", "n"), "Nat"),), ("=", "m", "n")),
+             r"\text{there exist }m \text{, } n \in \mathbb{N} \text{ such that } m = n",
+             "there exist m, n∈ℕ such that m=n"),
+            ("noneOfTwo", ("¬", ("quant", "∃", (("typed", ("m", "n"), "Nat"),), ("=", "m", "n"))),
+             r"\text{there are no }m \text{, } n \in \mathbb{N} \text{ such that } m = n",
+             "there are no m, n∈ℕ such that m=n"),
+            ("forallTwoFunctions", ("quant", "∀", (("directTyped", ("f", "g"), ("→", "ℕ", "ℕ")),), ("=", "f", "g")),
+             r"\text{for every }f \text{, } g : \mathbb{N} \to \mathbb{N} \text{, } f = g", "for every f, g:ℕ→ℕ, f=g"),
+            ("forallExplicit", ("quant", "∀", (("explicitBinder", ("x",), "Nat"),), ("=", "x", "x")),
+             r"\text{for every }x \in \mathbb{N} \text{, } x = x", "for every x∈ℕ, x=x"),
+            ("forallTwoExplicit",
+             ("quant", "∀", (("explicitBinder", ("x",), "Nat"), ("explicitBinder", ("y",), "Real")), ("=", "x", "y")),
+             r"\text{for every }x \in \mathbb{N} \text{, } y \in \mathbb{R} \text{, } x = y",
+             "for every x∈ℕ, y∈ℝ, x=y"),
+            ("forallSeveralExplicit",
+             ("quant", "∀", (("explicitBinder", ("x", "y"), "Nat"), ("explicitBinder", ("f", "g"), ("→", "ℕ", "ℕ")),
+                             ("explicitBinder", ("z",), "Real"), "w"), ("=", "x", "z")),
+             r"\text{for every }x \text{, } y \in \mathbb{N} \text{, } "
+             r"f \text{, } g : \mathbb{N} \to \artabreak \mathbb{N} \text{, } z \in \mathbb{R} \text{, } "
+             r"w \text{, } x = \artabreak z",
+             "for every x, y∈ℕ, f, g:ℕ→ℕ, z∈ℝ, w, x=z"),
+            ("existsNumberAndTwoFunctions",
+             ("quant", "∃", (("explicitBinder", ("n",), "Nat"), ("explicitBinder", ("f", "g"), ("→", "Nat", "Nat"))),
+              "P"),
+             r"\text{there exist }n \in \mathbb{N} \text{, } f \text{, } g : \mathbb{N} \to \mathbb{N} "
+             r"\text{ such that } P",
+             "there exist n∈ℕ, f, g:ℕ→ℕ such that P"),
+            ("forallExplicitWithNoType", ("quant", "∀", (("explicitBinder", ("x", "y"), None),), ("=", "x", "y")),
+             r"\text{for every }x \text{, } y \text{, } x = y", "for every x, y, x=y"),
+            ("forallTypeInParentheses", ("quant", "∀", (("explicitBinder", ("x",), ("paren", "Nat")),), "P"),
+             r"\text{for every }x \in \mathbb{N} \text{, } P", "for every x∈ℕ, P"),
+            ("forallListOfNumbers", ("quant", "∀", (("explicitBinder", ("x",), ("app", "List", "Nat")),), "P"),
+             r"\text{for every }x \in \mathrm{List} \, \mathbb{N} \text{, } P", "for every x∈Listℕ, P"),
+            ("forallDottedType", ("quant", "∀", (("explicitBinder", ("x",), ("app", "f", ("dotted", "zero"))),), "P"),
+             r"\text{for every }x \in f \, . \mathrm{zero} \text{, } P", "for every x∈f.zero, P"),
+            ("forallStrictImplicit",
+             ("quant", "∀", (("strictBinder", ("x",), "Nat"), ("explicitBinder", ("y",), "Nat")), "P"),
+             r"\text{for every }\{\!\{ x \in \mathbb{N} \}\!\} \text{, } y \in \mathbb{N} \text{, } P",
+             "for every {{x∈ℕ}}, y∈ℕ, P"),
+            ("forallInstance",
+             ("quant", "∀", (("instanceBinder", (("app", "Add", "α"),), None), ("explicitBinder", ("x",), "α")), "P"),
+             r"\text{for every }[ \mathrm{Add} \, α ] \text{, } x \in α \text{, } P", "for every [Addα], x∈α, P"),
+            ("forallDefaultValues",
+             ("quant", "∀",
+              (("explicitBinder", ("x", "y", ("flatPhrase", ("sym", ":"), ("term", "Nat")),
+                                   ("flatPhrase", ("sym", ":="), ("term", "0"))), None),
+               ("explicitBinder", ("z",), "Nat"), ("explicitBinder", ("w", ("flatPhrase", ("sym", ":="), "1")), None)),
+              "P"),
+             r"\text{for every }( x \text{, } y \, : \, \mathrm{Nat} \, \mathrel{:=} \, 0 ) \text{, } "
+             r"z \in \mathbb{N} \text{, } ( w \, \mathrel{:=} \, 1 ) \text{, } P",
+             "for every (x, y:Nat:=0), z∈ℕ, (w:=1), P"),
+            ("existsExplicit", ("quant", "∃", (("explicitBinder", ("k",), "Nat"),), ("=", "n", "k")),
+             r"\text{there is }k \in \mathbb{N} \text{ such that } n = k",
+             "there is k∈ℕ such that n=k"),
+            ("forallImplicit", ("quant", "∀", (("implicitBinder", ("n",), "Nat"),), ("=", "n", "n")),
+             r"\text{for every }\{ n \in \mathbb{N} \} \text{, } n = n", "for every {n∈ℕ}, n=n"),
+            ("forallArrowTypeStaysColon",
+             ("quant", "∀", (("directTyped", ("f",), ("→", "ℕ", "ℕ")),), ("=", ("app", "f", "0"), "0")),
+             r"\text{for every }f : \mathbb{N} \to \mathbb{N} \text{, } f \, 0 = 0",
+             "for every f:ℕ→ℕ, f0=0"),
+            ("forallRelBinder", ("quant", "∀", (("relBinder", "j", "∈", "S"),), ("≤", "j", "i")),
+             r"\text{for every }j \in S \text{, } j \le i", "for every j∈S, j≤i"),
+            ("existsGtBinder", ("quant", "∃", (("relBinder", "ε", ">", "0"),), ("<", "ε", "1")),
+             r"\text{there is }ε > 0 \text{ such that } ε < 1", "there is ε>0 such that ε<1"),
+            ("nestedForallExists",
+             ("quant", "∀", (("relBinder", "ε", ">", "0"),),
+              ("quant", "∃", (("directTyped", ("N",), "Nat"),), ("<", "1", "N"))),
+             r"\text{for every }ε > 0 \text{, } \text{there is }N \in \mathbb{N} \text{ such that } 1 < N",
+             "for every ε>0, there is N∈ℕ such that 1<N"),
+            ("parenForallAndQ", ("∧", ("paren", ("quant", "∀", ("x",), ("app", "P", "x"))), "Q"),
+             r"( \text{for every }x \text{, } P \, x ) \text{ and } Q", "(for every x, Px) and Q"),
+            ("notForallAndQ", ("∧", ("¬", ("paren", ("quant", "∀", ("x",), ("app", "P", "x")))), "Q"),
+             r"( \text{it is not the case that }\text{for every }x \text{, } P \, x ) \text{ and } Q",
+             "(it is not the case that for every x, Px) and Q"),
+            ("existsUniqueStays", ("quant", "∃!", ("x",), ("app", "P", "x")),
+             r"\exists! x , P \, x", "∃!x,Px"),
+        )
+        side_by_side = ("quant", "∀", tuple(("explicitBinder", (name,), "Nat") for name in "xy"), ("=", "x", "y"))
+        raw, tree = self._build(side_by_side)
+        assert isinstance(tree, CompoundNode) and isinstance(binders := tree.children[2], CompoundNode)
+        with_no_blank = replace(tree, children=(
+            *tree.children[:2], replace(binders, children=binders.children[::2]), *tree.children[3:]))
+        self.assertEqual(source_math.formula_tex(with_no_blank, raw), source_math.formula_tex(tree, raw))
+
+        # A tuple keeps the parentheses that a binder loses, and a group of only a comment parts no binder.
+        for written, in_brackets in ((b"(x y)", True), (b"(x,y)", False)):
+            signs = [SymbolNode(ByteSpan(k, k + 1), "other", None) for k in (0, 2, 4)]
+            names = [IdentNode(ByteSpan(k, k + 1), chr(written[k]), False, False) for k in (1, 3)]
+            between = signs[1] if not in_brackets else WhitespaceNode(ByteSpan(2, 3))
+            node = CompoundNode(ByteSpan(0, 5), "group", None, None, (signs[0], names[0], between, names[1], signs[2]))
+            with self.subTest(written):
+                self.assertEqual(is_binder_in_brackets(node, written), in_brackets)
+
+        def noted(node: FormulaNode) -> FormulaNode:
+            """`node`, with a group of only a comment in place of the name `c`."""
+            if isinstance(node, IdentNode) and node.name == "c":
+                return CompoundNode(node.span, "group", None, None, (CommentNode(node.span, "block"),))
+            return replace(node, children=tuple(map(noted, node.children))) if isinstance(node, CompoundNode) else node
+
+        raw, tree = self._build(("quant", "∀", (("explicitBinder", ("x", "c", "y"), "Nat"),), "P"))
+        with self.subTest("comment between variables"):
+            self.assertEqual(source_math.formula_tex(noted(tree), raw),
+                             r"\text{for every }x \artacomment{c} \text{, } y \in \mathbb{N} \text{, } P")
+
+        for name, expr, expected_tex, expected_vis in cases:
+            raw, tree = self._build(expr)
+            with self.subTest(name):
+                tex = source_math.formula_tex(tree, raw)
+                self.assertEqual(tex, expected_tex)
+                html_out = HtmlMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertNotIn("lean-fallback", html_out)
+                self.assertEqual(visible_text(html_out), expected_vis)
+                if "Function" not in name and name not in (
+                        "forallArrowTypeStaysColon", "forallDefaultValues", "existsUniqueStays"):
+                    self.assertNotIn(": Nat", expected_vis)
+                    self.assertNotIn(":Nat", expected_vis)
+                latex_out = LatexMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertEqual(latex_out, f"${tex}$")
+                for c_raw, c_tree in with_a_comment(tree, raw):
+                    self.assertEqual(source_math.formula_tex(c_tree, c_raw).count(r"\artacomment{/-{} why -{}/}"), 1)
+
+        # What a table of notation sets is one sign, so a group of variables that it names is not taken apart.
+        raw, tree = self._build(("quant", "∀", (("directTyped", ("x", "y"), "Nat"),), ("=", "x", "y")))
+        [pair] = [node for node in compounds(tree) if raw[node.span.start:node.span.stop] == b"x y"]
+        self.assertEqual(source_math.formula_tex(tree, raw, {pair.span: source_math.Replacement("Z", "a rule")}),
+                         r"\text{for every }Z : \mathrm{Nat} \text{, } x = y")
+
+        # `token_check` refuses missing `such that`, missing prose comma, un-converted `:`, and `: Nat`.
+        ex_raw, ex_tree = self._build(("quant", "∃", (("typed", ("k",), "Nat"),), ("=", "n", "k")))
+        with patch.object(source_math, "SUCH_THAT_TEX", ","), self.assertRaises(DroppedToken) as raised:
+            source_math.formula_tex(ex_tree, ex_raw)
+        self.assertIn("existential quantifier did not emit 'such that'", str(raised.exception))
+        with patch.object(source_math, "TYPED_BINDER_IN_TEX", ":"), self.assertRaises(DroppedToken) as raised:
+            source_math.formula_tex(ex_tree, ex_raw)
+        self.assertIn("typed binder did not emit '∈' for its colon", str(raised.exception))
+        with patch.object(source_math, "number_set", return_value=None), self.assertRaises(DroppedToken) as raised:
+            source_math.formula_tex(ex_tree, ex_raw)
+        self.assertIn("the type of a variable did not print as", str(raised.exception))
+        fa_raw, fa_tree = self._build(("quant", "∀", (("explicitBinder", ("x",), "Nat"),), ("=", "x", "x")))
+        with patch.object(source_math, "FOR_ALL_COMMA_TEX", ","), self.assertRaises(DroppedToken) as raised:
+            source_math.formula_tex(fa_tree, fa_raw)
+        self.assertIn("universal quantifier did not emit a prose comma", str(raised.exception))
+        one, two = (("typed", names, "Nat") for names in (("m",), ("m", "n")))
+        for binder, place_name, other in (
+                (one, "EXISTENTIAL", "EXISTENTIAL_OF_SEVERAL"), (two, "EXISTENTIAL_OF_SEVERAL", "EXISTENTIAL"),
+                (one, "NEGATED_EXISTENTIAL", "NEGATED_EXISTENTIAL_OF_SEVERAL"),
+                (two, "NEGATED_EXISTENTIAL_OF_SEVERAL", "NEGATED_EXISTENTIAL")):
+            existential = ("quant", "∃", (binder,), "P")
+            q_raw, q_tree = self._build(("¬", existential) if "NEGATED" in place_name else existential)
+            with self.subTest(place=place_name), \
+                    patch.object(source_math, place_name, getattr(source_math, other)), self.assertRaises(DroppedToken):
+                source_math.formula_tex(q_tree, q_raw)
+        for place_name, q_raw, q_tree, sign in (
+            ("EXISTENTIAL", ex_raw, ex_tree, "∃"),
+            ("UNIVERSAL", fa_raw, fa_tree, "∀"),
+            ("TYPED_BINDER", fa_raw, fa_tree, "("),
+            ("TYPED_BINDER", fa_raw, fa_tree, ")"),
+        ):
+            place = getattr(source_math, place_name)
+            with self.subTest(place=place_name, sign=sign), \
+                    patch.object(source_math, place_name, replace(place, signs=place.signs - {sign})), \
+                    self.assertRaises(DroppedToken) as raised:
+                source_math.formula_tex(q_tree, q_raw)
+            self.assertEqual((raised.exception.reason, raised.exception.written),
+                             (f"no sign of the place {place.name!r}", sign))
+
+        # Checker fixture `words_in_formulas.json`: Definition 1.1 now prints `there is k∈ℕ such that n=k+k`,
+        # never `∃k:Nat`.
+        wf_doc = parsed("words_in_formulas")
+        wf_out = render([PageInput(wf_doc, PurePosixPath("wf_q.html"), "WFQ", DRAFT)], PresentationOptions())
+        self.assertEqual(wf_out.status, "rendered", wf_out.errors)
+        wf_main = wf_out.files[PurePosixPath("wf_q.html")]
+        wf_main = wf_main[wf_main.index("<main"):]
+        wf_def = wf_main[wf_main.index('id="WordsInFormulas-Double"'):wf_main.index('id="WordsInFormulas-phraseInFormula"')]
+        wf_def_vis = " ".join(visible_text(wf_def[:wf_def.index("Arta source")]).split())
+        self.assertIn("n is a double if there is k∈ℕ such that n=k+k", wf_def_vis)
+        self.assertNotIn("∃", wf_def_vis)
+        self.assertNotIn(":Nat", wf_def_vis)
+
+        # Full-page HTML/MathML and LaTeX test across suppositions, statements, closed claims, and set-builder.
+        ex_nat = ("quant", "∃", (("typed", ("k",), "Nat"),), ("=", "n", ("+", "k", "k")))
+        fa_nat = ("quant", "∀", (("explicitBinder", ("m",), "Nat"),), ("≤", "0", "m"))
+        fa_ex = ("quant", "∀", (("relBinder", "ε", ">", "0"),),
+                 ("quant", "∃", (("directTyped", ("N",), "Nat"),), ("<", "1", "N")))
+        doc_json = self._page_document(
+            suppose=fa_nat,
+            statement=ex_nat,
+            claim=fa_ex,
+            set_builder=("setBuilder", "n", "ℕ", ex_nat),
+        )
+        parsed_doc = parse_document(json.dumps(doc_json))
+        out = render([PageInput(parsed_doc, PurePosixPath("quant_page.html"), "Quant", DRAFT)], PresentationOptions())
+        self.assertEqual(out.status, "rendered", out.errors)
+        main_html = out.files[PurePosixPath("quant_page.html")]
+        main_html = main_html[main_html.index("<main"):]
+        self.assertNotIn("lean-fallback", main_html)
+        self.assertIn('<details class="claim"', main_html)
+        vis = " ".join(visible_text(main_html).split())
+        rendered_vis = vis[:vis.index("Arta source")]
+        self.assertIn("Suppose for every m∈ℕ, 0≤m", rendered_vis)
+        self.assertIn("Then there is k∈ℕ such that n=k+k", rendered_vis)
+        self.assertIn("We claim that for every ε>0, there is N∈ℕ such that 1<N", rendered_vis)
+        self.assertIn("{n∈ℕ|there is k∈ℕ such that n=k+k}", rendered_vis)
+        self.assertNotIn("∀", rendered_vis)
+        self.assertNotIn("∃", rendered_vis)
+        self.assertNotIn(":Nat", rendered_vis)
+        latex_page = printed_page(parsed_doc, DRAFT)
+        latex_body = latex_page[latex_page.index("\\begin{document}"):]
+        latex_plain = re.sub(r"\\artabreak(?:between|inside|name)? |\\artanobreak ", "", latex_body)
+        self.assertIn(r"\text{for every }m \in \mathbb{N} \text{, } 0 \le m", latex_plain)
+        self.assertIn(r"\text{there is }k \in \mathbb{N} \text{ such that } n = k + k", latex_plain)
+        self.assertIn(r"\text{for every }ε > 0 \text{, } \text{there is }N \in \mathbb{N} \text{ such that } 1 < N", latex_plain)
+
+    def test_prop_arrow_and_page(self) -> None:
+        """`→` between propositions (`nodeKind == 'propArrow'`) prints `if A, then B` via
+        `decide_prop_arrow` and `IMPLICATION` in `token_check`; `→` between types (`infix`) stays `→`."""
+        from render import source_math
+        from render.document import DocumentError
+        from render.token_check import DroppedToken
+
+        cases: tuple[tuple[str, object, str, str], ...] = (
+            ("simple", ("propArrow", "P", "Q"), r"\text{if }P \text{, then } Q", "if P, then Q"),
+            ("rels", ("propArrow", ("≤", "a", "k"), ("≤", ("+", "a", "a"), ("+", "k", "k"))),
+             r"\text{if }a \le k \text{, then } a + a \le k + k", "if a≤k, then a+a≤k+k"),
+            ("andToOr", ("propArrow", ("∧", "P", "Q"), ("∨", "R", "S")),
+             r"\text{if }P \text{ and } Q \text{, then } R \text{ or } S",
+             "if P and Q, then R or S"),
+            ("chainedRight", ("propArrow", "P", ("propArrow", "Q", "R")),
+             r"\text{if }P \text{, then } \text{if }Q \text{, then } R",
+             "if P, then if Q, then R"),
+            ("leftNestedParens", ("propArrow", ("paren", ("propArrow", "P", "Q")), "R"),
+             r"\text{if }( \text{if }P \text{, then } \artanobreak Q ) \text{, then } R",
+             "if (if P, then Q), then R"),
+            ("underForall",
+             ("quant", "∀", (("directTyped", ("a",), "Nat"),),
+              ("propArrow", ("phrase", "a", "is", "a", "double"), ("phrase", "a", "is", "a", "double"))),
+             r"\text{for every }a \in \mathbb{N} \text{, } \text{if }a \; \mathrm{is} \; \mathrm{a} \; "
+             r"\mathrm{double} \text{, then } a \; \mathrm{is} \; \mathrm{a} \; \mathrm{double}",
+             "for every a∈ℕ, if aisadouble, then aisadouble"),
+            ("negExistsAntecedent",
+             ("propArrow", ("¬", ("paren", ("quant", "∃", ("c",), ("=", "p", "c")))), ("=", "p", "0")),
+             r"\text{if }( \text{there is no }c \text{ such that } p = \artanobreak c ) \text{, then } p = 0",
+             "if (there is no c such that p=c), then p=0"),
+            ("neitherAntecedent", ("propArrow", ("¬", ("paren", ("∨", "P", "Q"))), "R"),
+             r"\text{if }( \text{neither }P \text{ nor } \artanobreak Q ) \text{, then } R",
+             "if (neither P nor Q), then R"),
+            ("notBothAntecedent", ("propArrow", ("¬", ("paren", ("∧", "P", "Q"))), "R"),
+             r"\text{if }( \text{it is not the case that }\text{both }P \text{ and } \artanobreak Q ) \text{, then } R",
+             "if (it is not the case that both P and Q), then R"),
+            ("notPropArrow", ("¬", ("paren", ("propArrow", "P", "Q"))),
+             r"\text{it is not the case that }\text{if }P \text{, then } Q",
+             "it is not the case that if P, then Q"),
+            ("parenInAnd", ("∧", ("paren", ("propArrow", "P", "Q")), ("paren", ("propArrow", "Q", "P"))),
+             r"( \text{if }P \text{, then } \artanobreak Q ) \text{ and } ( \text{if }Q \text{, then } \artanobreak P )",
+             "(if P, then Q) and (if Q, then P)"),
+            ("parenInIffLeft", ("↔", ("paren", ("propArrow", "P", "Q")), "R"),
+             r"( \text{if }P \text{, then } \artanobreak Q ) \text{ if and only if } R",
+             "(if P, then Q) if and only if R"),
+            ("parenInIffRight", ("↔", "P", ("paren", ("propArrow", "Q", "R"))),
+             r"P \text{ if and only if } ( \text{if }Q \text{, then } \artanobreak R )",
+             "P if and only if (if Q, then R)"),
+            # Unparenthesized `→` directly inside `↔` keeps `→` (avoiding `"if and only if if"` / scope clash).
+            ("bareInIffLeft", ("↔", ("propArrow", "P", "Q"), "R"),
+             r"P \to Q \text{ if and only if } R", "P→Q if and only if R"),
+            ("bareInIffRight", ("↔", "P", ("propArrow", "Q", "R")),
+             r"P \text{ if and only if } Q \to R", "P if and only if Q→R"),
+            # Type arrows (`infix`) stay `→`.
+            ("typeArrow", ("→", "ℕ", "ℕ"), r"\mathbb{N} \to \mathbb{N}", "ℕ→ℕ"),
+            ("higherTypeArrow", ("→", ("paren", ("→", "ℚ", "ℚ")), "ℚ"),
+             r"( \mathbb{Q} \to \artanobreak \mathbb{Q} ) \to \mathbb{Q}", "(ℚ→ℚ)→ℚ"),
+            ("typeArrowInForallPropArrow",
+             ("quant", "∀", (("directTyped", ("f",), ("→", "ℕ", "ℕ")),),
+              ("propArrow", ("=", ("app", "f", "0"), "0"), ("=", ("app", "f", "0"), "0"))),
+             r"\text{for every }f : \mathbb{N} \to \mathbb{N} \text{, } \text{if }f \, 0 = 0 \text{, then } f \, 0 = 0",
+             "for every f:ℕ→ℕ, if f0=0, then f0=0"),
+        )
+        for name, expr, expected_tex, expected_vis in cases:
+            raw, tree = self._build(expr)
+            with self.subTest(name):
+                tex = source_math.formula_tex(tree, raw)
+                self.assertEqual(tex, expected_tex)
+                html_out = HtmlMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertNotIn("lean-fallback", html_out)
+                self.assertEqual(visible_text(html_out), expected_vis)
+                latex_out = LatexMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertEqual(latex_out, f"${tex}$")
+                for c_raw, c_tree in with_a_comment(tree, raw):
+                    self.assertEqual(source_math.formula_tex(c_tree, c_raw).count(r"\artacomment{/-{} why -{}/}"), 1)
+
+        # `token_check` refuses missing `, then ` for `IMPLICATION`.
+        ok_raw, ok_tree = self._build(("propArrow", "P", "Q"))
+        with patch.object(source_math, "THEN_TEX", r"\to"), self.assertRaises(DroppedToken) as raised:
+            source_math.formula_tex(ok_tree, ok_raw)
+        self.assertIn("implication did not emit ', then '", str(raised.exception))
+
+        # `parse_document` rejects a malformed `propArrow` node whose operator is not `→`.
+        bad_doc = json.loads(json.dumps(self._page_document(
+            suppose=("propArrow", "P", "Q"), statement=("=", "a", "b"), claim=("=", "a", "b"),
+            set_builder=("setBuilder", "x", "S", ("=", "x", "0")))))
+        bad_formula = bad_doc["elements"][0]["parts"][2]["inline"][1]["tree"]
+        bad_formula["op"] = "="
+        with self.assertRaises(DocumentError):
+            parse_document(json.dumps(bad_doc))
+
+        # Full-page HTML/MathML and LaTeX test mixing proposition arrows (`if A, then B`) and type arrows (`→`).
+        prop_imp = ("propArrow", ("≤", "a", "k"), ("≤", ("+", "a", "a"), ("+", "k", "k")))
+        type_eq = ("=", ("app", "F", "n"), ("paren", ("→", "ℕ", "ℕ")))
+        forall_imp = ("quant", "∀", (("directTyped", ("f",), ("→", "ℕ", "ℕ")),),
+                      ("propArrow", ("=", ("app", "f", "0"), "0"), ("=", ("app", "f", "0"), "0")))
+        doc_json = self._page_document(
+            suppose=prop_imp,
+            statement=("∧", ("paren", prop_imp), type_eq),
+            claim=forall_imp,
+            set_builder=("setBuilder", "x", "S", ("propArrow", ("<", "0", "x"), ("<", "0", ("+", "x", "x")))),
+        )
+        parsed_doc = parse_document(json.dumps(doc_json))
+        out = render([PageInput(parsed_doc, PurePosixPath("arrow_page.html"), "Arrow", DRAFT)], PresentationOptions())
+        self.assertEqual(out.status, "rendered", out.errors)
+        main_html = out.files[PurePosixPath("arrow_page.html")]
+        main_html = main_html[main_html.index("<main"):]
+        self.assertNotIn("lean-fallback", main_html)
+        self.assertIn('<details class="claim"', main_html)
+        vis = " ".join(visible_text(main_html).split())
+        rendered_vis = vis[:vis.index("Arta source")]
+        self.assertIn("Suppose if a≤k, then a+a≤k+k", rendered_vis)
+        self.assertIn("Then (if a≤k, then a+a≤k+k) and Fn=(ℕ→ℕ)", rendered_vis)
+        self.assertIn("We claim that for every f:ℕ→ℕ, if f0=0, then f0=0", rendered_vis)
+        self.assertIn("{x∈S|if 0<x, then 0<x+x}", rendered_vis)
+        latex_page = printed_page(parsed_doc, DRAFT)
+        latex_body = latex_page[latex_page.index("\\begin{document}"):]
+        latex_plain = re.sub(r"\\artabreak(?:between|inside|name)? |\\artanobreak ", "", latex_body)
+        self.assertIn(r"\text{if }a \le k \text{, then } a + a \le k + k", latex_plain)
+        self.assertIn(r"( \mathbb{N} \to \mathbb{N} )", latex_plain)
+        self.assertIn(r"\text{for every }f : \mathbb{N} \to \mathbb{N} \text{, } \text{if }f \, 0 = 0 \text{, then } f \, 0 = 0", latex_plain)
+        self.assertIn(r"\text{if }0 < x \text{, then } 0 < x + x", latex_plain)
+
+    def test_definition_iff_and_italics_on_page(self) -> None:
+        """A Definition's own `iff`/`if and only if` prints `if` with the new words in italics ONLY
+        inside a block headed Definition; everywhere else `↔` and `iff` print `if and only if` without
+        italics; `token_check.check_prose_iff` accounts for every byte and word."""
+        from render.document import ProseInline
+        from render.source_math import decide_definition_iff
+        from render.token_check import DroppedToken, ProsePiece, check_prose_iff
+
+        # 1. Existing checker-generated fixture `words_in_formulas.json`:
+        #    Definition 1.1 Double (`n is a double iff ∃ k : Nat, n = k + k`) prints `is a <em>double</em> if`,
+        #    while Theorem 1.2 (`a is a double ↔ a is a double`) keeps `if and only if` with no italics.
+        wf_doc = parsed("words_in_formulas")
+        wf_out = render([PageInput(wf_doc, PurePosixPath("wf.html"), "WF", DRAFT)], PresentationOptions())
+        self.assertEqual(wf_out.status, "rendered", wf_out.errors)
+        wf_html = wf_out.files[PurePosixPath("wf.html")]
+        wf_main = wf_html[wf_html.index("<main"):]
+        wf_def = wf_main[wf_main.index('id="WordsInFormulas-Double"'):wf_main.index('id="WordsInFormulas-phraseInFormula"')]
+        wf_thm = wf_main[wf_main.index('id="WordsInFormulas-phraseInFormula"'):wf_main.index('id="WordsInFormulas-phraseUnderQuantifier"')]
+        self.assertNotIn("lean-fallback", wf_main)
+        self.assertIn("is a <em>double</em> if", wf_def)
+        self.assertNotIn("<em>", wf_thm)
+        self.assertIn("if and only if", visible_text(wf_thm))
+        wf_latex = printed_page(wf_doc, DRAFT)
+        self.assertIn(r"is a \emph{double} if", wf_latex)
+
+        # 2. Dedicated multi-block page covering every Definition shape and every non-Definition shape.
+        def build_doc(specs: Sequence[dict[str, object]]) -> JsonObj:
+            buf = bytearray()
+
+            def add(text: str) -> tuple[int, int]:
+                s = len(buf)
+                buf.extend(text.encode("utf-8"))
+                return s, len(buf)
+
+            def ws(text: str) -> JsonObj:
+                s, e = add(text)
+                return {"kind": "whitespace", "span": {"start": s, "end": e}}
+
+            def make_inlines(items: Sequence[tuple[str, object]]) -> list[JsonObj]:
+                out_inls: list[JsonObj] = []
+                for kind, payload in items:
+                    if kind == "prose":
+                        assert isinstance(payload, str)
+                        s, e = add(payload)
+                        out_inls.append({"kind": "prose", "span": {"start": s, "end": e}})
+                    else:
+                        assert kind == "formula"
+                        f_raw, f_tree = self._build(payload)
+                        off = len(buf)
+                        buf.extend(f_raw)
+                        out_inls.append({"kind": "formula", "role": "term", "display": None,
+                                         "span": {"start": off, "end": len(buf)},
+                                         "tree": self._node_to_json(f_tree, off)})
+                return out_inls
+
+            elements: list[JsonObj] = []
+            for idx, spec in enumerate(specs):
+                if idx:
+                    s, e = add("\n\n")
+                    elements.append({"kind": "whitespace", "span": {"start": s, "end": e}, "text": "\n\n"})
+                res_s = len(buf)
+                parts: list[JsonObj] = []
+                heading_text = spec["heading"]
+                lead = spec["lead"]
+                if heading_text is not None:
+                    assert isinstance(heading_text, str) and isinstance(lead, str)
+                    hs, he = add(heading_text)
+                    parts.append({"kind": "heading", "lead": lead, "span": {"start": hs, "end": he},
+                                  "inline": [{"kind": "prose", "span": {"start": hs, "end": he}}]})
+                clauses = spec["clauses"]
+                assert isinstance(clauses, list)
+                for c_idx, (c_kind, c_items) in enumerate(clauses):
+                    if heading_text is not None or c_idx:
+                        parts.append(ws("\n  "))
+                    cs = len(buf)
+                    inls = make_inlines(c_items)
+                    parts.append({"kind": "statementClause", "clauseKind": c_kind, "indent": 2,
+                                  "isListItem": False, "justification": None, "label": None,
+                                  "span": {"start": cs, "end": len(buf)}, "inline": inls})
+                proof_items = spec.get("proof")
+                if proof_items is not None:
+                    assert isinstance(proof_items, list)
+                    parts.append(ws("\n"))
+                    ps, pe = add("Proof")
+                    parts.append({"kind": "proofHeader", "headerKind": "proof", "indent": 0,
+                                  "span": {"start": ps, "end": pe},
+                                  "inline": [{"kind": "prose", "span": {"start": ps, "end": pe}}]})
+                    parts.append(ws("\n  "))
+                    st_s = len(buf)
+                    st_inls = make_inlines(proof_items)
+                    parts.append({"kind": "proofStep", "aligned": False, "indent": 2, "justification": None,
+                                  "relation": None, "span": {"start": st_s, "end": len(buf)},
+                                  "inline": st_inls, "children": []})
+                res_e = len(buf)
+                elements.append({
+                    "kind": "result", "disclosures": [], "span": {"start": res_s, "end": res_e},
+                    "text": buf[res_s:res_e].decode("utf-8"), "parts": parts,
+                    "metadata": {
+                        "anchor": spec["anchor"], "citedPremise": None, "conventions": [],
+                        "declKind": spec["declKind"], "fullName": f"DefPage.{spec['name']}", "line": 1 + idx * 4,
+                        "module": "_stdin", "ref": spec.get("ref"), "selectors": [str(spec["name"])],
+                        "shortName": spec["name"], "title": spec.get("title"),
+                    },
+                })
+            raw_bytes = bytes(buf)
+            return {"schema": "arta-render-doc/1", "module": "_stdin", "namespace": "DefPage",
+                    "sourceLabel": "def_page.lean", "sourceBytes": len(raw_bytes),
+                    "sourceSha256": hashlib.sha256(raw_bytes).hexdigest(), "elements": elements}
+
+        doc_json = build_doc([
+            # Inside blocks headed Definition:
+            {"anchor": "Def-integrable", "name": "Integrable", "declKind": "definition",
+             "ref": "1.1", "title": "integrable", "lead": "Definition",
+             "heading": "Definition 1.1 Integrable (integrable)",
+             "clauses": [("preamble", [("prose", "Suppose "), ("formula", ("↔", "P", "Q"))]),
+                         ("definitionBody", [("formula", "f"), ("prose", " is integrable iff "),
+                                             ("formula", ("=", "f", "0"))])]},
+            {"anchor": "Def-writtenIff", "name": "WrittenIff", "declKind": "definition",
+             "ref": "1.2", "title": "continuous", "lead": "Definition",
+             "heading": "Definition 1.2 WrittenIff (continuous)",
+             "clauses": [("definitionBody", [("formula", "f"), ("prose", " is continuous if and only if "),
+                                             ("formula", ("=", "f", "0"))])]},
+            {"anchor": "Def-innerIff", "name": "InnerProduct", "declKind": "definition",
+             "ref": "1.3", "title": "inner product", "lead": "Definition",
+             "heading": "Definition 1.3 InnerProduct (inner product)",
+             "clauses": [("definitionBody", [("formula", "p"), ("prose", " is an inner product on "),
+                                             ("formula", "V"), ("prose", " iff "),
+                                             ("formula", ("↔", ("=", "p", "0"), ("=", "v", "0")))])]},
+            {"anchor": "Def-multiHole", "name": "Eigenvector", "declKind": "definition",
+             "ref": "1.4", "title": "eigenvector", "lead": "Definition",
+             "heading": "Definition 1.4 Eigenvector (eigenvector)",
+             "clauses": [("definitionBody", [("formula", "v"), ("prose", " is an eigenvector of "),
+                                             ("formula", "T"), ("prose", " with eigenvalue "),
+                                             ("formula", "μ"), ("prose", " iff "),
+                                             ("formula", ("≠", "v", "0"))])]},
+            {"anchor": "Def-plural", "name": "Basis", "declKind": "definition",
+             "ref": "1.5", "title": "basis", "lead": "Definition",
+             "heading": "Definition 1.5 Basis (basis)",
+             "clauses": [("definitionBody", [("formula", "v"), ("prose", " is a basis of "),
+                                             ("formula", "U"), ("prose", " (plural bases) iff "),
+                                             ("formula", ("=", "v", "U"))])]},
+            {"anchor": "Def-pluralSame", "name": "BasisPlain", "declKind": "definition",
+             "ref": "1.6", "title": "basis", "lead": "Definition",
+             "heading": "Definition 1.6 BasisPlain (basis)",
+             "clauses": [("definitionBody", [("formula", "v"), ("prose", " is a basis (plural bases) iff "),
+                                             ("formula", ("=", "v", "V"))])]},
+            {"anchor": "Def-nonCopula", "name": "Spans", "declKind": "definition",
+             "ref": "1.7", "title": "spans", "lead": "Definition",
+             "heading": "Definition 1.7 Spans (spans)",
+             "clauses": [("definitionBody", [("formula", "v"), ("prose", " spans "),
+                                             ("formula", "U"), ("prose", " iff "),
+                                             ("formula", ("=", "v", "U"))])]},
+            {"anchor": "Def-explicit", "name": "PairDisorder", "declKind": "definition",
+             "ref": "1.8", "title": None, "lead": "Definition",
+             "heading": "Definition 1.8 PairDisorder",
+             "clauses": [("definitionBody", [("prose", "Define "), ("formula", "d"), ("prose", " = "),
+                                             ("formula", ("↔", "P", "Q"))])]},
+            {"anchor": "Def-unnumbered", "name": "UnnumberedDef", "declKind": "definition",
+             "ref": None, "title": "double", "lead": "Definition",
+             "heading": "Definition UnnumberedDef (double)",
+             "clauses": [("definitionBody", [("formula", "n"), ("prose", " is a double iff "),
+                                             ("formula", ("=", "n", "0"))])]},
+            # Outside blocks headed Definition (must print "if and only if" with NO italics):
+            {"anchor": "Thm-labelledIff", "name": "thm_iff", "declKind": "theorem",
+             "ref": "1.9", "title": None, "lead": "Theorem",
+             "heading": "Theorem 1.9 thm_iff",
+             "clauses": [("conclusion", [("prose", "Then "), ("formula", "P"), ("prose", " iff (a) "),
+                                         ("formula", "Q"), ("prose", ", and (b) "), ("formula", "R")])],
+             "proof": [("prose", "Then "), ("formula", ("↔", "P", "Q")), ("prose", ", as desired")]},
+            {"anchor": "Prop-defBody", "name": "prop_def", "declKind": "proposition",
+             "ref": "1.10", "title": None, "lead": "Proposition",
+             "heading": "Proposition 1.10 prop_def",
+             "clauses": [("definitionBody", [("formula", "f"), ("prose", " is integrable iff "),
+                                             ("formula", ("=", "f", "0"))])]},
+            {"anchor": "Remark-defKind", "name": "rem_def", "declKind": "definition",
+             "ref": "1.11", "title": None, "lead": "Remark",
+             "heading": "Remark 1.11 rem_def",
+             "clauses": [("definitionBody", [("formula", "f"), ("prose", " is integrable iff "),
+                                             ("formula", ("=", "f", "0"))])]},
+        ])
+        parsed_doc = parse_document(json.dumps(doc_json))
+        out = render([PageInput(parsed_doc, PurePosixPath("defs.html"), "Defs", DRAFT)], PresentationOptions())
+        self.assertEqual(out.status, "rendered", out.errors)
+        html_page = out.files[PurePosixPath("defs.html")]
+        html_main = html_page[html_page.index("<main"):]
+        self.assertNotIn("lean-fallback", html_main)
+
+        def section(anchor: str) -> str:
+            start = html_main.index(f'id="{anchor}"')
+            end = html_main.index("</section>", start)
+            return html_main[start:end]
+
+        s_int = section("Def-integrable")
+        self.assertIn("Suppose P if and only if Q", visible_text(s_int))
+        self.assertIn("is <em>integrable</em> if ", s_int)
+        self.assertIn("is <em>continuous</em> if ", section("Def-writtenIff"))
+        s_ip = section("Def-innerIff")
+        self.assertIn("is an <em>inner product on</em> ", s_ip)
+        self.assertIn(" if ", s_ip)
+        self.assertIn("p=0 if and only if v=0", visible_text(s_ip))
+        s_eig = section("Def-multiHole")
+        self.assertIn("is an <em>eigenvector of</em> ", s_eig)
+        self.assertIn(" <em>with eigenvalue</em> ", s_eig)
+        self.assertIn(" if ", s_eig)
+        s_pl = section("Def-plural")
+        self.assertIn("is a <em>basis of</em> ", s_pl)
+        self.assertIn(" (plural bases) if ", s_pl)
+        self.assertNotIn("<em>(plural bases)</em>", s_pl)
+        self.assertIn("is a <em>basis</em> (plural bases) if ", section("Def-pluralSame"))
+        s_sp = section("Def-nonCopula")
+        self.assertIn(" <em>spans</em> ", s_sp)
+        self.assertIn(" if ", s_sp)
+        s_exp = section("Def-explicit")
+        self.assertNotIn("<em>", s_exp)
+        self.assertIn("P if and only if Q", visible_text(s_exp))
+        self.assertIn("is a <em>double</em> if ", section("Def-unnumbered"))
+        # Outside a Definition block: "if and only if", NO italics.
+        s_thm = section("Thm-labelledIff")
+        self.assertNotIn("<em>", s_thm)
+        self.assertIn("if and only if (a)", s_thm)
+        self.assertIn("P if and only if Q", visible_text(s_thm))
+        for non_def_anchor in ("Prop-defBody", "Remark-defKind"):
+            sec = section(non_def_anchor)
+            self.assertNotIn("<em>", sec)
+            self.assertIn("is integrable if and only if", sec)
+
+        # LaTeX page agrees with HTML page.
+        latex_page = printed_page(parsed_doc, DRAFT)
+        latex_body = latex_page[latex_page.index("\\begin{document}"):]
+        self.assertIn(r"is \emph{integrable} if ", latex_body)
+        self.assertIn(r"is \emph{continuous} if ", latex_body)
+        self.assertIn(r"is an \emph{inner product on} ", latex_body)
+        self.assertIn(r"is an \emph{eigenvector of} ", latex_body)
+        self.assertIn(r" \emph{with eigenvalue} ", latex_body)
+        self.assertIn(r"is a \emph{basis of} ", latex_body)
+        self.assertIn(r" (plural bases) if ", latex_body)
+        self.assertIn(r"is a \emph{basis} (plural bases) if ", latex_body)
+        self.assertIn(r" \emph{spans} ", latex_body)
+        self.assertIn(r"if and only if (a)", latex_body)
+        self.assertIn(r"is integrable if and only if", latex_body)
+
+        # 3. `token_check.check_prose_iff` mutation tests:
+        sample = b" is integrable iff "
+        full = ByteSpan(0, len(sample))
+        valid_pieces = (
+            ProsePiece(ByteSpan(0, 4), "plain", " is "),
+            ProsePiece(ByteSpan(4, 14), "defined", "integrable"),
+            ProsePiece(ByteSpan(14, 15), "plain", " "),
+            ProsePiece(ByteSpan(15, 18), "iff", "if"),
+            ProsePiece(ByteSpan(18, 19), "plain", " "),
+        )
+        # Valid inside Definition block:
+        check_prose_iff(full, sample, valid_pieces, " is <em>integrable</em> if ",
+                        allow_definition_if=True, italic_open="<em>", italic_close="</em>", escape=html.escape)
+        # Refused outside Definition block (italics):
+        with self.assertRaises(DroppedToken) as r1:
+            check_prose_iff(full, sample, valid_pieces, " is <em>integrable</em> if ",
+                            allow_definition_if=False, italic_open="<em>", italic_close="</em>", escape=html.escape)
+        self.assertIn("defined-word italics outside a Definition block", str(r1.exception))
+        # Refused outside Definition block ("if"):
+        if_only_pieces = (
+            ProsePiece(ByteSpan(0, 15), "plain", " is integrable "),
+            ProsePiece(ByteSpan(15, 18), "iff", "if"),
+            ProsePiece(ByteSpan(18, 19), "plain", " "),
+        )
+        with self.assertRaises(DroppedToken) as r2:
+            check_prose_iff(full, sample, if_only_pieces, " is integrable if ",
+                            allow_definition_if=False, italic_open="<em>", italic_close="</em>", escape=html.escape)
+        self.assertIn("definition 'if' printed outside a Definition block", str(r2.exception))
+        # Refused if rendered output lost the italics or dropped trailing bytes:
+        with self.assertRaises(DroppedToken) as r3:
+            check_prose_iff(full, sample, valid_pieces, " is integrable if ",
+                            allow_definition_if=True, italic_open="<em>", italic_close="</em>", escape=html.escape)
+        self.assertIn("missing from rendered output", str(r3.exception))
+        with self.assertRaises(DroppedToken) as r4:
+            check_prose_iff(full, sample, valid_pieces[:-1], " is <em>integrable</em> if",
+                            allow_definition_if=True, italic_open="<em>", italic_close="</em>", escape=html.escape)
+        self.assertIn("dropped prose bytes", str(r4.exception))
+        # Refused if non-iff text is tagged as "iff":
+        bad_iff = (
+            ProsePiece(ByteSpan(0, 4), "plain", " is "),
+            ProsePiece(ByteSpan(4, 14), "iff", "if"),
+            ProsePiece(ByteSpan(14, 19), "plain", " iff "),
+        )
+        with self.assertRaises(DroppedToken) as r5:
+            check_prose_iff(full, sample, bad_iff, " is if iff ",
+                            allow_definition_if=True, italic_open="<em>", italic_close="</em>", escape=html.escape)
+        self.assertIn("non-iff text rewritten as iff", str(r5.exception))
+        # Verify `decide_definition_iff` handles a RHS starting with prose cleanly without italicizing RHS.
+        rhs_raw = b"n is a double iff there exists k"
+        rhs_inlines = (
+            FormulaInline(ByteSpan(0, 1), "term", None, IdentNode(ByteSpan(0, 1), "n", False, False)),
+            ProseInline(ByteSpan(1, 31)),
+            FormulaInline(ByteSpan(31, 32), "term", None, IdentNode(ByteSpan(31, 32), "k", False, False)),
+        )
+        dec = decide_definition_iff(rhs_inlines, rhs_raw, headed_definition=True, is_definition_body=True)
+        self.assertEqual([(p.kind, p.text) for p in dec[1]],
+                         [("plain", " "), ("plain", "is a "), ("defined", "double"),
+                          ("plain", " "), ("iff", "if"), ("plain", " there exists ")])
+
+    def test_signs_that_the_renderer_sets_itself_and_page(self) -> None:
+        """The renderer sets these signs itself: unparenthesized `¬ … ≤ …` → `… ≰ …`, typed set-builder
+        binders `{x : T | P}` → `{x ∈ T | P}`, single-glyph inner products `⟪x, y⟫` (`\\lAngle`/`\\rAngle`),
+        and `⨁`/`∐` (`\\bigoplus`/`\\coprod`)."""
+        from render.mathml import to_mathml
+        from render.source_math import formula_tex
+        from render.token_check import DroppedToken
+
+        cases: tuple[tuple[str, object, str, str], ...] = (
+            # Unparenthesized `¬ … ≤ …`:
+            ("notAtMost", ("¬", ("≤", ("app", "height", "t₂"), ("app", "height", "t₁"))),
+             r"\mathrm{height} \, t_{2} \nleq \mathrm{height} \, t_{1}", "heightt2≰heightt1"),
+            ("notAtMostOfASum", ("¬", ("≤", ("+", ("app", "v", "k₁"), ("app", "v", "y")), "D")),
+             r"v \, k_{1} + v \, y \nleq D", "vk1+vy≰D"),
+            ("notAtMostTwice", ("∧", ("¬", ("≤", "a", "b")), ("¬", ("≤", "c", "d"))),
+             r"a \nleq b \text{ and } c \nleq d", "a≰b and c≰d"),
+            ("notAtMostImplies", ("propArrow", ("¬", ("≤", "a", "b")), ("<", "b", "a")),
+             r"\text{if }a \nleq b \text{, then } b < a", "if a≰b, then b<a"),
+            # Typed set-builder binders `{x : T | P}` -> `{x ∈ T | P}`:
+            ("sbFlat", ("setBuilderTyped", ("z",), "𝒟", ("≤", "r", ("inner", "z", "w"))),
+             r"\{ z \in 𝒟 | r \le \lAngle z , w \rAngle \}", "{z∈𝒟|r≤⟪z,w⟫}"),
+            ("sbNested", ("setBuilderTyped", ("x",), "Y", ("≠", ("app", "g", "x"), "0"), "|", "nested"),
+             r"\{ x \in Y | g \, x \ne 0 \}", "{x∈Y|gx≠0}"),
+            ("sbNat", ("setBuilderTyped", ("n",), "Nat", ("<", "0", "n"), "|", "nested"),
+             r"\{ n \in \mathbb{N} | 0 < n \}", "{n∈ℕ|0<n}"),
+            ("sbComma", ("setBuilderTyped", ("x", "y"), "Real", ("<", "x", "y"), "|", "comma"),
+             r"\{ x , y \in \mathbb{R} | x < y \}", "{x,y∈ℝ|x<y}"),
+            ("sbSpace", ("setBuilderTyped", ("x", "y"), "Int", ("=", "x", "y"), "|", "flat"),
+             r"\{ x \text{, } y \in \mathbb{Z} | x = y \}", "{x, y∈ℤ|x=y}"),
+            ("sbPhrase", ("setBuilderTyped", ("x",), ("flatPhrase", "V", "beside", "U"), ("≠", "x", "0"), "|", "flat"),
+             r"\{ x \in V \; \mathrm{beside} \; U | x \ne 0 \}", "{x∈VbesideU|x≠0}"),
+            ("sbSubtype", ("setBuilderTyped", ("n",), "Nat", ("<", "0", "n"), "//", "nested"),
+             r"\{ n \in \mathbb{N} // 0 < n \}", "{n∈ℕ//0<n}"),
+            # Arrow type in set-builder stays `:` (same rule as quantifiers):
+            ("sbArrowStays", ("setBuilderTyped", ("f",), ("→", "ℕ", "ℕ"), ("=", ("app", "f", "0"), "0"), "|", "nested"),
+             r"\{ f : \mathbb{N} \to \mathbb{N} | f \, 0 = 0 \}", "{f:ℕ→ℕ|f0=0}"),
+            # Single-glyph inner product `⟪x, y⟫`:
+            ("inner", ("inner", "x", "y"), r"\lAngle x , y \rAngle", "⟪x,y⟫"),
+            # Direct sum `⨁` and disjoint union `∐`:
+            ("bigDirectSum", ("bigSym", "⨁", "j", ("app", "y", "j")), r"\bigoplus _{j} y \, j", "⨁jyj"),
+            ("bigCoprod", ("bigSym", "∐", "j", ("app", "K", "j")), r"\coprod _{j} K \, j", "∐jKj"),
+        )
+        reqs: list[Request] = []
+        meta: list[tuple[str, str, str]] = []
+        for name, expr, expected_tex, expected_vis in cases:
+            raw, tree = self._build(expr)
+            tex = formula_tex(tree, raw)
+            plain_tex = re.sub(r"\\artabreak(?:between|inside|name)? |\\artanobreak ", "", tex)
+            with self.subTest(name):
+                self.assertEqual(plain_tex, expected_tex)
+            reqs.append(Request(plain_tex, False))
+            meta.append((name, plain_tex, expected_vis))
+        rendered_ml = to_mathml(reqs)
+        for (name, tex, expected_vis), conv in zip(meta, rendered_ml, strict=True):
+            with self.subTest(name=f"mathml:{name}"):
+                self.assertIsNone(conv.error, f"{name}: {conv.error}")
+                assert conv.mathml is not None
+                self.assertEqual(visible_text(conv.mathml), expected_vis)
+                if name in ("sbFlat", "inner"):
+                    self.assertIn(">⟪</mo>", conv.mathml)
+                    self.assertIn(">⟫</mo>", conv.mathml)
+                    self.assertNotIn("margin-left:-0.1667em", conv.mathml)
+
+        # Comment insertion (`with_a_comment`) between every pair of tokens in set-builder typed binders.
+        for label, expr in (
+            ("sbFlat", ("setBuilderTyped", ("z",), "𝒟", ("≤", "r", ("inner", "z", "w")))),
+            ("sbNested", ("setBuilderTyped", ("n",), "Nat", ("<", "0", "n"), "|", "nested")),
+            ("sbComma", ("setBuilderTyped", ("x", "y"), "Real", ("<", "x", "y"), "|", "comma")),
+        ):
+            raw, tree = self._build(expr)
+            for gap_idx, (c_raw, c_tree) in enumerate(with_a_comment(tree, raw)):
+                with self.subTest(label=label, gap=gap_idx):
+                    tex = formula_tex(c_tree, c_raw)
+                    self.assertIn("why", tex)
+
+        # `token_check` refuses a set-builder typed binder that emits `: Nat` or `∈ Nat`.
+        sb_raw, sb_tree = self._build(("setBuilderTyped", ("n",), "Nat", ("<", "0", "n"), "|", "nested"))
+        with patch("render.source_math.TYPED_BINDER_IN_TEX", ":"):
+            with self.assertRaises(DroppedToken):
+                formula_tex(sb_tree, sb_raw)
+        with patch("render.source_math.number_set", return_value=r"\mathrm{Nat}"):
+            with self.assertRaises(DroppedToken):
+                formula_tex(sb_tree, sb_raw)
+
+        # End-to-end HTML/MathML and LaTeX page test with all four signs.
+        not_at_most = ("¬", ("≤", ("+", ("app", "v", "k₁"), ("app", "v", "y")), "D"))
+        sb_expr = ("setBuilderTyped", ("z",), "𝒟", ("∧", ("≤", "r", ("inner", "z", "w")), ("¬", ("≤", "r", "0"))))
+        big_expr = ("=", ("bigSym", "⨁", "j", ("app", "y", "j")), ("bigSym", "∐", "j", ("app", "K", "j")))
+        doc_json = self._page_document(
+            suppose=not_at_most,
+            statement=big_expr,
+            claim=("quant", "∀", (("directTyped", ("n",), "Nat"),), ("¬", ("≤", ("app", "f", "n"), "0"))),
+            set_builder=sb_expr,
+        )
+        parsed_doc = parse_document(json.dumps(doc_json))
+        out = render([PageInput(parsed_doc, PurePosixPath("book_signs.html"), "BookSigns", DRAFT)],
+                     PresentationOptions())
+        self.assertEqual(out.status, "rendered", out.errors)
+        main_html = out.files[PurePosixPath("book_signs.html")]
+        main_html = main_html[main_html.index("<main"):]
+        self.assertNotIn("lean-fallback", main_html)
+        self.assertNotIn("margin-left:-0.1667em", main_html)
+        self.assertIn(">⟪</mo>", main_html)
+        self.assertIn(">⟫</mo>", main_html)
+        vis = " ".join(visible_text(main_html).split())
+        rendered_vis = vis[:vis.index("Arta source")]
+        self.assertIn("Suppose vk1+vy≰D", rendered_vis)
+        self.assertIn("Then ⨁jyj=∐jKj", rendered_vis)
+        self.assertIn("We claim that for every n∈ℕ, fn≰0", rendered_vis)
+        self.assertIn("{z∈𝒟|r≤⟪z,w⟫ and r≰0}", rendered_vis)
+        latex_page = printed_page(parsed_doc, DRAFT)
+        latex_body = latex_page[latex_page.index("\\begin{document}"):]
+        latex_plain = re.sub(r"\\artabreak(?:between|inside|name)? |\\artanobreak ", "", latex_body)
+        self.assertIn(r"v \, k_{1} + v \, y \nleq D", latex_plain)
+        self.assertIn(r"\bigoplus _{j} y \, j = \coprod _{j} K \, j", latex_plain)
+        self.assertIn(r"\{ z \in 𝒟 | r \le \lAngle z , w \rAngle \text{ and } r \nleq 0 \}", latex_plain)
+
+    def test_regrouped_iff_chain_head_and_page(self) -> None:
+        """A multi-line `↔` chain head regrouped by `ArtaReader.Claims.regroupChainShape` into
+        `Arta.relation` (lowered as `group` with `[lhs, SymbolNode('↔', infixRel, 20), rhs]`) prints
+        `if and only if`, divides cleanly for aligned `↔` links, and passes `token_check`."""
+        from render.source_math import divide, divisions, formula_tex
+
+        # Undivided regrouped `↔`: words, nested `both`, nonfinal negation, and ambiguous kept signs.
+        r1, t1 = self._build(("regroupedIff", ("⊆", "A", "P"), ("=", "x", "y")))
+        self.assertEqual(formula_tex(t1, r1), r"A \subseteq P \text{ if and only if } x = y")
+        for gap_idx, (c_raw, c_tree) in enumerate(with_a_comment(t1, r1)):
+            with self.subTest(gap=gap_idx):
+                self.assertIn("why", formula_tex(c_tree, c_raw))
+
+        r2, t2 = self._build(("regroupedIff", "P", ("∧", "Q", "R")))
+        self.assertEqual(formula_tex(t2, r2), r"P \text{ if and only if } \text{both }Q \text{ and } R")
+
+        r3, t3 = self._build(("regroupedIff", ("¬", "P"), "Q"))
+        self.assertEqual(formula_tex(t3, r3), r"( \text{it is not the case that }P ) \text{ if and only if } Q")
+
+        r4, t4 = self._build(("regroupedIff", ("∧", "P", ("∧", "Q", "R")), "S"))
+        self.assertEqual(formula_tex(t4, r4), r"P \mathrel{\land} Q \mathrel{\land} R \leftrightarrow S")
+
+        # `divisions` / `divide` split cleanly at `↔` when lhs is not itself a connective, and refuse otherwise.
+        divs1 = divisions(t1)
+        self.assertEqual(len(divs1), 1)
+        left1, right1 = divide(t1, divs1[0].span.start)
+        self.assertEqual(formula_tex(left1, r1), r"A \subseteq P")
+        self.assertEqual(formula_tex(right1, r1), r"\text{if and only if } x = y")
+        self.assertEqual(divisions(t4), [])
+
+        # End-to-end HTML/MathML and LaTeX page test for an aligned multi-line regrouped `↔` chain.
+        raw_head, tree_head = self._build(("regroupedIff", ("⊆", "A", "P"), ("=", "x", "y"), "\n      "))
+        # Build continuation `↔ y = z` as `group([SymbolNode('↔'), ws, infix('=', y, z)])`.
+        link_buf = bytearray()
+        l_op0 = len(link_buf); link_buf.extend("↔".encode("utf-8"))
+        l_op = SymbolNode(ByteSpan(l_op0, len(link_buf)), "infixRel", 20)
+        l_ws0 = len(link_buf); link_buf.extend(b" "); l_ws = WhitespaceNode(ByteSpan(l_ws0, len(link_buf)))
+        r_rhs, t_rhs = self._build(("=", "y", "z"))
+        rhs_off = len(link_buf); link_buf.extend(r_rhs)
+        raw_link = bytes(link_buf)
+
+        def shift(n: FormulaNode, d: int) -> FormulaNode:
+            sp = ByteSpan(n.span.start + d, n.span.stop + d)
+            if isinstance(n, CompoundNode):
+                return CompoundNode(sp, n.node_kind, n.op, n.prec, tuple(shift(c, d) for c in n.children))
+            if isinstance(n, IdentNode):
+                return replace(n, span=sp)
+            if isinstance(n, SymbolNode):
+                return SymbolNode(sp, n.role, n.prec)
+            if isinstance(n, WhitespaceNode):
+                return WhitespaceNode(sp)
+            return n
+
+        tree_link = CompoundNode(ByteSpan(0, len(raw_link)), "group", "↔", 20, (l_op, l_ws, shift(t_rhs, rhs_off)))
+        # Assemble minimal Arta document: Theorem demo / Proof /   Then A ⊆ P\n      ↔ x = y\n        := h1\n      ↔ y = z, as desired\n        := h2
+        src = bytearray()
+        def put(s: str) -> tuple[int, int]:
+            a = len(src); src.extend(s.encode("utf-8")); return a, len(src)
+
+        hd = put("Theorem 1.1 demo")
+        ws1 = put("\n  ")
+        st_s = len(src)
+        st_p = put("Then ")
+        st_f = put("True")
+        st_e = len(src)
+        ws2 = put("\n")
+        ph = put("Proof")
+        ws3 = put("\n  ")
+        s1_s = len(src)
+        p1 = put("By (C), ")
+        f1_s = len(src); src.extend(raw_head); f1_e = len(src)
+        j1_ws = put("\n        ")
+        j1 = put(":= h1")
+        s1_e = j1[1]
+        ws4 = put("\n      ")
+        s2_s = len(src); src.extend(raw_link); f2_e = len(src)
+        p2 = put(", as desired")
+        j2_ws = put("\n        ")
+        j2 = put(":= h2")
+        s2_e = j2[1]
+        divs_head = divisions(tree_head)
+        self.assertEqual(len(divs_head), 1)
+        iff_pos = f1_s + divs_head[0].span.start
+        iff_end = f1_s + divs_head[0].span.stop
+        raw_bytes = bytes(src)
+        doc_json: JsonObj = {
+            "schema": "arta-render-doc/1",
+            "module": "_stdin",
+            "namespace": "Demo",
+            "sourceLabel": "demo.lean",
+            "sourceBytes": len(raw_bytes),
+            "sourceSha256": hashlib.sha256(raw_bytes).hexdigest(),
+            "elements": [{
+                "kind": "result",
+                "disclosures": [],
+                "span": {"start": 0, "end": len(raw_bytes)},
+                "text": raw_bytes.decode("utf-8"),
+                "metadata": {
+                    "anchor": "Demo-demo", "citedPremise": None, "conventions": [],
+                    "declKind": "theorem", "fullName": "Demo.demo", "line": 1, "module": "_stdin",
+                    "ref": "1.1", "selectors": ["Demo.demo", "demo", "1.1"], "shortName": "demo",
+                    "title": None,
+                },
+                "parts": [
+                    {"kind": "heading", "lead": "Theorem", "span": {"start": hd[0], "end": hd[1]},
+                     "inline": [{"kind": "prose", "span": {"start": hd[0], "end": hd[1]}}]},
+                    {"kind": "whitespace", "span": {"start": ws1[0], "end": ws1[1]}},
+                    {"kind": "statementClause", "clauseKind": "conclusion", "indent": 2,
+                     "isListItem": False, "justification": None, "label": None,
+                     "span": {"start": st_s, "end": st_e},
+                     "inline": [
+                         {"kind": "prose", "span": {"start": st_p[0], "end": st_p[1]}},
+                         {"kind": "formula", "role": "term", "display": None,
+                          "span": {"start": st_f[0], "end": st_f[1]},
+                          "tree": {"kind": "ident", "span": {"start": st_f[0], "end": st_f[1]},
+                                   "name": "True", "quoted": False, "inTactic": False}},
+                     ]},
+                    {"kind": "whitespace", "span": {"start": ws2[0], "end": ws2[1]}},
+                    {"kind": "proofHeader", "headerKind": "proof", "indent": 0,
+                     "span": {"start": ph[0], "end": ph[1]},
+                     "inline": [{"kind": "prose", "span": {"start": ph[0], "end": ph[1]}}]},
+                    {"kind": "whitespace", "span": {"start": ws3[0], "end": ws3[1]}},
+                    {"kind": "proofStep", "span": {"start": s1_s, "end": s1_e}, "indent": 2,
+                     "aligned": False, "relation": {"start": iff_pos, "end": iff_end},
+                     "inline": [
+                         {"kind": "prose", "span": {"start": p1[0], "end": p1[1]}},
+                         {"kind": "formula", "role": "term", "display": None,
+                          "span": {"start": f1_s, "end": f1_e},
+                          "tree": self._node_to_json(tree_head, f1_s)},
+                         {"kind": "whitespace", "span": {"start": j1_ws[0], "end": j1_ws[1]}},
+                     ],
+                     "justification": {"span": {"start": j1[0], "end": j1[1]}, "indent": 8, "isTactic": False},
+                     "children": []},
+                    {"kind": "whitespace", "span": {"start": ws4[0], "end": ws4[1]}},
+                    {"kind": "proofStep", "span": {"start": s2_s, "end": s2_e}, "indent": 6,
+                     "aligned": True, "relation": None,
+                     "inline": [
+                         {"kind": "formula", "role": "chainLink", "display": None,
+                          "span": {"start": s2_s, "end": f2_e},
+                          "tree": self._node_to_json(tree_link, s2_s)},
+                         {"kind": "prose", "span": {"start": p2[0], "end": p2[1]}},
+                         {"kind": "whitespace", "span": {"start": j2_ws[0], "end": j2_ws[1]}},
+                     ],
+                     "justification": {"span": {"start": j2[0], "end": j2[1]}, "indent": 8, "isTactic": False},
+                     "children": []},
+                ],
+            }],
+        }
+        parsed = parse_document(json.dumps(doc_json))
+        out = render([PageInput(parsed, PurePosixPath("regrouped_iff.html"), "RegroupedIff", DRAFT)],
+                     PresentationOptions())
+        self.assertEqual(out.status, "rendered", out.errors)
+        page_html = out.files[PurePosixPath("regrouped_iff.html")]
+        main_html = page_html[page_html.index("<main"):]
+        reader_html = re.sub(r'<details class="src">.*?</details>', "", main_html, flags=re.S)
+        self.assertNotIn("lean-fallback", reader_html)
+        self.assertNotIn("↔", visible_text(reader_html))
+        lines = [(int(ind), " ".join(visible_text(re.sub(r'<pre class="just">.*?</pre>', "", body, flags=re.S)).split()))
+                 for ind, body in re.findall(r'<div class="proof-line" style="margin-left: (\d+)ch">(.*?)</div></div>', reader_html, re.S)]
+        self.assertEqual(lines[-3:],
+                         [(2, "By (C), A⊆P"), (6, "⊢if and only if x=y"), (6, "⊢if and only if y=z, as desired")])
+        latex_page = printed_page(parsed, DRAFT)
+        latex_body = latex_page[latex_page.index("\\begin{document}"):]
+        self.assertNotIn(r"\leftrightarrow", latex_body)
+        self.assertIn(r"\text{if and only if } x = y", latex_body)
+        self.assertIn(r"\text{if and only if } y = z", latex_body)
+
+    def test_negated_phrase_and_page(self) -> None:
+        """Every negated phrase with no authored negative form prints `it is not the case that …`
+        via `decide_negation` (no `¬` sign stays between claims); inside a list or a
+        `both … and` / `either … or`, a comma or `both … and` keeps the words unambiguous."""
+        from render import source_math
+        from render.token_check import DroppedToken
+
+        g_sends = ("phrase", "g", "sends", ("app", "S"), "to", ("app", "T"))
+        h_sends = ("phrase", "h", "sends", ("app", "T"), "to", ("app", "U"))
+        ga_sends = ("phrase", ("paren", ("⋅", "g", "a")), "sends", ("app", "E"), "to", ("app", "T"))
+        a_sends = ("phrase", "a", "sends", ("app", "E"), "to", ("app", "S"))
+        not_g_sends = ("¬", ("paren", g_sends))
+        not_h_sends = ("¬", ("paren", h_sends))
+        not_ga_sends = ("¬", ("paren", ga_sends))
+        all_green = ("flatPhrase", ("sym", "all"), "green", ("∈", "s", ("app", "M")), "satisfy",
+                    ("¬", ("paren", ("phrase", ("app", "v"), "sends", ("app", "E"), "to", ("app", "T")))))
+
+        # One decision function, `decide_negation`, classifies every `¬` by its list of forms, in order,
+        # and `decide_copula_negation` declines non-copular phrases.
+        slashed_raw, slashed_tree = self._build(("¬", ("paren", ("<", "a", "b"))))
+        cop_raw, cop_tree = self._build(("¬", ("paren", ("phrase", "f", "is", "integrable"))))
+        neg_ex_raw, neg_ex_tree = self._build(("¬", ("quant", "∃", ("x",), ("app", "P", "x"))))
+        sends_raw, sends_tree = self._build(not_g_sends)
+        assert isinstance(slashed_tree, CompoundNode) and isinstance(cop_tree, CompoundNode)
+        assert isinstance(neg_ex_tree, CompoundNode) and isinstance(sends_tree, CompoundNode)
+        self.assertIsInstance(source_math.decide_negation(slashed_tree, slashed_raw),
+                              source_math.SlashedNegationDecision)
+        self.assertIsInstance(source_math.decide_negation(cop_tree, cop_raw),
+                              source_math.CopulaNegationDecision)
+        self.assertIsInstance(source_math.decide_negation(neg_ex_tree, neg_ex_raw),
+                              source_math.NegatedExistentialDecision)
+        self.assertIsInstance(source_math.decide_negation(sends_tree, sends_raw),
+                              source_math.CaseNegationDecision)
+        self.assertIsNone(source_math.decide_copula_negation(sends_tree, sends_raw))
+
+        cases: tuple[tuple[str, object, str, str], ...] = (
+            # Standalone non-copular phrases (in parentheses, bare, paren subject, with-clause, word-leading).
+            ("sendsParen", not_g_sends,
+             r"\text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T",
+             "it is not the case that gsendsStoT"),
+            ("sendsBare", ("¬", g_sends),
+             r"\text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T",
+             "it is not the case that gsendsStoT"),
+            ("sendsParenSubject", not_ga_sends,
+             r"\text{it is not the case that }( g \cdot a ) \; \mathrm{sends} \; E \; \mathrm{to} \; T",
+             "it is not the case that (g⋅a)sendsEtoT"),
+            ("converges", ("¬", ("paren", ("phrase", "f", "converges"))),
+             r"\text{it is not the case that }f \; \mathrm{converges}",
+             "it is not the case that fconverges"),
+            ("spans", ("¬", ("paren", ("phrase", "v", "spans", ("app", "U")))),
+             r"\text{it is not the case that }( v \; \mathrm{spans} \; U )",
+             "it is not the case that (vspansU)"),
+            ("hasDegree", ("¬", ("paren", ("phrase", "p", "has", "degree", ("app", "m")))),
+             r"\text{it is not the case that }( p \; \mathrm{has} \; \mathrm{degree} \; m )",
+             "it is not the case that (phasdegreem)"),
+            ("withClauseNoCopula",
+             ("¬", ("paren", ("withPhrase", "Nat", " the choice ", ("=", "u", "v"), "satisfies", ("app", "P")))),
+             r"\text{it is not the case that }( \mathrm{Nat} , \mathrm{with} \; \mathrm{the} \; \mathrm{choice} \; "
+             r"u = v , \mathrm{satisfies} \; P )",
+             "it is not the case that (Nat,withthechoiceu=v,satisfiesP)"),
+            ("wordLeadingPhrase",
+             ("¬", ("paren", ("flatPhrase", ("sym", "the"), "models", "reduce", "to", ("app", "t")))),
+             r"\text{it is not the case that }\mathrm{the} \; \mathrm{models} \; \mathrm{reduce} \; \mathrm{to} \; t",
+             "it is not the case that themodelsreducetot"),
+            # `both … and` with a negated phrase on the right, and its mirror with one on the left.
+            ("negatedPhraseInBoth", ("↔", ("app", "Q", "s", "a"), ("∧", a_sends, not_ga_sends)),
+             r"Q \, s \, a \text{ if and only if } \text{both }a \; \mathrm{sends} \; E \; \mathrm{to} \; S "
+             r"\text{ and } \text{it is not the case that }( g \cdot a ) \; \mathrm{sends} \; E \; \mathrm{to} \; T",
+             "Qsa if and only if both asendsEtoS and it is not the case that (g⋅a)sendsEtoT"),
+            ("negatedPhraseInBothFirst", ("↔", ("app", "Q", "s", "a"), ("∧", not_ga_sends, a_sends)),
+             r"Q \, s \, a \text{ if and only if } \text{both }( \text{it is not the case that }"
+             r"( g \cdot a ) \; \mathrm{sends} \; E \; \mathrm{to} \; T ) \text{ and } "
+             r"a \; \mathrm{sends} \; E \; \mathrm{to} \; S",
+             "Qsa if and only if both (it is not the case that (g⋅a)sendsEtoT) and asendsEtoS"),
+            # A negated phrase inside a parenthesized `all green ... satisfy ...`.
+            ("negatedPhraseInAPhrase", ("∧", ("∈", "x", "S"), ("paren", all_green)),
+             r"x \in S \text{ and } ( \mathrm{all} \; \mathrm{green} \; s \in M \; \mathrm{satisfy} \; "
+             r"\text{it is not the case that }v \; \mathrm{sends} \; E \; \mathrm{to} \; T )",
+             "x∈S and (allgreens∈Msatisfyit is not the case that vsendsEtoT)"),
+            # Binary `∧` and `∨`: the right one ends the formula, and the left one takes parentheses.
+            ("rightOfAnd", ("∧", "P", not_g_sends),
+             r"P \text{ and } \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T",
+             "P and it is not the case that gsendsStoT"),
+            ("leftOfAnd", ("∧", not_g_sends, "Q"),
+             r"( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) \text{ and } Q",
+             "(it is not the case that gsendsStoT) and Q"),
+            ("bothNegPhrasesAnd", ("∧", not_g_sends, not_h_sends),
+             r"( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) \text{ and } "
+             r"\text{it is not the case that }h \; \mathrm{sends} \; T \; \mathrm{to} \; U",
+             "(it is not the case that gsendsStoT) and it is not the case that hsendsTtoU"),
+            ("leftOfOr", ("∨", not_g_sends, "Q"),
+             r"( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) \text{ or } Q",
+             "(it is not the case that gsendsStoT) or Q"),
+            ("nestedBothInEither", ("∨", ("paren", ("∧", not_g_sends, "Q")), "R"),
+             r"\text{either }\text{both }( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; "
+             r"T ) \text{ and } Q \text{, or } R",
+             "either both (it is not the case that gsendsStoT) and Q, or R"),
+            ("leftOfAndWithOrRight", ("∧", not_g_sends, ("paren", ("∨", "Q", "R"))),
+             r"\text{both }( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) "
+             r"\text{ and } \text{either }Q \text{ or } R",
+             "both (it is not the case that gsendsStoT) and either Q or R"),
+            ("insideNotBoth", ("¬", ("paren", ("∧", not_g_sends, "Q"))),
+             r"\text{it is not the case that }\text{both }( \text{it is not the case that }"
+             r"g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) \text{ and } Q",
+             "it is not the case that both (it is not the case that gsendsStoT) and Q"),
+            ("insideNeitherNor", ("¬", ("paren", ("∨", not_g_sends, "Q"))),
+             r"\text{neither }( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) "
+             r"\text{ nor } Q",
+             "neither (it is not the case that gsendsStoT) nor Q"),
+            # In a list only the last one ends the formula.
+            ("list3First", ("∧", not_g_sends, ("∧", "Q", "R")),
+             r"( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) \text{, } Q \text{ and } R",
+             "(it is not the case that gsendsStoT), Q and R"),
+            ("list3MiddleAnd", ("∧", "P", ("∧", not_g_sends, "R")),
+             r"P \text{, } ( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) "
+             r"\text{ and } R",
+             "P, (it is not the case that gsendsStoT) and R"),
+            ("list3MiddleOr", ("∨", "P", ("∨", not_g_sends, "R")),
+             r"P \text{, } ( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) "
+             r"\text{ or } R",
+             "P, (it is not the case that gsendsStoT) or R"),
+            ("list3Last", ("∧", "P", ("∧", "Q", not_g_sends)),
+             r"P \text{, } Q \text{ and } \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T",
+             "P, Q and it is not the case that gsendsStoT"),
+            ("list4Second", ("∧", "P", ("∧", not_g_sends, ("∧", "R", "S"))),
+             r"P \text{, } ( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) "
+             r"\text{, } R \text{ and } S",
+             "P, (it is not the case that gsendsStoT), R and S"),
+            ("list4Third", ("∧", "P", ("∧", "Q", ("∧", not_g_sends, "S"))),
+             r"P \text{, } Q \text{, } ( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; "
+             r"T ) \text{ and } S",
+             "P, Q, (it is not the case that gsendsStoT) and S"),
+            # `↔` and `propArrow`: left of `↔` keeps parens; left of `propArrow` uses `, then`.
+            ("leftOfIff", ("↔", not_g_sends, "Q"),
+             r"( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) \text{ if and only if } Q",
+             "(it is not the case that gsendsStoT) if and only if Q"),
+            ("rightOfIff", ("↔", "Q", not_g_sends),
+             r"Q \text{ if and only if } \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T",
+             "Q if and only if it is not the case that gsendsStoT"),
+            ("leftOfPropArrow", ("propArrow", not_g_sends, "Q"),
+             r"\text{if }( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) "
+             r"\text{, then } Q",
+             "if (it is not the case that gsendsStoT), then Q"),
+            # Safety: regrouped `↔` inside `¬(...)` keeps parens; copula & slashed stay plain before `and`.
+            ("notRegroupedIff", ("¬", ("paren", ("regroupedIff", "P", "Q", " "))),
+             r"\text{it is not the case that }( P \text{ if and only if } Q )",
+             "it is not the case that (P if and only if Q)"),
+            ("copulaLeftOfAnd", ("∧", ("¬", ("paren", ("phrase", "f", "is", "integrable"))), "Q"),
+             r"f \text{ is not } \mathrm{integrable} \text{ and } Q",
+             "f is not integrable and Q"),
+            ("slashedLeftOfAnd", ("∧", ("¬", ("paren", ("<", "a", "b"))), "Q"),
+             r"a \nless b \text{ and } Q",
+             "a≮b and Q"),
+        )
+        for name, expr, expected_tex, expected_vis in cases:
+            raw, tree = self._build(expr)
+            with self.subTest(name):
+                tex = source_math.formula_tex(tree, raw)
+                plain_tex = re.sub(r"\\artabreak(?:between|inside|name)? |\\artanobreak ", "", tex)
+                plain_tex = re.sub(r"  +", " ", plain_tex)
+                self.assertEqual(plain_tex, expected_tex)
+                self.assertNotIn(r"\neg", plain_tex)
+                html_out = HtmlMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertNotIn("lean-fallback", html_out)
+                self.assertNotIn("¬", visible_text(html_out))
+                self.assertEqual(visible_text(html_out), expected_vis)
+                latex_out = LatexMarkup().resolve("\x000\x00", Typeset((Request(tex, False),), (raw.decode(),)))
+                self.assertEqual(latex_out, f"${tex}$")
+                for c_raw, c_tree in with_a_comment(tree, raw):
+                    self.assertEqual(source_math.formula_tex(c_tree, c_raw).count(r"\artacomment{/-{} why -{}/}"), 1)
+
+        # Ambiguous unparenthesized connective with negated phrase keeps outer parens around the negation.
+        amb_raw, amb_tree = self._build(("∨", ("∧", not_g_sends, ("∧", "Q", "R")), "S"))
+        amb_tex = re.sub(r"\\artabreak(?:between|inside|name)? |\\artanobreak ", "", source_math.formula_tex(amb_tree, amb_raw))
+        self.assertEqual(
+            amb_tex,
+            r"( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) "
+            r"\mathrel{\land} Q \mathrel{\land} R \mathrel{\lor} S",
+        )
+
+        # `token_check` accounts for `NOT_THE_CASE` words and refuses dropped wording or unlisted signs.
+        with patch.object(source_math, "NOT_THE_CASE", replace(token_check.NOT_THE_CASE, opens="")), \
+                self.assertRaises(DroppedToken) as raised:
+            source_math.formula_tex(sends_tree, sends_raw)
+        self.assertIn("prose negation did not emit 'it is not the case that'", str(raised.exception))
+        for sign in ("¬", "(", ")"):
+            place = token_check.NOT_THE_CASE
+            with self.subTest(sign=sign), \
+                    patch.object(source_math, "NOT_THE_CASE", replace(place, signs=place.signs - {sign})), \
+                    self.assertRaises(DroppedToken) as raised:
+                source_math.formula_tex(sends_tree, sends_raw)
+            self.assertEqual((raised.exception.reason, raised.exception.written),
+                             (f"no sign of the place {place.name!r}", sign))
+
+        # Full-page HTML/MathML and LaTeX tests covering every shape across suppositions, statements,
+        # closed claims, and set-builder conditions, with zero `¬` left on the page.
+        page_cases = (
+            ("neg_phrase_both.html", "NegPhraseBoth",
+             not_g_sends,
+             ("↔", ("app", "Q", "s", "a"), ("∧", a_sends, not_ga_sends)),
+             ("∧", ("∈", "x", "S"), ("paren", all_green)),
+             ("setBuilder", "g", "M", ("∧", not_g_sends, "Q")),
+             (
+                 "Suppose it is not the case that gsendsStoT",
+                 "Then Qsa if and only if both asendsEtoS and it is not the case that (g⋅a)sendsEtoT",
+                 "We claim that x∈S and (allgreens∈Msatisfyit is not the case that vsendsEtoT)",
+                 "{g∈M|(it is not the case that gsendsStoT) and Q}",
+             ),
+             (
+                 r"\text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T",
+                 r"\text{both }a \; \mathrm{sends} \; E \; \mathrm{to} \; S \text{ and } "
+                 r"\text{it is not the case that }( g \cdot a ) \; \mathrm{sends} \; E \; \mathrm{to} \; T",
+                 r"x \in S \text{ and } ( \mathrm{all} \; \mathrm{green} \; s \in M \; \mathrm{satisfy} \; "
+                 r"\text{it is not the case that }v \; \mathrm{sends} \; E \; \mathrm{to} \; T )",
+                 r"\{ g \in M | ( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) "
+                 r"\text{ and } Q \}",
+             )),
+            ("neg_phrase_lists.html", "NegPhraseLists",
+             ("↔", ("app", "Q", "s", "a"), ("∧", not_ga_sends, a_sends)),
+             ("∧", "P", ("∧", not_g_sends, "R")),
+             ("∨", "P", ("∨", not_g_sends, "R")),
+             ("setBuilder", "g", "M", ("∧", not_g_sends, ("∧", "Q", "R"))),
+             (
+                 "Suppose Qsa if and only if both (it is not the case that (g⋅a)sendsEtoT) and asendsEtoS",
+                 "Then P, (it is not the case that gsendsStoT) and R",
+                 "We claim that P, (it is not the case that gsendsStoT) or R",
+                 "{g∈M|(it is not the case that gsendsStoT), Q and R}",
+             ),
+             (
+                 r"\text{both }( \text{it is not the case that }( g \cdot a ) \; \mathrm{sends} \; E \; "
+                 r"\mathrm{to} \; T ) \text{ and } a \; \mathrm{sends} \; E \; \mathrm{to} \; S",
+                 r"P \text{, } ( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) "
+                 r"\text{ and } R",
+                 r"P \text{, } ( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) "
+                 r"\text{ or } R",
+                 r"\{ g \in M | ( \text{it is not the case that }g \; \mathrm{sends} \; S \; \mathrm{to} \; T ) \text{, } Q \text{ and } R \}",
+             )),
+        )
+        for fname, title, sup_e, stmt_e, claim_e, sb_e, want_vis, want_tex in page_cases:
+            with self.subTest(page=fname):
+                doc_json = self._page_document(suppose=sup_e, statement=stmt_e, claim=claim_e, set_builder=sb_e)
+                parsed_doc = parse_document(json.dumps(doc_json))
+                out = render([PageInput(parsed_doc, PurePosixPath(fname), title, DRAFT)], PresentationOptions())
+                self.assertEqual(out.status, "rendered", out.errors)
+                main_html = out.files[PurePosixPath(fname)]
+                main_html = main_html[main_html.index("<main"):]
+                reader_html = re.sub(r'<details class="src">.*?</details>', "", main_html, flags=re.S)
+                self.assertNotIn("lean-fallback", reader_html)
+                self.assertIn('<details class="claim"', reader_html)
+                vis = " ".join(visible_text(reader_html).split())
+                self.assertNotIn("¬", vis)
+                for fragment in want_vis:
+                    self.assertIn(fragment, vis)
+                latex_page = printed_page(parsed_doc, DRAFT)
+                latex_body = latex_page[latex_page.index("\\begin{document}"):]
+                latex_plain = re.sub(r"\\artabreak(?:between|inside|name)? |\\artanobreak ", "", latex_body)
+                self.assertNotIn(r"\neg", latex_plain)
+                for fragment in want_tex:
+                    self.assertIn(fragment, latex_plain)
+
+
+# Formulas of logic, typed with the parentheses that Lean needs, and a reader of the sentences that they print as. It
+# shares no code with the renderer's own (`render/reading.py`). A formula is a letter, a sign or a form of words before
+# a claim, a sign between two claims or a form that holds two, or, under "()", one in parentheses that nothing asks for.
+
+Logic = str | tuple[str, "Logic"] | tuple[str, "Logic", "Logic"]
+Said = tuple[tuple[Logic, int], ...]  # what can be read from a place in a sentence, and where each reading ends
+LETTERS: Final = "PQRSTUVWABC"
+# How tightly Lean reads each sign, and what may stand on its left and on its right without parentheses.
+LOGIC_LEVELS: Final = {"∧": (35, 36, 35), "∨": (30, 31, 30), "→": (25, 26, 25), "↔": (20, 21, 21)}
+NEGATION_LEVEL: Final = 40
+LOGIC_SIGNS: Final = frozenset({"¬", "∀", "∃", *LOGIC_LEVELS})
+# What cannot stand among the variables of "for every x, y, …": a word that joins claims or opens one, or a bracket.
+LOGIC_WORDS: Final = frozenset({"and", "or", "nor", "if", "then", "both", "either", "neither", "it", "for", "there",
+                                "almost", "fun", "let", "match", "|", "(", ")", "{", "}", "∃!", *LOGIC_SIGNS})
+
+
+@dataclass(frozen=True)
+class ClaimForm:
+    """A form that holds claims: how it is typed, and what prints before each claim and after the last."""
+    typed: Callable[..., object]
+    before: tuple[str, ...]
+    after: str = ""
+
+
+_X_IN_S: Final = ("flatPhrase", "x", ("flatPhrase", ("sym", "∈"), ("term", "S")))
+CLAIM_FORMS: Final[dict[str, ClaimForm]] = {
+    "every": ClaimForm(
+        lambda claim: ("flatPhrase", ("sym", "for"), "every", _X_IN_S, ",", claim), ("for every x ∈ S ,",)),
+    "every such": ClaimForm(
+        lambda condition, claim: ("flatPhrase", ("sym", "for"), "every", _X_IN_S,
+                                  ("flatPhrase", ("sym", "such"), "that", condition), ",", claim),
+        ("for every x ∈ S such that", ",")),
+    "some": ClaimForm(
+        lambda claim: ("flatPhrase", ("sym", "there"), "exists", _X_IN_S,
+                       ("flatPhrase", ("sym", "such"), "that", claim)),
+        ("there exists x ∈ S such that",)),
+    "almost every": ClaimForm(
+        lambda claim: ("flatPhrase", ("sym", "almost"), "every", ("term", "x"), "∈", "ℤ", "obeys", claim),
+        ("almost every x ∈ Z obeys",)),
+    "if": ClaimForm(lambda left, right: ("flatPhrase", ("sym", "if"), left, ",", "then", right), ("if", ", then")),
+    "∃!": ClaimForm(lambda claim: ("quant", "∃!", ("x",), claim), ("∃! x ,",)),
+    "fun": ClaimForm(lambda claim: ("=", "f", ("fun", ("term", "x"), claim)), ("f = fun x ↦",)),
+    "set": ClaimForm(lambda claim: ("∈", "x", ("setBuilder", "x", "S", claim)), ("x ∈ { x ∈ S |",), "}"),
+    "let": ClaimForm(
+        lambda claim: ("as", "letExpr", ("flatPhrase", ("sym", "let"), ("flatPhrase", "x", ":=", ("term", "a")), ";",
+                                         claim)),
+        ("let x : = a ;",)),
+    "match": ClaimForm(
+        lambda zero, other: ("match", "x", ("0", zero), ("_", other)), ("match x with | 0 =>", "| _ =>")),
+}
+# A claim that holds no other: how it is typed about p, what prints after the p, and what prints there if it is denied.
+ATOMS: Final[tuple[tuple[Callable[[str], object], str, str], ...]] = (
+    (lambda p: ("=", p, "0"), "= 0", "≠ 0"),
+    (lambda p: ("phrase", p, "is", "integrable"), "is integrable", "is not integrable"),
+    (lambda p: ("phrase", p, "sends", ("term", "Z"), "to", ("term", "X")), "sends Z to X", ""))
+# What a word or a sign opens, by the signs of what it says, what prints before each of its claims, and what closes it.
+# Without a sign to close it, it goes on to the end of its brackets.
+OPENED: Final[tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...]] = (
+    (("∀",), ("for every x ,",), ""), (("∀",), ("∀ x ,",), ""), (("∃",), ("there is x such that",), ""),
+    (("¬", "∃"), ("there is no x such that",), ""), (("→",), ("if", ", then"), ""),
+    (("¬", "set"), ("x ∉ { x ∈ S |",), "}"), (("¬", "fun"), ("f ≠ fun x ↦",), ""),
+    (("fun",), ("f = ( fun x ↦",), ")"), (("¬", "fun"), ("f ≠ ( fun x ↦",), ")"),
+    *(((name,), form.before, form.after) for name, form in CLAIM_FORMS.items() if name != "if"))
+
+
+def logic(signs: int) -> tuple[Logic, ...]:
+    """Every formula with exactly this many signs of logic, over one letter."""
+    if not signs:
+        return ("P",)
+    smaller = [logic(k) for k in range(signs)]
+    return (*((sign, claim) for sign in ("¬", "∀", "∃") for claim in smaller[-1]),
+            *((sign, left, right) for sign in LOGIC_LEVELS for k in range(signs)
+              for left in smaller[k] for right in smaller[signs - 1 - k]))
+
+
+def random_logic(choose: random.Random, signs: int) -> Logic:
+    """A formula with this many signs and forms, over one letter."""
+    if not signs:
+        return "P"
+    sign = choose.choice(("¬", "∀", "∃", *LOGIC_LEVELS) * 3 + (*CLAIM_FORMS,))
+    if sign in LOGIC_LEVELS or sign in CLAIM_FORMS and len(CLAIM_FORMS[sign].before) == 2:
+        on_the_left = choose.randrange(signs)
+        formula: Logic = (sign, random_logic(choose, on_the_left), random_logic(choose, signs - 1 - on_the_left))
+    else:
+        formula = (sign, random_logic(choose, signs - 1))
+    return ("()", formula) if choose.random() < 0.2 else formula
+
+
+def lettered(formula: Logic) -> Logic:
+    """`formula` with a letter of its own for each place where one stands: P, Q, R and so on, as written."""
+    letters = iter(LETTERS)
+
+    def walk(part: Logic) -> Logic:
+        if isinstance(part, str):
+            return next(letters)
+        return (part[0], walk(part[1])) if len(part) == 2 else (part[0], walk(part[1]), walk(part[2]))
+
+    return walk(formula)
+
+
+def typed_logic(formula: Logic, atom: Callable[[str], object], level: int = 0, last: bool = True) -> object:
+    """`formula` for `LogicInWordsTests._build`, where a term of at least `level` stands. Where it is not the `last` thing
+    in its brackets a quantifier or a form takes parentheses, since it would take in what follows."""
+    if isinstance(formula, str):
+        return atom(formula)
+    sign, *claims = formula
+    if sign == "()":
+        return ("paren", typed_logic(claims[0], atom))
+    if sign in ("∀", "∃") or sign in CLAIM_FORMS:
+        parts = [("term", typed_logic(claim, atom)) for claim in claims]
+        claim = CLAIM_FORMS[sign].typed(*parts) if sign in CLAIM_FORMS else ("quant", sign, ("x",), *parts)
+        return claim if last or sign == "set" else ("paren", claim)
+    if (NEGATION_LEVEL if len(claims) == 1 else LOGIC_LEVELS[sign][0]) < level:
+        return ("paren", typed_logic(formula, atom))
+    if len(claims) == 1:
+        return (sign, typed_logic(claims[0], atom, NEGATION_LEVEL, last))
+    _, left, right = LOGIC_LEVELS[sign]
+    return ("propArrow" if sign == "→" else sign,
+            typed_logic(claims[0], atom, left, False), typed_logic(claims[1], atom, right, last))
+
+
+def spoken(formula: Logic) -> Logic:
+    """What `formula` says: without the parentheses, and with one sign for Lean's arrow and for the "if" of a book."""
+    if isinstance(formula, str):
+        return formula
+    if formula[0] == "()":
+        return spoken(formula[1])
+    sign = "→" if formula[0] == "if" else formula[0]
+    return (sign, spoken(formula[1])) if len(formula) == 2 else (sign, spoken(formula[1]), spoken(formula[2]))
+
+
+def sentence(tex: str) -> list[str]:
+    """The words, letters and signs that `tex` prints, in order."""
+    signs = {r"\land": "∧", r"\lor": "∨", r"\to": "→", r"\leftrightarrow": "↔", r"\neg": "¬", r"\forall": "∀",
+             r"\exists": "∃", r"\exists!": "∃!", r"\in": "∈", r"\notin": "∉", r"\ne": "≠", r"\mapsto": "↦", r"\{": "{",
+             r"\}": "}", r"\_": "_"}
+    unseen = r"\\artabreak(?:between|inside|name)?(?![a-z])|\\artanobreak|\\mathrel|\\mathbb|\\[,;]|(?<!\\)[{}]"
+    seen = re.sub(unseen, "", re.sub(r"\\(?:text|mathrm|mathit)\{([^{}]*)\}", r"«\1»", tex))
+    return [signs.get(word) or word for words, sign in re.findall(r"«([^»]*)»|(\\exists!|\\[A-Za-z]+|\\.|\S)", seen)
+            for word in ([sign] if sign else re.findall(r",|[^\s,]+", words))]
+
+
+def printed_with(table: Table, role: FormulaRole = "term") -> Callable[..., list[str]]:
+    """What a page with `table` prints for a formula of the `role`, as a `sentence`."""
+    from render import page
+    made = page._Page(parsed("formula_kinds"), HtmlMarkup(), PageOptions(table), lambda written, _: written)
+
+    def printed(raw: bytes, tree: FormulaNode, around: Beside = ALONE) -> list[str]:
+        made.doc = replace(made.doc, raw=raw)
+        made.typeset(FormulaInline(tree.span, role, None, tree), tree, around=around)
+        return sentence(made.requests.pop().tex)
+
+    return printed
+
+
+def list_of(claims: Sequence[object], joins: Sequence[str]) -> tuple[bytes, tuple[Inline, ...]]:
+    """A sentence that lists `claims`, each a formula for `LogicInWordsTests._build`, with `joins` between them."""
+    said = [claims[0], *(piece for join, claim in zip(joins, claims[1:], strict=True) for piece in (join, claim))]
+    raw, tree = LogicInWordsTests._build(("flatPhrase", *(
+        piece if place % 2 else ("term", piece) for place, piece in enumerate(said))))
+    assert isinstance(tree, CompoundNode)
+    written = [node for node in tree.children if not isinstance(node, WhitespaceNode)]
+    return raw, tuple(
+        WhitespaceInline(node.span) if isinstance(node, WhitespaceNode) else
+        FormulaInline(node.span, "term", None, node) if written.index(node) % 2 == 0 else ProseInline(node.span)
+        for node in tree.children)
+
+
+def as_typed(raw: bytes) -> list[str]:
+    """The words, letters and signs of a formula that prints as it was typed."""
+    return re.findall(r"\w+|=>|∃!|\S", unicodedata.normalize("NFKC", raw.decode()))
+
+
+def every_grouping(parts: Sequence[Logic], joins: Sequence[str]) -> Iterator[Logic]:
+    """Every claim that `parts` make with `joins` between them, "and", "or" or a comma. `P, Q and R` is P ∧ (Q ∧ R)."""
+    def joined(parts: Sequence[Logic], joins: Sequence[str], sign: str, word: str) -> Iterator[Logic]:
+        for k, join in enumerate(joins):
+            rest = parts[k + 1:], joins[k + 1:]
+            for right in every_grouping(*rest) if join == word else joined(*rest, sign, word) if join == "," else ():
+                yield from ((sign, left, right) for left in every_grouping(parts[:k + 1], joins[:k]))
+
+    if not joins:
+        yield from parts
+    for sign, word in (("∧", "and"), ("∨", "or")):
+        yield from joined(parts, joins, sign, word)
+
+
+def says(words: Sequence[str]) -> set[Logic]:
+    """All that a sentence can say by the rules of the pages: what a word opens, `for every x,` or `it is not the case
+    that`, goes on to the end of its brackets; no rule says whether `and` or `or` joins first; and signs that stay join
+    before any word, by Lean's levels."""
+    def after(k: int, phrase: str) -> Iterator[int]:
+        """Where `phrase` ends, if it stands at `k`."""
+        end = k + len(phrase.split())
+        if [*words[k:end]] == phrase.split():
+            yield end
+
+    def ends(k: int) -> bool:
+        return k == len(words) or words[k] in (")", "}")
+
+    @cache
+    def claim(k: int) -> Said:
+        """One side, or two that `if and only if` joins."""
+        return (*side(k), *((("↔", left, right), end) for left, j in side(k) for sign in ("if and only if", "↔")
+                            for m in after(j, sign) for right, end in side(m)))
+
+    @cache
+    def side(k: int) -> Said:
+        """Parts with `and`, `or` and commas between them."""
+        runs: list[tuple[tuple[Logic, ...], tuple[str, ...], int]] = [((first,), (), j) for first, j in by_signs(k, 0)]
+        for parts, joins, j in runs:
+            runs += [((*parts, more), (*joins, join), end) for join in ("and", "or", ",") for m in after(j, join)
+                     for more, end in by_signs(m, 0)]
+        return tuple((said, end) for parts, joins, end in runs for said in every_grouping(parts, joins))
+
+    @cache
+    def by_signs(k: int, level: int) -> Said:
+        """A part, or parts that signs of at least `level` join."""
+        found = [(first, j, 100) for first, j in part(k)]
+        for left, j, its_level in found:
+            for sign in ("∧", "∨", "→"):
+                own, on_its_left, on_its_right = LOGIC_LEVELS[sign]
+                if own >= level and its_level >= on_its_left:
+                    found += [((sign, left, right), end, own) for m in after(j, sign)
+                              for right, end in by_signs(m, on_its_right)]
+        return tuple((said, end) for said, end, _ in found)
+
+    @cache
+    def part(k: int) -> Said:
+        """A letter, a claim in parentheses, two parts after `both` or `either`, or what a word opens."""
+        found: list[tuple[Logic, int]] = [
+            (inside, end) for m in after(k, "(") for inside, j in claim(m) for end in after(j, ")")]
+        for pair, sign, word in (("both", "∧", "and"), ("either", "∨", "or")):
+            for m in after(k, pair):
+                comma = ", " if words[m:m + 1] in (["both"], ["either"]) else ""
+                found += [((sign, left, right), end) for left, j in part(m) for n in after(j, comma + word)
+                          for right, end in part(n)]
+        found += [(("¬", denied), end) for m in after(k, "it is not the case that")
+                  for denied, end in part(m) if ends(end)]
+        found += [(("¬", denied), end) for m in after(k, "neither") for denied, end in nor(m) if ends(end)]
+        for signs, before, closing in OPENED:
+            for claims, j in slots(k, before):
+                said: Logic = (signs[-1], claims[0]) if len(claims) == 1 else (signs[-1], claims[0], claims[1])
+                found += [(("¬", said) if len(signs) == 2 else said, end)
+                          for end in (after(j, closing) if closing else (j,) if ends(j) else ())]
+        letter = words[k].upper() if k < len(words) else ""
+        if letter and letter in LETTERS:
+            found += [(letter, m) for m in after(k, letter)]
+            for _, printed, denied in ATOMS:
+                found += [(letter, m) for m in after(k, f"{letter.lower()} {printed}")]
+                found += [(("¬", letter), m) for m in after(k, f"{letter.lower()} {denied}") if denied]
+        return tuple(found)
+
+    def nor(k: int) -> Iterator[tuple[Logic, int]]:
+        """What `neither` denies: `P nor Q`, or `P, nor Q, nor R`."""
+        for left, j in part(k):
+            for m in (*after(j, "nor"), *after(j, ", nor")):
+                yield from ((("∨", left, right), end) for right, end in (*part(m), *nor(m)))
+
+    def slots(k: int, before: Sequence[str]) -> Iterator[tuple[tuple[Logic, ...], int]]:
+        """The claims after each of the phrases `before`. What stands after "for every x," may be one more variable, up
+        to a later comma, where no word of logic comes before it."""
+        if not before:
+            yield (), k
+            return
+        for m in after(k, before[0]):
+            variables = itertools.takewhile(lambda j: words[j] not in LOGIC_WORDS, range(m, len(words)))
+            for start in (m, *(j + 1 for j in variables if words[j] == "," and before[0].endswith(" ,"))):
+                for first, j in claim(start):
+                    yield from (((first, *more), end) for more, end in slots(j, before[1:]))
+
+    return {said for said, end in claim(0) if end == len(words)}
+
+
+def has_no_words(formula: Logic) -> bool:
+    """Whether `formula` holds a nesting that no words say in one way. A run of `∧`, `∨` and `↔` nests deeper than
+    "both" and "either" can show. An arrow keeps its sign beside `↔`, and "and" would join the arrow, not its side. The
+    value of a `fun` may be a type, whose `∀` and arrows keep their signs. "If and only if" goes on to the end of its
+    brackets, not to a comma. A list before a comma may end at its own first comma. A case of a `match` ends at no
+    word."""
+    if isinstance(formula, str):
+        return False
+
+    def is_a(claim: Logic, *signs: str) -> bool:
+        return not isinstance(claim, str) and claim[0] in signs
+
+    def run(claim: Logic) -> str:
+        """The signs of a run that no parentheses part."""
+        return "".join((claim[0], *map(run, claim[1:]))) if is_a(claim, "∧", "∨", "↔") else ""
+
+    def may_be_type(value: Logic) -> bool:
+        """Whether a `∀` or an arrow stands in the value of a `fun`, and no word or sign says that it makes a claim."""
+        return is_a(value, "∀", "→") or is_a(value, "()", "let", "match", "if", "every", "every such", "almost every") \
+            and any(map(may_be_type, value[1:]))
+
+    sign, *claims = formula
+    first = claims[0]
+    return len(run(formula)) > 2 and len(set(run(formula))) > 1 \
+        or sign == "↔" and any(is_a(side, "→") and any(is_a(part, "∧", "∨") for part in side[1:]) for side in claims) \
+        or sign == "fun" and may_be_type(first) \
+        or sign in ("if", "every such") and is_a(first, "↔") \
+        or sign == "every such" and is_a(first, "∧", "∨") and is_a(first[-1], first[0]) \
+        or sign == "match" and any(is_a(claim, "¬", "∧", "∨", "↔") for claim in claims) \
+        or any(map(has_no_words, claims))
+
+
+class SmallLogicTests(unittest.TestCase):
+    """A formula of logic prints as a sentence that says it and nothing else, or as it was typed."""
+
+    @staticmethod
+    def formulas(atom: Callable[[str], object] = str) -> Iterator[tuple[Logic, bytes, FormulaNode]]:
+        """Every formula of up to three signs of logic."""
+        for signs in range(4):
+            for formula in map(lettered, logic(signs)):
+                yield (formula, *LogicInWordsTests._build(typed_logic(formula, atom)))
+
+    @staticmethod
+    def random_formulas() -> Iterator[tuple[Logic, bytes, FormulaNode]]:
+        """A hundred formulas of each size up to ten signs and forms, whose claims are of several kinds. They are the
+        same in each run."""
+        choose = random.Random(1472)
+        for signs in range(1, 11):
+            for _ in range(100):
+                formula = lettered(random_logic(choose, signs))
+                typed = {letter: choose.choice((letter, *(atom(letter.lower()) for atom, _, _ in ATOMS)))
+                         for letter in LETTERS}
+                yield (formula, *LogicInWordsTests._build(typed_logic(formula, typed.__getitem__)))
+
+    def keeps_its_signs(self, formula: Logic, raw: bytes, tree: FormulaNode) -> bool:
+        """Whether `formula` prints as typed, signs of logic and all. Otherwise it prints as a sentence that says it."""
+        from render.source_math import formula_tex
+        words = sentence(formula_tex(tree, raw))
+        if words != as_typed(raw):
+            with self.subTest(raw.decode()):
+                self.assertEqual(says(words), {spoken(formula)}, " ".join(words))
+        return words == as_typed(raw) and not LOGIC_SIGNS.isdisjoint(words)
+
+    def test_every_sentence_says_its_formula_and_nothing_else(self) -> None:
+        """So no two formulas share a sentence. Sixteen formulas have none."""
+        kept = {raw.decode() for formula, raw, tree in self.formulas() if self.keeps_its_signs(formula, raw, tree)}
+        self.assertEqual(kept, {
+            "P ∨ Q ∧ R ∧ S", "P ∨ Q ∧ R ∨ S", "P ∧ Q ∨ R ∨ S", "P ∧ Q ∧ R ∨ S",
+            "P ∧ Q ∧ R ↔ S", "P ∨ Q ∧ R ↔ S", "P ∨ Q ∨ R ↔ S", "P ∧ Q ∨ R ↔ S",
+            "P → Q ∧ R ↔ S", "P → Q ∨ R ↔ S", "P ∧ Q → R ↔ S", "P ∨ Q → R ↔ S",
+            "P ↔ Q → R ∧ S", "P ↔ Q → R ∨ S", "P ↔ Q ∧ R → S", "P ↔ Q ∨ R → S"})
+
+    def test_random_formulas_of_up_to_ten_signs(self) -> None:
+        """With forms of words that a book declares, `fun`, `match`, `let`, sets, and parentheses that nothing asks
+        for."""
+        kept = [(formula, raw) for formula, raw, tree in self.random_formulas()
+                if self.keeps_its_signs(formula, raw, tree)]
+        for formula, raw in kept:
+            with self.subTest(raw.decode()):
+                self.assertTrue(has_no_words(formula))
+        self.assertLess(len(kept), 100)
+
+    def test_a_formula_that_the_closing_rule_leaves_open_keeps_its_signs(self) -> None:
+        """Should the rule for parentheses fail, no sentence says more than its formula, or something else."""
+        from render import source_math
+        with patch.object(source_math, "closing_parentheses", return_value=frozenset()):
+            kept = [raw for formula, raw, tree in self.random_formulas() if self.keeps_its_signs(formula, raw, tree)]
+        self.assertGreater(len(kept), 200)
+
+    def test_a_formula_too_deep_to_read_back_keeps_its_signs(self) -> None:
+        """It costs its words, and never the page."""
+        from render.source_math import formula_tex
+        deep: Logic = "P"
+        for _ in range(100):
+            deep = ("→", "P", deep)
+        raw, tree = LogicInWordsTests._build(typed_logic(deep, str))
+        self.assertEqual(sentence(formula_tex(tree, raw)), as_typed(raw))
+
+    def test_a_divided_formula_says_what_it_says_whole(self) -> None:
+        """A calculation divides a formula at a relation. What stands before the relation is closed as it is whole, and
+        where the whole keeps its signs both halves do."""
+        from render.source_math import divide, divisions, formula_tex
+        divided = 0
+        for _, raw, tree in self.formulas(lambda letter: ("=", letter.lower(), "0")):
+            for relation in divisions(tree):
+                if relation.span.start == tree.span.start:
+                    continue
+                divided += 1
+                halves = divide(tree, relation.span.start)
+                with self.subTest(raw.decode(), at=relation.span.start):
+                    self.assertEqual([word for half in halves for word in sentence(formula_tex(half, raw, whole=tree))],
+                                     sentence(formula_tex(tree, raw)))
+        self.assertGreater(divided, 100)
+
+
+# Formulas made at random, each together with what it says. No reader is asked what a sentence says: two formulas that
+# say different things may not print alike.
+
+ARGUMENT: Final = 100  # the level of an argument, where Lean asks for parentheses around all but a name
+
+
+@dataclass(frozen=True)
+class Shape:
+    """A way to make a formula of others: how it is typed about them, what it says of what they say, how tightly Lean
+    asks each of them to bind, and how tightly it binds itself. Without a `level` it takes in all that follows."""
+    typed: Callable[..., object]
+    says: Callable[..., object]
+    asks: tuple[int, ...]
+    level: int | None
+
+
+@dataclass(frozen=True)
+class Made:
+    """A formula of a `shape`, made of `parts`, perhaps in parentheses that nothing asks for."""
+    shape: Shape
+    parts: tuple[str | Made, ...]
+    in_parentheses: bool
+
+
+def typed_as_made(formula: str | Made, level: int = 0, last: bool = True) -> object:
+    """`formula` for `LogicInWordsTests._build`, where a term of at least `level` stands, `last` in its brackets or
+    not. A name of more than one letter is a symbol that a book declares."""
+    if isinstance(formula, str):
+        return formula if len(formula) == 1 else ("sym", formula)
+    shape = formula.shape
+    if formula.in_parentheses or (not last or level == ARGUMENT if shape.level is None else shape.level < level):
+        return ("paren", typed_as_made(replace(formula, in_parentheses=False)))
+    return shape.typed(*(("term", typed_as_made(part, asked, not asked or last and place == len(shape.asks)))
+                         for place, (part, asked) in enumerate(zip(formula.parts, shape.asks, strict=True), 1)))
+
+
+def said_as_made(formula: str | Made) -> object:
+    return formula if isinstance(formula, str) else formula.shape.says(*map(said_as_made, formula.parts))
+
+
+def conjuncts(said: object) -> Iterator[object]:
+    """The claims that `∧` joins in what `said_as_made` says of a formula: a list of them says as much."""
+    if isinstance(said, tuple) and said[0] == "∧":
+        yield from (part for side in said[1:] for part in conjuncts(side))
+    else:
+        yield said
+
+
+def random_formula(choose: random.Random, size: int, shapes: Sequence[Shape], names: Iterator[str]) -> str | Made:
+    """A formula of `size` of the `shapes`, with the next of `names` wherever none stands: so two formulas with as many
+    names have the same ones, and differ in how they are made."""
+    if not size:
+        return next(names)
+    shape = choose.choice(shapes)
+    cuts = sorted(choose.choices(range(size), k=max(len(shape.asks) - 1, 0)))
+    sizes = [stop - start for start, stop in itertools.pairwise((0, *cuts, size - 1))][:len(shape.asks)]
+    return Made(shape, tuple(random_formula(choose, part, shapes, names) for part in sizes), choose.random() < 0.25)
+
+
+def random_quantifier(choose: random.Random) -> Shape:
+    """`∀` or `∃` before up to three groups of variables, each a name alone, names in parentheses, with a type or
+    without, or typed names in braces; or before several names and one type."""
+    sign, names = choose.choice("∀∃"), iter((choose.choice(("x", "x", ("sym", "_"))), *"yzuvw"))
+    kinds = ["typed"] if choose.random() < 0.25 else choose.choices(
+        ("alone", "untyped", "explicitBinder", "implicitBinder"), (3, 1, 3, 1), k=choose.randint(1, 3))
+    binders: list[object] = []
+    bound: list[tuple[object, object]] = []
+    for kind in kinds:
+        group = tuple(itertools.islice(names, 1 if kind == "alone" else choose.randint(1, 2)))
+        its_type = None if kind in ("alone", "untyped") else choose.choice(("Nat", ("→", "Nat", "Nat")))
+        binders += group if kind == "alone" else [("explicitBinder" if kind == "untyped" else kind, group, its_type)]
+        bound += [(name, its_type) for name in group]
+    return Shape(lambda claim: ("quant", sign, tuple(binders), claim), lambda claim: (sign, *bound, claim), (0,), None)
+
+
+def _shape(name: str, typed: Callable[..., object], asks: tuple[int, ...] = (0,), level: int | None = None) -> Shape:
+    """A shape that says its `name` of its parts."""
+    return Shape(typed, lambda *parts: (name, *parts), asks, level)
+
+
+def _phrase(name: str, typed: Callable[..., object], parts: int = 1) -> Shape:
+    """A form of words that Lean ends before the next sign."""
+    return _shape(name, typed, (ARGUMENT,) * parts, 50)
+
+
+SIGNS: Final = (
+    _shape("¬", lambda claim: ("¬", claim), (NEGATION_LEVEL,), NEGATION_LEVEL),
+    *(_shape(sign, lambda left, right, kind="propArrow" if sign == "→" else sign: (kind, left, right),
+             (on_its_left, on_its_right), own)
+      for sign, (own, on_its_left, on_its_right) in LOGIC_LEVELS.items()))
+# What Lean opens with a sign or a word, or a book with a word.
+OPENERS: Final = (
+    _shape("fun", CLAIM_FORMS["fun"].typed), _shape("every", CLAIM_FORMS["every"].typed),
+    _shape("some", CLAIM_FORMS["some"].typed), _shape("let", lambda value: ("=", "a", CLAIM_FORMS["let"].typed(value))),
+    _shape("match", lambda value: ("=", "a", CLAIM_FORMS["match"].typed("b", value))),
+    _shape("else", lambda value: ("=", "a", ("flatPhrase", ("sym", "if"), ("term", "c"), "then", ("term", "b"), "else",
+                                             value))))
+# Phrases with a word of logic of their own, those that may seem to go on, and those that look like the start of one.
+PHRASES: Final = (
+    _phrase("good", lambda: ("phrase", "x", "is", "good"), 0),
+    _phrase("not good", lambda: ("phrase", "x", "is", "not", "good"), 0),
+    _phrase("good or", lambda claim: ("phrase", "x", "is", "good", "or", claim)),
+    _phrase("good and", lambda claim: ("phrase", "x", "is", "good", "and", claim)),
+    _phrase("either", lambda left, right: ("flatPhrase", ("sym", "either"), left, "or", right, "is", "positive"), 2),
+    _phrase("positive", lambda claim: ("phrase", claim, "is", "positive")),
+    _phrase("unless", lambda left, right: ("phrase", left, "holds", "unless", right, "fails"), 2),
+    _phrase("level", lambda left, right: ("phrase", left, "has", "level", right), 2),
+    _shape("whenever", lambda left, right: ("phrase", left, "holds", "whenever", right), (ARGUMENT, 0)),
+    _shape("witness", lambda claim: ("phrase", "x", "is", "a", "witness", "that", claim)),
+    _shape("satisfies", lambda claim: ("flatPhrase", ("sym", "a"), "witness", ("term", "x"), "satisfies", claim)),
+    Shape(CLAIM_FORMS["if"].typed, lambda left, right: ("→", left, right), (0, 0), None))
+# Terms that the rows of `ROWS` print. The second says what its words say, and the third has an "and" of its own.
+JOINT: Final = _phrase("joint", lambda left, right: ("app", "joint", left, right), 2)
+IN_A_TABLE: Final = (
+    _phrase("pair", lambda left, right: ("app", "pair", left, right), 2),
+    Shape(lambda claim: ("app", "allGood", claim), lambda claim: ("∀", ("x", None), claim), (ARGUMENT,), 50),
+    JOINT,
+    _phrase("size", lambda claim: ("app", "size", claim)),
+    _phrase("meets", lambda left, right: ("app", "meets", left, right), 2),
+    *(_shape(name, lambda claim, name=name: ("app", name, ("fun", ("term", "n"), claim)))
+      for name in ("Often", "Everywhere")))
+# The first three rows print lists alike but for the commas.
+ROWS: Final = r"""
+[patterns]
+"one #1" = '\ell(#1)'
+"two #1 #2" = '\ell(#1, #2)'
+"three #1 #2 #3" = '\ell(#1, #2, #3)'
+"pair #1 #2" = '#1, #2'
+"allGood #1" = '\text{for every }x, #1'
+"joint #1 #2" = '#1\text{ and }#2'
+"size #1" = '\lvert #1 \rvert'
+"meets #1 #2" = '#1 \mathrel{\text{meets}} #2'
+"Often fun #x => #1" = '\text{for many }#x\text{, }#1'
+"Everywhere fun #x => #1" = '#1\text{ for every }#x\text{ over }S'
+"""
+
+
+class PrintedAlikeTests(unittest.TestCase):
+    """Two formulas with a sign of logic that say different things print differently. The formulas are made at random
+    and grouped by what a page prints. Each run makes the same ones."""
+
+    maxDiff = None
+    printed: Callable[..., list[str]]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.printed = staticmethod(printed_with(TableTests.table(ROWS)))
+
+    def none_alike(self, shapes: Sequence[Shape], sizes: Sequence[int], count: int,
+                   names: Sequence[str] = LETTERS) -> None:
+        """Make `count` formulas of the `shapes`. No two of them that say different things print alike, and most print
+        in words, but for an arrow between types."""
+        choose = random.Random(1499)
+        found: dict[str, dict[object, str]] = {}
+        for _ in range(count):
+            formula = random_formula(choose, choose.choice(sizes), shapes, iter(names))
+            raw, tree = LogicInWordsTests._build(typed_as_made(formula))
+            if not LOGIC_SIGNS.isdisjoint(raw.decode()):
+                found.setdefault(" ".join(self.printed(raw, tree)), {})[said_as_made(formula)] = raw.decode()
+        self.assertEqual({words: [*typed.values()] for words, typed in found.items() if len(typed) > 1}, {})
+        self.assertGreater(sum((LOGIC_SIGNS - {"→"}).isdisjoint(words) for words in found), len(found) / 2)
+
+    def test_quantifiers_whose_variables_share_a_type_or_do_not(self) -> None:
+        choose = random.Random(1499)
+        self.none_alike([SIGNS[0], *(random_quantifier(choose) for _ in range(200))], (1, 2), 1500)
+
+    def test_openers_that_end_in_a_symbol_without_arguments(self) -> None:
+        self.none_alike([*SIGNS, *OPENERS], (3,), 3000, [f"only{letter}" for letter in LETTERS])
+
+    def test_phrases_with_a_word_of_logic_or_an_open_end(self) -> None:
+        self.none_alike([*SIGNS, *PHRASES], (1, 2, 3), 3000)
+
+    def test_terms_that_a_table_of_notation_prints(self) -> None:
+        quantifiers = (Shape(lambda claim, sign=sign: ("quant", sign, ("x",), claim),
+                             lambda claim, sign=sign: (sign, ("x", None), claim), (0,), None) for sign in "∀∃")
+        self.none_alike([*SIGNS, *IN_A_TABLE, *quantifiers], (1, 2, 3), 3000)
+
+    def test_a_comment_changes_nothing_else_that_a_table_of_notation_prints(self) -> None:
+        choose, comment = random.Random(1499), r" \artacomment / - w h y - /"
+        shapes = [*SIGNS, *IN_A_TABLE * 2, *OPENERS, *(random_quantifier(choose) for _ in range(6))]
+        for _ in range(150):
+            raw, tree = LogicInWordsTests._build(
+                typed_as_made(random_formula(choose, choose.choice((1, 2, 2, 3)), shapes, iter(LETTERS))))
+            words = " ".join(self.printed(raw, tree))
+            for noted_raw, noted in with_a_comment(tree, raw):
+                printed = " " + " ".join(self.printed(noted_raw, noted))
+                if printed.replace(comment, "", 1) != " " + words:
+                    self.fail(f"{noted_raw.decode()} prints as {printed}, and without the comment as {words}")
+        # Between a function and its argument it goes before what the row prints. In the argument it stays where it is.
+        raw, tree = LogicInWordsTests._build(("app", "size", ("paren", ("+", "a", "b"))))
+        printed_with_each = [" ".join(self.printed(*noted)).replace(comment[1:], "…") for noted in with_a_comment(tree, raw)]
+        self.assertEqual(sorted(set(printed_with_each)), [
+            rf"\lvert ( {inside} ) \rvert" for inside in ("a + b …", "a + … b", "a … + b", "… a + b")]
+            + [r"… \lvert ( a + b ) \rvert"])
+
+    def test_every_short_list_that_a_table_of_notation_prints(self) -> None:
+        """A reader can tell how many claims a list holds, whatever they are: here with up to two signs of logic."""
+        found: dict[str, dict[object, str]] = {}
+        for parts, name in enumerate(("one", "two", "three"), 1):
+            for signs in itertools.product(range(3), repeat=parts):
+                for claims in itertools.product(*map(logic, signs)) if sum(signs) in (1, 2) else ():
+                    letters = iter(LETTERS)
+                    typed = [typed_logic(claim, lambda _: next(letters)) for claim in claims]
+                    raw, tree = LogicInWordsTests._build(
+                        ("app", name, *(claim if isinstance(claim, str) else ("paren", claim) for claim in typed)))
+                    found.setdefault(" ".join(self.printed(raw, tree)), {})[claims] = raw.decode()
+        self.assertGreater(len(found), 600)
+        self.assertEqual({words: [*typed.values()] for words, typed in found.items() if len(typed) > 1}, {})
+
+    def test_sentences_that_list_claims(self) -> None:
+        """A sentence may list claims. No list says by its words what another list, or one claim, says by its own."""
+        shapes = [*SIGNS * 2, *(shape for shape in IN_A_TABLE if shape is not JOINT),
+                  *(random_quantifier(random.Random(seed)) for seed in range(4))]
+        choose = random.Random(1499)
+        sizes = {count: [sizes for sizes in itertools.product(range(4), repeat=count) if sum(sizes) < 4]
+                 for count in (1, 2, 3)}
+        found: dict[str, dict[object, str]] = {}
+        for _ in range(3000):
+            names, count = iter(LETTERS), choose.choice((1, 2, 2, 3))
+            claims = [random_formula(choose, size, shapes, names) for size in choose.choice(sizes[count])]
+            raw, inlines = list_of([typed_as_made(claim) for claim in claims],
+                                   [*[","] * (count - 2), choose.choice(("and", ", and"))][:count - 1])
+            printed = [word for inline, beside in zip(inlines, around(inlines, raw), strict=True)
+                       for word in (self.printed(raw, inline.tree, beside) if isinstance(inline, FormulaInline)
+                                    else as_typed(raw[inline.span.start:inline.span.stop]))]
+            said = tuple(conjunct for claim in claims for conjunct in conjuncts(said_as_made(claim)))
+            if not LOGIC_SIGNS.isdisjoint(raw.decode()):
+                found.setdefault(" ".join(printed), {})[said] = raw.decode()
+        self.assertEqual({words: [*typed.values()] for words, typed in found.items() if len(typed) > 1}, {})
+        self.assertGreater(sum(LOGIC_SIGNS.isdisjoint(words) for words in found), len(found) / 4)
+
+    def test_all_of_them_together(self) -> None:
+        choose = random.Random(1499)
+        self.none_alike([*SIGNS * 3, *OPENERS, *PHRASES, *IN_A_TABLE, *(random_quantifier(choose) for _ in range(10))],
+                        (3, 4, 5), 2000)
+
+
+class SentenceTests(unittest.TestCase):
+    """What a sentence says around its formulas (`render.sentence`)."""
+
+    def test_what_stands_beside_each_formula(self) -> None:
+        """`F` stands for a formula and `C` for a result that the sentence cites. The sentence `g`oes on after a formula,
+        and joins it to another, `j`."""
+        for written, expected in (
+                ("Suppose F", "-"), ("Suppose F and F", "gj j"), ("Suppose F, F, and F", "gj gj j"), ("F or F", "gj j"),
+                ("Suppose F /- why -/ and\n  F", "gj j"), ("Suppose F, and call this h", "-"), ("Then F, as desired", "-"),
+                ("Suppose if F, then F", "g -"), ("Suppose if F, then F, F", "g gj j"), ("Because F, F", "g -"),
+                ("Because F is a basis of F, F", "- g -"), ("Suppose F is a basis of F, F", "- gj j"),
+                ("For every F, F", "g -"), ("Suppose for every F such that F, F", "- g -"),
+                ("for all F such that F, F and F", "- g gj j"), ("Suppose there exists F such that F, F", "- gj j"),
+                ("By C, F", "-"), ("By C, C and C, F", "-"), ("By F and C, F", "gj -"), ("F for every F", "- -"),
+                ("F. And F", "- -"), ("F, so F", "g -"), ("Here F, by definition. F and F", "- gj j"),
+                ("For every F there is F. F, F", "- - gj j"),
+                # What a sentence says of its own claim, and the next act of its author, are no more of the claim.
+                ("Hence F, as desired using C", "-"), ("Then F, a contradiction using C and C", "-"),
+                ("Then F, and call this h using C", "-"), ("Then F, using F", "- -"), ("F, which contradicts F and C", "- gj"),
+                ("Then F, since F", "- -"), ("Because F, F, since F and F", "g - gj j"), ("F and since F, F", "g g -"),
+                ("Because F, we have F", "- -"), ("Suppose F, and suppose F", "- -"), ("Because F, let F", "- -"),
+                # Without a comma before it, that act may seem to be part of the claim.
+                ("Because F and we have F", "g -"), ("F or we have F", "g -"), ("Suppose F and\n  let F", "g -"),
+                ("Because F, there is F such that F", "g - -"), ("Then F, for every F", "g -"), ("F, wedge F", "g -")):
+            raw = written.encode()
+            inlines: list[Inline] = []
+            for piece in re.finditer(rb"F(?!or)|C|/-.*?-/|(?:(?!F(?!or)|C|/-).)+", raw, re.DOTALL):
+                span = ByteSpan(*piece.span())
+                inlines.append(FormulaInline(span, "term", None, IdentNode(span, "F", False, False)) if piece[0] == b"F"
+                               else CitationInline(span, ()) if piece[0] == b"C"
+                               else CommentInline(span, "block", ()) if piece[0].startswith(b"/-") else ProseInline(span))
+            with self.subTest(written):
+                self.assertEqual(" ".join(
+                    "g" * beside.goes_on + "j" * beside.joined or "-" for inline, beside in
+                    zip(inlines, around(inlines, raw), strict=True) if isinstance(inline, FormulaInline)), expected)
+
+    def test_a_formula_that_may_seem_to_go_on_keeps_its_signs(self) -> None:
+        """And it takes parentheses where its signs may seem to go on too. Where another formula is joined to it before
+        it alone, nothing goes on after its last word."""
+        said = printed_with(TableTests.table("[patterns]\n\"pair #1 #2\" = '#1, #2'\n"))
+        in_a_list, before_a_clause, last = Beside(True, True), Beside(True, False), Beside(False, True)
+        every = ("flatPhrase", ("sym", "for"), "every", _X_IN_S, ",", ("∧", "P", "Q"))
+        for expr, *expected in (
+                (("propArrow", "P", "Q"), "( P → Q )", "P → Q", "if P , then Q"),
+                (("∨", "P", "Q"), "( P ∨ Q )", "P or Q", "( P ∨ Q )"), (("∧", "P", "Q"), "( P ∧ Q )", "P and Q", "( P ∧ Q )"),
+                (("↔", "P", "Q"), "( P ↔ Q )", "P ↔ Q", "( P ↔ Q )"),
+                (("¬", "P"), *["¬ P"] * 2, "it is not the case that P"), (("¬", ("=", "a", "b")), *["a ≠ b"] * 3),
+                (("¬", ("paren", ("∨", "P", "Q"))), *["¬ ( P ∨ Q )"] * 2, "neither P nor Q"),
+                (("quant", "∀", ("x",), "P"), *["( ∀ x , P )"] * 2, "for every x , P"),
+                (("∧", "P", ("quant", "∃", ("x",), "Q")), *["( P ∧ ∃ x , Q )"] * 3),
+                (("¬", ("quant", "∃", ("x",), "P")), *["( ¬ ∃ x , P )"] * 2, "there is no x such that P"),
+                (every, *["( for every x ∈ S , P ∧ Q )"] * 2, "for every x ∈ S , P and Q"),
+                (("∧", "P", ("app", "pair", "Q", "R")), "( P ∧ Q , R )", "P and ( Q , R )", "( P ∧ Q , R )"),
+                (("phrase", "x", "satisfies", "P"), *["x satisfies P"] * 3)):
+            raw, tree = LogicInWordsTests._build(expr)
+            for beside, words in zip((in_a_list, before_a_clause, last), expected, strict=True):
+                with self.subTest(raw.decode(), beside=beside):
+                    self.assertEqual(" ".join(said(raw, tree, beside)), words)
+        # A last part may hold no sign at all, but only a comment.
+        raw, tree = LogicInWordsTests._build(("∧", "P", "Q"))
+        assert isinstance(tree, CompoundNode)
+        *others, last_part = tree.children
+        remark = replace(tree, node_kind="group", span=last_part.span, children=(CommentNode(last_part.span, "block"),))
+        for beside, words in ((in_a_list, r"( P ∧ \artacommentQ )"), (ALONE, r"P ∧ \artacommentQ")):
+            with self.subTest("only a comment", beside=beside):
+                self.assertEqual(" ".join(said(raw, replace(tree, children=(*others, remark)), beside)), words)
+
+    def test_a_page_shows_where_each_claim_of_a_sentence_ends(self) -> None:
+        for latex in (False, True):
+            page = re.sub("\u27e6(.*?)\u27e7", lambda formula: " ".join(sentence(formula[1])),
+                          shown("claims_in_a_sentence", latex=latex))
+            at = 0
+            for said in (
+                    "Suppose ( p → q ) and r", "Suppose ( p → q ) why and r", "Suppose if p , then q and r",
+                    "Suppose ( p ∨ q ), ( r ∨ s ), and if p , then t", "Suppose p and ( q ∨ r )", "Suppose ( p ↔ q ) and r",
+                    "Suppose ¬ p and q", "Suppose ¬ ( p ∧ q ) and r", "Suppose it is not the case that both p and q",
+                    "Suppose ( ∀ n : N , n = n ∧ p ) and q", "Suppose ( ∃ n : N , n = n ∧ p ), and q", "Suppose p or q",
+                    "Suppose if p or q, then r", "Suppose if p → q, then r", "Suppose if ( ∃ n : N , n = n ∧ p ), then r",
+                    "Suppose for every n ∈ N, p or q", "Suppose for every n ∈ N such that n = n or p, q and r",
+                    "Suppose for every n ∈ N such that p → q, r", "We consider the cases ( p ∧ q ) and r",
+                    "We have if p , then q or r, and call this arrow",
+                    "where ( ∀ n : N , n = n ∧ p ) and we have q, it states two",
+                    "Because for every n ∈ N , n = n and p, we have p, and call this truth",
+                    "Then there is n ∈ N such that n = n and p, as desired using truth",
+                    "Because p → q, p", "if and only if p , q and r, since r"):  # a calculation's first step, in two columns
+                with self.subTest(said, latex=latex):
+                    self.assertIn(said, page[at:])
+                at = max(at, page.find(said, at))
+
+
+class ReadingTests(unittest.TestCase):
+    """What the renderer's own reader takes a sentence to say (`render/reading.py`)."""
+
+    # The words of logic, as many as one sign prints, the longest first. A `;` is a comma that an author typed.
+    WORDS: Final = re.compile("|".join((
+        "it is not the case that", "if and only if", "there is no", "there is", "for every", "such that", ", then",
+        ", and", ", or", ", nor", "neither", "either", "both", "and", "nor", "or", "if", r"\S")))
+
+    @classmethod
+    def items(cls, words: str) -> tuple[reading.Item, ...]:
+        """What stands on a page that prints `words`: a letter is a term, and so are the signs `∈` and `≠`, which denies
+        one, and `w`, a word of a phrase whose end does not show."""
+        def item(word: str, at: int) -> reading.Item:
+            if word in (",", ";"):
+                return reading.Comma(at if word == ";" else None)
+            if word in ("∈", "≠") or word.isalpha() and len(word) == 1:
+                return reading.Term(frozenset({at}), denied=word == "≠", loose=word == "w")
+            return reading.Word(word)
+
+        return reading._nested(item(match[0], match.start()) for match in cls.WORDS.finditer(words))
+
+    @classmethod
+    def said(cls, what: reading.Reading, words: str) -> object:
+        """`what` as a formula, a term by its letters and signs, before the claims that it holds."""
+        if isinstance(what, reading.Claim):
+            return (what.sign, *(cls.said(part, words) for part in what.parts))
+        letters = "".join(words[at] for at in sorted(what.leaves))
+        return (letters, *(cls.said(claim, words) for claim in what.holds)) if what.holds else letters
+
+    def test_each_rule_of_the_pages(self) -> None:
+        two = "two readings"
+        for words, expected in (
+            # "And" and "or" join parts, and neither joins first.
+            ("P and Q", ("∧", "P", "Q")), ("P, Q and R", ("∧", "P", ("∧", "Q", "R"))), ("P and Q and R", two),
+            ("P and Q or R", two), ("P or Q and R", two), ("P, Q and R or S", two), ("P, Q", None),
+            ("P,, Q and R", None), ("(P and Q) or R", ("∨", ("∧", "P", "Q"), "R")), ("both P and Q", ("∧", "P", "Q")),
+            ("both P or Q", None), ("either P or both Q and R", ("∨", "P", ("∧", "Q", "R"))),
+            ("both P and Q or R", ("∨", ("∧", "P", "Q"), "R")),
+            # A comma stands before the next word after a pair that is the first part of another.
+            ("either both P and Q, or R", ("∨", ("∧", "P", "Q"), "R")), ("either both P and Q or R", None),
+            ("either P, or Q", None), ("P, or Q", None),
+            # What a word opens goes on to the end of its brackets.
+            ("it is not the case that P", ("¬", "P")), ("P and it is not the case that Q", ("∧", "P", ("¬", "Q"))),
+            ("it is not the case that P and Q", None), ("(it is not the case that P) and Q", ("∧", ("¬", "P"), "Q")),
+            ("it is not the case that both P and Q", ("¬", ("∧", "P", "Q"))),
+            ("it is not the case that P if and only if Q", None),
+            ("if P and Q, then R or S", ("→", ("∧", "P", "Q"), ("∨", "R", "S"))),
+            ("if P, then Q, R and S", ("→", "P", ("∧", "Q", ("∧", "R", "S")))),
+            ("if it is not the case that P, then Q", None),
+            ("if (it is not the case that P), then Q", ("→", ("¬", "P"), "Q")),
+            ("P or if Q, then R and S", ("∨", "P", ("→", "Q", ("∧", "R", "S")))), ("if P", None),
+            ("neither P nor Q", ("¬", ("∨", "P", "Q"))),
+            ("neither P, nor Q, nor R", ("¬", ("∨", "P", ("∨", "Q", "R")))), ("neither P, nor Q", None),
+            ("neither P nor Q nor R", None), ("neither P or Q", None),
+            ("neither both P and Q, nor R", ("¬", ("∨", ("∧", "P", "Q"), "R"))), ("neither P nor Q and R", None),
+            ("neither it is not the case that P nor Q", None), ("neither P", None),
+            ("neither P nor neither Q nor R", ("¬", ("∨", "P", ("¬", ("∨", "Q", "R"))))),
+            ("P for every x, Q", ("P", ("∀", "x", "Q"))), ("(P) for every x, Q", ("P", ("∀", "x", "Q"))),
+            # The variables of a quantifier end at the last comma before the next word of logic.
+            ("for every x, P and Q", ("∀", "x", ("∧", "P", "Q"))),
+            ("for every x, P, Q and R", ("∀", "x", "P", ("∧", "Q", "R"))),
+            ("for every x, (P, Q and R)", ("∀", "x", ("∧", "P", ("∧", "Q", "R")))), ("for every x and y, P", None),
+            ("there is x such that P or Q", ("∃", "x", ("∨", "P", "Q"))),
+            ("there is x, y such that P", ("∃", "x", "y", "P")), ("there is no x such that P", ("¬", ("∃", "x", "P"))),
+            ("for every x P", None), ("there is x, P", None), ("there is x or y such that P", None),
+            ("there is such that P", None),
+            # Each shares the type of the next that has one. What stands in brackets shares none.
+            ("for every x, y ∈ S, z, P", ("∀", "xy∈S", "z", "P")),
+            ("for every x ∈ S, y ∈ T, P", ("∀", "x∈S", "y∈T", "P")),
+            ("for every x, (y ∈ S), P", ("∀", "x", "y∈S", "P")),
+            ("there is x, (y, z ∈ S), u such that P", ("∃", "x", "yz∈S", "u", "P")),
+            ("for every x,, y, P", None), ("for every (y ∈ S and z), P", None),
+            # One "if and only if", whose right side goes on to the end of the brackets. It begins the second half of a
+            # divided formula.
+            ("P if and only if Q, R and S", ("↔", "P", ("∧", "Q", ("∧", "R", "S")))), ("P and Q if and only if R", two),
+            ("both P and Q if and only if R", ("↔", ("∧", "P", "Q"), "R")),
+            ("P if and only if Q if and only if R", None),
+            ("if P, then Q if and only if R", ("→", "P", ("↔", "Q", "R"))), ("if P if and only if Q, then R", None),
+            ("if and only if P", ("↔", "", "P")),
+            # Signs that stay join before any word, by Lean's levels.
+            ("P → Q and R", ("∧", ("→", "P", "Q"), "R")), ("P → Q ∧ R", ("→", "P", ("∧", "Q", "R"))),
+            ("P ∧ Q ∨ R ↔ S", ("↔", ("∨", ("∧", "P", "Q"), "R"), "S")), ("P ∧ Q ∧ R", ("∧", "P", ("∧", "Q", "R"))),
+            ("P if and only if Q → R and S", ("↔", "P", ("∧", ("→", "Q", "R"), "S"))), ("P ↔ Q ↔ R", None),
+            # A phrase whose end does not show stands alone in its brackets, or right after what a word opens.
+            ("P w Q", "PwQ"), ("P w Q and R", None), ("R and P w Q", None), ("(P w Q) and R", ("∧", "PwQ", "R")),
+            ("both R and P w Q", None), ("P if and only if Q w R", None), ("P → Q w R", None),
+            ("it is not the case that P w Q", None), ("it is not the case that (P w Q)", ("¬", "PwQ")),
+            ("neither P w Q nor R", None), ("neither P nor Q w R", None), ("if P w Q, then R", None),
+            ("if P, then Q w R", ("→", "P", "QwR")), ("for every x, P w Q", ("∀", "x", "PwQ")),
+            ("there is x such that P w Q", ("∃", "x", "PwQ")), ("P w if Q, then R", ("Pw", ("→", "Q", "R"))),
+            ("S and P w if Q, then R", None),
+            # A comma that an author typed may part a list or belong to a term. One denied leaf denies its whole term.
+            ("P; Q and R", two), ("P; Q", "P;Q"), ("p ≠ q", ("¬", "p≠q")), ("p ≠ q ≠ r", None),
+            ("p ≠ q and R", ("∧", ("¬", "p≠q"), "R")),
+            # No claim, and brackets without their partners.
+            ("(P", None), ("P) and Q", None), ("P and", None), ("and Q", None), ("(P) Q", "PQ")):
+            with self.subTest(words):
+                found = [self.said(what, words) for what in reading.readings(self.items(words))]
+                self.assertEqual(found if expected != two else len(found), 2 if expected == two else
+                                 [] if expected is None else [expected])
+
+
+class MisprintTests(unittest.TestCase):
+    """A typesetter that prints a wrong word for a sign, a word or a sign too many, or one too few is refused. What a
+    leaf writes itself is no such word."""
+
+    AND: Final = ("∧", "P", "Q")
+    BINDERS: Final = (("typed", ("x", "y"), "Int"),)
+    SHAPES: Final[tuple[object, ...]] = (
+        ("¬", ("paren", ("=", "a", "b"))), ("¬", ("paren", ("phrase", "f", "is", "integrable"))),
+        ("¬", ("paren", ("∨", "P", ("∨", "Q", "R")))), ("quant", "∀", BINDERS, AND), ("quant", "∃", BINDERS, AND),
+        ("¬", ("quant", "∃", BINDERS, AND)), ("∨", ("∧", "P", "Q"), "R"), ("∈", "x", "S"), ("≠", "a", "b"))
+    WORDS: Final = tuple(rf"\text{{{words}}}" for words in (
+        " and ", " or ", " nor ", " if and only if ", ", then ", ", ", " such that ", " is not ", " are not "))
+    SIGNS: Final = {"∧": r"\mathrel{\land}", "∨": r"\mathrel{\lor}", "→": r"\to", "↔": r"\leftrightarrow", "¬": r"\neg",
+                    "∀": r"\forall", "∃": r"\exists", "=": "=", "≠": r"\ne", "∈": r"\in", "∉": r"\notin"}
+
+    @classmethod
+    def formulas(cls) -> Iterator[tuple[bytes, FormulaNode]]:
+        """Every formula with one or two signs of logic, and a formula of each other shape that prints in words."""
+        for formula in map(lettered, (*logic(1), *logic(2))):
+            yield LogicInWordsTests._build(typed_logic(formula, str))
+        yield from map(LogicInWordsTests._build, cls.SHAPES)
+
+    def test_every_kind_of_leaf_shows_what_it_writes(self) -> None:
+        """No letter, digit or sign of logic that its spelling lacks. An escape in a string prints as the letter it
+        stands for, and a spelled Greek letter as that letter."""
+        from render.leaf_tex import SYMBOLS, LOGIC_TEX, WRITTEN_SCRIPTS
+        from render.source_math import formula_tex
+        from render.token_check import tex_tokens
+        roles: tuple[tuple[SymbolRole, int | None], ...] = (
+            ("other", None), ("infixRel", 50), ("infixOp", 65), ("keyword", None), ("prefixOp", None))
+        leaves: list[tuple[str, Callable[[ByteSpan], LeafNode]]] = [
+            (r'"\x41 ∧ B"', lambda span: StrNode(span, "A ∧ B")), (r"'\x41'", lambda span: CharNode(span, "A")),
+            *((number, NumNode) for number in ("0xFF", "1e10", "2.50")),
+            *((name, lambda span, name=name: IdentNode(span, name, name.startswith("«"), False)) for name in (
+                "epsilon", "α₁", "x̂", "ℝ≥0∞", "𝓝", "ℓ2", "_k", "Nat.card", "h'", "«P and Q»")),
+            *((sign, lambda span, role=role, prec=prec: SymbolNode(span, role, prec))
+              for sign in (*SYMBOLS, *WRITTEN_SCRIPTS, "≁", "≠ᵐ", "↔ₗ", "(mod", "self-adjoint", "⌋₊")
+              for role, prec in roles)]
+        for written, leaf in leaves:
+            raw = written.encode()
+            node = leaf(ByteSpan(0, len(raw)))
+            shown = node.value if isinstance(node, (StrNode, CharNode)) else written
+            own = iter([LOGIC_TEX.get(char, char) for char in unicodedata.normalize("NFKC", shown)])
+            with self.subTest(written, node=node):
+                atoms = tex_tokens(formula_tex(node, raw))
+                self.assertTrue(atoms)
+                said = [atom for atom in atoms if atom in LOGIC_TEX.values() or re.fullmatch("[A-Za-z0-9]", atom)]
+                self.assertEqual([atom for atom in said if atom not in own], [])
+
+    def leaves(self, tree: FormulaNode, raw: bytes) -> list[tuple[str, str]]:
+        """Each leaf that `tree` prints, as written and as set."""
+        found: list[tuple[str, str]] = []
+
+        def seen(at: int, sign: str, tex: str) -> tuple[str, str]:
+            found.append((sign, tex))
+            return tex, tex
+
+        self.typeset(tree, raw, seen)
+        return found
+
+    @staticmethod
+    def typeset(tree: FormulaNode, raw: bytes, change: Callable[[int, str, str], tuple[str, str]]) -> str:
+        """`tree` by a typesetter with a fault: for its leaf number `at`, written `sign` and set as `tex`, `change`
+        gives what the typesetter records and what it prints."""
+        from render import source_math
+        from render.token_check import Emission
+        count = itertools.count()
+
+        def leaf(self_: source_math._Typesetter, node: FormulaNode, tex: str) -> str:
+            recorded, printed = change(next(count), self_.text(node), tex)
+            self_.emitted.append(Emission((node.span,), recorded))
+            return printed
+
+        with patch.object(source_math._Typesetter, "leaf", leaf):
+            return source_math.formula_tex(tree, raw)
+
+    def refuses(self, tree: FormulaNode, raw: bytes, at: int, recorded: str, printed: str) -> None:
+        from render.token_check import DroppedToken
+        with self.subTest(raw.decode(), at=at, recorded=recorded, printed=printed), self.assertRaises(DroppedToken):
+            self.typeset(tree, raw, lambda k, _, tex: (recorded, printed) if k == at else (tex, tex))
+
+    def test_a_wrong_word_or_sign_is_refused(self) -> None:
+        """Where a sign prints one word, no other word stands and no other sign. Its own sign may."""
+        def said(tex: str) -> list[str]:
+            return [word.lstrip(", ") for word in sentence(tex)]
+
+        planted = 0
+        for raw, tree in self.formulas():
+            for at, (sign, tex) in enumerate(self.leaves(tree, raw)):
+                if not (tex.startswith(r"\text") or sign in self.SIGNS):
+                    continue
+                for wrong in {*self.WORDS, *self.SIGNS.values()} - {self.SIGNS.get(sign)}:
+                    if said(wrong) != said(tex):
+                        planted += 1
+                        self.refuses(tree, raw, at, wrong, wrong)
+        self.assertGreater(planted, 2500)
+
+    def test_a_word_or_sign_too_many_is_refused(self) -> None:
+        """Whether the typesetter says that a written sign printed it or not."""
+        for raw, tree in self.formulas():
+            for at, (_, tex) in enumerate(self.leaves(tree, raw)):
+                for added in (r"\text{not }", r"\text{no }", r"\text{it is not the case that }", r"\neg"):
+                    for more in (f"{added} {tex}", f"{tex} {added}"):
+                        self.refuses(tree, raw, at, tex, more)
+                        self.refuses(tree, raw, at, more, more)
+
+    def test_a_word_too_few_is_refused(self) -> None:
+        for raw, tree in self.formulas():
+            for at, (_, tex) in enumerate(self.leaves(tree, raw)):
+                self.refuses(tree, raw, at, tex, "")
+                self.refuses(tree, raw, at, "", "")
+
+    def test_a_place_with_the_words_of_another_is_refused(self) -> None:
+        """`both` before `P or Q`, or `there is` for `∀`."""
+        from render import source_math
+        from render.token_check import DroppedToken
+        names = ("BOTH_AND", "EITHER_OR", "IMPLICATION", "NEGATED_EXISTENTIAL", "EXISTENTIAL", "UNIVERSAL", "NEITHER_NOR",
+                 "NOT_THE_CASE")
+        used = set()
+        for raw, tree in self.formulas():
+            tex = source_math.formula_tex(tree, raw)
+            for name, other in itertools.permutations(names, 2):
+                place, wrong = getattr(source_math, name), getattr(source_math, other)
+                if place.opens not in tex:
+                    continue
+                used.add(name)
+                for changed in (wrong, replace(place, opens=wrong.opens)):
+                    with self.subTest(raw.decode(), place=name, changed=changed), \
+                            patch.object(source_math, name, changed), self.assertRaises(DroppedToken):
+                        source_math.formula_tex(tree, raw)
+        self.assertEqual(used, set(names))
+
+    @staticmethod
+    def record(tree: FormulaNode, raw: bytes) -> tuple[Emission | Placed, ...]:
+        """What the typesetter says that it wrote for `tree`."""
+        from render import source_math
+        with patch.object(source_math, "check_tokens") as check:
+            source_math.formula_tex(tree, raw)
+        return tuple(check.call_args.args[2])
+
+    @staticmethod
+    def check(tree: FormulaNode, raw: bytes, emitted: Sequence[Emission | Placed], tex: str | None = None) -> None:
+        """The check of a page that prints `tex`, or just what `emitted` says."""
+        from render.token_check import _contributions, check_tokens
+        said = " ".join(piece for _, piece in _contributions(emitted))
+        check_tokens(tree, raw, emitted, said if tex is None else tex)
+
+    def test_a_literal_of_one_sign_of_logic_prints_as_typed(self) -> None:
+        from render.leaf_tex import LOGIC_TEX
+        from render.source_math import formula_tex
+        for sign in LOGIC_TEX:
+            for written, leaf, tex in (
+                    (f'"{sign}"', lambda span, sign=sign: StrNode(span, sign), rf'\text{{"{sign}"}}'),
+                    (f"'{sign}'", lambda span, sign=sign: CharNode(span, sign),
+                     rf"{{\artaquote\text{{{sign}}}\artaquote}}"),
+                    (sign, lambda span: RawSourceNode(span), rf"\text{{\texttt{{{sign}}}}}")):
+                raw = written.encode()
+                with self.subTest(written):
+                    self.assertEqual(formula_tex(leaf(ByteSpan(0, len(raw))), raw), tex)
+
+    def test_a_leaf_that_prints_as_another_is_refused(self) -> None:
+        """Though the letters of the one stand among the other's, or no sign of logic is wrong."""
+        for formula, wrong in (
+                *((("app", "f", name), rf"\text{{{word}}}") for name, word in (
+                    ("monotone", "not "), ("normal", " nor "), ("polynomial", "no "), ("orthogonal", " or "),
+                    ("standard", " and "))),
+                (("app", "f", "integrable"), "a"), (("app", "f", "x"), "y"), (("app", "f", "x"), "x'"),
+                *((("<", "a", "b"), sign) for sign in (r"\ge", "=", r"\neg", r"\ne", r"\le", ">", r"\nless", "< b <"))):
+            raw, tree = LogicInWordsTests._build(formula)
+            emitted = self.record(tree, raw)
+            self.check(tree, raw, emitted)
+            at = 1  # the argument, or the sign between the two terms
+            changed = [*emitted[:at], replace(cast(Emission, emitted[at]), tex=wrong), *emitted[at + 1:]]
+            with self.subTest(raw.decode(), printed=wrong), self.assertRaises(DroppedToken):
+                self.check(tree, raw, changed)
+
+    def test_a_sign_that_nobody_typed_is_refused(self) -> None:
+        """No parenthesis, comma or script is let through because the typesetter sometimes adds one. Parentheses of its
+        own hold one whole term, and its commas part bound variables, all of them."""
+        from render.token_check import ADDED_PARENTHESES, NEXT_VARIABLE
+        raw, tree = LogicInWordsTests._build(("app", "f", "x"))
+        emitted = self.record(tree, raw)
+        self.check(tree, raw, emitted, "f x")
+        for tex in ("f^{x}", "f(x)", "f, x", "(f x)", "f x,", "{f x}^{}", "f_{x}"):
+            with self.subTest(tex), self.assertRaises(DroppedToken):
+                self.check(tree, raw, emitted, tex)
+        with self.assertRaises(DroppedToken):
+            self.check(tree, raw, (emitted[0], Placed(NEXT_VARIABLE, (), emitted[1:])))
+        raw, tree = LogicInWordsTests._build(("+", ("app", "f", "x"), "y"))
+        emitted = self.record(tree, raw)
+
+        def bracketed(start: int, stop: int) -> tuple[Emission | Placed, ...]:
+            return (*emitted[:start], Placed(ADDED_PARENTHESES, (), emitted[start:stop]), *emitted[stop:])
+
+        for start, stop in ((0, 2), (0, 4)):  # f x, and f x + y
+            self.check(tree, raw, bracketed(start, stop))
+        for start, stop in ((0, 1), (0, 3), (1, 2), (1, 4)):
+            with self.subTest(start=start, stop=stop), self.assertRaises(DroppedToken):
+                self.check(tree, raw, bracketed(start, stop))
+        set_by_a_rule = emitted[1]
+        assert isinstance(set_by_a_rule, Emission)
+        emitted = (emitted[0], replace(set_by_a_rule, rule="a rule"), *emitted[2:])
+        self.check(tree, raw, bracketed(1, 2))
+        for start, stop in ((0, 1), (1, 3)):  # f, and x +
+            with self.subTest("a rule sets x", start=start, stop=stop), self.assertRaises(DroppedToken):
+                self.check(tree, raw, bracketed(start, stop))
+
+        def without_commas(emitted: Sequence[Emission | Placed]) -> tuple[Emission | Placed, ...]:
+            return tuple(part for item in emitted for part in (
+                (item,) if isinstance(item, Emission) else without_commas(item.held) if item.place == NEXT_VARIABLE else
+                (replace(item, held=without_commas(item.held)),)))
+
+        raw, tree = LogicInWordsTests._build(("quant", "∀", (("typed", ("x", "y"), "Int"),), ("=", "x", "y")))
+        emitted = self.record(tree, raw)
+        self.check(tree, raw, emitted)
+        with self.assertRaises(DroppedToken):
+            self.check(tree, raw, without_commas(emitted))
+
+    def test_a_run_prints_its_own_words_and_no_others(self) -> None:
+        """`Both` and `either` hold two parts, a list after `neither` has its commas, a comma stands only after a pair
+        in brackets, not after a part in parentheses, and the words that begin half of a divided formula stand at its
+        start."""
+        from render.token_check import (BOTH_AND, COMMA_CONNECTIVE_TEX, COMMA_NOR_TEX, CONNECTIVE_TEX, EITHER_OR,
+                                        LEADING_IFF_TEX, LIST_COMMA_TEX, NOR_TEX)
+        said = {*CONNECTIVE_TEX.values(), *COMMA_CONNECTIVE_TEX.values(), LIST_COMMA_TEX, NOR_TEX, COMMA_NOR_TEX}
+        and_, or_, comma_and, comma_or = (
+            table[sign] for table in (CONNECTIVE_TEX, COMMA_CONNECTIVE_TEX) for sign in "∧∨")
+
+        def reworded(emitted: Sequence[Emission | Placed], words: Iterator[str]) -> tuple[Emission | Placed, ...]:
+            """`emitted` with `words` in place of the words that its signs print, in order."""
+            return tuple(replace(item, held=reworded(item.held, words)) if isinstance(item, Placed) else
+                         replace(item, tex=next(words)) if item.tex in said else item for item in emitted)
+
+        all_three, any_of_three = ("∧", "P", ("∧", "Q", "R")), ("∨", "P", ("∨", "Q", "R"))
+        denied = ("¬", ("paren", ("propArrow", "P", "Q")))
+        for formula, right, *wrong in (
+                (("∧", "P", "Q"), (and_,), (comma_and,), (LIST_COMMA_TEX,)),
+                (("↔", "P", "Q"), (CONNECTIVE_TEX["↔"],), (LEADING_IFF_TEX,)),
+                (all_three, (LIST_COMMA_TEX, and_), (LIST_COMMA_TEX, comma_and), (and_, and_), (and_, LIST_COMMA_TEX)),
+                (("¬", ("paren", ("∨", "P", "Q"))), (NOR_TEX,), (COMMA_NOR_TEX,)),
+                (("¬", ("paren", any_of_three)), (COMMA_NOR_TEX, COMMA_NOR_TEX), (NOR_TEX, NOR_TEX),
+                 (NOR_TEX, COMMA_NOR_TEX)),
+                (("∧", denied, "R"), (and_,), (comma_and,)),
+                (("¬", ("paren", ("∨", denied, "R"))), (NOR_TEX,), (COMMA_NOR_TEX,)),
+                (("∨", ("∧", "P", "Q"), "R"), (and_, comma_or), (and_, or_), (comma_and, comma_or))):
+            raw, tree = LogicInWordsTests._build(formula)
+            emitted = self.record(tree, raw)
+            self.check(tree, raw, reworded(emitted, iter(right)))
+            for words in wrong:
+                with self.subTest(raw.decode(), words=words), self.assertRaises(DroppedToken):
+                    self.check(tree, raw, reworded(emitted, iter(words)))
+        for formula, place in ((all_three, BOTH_AND), (any_of_three, EITHER_OR)):
+            raw, tree = LogicInWordsTests._build(formula)
+            with self.subTest(raw.decode(), place=place.name), self.assertRaises(DroppedToken):
+                self.check(tree, raw, (Placed(place, (), self.record(tree, raw)),))
+
+    def test_a_negation_keeps_the_parentheses_of_what_no_words_bracket(self) -> None:
+        """`¬ (P ∧ Q)` is not "it is not the case that P and Q", nor `¬ (P → Q)` "it is not the case that P → Q"."""
+        from render.token_check import CONNECTIVE_TEX, NOT_THE_CASE
+        for sign, tex in (*CONNECTIVE_TEX.items(), ("propArrow", r"\to"), ("→", r"\to")):
+            raw, tree = LogicInWordsTests._build(("¬", ("paren", (sign, "P", "Q"))))
+            negation, opening, left, connective, right, closing = (leaf.span for leaf in formula_leaves(tree))
+            inside = (Emission((left,), "P"), Emission((connective,), tex), Emission((right,), "Q"))
+            with self.subTest(raw.decode(), sign=sign), self.assertRaises(DroppedToken):
+                self.check(tree, raw, (Placed(NOT_THE_CASE, (negation, opening, closing), inside),))
+        # Parentheses within what is denied say where the arrow ends, and so does the place of a power.
+        raw, tree = LogicInWordsTests._build(("^", "k", ("paren", ("→", "m", "n"))))
+        self.check(tree, raw, self.record(tree, raw))
+        raw, tree = LogicInWordsTests._build(("¬", ("paren", ("app", "f", ("paren", ("→", "P", "Q"))))))
+        denies, opens, *held, closes = (Emission((leaf.span,), raw[leaf.span.start:leaf.span.stop].decode())
+                                        for leaf in formula_leaves(tree))
+        held[3] = replace(held[3], tex=r"\to")
+        self.check(tree, raw, (Placed(NOT_THE_CASE, (*denies.leaves, *opens.leaves, *closes.leaves), (*held,)),))
+
+    def test_a_place_that_holds_nothing_is_refused(self) -> None:
+        """A place with only a comment in it brackets no run, and one without its sign stands for nothing."""
+        from render.token_check import BOTH_AND, RAISED
+        raw = b"/- why -/"
+        comment = CommentNode(ByteSpan(0, len(raw)), "block")
+        with self.assertRaises(DroppedToken):
+            self.check(comment, raw, (Placed(BOTH_AND, (), (Emission((comment.span,), "why"),)),))
+        raw, tree = LogicInWordsTests._build(("app", "f", "x"))
+        f, x = self.record(tree, raw)
+        with self.assertRaises(DroppedToken):
+            self.check(tree, raw, (f, Placed(RAISED, (), (x,))))
+
+
 # Formulas for the table's tests, written as their parts; the text, the spans and the checker's tree follow from them.
 
 
@@ -1470,8 +5795,8 @@ class Node:
 
 
 Term = Node | str
-LEAN_LEVELS: Final = {"→": 25, "×": 35, "∧": 35, "=": 50, "∈": 50, "+": 65, "-": 65, "∪": 65, "∷": 67, "⊔": 68, "⋅": 70,
-                      "/": 70, "∩": 70, "\\": 70, "∏": 70, "⋂": 70, "•": 73, "^": 80, "∘": 90}
+LEAN_LEVELS: Final = {"→": 25, "∨": 30, "×": 35, "∧": 35, "=": 50, "∈": 50, "+": 65, "-": 65, "∪": 65, "∷": 67, "⊔": 68,
+                      "⋅": 70, "/": 70, "∩": 70, "\\": 70, "∏": 70, "⋂": 70, "•": 73, "^": 80, "∘": 90}
 
 
 def source_of(term: Term) -> str:
@@ -1490,16 +5815,16 @@ def tree_of(term: Term, start: int = 0, parent: Node | None = None) -> FormulaNo
         return WhitespaceNode(span)
     if term.isdigit():
         return NumNode(span)
-    if term != "fun" and re.fullmatch(r"[^\W\d][\w.']*", term):
+    if term not in ("fun", "_", "ℕ", "ℝ") and re.fullmatch(r"[^\W\d][\w.']*", term):
         return IdentNode(span, term, False, False)
-    if parent is not None and term == parent.op and parent.kind != "bigOperator":
+    if parent is not None and term == parent.op and parent.kind not in ("ascribe", "bigOperator"):
         level = LEAN_LEVELS[term] if parent.prec is None else parent.prec
         role: SymbolRole = "prefixOp" if parent.kind == "prefix" else "infixRel" if level <= 50 and term != "×" else "infixOp"
         if parent.kind == "group" and term in ("×", "∪", "∩", "\\", "⊔"):
             return SymbolNode(span, "other" if term == "⊔" else role, None)
         return SymbolNode(span, role, level)
-    roles: dict[str, SymbolRole] = {"(": "openDelim", ")": "closeDelim", ",": "separator", "⁻¹": "postfixOp",
-                                    "fun": "binderOp"}
+    roles: dict[str, SymbolRole] = {"(": "openDelim", ")": "closeDelim", "]": "closeDelim", ",": "separator",
+                                    ":": "separator", "⁻¹": "postfixOp", "fun": "binderOp", "↦": "binderOp"}
     return SymbolNode(span, roles.get(term, "other"), None)
 
 
@@ -1512,6 +5837,28 @@ def separated(terms: Sequence[Term], *between: str) -> Iterator[Term]:
 def word(name: str, *arguments: Term) -> Node:
     """A book's word with its arguments, `name(a, b)`."""
     return Node("group", (f"{name}(", *separated(arguments, ",", " "), ")"))
+
+
+def listed(*elements: Term) -> Node:
+    """A list `![a, b]`, which has that length."""
+    held = elements[0] if len(elements) == 1 else Node("group", tuple(separated(elements, ",", " ")))
+    return Node("group", ("![", held, "]"))
+
+
+def function(variable: Term, body: Term, of_type: Term | None = None) -> Node:
+    """A function, `fun x ↦ a`, or `fun x : A ↦ a`, which writes its variable's type."""
+    annotation = () if of_type is None else (Node("group", (":", " ", of_type)), " ")
+    return Node("quant", ("fun", " ", Node("quant", (variable, " ", *annotation, "↦", " ", body))))
+
+
+def constant(body: Term) -> Node:
+    """A function that names no argument, `fun _ ↦ a`."""
+    return function("_", body)
+
+
+def ascribed(term: Term, of_type: Term) -> Node:
+    """A term with its type, `(a : A)`."""
+    return Node("ascribe", ("(", term, " ", ":", " ", of_type, ")"), ":")
 
 
 def applied(head: Term, *arguments: Term) -> Node:
@@ -1540,27 +5887,25 @@ def bracketed_alike(tex: str) -> str:
     return re.sub(r"\\(left|right)(?=[()])", "", tex)
 
 
-# A formula's meaning, for reading a print back: a letter, or a sign with the meanings that it joins. Sums, products and
-# compositions are flat lists, since a + (b - c) printed without its brackets still has the same value. ⊔ stands in a
-# sum's list, as it stands on the page.
+# A formula's meaning, for reading a print back: a letter, or a sign with the meanings that it joins. Sums, products,
+# joins and compositions are flat lists, since a + (b - c) printed without its brackets still has the same value. A
+# quotient is no part of a product's list: in ℕ, 2 ⋅ (1 / 2) is 0 and 2 ⋅ 1 / 2 is 1.
 Meaning = str | tuple[object, ...]
 
 
 def joined(sign: str, left: Meaning, right: Meaning) -> Meaning:
-    if sign in ("→", "∷", "×", "mod"):
+    if sign in ("→", "↪", "∷", "×", "mod", "/"):
         return sign, left, right
-    whole, mark = {"-": ("+", "-"), "⊔": ("+", "⊔"), "/": ("⋅", "/")}.get(sign, (sign, None))
+    whole, mark = ("+", "-") if sign == "-" else (sign, None)
 
     def parts(meaning: Meaning) -> tuple[object, ...]:
         return meaning[1:] if isinstance(meaning, tuple) and meaning[0] == whole else (meaning,)
 
     def marked(part: object) -> object:
-        """`part` to the right of the sign: a - (b - c) is a - b + c, and a ⊔ (b ⊔ c) is a ⊔ b ⊔ c."""
+        """`part` to the right of the sign: a - (b - c) is a - b + c."""
         if mark is None:
             return part
-        if isinstance(part, tuple) and part[0] == mark:
-            return part if mark == "⊔" else part[1]
-        return mark, part
+        return part[1] if isinstance(part, tuple) and part[0] == mark else (mark, part)
 
     return (whole, *parts(left), *map(marked, parts(right)))
 
@@ -1572,14 +5917,18 @@ def negated(meaning: Meaning) -> Meaning:
     return "neg", meaning
 
 
-# A table's words: how many arguments each has, its row, the level that the row states, and what it means.
+# A table's words, its list, and its functions that name no argument, the second with a type: how many arguments each has,
+# its row, the level that the row states, and what it means.
 READ_WORDS: Final[Mapping[str, tuple[int, str, str, Callable[..., Meaning]]]] = {
     "sum": (2, "#1 + #2", "sum", lambda a, b: joined("+", a, b)),
     "gap": (2, "#1 - #2", "sum", lambda a, b: joined("-", a, b)),
+    "cup": (2, r"#1 \sqcup #2", "sum", lambda a, b: joined("⊔", a, b)),
     "dot": (2, r"#1 \cdot #2", "product", lambda a, b: joined("⋅", a, b)),
     "over": (2, "#1 / #2", "product", lambda a, b: joined("/", a, b)),
+    "tensor": (2, r"#1 \otimes #2", "product", lambda a, b: joined("⊗", a, b)),
     "pairs": (2, r"#1 \times #2", "product", lambda a, b: ("×", a, b)),
     "maps": (2, r"#1 \to #2", "implies", lambda a, b: ("→", a, b)),
+    "embeds": (2, r"#1 \hookrightarrow #2", "implies", lambda a, b: ("↪", a, b)),
     "rest": (2, r"#1 \bmod #2", "product", lambda a, b: ("mod", a, b)),
     "cons": (2, r"#1 \mathbin{∷} #2", "big", lambda a, b: ("∷", a, b)),
     "comp": (2, r"#1 \circ #2", "product", lambda a, b: joined("∘", a, b)),
@@ -1593,33 +5942,44 @@ READ_WORDS: Final[Mapping[str, tuple[int, str, str, Callable[..., Meaning]]]] = 
     "twice": (1, "2#1", "product", lambda a: joined("⋅", "2", a)),
     "same": (1, "#1", "atom", lambda a: a),
     "same'": (1, "#^1", "sum", lambda a: a),
+    "![": (2, "#1 - #2", "sum", lambda a, b: joined("-", a, b)),
+    "fun _": (1, "#1_{j}", "atom", lambda a: ("_", a, "j")),
+    "fun _ :": (2, r"#1 \to #2", "implies", lambda a, b: ("→", a, b)),
 }
+
+
+def formed(name: str, *arguments: Term) -> Node:
+    """`name` of `READ_WORDS` over its arguments, as Lean writes it."""
+    if name == "fun _ :":
+        of_type, body = arguments
+        return function("_", body, of_type)
+    return listed(*arguments) if name == "![" else constant(*arguments) if name == "fun _" else word(name, *arguments)
 
 
 def worded(name: str, held: Sequence[tuple[Term, Meaning]]) -> Iterator[tuple[Term, Meaning]]:
     """The word `name` over each of `held`, in each of its places."""
     arity, _, _, meaning = READ_WORDS[name]
     for (term, meant), place in itertools.product(held, range(arity)):
-        yield (word(name, *(term if at == place else "b" for at in range(arity))),
+        yield (formed(name, *(term if at == place else "b" for at in range(arity))),
                meaning(*(meant if at == place else "b" for at in range(arity))))
 
 
 def written(left: Sequence[tuple[Term, Meaning]], right: Sequence[tuple[Term, Meaning]]) -> Iterator[tuple[Term, Meaning]]:
     """Lean's signs between each of `left` and each of `right`, also in a notation with words of its own, `a - b as n`;
     `∑ i, `, `∏ i, ` and a minus before each of `right`; and `f x` with each of `right` as the f and as the x, all with the
-    parentheses that Lean's grammar needs. A looser term beside `×` has them too, and so has ⊔ beside a sum: the table
-    brackets only what a row prints."""
+    parentheses that Lean's grammar needs. A product or a looser term beside `×` has them too, and so have ⊔ beside + and
+    + beside ⊔: the table brackets only what a row prints."""
     def at(least: int, term: Term) -> Term:
         if isinstance(term, str) or term.kind in ("group", "paren") and term.op is None:
             return term
-        level = 0 if term.kind == "group" else 65 if term.op in ("⊔", "∏") else term.prec or 1000
+        level = 0 if term.kind in ("group", "quant") else 64 if term.op == "⊔" else 65 if term.op == "∏" else term.prec or 1000
         return term if level >= least else grouped(term)
 
     for (a, meant_a), (b, meant_b) in itertools.product(left, right):
         for sign, before, after in (("→", 26, 25), ("+", 65, 66), ("-", 65, 66), ("∷", 68, 67), ("⊔", 68, 69), ("⋅", 70, 71),
-                                    ("×", 70, 70), ("∘", 91, 90)):
+                                    ("×", 71, 71), ("∘", 91, 90)):
             yield signed(at(before, a), sign, at(after, b)), joined(sign, meant_a, meant_b)
-        for sign, before, after in (("-", 65, 66), ("×", 70, 70), ("→", 26, 25)):
+        for sign, before, after in (("-", 65, 66), ("×", 71, 71), ("→", 26, 25)):
             yield (Node("group", (at(before, a), " ", sign, " ", at(after, b), " ", "as", " ", "n"), sign),
                    ("as", joined(sign, meant_a, meant_b)))
     for b, meant_b in right:
@@ -1632,15 +5992,21 @@ def written(left: Sequence[tuple[Term, Meaning]], right: Sequence[tuple[Term, Me
 
 
 def read_back(tex: str) -> Meaning:
-    """What a reader takes `tex` to mean: scripts and calls first, then `f x`, ∘, a minus in front, products, ×, ∷, sums,
-    mod, arrows and the words `as n`. Arrows, ∷ and × are read from the right, the others from the left. A big operator's
-    body goes on until a sum."""
+    """What a reader takes `tex` to mean: scripts and calls first, then `f x`, ∘, a minus in front, products, ∷, sums, mod,
+    arrows and the words `as n`. Arrows, ∷ and × are read from the right, the others from the left. A big operator's body
+    goes on until + or -. A reader does not know which of two other signs of one level holds more tightly, as + and ⊔, or
+    ⋅ and ⊗, or × and /, and so cannot read them side by side."""
     tokens: list[str] = re.findall(r"\\(?:sum|prod|int) *_\{[iE]\}|\\mathrm\{as\} *n|\\math(?:rel|bin)\{.\}|\\[a-z]+|\S",
                                    bracketed_alike(re.sub(r"\\arta[a-z]+|\\[,;]", " ", tex)))
     signs = {r"\to": (1, "→"), r"\bmod": (2, "mod"), "+": (3, "+"), "-": (3, "-"), r"\mathbin{⊔}": (3, "⊔"),
-             r"\mathbin{∷}": (4, "∷"), r"\times": (5, "×"), r"\mathrel{×}": (5, "×"), "×": (5, "×"), r"\cdot": (6, "⋅"),
-             "/": (6, "/"), r"\circ": (7, "∘")}
+             r"\mathbin{∷}": (4, "∷"), r"\times": (6, "×"), r"\mathrel{×}": (6, "×"), "×": (6, "×"), r"\cdot": (6, "⋅"),
+             "/": (6, "/"), r"\circ": (7, "∘"), r"\hookrightarrow": (1, "↪"), r"\sqcup": (3, "⊔"), r"\otimes": (6, "⊗")}
     operators = {r"\sum": "∑", r"\prod": "∏", r"\int": "∫"}
+
+    def beside(sign: str, other: str) -> str:
+        if sign != other and {sign, other} not in ({"+", "-"}, {"⋅", "/"}):
+            raise ValueError(f"which of {other} and {sign} holds more tightly in {tex}?")
+        return sign
 
     def whole() -> Meaning:
         held = term(0)
@@ -1659,15 +6025,20 @@ def read_back(tex: str) -> Meaning:
         if first == "-":
             return negated(term(7))
         if (operator := operators.get(re.split("[ _]", first)[0])) is not None:
-            return operator, term(4)
+            body = term(4)
+            if tokens and signs.get(tokens[0], (0, ""))[0] == 3:
+                beside(signs[tokens[0]][1], "+")
+            return operator, body
         if first == "2":
             return joined("⋅", first, term(7)) if tokens and tokens[0] not in signs else first
         if not first.isalpha():
             raise ValueError(f"{first} begins no term in {tex}")
         return first
 
-    def term(level: int) -> Meaning:
-        left = base()
+    def term(level: int, before: Mapping[int, str] | None = None) -> Meaning:
+        """The term ahead, up to a sign looser than `level`; `before` has the sign on its left, by its level, where the two
+        are read from the right."""
+        left, last = base(), dict(before or {})
         scripts: set[str] = set()
         while tokens and tokens[0] in "(^_":
             mark = tokens.pop(0)
@@ -1679,7 +6050,9 @@ def read_back(tex: str) -> Meaning:
             left = ("of", left, term(8))
         while tokens and tokens[0] in signs and signs[tokens[0]][0] >= level:
             tight, sign = signs[tokens.pop(0)]
-            left = joined(sign, left, term(tight + (sign not in ("→", "∷", "×"))))
+            last[tight] = beside(sign, last.get(tight, sign))
+            from_the_right = sign in ("→", "↪", "∷", "×")
+            left = joined(sign, left, term(tight, {tight: sign}) if from_the_right else term(tight + 1))
         return left
 
     meaning = whole()
@@ -1698,17 +6071,18 @@ TABLE_PRECEDENCE: Final = """
 class TableTests(unittest.TestCase):
     """`--table` matches the checker's trees; `#^k` brackets a term looser than an application."""
 
-    def table(self, text: str, namespace: str | None = "FormulaKinds") -> Table:
+    @staticmethod
+    def table(text: str, namespace: str | None = "FormulaKinds") -> Table:
         import tempfile
         with tempfile.TemporaryDirectory() as scratch:
             path = Path(scratch) / "table.toml"
             path.write_text(text, encoding="utf-8")
             return load_table(namespace, path)
 
-    def typeset(self, name: str, table: Table) -> str:
+    def typeset(self, name: str, table: Table, fixture_name: str = "formula_kinds") -> str:
         from render.source_math import formula_tex
         from render.table_check import table_replacements
-        doc, formulas = conclusion_formulas("formula_kinds")
+        doc, formulas = conclusion_formulas(fixture_name)
         tree = formulas[name].tree
         return formula_tex(tree, doc.raw, table_replacements(tree, doc.raw, table))
 
@@ -1869,6 +6243,8 @@ class TableTests(unittest.TestCase):
                 ("\"gaussSum #1 #2\" = '\\tau(#1)'", r"'gaussSum #1 #2': its template .* leaves out #2$"),
                 ("\"f #1 #2 #3\" = { tex = 'f_{#^2}', prec = 'atom' }", r"'f #1 #2 #3': its template .* leaves out #1, #3$"),
                 ("\"filter fun #x => #1\" = '#1'", r"'filter fun #x => #1': its template .* leaves out #x$"),
+                ("\"fun #x : #1 ↦ #2\" = '#x \\mapsto #2'", r"'fun #x : #1 ↦ #2': its template .* leaves out #1$"),
+                ("\"f (fun _ : #1 ↦ #2)\" = 'f_{#2}'", r"'f \(fun _ : #1 ↦ #2\)': its template .* leaves out #1$"),
                 ("\"Fin #1\" = '[#1, #2]'", r"'Fin #1': its template .* has #2, which the key does not$"),
                 # `\#` prints the sign, so what follows it is no hole.
                 ("\"f(#1)\" = '\\#1'", r"'f\(#1\)': its template .* leaves out #1$"),
@@ -1881,6 +6257,199 @@ class TableTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"'ℝ': its template .* has #1, which the key does not$"):
             self.table("[names]\n\"ℝ\" = '#1'\n")
 
+    def test_table_may_name_the_type_of_a_binder(self) -> None:
+        """Without a table `k : Nat` prints `k ∈ ℕ`."""
+        from render.source_math import formula_tex
+        from render.table_check import table_replacements
+        raw, tree = LogicInWordsTests._build(("quant", "∃", (("typed", ("k",), "Nat"),), ("=", "n", "k")))
+        table = self.table("[names]\n\"Nat\" = '\\omega'\n")
+        self.assertEqual(formula_tex(tree, raw, table_replacements(tree, raw, table)),
+                         r"\text{there is }k \in \omega \text{ such that } n = k")
+
+    def test_a_type_in_a_term_that_a_rule_sets_keeps_its_signs(self) -> None:
+        """The rule sets the term alone, where nothing shows that a `∀` or an arrow makes a type."""
+        shipped = printed_with(load_table("FormulaKinds", TRADITIONAL_TABLE))
+        every = ("quant", "∀", ("m",), ("app", "Fin", "m"))
+        for expr, expected in (
+            (("=", ("app", "Fintype.card", ("paren", every)), "k"), r"\lvert ( ∀ m , Fin m ) \rvert = k"),
+            (("=", ("app", "Nat.card", ("paren", ("propArrow", "P", "Q"))), "1"), r"\lvert ( P → Q ) \rvert = 1"),
+            (("∧", "P", ("=", ("app", "Nat.card", ("paren", ("propArrow", "P", "Q"))), "1")),
+             r"P and \lvert ( P → Q ) \rvert = 1"),
+            (("=", ("app", "Nat.card", ("setBuilder", "x", "S", ("propArrow", "P", "Q"))), "1"),
+             r"\lvert { x ∈ S | if P , then Q } \rvert = 1")):
+            raw, tree = LogicInWordsTests._build(expr)
+            with self.subTest(raw.decode()):
+                self.assertEqual(" ".join(shipped(raw, tree)), expected)
+
+    def test_a_rule_for_a_name_that_a_phrase_has_as_a_word_leaves_it_that_word(self) -> None:
+        """A book's row for its name `pots` also sets the "pots" of its phrase `every full row S of pots satisfies
+        P`. If the row prints another word, a sign or a comma there, the reader does not know the phrase again."""
+        raw, tree = LogicInWordsTests._build((
+            "flatPhrase", ("sym", "every"), "full", "row", ("term", "S"), "of", "pots", "satisfies",
+            ("paren", ("∧", ("=", "a", "0"), "P"))))
+        for name, tex, expected in (
+                ("pots", r"\text{pots}", "every full row S of pots satisfies ( a = 0 and P )"),
+                ("pots", r"\mathrm{pots}", "every full row S of pots satisfies ( a = 0 and P )"),
+                ("every", r"\text{every}", "every full row S of pots satisfies ( a = 0 and P )"),
+                ("pots", r"\text{jars}", "every full row S of jars satisfies ( a = 0 ∧ P )"),
+                ("pots", r"\in", "every full row S of ∈ satisfies ( a = 0 ∧ P )"),
+                ("pots", r"\text{pots,}", "every full row S of pots , satisfies ( a = 0 ∧ P )")):
+            with self.subTest(tex):
+                printed = printed_with(self.table(f"[names]\n\"{name}\" = '{tex}'\n"))
+                self.assertEqual(" ".join(printed(raw, tree)), expected)
+
+    def test_a_rule_that_does_not_show_where_a_claim_ends_is_closed(self) -> None:
+        """One that writes a comma, or ends as a phrase may that takes parentheses. Where a sign of logic stands in the
+        formula, a rule that writes a word of logic is not used, nor one that sets a term's outside all brackets."""
+        printed = printed_with(self.table(r"""
+            [patterns]
+            "pair #1 #2" = '#1, #2'
+            "Between #1 #2" = '\text{between }#1\text{ and }#2'
+            "BothOf #1 #2" = '\mathrm{both}(#1, #2)'
+            "Moved #1 #2" = '\{x : x \ne #1 \text{ and } x \ne #2\}'
+            "ForGreen #1 #2" = '\text{for all green }#1\text{, }#2'
+            "Meets #1 #2" = '#1 \text{ meets } #2'
+            "LeansOver #1 #2" = '#1 \text{ leans over } #2'
+            "LeansOnce #1 #2" = '#1 \text{ leans once over } #2'
+            "Tends #1 #2" = '#1 \to #2 \text{ as } x \to \infty'
+            "Open #1" = '#1 \text{ is open}'
+            "size #1" = '\lvert #1, 0 \rvert'
+            "Often fun #x => #1" = '\text{for many }#x\text{, }#1'
+            "Late fun #x => #1" = '#1\text{ for late }#x'
+            "Everywhere fun #x => #1" = '#1\text{ for every }#x\text{ over }S'
+            "Such fun #x => #1" = '\{#x \mid #1\}'
+            "Crosses #1 #2" = '#1 \mathrel{\text{crosses}} #2'
+            "Braced #1 #2" = '{#1\text{ meets }#2}'
+            "List #1 #2" = '#1{,} #2'
+            "Slanted #1 #2" = '\mathit{#1, #2}'
+            "Upright #1 #2" = '\mathrm{#1, #2}'
+            "Power #1 #2" = '#1^{\text{of }#2,}'
+            "Ratio #1 #2" = '\frac{\text{size, }#1}{\text{size, }#2}'
+            [names]
+            "Rain" = '\text{it rains whenever }x'
+            "Both" = '\text{both}'
+            """))
+        a = ("=", "a", "0")
+        pair, green, meets = (("app", name, "P", "Q") for name in ("pair", "ForGreen", "Meets"))
+
+        def body(name: str, claim: object) -> object:
+            return "app", name, ("fun", ("term", "n"), claim)
+
+        tends = r"P → Q as x → \infty"
+        both = r"\left ( a = 0 and P \right )"  # The words after a claim ask for these (`levels.WORDS`).
+        for expr, expected in (
+            (("∧", pair, a), "( P , Q ) and a = 0"), (("∧", a, pair), "a = 0 and ( P , Q )"),
+            (("∧", ("paren", pair), a), "( P , Q ) and a = 0"), (("¬", pair), "it is not the case that ( P , Q )"),
+            (("¬", ("paren", pair)), "it is not the case that ( P , Q )"),
+            (("propArrow", a, pair), "if a = 0 , then P , Q"),
+            (("quant", "∀", ("x",), pair), "for every x , ( P , Q )"),
+            (("∧", ("=", "x", pair), a), "x = ( P , Q ) and a = 0"),
+            (("∧", a, ("=", "x", pair)), "a = 0 and x = P , Q"),
+            (("∧", green, a), "( for all green P , Q ) and a = 0"),
+            (("quant", "∃", ("x",), green), "there is x such that for all green P , Q"),
+            (("∧", meets, a), "( P meets Q ) and a = 0"), (("↔", a, meets), "a = 0 if and only if ( P meets Q )"),
+            (("¬", ("paren", meets)), "it is not the case that ( P meets Q )"),
+            (("quant", "∀", ("x",), meets), "for every x , P meets Q"),
+            (("flatPhrase", ("sym", "if"), meets, ",", "then", ("∧", a, "R")), "if ( P meets Q ) , then a = 0 and R"),
+            (("∧", ("app", "LeansOver", "P", "Q"), a), "P leans over Q and a = 0"),
+            (("∧", ("app", "LeansOnce", "P", "Q"), a), "( P leans once over Q ) and a = 0"),
+            (("∧", ("app", "Tends", "P", "Q"), a), rf"\left ( {tends} \right ) and a = 0"),
+            (("∧", ("app", "Open", "P"), a), "P is open and a = 0"),
+            (("∧", ("=", ("app", "size", "P"), "0"), a), r"\lvert P , 0 \rvert = 0 and a = 0"),
+            (("∧", "Rain", a), "( it rains whenever x ) and a = 0"),
+            (("∧", ("paren", body("Often", "P")), a), "( for many n , P ) and a = 0"),
+            (("∧", a, body("Often", "P")), "a = 0 and ( for many n , P )"),
+            # Braces that only group hide nothing. Those of a script or a fraction do.
+            (("∧", ("app", "Crosses", "P", "Q"), a), "( P crosses Q ) and a = 0"),
+            (("∧", ("app", "Braced", "P", "Q"), a), "( P meets Q ) and a = 0"),
+            (("∧", ("app", "List", "P", "Q"), a), "( P , Q ) and a = 0"),
+            (("∧", ("app", "Slanted", "P", "Q"), a), "( P , Q ) and a = 0"),
+            (("quant", "∀", ("x",), ("app", "Upright", "P", "Q")), "for every x , ( P , Q )"),
+            (("∧", ("=", ("app", "Power", "P", "Q"), "0"), a), "P ^ of Q , = 0 and a = 0"),
+            (("∧", ("=", ("app", "Ratio", "P", "Q"), "0"), a), r"\frac size , P size , Q = 0 and a = 0"),
+            # A word of logic.
+            (("app", "Between", "P", "Q"), "between P and Q"), ("Both", "both"),
+            (("∧", ("app", "Between", "P", "Q"), a), "Between P Q and a = 0"),
+            (("app", "Between", ("paren", ("↔", "P", "Q")), "R"), "Between ( P if and only if Q ) R"),
+            (("quant", "∀", ("x",), ("app", "size", ("paren", ("app", "Between", "P", "Q")))),
+             r"for every x , \lvert ( Between P Q ) , 0 \rvert"),
+            (("∨", a, ("=", ("app", "BothOf", "P", "Q"), "0")), "a = 0 or BothOf P Q = 0"),
+            (("¬", ("=", ("app", "Moved", "P", "Q"), "Both")), "Moved P Q ≠ Both"),
+            # A term's word of logic.
+            (("∧", a, body("Everywhere", "P")), "a = 0 and P for every n over S"),
+            (("∧", a, body("Everywhere", ("∈", "x", "T"))), "a = 0 and x ∈ T for every n over S"),
+            (body("Everywhere", ("∧", a, "P")), f"{both} for every n over S"),
+            (("quant", "∃", ("x",), body("Late", "P")), "there is x such that P for late n"),
+            (body("Late", ("quant", "∃", ("x",), "P")), r"\left ( there is x such that P \right ) for late n"),
+            (body("Often", body("Everywhere", ("∧", a, "P"))), f"for many n , {both} for every n over S"),
+            (("app", "Meets", ("paren", body("Everywhere", ("∧", a, "P"))), "Q"),
+             f"( {both} for every n over S ) meets Q"),
+            (("∨", a, body("Everywhere", body("Often", "P"))), "a = 0 or Everywhere fun n ↦ for many n , P"),
+            (("∨", a, body("Often", body("Everywhere", "P"))), "a = 0 or ( for many n , P for every n over S )"),
+            (("∨", a, body("Everywhere", ("propArrow", "P", "Q"))),
+             r"a = 0 or \left ( P → Q \right ) for every n over S"),
+            (body("Everywhere", ("app", "Between", "P", "Q")), "between P and Q for every n over S"),
+            (("∧", a, body("Such", ("∧", "P", "Q"))), r"a = 0 and { n \mid P and Q }"),
+            (("∧", ("app", "Meets", "P", ("paren", ("∧", a, "Q"))), a), "( P meets ( a = 0 and Q ) ) and a = 0"),
+            (("∧", ("app", "Meets", "P", "and"), a), "Meets P and ∧ a = 0")):
+            raw, tree = LogicInWordsTests._build(expr)
+            with self.subTest(raw.decode()):
+                self.assertEqual(" ".join(printed(raw, tree)), expected)
+        # Without those parentheses the formula keeps its signs.
+        from render import source_math
+        with patch.object(source_math, "closing_parentheses", return_value=frozenset()):
+            for expr, expected in ((("∧", meets, a), "P meets Q ∧ a = 0"), (("∧", a, pair), "a = 0 ∧ P , Q"),
+                                   (("quant", "∀", ("x",), pair), "∀ x , P , Q"),
+                                   (("∧", ("=", "x", pair), a), "x = P , Q ∧ a = 0")):
+                raw, tree = LogicInWordsTests._build(expr)
+                with self.subTest("open", formula=raw.decode()):
+                    self.assertEqual(" ".join(printed(raw, tree)), expected)
+
+    def test_what_a_rule_sets_on_the_line(self) -> None:
+        for tex, line in (
+            (r"#1\text{ meets }#2", "meets"), (r"\mbox{open in }#1", "open in"), (r"\textit{a, b}", "a , b"),
+            (r"#1 \to #2, #1 \land \neg #2", r"\to , \land \neg"), (r"#1 \in #2 \notin #3", ""), (r"]0, #1[", ","),
+            (r"\operatorname*{and} \mathrm{or} \mathrm{dim}", "and or"),
+            # Braces that only group, and commands that only change the font or the space of what they hold.
+            (r"{#1\text{ meets }#2}", "meets"), (r"#1 \mathrel{\text{meets}} #2", "meets"),
+            (r"\text{at }{\text{most}}", "at most"), (r"#1{,}{,} #2", ", ,"), (r"(#1){,}", ","),
+            *((rf"{font}{{#1, \text{{and}} #2 \land #3}}", r", and \land") for font in (
+                r"\mathrm", r"\mathit", r"\mathbf", r"\mathsf", r"\mathtt", r"\mathcal", r"\mathnormal", r"\boldsymbol",
+                r"\pmb", r"\mathord", r"\displaystyle", r"\mathbf\mathit")),
+            (r"\mathbf{\mathit{#1,}} \mathit{or} \mathrm{ not }", ", or not"), (r"(\mathit{#1, #2})", ""),
+            # Brackets, scripts, and the arguments of a command.
+            *((rf"{opens} , \text{{and}} {closes}\text{{ holds}}", "holds") for opens, closes in (
+                "()", "[]", (r"\{", r"\}"), (r"\left(", r"\right)"), (r"\left\lvert", r"\right\rvert"),
+                (r"\left.", r"\right|"), (r"\langle", r"\rangle"), (r"\lvert", r"\rvert"), (r"\lVert", r"\rVert"),
+                (r"\lfloor", r"\rfloor"),
+                (r"\lceil", r"\rceil"), (r"\lbrace", r"\rbrace"), (r"\lbrack", r"\rbrack"),
+                (r"\begin{cases}", r"\end{cases}"))),
+            (r"#1^{,} #1_{\text{fin}}", ""), (r"\frac{\text{a}}{\text{b}}", ""), (r"\overline{{,}}", ""),
+            (r"\frac{or}{and,} \sqrt{#1, #2} \overbrace{#1, #2}^{,} \substack{#1, #2}", ""),
+            (r"(\{,\},)\text{ holds}", "holds"),
+            # An author's comment is no part of what the rule says.
+            (r"\artacomment{/-{} so, \{p\} \textbackslash{}, -{}/} #1, #2", ",")):
+            with self.subTest(tex):
+                self.assertEqual(" ".join(filter(None, on_the_line(tex))), line)
+
+    def test_every_shipped_rule_sets_one_term(self) -> None:
+        """A reader takes none for a list, for a claim that may go on, or for one with a word of the page's logic."""
+        import tomllib
+
+        def templates(section: dict[str, object]) -> Iterator[str]:
+            for value in section.values():
+                if isinstance(value, dict) and "tex" not in value:
+                    yield from templates(value)
+                else:
+                    yield str(value["tex"] if isinstance(value, dict) else value)
+
+        name, count = IdentNode(ByteSpan(0, 1), "x", False, False), 0
+        for count, tex in enumerate(templates(tomllib.loads(TRADITIONAL_TABLE.read_text(encoding="utf-8"))), start=1):
+            with self.subTest(tex):
+                self.assertTrue(WORDS_OF_LOGIC.isdisjoint(on_the_line(tex)))
+                self.assertEqual(loose_claims(name, b"x", {name.span: Replacement(tex, "a rule")}), {})
+        self.assertGreater(count, 90)
+
     def test_table_prints_the_number_sign_beside_a_hole(self) -> None:
         """The first hole of the row follows `\\#`."""
         rows = "[patterns]\n\"basketOf(#1)\" = { tex = '\\text{the basket } \\##1 \\text{ with the apples from } #1', prec = 'atom' }\n"
@@ -1891,6 +6460,81 @@ class TableTests(unittest.TestCase):
         for key in ("#1 ⊙ #2 ⊠ #3", "fun #1 => #2", "(#1", "foo#1", "#0", "#1 +", ""):
             with self.subTest(key), self.assertRaises(ValueError):
                 self.table(f"[patterns]\n\"{key}\" = 'x'\n")
+
+    def test_table_reads_a_function_that_names_no_argument_and_a_list(self) -> None:
+        one, two, three, four = (PHole(key) for key in "1234")
+        pair, triple = PTuple("![", (one, two), "]"), PTuple("![", (one, two, three), "]")
+        for key, pattern in (
+            ("fun _ ↦ #1", PFun(None, None, one)),
+            ("fun _ ↦ (#1 : ℝ)", PFun(None, None, PAscribe(one, PName("ℝ")))),
+            ("after(fun _ ↦ #1, #2)", PWord("after", "(", (PFun(None, None, one), two), ")")),
+            ("![#1, #2]", pair), ("![#1, #2, #3]", triple),
+            ("![#1, #2] #3", PApp(pair, (three,))), ("![#1, #2, #3] #4", PApp(triple, (four,))),
+            # Lean's other spellings of the function, and a list wherever another atom may stand.
+            ("λ _ => #1", PFun(None, None, one)),
+            ("![#1]", PTuple("![", (one,), "]")),
+            ("![0, #1 + #2]", PTuple("![", (PName("0"), PInfix("+", one, two)), "]")),
+            ("sum(![#1, #2])", PWord("sum", "(", (pair,), ")")), ("f ![#1, #2]", PApp(PName("f"), (pair,))),
+        ):
+            with self.subTest(key):
+                self.assertEqual(parse_pattern(key), pattern)
+
+    def test_table_reads_a_function_that_writes_the_type_of_its_variable(self) -> None:
+        one, two, three = (PHole(key) for key in "123")
+        x, y = (PHole(key, name_only=True) for key in "xy")
+        real, typed = PName("ℝ"), PFun(x, one, two)
+        for key, pattern in (
+            ("fun #x : #1 ↦ #2", typed), ("fun #x : #1 => #2", typed), ("λ #x : #1 ↦ #2", typed), ("fun #x:#1↦#2", typed),
+            ("fun #x : ℝ ↦ #1", PFun(x, real, one)),
+            ("fun _ : #1 ↦ #2", PFun(None, one, two)), ("fun _ : Unit ↦ #1", PFun(None, PName("Unit"), one)),
+            # The type is a formula of its own, up to the arrow.
+            ("fun #x : #1 → #2 ↦ #3", PFun(x, PInfix("→", one, two), three)),
+            ("fun #x : Fin #1 ↦ (#2 : ℝ)", PFun(x, PApp(PName("Fin"), (one,)), PAscribe(two, real))),
+            ("fun #x : #1 ↦ fun #y : ℝ ↦ #2", PFun(x, one, PFun(y, real, two))),
+            # Within a longer key.
+            ("Function.Injective (fun #x : #1 ↦ #2)", PApp(PName("Function.Injective"), (PBracket("(", typed, ")"),))),
+            ("Finset.univ.image fun #x : #1 ↦ #2", PApp(PName("Finset.univ.image"), (typed,))),
+            ("after(fun #x : #1 ↦ #2, #3)", PWord("after", "(", (typed, three), ")")),
+            ("#1 = fun #x : ℝ ↦ #2", PInfix("=", one, PFun(x, real, two))),
+        ):
+            with self.subTest(key):
+                self.assertEqual(parse_pattern(key), pattern)
+
+    def test_table_refuses_another_function_and_says_what_to_write(self) -> None:
+        write = ("`fun` binds one variable, #x or _, without parentheses: write `fun #x ↦ #1`, or `fun #x : #1 ↦ #2` "
+                 "with its type")
+        for key, reason in (
+            *((key, write) for key in (
+                # A letter of the text, and a hole for any term.
+                "fun x ↦ #1", "fun _x ↦ #1", "fun t : ℝ ↦ #1", "fun #1 ↦ #2", "fun #1 : ℝ ↦ #2",
+                # Two variables.
+                "fun _ _ ↦ #1", "fun _ #x ↦ #1", "fun #x _ ↦ #1", "fun #x #y ↦ #1", "fun #x #y : #1 ↦ #2",
+                "fun #x (#y : #1) ↦ #2",
+                # A variable in brackets, and more than a variable.
+                "fun (#x) ↦ #1", "fun (_ : ℝ) ↦ #1", "fun (#x : #1) ↦ #2", "fun {#x : #1} ↦ #2", "fun #x.1 ↦ #1",
+                # No variable, and nothing that may follow one.
+                "fun", "fun ↦ #1", "fun : ℝ ↦ #1", "fun #x", "fun _ = #1")),
+            ("fun #x : #1", "expected '=>' or '↦' at None"), ("fun #x : #1, #2", "expected '=>' or '↦' at ','"),
+            ("fun #x : ↦ #1", "unexpected '↦'"),
+        ):
+            with self.subTest(key):
+                with self.assertRaises(ValueError) as caught:
+                    parse_pattern(key)
+                self.assertEqual(str(caught.exception), f"notation key {key!r}: {reason}")
+
+    def test_table_refuses_what_is_no_list_with_the_message_it_had(self) -> None:
+        comma = "expected ] at ','"
+        for key, reason in (
+            # A list of Lean's own, a matrix, and a list of nothing.
+            ("[#1, #2]", comma), ("#1[#2, #3]", comma), ("!![#1, #2]", comma), ("!![#1, #2] #3 #4", comma),
+            ("! [#1, #2]", comma), ("![]", "unexpected ']'"), ("{#1, #2}", "expected } at ','"),
+            # In Lean `f![a]` is the name `f!` before a list of Lean's own.
+            ("f![#1, #2]", "unexpected '!'"), ("#1![#2]", "unexpected '!'"), ("0![#1]", "unexpected '!'"),
+        ):
+            with self.subTest(key):
+                with self.assertRaises(ValueError) as caught:
+                    parse_pattern(key)
+                self.assertEqual(str(caught.exception), f"notation key {key!r}: {reason}")
 
     def test_table_key_that_is_a_hole_alone_is_refused(self) -> None:
         """It would match every term, and again what the hole then holds, without end."""
@@ -2143,6 +6787,194 @@ class TableTests(unittest.TestCase):
                 self.assertRegex(message, rf"line {line_no}\b")
                 self.assertIn(needle, message.lower() if needle == "bracket" else message)
 
+    # Rows that say a function that names no argument, or a list.
+    FORMS: Final = r"""
+[patterns]
+"fun _ ↦ #1" = { tex = '(#1)_c', prec = 'atom' }
+"fun _ ↦ (#1 : ℝ)" = { tex = '(#1 : \mathbb{R})_w', prec = 'atom' }
+"after(fun _ ↦ #1, #2)" = { tex = '(#^1 \circ #^2)_c', prec = 'atom' }
+"![#1, #2]" = { tex = '(#1, #2)^t', prec = 'atom' }
+"![#1, #2, #3]" = { tex = '(#1, #2, #3)^t', prec = 'atom' }
+"![#1, #2] #3" = { tex = '(#1, #2)^t_{#3}', prec = 'atom' }
+"![#1, #2, #3] #4" = { tex = '(#1, #2, #3)^t_{#4}', prec = 'atom' }
+"""
+
+    def form(self, name: str, rows: str) -> str:
+        """The formula of theorem `name` of the fixture `table_forms`, as `rows` print it."""
+        return bracketed_alike(unspaced(self.typeset(name, self.table(rows, "TableForms"), "table_forms")))
+
+    def defined(self, name: str, rows: str) -> list[str]:
+        """The formulas of the sentence that defines `name` in the fixture `table_forms`, as `rows` print them."""
+        from render.source_math import formula_tex
+        from render.table_check import table_replacements
+        doc, table = parse_document((FIXTURES / "table_forms.json").read_bytes()), self.table(rows, "TableForms")
+        [sentence] = [part for element in doc.elements if isinstance(element, ResultElement) and element.metadata.short_name == name
+                      for part in element.parts if isinstance(part, StatementClausePart) and part.clause_kind == "definitionBody"]
+        trees = [inline.tree for inline in sentence.inline if isinstance(inline, FormulaInline)]
+        return [unspaced(formula_tex(tree, doc.raw, table_replacements(tree, doc.raw, table))) for tree in trees]
+
+    def test_table_prints_a_function_that_names_no_argument_and_a_list(self) -> None:
+        for name, tex in (
+            ("constant", r"\mathrm{value}((n+1)_c,x)=n+1"),
+            ("constantOldArrow", r"\mathrm{value}((n+1)_c,x)=n+1"),
+            # The key that writes the type is the more specific one.
+            ("constantTyped", r"\mathrm{real}((n:\mathbb{R})_w,x)=n"),
+            ("constantAfter", r"(f\circg)_c0=f\circg"),
+            ("constantAfterLoose", r"((f+g)\circ(g\circf))_c0=(f+g)\circg\circf"),
+            ("constantApplied", r"((n+1)_c)x=n+1"),
+            ("pair", "(a+b,c)^t=(a+b,c)^t"),
+            ("pairApplied", "(a+b,c)^t_{0}=a+b"),
+            ("pairAppliedToASum", "(a+b,c)^t_{i+1}=(a+b,c)^t_{i+1}"),
+            ("pairAppliedTwice", "(f,g)^t01=f1"),
+            ("pairOfPairs", "((a,b)^t,(c,d)^t)^t01=b"),
+            # An element may write a comma of its own.
+            ("pairWithCommaInside", r"((\text{forevery}x\in\mathbb{N}\text{,}x=x),\mathrm{both}a=a,b=b)^t_{1}=(\mathrm{both}a=a,b=b)"),
+            ("triple", "(a,b+c,c)^t=(a,b+c,c)^t"),
+            ("tripleApplied", "(a,b+c,c)^t_{1}=b+c"),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.form(name, self.FORMS), tex)
+
+    def test_table_takes_no_other_function_and_no_list_of_another_length(self) -> None:
+        # The X shows that a row printed a formula, and not Lean's text.
+        marked = self.FORMS.replace("tex = '(", "tex = 'X(")
+        self.assertEqual(self.form("pair", marked), "X(a+b,c)^t=X(a+b,c)^t")
+        for name in (
+            # A name, a type or a second binder would be lost from the page.
+            "named", "namedUnused", "namedByUnderscore", "namedByQuotedUnderscore", "typedBinder", "typedBinderTypedBody",
+            "typedBinderNamed", "typedBinderInParentheses", "twoBinders", "secondBinderNamed", "byCases",
+            # One element may hold a comma of its own.
+            "single", "singleOfPair", "singleOfWord", "singleWithCommaInside", "singleForEvery", "quadruple", "none",
+            "matrix", "listOfTwo", "arrayOfTwo", "ordinaryPair",
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.form(name, marked), self.form(name, "[patterns]\n"))
+        # Nor does a key for a tuple, or for a function that names its argument, take one of the forms.
+        others = ("[patterns]\n\"(#1, #2)\" = { tex = '#1 \\mid #2', prec = 'relation' }\n"
+                  "\"fun #x ↦ #1\" = { tex = '#x \\mapsto #1', prec = 'binder' }\n")
+        for name, taken in (("pair", False), ("constant", False), ("ordinaryPair", True), ("namedUnused", True)):
+            with self.subTest(name, rows=others):
+                self.assertEqual(self.form(name, others) != self.form(name, "[patterns]\n"), taken)
+
+    def test_table_key_takes_a_function_with_a_type_only_where_it_writes_one(self) -> None:
+        """So no type leaves the page that the key does not name, also where the key writes another colon, in the body or in
+        a second function. What a key does not take prints as Lean writes it."""
+        places: dict[str, Callable[[Term], Term]] = {
+            "%s": lambda term: term, "f %s": lambda term: applied("f", term),
+            "f (%s)": lambda term: applied("f", grouped(term)), "#g = %s": lambda term: signed("g", "=", term),
+            "after(%s, fun #y : #3 ↦ #g)": lambda term: word("after", term, function("u", "g", "C"))}
+        bodies: dict[str, Term] = {"#2": "a", "(#2 : B)": ascribed("a", "B")}
+        held = {"#x": "t", "#1": "A", "#2": "a", "#y": "u", "#3": "C", "#g": "g"}
+        as_written = self.table("[patterns]\n")
+        for (value, body), (place, around) in itertools.product(bodies.items(), places.items()):
+            lone = {"fun #x": function("t", body), "fun #x : #1": function("t", body, "A"),
+                    "fun _": function("_", body), "fun _ : #1": function("_", body, "A")}
+            two = Node("group", ("s", " ", "t"))
+            others = [function(two, body), function(two, body, "A"),
+                      *(function(variable, body) for variable in (grouped("t"), ascribed("t", "A"), ascribed("_", "A")))]
+            for key in lone:
+                row = place % f"{key} ↦ {value}"
+                holes = re.findall("#.", row)
+                table = self.table(f"[patterns]\n\"{row}\" = {{ tex = 'T({', '.join(holes)})', prec = 'atom' }}\n")
+                for term in (*lone.values(), *others):
+                    formula = around(term)
+                    with self.subTest(row, formula=source_of(formula)):
+                        self.assertEqual(self.prints(table, formula), f"T({','.join(held[hole] for hole in holes)})"
+                                         if term is lone[key] else self.prints(as_written, formula))
+
+    def test_table_key_with_a_type_written_out_takes_that_type_alone(self) -> None:
+        """And of two keys that take a function, the one that says more of its type prints it."""
+        fin_n = applied("Fin", "n")
+        self.assert_prints(
+            (function("t", "a", "ℝ"), r"t\mapstoa"), (function("t", "a", fin_n), r"t<n\mapstoa"),
+            (function("t", "a", "ℕ"), r"t\in\mathbb{N}\mapstoa"), (function("t", "a"), r"\mathrm{fun}t\mapstoa"),
+            rows="[patterns]\n\"fun #x : #1 ↦ #2\" = '#x \\in #1 \\mapsto #2'\n"
+                 "\"fun #x : Fin #1 ↦ #2\" = '#x < #1 \\mapsto #2'\n\"fun #x : ℝ ↦ #1\" = '#x \\mapsto #1'\n")
+
+    def test_table_prints_the_checker_s_functions_that_write_a_type(self) -> None:
+        rows = self.FORMS + ("\"fun _ : #1 ↦ #2\" = { tex = '#2_{#1}', prec = 'atom' }\n"
+                             "\"fun _ : ℝ ↦ (#1 : ℝ)\" = { tex = '(#1 : \\mathbb{R})_w', prec = 'atom' }\n"
+                             "\"fun #x : #1 ↦ #2\" = { tex = '#x \\in #1 \\mapsto #2', prec = 'binder' }\n")
+        for name, tex in (
+            ("typedBinder", r"\mathrm{value}((n+1)_{\mathbb{N}},x)=n+1"),
+            ("typedBinderNamed", r"\mathrm{value}(t\in\mathbb{N}\mapstot+n,x)=x+n"),
+            ("typedBinderTypedBody", r"\mathrm{atReal}((n:\mathbb{R})_w,x)=n"),
+            # Lean's other spelling is no function of a key.
+            ("typedBinderInParentheses", self.form("typedBinderInParentheses", "[patterns]\n")),
+            ("constant", r"\mathrm{value}((n+1)_c,x)=n+1"),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.form(name, rows), tex)
+
+    def test_table_prints_a_function_that_a_definition_gives_by_its_values(self) -> None:
+        """A row prints the function and its arguments after `Define` as it prints them in the equation: they are one
+        formula, also with a comment among them, but not one before the function. The function's type has rows of its
+        own."""
+        rows = ("[patterns]\n\"shift #1\" = { tex = '\\sigma_{#1}', prec = 'atom' }\n"
+                "\"shift #1 #2\" = { tex = '\\sigma_{#1}(#^2)', prec = 'atom' }\n"
+                "\"slant #1 #2\" = { tex = '\\ell_{#1,#2}', prec = 'atom' }\n"
+                "\"slant #1 #2 #3\" = { tex = '\\ell_{#1,#2}(#^3)', prec = 'atom' }\n"
+                "\"steep #1 #2\" = { tex = 's_{#1,#2}', prec = 'atom' }\n"
+                "\"steep #1 #2 #3\" = { tex = 's_{#1,#2}(#^3)', prec = 'atom' }\n"
+                "\"raise #1\" = { tex = 'r_{#1}', prec = 'atom' }\n"
+                "\"raise #1 #2\" = { tex = 'r_{#1}(#^2)', prec = 'atom' }\n"
+                "\"ℕ → ℕ\" = { tex = 'S', prec = 'atom' }\n[names]\n\"double\" = 'd'\n")
+        for name, plain, printed in (
+            ("shift", [r"\mathrm{shift}k", r"\mathbb{N}\to\mathbb{N}", r"\mathrm{shift}kn=n+k"],
+             [r"\sigma_{k}", "S", r"\sigma_{k}(n)=n+k"]),
+            ("slant", [r"\mathrm{slant}ab", r"\mathbb{N}\to\mathbb{N}", r"\mathrm{slant}abn=a\cdotn+b"],
+             [r"\ell_{a,b}", "S", r"\ell_{a,b}(n)=a\cdotn+b"]),
+            ("steep", [r"\mathrm{steep}a\artacomment{/-{}theslope-{}/}b", r"\mathbb{N}\to\mathbb{N}",
+                       r"\mathrm{steep}abn=a\cdotn+b"],
+             [r"\artacomment{/-{}theslope-{}/}s_{a,b}", "S", r"s_{a,b}(n)=a\cdotn+b"]),
+            ("raise", [r"\mathrm{raise}\artacomment{/-{}by-{}/}k", r"\mathbb{N}\to\mathbb{N}", r"\mathrm{raise}kn=n+k"],
+             [r"\artacomment{/-{}by-{}/}r_{k}", "S", r"r_{k}(n)=n+k"]),
+            ("double", [r"\mathrm{double}", r"\mathbb{N}\to\mathbb{N}", r"\mathrm{double}n=n+n"], ["d", "S", "dn=n+n"]),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.defined(name, "[patterns]\n"), plain)
+                self.assertEqual(self.defined(name, rows), printed)
+
+    def test_table_brackets_a_loose_element_and_a_loose_body(self) -> None:
+        """Each element of a list, and a function's body, is a place like any other hole: what is looser than the sign
+        beside it takes brackets. In Lean's own text nothing beside it asks for more."""
+        words = "[patterns]\n\"sum(#1, #2)\" = { tex = '#1 + #2', prec = 'sum' }\n"
+        rows = words + ("\"![#1, #2]\" = { tex = '#1 \\cdot #2', prec = 'product' }\n"
+                        "\"![#1, #2] #3\" = { tex = '#1^{#3} - #2', prec = 'sum' }\n"
+                        "\"fun _ ↦ #1\" = { tex = '#1_c', prec = 'atom' }\n")
+        for name, table, tex in (
+            ("pair", rows, r"(a+b)\cdotc=(a+b)\cdotc"),
+            ("pairApplied", rows, "(a+b)^{0}-c=a+b"),
+            ("pairOfWords", rows, r"(a+b)^{0}-c\cdot(a+b)=a+b"),
+            # A list that a row prints as a product is no function that an argument may follow.
+            ("pairAppliedTwice", rows, r"(f\cdotg)01=f1"),
+            ("constant", rows, r"\mathrm{value}((n+1)_c,x)=n+1"),
+            ("constantOfWord", rows, r"\mathrm{value}((n+x)_c,x)=n+x"),
+            ("constantOfFunction", rows, r"\mathrm{after}((\mathrm{fun}t\mapstot+n)_c,n_c)00=n+n"),
+            ("pairOfWords", words, r"![a+b,c\cdot(a+b)]0=a+b"),
+            ("constantOfWord", words, r"\mathrm{value}((\mathrm{fun}\_\mapston+x),x)=n+x"),
+        ):
+            with self.subTest(name, rows=table):
+                self.assertEqual(self.form(name, table), tex)
+
+    def test_table_forms_are_built_as_the_checker_writes_them(self) -> None:
+        """`listed`, `function` and `ascribed` make the trees that the checker writes."""
+        a_plus_b, n_plus_1, real_n = signed("a", "+", "b"), signed("n", "+", "1"), ascribed("n", "ℝ")
+        doc, formulas = conclusion_formulas("table_forms")
+        for name, left in (("pair", listed(a_plus_b, "c")), ("pairApplied", applied(listed(a_plus_b, "c"), "0")),
+                           ("single", applied(listed("a"), "0")), ("constant", word("value", constant(n_plus_1), "x")),
+                           ("constantApplied", applied(grouped(constant(n_plus_1)), "x")),
+                           ("named", word("value", function("t", signed("t", "+", "n")), "x")),
+                           ("typedBinder", word("value", function("_", n_plus_1, "ℕ"), "x")),
+                           ("typedBinderTypedBody", word("atReal", function("_", real_n, "ℝ"), "x")),
+                           ("typedBinderNamed", word("value", function("t", signed("t", "+", "n"), "ℕ"), "x")),
+                           ("typedBinderInParentheses", word("atReal", function(ascribed("_", "ℝ"), real_n), "x")),
+                           ("twoBinders", applied(word("after", function(Node("group", ("_", " ", "_")), "n"), "f"), "0", "0"))):
+            with self.subTest(name):
+                tree = formulas[name].tree
+                assert isinstance(tree, CompoundNode)
+                self.assertEqual(tree.children[0], tree_of(left, tree.span.start), doc.slice(tree.span))
+
     def test_table_big_operators_projections_phrases_and_nested_namespace(self) -> None:
         from render.notation import table_namespace
         # Match big operators against real `big_operators` fixture trees without false matches.
@@ -2284,6 +7116,14 @@ class TableTests(unittest.TestCase):
             IdentNode(ByteSpan(15, 16), "V", False, False),
         ))
         self.assertEqual(self._typeset_tree(src4, tree4, table), r"x(t) \in V")
+
+    def test_table_takes_no_sentence_with_commas_for_a_tuple(self) -> None:
+        """`(Nat, with the choice u ⋄ v = u, is a choosing set)` holds one term, whose own words stand beside its commas."""
+        triple = self.table("[patterns]\n\"(#1, #2, #3)\" = { tex = '#1_{#2}^{#3}', prec = 'atom' }\n")
+        for name in ("insideAFormula", "takenFromASet", "inAChain"):
+            with self.subTest(name):
+                self.assertEqual(self.typeset(name, triple, "with_clause"),
+                                 self.typeset(name, self.table("[patterns]\n"), "with_clause"))
 
     def test_table_f1_infix_in_caret_hole_brackets_composition(self) -> None:
         """An infix formula (including `∘` at Lean prec 90) is looser than an application in `#^k`."""
@@ -2815,6 +7655,43 @@ class TableTests(unittest.TestCase):
             # In the typesetter's own brackets nothing asks for more.
             (big("⋃", "i", signed(word("join", "a", "b"), "∪", "c")), r"\bigcup_{i}(a\cupb\cupc)"))
 
+    def test_table_a_body_that_is_asked_to_be_tight_is_open_too(self) -> None:
+        """A reader sees no caret: where the index runs over no element, the union below has the elements of A, and with A in
+        the body it has none."""
+        for body in ("#2", "#^2", "{#^2}", r"\mathbf{#2}"):
+            rows = self.LEVELS + f"\"united(#1, #2)\" = {{ tex = '\\bigcup_{{i \\in #1}} {body}', prec = 'big' }}\n"
+            union = r"\bigcup_{i\inS}" + re.sub(r"#\^?2", "A", body)
+            self.assert_prints(
+                (signed("x", "∈", signed(word("united", "S", "A"), "∪", "A")), rf"x\in({union})\cupA"),
+                (word("dot", word("united", "S", "A"), "c"), rf"({union})\cdotc"),
+                (word("value", word("united", "S", "A"), "x"), rf"({union})(x)"),
+                # + ends the body, and so does the end of the row.
+                (signed(word("united", "S", "A"), "+", "c"), f"{union}+c"),
+                (signed("c", "∪", word("united", "S", "A")), rf"c\cup{union}"), rows=rows)
+
+    def test_table_every_big_operator_keeps_its_body_apart(self) -> None:
+        """Any one that the renderer knows. And it has to know all that Temml sets as such, or as it sets `\\lim`."""
+        from render import levels
+        from render.mathml import VENDOR_TEMML
+        temml = (VENDOR_TEMML / "temml.mjs").read_text(encoding="utf-8")
+        signs = "".join(re.findall(r"const singleChar(?:BigOps|Integrals) = \{(.*?)\};", temml, re.S))
+        of_temml = {json.loads(name) for name in [
+            *re.findall(r'"[^"]+"', signs), *re.findall(r'defineMacro\(("[^"]+"), "\\\\DOTSB\\\\operatorname\*', temml)]}
+        self.assertGreater(len(of_temml), 80)
+        a_plus_b, held = signed("a", "+", "b"), word("row", "S", "a")
+        for sign in sorted(levels._OPERATORS | of_temml | {r"\operatorname*{res}", r"\operatornamewithlimits{res}"}):
+            for body in ("#2", "#^2"):
+                over = sign + r"_{i\inS}"
+                self.assert_prints(
+                    (word("join", held, "b"), rf"({over}a)\cupb"), (word("dot", held, "b"), rf"({over}a)\cdotb"),
+                    (word("join", "b", held), rf"b\cup{over}a"), (word("row", "S", a_plus_b), f"{over}(a+b)"),
+                    rows=self.LEVELS + f"\"row(#1, #2)\" = {{ tex = '{sign}_{{i \\in #1}} {body}', prec = 'big' }}\n")
+        for sign in sorted(levels._INTEGRALS):
+            self.assert_prints(
+                (word("row", "S", a_plus_b), rf"{sign}_{{S}}a+b\mathrm{{d}}x"),
+                (word("dot", held, "b"), rf"{sign}_{{S}}a\mathrm{{d}}x\cdotb"),
+                rows=self.LEVELS + f"\"row(#1, #2)\" = '{sign}_{{#1}} #2 \\mathrm{{d}}x'\n")
+
     def test_table_only_a_dt_ends_an_integral_s_body(self) -> None:
         a_plus_b = word("sum", "a", "b")
         self.assert_prints(
@@ -2921,8 +7798,8 @@ class TableTests(unittest.TestCase):
             # As loose as the sign, on the right of a minus, a division or a set difference.
             (word("gap", a_plus_b, a_plus_b), "a+b-(a+b)"),
             (word("over", a_times_b, a_times_b), r"a\cdotb/(a\cdotb)"),
-            (word("less", a_times_b, a_times_b), r"a\cdotb\setminus(a\cdotb)"),
-            (word("quotient", a_times_b, a_times_b), r"a\cdotb⧸(a\cdotb)"),
+            (word("less", word("less", "a", "b"), word("less", "a", "b")), r"a\setminusb\setminus(a\setminusb)"),
+            (word("quotient", word("quotient", "a", "b"), word("quotient", "a", "b")), "a⧸b⧸(a⧸b)"),
             (word("either", a_plus_b, a_plus_b), r"a+b\pm(a+b)"),
             # A minus in front takes a product, which is then its first factor's, and nothing looser.
             (word("minus", a_times_b), r"-a\cdotb"),
@@ -2935,14 +7812,14 @@ class TableTests(unittest.TestCase):
             (word("onAll", applied("f", "x")), r"(fx)^{(\infty)}"),
             (word("onAll", word("rank", "V")), r"(\dimV)^{(\infty)}"),
             (word("onAll", word("value", "f", "x")), r"f(x)^{(\infty)}"),
-            # A big operator's body runs on into a product that follows, unless it is an application or a bracket.
+            # A big operator's body runs on into a product that follows, unless it is a bracket.
             (word("dot", word("allOf", "i", "a"), "c"), r"(\prod_{i}a)\cdotc"),
-            (word("dot", word("largest", "f"), "c"), r"\supf\cdotc"),
+            (word("dot", word("largest", "f"), "c"), r"(\supf)\cdotc"),
             (word("dot", word("expected", "X"), "c"), r"\mathbb{E}[X]\cdotc"),
             (word("value", signed("f", "∘", "g"), "x"), r"(f\circg)(x)"),
             (word("value", word("after", "f", "g"), "x"), r"(f\circg)(x)"),
             (word("value", word("value", "f", "x"), "y"), "f(x)(y)"),
-            (word("not", signed("p", "∧", "q")), r"\neg(p\mathrel{\land}q)"),
+            (word("not", signed("p", "∧", "q")), r"\neg(p\text{and}q)"),
             (word("scaled", signed("a", "×", "b")), r"\mu*(a\mathrel{×}b)"),
             # An accent on a sign leaves its level, and another font leaves its letters beside the sign.
             (word("tensor", a_plus_b, a_plus_b), r"(a+b)\hat{\otimes}(a+b)"),
@@ -2953,6 +7830,304 @@ class TableTests(unittest.TestCase):
             # A sign beyond the edge of the term: b stands beside both.
             (signed(signed("a", "⋅", word("total", "i", "b")), "⋅", "c"), r"a\cdot(\sum_{i}b)\cdotc"),
             (signed("a", "⋅", word("total", "i", "b")), r"a\cdot\sum_{i}b"))
+
+    def test_table_a_term_beside_another_sign_of_its_level_is_bracketed(self) -> None:
+        """The page does not show which of ⊔ and +, or of ⊗ and ⋅, holds more tightly."""
+        a_plus_b, a_times_b, cup = signed("a", "+", "b"), signed("a", "⋅", "b"), word("cup", "a", "b")
+        a_to_b, a_diamond_b = word("maps", "a", "b"), Node("infix", ("a", " ", "⋄", " ", "b"), "⋄", 65)
+        self.assert_prints(
+            (signed("c", "+", cup), r"c+(a\sqcupb)"), (signed(cup, "+", "c"), r"(a\sqcupb)+c"),
+            (word("cup", a_plus_b, "c"), r"(a+b)\sqcupc"), (word("cup", "c", a_plus_b), r"c\sqcup(a+b)"),
+            (word("whole", a_plus_b, "c"), r"((a+b)\sqcupc)"),
+            (word("tensor", a_times_b, "c"), r"(a\cdotb)\hat{\otimes}c"),
+            (signed("c", "⋅", word("tensor", "a", "b")), r"c\cdot(a\hat{\otimes}b)"),
+            (word("meet", a_times_b, "c"), r"(a\cdotb)\capc"), (word("less", word("meet", "a", "b"), "c"), r"(a\capb)\setminusc"),
+            (word("maps", "c", word("embeds", "a", "b")), r"c\to(a\hookrightarrowb)"),
+            # A row's sign that Lean's text has too, or that no table here knows.
+            (word("cup", signed("a", "⊔", "b"), "c"), r"a\mathbin{⊔}b\sqcupc"),
+            (signed("c", "+", word("between", "a", "b")), r"c+(a\betweenb)"),
+            (word("sum", "c", a_diamond_b), r"c+(a\mathbin{⋄}b)"),
+            # Lean's own text stands as written, and what holds it has both signs.
+            (word("sum", "c", signed("a", "+", signed("b", "⊔", "c"))), r"c+(a+b\mathbin{⊔}c)"),
+            # A big operator's body goes on until a sum: another sign of that level leaves the reader in doubt.
+            (word("cup", word("total", "i", "a"), "c"), r"(\sum_{i}a)\sqcupc"),
+            (word("join", big("⋃", "i", "a"), "c"), r"(\bigcup_{i}a)\cupc"),
+            (word("sum", word("total", "i", "a"), "c"), r"\sum_{i}a+c"),
+            # The minus in front takes the first factor of a product, and no other sign of its level.
+            (word("minus", word("meet", "a", "b")), r"-(a\capb)"), (word("minus", a_times_b), r"-a\cdotb"),
+            # A sign beside itself, and those that a reader takes in order.
+            (word("cup", cup, cup), r"a\sqcupb\sqcupa\sqcupb"), (word("maps", "c", a_to_b), r"c\toa\tob"),
+            (word("sum", word("gap", "a", "b"), word("either", "a", "b")), r"a-b+a\pmb"),
+            (word("dot", word("over", "a", "b"), word("over", "a", "b")), r"a/b\cdot(a/b)"),
+            # No relation is read beside another.
+            (word("equal", word("equal", "a", "b"), "c"), "(a=b)=c"), (word("equal", "c", signed("a", "∈", "b")), r"c=(a\inb)"),
+            rows=self.LEVELS + r"""
+                "cup(#1, #2)" = { tex = '#1 \sqcup #2', prec = 'sum' }
+                "whole(#1, #2)" = { tex = '(#1 \sqcup #2)', prec = 'atom' }
+                "embeds(#1, #2)" = { tex = '#1 \hookrightarrow #2', prec = 'implies' }
+                "between(#1, #2)" = { tex = '#1 \between #2', prec = 'sum' }
+                "equal(#1, #2)" = { tex = '#1 = #2', prec = 'relation' }
+                """)
+
+    # What a row can set around a sign or a term, and no reader sees where it ends: braces, a font, and the space of a letter
+    # or a sign. Of the last one the renderer cannot tell whether a reader does.
+    AROUND: Final = ("{%s}", "{{%s}}", r"\mathit{%s}", r"\mathord{%s}", r"\mathbin{%s}", r"\mathrel{%s}", r"\mathinner{%s}",
+                     r"\mathop{%s}", r"\mathbin{\mathop{%s}}", r"\operatorname{%s}", r"\smash{%s}", r"\mathord{{\mathbf{%s}}}",
+                     r"\cancel{%s}")
+
+    def test_table_a_sign_is_seen_through_what_only_groups_it(self) -> None:
+        from render.notation import sign_notes
+        a_plus_b, cup, wide = signed("a", "+", "b"), word("cup", "a", "b"), word("wide", "a", "b")
+        for around in self.AROUND:
+            rows = self.LEVELS + "".join(
+                f"\"{key}\" = {{ tex = '{around.replace('%s', tex)}', prec = '{level}' }}\n" for key, tex, level in (
+                    ("cup(#1, #2)", r"#1 \sqcup #2", "sum"), ("wide(#1, #2)", r"#1 \times #2", "product"),
+                    ("both(#1, #2)", "#1, #2", "product"), ("width(#1)", r"\dim #1", "application")))
+            shown = {name: around.replace("%s", tex) for name, tex in (
+                ("cup", r"a\sqcupb"), ("wide", r"a\timesb"), ("both", "a,b"), ("width", r"\dimV"))}
+            self.assert_prints(
+                (signed("c", "+", cup), f"c+({shown['cup']})"), (signed(cup, "+", "c"), f"({shown['cup']})+c"),
+                (word("sum", cup, "c"), f"({shown['cup']})+c"), (signed("c", "⋅", cup), f"c\\cdot({shown['cup']})"),
+                (signed("c", "⋅", wide), f"c\\cdot({shown['wide']})"), (signed("c", "=", cup), f"c={shown['cup']}"),
+                (signed("c", "⋅", word("both", "a", "b")), f"c\\cdot({shown['both']})"),
+                (word("onAll", word("width", "V")), rf"({shown['width']})^{{(\infty)}}"),
+                # A term in it is beside what stands around it.
+                (word("cup", a_plus_b, "c"), around.replace("%s", r"(a+b)\sqcupc")), rows=rows)
+            within = self.LEVELS + "".join(f"\"{key}\" = {{ tex = '{tex}', prec = 'product' }}\n" for key, tex in (
+                ("held(#1, #2)", around.replace("%s", "#1") + r" \cdot #2"),
+                ("grown(#1, #2)", "#1 " + around.replace("%s", r"\cdot #2")),
+                ("total(#1)", around.replace("%s", r"\sum_{i}") + " #1"),
+                ("signed(#1, #2)", around.replace("%s", r"#1 \cdot") + " #2")))
+            self.assert_prints((word("held", a_plus_b, "c"), around.replace("%s", "(a+b)") + r"\cdotc"), rows=within)
+            if around.startswith(r"\cancel"):  # The terms beside it are the writer's to mark.
+                self.assertEqual({note.split("'")[1] for note in sign_notes(self.table(within))} - {"beforeSunset(#2, #1)"},
+                                 {"grown(#1, #2)", "total(#1)", "signed(#1, #2)"})
+                continue
+            self.assert_prints(
+                (word("grown", a_plus_b, a_plus_b), "(a+b)" + around.replace("%s", r"\cdot(a+b)")),
+                (word("total", a_plus_b), around.replace("%s", r"\sum_{i}") + "(a+b)"),
+                (word("signed", a_plus_b, a_plus_b), around.replace("%s", r"(a+b)\cdot") + "(a+b)"), rows=within)
+
+    def test_table_a_sign_that_mathop_sets_still_joins_two_terms(self) -> None:
+        """Read from the left, 1 + 0 ⊔ 1 = 2 is false, and in ℕ 2 ⋅ 1 / 2 is 1."""
+        largest, half = applied("max", "0", "1"), applied("Nat.div", "1", "2")
+        self.assert_prints(
+            (signed(signed("1", "+", largest), "=", "2"), r"1+(0\mathbin{\mathop{\sqcup}}1)=2"),
+            (signed(signed("2", "⋅", half), "=", "0"), r"2\cdot(1\mathop{/}2)=0"),
+            (word("cross", "2", word("quot", "1", "2")), r"2\mathop{\times}(1/2)"),
+            (word("over", word("push", "a", "b", "c"), "d"), r"(a\underset{c}{\mathop{\otimes}}b)/d"),
+            (word("chain", "a", signed("b", "+", "c")), r"a\mathop{+\!\!+}(b+c)"), rows=self.LEVELS + r"""
+                "max #1 #2" = { tex = '#^1 \mathbin{\mathop{\sqcup}} #^2', prec = 'sum' }
+                "Nat.div #1 #2" = { tex = '#^1 \mathop{/} #2', prec = 'product' }
+                "cross(#1, #2)" = { tex = '#^1 \mathop{\times} #2', prec = 'product' }
+                "quot(#1, #2)" = { tex = '#1 / #2', prec = 'product' }
+                "push(#1, #2, #3)" = { tex = '#1 \underset{#3}{\mathop{\otimes}} #2', prec = 'product' }
+                "chain(#1, #2)" = { tex = '#1 \mathop{+\!\!+} #2', prec = 'sum' }
+                """)
+
+    def test_table_a_sign_that_mathop_sets_before_a_term_is_a_big_operator(self) -> None:
+        """Where no term stands before it there is none for it to join. A minus there stays the minus of one term."""
+        cup, a_plus_b, half = word("cup", "a", "b"), signed("a", "+", "b"), word("over", "a", "b")
+        for sign in (r"\mathop{\sqcup}", r"\mathop{\sqcup}_{i}", r"\mathop{\sqcup_{i}}", r"\mathbin{\mathop{\sqcup}}_{i}",
+                     r"\operatorname*{\sqcup}_{i}", r"\mathop{\underset{i}{\sqcup}}", r"\mathop{\maltese}_{i}",
+                     r"\mathop{+\!\!+}_{i}", r"\operatorname*{ess-sup}_{i}"):
+            rows = "\"cup(#1, #2)\" = '#1 \\sqcup #2'\n" + "".join(
+                f"\"{key}(#1)\" = {{ tex = '{tex}', prec = '{level}' }}\n" for key, tex, level in (
+                    ("held", f"{sign} #1", "big"), ("equals", f"V = {sign} #1", "relation"), ("paired", f"(V, {sign} #1)", "atom")))
+            self.assert_prints(
+                (word("held", cup), f"{sign}(a\\sqcupb)"), (word("held", a_plus_b), f"{sign}(a+b)"),
+                (word("cup", word("held", "a"), "b"), f"({sign}a)\\sqcupb"),
+                (word("dot", word("held", "a"), "b"), f"({sign}a)\\cdotb"),
+                (word("equals", cup), f"V={sign}(a\\sqcupb)"), (word("paired", cup), f"(V,{sign}(a\\sqcupb))"),
+                rows=self.LEVELS + rows)
+        for minus in (r"\mathop{-}", r"\mathbin{\mathop{-}}", r"-_{i}", r"\mathop{-}\limits_{i}", r"\operatorname*{-}_{i}"):
+            self.assert_prints(
+                (word("taken", half), f"{minus}(a/b)"),
+                (word("sum", "c", word("taken", half)), f"c+{minus}(a/b)"),
+                (word("taken", word("dot", "a", "b")), f"{minus}a\\cdotb"),
+                rows=self.LEVELS + f"\"taken(#1)\" = {{ tex = '{minus} #1', prec = 'product' }}\n")
+
+    def test_table_operatorname_makes_a_name_of_letters_and_hides_nothing_else(self) -> None:
+        """With a sign or a comma hidden a pair and a triple would print alike, and with a big operator hidden a union would
+        take in what follows it."""
+        q_and_r = signed("q", "∧", "r")
+        pair, triple = applied(listed(signed("p", "∧", q_and_r), "s"), "0"), applied(listed("p", q_and_r, "s"), "0")
+        shown = r"q\mathrel{\land}r"
+        for rows, two, three in (
+                (r"""[patterns]
+                    "![#1, #2] #3" = { tex = '(\operatorname{#1}, #2)_{#3}', prec = "atom" }
+                    "![#1, #2, #3] #4" = { tex = '(#1, \operatorname{#2}, #3)_{#4}', prec = "atom" }
+                    """, rf"(\operatorname{{p\mathrel{{\land}}{shown}}},s)_{{0}}", rf"(p,\operatorname{{{shown}}},s)_{{0}}"),
+                (r"""[patterns]
+                    "![#1, #2] #3" = { tex = '(#1\operatorname{,} #2)_{#3}', prec = "atom" }
+                    "![#1, #2, #3] #4" = { tex = '(#1\operatorname{,} #2\operatorname{,} #3)_{#4}', prec = "atom" }
+                    """, rf"(p\mathrel{{\land}}{shown}\operatorname{{,}}s)_{{0}}",
+                 rf"(p\operatorname{{,}}{shown}\operatorname{{,}}s)_{{0}}")):
+            self.assert_prints((pair, two), (triple, three), rows=rows)
+        self.assert_prints(
+            (signed("x", "∈", signed(applied("collectOver", "S", "A"), "∪", "A")), r"x\in(\operatorname{\bigcup}_{i\inS}A)\cupA"),
+            (signed(word("sharp", "a"), "⋅", "c"), r"(\operatorname{a\sqcup1})\cdotc"),
+            # What is a name stays one, with its hyphen or its star.
+            *((signed(signed("c", "⋅", word(key, "a")), "⋅", "d"), rf"c\cdot{tex}\cdotd") for key, tex in (
+                ("bound", r"\operatorname{ess-sup}a"), ("algebra", r"\operatorname{C*}(a)"), ("modules", r"\operatorname{a-Mod}"),
+                ("leaves", r"\operatorname{\text{-}Mod}_{a}"), ("support", r"\operatorname{supp}a"),
+                ("spanned", r"\operatorname{span}_{K}a"))),
+            rows=r"""[patterns]
+                "collectOver #1 #2" = { tex = '\operatorname{\bigcup}_{i\in #1} #^2', prec = "big" }
+                "sharp(#1)" = '\operatorname{#1 \sqcup 1}'
+                "bound(#1)" = '\operatorname{ess-sup} #^1'
+                "algebra(#1)" = '\operatorname{C*}(#1)'
+                "modules(#1)" = '\operatorname{#1-Mod}'
+                "leaves(#1)" = '\operatorname{\text{-}Mod}_{#1}'
+                "support(#1)" = '\operatorname{supp} #^1'
+                "spanned(#1)" = '\operatorname{span}_{K} #^1'
+                """)
+
+    def test_table_no_command_hides_the_sign_that_it_holds(self) -> None:
+        """An accent, a label, a font or a space on a sign, a comma or a big operator leaves it what it is, so a row prints as
+        it does without the command. These are all such commands that the renderer knows, and one that it does not."""
+        from render import levels
+        commands = [rf"{name}{{x}}{{%s}}" if name in levels._PAIRING else f"{name}{{%s}}" for name in (
+            "", r"\cancel", r"\operatorname", r"\operatorname*", *sorted(levels.HOLDERS | levels._FONTS | levels._GROUPS))]
+        a_plus_b, half, row = signed("a", "+", "b"), word("over", "a", "b"), partial(word, "row")
+        for before, held, after, level, terms in (
+                ("#1 ", r"\sqcup", " #2", "sum",
+                 (signed("c", "+", row("a", "b")), signed(row("a", "b"), "+", "c"), row(a_plus_b, "c"))),
+                ("#1 ", "/", " #2", "product",
+                 (signed("c", "⋅", row("a", "b")), word("times", "c", row("a", "b")), row("c", half))),
+                ("#1 ", r"\times", " #2", "product", (signed("c", "⋅", row("a", "b")), row(half, "c"))),
+                ("#1 ", "=", " #2", "relation", (signed("c", "=", row("a", "b")), row(signed("a", "=", "b"), "c"))),
+                ("#1 ", r"\otimes", "_{K} #2", "product", (signed("c", "⋅", row("a", "b")), row(half, "c"))),
+                ("(#1", ",", " #2)", "atom", (row(signed("p", "∧", "q"), "r"), row("r", signed("p", "∨", "q")))),
+                ("", r"\bigcup", r"_{i \in #1} #2", "big",
+                 (word("join", row("a", "b"), "c"), word("dot", row("a", "b"), "c"), row("a", a_plus_b))),
+                ("", r"\lim", "_{#1} #2", "big", (word("dot", row("a", "b"), "c"), row("a", a_plus_b))),
+                ("", r"\dotplus", r"_{i \in #1} #2", "big", (word("join", row("a", "b"), "c"), row("a", a_plus_b))),
+                ("", "-", " #1 + #2", "sum", (row(half, "c"), row(a_plus_b, "c")))):
+            def shown(sign: str) -> list[str]:
+                rows = self.LEVELS + f"\"row(#1, #2)\" = {{ tex = '{before}{sign}{after}', prec = '{level}' }}\n"
+                return [bracketed_alike(self.prints(self.table(rows), term)).replace(sign, held) for term in terms]
+
+            plain = shown(held)
+            for command in commands:
+                with self.subTest(command % held, row=before + held + after):
+                    self.assertEqual(shown(command % held), plain)
+
+    def test_table_a_command_may_make_a_sign_or_a_name_or_show_where_it_ends(self) -> None:
+        from render.notation import sign_notes
+        rows = r"""[patterns]
+            "wound(#1, #2)" = { tex = '#1 \mathrel{\mathrm{mod}_{4}} #2', prec = 'unary' }
+            "joined(#1, #2, #3)" = { tex = '#2 \mathbin{#1} #3', prec = 'sum' }
+            "named(#1)" = { tex = '\mathrm{a.b} #1', prec = 'product' }
+            "from(#1, #2)" = { tex = '\overrightarrow{#1 #2}', prec = 'sum' }
+            "part(#1, #2)" = { tex = '\cfrac{#1}{#2}', prec = 'product' }
+            "log(#1)" = { tex = '\log{#1}', prec = 'application' }
+            "over(#1, #2)" = '\begin{aligned} #1 \\ + #2 \end{aligned}'
+            "case(#1, #2)" = '\begin{cases} #1 & p \\ #2 & q = 0 \end{cases}'
+            """
+        a_plus_b = signed("a", "+", "b")
+        self.assert_prints(
+            (signed(word("wound", "a", "b"), "+", "c"), r"(a\mathrel{\mathrm{mod}_{4}}b)+c"),
+            (signed("c", "+", word("joined", "R", "a", "b")), r"c+(a\mathbin{R}b)"),
+            (signed("c", "⋅", word("named", "a")), r"c\cdot\mathrm{a.b}a"),
+            (signed(word("from", "A", "B"), "+", word("from", "B", "C")), r"\overrightarrow{AB}+\overrightarrow{BC}"),
+            (signed("c", "⋅", word("part", a_plus_b, "n")), r"c\cdot\cfrac{a+b}{n}"),
+            # The name of a function takes no argument to TeX, and what follows it stands beside it.
+            (signed(word("log", a_plus_b), "⋅", "c"), r"(\log{a+b})\cdotc"),
+            # No bracket shows where lines end that are set one over the other, and a brace shows where cases do.
+            (signed("c", "⋅", word("over", "a", "b")), r"c\cdot(\begin{aligned}a\\+b\end{aligned})"),
+            (signed("c", "⋅", word("case", "a", "b")), r"c\cdot\begin{cases}a&p\\b&q=0\end{cases}"), rows=rows)
+        self.assertEqual({note.split("'")[1] for note in sign_notes(self.table(rows))}, {"joined(#1, #2, #3)"})
+
+    def test_table_whatever_stands_in_braces_the_page_shows_the_same(self) -> None:
+        """Braces group for TeX and not for a reader, so a row prints as it does without them, whichever run of it they hold:
+        with the same signs, and with the same parentheses around the same terms. In a command that the renderer does not know,
+        no pair of parentheses is lost, unless the renderer names the row."""
+        from render.levels import Line, loosest_sign, read_line, read_template
+        from render.notation import sign_notes
+        table = self.table(self.LEVELS + r"""
+            "cup(#1, #2)" = '#1 \sqcup #2'
+            "listed(#1, #2)" = '(#1, #2; #1)'
+            "halved(#1, #2)" = '\frac{#1}{2} \overbrace{#1} \sqrt{#1} #2'
+            "ranged(#1)" = '\operatorname{range} #1'
+            "dotted(#1, #2)" = '\mathop{\dotplus}_{#1} #2'
+            """)
+        rules, calls = {rule.key: rule for rule in table.patterns}, re.compile(r"(\w+)\((.*)\)")
+
+        def runs(line: Line, name: bool = False) -> Iterator[tuple[int, int, bool]]:
+            """Where each run of `line`, or of a line in it, begins and ends, and whether it is a part of a `name`."""
+            yield from ((line[a].start, line[b].stop, name)
+                        for a, b in itertools.combinations_with_replacement(range(len(line)), 2))
+            for item in line:
+                for held in item.lines + item.raised:
+                    yield from runs(held, item.kind == "term" and item.text.startswith((r"\math", r"\operatorname")))
+
+        def shown(rule: Rule, term: Term) -> tuple[str, set[tuple[int, int]]]:
+            """What the page shows of `term` besides parentheses, and where each pair of them stands in it."""
+            tex = bracketed_alike(self.prints(replace(table, patterns=(rule, *(rules[key] for key in (
+                "cup(#1, #2)", "onAll(#1)", "rank(#1)")))), term))
+            said, opened, pairs = "", [], set()
+            for sign in re.sub(r"\\cancel(?![a-z])|[{}]", "", tex):
+                if sign == "(":
+                    opened.append(len(said))
+                elif sign == ")":
+                    pairs.add((opened.pop(), len(said)))
+                else:
+                    said += sign
+            return said, pairs
+
+        checked = 0
+        for key, rule in rules.items():
+            # The braces around its body say where an integral ends.
+            if r"\int" in rule.template.tex or (call := calls.fullmatch(key)) is None:
+                continue
+            holes, tex = call[2].split(", "), rule.template.tex
+            of = [word(call[1], *("i" if hole == "#x" else loose if at == place else "b" for at, hole in enumerate(holes)))
+                  for place in range(len(holes)) if holes[place] != "#x"
+                  for loose in (signed("a", "+", "c"), signed("p", "∧", "q"))]
+            terms = [term for it in of for term in (word("cup", "c", it), signed(it, "⋅", "c"), word("onAll", it))]
+            plain = [shown(rule, term) for term in terms]
+            for start, stop, name in sorted(set(runs(read_line(tex)))):
+                for command in ("",) if name else ("", r"\cancel"):
+                    template = read_template(tex[:start] + command + "{" + tex[start:stop] + "}" + tex[stop:])
+                    held = replace(rule, template=template, prec=min(rule.prec, loosest_sign(template)))
+                    if command == r"\cancel" and sign_notes(replace(table, patterns=(held,))):
+                        continue
+                    with self.subTest(template.tex):
+                        checked += 1
+                        for term, (said, pairs) in zip(terms, plain):
+                            now_said, now = shown(held, term)
+                            self.assertEqual(now_said, said)
+                            self.assertTrue(now >= pairs if command else now == pairs, (source_of(term), now, pairs))
+        self.assertGreater(checked, 500)
+
+    def test_table_a_row_that_states_no_level_is_as_loose_as_its_sign(self) -> None:
+        """Its key, a call, would be as tight as an application."""
+        self.assert_prints(
+            (signed("c", "+", word("cup", "a", "b")), r"c+(a\sqcupb)"), (signed("c", "⋅", word("cup", "a", "b")), r"c\cdot(a\sqcupb)"),
+            (signed(word("lowered", "a"), "⋅", "c"), r"(a-1)\cdotc"), (word("isReal", word("deny", "a")), r"(\nega)\inR"),
+            # A sign by itself is a letter, and what a script or a bracket holds is no sign of the row.
+            (signed("c", "⋅", "star"), r"c\cdot\star"), (signed("c", "⋅", word("shut", "a")), r"c\cdotg(a+1)"),
+            (signed("c", "⋅", word("within", "a")), r"c\cdota|_{U}"),
+            # A level that a row states stands.
+            (signed("c", "⋅", word("stated", "a", "b")), r"c\cdota\sqcupb"),
+            rows=r"""[names]
+                "star" = '\star'
+                [patterns]
+                "cup(#1, #2)" = '#1 \sqcup #2'
+                "lowered(#1)" = '#1 - 1'
+                "deny(#1)" = '\neg #1'
+                "isReal(#1)" = '#1 \in R'
+                "shut(#1)" = 'g(#1 + 1)'
+                "within(#1)" = '#1|_{U}'
+                "stated(#1, #2)" = { tex = '#1 \sqcup #2', prec = 'application' }
+                """)
+
+    def test_table_the_names_of_one_sign_have_one_level(self) -> None:
+        from render import levels
+        for name, first in levels._ALIKE.items():
+            with self.subTest(name):
+                self.assertEqual(levels.SIGNS[name].level, levels.SIGNS[first].level)
 
     def test_table_a_sign_has_one_level_whoever_writes_it(self) -> None:
         """Lean reads ∏ and ⋂ as tightly as a product, and ⊔ more tightly than a sum. On the page they are the signs that
@@ -2986,6 +8161,124 @@ class TableTests(unittest.TestCase):
             *((Node("group", ("a", " ", sign, " ", word(name, "b", "c"), " ", "as", " ", "n"), sign), f"a{tex}\\mathrm{{as}}n")
               for sign, name, tex in (("-", "sum", "-(b+c)"), ("+", "sum", "+b+c"), ("×", "sum", "×(b+c)"),
                                       ("\\", "dot", r"\setminus(b\cdotc)"), ("⊔", "maps", r"⊔(b\toc)"))))
+
+    def test_table_an_application_that_ends_in_a_function_is_open_there(self) -> None:
+        """Lean lets a function or a negation without brackets end an application, and either takes in what follows."""
+        function = Node("quant", ("fun", " ", Node("quant", ("x", " ", "↦", " ", signed("a", "+", "b")))))
+        self.assert_prints(
+            (word("dot", applied("f", function), "c"), r"(f\mathrm{fun}x\mapstoa+b)\cdotc"),
+            (word("dot", applied("f", "y", function), "c"), r"(fy\mathrm{fun}x\mapstoa+b)\cdotc"),
+            (word("dot", applied("f", Node("prefix", ("¬", "p"), "¬", 40)), "c"),
+             r"(f\text{itisnotthecasethat}p)\cdotc"),
+            # On its left it is as whole as any other, and so it is where the last argument has an end of its own.
+            (word("dot", "c", applied("f", function)), r"c\cdotf\mathrm{fun}x\mapstoa+b"),
+            (word("dot", applied("f", grouped(function)), "c"), r"f(\mathrm{fun}x\mapstoa+b)\cdotc"),
+            (word("dot", applied("f", Node("postfixScript", ("x", "⁻¹"))), "c"), r"fx^{-1}\cdotc"),
+            # A row's print within the function closes nothing.
+            (word("dot", applied("f", Node("quant", ("fun", " ", "x", " ", "↦", " ", word("sum", "a", "b")))), "c"),
+             r"(f\mathrm{fun}x\mapstoa+b)\cdotc"),
+            (word("dot", applied("f", word("sum", "a", "b"), function), "c"),
+             r"(f(a+b)\mathrm{fun}x\mapstoa+b)\cdotc"))
+
+    def test_table_what_a_binder_opens_is_closed_before_a_comma_of_a_row(self) -> None:
+        """As in Lean's text: "for every x, P" would take in what follows a comma, and so would a function."""
+        function = Node("quant", ("fun", " ", Node("quant", ("x", " ", "↦", " ", "a"))))
+        # The braces and the font that a comma stands in are nothing to a reader.
+        for comma in (",", "{,}", r"\mathit{,}"):
+            self.assert_prints(*((term, tex.replace(",", comma)) for term, tex in (
+                (word("hom", function, "b"), r"\mathrm{Hom}((\mathrm{fun}x\mapstoa),b)"),
+                (word("hom", applied("f", function), "b"), r"\mathrm{Hom}((f\mathrm{fun}x\mapstoa),b)"),
+                (word("hom", "b", function), r"\mathrm{Hom}(b,\mathrm{fun}x\mapstoa)"),
+                (word("hom", signed("p", "→", "q"), "b"), r"\mathrm{Hom}(p\toq,b)"),
+                (word("hom", big("∑", "i", "a"), "b"), r"\mathrm{Hom}(\sum_{i}a,b)"))),
+                rows=f"[patterns]\n\"hom(#1, #2)\" = '\\mathrm{{Hom}}(#1{comma} #2)'\n")
+
+    def test_table_a_claim_between_the_commas_of_a_row_keeps_its_signs(self) -> None:
+        """Its words would read as more of what the commas part: with them, a pair and a triple would both print
+        "(p, q and r, s)". Brackets of its own end a claim, and there its words may stand."""
+        both, either = signed("p", "∧", "q"), signed("p", "∨", "q")
+        q_and_r, there_is = signed("q", "∧", "r"), Node("quant", ("∃", " ", "x", ",", " ", "p"))
+        all_three, deny = signed("p", "∧", q_and_r), Node("prefix", ("¬", " ", "p"), "¬", 40)
+        is_not = Node("prefix", ("¬", " ", grouped(signed("a", "=", "b"))), "¬", 40)
+
+        def at_0(*elements: Term) -> Node:
+            return applied(listed(*elements), "0")
+
+        self.assert_prints(
+            (at_0(all_three, "s"), r"[p\mathrel{\land}q\mathrel{\land}r,s]_{0}"),
+            (at_0("p", q_and_r, "s"), r"[p,q\mathrel{\land}r,s]_{0}"),
+            (at_0("p", q_and_r), r"[p,q\mathrel{\land}r]_{0}"), (at_0(all_three), r"[p\text{,}q\text{and}r]_{0}"),
+            (at_0(either, "s"), r"[p\mathrel{\lor}q,s]_{0}"), (at_0("s", signed("p", "→", "q")), r"[s,p\toq]_{0}"),
+            (at_0(deny, "s"), r"[\negp,s]_{0}"), (at_0("s", there_is), r"[s,\existsx,p]_{0}"),
+            # Whatever parts the claims, and whatever a row sets around them.
+            (word("gap", both, "s"), r"g(p\mathrel{\land}q;s)"),
+            (word("braced", both, both), r"[{p\mathrel{\land}q}{,}\mathit{p\mathrel{\land}q}]"),
+            (word("slanted", "s", both), r"(\mathbf{\mathit{s,p\mathrel{\land}q}})"),
+            (word("jars", both, both, "s"), r"\{p\text{and}q\}_{p\mathrel{\land}q,s}"),
+            (at_0(word("same", word("same", all_three)), "s"), r"[p\mathrel{\land}q\mathrel{\land}r,s]_{0}"),
+            (at_0("s", at_0(both, "t")), r"[s,[p\mathrel{\land}q,t]_{0}]_{0}"),
+            # Here a claim ends before the comma, or prints no words.
+            (at_0(there_is, "s"), r"[(\text{thereis}x\text{suchthat}p),s]_{0}"),
+            (at_0(word("extent", all_three), "s"), r"[\lvertp\text{,}q\text{and}r\rvert,s]_{0}"),
+            (at_0(is_not, "s"), r"[a\neb,s]_{0}"),
+            rows=r"""[patterns]
+                "![#1] #2" = { tex = '[#1]_{#2}', prec = 'atom' }
+                "![#1, #2] #3" = { tex = '[#1, #2]_{#3}', prec = 'atom' }
+                "![#1, #2, #3] #4" = { tex = '[#1, #2, #3]_{#4}', prec = 'atom' }
+                "gap(#1, #2)" = 'g(#1; #2)'
+                "braced(#1, #2)" = '[{#1}{,} \mathit{#2}]'
+                "slanted(#1, #2)" = '(\mathbf{\mathit{#1, #2}})'
+                "jars(#1, #2, #3)" = '\{#1\}_{#2, #3}'
+                "same(#1)" = '#1'
+                "extent(#1)" = { tex = '\lvert #1 \rvert', prec = 'atom' }
+                """)
+
+    def test_table_the_commas_of_a_row_are_seen_through_what_only_groups_its_claims(self) -> None:
+        """With words, the first two would print alike: a pair whose first claim is `p ∧ q ∧ r`, and a triple."""
+        q_and_r = signed("q", "∧", "r")
+        for around in self.AROUND:
+            claim, comma = around, around.replace("%s", ",")
+            rows = "[patterns]\n" + "".join(f"\"{key}\" = {{ tex = '{tex}', prec = 'atom' }}\n" for key, tex in (
+                ("![#1, #2] #3", f"({claim % '#1'}, {claim % '#2'})_{{#3}}"),
+                ("![#1, #2, #3] #4", f"({claim % '#1'}, {claim % '#2'}, {claim % '#3'})_{{#4}}"),
+                ("parted(#1, #2)", f"(#1{comma} #2)")))
+            shown = r"q\mathrel{\land}r"
+            self.assert_prints(
+                (applied(listed(signed("p", "∧", q_and_r), "s"), "0"),
+                 "(" + claim % (r"p\mathrel{\land}" + shown) + "," + claim % "s" + ")_{0}"),
+                (applied(listed("p", q_and_r, "s"), "0"),
+                 "(" + claim % "p" + "," + claim % shown + "," + claim % "s" + ")_{0}"),
+                *([] if around.startswith(r"\cancel") else [(word("parted", q_and_r, "s"), f"({shown}{comma}s)")]), rows=rows)
+
+    def test_table_a_function_takes_the_same_brackets_with_a_type_as_without(self) -> None:
+        """Whether Lean's own text prints it or a row, a type stands between the variable and the arrow, where nothing
+        outside the function reaches it."""
+        a_plus_b, hom = signed("a", "+", "b"), "\"hom(#1, #2)\" = '\\mathrm{Hom}(#1, #2)'\n"
+        maps = ("\"fun #x ↦ #1\" = { tex = '#x \\mapsto #1', prec = 'binder' }\n"
+                "\"fun #x : #1 ↦ #2\" = { tex = '#x \\in #1 \\mapsto #2', prec = 'binder' }\n")
+        places: tuple[Callable[[Term], Term], ...] = (
+            lambda term: applied("f", term), lambda term: applied("f", "y", term), lambda term: applied("f", grouped(term)),
+            lambda term: word("dot", term, "c"), lambda term: word("dot", "c", term),
+            lambda term: word("dot", applied("f", term), "c"), lambda term: word("dot", "c", applied("f", term)),
+            lambda term: signed(grouped(term), "⋅", "c"), lambda term: signed("g", "=", term),
+            lambda term: word("hom", term, "b"), lambda term: word("hom", applied("f", term), "b"),
+            lambda term: word("hom", "b", term), lambda term: word("power", term, "n"), lambda term: function("y", term))
+        for rows, of_a in ((self.LEVELS + hom, ":A"), (self.LEVELS + hom + maps, r"\inA")):
+            table = self.table(rows)
+            for place in places:
+                term = place(function("x", a_plus_b, "A"))
+                with self.subTest(source_of(term), of_a=of_a):
+                    self.assertEqual(self.prints(table, term),
+                                     self.prints(table, place(function("x", a_plus_b))).replace("x", f"x{of_a}", 1))
+        self.assert_prints(
+            (applied("f", function("x", a_plus_b, "A")), r"f(x\inA\mapstoa+b)"),
+            (word("dot", applied("f", function("x", "a", "A")), "c"), r"f(x\inA\mapstoa)\cdotc"),
+            (word("dot", function("x", "a", "A"), "c"), r"(x\inA\mapstoa)\cdotc"),
+            (word("hom", function("x", "a", "A"), "b"), r"\mathrm{Hom}((x\inA\mapstoa),b)"),
+            # The type has a place of its own.
+            (function("x", "a", signed("A", "→", "B")), r"x\in(A\toB)\mapstoa"),
+            (function("x", "a", word("maps", "A", "B")), r"x\in(A\toB)\mapstoa"),
+            rows=self.LEVELS + hom + maps)
 
     def test_table_an_argument_that_a_row_prints_is_as_whole_as_a_function(self) -> None:
         """`f sum(a, b)` printed as `f a + b` would say (f a) + b."""
@@ -3032,10 +8325,12 @@ class TableTests(unittest.TestCase):
             (signed("x", "⋅", word("integral", "t", "a")), r"x\cdot\intadt"),
             (word("timesOver", "k", signed("a", "+", "b")), r"\boxtimes_{k}(a+b)"))
 
-    def test_table_f13_words_after_a_quantifier_are_no_part_of_it(self) -> None:
+    def test_table_f13_words_after_a_claim_of_logic_are_no_part_of_it(self) -> None:
         every = Node("quant", ("∀", " ", "n", ",", " ", signed("a", "=", "b")))
-        self.assert_prints((word("beforeSunset", "s", every), r"(\foralln,a=b)\text{beforesunset}s"),
-                           (word("beforeSunset", "s", signed("a", "=", "b")), r"a=b\text{beforesunset}s"))
+        self.assert_prints(
+            (word("beforeSunset", "s", every), r"(\text{forevery}n\text{,}a=b)\text{beforesunset}s"),
+            (word("beforeSunset", "s", signed("p", "∧", "q")), r"(p\text{and}q)\text{beforesunset}s"),
+            (word("beforeSunset", "s", signed("a", "=", "b")), r"a=b\text{beforesunset}s"))
 
     def test_table_f14_a_row_that_prints_only_its_argument_has_its_level(self) -> None:
         a_plus_b = signed("a", "+", "b")
@@ -3043,11 +8338,18 @@ class TableTests(unittest.TestCase):
                            (word("onAll", word("same", a_plus_b)), r"(a+b)^{(\infty)}"),
                            (signed(word("same", word("dot", "a", "b")), "+", "z"), r"a\cdotb+z"))
 
-    def test_table_f15_times_stands_just_below_a_product(self) -> None:
+    def test_table_f15_times_keeps_the_brackets_of_a_product_beside_it(self) -> None:
+        """No reader knows which of × and another sign of a product holds more tightly. In ℕ, 2 × (1 / 2) is 0 and (2 × 1) / 2
+        is 1, and of a pair in A × (B \\ C) more is known than of one in (A × B) \\ C."""
         a_plus_b, dot, total = word("sum", "a", "b"), word("dot", "a", "b"), word("total", "i", "b")
         self.assert_prints(
+            (word("times", "a", word("over", "b", "c")), r"a\times(b/c)"),
+            (word("over", word("times", "a", "b"), "c"), r"(a\timesb)/c"),
+            (word("times", "A", word("less", "B", "C")), r"A\times(B\setminusC)"),
+            (word("less", word("times", "A", "B"), "C"), r"(A\timesB)\setminusC"),
+            (word("times", word("meet", "A", "B"), "C"), r"(A\capB)\timesC"),
             (signed(a_plus_b, "×", a_plus_b), r"(a+b)\mathrel{×}(a+b)"),
-            (signed(dot, "×", dot), r"a\cdotb\mathrel{×}a\cdotb"),
+            (signed(dot, "×", dot), r"(a\cdotb)\mathrel{×}(a\cdotb)"),
             (word("times", signed("a", "×", "b"), "c"), r"(a\mathrel{×}b)\timesc"),
             (word("sum", signed("a", "×", "b"), "c"), r"a\mathrel{×}b+c"),
             (word("dot", "c", signed("a", "×", "b")), r"c\cdot(a\mathrel{×}b)"),
@@ -3061,7 +8363,7 @@ class TableTests(unittest.TestCase):
         self.assert_prints(
             (word("meet", a_times_b, "C"), r"(A\timesB)\capC"),
             (signed(a_times_b, "∩", "C"), r"(A\timesB)\capC"),
-            (word("times", "A", word("meet", "B", "C")), r"A\timesB\capC"),
+            (word("times", "A", word("meet", "B", "C")), r"A\times(B\capC)"),
             (word("times", a_times_b, "C"), r"(A\timesB)\timesC"),
             (word("times", "C", a_times_b), r"C\times(A\timesB)"),
             (word("join", a_times_b, "C"), r"A\timesB\cupC"))
@@ -3107,13 +8409,80 @@ class TableTests(unittest.TestCase):
                                  capture_output=True, text=True, check=False)
         self.assertEqual((done.returncode, done.stderr.count("write #^")), (0, 5), done.stderr)
 
+    # The rows of `READ_WORDS`.
+    READ_ROWS: Final = "[patterns]\n" + "".join(
+        f"\"{source_of(formed(name, *(f'#{k + 1}' for k in range(arity))))}\" = {{ tex = '{tex}', prec = '{level}' }}\n"
+        for name, (arity, tex, level, _) in READ_WORDS.items())
+
+    def test_table_products_and_quotients_have_the_value_that_lean_gives(self) -> None:
+        """In ℕ and ℤ a division drops the remainder: 2 ⋅ (1 / 2) is 0 and 2 ⋅ 1 / 2 is 1, -(1 / 2) is 0 and -1 / 2 is -1. The
+        formulas are all those of up to three products, with ⋅ or ×, quotients and minuses in front, with every choice of
+        small numbers for their letters. One without a minus has the same value in ℕ and in ℤ."""
+        cases = tuple(itertools.product((0, 1, 2, 3, -1), repeat=4))
+        letters = {name: tuple(case[place] for case in cases) for place, name in enumerate("abcd")}
+        two = (2,) * len(cases)
+
+        def divided(a: int, b: int) -> int:
+            """a / b in Lean, where the remainder is never negative."""
+            return 0 if b == 0 else a // b if b > 0 else -(a // -b)
+
+        def over(left: tuple[int, ...], right: tuple[int, ...]) -> tuple[int, ...]:
+            return tuple(map(divided, left, right))
+
+        def times(left: tuple[int, ...], right: tuple[int, ...]) -> tuple[int, ...]:
+            return tuple(map(operator.mul, left, right))
+
+        def formulas(signs: int, names: str) -> Iterator[tuple[Term, tuple[int, ...], str]]:
+            """Every formula of so many signs over the first of `names`, its value in each case, and the names left."""
+            def whole(term: Term) -> Term:
+                return term if isinstance(term, str) or term.kind == "group" else grouped(term)
+
+            if signs == 0:
+                yield names[0], letters[names[0]], names[1:]
+                return
+            for a, value, left in formulas(signs - 1, names):
+                yield word("neg", a), tuple(map(operator.neg, value)), left
+                yield Node("prefix", ("-", whole(a)), "-", 75), tuple(map(operator.neg, value)), left
+                yield word("twice", a), times(two, value), left
+            for before in range(signs):
+                for a, value_a, left in formulas(before, names):
+                    for b, value_b, rest in formulas(signs - 1 - before, left):
+                        yield word("dot", a, b), times(value_a, value_b), rest
+                        yield signed(whole(a), "⋅", whole(b)), times(value_a, value_b), rest
+                        yield word("pairs", a, b), times(value_a, value_b), rest
+                        yield word("over", a, b), over(value_a, value_b), rest
+
+        def value(meaning: object) -> tuple[int, ...]:
+            match meaning:
+                case str():
+                    return two if meaning == "2" else letters[meaning]
+                case "neg", a:
+                    return tuple(map(operator.neg, value(a)))
+                case "/", a, b:
+                    return over(value(a), value(b))
+                case "×", a, b:
+                    return times(value(a), value(b))
+                case "⋅", *parts:
+                    return reduce(times, map(value, parts))
+            raise ValueError(meaning)
+
+        table = self.table(self.READ_ROWS)
+        for term, meant, _ in itertools.chain.from_iterable(formulas(signs, "abcd") for signs in range(4)):
+            tex = self._typeset_tree(source_of(term), tree_of(term), table)
+            with self.subTest(source_of(term)):
+                try:
+                    read = value(read_back(tex))
+                except ValueError as error:
+                    self.fail(str(error))
+                if read != meant:
+                    case, right, wrong = next(found for found in zip(cases, meant, read) if found[1] != found[2])
+                    self.fail(f"it prints as {tex}, which is {wrong} and not {right} at {dict(zip('abcd', case))}")
+
     def test_table_every_small_formula_reads_back(self) -> None:
         """What the table prints is read, as mathematics is read, as the formula that Lean has; so no two formulas of
         different meaning print alike. The formulas are all those that nest two words or signs, and a seventh of those
         that nest three."""
-        table = self.table("[patterns]\n" + "".join(
-            f"\"{name}({', '.join(f'#{k + 1}' for k in range(arity))})\" = {{ tex = '{tex}', prec = '{level}' }}\n"
-            for name, (arity, tex, level, _) in READ_WORDS.items()))
+        table = self.table(self.READ_ROWS)
         small = [("a", "a")]
         simple = [pair for name in READ_WORDS for pair in worded(name, small)] + list(written(small, small))
         nested = [pair for name in READ_WORDS for pair in worded(name, simple)]
@@ -3172,10 +8541,11 @@ def built(name: str, *, latex: bool, show: bool = True, only: frozenset[str] = f
 
 
 def shown(name: str, *, latex: bool, show: bool = True, only: frozenset[str] = frozenset()) -> str:
-    """What a reader sees of fixture `name`'s page, each formula as ⟦its TeX⟧."""
+    """What a reader sees of fixture `name`'s page, each formula as ⟦its TeX⟧, without the source that a web page
+    folds away."""
     page, body = built(name, latex=latex, show=show, only=only)
     start = page.index("\\begin{document}") if latex else page.index("<main")
-    text = visible_text(page[start:], latex=latex)
+    text = visible_text(re.sub(r'<details class="src">.*?</details>', "", page[start:], flags=re.S), latex=latex)
     return re.sub("\u27e6([0-9]+)\u27e7", lambda m: "\u27e6" + body.requests[int(m.group(1))].tex + "\u27e7", text)
 
 
@@ -3286,7 +8656,7 @@ class PageTests(unittest.TestCase):
             self.assertIn("around", page)
         self.assertEqual(heads["document"], "")
         self.assertEqual(len(set(heads.values())), 4, heads)
-        self.assertIn("Every step of the proof on this page was checked by computer.", heads["checked"])
+        self.assertIn("Arta checked every step of the proof on this page.", heads["checked"])
         self.assertIn("--prose-strict", heads["prose-strict"])
         self.assertIn("A draft. Nothing on this page has been checked.", heads["unchecked"])
         with patch("render.site.to_mathml", side_effect=fake_mathml):
@@ -3302,7 +8672,7 @@ class PageTests(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr)
             page = out.read_text(encoding="utf-8")
             self.assertNotIn("<aside", page)
-            self.assertNotIn("checked by computer", page)
+            self.assertNotIn("Arta checked", page)
             again = processes.run([sys.executable, str(SCRIPTS / "arta_render.py"), "--document",
                                    str(FIXTURES / "trailing_space.json"), "-o", str(out)],
                                   capture_output=True, text=True, check=False)
@@ -3364,6 +8734,66 @@ class PageTests(unittest.TestCase):
                 links += head.count('<a href="#')
         self.assertGreater(links, 4)
 
+    def test_each_formula_names_the_tex_that_it_was_set_by(self) -> None:
+        """Two formulas that an author wrote alike may be set in two ways: `u ε`, as Lean read it, with the brackets of a
+        call, and as plain text without them."""
+        texs = (r"u(\varepsilon)", r"u\,\varepsilon", r'\text{"a" \& b} < c')
+        typeset = Typeset(tuple(Request(tex, False) for tex in texs), ("u ε", "u ε", "\"a\" & b < c"))
+        page = HtmlMarkup().resolve("\x000\x00\x001\x00\x002\x00", typeset)
+        spans = re.findall(r'<span class="m" title="([^"<]*)" data-tex="([^"<]*)">', page)
+        self.assertEqual([(html.unescape(written), html.unescape(tex)) for written, tex in spans],
+                         [*zip(typeset.sources, texs, strict=True)])
+        self.assertIn('data-tex="\\text{&quot;a&quot; \\&amp; b} &lt; c"', page)
+        page, body = built("words_in_formulas", latex=False)
+        with patch("render.markup.to_mathml", side_effect=fake_mathml):
+            page = HtmlMarkup().resolve(page, Typeset(body.requests, body.sources, lines=body.lines))
+        self.assertEqual([html.unescape(tex) for tex in re.findall(r' data-tex="([^"]*)"', page)],
+                         [body.requests[int(slot)].tex for slot in re.findall("\x00([0-9]+)\x00", body.body)])
+
+    def test_a_name_with_a_meaning_of_its_own_is_no_number_set(self) -> None:
+        """A text may call a set of its own `Nat`. The fixture has four ways to do so, and `Rat` is the library's."""
+        for latex in (False, True):
+            text = shown("own_names", latex=latex)
+            for name, letter in (("Nat", "N"), ("Int", "Z"), ("Real", "R"), ("Complex", "C"), ("Rat", "Q")):
+                with self.subTest(name, latex=latex):
+                    self.assertEqual([rf"x \in {tex}" in text for tex in (rf"\mathrm{{{name}}}", rf"\mathbb{{{letter}}}")],
+                                     [name != "Rat", name == "Rat"])
+
+    def test_a_name_is_a_number_set_only_where_nothing_may_bind_it(self) -> None:
+        """The checker does not say what constant a name stands for. So a name that stands anywhere but in a type keeps its
+        spelling in the whole document: it may be a variable, or have a declaration."""
+        def typed(name: str, of_type: object) -> object:
+            return ("quant", "∀", (("typed", (name,), of_type),), ("=", "x", "x"))
+
+        def prints_as_a_set(beside: object) -> bool:
+            """Whether `Nat` does so in `∀ x : Nat, x = x`, which stands in a document with `beside`, a formula or a
+            command of Lean."""
+            _, body = built_from(of_statements((
+                beside[len("lean "):] if isinstance(beside, str) and beside.startswith("lean ")
+                else LogicInWordsTests._build(beside), LogicInWordsTests._build(typed("x", "Nat")))), latex=False)
+            return body.requests[-1].tex == r"\text{for every }x \in \mathbb{N} \text{, } x = x"
+        for beside in (
+                "Nat", typed("Nat", "A"), typed("x", "Small.Nat"), typed("x", "_root_.Nat"),
+                typed("x", ("→", ("ascribe", "Nat", "A"), "B")),
+                ("quant", "∃", ("Nat",), "P"), ("quant", "∀", (("explicitBinder", ("x", "Nat"), "A"),), "P"),
+                ("quant", "∀", (("relBinder", "Nat", "∈", "A"),), "P"), ("fun", "Nat", "x"),
+                ("setBuilder", "Nat", "A", "P"), ("match", "x", ("Nat", "y")),
+                typed("x", ("setBuilder", "Nat", "A", "P")), typed("x", ("quant", "∀", (("typed", ("Nat",), "A"),), "B")),
+                "lean def Nat := Fin 4", "lean def Small.Nat := Fin 4", "lean def «Nat» := Fin 4",
+                "lean variable (Nat : Type)", "lean open Small renaming Point → Nat", "lean open Small (Nat)",
+                "lean structure Point where\n  x : Fin 4\n  Nat : Type"):
+            with self.subTest(own=beside):
+                self.assertFalse(prints_as_a_set(beside))
+        for beside in (
+                "A", typed("y", "Nat"), typed("y", ("app", "List", "Nat")), typed("f", ("→", "Nat", "Nat")),
+                typed("f", ("→", ("paren", ("→", "A", "Nat")), "Nat")), ("quant", "∀", (("relBinder", "y", "∈", "Nat"),), "P"),
+                *(typed("f", ("as", kind, ("quant", "∀", (("typed", ("n",), "Nat"),), ("→", ("app", "Fin", "n"), "Nat"))))
+                  for kind in ("quant", "group")),
+                ("ascribe", "2", "Nat"), "Nat.half", "lean def half (n : Nat) := n / 2", "lean def Nat.half := 2",
+                "lean def Natural := Fin 4"):
+            with self.subTest(library=beside):
+                self.assertTrue(prints_as_a_set(beside))
+
     def test_quoted_source_is_text(self) -> None:
         """An author writes the source and its item: neither is markup on the page, in print or on the web."""
         doc = fixture("quoted_only")
@@ -3392,6 +8822,10 @@ class PageTests(unittest.TestCase):
         # A line "… is proved by …" is code: Lean has a proof there that no words give.
         self.assertEqual(found("proved_citation"), Contents(
             1, (Quoted("9.1", "theorem", "BookX", "Theorem 4.8", "#ProvedCitation-recalled"),), (), 0, True, (), none))
+        # So is a theorem that has a number of Arta's, and no word: the proof in words is the other one's.
+        self.assertEqual(found("lean_under_a_number"), Contents(1, (), (), 0, True, (), none))
+        self.assertEqual(found("lean_under_a_number", "5.55"), Contents(
+            0, (), (), 0, True, (), frozenset({"LeanUnderANumber.worded"})))
         self.assertEqual(found("findings_proofs").opt_outs, (Link("line 62", "#L62"),))
         self.assertEqual(found("findings_proofs", "gaps").opt_outs, ())
         instance = "FormulaKinds.instHDivProdRat__stdin"
@@ -3403,12 +8837,15 @@ class PageTests(unittest.TestCase):
         takes = checked_claim([Assumed(f"QuotedAndProved.{name}", "BookX", "Theorem 4.8") for name in ("recalled", "rests")])
         every: frozenset[str] = frozenset()
         for name, claim, only, line in (
-                ("quoted_and_proved", takes, every, "Every step of the two proofs on this page was checked by computer. "
-                 "Two results are quoted without proof: 2.1 and 2.3."),
-                ("quoted_and_proved", takes, frozenset({"2.2"}), "Every step of the proof on this page was checked by "
-                 "computer. One result that this page does not state is taken as given, without proof: BookX, Theorem 4.8."),
+                ("quoted_and_proved", takes, every, "Arta checked every step of the two proofs on this page. Two "
+                 "results are quoted without proof: 2.1 and 2.3."),
+                ("quoted_and_proved", takes, frozenset({"2.2"}), "Arta checked every step of the proof on this page. "
+                 "One result that this page does not state is taken as given, without proof: BookX, Theorem 4.8."),
                 ("quoted_only", checked_claim(), every, "Nothing is proved on this page. Its two theorems are quoted from "
                  "BookX and BookY."),
+                ("lean_under_a_number", checked_claim(), every, "Arta checked every step of the proof on this page. Lean "
+                 "checked its Lean code."),
+                ("lean_under_a_number", checked_claim(), frozenset({"5.55"}), "Lean checked its Lean code."),
                 ("quoted_only", DRAFT, every, "A draft. Nothing on this page has been checked.")):
             with self.subTest(name, only=only, claim=type(claim).__name__):
                 web = words_of(web_page(parsed(name), claim, only), latex=False)
@@ -3430,6 +8867,12 @@ class PageTests(unittest.TestCase):
         for label, anchor in (("2.1", "QuotedAndProved-recalled"), ("2.3", "QuotedAndProved-recalled_too")):
             self.assertIn(f'<a href="#{anchor}">{label}</a>', page)
             self.assertEqual(page.count(f'id="{anchor}"'), 1)
+
+    def test_a_source_has_the_name_of_its_language(self) -> None:
+        """A theorem can have a number of Arta's, and a signature and a proof of Lean's."""
+        page, _ = built("lean_under_a_number", latex=False)
+        self.assertEqual(re.findall(r"<summary>(.*? source .*?)</summary>", page),
+                         ["Lean source (line 10)", "Arta source (line 12)"])
 
     def test_comment_cannot_change_what_a_page_says_of_its_check(self) -> None:
         doc = fixture("quoted_only")
@@ -3455,8 +8898,8 @@ class PageTests(unittest.TestCase):
             "assumes": [{"declaration": "Elsewhere.lemma", "source": "BookZ", "item": "Theorem 7"}],
             "document": fixture("quoted_and_proved")}
         unchecked: JsonObj = {"kind": "unchecked", "document": fixture("quoted_and_proved")}
-        line = ("Every step of the two proofs on this page was checked by computer. Two results are quoted without proof: "
-                "2.1 and 2.3. One result that this page does not state is taken as given, without proof: BookZ, Theorem 7.")
+        line = ("Arta checked every step of the two proofs on this page. Two results are quoted without proof: 2.1 and "
+                "2.3. One result that this page does not state is taken as given, without proof: BookZ, Theorem 7.")
         with tempfile.TemporaryDirectory() as scratch:
             source, envelope, asked = (Path(scratch) / name for name in ("x.lean", "envelope.json", "asked"))
             source.write_text("", encoding="utf-8")
@@ -3691,7 +9134,7 @@ class PageTests(unittest.TestCase):
     def test_a_remark_may_stand_between_the_head_of_a_part_and_its_first_sentence(self) -> None:
         remarks = ("Here we add 1 on both sides of \u27e6m \\le n\u27e7", "Here the order is transitive")
         for latex in (False, True):
-            text, _, _ = shown("remark_before_a_part", latex=latex).partition("Lean source (")  # which the web page folds below
+            text = shown("remark_before_a_part", latex=latex)
             for remark in remarks:
                 self.assertEqual(text.count(remark), 1, text)
         self.assertShownInOrder("remark_before_a_part", [
@@ -3907,6 +9350,44 @@ def of_prose(text: str) -> JsonObj:
                       "elements": [leaf("moduleDoc", 0, len(raw), inline=inline)]}, raw)
 
 
+def of_statements(statements: Sequence[str | tuple[bytes, FormulaNode]]) -> JsonObj:
+    """The document of a file whose every line is a Lean command, or a formula that stands for the rest of the file."""
+    raw = b"".join((written.encode() if isinstance(written, str) else written[0]) + b"\n" for written in statements)
+
+    def leaf(kind: str, start: int, end: int, **more: object) -> JsonObj:
+        return {"kind": kind, "span": {"start": start, "end": end}, **more}
+
+    def json_of(node: FormulaNode, by: int) -> JsonObj:
+        start, end = node.span.start + by, node.span.stop + by
+        match node:
+            case CompoundNode():
+                return leaf("node", start, end, nodeKind=node.node_kind, op=node.op, prec=node.prec,
+                            children=[json_of(child, by) for child in node.children])
+            case IdentNode():
+                return leaf("ident", start, end, name=node.name, quoted=node.quoted, inTactic=node.in_tactic)
+            case SymbolNode():
+                return leaf("symbol", start, end, role=node.role, prec=node.prec)
+            case CommentNode():
+                return leaf("comment", start, end, commentKind=node.comment_kind)
+            case WhitespaceNode():
+                return leaf("whitespace", start, end)
+            case NumNode():
+                return leaf("num", start, end)
+            case _:
+                raise AssertionError(node)
+    held: list[JsonObj] = []
+    at = 0
+    for line, written in enumerate(statements, start=1):
+        end = at + len(written.encode() if isinstance(written, str) else written[0])
+        held.append(leaf("commandCode", at, end, line=line, disclosures=[]) if isinstance(written, str) else
+                    leaf("standing", at, end, line=line, disclosures=[], inline=[
+                        leaf("formula", at, end, role="term", display=None, tree=json_of(written[1], at))]))
+        held.append(leaf("whitespace", end, end + 1))
+        at = end + 1
+    return of_source({"schema": "arta-render-doc/1", "module": "B", "namespace": "B", "sourceLabel": "B.lean",
+                      "elements": held}, raw)
+
+
 def respaced(doc: JsonObj, at: int, space: str) -> JsonObj:
     """`doc` as the checker would write it, but for line numbers, were the blank at byte `at` of
     its source `space` instead."""
@@ -4006,6 +9487,26 @@ class CalculationTests(unittest.TestCase):
                                  [("We have \u27e6m + k\u27e7", "\u27e6= m + 0\u27e7, since \u27e6k = 0\u27e7", ":= by rw [‹k = 0›]"),
                                   ("", "\u27e6= m\u27e7", ":= rfl")])
 
+    def test_both_halves_of_a_divided_formula_print_by_the_rules_for_both(self) -> None:
+        """Whether a formula prints in words is asked of the whole, and a table of notation may set a part of either
+        half."""
+        from render import page
+        from render.source_math import formula_tex, Replacement
+        halves: list[tuple[ByteSpan, set[ByteSpan]]] = []
+
+        def recorded(tree: FormulaNode, raw: bytes, rules: dict[ByteSpan, Replacement], *, solidus: bool,
+                     whole: FormulaNode, claim: bool, around: Beside) -> str:
+            if tree is not whole:
+                halves.append((tree.span, {*rules}))
+            return formula_tex(tree, raw, rules, solidus=solidus, whole=whole, claim=claim, around=around)
+
+        with patch.object(page, "formula_tex", recorded), patch.object(
+                page, "table_replacements", lambda tree, raw, table, *, solidus: {tree.span: Replacement("Z", "a rule")}):
+            built("calculation", latex=False)
+        self.assertEqual(len(halves), 2)
+        for _, rules in halves:
+            self.assertEqual(rules, {span for span, _ in halves})
+
     def test_calculation_with_no_relation_above_its_steps_keeps_every_line(self) -> None:
         doc = fixture("calculation")
         for step in calculation_steps(doc)[1:]:
@@ -4022,7 +9523,7 @@ class CalculationTests(unittest.TestCase):
 
     def test_dividing_a_formula_at_a_relation_keeps_every_token(self) -> None:
         from render.source_math import divide, divisions, formula_tex
-        from render.token_check import formula_leaves, tex_tokens
+        from render.token_check import tex_tokens
         divided = 0
         for path in sorted(FIXTURES.glob("*.json")):
             doc = parse_document(path.read_bytes())
@@ -4034,10 +9535,19 @@ class CalculationTests(unittest.TestCase):
                     left, right = divide(tree, relation.span.start)
                     self.assertEqual(formula_leaves(left) + formula_leaves(right), formula_leaves(tree))
                     self.assertEqual(formula_leaves(right)[0], relation)
-                    self.assertEqual(tex_tokens(formula_tex(left, doc.raw)) + tex_tokens(formula_tex(right, doc.raw)),
+                    self.assertEqual([token for half in (left, right)
+                                      for token in tex_tokens(formula_tex(half, doc.raw, whole=tree))],
                                      whole, doc.slice(tree.span))
                     divided += 1
         self.assertGreater(divided, 50)
+
+    def test_left_side_of_a_calculation_is_closed_as_in_the_whole_formula(self) -> None:
+        """`sources/words_in_formulas.lean`: `¬ (n = 0 ∧ n = 1) ↔ 0 = 0`, whose relation begins the second cell."""
+        page, body = built("words_in_formulas", latex=False)
+        lefts = [body.requests[int(number)].tex for row in _HTML_CALCULATION_ROW.findall(page)
+                 for number in re.findall("\x00([0-9]+)\x00", row[0])]
+        self.assertEqual(lefts, [r"( \text{it is not the case that }\text{both }n = \artanobreak 0 \text{ and } "
+                                 r"\artanobreak n = \artanobreak 1 )"])
 
     def test_row_of_a_calculation_does_not_vouch_for_another(self) -> None:
         for latex in (False, True):
@@ -4250,11 +9760,18 @@ class PrintedPageTests(unittest.TestCase):
                 self.assertEqual(len(relations), len(CALCULATION))
                 self.assertLess(max(relations) - min(relations), .1, relations)
 
-    def test_print_knows_every_word_that_a_comment_may_use(self) -> None:
+    def test_print_knows_every_word_that_a_comment_or_a_row_may_use(self) -> None:
         unknown = "".join(rf"\ifcsname {word}\endcsname\else {word} \fi" for word in
-                          (*sorted(_COMMANDS | _ENVIRONMENTS), "artaunknown"))
+                          (*sorted(_COMMANDS | _ENVIRONMENTS | _ROW_COMMANDS), "artaunknown"))
         self.assertEqual(self.pdf_text(LatexMarkup().document("Unknown", unknown, True)).split(),
                          ["Unknown", "artaunknown", "1"])
+
+    def test_a_sign_that_a_row_may_name_is_a_character(self) -> None:
+        """So none of them reads a file or runs a program, whatever its name says."""
+        ask = "\\directlua{for name in string.gmatch('" + " ".join([*sorted(_ROW_SIGNS), "input", "mathring"]) + "', '[a-zA-Z]+') do " \
+            "local kind = token.create(name).cmdname " \
+            "if not (kind == 'other_char' or kind == 'math_given' or kind == 'xmath_given') then tex.sprint(name .. ' ') end end}"
+        self.assertEqual(self.pdf_text(LatexMarkup().document("Commands", ask, True)).split(), ["Commands", "input", "mathring", "1"])
 
     def test_table_of_a_comment_and_the_names_of_signs_print(self) -> None:
         text = self.printed(of_prose("".join(f"- `{tex}`\n" for tex in TEX_OF_A_COMMENT)), show=False)
@@ -4297,7 +9814,9 @@ class BrowserTests(unittest.TestCase):
             file = Path(scratch) / "page.html"
             file.write_text(page, encoding="utf-8")
             assert CHROME is not None
+            # Chrome would start its helpers from a temporary copy of itself, which another Chrome can remove.
             return processes.run([CHROME, "--headless=new", "--disable-gpu", "--no-first-run",
+                                  "--disable-features=MacAppCodeSignClone",
                                   f"--user-data-dir={scratch}/profile", *options, file.as_uri() + fragment],
                                  capture_output=True, text=True, check=True).stdout
 
@@ -4364,9 +9883,10 @@ class BrowserTests(unittest.TestCase):
         page, _ = built("claims", latex=False)
         lines = parsed("claims").raw.decode().splitlines()
         places: dict[int, list[float]] = {}
+        text = """(style => [row.id, row.getBoundingClientRect().left + row.clientLeft + parseFloat(style.paddingLeft)
+                              + parseFloat(style.textIndent)])(getComputedStyle(row))"""  # a comment's box begins further out
         for name, left in cast(list[tuple[str, float]], self.each(
-                page, ".proof :is(.proof-line > .s, .comment)", "[row.id, row.getBoundingClientRect().left]",
-                ['label[for="t-args"]'])[-1]):
+                page, ".proof :is(.proof-line > .s, .comment)", text, ['label[for="t-args"]'])[-1]):
             line = lines[int(name[1:]) - 1] if name else next(line for line in lines if line.lstrip().startswith("--"))
             places.setdefault(len(line) - len(line.lstrip()), []).append(left)
         self.assertEqual(set(places), {2, 4, 6})
@@ -4375,6 +9895,74 @@ class BrowserTests(unittest.TestCase):
         for at, lefts in places.items():
             for left in lefts:
                 self.assertAlmostEqual(left, max(places[2]) + (at - 2) * column, delta=column / 2, msg=f"column {at}")
+
+    def test_line_stands_beside_what_lean_has_read_and_beside_no_heading_or_comment(self) -> None:
+        """At the line's place beside each row stands the line itself, or a heading or a comment that covers it in the
+        color of its ground."""
+        beside = """(() => {
+          row.scrollIntoView({block: 'center'});
+          const block = row.closest('.result'), {top, bottom} = row.getBoundingClientRect();
+          const place = block.getBoundingClientRect().left + block.clientLeft / 2;
+          const there = document.elementFromPoint(place, (top + bottom) / 2);
+          if (top === bottom || !there) return ['closed', row.localName, false];
+          const color = getComputedStyle(there).borderLeftColor;
+          const ground = getComputedStyle(row.closest('h2, .stmt') ?? document.body).backgroundColor;
+          return [there === block && block.clientLeft > 0 && color !== ground ? 'line' :
+                  there === row && color === ground ? 'none' : there.className, row.localName, row.matches('.comment')]; })()"""
+        rows = ".result :is(h2, .s, .proof-head, .qed, .calculation, .comment:not(.comment-inline))"
+        for name, comments in (("claims", 1), ("remark_before_a_part", 2), ("findings_proofs", 5)):
+            page = web_page(parsed(name), checked_claim())
+            for width in (500, 900):
+                with self.subTest(name, width=width):
+                    found = cast(list[tuple[str, str, bool]], self.each(
+                        page, rows, beside, ['label[for="t-args"]'] if name == "claims" else (), width=width)[-1])
+                    self.assertEqual({(line, element == "h2" or comment) for line, element, comment in found},
+                                     {("line", False), ("none", True)})
+                    self.assertEqual(sum(comment for _, _, comment in found), comments)
+
+    def test_line_ends_before_the_copy_of_the_source(self) -> None:
+        """A reader can unfold a result's source under its proof, with the author's comments in it."""
+        page = web_page(parsed("claims"), checked_claim())
+        beside = """(() => {
+          row.open = true; row.scrollIntoView({block: 'nearest'});
+          const block = row.closest('.result'), before = row.previousElementSibling.getBoundingClientRect();
+          const {top, bottom} = row.getBoundingClientRect(), place = block.getBoundingClientRect().left + block.clientLeft / 2;
+          return [top - before.bottom, block.getBoundingClientRect().bottom - bottom, block.clientLeft > 0,
+                  ...[top + 1, bottom - 1].map(y => document.elementFromPoint(place, y) === row),
+                  getComputedStyle(row).borderLeftColor === getComputedStyle(document.body).backgroundColor]; })()"""
+        found = self.each(page, ".result > details.src", beside, ['label[for="t-just"]'])[-1]
+        self.assertGreater(len(found), 2)
+        for row in found:
+            self.assertEqual(row, [0, 0, True, True, True, True])
+
+    def test_a_remark_in_a_sentence_looks_like_no_part_of_it(self) -> None:
+        """The line stands beside the whole sentence, so the remark says by its look that nobody has checked it."""
+        raw, tree = LogicInWordsTests._build(("=", "x", "x"))
+        in_a_formula = next(with_a_comment(tree, raw))
+        set_by_temml = render([PageInput(parse_document(json.dumps(of_statements((in_a_formula,)))), PurePosixPath("p.html"),
+                                         "t", checked_claim(), frozenset())], PresentationOptions())
+        for page in (web_page(parsed("remark_in_a_part"), checked_claim()), *set_by_temml.files.values()):
+            for medium in ("screen", "print"):
+                shown_in = page.replace("@media print", "@media all" if medium == "print" else "@media not all")
+                [found] = self.each(shown_in, ":is(.result, .standing) :is(.comment-inline, .comment-math)", """(() => {
+                  const [own, around] = [row, row.parentElement].map(element => getComputedStyle(element));
+                  return [own.fontStyle, around.fontStyle, own.color !== around.color]; })()""")
+                with self.subTest(medium):
+                    self.assertTrue(found)
+                    for look in found:
+                        self.assertEqual(look, ["italic", "normal", True])
+
+    def test_a_page_has_its_line_from_the_claim_of_its_check(self) -> None:
+        """So a page from a document that was written before has none: it brings no claim. A draft's is gray."""
+        def lines(claim: CheckClaim | None) -> list[object]:
+            page = web_page(parsed("own_names"), claim)
+            [found] = self.each(page, ":is(.result, .standing, main > .command, .other > details)",
+                                "row.clientLeft > 0 ? getComputedStyle(row).borderLeftColor : 'none'")
+            self.assertGreater(len(found), 5)
+            return found
+        [checked], [draft], [without] = map(set, map(lines, (checked_claim(), DRAFT, None)))
+        self.assertEqual(without, "none")
+        self.assertEqual(len({checked, draft, without}), 3)
 
     def test_page_offers_the_button_where_it_opens_something(self) -> None:
         for name, offered in (("claims", True), ("quoted_only", False)):
@@ -4480,7 +10068,7 @@ class StyleTests(unittest.TestCase):
             section = opened or section
             if kind:
                 (program if kind == "src setup" or section == "result" else declared).append(label)
-        self.assertEqual({re.sub(r"\(lines? [\d–]+\)", "", label) for label in program}, {"Lean setup ", "Lean source "})
+        self.assertEqual({re.sub(r"\(lines? [\d–]+\)", "", label) for label in program}, {"Setup ", "Arta source "})
         self.assertEqual(declared, [
             "def <code>FormulaKinds.EuclideanTuple</code>",
             "instance <code>FormulaKinds.instHDivProdRat__stdin</code>",
@@ -4491,6 +10079,37 @@ class StyleTests(unittest.TestCase):
         printed = next(declarations for condition, selector, declarations in style_rules()
                        if (condition, selector) == ("@media print", ".check.draft, .unchecked"))
         self.assertIn("print-color-adjust: exact;", printed)
+
+    def test_style_draws_a_line_only_beside_what_lean_has_read(self) -> None:
+        """A reader takes a line at the left for that, so another block has none, or a gray one that says the opposite."""
+        drawn = {(condition, selector) for condition, selector, declarations in style_rules()
+                 if re.search(r"border(-left|-inline(-start)?)?(-width)?: (?!0|none)", declarations)
+                 and "border: 1px solid" not in declarations}
+        self.assertEqual(drawn, {
+            ("", ":is(.result, .standing, main > .command, .other > details)"),
+            # These cover the line.
+            ("", ":is(.result > h2, .result > .doc, .result > details.src, .stmt > .comment, "
+                 ".proof .comment:not(.comment-inline))"),
+            ("", ".stmt > .quoted"),
+            ("", ".unchecked"), ("", ".check.partly"), ("", ".check.draft"), ("@media print", ".check.draft"),
+            # The mark of a claim that opens is a triangle, which is made of borders.
+            ("", ".claim > summary::before"),
+            ("@media screen", ":is(.claim[open], #t-args:checked ~ main .claim) > summary::before")})
+
+    def test_no_page_has_a_line_until_a_claim_gives_it_one(self) -> None:
+        self.assertEqual([(condition, selector, *re.findall(r"--line: ([^;]*)", declarations))
+                          for condition, selector, declarations in style_rules() if "--line:" in declarations],
+                         [("", ":root", "0px"), ("", ":is(.check.read, .check.draft) ~ *", "2px")])
+
+    def test_what_covers_the_line_has_the_color_of_its_ground(self) -> None:
+        """A printer leaves out the band behind a heading and prints the border that covers the line there."""
+        self.assertEqual(
+            [(condition, selector, re.findall(r"(--ground|background): var\((--[\w-]+)\)", declarations))
+             for condition, selector, declarations in style_rules() if "--ground:" in declarations and "h2" in selector],
+            [("", ".result:target > h2, :is(.other, .standing, .command, .unchecked, .s):target",
+              [("--ground", "--tag-bg"), ("background", "--tag-bg")]),
+             ("", ".result > h2", [("--ground", "--band"), ("background", "--band")]),
+             ("@media print", ".result > h2", [("--ground", "--paper")])])
 
     def test_style_text_reads_on_every_ground_it_stands_on(self) -> None:
         """WCAG AA, 4.5 to 1: a citation is blue on the page and in a result's box, in light and in dark."""

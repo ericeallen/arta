@@ -170,8 +170,13 @@
           },
           {
             "code": "validation",
-            "line": 27,
-            "message": "the proof does not correspond to its text: this case names none of the induction's rules"
+            "line": 23,
+            "message": "the proof does not correspond to its text: the proof has a case for rule succ, but the text gives none"
+          },
+          {
+            "code": "validation",
+            "line": 23,
+            "message": "the proof does not correspond to its text: the proof of rule succ does not begin with its case"
           }
         ]
       }
@@ -875,8 +880,8 @@
   },
   {
     "code": "admission",
-    "cause": "The proof holds `sorry`.",
-    "fix": "Finish the proof.",
+    "cause": "The proof holds `sorry`, or it rests on an open result, one that holds `sorry`. The message says which, and names the open results with their files. The check still reads the text of a proof that only rests on open results.",
+    "fix": "Finish the proof that is open. A text that the check refuses can be repaired before that.",
     "example": {
       "base": "starters/First.lean",
       "old": ":= rfl",
@@ -888,7 +893,7 @@
           {
             "code": "admission",
             "line": 7,
-            "message": "FirstBook.reflexive: the actual source proof contains an admission; finish the proof"
+            "message": "FirstBook.reflexive: the proof is open: it has a `sorry`; finish the proof"
           }
         ]
       }
@@ -1234,6 +1239,29 @@
             "code": "certificate-search-limit",
             "line": 7,
             "message": "the certified check has no answer for FirstBook.reflexive: the search for its certificate stopped at the limit of 256 ways to read the reasons of one sentence. State a fact that many sentences rest on once, with `Note`, name each variable that a reason leaves without a name, or split the proof into lemmas"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "unknown-step",
+    "cause": "The proof that Arta Lean made of a text has a step that the check does not know. So it cannot tell whether the text leaves something out. One kind of right text is known to cause it: a case of a value that begins with `Without loss of generality`, as here.",
+    "fix": "Write that sentence before the cases, or under a claim. If the text has no such case, report the text and the message, which shows the step: the checker is at fault, and not the text.",
+    "example": {
+      "base": "fixtures/Wlog.lean",
+      "old": "  Without loss of generality, suppose n > 0\n    := Or.inl (Nat.eq_zero_of_not_pos this)\n  Then n = 0 ∨ 0 < n, as desired\n    := Or.inr (by exact this)\n",
+      "new": "  We consider the cases of n\n  Case 0\n    Then 0 = 0 ∨ 0 < 0, as desired\n      := Or.inl rfl\n  Case k + 1\n    Without loss of generality, suppose k + 1 > 0\n      := Or.inl (Nat.eq_zero_of_not_pos this)\n    Then k + 1 = 0 ∨ 0 < k + 1, as desired\n      := Or.inr (by exact this)\n",
+      "flags": [
+        "--not-a-book"
+      ],
+      "recorded": {
+        "status": "inconclusive",
+        "reasons": [
+          {
+            "code": "unknown-step",
+            "line": 6,
+            "message": "the certified check has no answer for Forms.zero_or_positive: certification could not complete: Arta Lean does not know this step of the proof, and cannot tell whether the text leaves something out. Please report the text and the step: the proof has the part\n  Arta.Rule.withoutLoss (n✝ + 1 > 0)\n    (Arta.Rule.closes (n✝ + 1 = 0 ∨ 0 < n✝ + 1) (Eq.refl (n✝ + 1 = 0 ∨ 0 < n✝ + 1)) (Or.inr this))"
           }
         ]
       }

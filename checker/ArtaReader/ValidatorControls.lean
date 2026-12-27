@@ -8,9 +8,9 @@ import ArtaReader.Almanac.LeanLibrary.Nat
 The reader refuses most wrong texts itself, so a file that `arta-lean check` refuses says little about
 the two checks behind the reader. Each control here asks those two alone. A theorem is proved from one
 text and then read against another text of the same theorem, which its proof does not follow. The
-validator must refuse the other text, and so must the certified check, which reads no statement and no
-justification: where the texts differ only there, the control says that the validator is alone. Both
-must take the text that the proof was made from.
+validator must refuse the other text, and so must the certified check, which reads no statement, no
+justification and no name that a proof gives a variable: where the texts differ only there, the control
+says that the validator is alone. Both must take the text that the proof was made from.
 -/
 
 namespace Arta.ValidatorControls
@@ -177,7 +177,8 @@ Proof
   Hence n = n, as desired
     := rfl
 
-#notices "variable name"
+-- The other text is a proof too: a variable has the name that the text gives it, and the kernel reads none.
+#validator_notices "variable name"
 Theorem variable_name
   ∀ k : ℕ, k = k
 Proof
@@ -1488,7 +1489,8 @@ elab "#reads_against " what:str goal:term:max made:command : command => do
   let name := (← getCurrNamespace) ++ id.getId
   let some (.thmInfo info) := (← getEnv).find? name | throwError "the theorem has no proof"
   let refusals ← liftTermElabM do
-    let .ok assembled ← Certify.Certificates.assemble name block info.type info.value #[]
+    let statement := Validate.statementSource (← getEnv) made id
+    let .ok assembled ← Certify.Certificates.assemble name statement block info.type info.value #[]
       | throwError "no certificate is assembled"
     let { signature, auxiliaries, slots, sourceReads, .. } := assembled
     let { context, goal := G, text, skeleton, derivation } := assembled.candidate

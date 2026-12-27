@@ -21,7 +21,7 @@ from unittest.mock import patch
 from ArtaCore import processes
 from ArtaCore.Examples.release_bundles import EXAMPLES
 from ArtaCore.Input.check_corpus import git_environment, manifest_entries, module_path
-from ArtaCore.processes import run
+from ArtaCore.processes import output, run
 from scripts import check_licenses, compare_bundles, corpus_manifest, installed, public_scan
 from render import mathml  # `scripts.installed` puts this directory on the path.
 
@@ -283,7 +283,7 @@ class ReleaseTools(unittest.TestCase):
         release = Path(__file__).resolve().parents[2]
         with self.assertRaisesRegex(ValueError, "zero_smul|bessel_6_26"):
             check_licenses.check_assignments(release, "")
-        report = processes.output([*check_licenses.reuse_command(), "spdx"], cwd=release)
+        report = check_licenses.spdx_report(release)
         check_licenses.check_assignments(release, report)
         for name in ("Temml-Local.css", "temml.mjs"):
             path = f"checker/scripts/render/mathml/vendor/temml/{name}"
@@ -541,18 +541,33 @@ class ReleaseTools(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, reason):
                         public_scan.load_policy(root, policy)
 
-    def test_check_licenses_plugins_and_extra_apache(self) -> None:
+    def test_check_licenses_corpus_plugins_and_extra_apache(self) -> None:
         release = Path(__file__).resolve().parents[2]
         auxiliaries = {"scalar_neg_smul", "ordered_degrees_independent"}
-        authors = {"Apache-2.0": "2026 Eric Allen", "CC-BY-NC-4.0": "2024 Sheldon Axler", "MIT": "2020 Ron Kok"}
+        authors = {"Apache-2.0": "2026 Eric Allen", "CC-BY-4.0": "2026 Eric Allen",
+                   "CC-BY-NC-4.0": "2024 Sheldon Axler", "MIT": "2020 Ron Kok"}
         temml = "checker/scripts/render/mathml/vendor/temml"
-        temml_authors = ("2020 Ron Kok", "2011-2015 The MathJax Consortium", "2015-2018 Martin Hensel",
-                         "2015-2016 Kolen Cheung")
+        temml_authors = {"2020 Ron Kok", "2011-2015 The MathJax Consortium", "2015-2018 Martin Hensel",
+                         "2015-2016 Kolen Cheung"}
+
+        def credits(path: str, licenses: set[str]) -> set[str]:
+            if path == f"{temml}/temml.mjs":
+                return temml_authors
+            names = {authors[lic] for lic in licenses}
+            if path.startswith("checker/Corpus/"):
+                names.add("2026 Eric Allen")
+                if "/OpenAIMath/" in path or path.endswith("/ComparisonSequences.lean"):
+                    names.add("OpenAI")
+            if path.startswith("checker/ArtaReader/Almanac/"):
+                names.add("2026 Anthropic, PBC")
+            return names
 
         def block(path: str, licenses: set[str]) -> str:
-            named = temml_authors if path == f"{temml}/temml.mjs" else [authors[lic] for lic in sorted(licenses)]
-            return "\n".join([f"FileName: ./{path}", *(f"LicenseInfoInFile: {lic}" for lic in sorted(licenses)),
-                              *(f"FileCopyrightText: {author}" for author in named)])
+            lines = [f"FileName: ./{path}", "LicenseConcluded: " + " AND ".join(sorted(licenses))]
+            lines.extend(f"LicenseInfoInFile: {lic}" for lic in sorted(licenses))
+            text = "\n".join(f"SPDX-FileCopyrightText: {name}" for name in sorted(credits(path, licenses)))
+            lines.append(f"FileCopyrightText: <text>{text}</text>")
+            return "\n".join(lines)
 
         entries: dict[str, set[str]] = {}
         for example in EXAMPLES:
@@ -567,9 +582,29 @@ class ReleaseTools(unittest.TestCase):
         for path in ("checker/manuscripts/worked-6.28.arta.lean", "checker/starters/zero_smul.arta",
                      "checker/fixtures/ChangedHeading.arta", "README.md", "ARCHITECTURE.md", "semantics/README.md"):
             entries[path] = {"Apache-2.0", "CC-BY-NC-4.0"}
-        manifest = release / "checker/ArtaCore/Input/release-corpus.tsv"
-        for module in set(manifest_entries(manifest.read_text())) | {"Corpus.Axler.Counterparts"}:
-            entries["checker/" + module_path(module).with_suffix(".lean").as_posix()] = {"CC-BY-NC-4.0"}
+        overrides = (
+            "engine/Corpus/Axler/Ch6A.lean", "checker/ArtaCore/Input/Texts.lean",
+            "checker/ArtaCore/Input/Bessel.lean", "checker/ArtaCore/Examples/Run.lean",
+            "checker/ArtaCore/Examples/ExtensionRun.lean", "checker/ArtaCore/Examples/manuscript-notes.json",
+            "checker/conformance/fixtures/native/inputs/zero_smul-changed-heading.arta.lean.txt",
+            "checker/conformance/fixtures/native/inputs/zero_smul-wrong-step.arta.lean.txt",
+        )
+        for path in overrides:
+            entries[path] = {"Apache-2.0", "CC-BY-NC-4.0"}
+        for chapter in ("2-concrete-syntax", "E-planned-language"):
+            entries[f"docs/definition/{chapter}.md"] = {"CC-BY-4.0", "CC-BY-NC-4.0"}
+        for name in ("GRHSource", "DirichletZeros", "PrimeWeights", "PrimeEstimates",
+                     "PrimeCounting", "PrimeTransforms"):
+            entries[f"checker/ArtaReader/Almanac/{name}.lean"] = {"Apache-2.0"}
+        tracked = output(["git", "ls-files", "-z", "--", "checker/Corpus"], cwd=release).split("\0")[:-1]
+        for path in tracked:
+            openai = "/OpenAIMath/" in path or path.endswith("/ComparisonSequences.lean")
+            entries[path] = {"Apache-2.0" if openai else "CC-BY-NC-4.0"}
+        entries["checker/Corpus/README.md"] = {"CC-BY-4.0"}
+        for name in ("ch5e", "ch7b"):
+            entries[f"checker/Corpus/test_{name}.py"] = {"Apache-2.0"}
+        entries["checker/Corpus/Axler/new.arta"] = {"CC-BY-NC-4.0"}
+        entries["checker/Corpus/OpenAIMath/new.md"] = {"Apache-2.0"}
         entries["plugins/arta/skills/arta-lean/SKILL.md"] = {"Apache-2.0"}
         entries["ROOT_INDEX.md"] = {"Apache-2.0"}
         entries["checker/fixtures/diagnostics.json"] = {"Apache-2.0"}
@@ -581,12 +616,71 @@ class ReleaseTools(unittest.TestCase):
         def render_report(mapping: dict[str, set[str]]) -> str:
             return "\n\n".join(block(path, lics) for path, lics in sorted(mapping.items()))
 
-        with self.subTest("valid Apache-2.0 plugins and extra paths pass"):
+        report = render_report(entries)
+        with self.subTest("valid corpus, plugins and extra paths pass"):
             check_licenses.check_assignments(
                 release,
-                render_report(entries),
+                report,
                 extra_apache=("ROOT_INDEX.md", "engine/scripts/doc_examples.py", ".planted-vendor-dir"),
             )
+
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            manifest = "checker/ArtaCore/Input/release-corpus.tsv"
+            self._init_tracked_tree(root, {
+                manifest: (release / manifest).read_bytes(), "LICENSES/Apache-2.0.txt": b"license",
+                "checker/.gitignore": b".cache/\n",
+                "checker/Corpus/Axler/new.arta.license": b"sidecar",
+                "checker/Corpus/Axler/new.arta": b"proof",
+                "checker/Corpus/OpenAIMath/F049.lean": b"theorem",
+                f"{temml}/LICENSE": (release / temml / "LICENSE").read_bytes(),
+            })
+            for example in EXAMPLES:
+                (root / "examples" / example.name).mkdir(parents=True)
+            axler = root / "checker/Corpus/Axler"
+            with self.subTest("missing new tracked file"), self.assertRaisesRegex(ValueError, "new.arta"):
+                check_licenses.check_assignments(root, render_report(
+                    {k: v for k, v in entries.items() if k != "checker/Corpus/Axler/new.arta"}))
+            (axler / ".cache").mkdir()
+            (axler / ".cache/Ignored.lean").write_text("scratch")
+            (axler / "Empty.lean").touch()
+            (axler / "Link.lean").symlink_to("new.arta")
+            run(["git", "add", "checker/Corpus/Axler/Link.lean", "checker/Corpus/Axler/Empty.lean"], cwd=root, check=True)
+            with self.subTest("excluded local files and metadata"):
+                check_licenses.check_assignments(root, report)
+
+        for path in ("checker/Corpus/Other.md", "checker/Corpus/LinearAlgebraAndSequences/New.lean"):
+            with self.subTest(unclassified=path), self.assertRaisesRegex(ValueError, re.escape(path)):
+                check_licenses.check_assignments(release, render_report({**entries, path: {"Apache-2.0"}}))
+
+        for path, licenses in entries.items():
+            if path not in overrides and not path.startswith(("checker/Corpus/", "checker/ArtaReader/Almanac/",
+                                                              "docs/definition/")):
+                continue
+            original = block(path, licenses)
+            wrong = {"CC-BY-NC-4.0"} if licenses == {"Apache-2.0"} else {"Apache-2.0"}
+            with self.subTest(wrong_license=path), self.assertRaisesRegex(ValueError, re.escape(path)):
+                check_licenses.check_assignments(release, report.replace(original, block(path, wrong)), tracked=tracked)
+            if path in tracked or not path.startswith("checker/Corpus/"):
+                with self.subTest(missing=path), self.assertRaisesRegex(ValueError, re.escape(path)):
+                    check_licenses.check_assignments(release, report.replace(original, ""), tracked=tracked)
+            for credit in credits(path, licenses):
+                with self.subTest(missing_credit=credit, path=path), self.assertRaisesRegex(ValueError, re.escape(path)):
+                    changed = original.replace(f"SPDX-FileCopyrightText: {credit}", "")
+                    check_licenses.check_assignments(release, report.replace(original, changed), tracked=tracked)
+
+        with self.subTest("credit outside copyright text"), self.assertRaisesRegex(ValueError, "Corpus/Axler.lean"):
+            original = block("checker/Corpus/Axler.lean", {"CC-BY-NC-4.0"})
+            changed = original.replace("Eric Allen", "") + "\nFileComment: Eric Allen"
+            check_licenses.check_assignments(release, report.replace(original, changed))
+
+        for path in ("README.md", "examples/zero_smul/rendered.html"):
+            original = block(path, entries[path])
+            with self.subTest(disjunction=path), self.assertRaisesRegex(ValueError, re.escape(path)):
+                check_licenses.check_assignments(release, report.replace(original, original.replace(" AND ", " OR ")))
+        with self.subTest("extra corpus license"), self.assertRaisesRegex(ValueError, "Corpus/Axler.lean"):
+            check_licenses.check_assignments(release, render_report({
+                **entries, "checker/Corpus/Axler.lean": {"Apache-2.0", "CC-BY-NC-4.0"}}))
 
         with self.subTest("CC-BY-NC taint in plugins fails"):
             tainted = dict(entries)
@@ -600,7 +694,7 @@ class ReleaseTools(unittest.TestCase):
                 check_licenses.check_assignments(release, render_report(no_plugins))
 
         with self.subTest("Temml without an author of one of its parts fails"):
-            unnamed = render_report(entries).replace("FileCopyrightText: 2015-2018 Martin Hensel", "")
+            unnamed = render_report(entries).replace("SPDX-FileCopyrightText: 2015-2018 Martin Hensel", "")
             with self.assertRaisesRegex(ValueError, r"temml\.mjs"):
                 check_licenses.check_assignments(release, unnamed)
 

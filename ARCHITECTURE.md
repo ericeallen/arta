@@ -227,9 +227,11 @@ spine that reads a statement and checks an exported proof. v0.4.0, the Arta Lean
 yourself. v0.4.1 clarifies the documentation. In v0.4.2, statement sentences in Arta Lean no longer end with a period;
 the engine's statement pages keep theirs, and the release carries an engine fix. v0.4.3 adds book rendering, skills
 for agents and books that bring chunks of their own. v0.4.4 prints logic in words, and refuses a text that leaves out a
-case. v0.5.0 brings Arta Lean into sync with the Definition, closing the known nonconformances and the justification
-issue (Arta Lean is still for files you trust). In v0.5.1, Arta Lean itself checks what v0.4.3 asks the reader to
-inspect in a book's own chunks. v0.5.2 imports the results of a compiled Lean development. Then v0.6.0 brings in most of
+case. In v0.5.0 the reader of books and its certificate agree with the Definition. In v0.5.1 the reader of manuscripts
+does too, and one command checks both kinds of text. Authors can mark definitions taken from a source and print
+the list of words a reader must know. Arta Lean still runs the file's Lean code, so use only files you trust.
+In v0.5.2 Arta Lean itself checks what v0.4.3 asks the reader to inspect in a book's own chunks.
+v0.5.3 imports the results of a compiled Lean development. Then v0.6.0 brings in most of
 the rest of the engine: the sentence rules, closers, the full core and user-stated theorems. v0.7.0 makes books data.
 Hardened Arta Lean follows v0.5.0 and has no release number yet; book notation and the sentence forms that v0.6.0 does
 not read are also not yet scheduled. The [roadmap](ROADMAP.md) says what each release brings, and when it was tagged.
@@ -260,18 +262,23 @@ flowchart LR
         C44B["A text that leaves out a case is refused"]
     end
 
-    subgraph R5["v0.5.0<br/>Arta Lean in sync with the Definition"]
-        C5A["Manuscript and book readers match the Definition"]
-        C5B["Known nonconformances and justification issue closed"]
-        C5C["Conformance suite passes with no Arta Lean allowance"]
+    subgraph R5["v0.5.0<br/>The book reader and its certificate"]
+        C5A["Both agree with the Definition"]
+        C5B["One revision of the books"]
     end
 
-    subgraph R51["v0.5.1<br/>Arta Lean checks a book's own chunks"]
-        C51A["Checks what v0.4.3 asks the reader to inspect"]
+    subgraph R51["v0.5.1<br/>Both readers and one check command"]
+        C51A["The manuscript reader agrees with the Definition too"]
+        C51B["Definitions marked as taken from a source"]
+        C51C["A printed list of words the reader must know"]
     end
 
-    subgraph R52["v0.5.2<br/>Arta Lean imports Lean results"]
-        C52A["arta-lean import"]
+    subgraph R52["v0.5.2<br/>Arta Lean checks a book's own chunks"]
+        C52A["Checks what v0.4.3 asks the reader to inspect"]
+    end
+
+    subgraph R53["v0.5.3<br/>Arta Lean imports Lean results"]
+        C53A["arta-lean import"]
     end
 
     subgraph R6["v0.6.0<br/>The engine reads written proofs"]
@@ -288,6 +295,6 @@ flowchart LR
 
     LATER["Not yet scheduled<br/>Hardened Arta Lean, book notation, remaining sentence forms"]
 
-    R3 --> R4 --> R43 --> R44 --> R5 --> R51 --> R52 --> R6 --> R7
+    R3 --> R4 --> R43 --> R44 --> R5 --> R51 --> R52 --> R53 --> R6 --> R7
     R7 -.-> LATER
 ```

@@ -212,10 +212,13 @@ private def classifySymbolRole (text : String) (parentKind : Name) : SymbolRole 
   else if [")", "]", "}", "⟩", "⟫", "⦄", "›", "⌉", "⌋"].contains t then (.closeDelim, none)
   else if [",", ";", ":", "|"].contains t then (.separator, none)
   else if (bigOperatorPrec? t).isSome || ["∀", "∃", "fun", "↦", "=>", "λ"].contains t then (.binderOp, none)
-  else if ["=", "≠", "<", ">", "≤", "≥", "∈", "∉", "⊆", "⊂", "⊇", "⊃", "≡", "≃", "≃*", "≃ₐ",
+  else if ["=", "≠", "<", ">", "≤", "≥", "≮", "≯", "≰", "≱", "∈", "∉",
+           "⊆", "⊂", "⊇", "⊃", "⊈", "⊄", "⊉", "⊅", "≡", "≢", "≃", "≃*", "≃ₐ",
            "≈", "∼", "∣", "∤", "↔", "→", "→+*", "→ₗ", "→ₐ", "↪", "⇒", "⇔", "⊥", "∥"].contains t then
     let prec? := match t with
-      | "=" | "≠" | "<" | ">" | "≤" | "≥" | "∈" | "∉" | "⊆" | "⊂" | "⊇" | "⊃" | "≡" => some 50
+      | "=" | "≠" | "<" | ">" | "≤" | "≥" | "≮" | "≯" | "≰" | "≱"
+      | "∈" | "∉" | "⊆" | "⊂" | "⊇" | "⊃" | "⊈" | "⊄" | "⊉" | "⊅"
+      | "∣" | "∤" | "≡" | "≢" => some 50
       | "↔" => some 20
       | "→" => some 25
       | _ => none
@@ -260,6 +263,16 @@ private def knownInfixSpec? (kind : Name) : Option (String × Nat) :=
   | `«term_⊂_» => some ("⊂", 50)
   | `«term_⊇_» => some ("⊇", 50)
   | `«term_⊃_» => some ("⊃", 50)
+  | `«term_∣_» => some ("∣", 50)
+  | `«term_∤_» => some ("∤", 50)
+  | `«term_⊈_» => some ("⊈", 50)
+  | `«term_⊄_» => some ("⊄", 50)
+  | `«term_⊉_» => some ("⊉", 50)
+  | `«term_⊅_» => some ("⊅", 50)
+  | `«term_≮_» => some ("≮", 50)
+  | `«term_≯_» => some ("≯", 50)
+  | `«term_≰_» => some ("≰", 50)
+  | `«term_≱_» => some ("≱", 50)
   | `«term_↔_» => some ("↔", 20)
   | `«term_∨_» => some ("∨", 30)
   | `«term_∧_» => some ("∧", 35)
@@ -506,6 +519,7 @@ def sensitiveTagOf (env : Environment) (stx : Syntax) (inRow : Bool := false) : 
       | .ascribe => .ascribe
       | .coe => .coe
       | .ringArrow => .ringArrow
+      | .propArrow => .prec 25
       | .infix | .prefix | .div =>
         match prec? with
         | some p => .prec p
@@ -2399,6 +2413,128 @@ private def pushTopTrivia (localEnv : Environment) (fallbackEnv? : Option Enviro
         out := out.push (.commandCode span text (lineOfRawByte raw span.start) #[])
   return out
 
+/-- Collect the raw byte spans `(start, stop)` of the parts of `stx` whose kind is `wanted`. -/
+private partial def collectSpans (mapPos : Nat → Nat) (wanted : Name → Bool) (stx : Syntax)
+    (acc : Std.HashSet (Nat × Nat)) : Std.HashSet (Nat × Nat) :=
+  match stx with
+  | .node _ kind args =>
+    let acc :=
+      if wanted kind then
+        match origBounds? stx with
+        | some (lo, hi) => acc.insert (mapPos lo, mapPos hi)
+        | none => acc
+      else acc
+    args.foldl (init := acc) fun s child => collectSpans mapPos wanted child s
+  | _ => acc
+
+/-- What Lean made of the arrows and the `∀`s of a command, each by its raw byte span `(start, stop)`.
+    One that Lean did not elaborate is in neither set. -/
+private structure ElaboratedPis where
+  /-- Every non-dependent `A → B` (`Lean.Parser.Term.arrow`; no `depArrow`, and no limit of a big operator) between
+      propositions. An arrow of types is not here: `ℕ → ℕ`, `Fin n → ℚ`, `ℕ → Prop`, `P → ℕ`, `ℕ → 0 = 0`. -/
+  propArrows : Std.HashSet (Nat × Nat) := {}
+  /-- Every `∀` that is no proposition but a type of functions: `∀ m : ℕ, Fin m → Bool`. -/
+  typeForalls : Std.HashSet (Nat × Nat) := {}
+
+/-- The arrows and the `∀`s in `snap` as `snap.infoTrees` has them. -/
+private def elaboratedPis (snap : ArtaCli.CommandSnapshot) (mapPos : Nat → Nat) : IO ElaboratedPis := do
+  let spansOf (wanted : Name → Bool) : Std.HashSet (Nat × Nat) :=
+    snap.readTexts.foldl (init := collectSpans mapPos wanted snap.cmd {}) fun s (_, rt) =>
+      collectSpans mapPos wanted rt s
+  let arrowSpans := spansOf (· == ``Lean.Parser.Term.arrow)
+  let forallSpans := spansOf fun kind => kind == ``Lean.Parser.Term.forall || kind == `Lean.«term∀__,_»
+  if arrowSpans.isEmpty && forallSpans.isEmpty then return {}
+  let mut candidates : Array ((Nat × Nat) × ContextInfo × TermInfo) := #[]
+  for tree in snap.infoTrees do
+    candidates := tree.foldInfo (init := candidates) fun ctx info acc =>
+      match info with
+      | .ofTermInfo ti =>
+        let bounds? : Option (Nat × Nat) :=
+          match ti.stx.getPos?, ti.stx.getTailPos? with
+          | some lo, some hi =>
+            if lo.byteIdx < hi.byteIdx then some (lo.byteIdx, hi.byteIdx)
+            else origBounds? ti.stx
+          | _, _ => origBounds? ti.stx
+        match bounds? with
+        | some (lo, hi) =>
+          let span := (mapPos lo, mapPos hi)
+          if arrowSpans.contains span || forallSpans.contains span then acc.push (span, ctx, ti) else acc
+        | none => acc
+      | _ => acc
+  let mut sawProp : Std.HashSet (Nat × Nat) := {}
+  let mut sawNonProp : Std.HashSet (Nat × Nat) := {}
+  for (span, ctx, ti) in candidates do
+    if sawNonProp.contains span then continue
+    let verdict : Option Bool ← ctx.runMetaM ti.lctx do
+      let isProp? (type : Lean.Expr) : Lean.MetaM (Option Bool) := do
+        let sort ← Lean.Meta.whnfR (← Lean.instantiateMVars (← Lean.Meta.inferType type))
+        return if sort.isSort then some sort.isProp else none
+      try
+        let e := (← Lean.instantiateMVars ti.expr).consumeMData
+        match e with
+        | .forallE _ dom body _ =>
+          if forallSpans.contains span then return ← isProp? e
+          if body.hasLooseBVars then return some false
+          let some domIsProp ← isProp? dom | return none
+          let some wholeIsProp ← isProp? e | return none
+          return some (domIsProp && wholeIsProp)
+        | _ => return none
+      catch _ => return none
+    match verdict with
+    | some true => sawProp := sawProp.insert span
+    | some false => sawNonProp := sawNonProp.insert span
+    | none => pure ()
+  return {
+    propArrows := sawProp.filter fun span => arrowSpans.contains span && !sawNonProp.contains span
+    typeForalls := sawNonProp.filter forallSpans.contains }
+
+/-- Upgrade every binary `.infix "→"` node of `pis.propArrows` to `.propArrow`, and lower every `.quant` node of
+    `pis.typeForalls` to a `.group`: its `∀` quantifies no claim, so a page prints no words for it. -/
+private partial def markFormulaPis (raw : ByteArray) (pis : ElaboratedPis) : FormulaNode → FormulaNode
+  | .node span kind op? prec? children =>
+    let children' := children.map (markFormulaPis raw pis)
+    let isBinaryArrow : Bool :=
+      let sig := children'.filter fun
+        | .whitespace _ | .comment .. => false
+        | _ => true
+      match sig.toList with
+      | [_, .symbol s .., _] => raw.extract s.start s.stop == "→".toUTF8
+      | _ => false
+    let kind' :=
+      if kind == .infix && op? == some "→" && prec? == some 25 && isBinaryArrow &&
+          pis.propArrows.contains (span.start, span.stop) then
+        .propArrow
+      else if kind == .quant && pis.typeForalls.contains (span.start, span.stop) then .group
+      else kind
+    .node span kind' op? prec? children'
+  | other => other
+
+private def markInlinePis (raw : ByteArray) (pis : ElaboratedPis) : Inline → Inline
+  | .formula span role disp tree =>
+    .formula span role disp (markFormulaPis raw pis tree)
+  | other => other
+
+private partial def markResultPartPis (raw : ByteArray) (pis : ElaboratedPis) : ResultPart → ResultPart
+  | .heading span lead inl =>
+    .heading span lead (inl.map (markInlinePis raw pis))
+  | .headingCitation span inl =>
+    .headingCitation span (inl.map (markInlinePis raw pis))
+  | .statementClause span ck ind lbl isList inl just? =>
+    .statementClause span ck ind lbl isList (inl.map (markInlinePis raw pis)) just?
+  | .proofHeader span hk ind inl =>
+    .proofHeader span hk ind (inl.map (markInlinePis raw pis))
+  | .proofStep span ind aligned rel? inl just? children =>
+    .proofStep span ind aligned rel? (inl.map (markInlinePis raw pis)) just?
+      (children.map (markResultPartPis raw pis))
+  | other => other
+
+private def markElementPis (raw : ByteArray) (pis : ElaboratedPis) : Element → Element
+  | .result span text meta_ discl parts =>
+    .result span text meta_ discl (parts.map (markResultPartPis raw pis))
+  | .standing span text line discl inl =>
+    .standing span text line discl (inl.map (markInlinePis raw pis))
+  | other => other
+
 /-- Assemble a verified `ArtaRender.Document` from a single-read `SourceSnapshot`, parsed `header`,
     per-command `CommandSnapshot`s, and `OptOutNote`s. Fails closed if `verifyPartition` fails.
     `mapPos` defaults to `snapshot.sourceFile.rawOffset` for normalized file parses; callers
@@ -2528,6 +2664,7 @@ def buildDocument (snapshot : ArtaCli.SourceSnapshot) (moduleName : String) (sou
       -- All other commands (`#guard_msgs`, `realize_cases`, `notation`, etc.)
       else
         pure (.commandCode ⟨rLo, rHi⟩ text line cmdDisclosures)
+    let elem := markElementPis raw (← elaboratedPis snap mapPos) elem
     elems := elems.push elem
     seenCode := true
     cur := rHi

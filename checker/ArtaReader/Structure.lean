@@ -58,9 +58,6 @@ def eraseWithDependents (lctx : LocalContext) (erased : Array FVarId) : MetaM Lo
       gone := gone.push d.fvarId
   return gone.foldl (fun lctx x => lctx.erase x) lctx
 
-/-- The hypothesis a sentence introduces about `x`: `hx`. -/
-def hypIdent (x : Ident) : Ident := mkIdent (x.getId.appendBefore "h")
-
 /-- The name of the equation a definition of `x` records, `x_def`, as Lean names a defining
 equation: `hx` would hide a hypothesis the text already calls so, as `(hv : 0 < v₀)` before
 `Let v = v₀`. -/
@@ -1115,9 +1112,10 @@ def namedInducted? (stx : Syntax) : Option (Syntax × Syntax) := do
   return (name, stx[2])
 
 /-- The name an expression's value gets where the text gives it none (`Names.forValue?`), so that it hides none of
-the statement's, as the length `n` of a vector would be; where each letter has a meaning, one no source can write. -/
-def freshValueName : MetaM Name := do
-  let some name ← Names.forValue? (← Names.scopeHere) | Hygiene.internalName `n
+the statement's, as the length `n` of a vector would be; where each letter has a meaning in `scope`, one no source can
+write. -/
+def freshValueName (scope : Names.Scope) : MetaM Name := do
+  let some name ← Names.forValue? scope | Hygiene.internalName `n
   return name
 
 /-- `goal` without the second copy of a fact that an induction generalizing what mentions
@@ -1156,7 +1154,7 @@ def induceStrongly (e : Term) (generalized : Array Ident := #[]) : TacticM Unit 
     | some (name, rhs) => (some name.getId, ⟨rhs⟩)
     | none => (none, e)
   -- The value's name, chosen once, where the text gives none.
-  let valueName ← named?.elim freshValueName pure
+  let valueName ← named?.getDM (do freshValueName (← Names.scopeHere))
   let equation := Name.mkSimple ("h" ++ valueName.eraseMacroScopes.toString)
   let value ← instantiateMVars (← classically (elabTerm e (some (mkConst ``Nat))))
   replaceMainGoal [← withoutDuplicateFacts (← getMainGoal) (← inductionTargets value generalized)]
@@ -2352,7 +2350,7 @@ def invert (named : Expr) (marked := true) : TacticM Unit := withMainContext do
       let caseTarget ← case.getType
       let proof ← mkFreshExprSyntheticOpaqueMVar caseTarget (.mkSimple s!"case_{tag}")
       let premises := premises.map (·.toExpr)
-      let alt ← Cases.inversionAlt info k fieldNames premises premises
+      let alt ← Cases.inversionAlt info k (← Cases.fieldsNamed fieldNames premises) premises
       let some unfolding := unfolding? | do
         case.assign (mkApp3 (mkConst ``Rule.case) (mkNatLit k) caseTarget proof)
         openCases.modify (·.insert proof.mvarId! (k, alt))
@@ -2483,11 +2481,16 @@ partial def ifApplications (e : Expr) (found : Array Expr := #[]) : Array Expr :
   | .mdata _ b | .proj _ _ b => ifApplications b found
   | _ => found
 
+/-- The value x, where the condition `c` of an `if` is `x = x` as it is written, so that `rfl` decides it. -/
+def sameOnBothSides? (c : Expr) : Option Expr := do
+  let (_, a, b) ← c.eq?
+  if a == b then some a else none
+
 /-- The lemmas that reduce the `if`s of `g`'s hypotheses and goal whose conditions `g` decides:
-for `if c then a else b`, `if_pos h` where a hypothesis `h` states `c`, or where `c` is `x = x`,
-`if_pos rfl`, and `if_neg h` where `h` states `¬ c`; so too `dif_pos` and `dif_neg`. As a branch
-of a definition knows the conditions it tests, which Lean's functional cases principle states
-of it but leaves its value's `if`s unreduced. The lemmas as `rewriteIfsWith`
+for `if c then a else b`, `if_pos h` where a hypothesis `h` states `c`, or `if_pos rfl` where `c`
+is `x = x` (`sameOnBothSides?`), and `if_neg h` where `h` states `¬ c`; so too `dif_pos` and
+`dif_neg`. As a branch of a definition knows the conditions it tests, which Lean's functional cases
+principle states of it but leaves its value's `if`s unreduced. The lemmas as `rewriteIfsWith`
 takes them, of the variables restatements bound again; `none` if `g` decides none. -/
 def decidedIfs (g : MVarId) : MetaM (Option (FVarSubst → MetaM Simp.Context)) :=
     g.withContext do
@@ -2508,13 +2511,9 @@ def decidedIfs (g : MVarId) : MetaM (Option (FVarSubst → MetaM Simp.Context)) 
       let args := e.getAppArgs
       let c := args[1]!
       let dependent : Bool := e.isAppOfArity ``dite 5
-      let byRfl? : MetaM (Option Expr) := do
-        let some (_, a, b) := c.eq? | return none
-        unless a == b do return none
-        return some (← mkEqRefl a)
       let pos? ← match known.find? (·.2 == c) with
         | some (h, _) => pure (some (mkFVar h))
-        | none => byRfl?
+        | none => (sameOnBothSides? c).mapM fun x => mkEqRefl x
       let lemma? ← match pos? with
         | some hc => pure (some (mkAppN (mkConst (if dependent then ``dif_pos else ``if_pos)
             e.getAppFn.constLevels!) #[c, args[2]!, hc, args[0]!, args[3]!, args[4]!]))
@@ -2695,7 +2694,8 @@ where
     return { name, value := concluded.back?.getD (mkConst ``Unit.unit), binders := own,
              hypothesisFor := own.map fun _ => none, isHypothesis := own.map fun _ => false,
              premises := binders, isExplicit := own.map fun _ => true,
-             values := concluded.pop, isComputation := true }
+             values := concluded.pop, isComputation := true,
+             declared := ← own.mapM (·.fvarId!.getUserName) }
 
 @[tactic computationSentence] def elabComputation : Tactic := fun stx => withMainContext do
   computeCases stx (← instantiateMVars (← classically (elabTerm stx[3] none)))
@@ -2898,7 +2898,7 @@ def openSimultaneousCases (r : Cases.SimultaneousElim) (recApp : Expr) (minors :
       if n > 1 then some (b, n) else none
     let (proof, open?) ← simultaneousCaseOf type count caseLctx claimedRule splits
       fun binders caseTarget => do
-        let alt ← Cases.simultaneousAltOf recApp r j binders labels
+        let alt ← Cases.simultaneousAltOf recApp r j (binders.extract 0 count) (binders.extract count) labels
         let proof ← mkFreshExprSyntheticOpaqueMVar caseTarget (.mkSimple s!"case_{alt.name}")
         openCases.modify (·.insert proof.mvarId! (j, alt))
         return (mkApp3 (mkConst ``Rule.case) (mkNatLit j) caseTarget proof, proof.mvarId!)
@@ -3704,7 +3704,7 @@ def namesBranch (patterns : Array Syntax) (clause : Syntax) (alt : Cases.Alt) : 
   let saved ← saveState
   let known ← try
       discard <| withLCtx lctx (← getLocalInstances) (Cases.premiseNames (statedPremises clause)
-        alt.premises (premiseLabels clause) (whole := true))
+        alt.premises alt.binders (premiseLabels clause) (whole := true))
       pure true
     catch _ => pure false
   saved.restore
@@ -3776,7 +3776,7 @@ def elabComputationCase (stx : Syntax) (goals : List MVarId)
       let current := named
       let renames? ← try
           some <$> current.withContext (Cases.premiseNames (statedPremises clause) alt.premises
-            (premiseLabels clause) (whole := true))
+            alt.binders (premiseLabels clause) (whole := true))
         catch error => Unanswered.rethrow error; failure? := some error; pure none
       let some renames := renames?
         | beforeRenames.restore
@@ -3891,7 +3891,7 @@ def hypothesesOf (alt : Cases.Alt) : Array FVarId :=
           | none => throwErrorAt clause "only a case of an inversion states what its rule's \
               premises give, and of an expression its equation"
       for (fvarId, name) in ← named.withContext
-          (Cases.premiseNames stated known (premiseLabels clause)) do
+          (Cases.premiseNames stated known alt.binders (premiseLabels clause)) do
         named ← named.rename fvarId name
     -- `Case p, and call this h`: only a case of a disjunction has a supposition to name.
     if (caseLabel? stx).isSome then
@@ -4385,10 +4385,7 @@ def withOwnMessages {α : Type} (x : TacticM α) : TacticM α := do
       | some (pattern, names) => nameCaseBinders case alt names #[pattern] analysis.value?
       | none => case.withContext do
         let lctx ← getLCtx
-        let binderNames ← alt.binders.mapM fun b =>
-          if b.isFVar then b.fvarId!.getUserName else pure .anonymous
-        let inScope (n : Name) : Bool := (lctx.findFromUserName? n).isSome
-        nameCaseBinders case alt (defaultCaseNames alt binderNames inScope)
+        nameCaseBinders case alt (defaultCaseNames alt (lctx.findFromUserName? · |>.isSome))
     -- The case of an induction is the record's innermost induction in it.
     let frame? ← Hygiene.caseFrame? case named (hypothesesOf alt)
     let named ← unifyCase named case alt
@@ -4487,9 +4484,7 @@ def caseHeadingWords (stx : Syntax) : List String :=
         {", ".intercalate (names.map fun n => s!"`{n}`")}"
   let names ← goal.withContext do
     let lctx ← getLCtx
-    let binderNames ← alt.binders.mapM fun b =>
-      if b.isFVar then b.fvarId!.getUserName else pure .anonymous
-    pure (defaultCaseNames alt binderNames (lctx.findFromUserName? · |>.isSome))
+    pure (defaultCaseNames alt (lctx.findFromUserName? · |>.isSome))
   let named ← nameCaseBinders goal alt names
   -- The case of an induction is the record's innermost induction in its block.
   let frame? ← Hygiene.caseFrame? goal named (hypothesesOf alt)
@@ -4654,48 +4649,6 @@ existential and `b` for the next. -/
 def takenWitnesses (stx : Syntax) : Array Syntax :=
   #[stx[1]] ++ stx[2].getArgs.map (·[1])
 
-/-- Whether `e`, under the binder of an existential's variable, is a binder predicate on that
-variable, the loose bound variable 0, as Lean's `∃ x > 0, P` writes `x > 0`: an order relation,
-`>`, `≥`, `<`, or `≤`, or `≠`, with the variable on either side, as `x > 0` or `0 < x`; or `∈`, `∉`, `⊆`, `⊂`, `⊇`, or `⊃` with the variable on its left, as the `binderPred`
-notation writes it, `x ∈ S`. Mathlib writes `⊆` of an order as `≤`, which is then an order
-relation. The criterion is the form alone, so `∃ x, x > 0 ∧ P` written out is a bound too, and
-`∃ x, Even x ∧ P` is not. -/
-def isBinderPredicate (e : Expr) : Bool :=
-  let e := e.consumeMData
-  let isVariable (a : Expr) : Bool := a.consumeMData == .bvar 0
-  -- `x ∈ S` is `Membership.mem S x`, the collection first.
-  let isMembership (e : Expr) : Bool :=
-    e.isAppOfArity ``Membership.mem 5 && isVariable e.appArg!
-  -- The operands of a relation applied to `arity` arguments are its last two.
-  let operands (arity : Nat) : Option (Expr × Expr) :=
-    if e.getAppNumArgs == arity then some (e.getArg! (arity - 2), e.getArg! (arity - 1))
-    else none
-  let eitherSide (arity : Nat) : Bool :=
-    (operands arity).any fun (a, b) => isVariable a || isVariable b
-  let leftSide (arity : Nat) : Bool :=
-    (operands arity).any fun (a, _) => isVariable a
-  match e.getAppFn with
-  | .const ``GT.gt _ | .const ``GE.ge _ | .const ``LT.lt _ | .const ``LE.le _ => eitherSide 4
-  | .const ``Ne _ => eitherSide 3
-  | .const ``HasSubset.Subset _ | .const ``HasSSubset.SSubset _ | .const ``Superset _
-  | .const ``SSuperset _ => leftSide 4
-  | .const ``Membership.mem _ => isMembership e
-  | .const ``Not _ => e.getAppNumArgs == 1 && isMembership e.appArg!.consumeMData
-  | _ => false
-
-/-- The bound of the existential `∃ x, p x`, given `p`: where `p`'s body is a conjunction whose
-first part is a binder predicate on `x` (`isBinderPredicate`), as Lean writes `∃ C > 0, q` as
-`∃ C, C > 0 ∧ q`, that part and the rest, each as a function of `x`; otherwise none. Nothing is
-unfolded: a bound is what the existential writes. -/
-def existentialBound? (p : Expr) : Option (Expr × Expr) :=
-  match p.consumeMData with
-  | .lam n α body bi =>
-    match body.consumeMData with
-    | .app (.app (.const ``And []) bound) rest =>
-      if isBinderPredicate bound then some (.lam n α bound bi, .lam n α rest bi) else none
-    | _ => none
-  | _ => none
-
 /-- Supply `value` as the witness of `goal`, `∃ x : α, p x` (`Exists.{u} α p`): `Rule.take`, the
 goal continuing with `p value`; or, where `p` bounds its variable (`existentialBound?`),
 `Rule.takeBounded`, the goal continuing with the rest at `value`, and the bound at `value` a
@@ -4838,19 +4791,6 @@ def dischargeBounds (stx : Syntax) (bounds : Array MVarId) (justification? : Opt
     if !added.isEmpty && added.all said.contains then
       modifyThe Core.State ({ · with messages := before })
     else said := said ++ added
-
-/-- The property of a goal that there is a unique value with it, `∃! x, p x`, or the same
-spelled out, `∃ x, p x ∧ ∀ y, p y → y = x`, the latter's `p` read from its first part. Any
-existential of a conjunction gives its first part so; a caller knows from `Rule.takeUnique` that
-the goal is a unique existence. -/
-def uniqueProperty? (goal : Expr) : MetaM (Option Expr) := do
-  match (← whnfR goal).consumeMData with
-  | .app (.app (.const `ExistsUnique _) _) p => return some p
-  | .app (.app (.const ``Exists _) _) (.lam n α body bi) =>
-    match body.consumeMData with
-    | .app (.app (.const ``And []) property) _ => return some (.lam n α property bi)
-    | _ => return none
-  | _ => return none
 
 /-- After `Rule.takeUnique` supplied the witness of `goal`, its state before that `saved`: where
 the goal's property bounds its variable (`uniqueProperty?`, `existentialBound?`), as `∃! x > 0,
@@ -5232,7 +5172,8 @@ partial def equationsStated (p : Expr) : MetaM Expr := do
   let pairs := substitutionPairs stx
   let mut justification? := justificationTerm stx[5]
   -- One justification for several substitutions proves their equations together, a
-  -- conjunction, each either way round: it becomes a fact, whose conjuncts each finds.
+  -- conjunction, each either way round: it becomes a fact, whose conjuncts each finds. The fact
+  -- can say more than they do, which the text does not state, so it is gone after the last.
   let mut equations? : Option Name := none
   if let some j := justification? then
     if pairs.size > 1 then
@@ -5277,6 +5218,10 @@ partial def equationsStated (p : Expr) : MetaM Expr := do
             | none => pure (← discharge stx (← mkEq replaced replacement) #[] justification?
                 indent, false)
       replaceMainGoal [← substituteIn (← getMainGoal) replaced replacement h reversed carrier?]
+  let some equations := equations? | return
+  withMainContext do
+    let some d := (← getLCtx).findFromUserName? equations | return
+    replaceMainGoal [← (← getMainGoal).tryClear d.fvarId]
 
 /-- The parts of `proof : claim` for `n` premises: `proof` itself for one, else its left
 conjunct and the parts of its right. -/

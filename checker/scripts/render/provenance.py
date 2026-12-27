@@ -314,8 +314,8 @@ class Conjecture:
 
 @dataclass(frozen=True)
 class Contents:
-    """What a page shows. `code`: a declaration written in Lean, or a line that names a proof ("… is proved by …"),
-    which Lean has checked and no words give. `opt_outs`: where the author changed what the checker checks.
+    """What a page shows. `code`: a declaration written in Lean, also under a number, or a line that names a proof
+    ("… is proved by …"), which Lean has checked and no words give. `opt_outs`: where the author changed what the checker checks.
     `hidden`: the declarations that `--only` left out."""
     proofs: int
     quoted: tuple[Quoted, ...]
@@ -347,11 +347,13 @@ class BookPage:
 @dataclass(frozen=True)
 class Head:
     """What a page says of its own check: a line, what the line means under headings, and the record behind it.
-    `checked`: the line begins with what was checked, and under the checker's own settings."""
+    `checked`: the line begins with what was checked, and under the checker's own settings. `read`: the check read all
+    the text of the page, so the page may mark that text as read."""
     tone: Literal["checked", "partly", "draft"]
     line: Line
     explained: tuple[tuple[str, Line], ...]
     record: str
+    read: bool
 
     def __post_init__(self) -> None:
         """A name that a claim brings from another file could make the page display otherwise than it reads."""
@@ -364,7 +366,6 @@ class Head:
 _NUMBERS: Final = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
                    "twelve")
 _TOOLS: Final = {"arta-lean": "Arta Lean", "arta-engine": "Arta Engine"}
-_LEAN: Final = "Lean, a program that mathematicians use to check proofs,"
 
 
 def _count(count: int, one: str, many: str) -> str:
@@ -416,22 +417,24 @@ def _taken(pages: Sequence[tuple[ArtaLeanCheckedClaim, Contents]]) -> _Taken:
 
 
 def _unworded(contents: Contents) -> list[str]:
-    """What a page without a proof has for Lean to check."""
+    """What a page without a proof has to check."""
     definitions = ["definition" if contents.definitions == 1 else "definitions"] if contents.definitions else []
     return definitions + (["Lean code"] if contents.code else [])
 
 
-def _checked(contents: Contents, *, here: str, this: str) -> list[Line]:
-    """Whether anything is proved HERE, "on this page" or "in this book", and what was checked where nothing is."""
+def _checked(contents: Contents, *, here: str) -> list[Line]:
+    """Whether anything is proved HERE, "on this page" or "in this book", and what was checked where nothing is. Lean code
+    may hold a proof, also one in words after `:= by`, so beside it no sentence denies one."""
+    code = "Lean checked its Lean code"
     if contents.proofs:
         proofs = "proof" if contents.proofs == 1 else _count(contents.proofs, "proof", "proofs")
-        return [(f"Every step of the {proofs} {here} was checked by computer.",)]
-    proved = f"{this} has no proof in words." if contents.code else f"Nothing is proved {here}."
-    things = _unworded(contents)
-    if not things or contents.quoted:
-        return [(proved,)]
-    were = "was" if things in (["definition"], ["Lean code"]) else "were"
-    return [(proved,), (f"Its {' and its '.join(things)} {were} checked by computer.",)]
+        return [(f"Arta checked every step of the {proofs} {here}.",), *([(f"{code}.",)] if contents.code else [])]
+    definitions = "definition" if contents.definitions == 1 else "definitions"
+    checked = [*([f"Arta checked its {definitions}"] if contents.definitions else []), *([code] if contents.code else [])]
+    said: list[Line] = [(f"{', and '.join(checked)}.",)] if checked else []
+    if contents.code:
+        return said
+    return [(f"Nothing is proved {here}.",), *([] if contents.quoted else said)]
 
 
 def _given(taken: _Taken, *, unstated: str, this: str) -> list[Line]:
@@ -457,16 +460,19 @@ def _text(sentences: Sequence[Line]) -> Line:
 
 
 def _explained(contents: Contents, taken: _Taken, trusted: TrustedChunks | None) -> tuple[tuple[str, Line], ...]:
-    """What the line at the head of a checked page means, for a reader who has not heard of Lean."""
+    """What the line at the head of a checked page means, for a reader who has not heard of Arta."""
     relied_on = _once([*(quoted.source for quoted in contents.quoted), *(source for source, _ in taken.results)])
     if contents.proofs:
-        checked = (f"{_LEAN} went through every step. Each step follows from what the statement supposes, the "
-                   "definitions, the steps before it, and other results. Lean has checked a proof of each of those "
-                   "results"
+        checked = ("Arta, a program that reads proofs written in words, went through every step. Each step follows from "
+                   "what the statement supposes, the definitions, the steps before it, and other results. Lean, the proof "
+                   "checker on which Arta is built, has checked a proof of each step and of each of those results"
                    + (", except of those that the line above names." if relied_on else "."))
+    elif contents.code and not (contents.definitions or contents.quoted or contents.conjectures):
+        checked = "Lean, a program that mathematicians use to check proofs, read this page and accepted it."
     else:
-        checked = f"{_LEAN} read this page and accepted it" + (
-            ", and took what is quoted as given." if contents.quoted else ".")
+        checked = "Arta, a program that reads mathematics written in words, read this page and accepted it" + (
+            ", and took what is quoted as given." if contents.quoted else ".") + (
+            " Lean, the proof checker on which Arta is built, checked its Lean code." if contents.code else "")
     unchecked: list[Line] = [
         *([("Whether what is quoted or taken as given is true: for that, this page relies on ",
             *_listed(relied_on), ".")] if relied_on else []),
@@ -520,16 +526,16 @@ def head_of(claim: CheckClaim, contents: Contents, *, source_label: str, source_
 
 def _draft_head(claim: DraftClaim, file: str) -> Head:
     why = {"unchecked-flag": "The page was made with the check switched off, to show how the text looks.",
-           "text-preview": "The page was made from the text alone, and Lean did not read it."}[claim.reason]
+           "text-preview": "The page was made from the text alone, and Arta did not check it."}[claim.reason]
     return Head("draft", ("A draft. Nothing on this page has been checked.",),
-                (("What was checked.", (f"Nothing. {why}",)),), _record(_program(claim), claim.edition, file))
+                (("What was checked.", (f"Nothing. {why}",)),), _record(_program(claim), claim.edition, file), read=False)
 
 
 def _text_head(claim: TextOnlyClaim, contents: Contents, file: str) -> Head:
     if not contents.shows_only_text:
         raise ValueError("a page that shows a definition, a result or Lean code is not text only")
-    return Head("partly", ("This chapter is text only. Nothing in it was checked by computer.",), (),
-                _record(_program(claim), claim.edition, file))
+    return Head("partly", ("This chapter is text only. Arta checked nothing in it.",), (),
+                _record(_program(claim), claim.edition, file), read=False)
 
 
 def _engine_head(claim: EngineCheckedClaim, contents: Contents, file: str) -> Head:
@@ -548,7 +554,7 @@ def _engine_head(claim: EngineCheckedClaim, contents: Contents, file: str) -> He
     return Head(tone, line, (), _record(
         _program(claim), claim.edition, claim.book_kind, f"proof: {claim.proof_kind}", f"verdict: {claim.verdict}",
         f"tier: {claim.achieved_tier} (requested {claim.requested_tier})", f"qualification: {claim.qualification}",
-        file, *(f"{what} {digest[:12]}" for what, digest in digests if digest)))
+        file, *(f"{what} {digest[:12]}" for what, digest in digests if digest)), read=claim.scope_kind == "whole-page")
 
 
 def _page_line(checked: Sequence[Line], contents: Contents, given: Sequence[Line]) -> Line:
@@ -556,7 +562,7 @@ def _page_line(checked: Sequence[Line], contents: Contents, given: Sequence[Line
     author changed the check's settings."""
     line = list(checked)
     count = len(contents.quoted)
-    if count and contents.proofs:
+    if count and (contents.proofs or contents.code):
         line.append((f"{_opening(_count(count, 'result is', 'results are'))} quoted without proof: ",
                      *_listed([Link(quoted.label, quoted.href) for quoted in contents.quoted]), "."))
     elif count:
@@ -577,7 +583,7 @@ def _page_line(checked: Sequence[Line], contents: Contents, given: Sequence[Line
 
 def _page_head(claim: ArtaLeanCheckedClaim, contents: Contents, file: str) -> Head:
     taken = _taken([(claim, contents)])
-    line = _text([_page_line(_checked(contents, here="on this page", this="This page"), contents,
+    line = _text([_page_line(_checked(contents, here="on this page"), contents,
                              _given(taken, unstated="that this page does not state", this="this page")),
                   *_of_project(claim.project_opt_outs)])
     return Head(_tone(contents, (*claim.project_opt_outs, *taken.chunks)), line,
@@ -585,7 +591,7 @@ def _page_head(claim: ArtaLeanCheckedClaim, contents: Contents, file: str) -> He
         _program(claim), claim.edition, f"Lean {claim.lean_version}", claim.commit, claim.mode_label, claim.scope,
         "checked against installed imports", f"--junk={claim.junk_mode}",
         "--prose-strict" if claim.prose_strict else None, file,
-        f"“{claim.check.summary}”" if claim.check.summary else None))
+        f"“{claim.check.summary}”" if claim.check.summary else None), read=True)
 
 
 def book_head(pages: Sequence[BookPage]) -> Head:
@@ -596,14 +602,14 @@ def book_head(pages: Sequence[BookPage]) -> Head:
         some = f"{_opening(_count(drafts, 'of', 'of'))} the {_count(len(pages), 'page', 'pages')} of this book " \
                f"{'has' if drafts == 1 else 'have'} not been checked."
         none = "No page of this book has been checked."
-        return Head("draft", (f"A draft. {none if drafts == len(pages) else some}",), (), record)
+        return Head("draft", (f"A draft. {none if drafts == len(pages) else some}",), (), record, read=False)
     checked = [(page, page.claim) for page in pages if isinstance(page.claim, ArtaLeanCheckedClaim)]
     if len(checked) < sum(not isinstance(page.claim, TextOnlyClaim) for page in pages):
-        return Head("partly", ("The head of each page says what was checked.",), (), record)
+        return Head("partly", ("The head of each page says what was checked.",), (), record, read=False)
     shown = [(claim, replace(page.contents, conjectures=tuple(
         replace(each, href=page.href + each.href) for each in page.contents.conjectures))) for page, claim in checked]
     book = _together([contents for _, contents in shown], [Link(page.title, page.href) for page, _ in checked])
-    line = _checked(book, here="in this book", this="This book")
+    line = _checked(book, here="in this book")
     if count := len(book.quoted):
         on = _count(sum(bool(page.contents.quoted) for page in pages), "page", "pages")
         line.append((f"{_opening(_count(count, 'result is', 'results are'))} quoted without proof, on {on}.",))
@@ -619,7 +625,7 @@ def book_head(pages: Sequence[BookPage]) -> Head:
                      *_listed(book.opt_outs), "."))
     project_opt_outs = _once(setting for claim, _ in shown for setting in claim.project_opt_outs)
     line += _of_project(project_opt_outs)
-    return Head(_tone(book, (*project_opt_outs, *taken.chunks)), _text(line), (), record)
+    return Head(_tone(book, (*project_opt_outs, *taken.chunks)), _text(line), (), record, read=False)
 
 
 CITED_PREMISES: Final = "cited-premises"  # the anchor of a book's table of what its pages quote
@@ -660,7 +666,7 @@ def row_of(claim: CheckClaim, contents: Contents) -> str:
 
     def counted(count: int, one: str) -> str:
         return f"{count:,} {one}{'' if count == 1 else 's'}"
-    things = [] if contents.quoted else _unworded(contents)
+    things = [] if contents.quoted and not contents.code else _unworded(contents)
     checked = counted(contents.proofs, "proof") if contents.proofs else " and ".join(things)
     return ", ".join([f"{checked} checked" if checked else "no proof",
                       *([f"{counted(len(contents.quoted), 'result')} quoted"] if contents.quoted else []),

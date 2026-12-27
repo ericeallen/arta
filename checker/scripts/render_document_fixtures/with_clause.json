@@ -3166,7 +3166,7 @@
          }
         ],
         "kind": "node",
-        "nodeKind": "infix",
+        "nodeKind": "propArrow",
         "op": "→",
         "prec": 25,
         "span": {
@@ -3500,7 +3500,7 @@
          }
         ],
         "kind": "node",
-        "nodeKind": "infix",
+        "nodeKind": "propArrow",
         "op": "→",
         "prec": 25,
         "span": {

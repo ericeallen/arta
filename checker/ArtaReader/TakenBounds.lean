@@ -14,6 +14,61 @@ namespace Arta
 
 open Lean Meta
 
+/-- Whether `e`, under the binder of an existential's variable, is a binder predicate on that
+variable, the loose bound variable 0, as Lean's `∃ x > 0, P` writes `x > 0`: an order relation,
+`>`, `≥`, `<`, or `≤`, or `≠`, with the variable on either side, as `x > 0` or `0 < x`; or `∈`, `∉`, `⊆`, `⊂`, `⊇`, or `⊃` with the variable on its left, as the `binderPred`
+notation writes it, `x ∈ S`. Mathlib writes `⊆` of an order as `≤`, which is then an order
+relation. The criterion is the form alone, so `∃ x, x > 0 ∧ P` written out is a bound too, and
+`∃ x, Even x ∧ P` is not. -/
+def isBinderPredicate (e : Expr) : Bool :=
+  let e := e.consumeMData
+  let isVariable (a : Expr) : Bool := a.consumeMData == .bvar 0
+  -- `x ∈ S` is `Membership.mem S x`, the collection first.
+  let isMembership (e : Expr) : Bool :=
+    e.isAppOfArity ``Membership.mem 5 && isVariable e.appArg!
+  -- The operands of a relation applied to `arity` arguments are its last two.
+  let operands (arity : Nat) : Option (Expr × Expr) :=
+    if e.getAppNumArgs == arity then some (e.getArg! (arity - 2), e.getArg! (arity - 1))
+    else none
+  let eitherSide (arity : Nat) : Bool :=
+    (operands arity).any fun (a, b) => isVariable a || isVariable b
+  let leftSide (arity : Nat) : Bool :=
+    (operands arity).any fun (a, _) => isVariable a
+  match e.getAppFn with
+  | .const ``GT.gt _ | .const ``GE.ge _ | .const ``LT.lt _ | .const ``LE.le _ => eitherSide 4
+  | .const ``Ne _ => eitherSide 3
+  | .const ``HasSubset.Subset _ | .const ``HasSSubset.SSubset _ | .const ``Superset _
+  | .const ``SSuperset _ => leftSide 4
+  | .const ``Membership.mem _ => isMembership e
+  | .const ``Not _ => e.getAppNumArgs == 1 && isMembership e.appArg!.consumeMData
+  | _ => false
+
+/-- The bound of the existential `∃ x, p x`, given `p`: where `p`'s body is a conjunction whose
+first part is a binder predicate on `x` (`isBinderPredicate`), as Lean writes `∃ C > 0, q` as
+`∃ C, C > 0 ∧ q`, that part and the rest, each as a function of `x`; otherwise none. Nothing is
+unfolded: a bound is what the existential writes. -/
+def existentialBound? (p : Expr) : Option (Expr × Expr) :=
+  match p.consumeMData with
+  | .lam n α body bi =>
+    match body.consumeMData with
+    | .app (.app (.const ``And []) bound) rest =>
+      if isBinderPredicate bound then some (.lam n α bound bi, .lam n α rest bi) else none
+    | _ => none
+  | _ => none
+
+/-- The property of a goal that there is a unique value with it, `∃! x, p x`, or the same
+spelled out, `∃ x, p x ∧ ∀ y, p y → y = x`, the latter's `p` read from its first part. Any
+existential of a conjunction gives its first part so; a caller knows from `Rule.takeUnique` that
+the goal is a unique existence. -/
+def uniqueProperty? (goal : Expr) : MetaM (Option Expr) := do
+  match (← whnfR goal).consumeMData with
+  | .app (.app (.const `ExistsUnique _) _) p => return some p
+  | .app (.app (.const ``Exists _) _) (.lam n α body bi) =>
+    match body.consumeMData with
+    | .app (.app (.const ``And []) property) _ => return some (.lam n α property bi)
+    | _ => return none
+  | _ => return none
+
 /-- A bound a `Take` took as its sentence's obligation. -/
 structure TakenBound where
   /-- The sentence as a reader names it, `Take 2 * C`. -/

@@ -66,12 +66,20 @@ structure Alt where
   patterns are those of the arguments the definition matches on, `values`, which a `Case` gives
   in order, `Case p₁, p₂`. -/
   isComputation : Bool := false
-  /-- In a computation, the values of the arguments the definition matches on, in terms of
-  `binders`: what the branch's patterns make them. -/
+  /-- The values of the eliminator's targets, in order, in terms of `binders`: `value` and, before it, those of its
+  type's indices. In a computation, the values of the arguments the definition matches on: what the branch's
+  patterns make them. -/
   values : Array Expr := #[]
   /-- In a simultaneous induction, for each binder that is an induction hypothesis, the label of
   the claim it is an instance of, `(b)`, after which it is named, `(b) for t`. -/
   hypothesisClaim : Array (Option Char) := #[]
+  /-- In a simultaneous induction, which motive the rule concludes, by number. -/
+  motive? : Option Nat := none
+  /-- The names that the rule declares for its binders, in order. -/
+  declared : Array Name := #[]
+  /-- The type that the rule declares for each of its binders, of the binders before it; none for one that is an
+  induction hypothesis. -/
+  types : Array (Option Expr) := #[]
 
 /-- `alt` with each variable that `s` maps renamed, as a case's hypotheses restated bind again
 those after them under new variables (`restateHypothesis`). -/
@@ -124,27 +132,22 @@ def caseFieldNames (info : InductiveVal) (k : Nat) (proof : Expr) :
     | _ => none
   return binders minor numFields #[]
 
-/-- For each field of the constructor `ctor`, whether it declares it explicit. -/
-def fieldsExplicit (ctor : Name) : MetaM (Array Bool) := do
-  let info ← getConstInfoCtor ctor
-  forallTelescope info.type fun xs _ =>
-    (xs.extract info.numParams (info.numParams + info.numFields)).mapM fun x =>
-      return (← x.fvarId!.getBinderInfo).isExplicit
+/-- For each of `names`, those of a rule's fields, the latest of `known`, the values in scope, that has it. -/
+def fieldsNamed (names : Array Name) (known : Array Expr) : MetaM (Array (Option Expr)) :=
+  names.mapM fun name => known.reverse.findM? fun x => return (← x.fvarId!.getUserName) == name
 
-/-- The case of an inversion for rule `k` of `info`, whose fields Lean named `fieldNames`:
-each field is the latest of `known`, the values in scope, that has its name, or a placeholder
-if none does. -/
-def inversionAlt (info : InductiveVal) (k : Nat) (fieldNames : Array Name) (known : Array Expr)
+/-- The case of an inversion for rule `k` of `info`, whose `fields` are the values that the case knows them as:
+a placeholder stands for one that it does not know. -/
+def inversionAlt (info : InductiveVal) (k : Nat) (fields : Array (Option Expr))
     (premises : Array Expr := #[]) : MetaM Alt := do
-  let ctor := info.ctors[k]!
-  let binders ← fieldNames.mapM fun name => do
-    for x in known.reverse do
-      if (← x.fvarId!.getUserName) == name then return x
-    return mkConst ``Unit.unit
+  let ctor ← getConstInfoCtor info.ctors[k]!
+  let declarations ← forallTelescope ctor.type fun xs _ =>
+    (xs.extract ctor.numParams (ctor.numParams + ctor.numFields)).mapM (·.fvarId!.getDecl)
   -- At its own universe levels, which a polymorphic family's rule has, as `Eq.refl`.
-  return { name := .mkSimple ctor.getString!, value := ← mkConstWithLevelParams ctor, binders,
-           hypothesisFor := binders.map fun _ => none, isExplicit := ← fieldsExplicit ctor,
-           premises, isInversion := true }
+  return { name := .mkSimple ctor.name.getString!, value := ← mkConstWithLevelParams ctor.name,
+           binders := fields.map (·.getD (mkConst ``Unit.unit)), hypothesisFor := fields.map fun _ => none,
+           isExplicit := declarations.map (·.binderInfo.isExplicit), premises, isInversion := true,
+           declared := (fields.zip declarations).map fun (x?, d) => if x?.isSome then d.userName else .anonymous }
 
 /-- Whether binder `i` of `alt` is a field, not an induction hypothesis. -/
 def Alt.isField (alt : Alt) (i : Nat) : Bool :=
@@ -306,7 +309,8 @@ partial def altOf (elimApp : Expr) (k : Nat) (binders : Array Expr) : MetaM Alt 
     let conclusion ← whnfR conclusion
     unless conclusion.getAppFn == motive do
       throwError "rule {name} of the eliminator does not prove its motive"
-    let some value := conclusion.getAppArgs[majorIndex]?
+    let values := conclusion.getAppArgs
+    let some value := values[majorIndex]?
       | throwError "rule {name} of the eliminator does not state its value"
     -- A binder is an induction hypothesis if the rule declares it of the motive, as
     -- `motive n` in `(n : ℕ) → motive n → motive (n + 1)`; the case's own binder has the
@@ -314,9 +318,11 @@ partial def altOf (elimApp : Expr) (k : Nat) (binders : Array Expr) : MetaM Alt 
     let mut hypothesisFor := #[]
     let mut isHypothesis := #[]
     let mut isExplicit := #[]
+    let mut names := #[]
+    let mut types := #[]
     let mut rest := domain
     for b in binders do
-      let .forallE _ declared body bi ← whnfD rest
+      let .forallE field declared body bi ← whnfD rest
         | throwError "rule {name} of the eliminator has fewer binders than the case"
       let (hypothesis, field?) ← forallTelescopeReducing declared fun _ c => do
         let c ← whnfR c
@@ -327,9 +333,35 @@ partial def altOf (elimApp : Expr) (k : Nat) (binders : Array Expr) : MetaM Alt 
       isHypothesis := isHypothesis.push hypothesis
       hypothesisFor := hypothesisFor.push field?
       isExplicit := isExplicit.push bi.isExplicit
+      names := names.push field
+      types := types.push (if hypothesis then none else some declared)
       rest := body.instantiate1 b
-    return { name, value, binders, hypothesisFor, isHypothesis, isExplicit }
+    return { name, value, binders, hypothesisFor, isHypothesis, isExplicit, values, declared := names, types }
   go 0 (← inferType elim) none
+
+/-- What the text says of a case: the type of each of its binders, and what each target of the analysis is there. None
+for one of which it does not say. -/
+structure SaidCase where
+  types : Array (Option Expr) := #[]
+  values : Array (Option Expr) := #[]
+
+/-- What rule `k` of the eliminator applied in `elimApp` says of its case, whatever `elimApp` has for what the rule
+speaks of besides its `binders`: the values that the analysis is of give it, with their types, `of`, where they are
+known. -/
+def saidByRule (elimApp : Expr) (k : Nat) (binders : Array Expr) (of : Array (Option (Expr × Expr))) :
+    MetaM SaidCase := do
+  let elim := elimApp.getAppFn
+  let info ← getElimExprInfo elim
+  let some position := (← rulePositions elim info)[k]? | return {}
+  let (args, _) ← forallMetaTelescope (← inferType elim)
+  let alt ← altOf (mkAppN elim (args.extract 0 position)) k binders
+  for (target, value?) in (← explicitTargetPositions info).zip of do
+    let (some target, some (value, type)) := (args[target]?, value?) | continue
+    if ← isDefEq (← inferType target) type then discard <| isDefEq target value
+  let given (e : Expr) : MetaM (Option Expr) := do
+    let e ← instantiateMVars e
+    return if e.hasMVar then none else some e
+  return { types := ← alt.types.mapM (·.bindM given), values := ← alt.values.mapM given }
 
 /-- The name of the induction hypothesis for the field named `field`: `ihg` for `g`, and `ih`
 for a field the text does not name. -/
@@ -377,14 +409,17 @@ def ruleHead? (pattern : Syntax) (rule : Name) : Option (Syntax × Array Syntax)
     namesRule head.getId rule
   return (head, fields)
 
-/-- The names of `type`'s indices that are variables, in order, `.anonymous` for the others:
-`j`, `k` for `Tm B D j k`. -/
-def indexNamesOf (type : Expr) : MetaM (Array Name) := do
+/-- The indices of `type`: `j`, `k` for `Tm B D j k`. -/
+def indicesOf (type : Expr) : MetaM (Array Expr) := do
   let type ← whnfD type
   let some typeName := type.getAppFn.constName? | return #[]
   let some (.inductInfo info) := (← getEnv).find? typeName | return #[]
-  let indices := type.getAppArgs.extract info.numParams (info.numParams + info.numIndices)
-  indices.mapM fun i => do
+  return type.getAppArgs.extract info.numParams (info.numParams + info.numIndices)
+
+/-- The names of `type`'s indices that are variables, in order, `.anonymous` for the others:
+`j`, `k` for `Tm B D j k`. -/
+def indexNamesOf (type : Expr) : MetaM (Array Name) := do
+  (← indicesOf type).mapM fun i => do
     if i.isFVar then return (← i.fvarId!.getUserName) else return .anonymous
 
 /-- The names the index convention gives `alt`'s implicit fields: the name of the index each
@@ -547,10 +582,17 @@ partial def computationAltOf (elimApp : Expr) (shape : ComputationShape) (k : Na
       throwError "case {name} of the principle does not prove its motive"
     let concluded := conclusion.getAppArgs
     let some computed := concluded.back? | throwError "case {name} states no value"
+    let mut types := #[]
+    let mut rest := domain
+    for x in own do
+      let .forallE _ declared body _ ← whnf rest | throwError "case {name} binds less than the branch"
+      types := types.push (some declared)
+      rest := body.instantiate1 x
     return { name, value := computed, binders := own,
              hypothesisFor := own.map fun _ => none, isHypothesis := own.map fun _ => false,
              premises := binders, isExplicit := own.map fun _ => true,
-             values := concluded.pop, isComputation := true }
+             values := concluded.pop, isComputation := true,
+             declared := ← forallBoundedTelescope domain count fun xs _ => xs.mapM (·.fvarId!.getUserName), types }
   go 0 (← inferType elimApp.getAppFn) none
 
 /-- The identifiers of a pattern that may be its variables: not a dotted constructor, `.mk`, nor
@@ -692,6 +734,17 @@ def SimultaneousElim.ofRecursor (r : RecursorVal) : SimultaneousElim where
 
 instance : Coe RecursorVal SimultaneousElim := ⟨SimultaneousElim.ofRecursor⟩
 
+/-- The parameters that the types of the recursor `r` have in a `claim`, `∀ ys, p ys`, of a value of one of them, the
+first of `ys` that is one. None for a principle, whose parameters are its own. -/
+def SimultaneousElim.parametersOf? (r : SimultaneousElim) (claim : Expr) : MetaM (Option (Array Expr)) := do
+  unless r.ruleNames.isEmpty do return none
+  let some (.inductInfo info) := (← getEnv).find? r.name.getPrefix | return none
+  forallTelescope claim fun ys _ => ys.findSomeM? fun y => do
+    let type ← whnf (← inferType y)
+    unless type.getAppFn.constName?.any info.all.contains do return none
+    let parameters := type.getAppArgs.extract 0 r.numParams
+    return if parameters.any (·.hasAnyFVar (ys.contains <| .fvar ·)) then none else some parameters
+
 /-- How many values a simultaneous eliminator is on. -/
 def SimultaneousElim.numTargets (r : SimultaneousElim) : Nat := r.numIndices + 1
 
@@ -756,6 +809,14 @@ def splitConjunction (proof type : Expr) : Nat → MetaM (Array (Expr × Expr))
     return #[(a, mkApp3 (mkConst ``And.left) a b proof)] ++
       (← splitConjunction (mkApp3 (mkConst ``And.right) a b proof) b count)
 
+/-- What `e` is a part of, a side of a side of a conjunction, and the projections to it, outermost first, `true` for
+`And.right`. -/
+partial def projections (e : Expr) (path : List Bool := []) : Expr × List Bool :=
+  let e := e.consumeMData
+  if e.isAppOfArity ``And.left 3 then projections e.appArg! (path ++ [false])
+  else if e.isAppOfArity ``And.right 3 then projections e.appArg! (path ++ [true])
+  else (e, path)
+
 /-- The recursor's application a part of a simultaneous induction's goal is proved by, `arity` its
 arguments, and the projections around it, outermost first, `true` for `And.right`: the
 application itself, or `fun xs => (r … xs).1`, its part of what the recursor proves of each value
@@ -766,13 +827,8 @@ partial def partRecursor? (proof : Expr) (arity : Nat) : Option (Expr × List Bo
     match e.consumeMData with
     | .lam _ _ b _ => lambdas b (n + 1)
     | e => (e, n)
-  let rec projections (e : Expr) (path : List Bool) : Expr × List Bool :=
-    let e := e.consumeMData
-    if e.isAppOfArity ``And.left 3 then projections e.appArg! (path ++ [false])
-    else if e.isAppOfArity ``And.right 3 then projections e.appArg! (path ++ [true])
-    else (e, path)
   let (body, bound) := lambdas proof 0
-  let (core, path) := projections body []
+  let (core, path) := projections body
   let args := core.getAppArgs
   if !core.getAppFn.isConst || args.size != arity + bound then none
   else if (List.range bound).any (fun i => args[arity + i]! != .bvar (bound - 1 - i)) then none
@@ -836,14 +892,15 @@ def recursorRuleCtor (r : SimultaneousElim) (j : Nat) : MetaM Name := do
         | throwError "rule {j} of the recursor builds no constructor's value"
       return ctor
 
-/-- Rule `j` of the recursor `r` applied in `recApp`, with `binders`, the case's variables for
+/-- Rule `j` of the recursor `r` applied in `recApp`, with `own`, the case's variables for
 the rule's fields and induction hypotheses, the claims of each motive labelled as `labels` says:
 the value the case is for, which binders are induction hypotheses, for which field, and of which
 claim; read off the recursor's type with the motives variables. Where several claims concern one
 type, its motive their conjunction, a hypothesis of that motive is the conjunction, named for its
 field alone, and after the rule's binders come its parts, one for each claim, in order, each a
-hypothesis for the field and of its claim, `(h) for e` and `(i) for e` (`splitHypotheses`). -/
-partial def simultaneousAltOf (recApp : Expr) (r : SimultaneousElim) (j : Nat) (binders : Array Expr)
+hypothesis for the field and of its claim, `(h) for e` and `(i) for e` (`splitConjunction`): those of the
+variables `besides` that are defined so. -/
+partial def simultaneousAltOf (recApp : Expr) (r : SimultaneousElim) (j : Nat) (own besides : Array Expr)
     (labels : Array (Array Char)) : MetaM Alt := do
   let args := recApp.getAppArgs
   let firstMinor := r.numParams + r.numMotives
@@ -858,13 +915,11 @@ partial def simultaneousAltOf (recApp : Expr) (r : SimultaneousElim) (j : Nat) (
     if i < firstMinor + j then
       let some arg := args[i]? | throwError "the recursor is not applied to its rules"
       return ← go (i + 1) (body.instantiate1 arg) motives
-    let ruleCount ← forallTelescopeReducing domain fun ys _ => pure ys.size
-    let own := binders.extract 0 ruleCount
     let conclusion ← whnfR (← instantiateForall domain own)
     -- The rule's constructor, of whichever type it builds: the head of the value it concludes
     -- the motive of, as a recursor's rules list only its own type's; a principle's rule, its name.
-    let some value := conclusion.getAppArgs.back?
-      | throwError "rule {j} of the recursor states no value"
+    let values := conclusion.getAppArgs
+    let some value := values.back? | throwError "rule {j} of the recursor states no value"
     let some ctor := r.ruleNames[j]? <|> value.getAppFn.constName?
       | throwError "rule {j} of the recursor builds no constructor's value"
     -- A principle's hypotheses are for no single field: its recursive calls' arguments are not
@@ -874,11 +929,14 @@ partial def simultaneousAltOf (recApp : Expr) (r : SimultaneousElim) (j : Nat) (
     let mut isHypothesis := #[]
     let mut isExplicit := #[]
     let mut hypothesisClaim := #[]
+    let mut names := #[]
+    let mut types := #[]
     let mut rest := domain
-    -- The parts of the hypotheses of motives several claims share, after the rule's binders.
-    let mut parts : Array (Option Nat × Char) := #[]
+    -- The parts of the hypotheses of motives several claims share, after the rule's binders: each with the
+    -- hypothesis that it is a part of and its projections, then its field and its claim.
+    let mut parts : Array ((Expr × List Bool) × Option Nat × Char) := #[]
     for b in own do
-      let .forallE _ declared next bi ← whnfD rest
+      let .forallE name declared next bi ← whnfD rest
         | throwError "rule {ctor} of the recursor binds less than the case"
       let (claim?, field?) ← forallTelescopeReducing declared fun _ c => do
         let c ← whnfR c
@@ -891,18 +949,21 @@ partial def simultaneousAltOf (recApp : Expr) (r : SimultaneousElim) (j : Nat) (
       hypothesisFor := hypothesisFor.push field?
       hypothesisClaim := hypothesisClaim.push (if group.size == 1 then group[0]? else none)
       isExplicit := isExplicit.push bi.isExplicit
-      if group.size > 1 then parts := parts ++ group.map (field?, ·)
+      names := names.push name
+      types := types.push (if claim?.isSome then none else some declared)
+      if group.size > 1 then
+        parts := parts ++ group.mapIdx fun place label => ((b, partPath place group.size), field?, label)
       rest := next.instantiate1 b
-    for i in [own.size:binders.size] do
-      let (field?, label?) := match parts[i - own.size]? with
-        | some (field?, label) => (field?, some label)
-        | none => (none, none)
-      isHypothesis := isHypothesis.push label?.isSome
+    let mut binders := own
+    for (part, field?, label) in parts do
+      let some x ← besides.findM? fun x => return (← x.fvarId!.getValue?).map projections == some part | continue
+      binders := binders.push x
+      isHypothesis := isHypothesis.push true
       hypothesisFor := hypothesisFor.push field?
-      hypothesisClaim := hypothesisClaim.push label?
+      hypothesisClaim := hypothesisClaim.push (some label)
       isExplicit := isExplicit.push false
-    return { name := ctor, value, binders, hypothesisFor, isHypothesis, isExplicit,
-             hypothesisClaim }
+    return { name := ctor, value, binders, hypothesisFor, isHypothesis, isExplicit, values,
+             hypothesisClaim, motive? := motives.findIdx? (· == conclusion.getAppFn), declared := names, types }
   go 0 (← inferType recApp.getAppFn) #[]
 
 /-- The disjuncts of `p`: `a ∨ b ∨ c` is `a`, `b`, `c`. -/
@@ -954,15 +1015,18 @@ def newNamesOverConstants (items : Array Syntax) : TermElabM (Array Name) := do
 /-- What `Case …, where p and q` states of an inversion's case: premises of its rule, `p` and
 `q` (a premise that is a conjunction counting as its conjuncts), each matched with one of
 `known` (the case's hypotheses, in any order, each at most once) once the names they use that
-are not in scope are bound to values the case knows, as `σ`. Returns the names to give those
-values, or an error if the case does not know a stated premise. A book states the premises it
+are not in scope are bound to values that the case introduces, as `σ`, which are among `own`: a
+name new in the text is no second name of a variable that it has. Returns the names to give those
+values, or an error if the case does not know a stated premise. The names `taken` are not new either, though no
+variable of the context has them. A book states the premises it
 uses; which binders of a rule are premises rather than data is not decidable from their types,
 a derivation in `Type` being typed as data is. With `whole`, as for a computation's case, each
 premise is matched whole, a condition as its definition tests it, `xs = [] ∧ G' = G` one; and an
 equality the branch tests that Lean's principle has substituted away, `written = stored`, is known
 if its two sides are one value of the case once the other premises have named them. -/
-def premiseNames (statedItems : Array Syntax) (known : Array Expr)
-    (labels : Array (Option Name) := #[]) (whole := false) : TermElabM (Array (FVarId × Name)) := do
+def premiseNames (statedItems : Array Syntax) (known own : Array Expr)
+    (labels : Array (Option Name) := #[]) (whole := false) (taken : Array Name := #[]) :
+    TermElabM (Array (FVarId × Name)) := do
   let some stated := statedItems[0]? | return #[]
   let saved ← saveState
   -- A new name a constant also has, as Mathlib's `hidden`, is bound before the others.
@@ -1002,9 +1066,16 @@ def premiseNames (statedItems : Array Syntax) (known : Array Expr)
   -- new name standing for a value the case introduces: in the proof term, the case also holds
   -- the inverted derivation itself, its statement unified, as `EnvTy (v :: ρ) (τ :: Γ)`, which
   -- `EnvTy ρ' Γ'` would match with ρ' standing for `v :: ρ`.
-  let namesValues : TermElabM Bool := mvars.allM fun m => do
+  -- A variable of the case that the proof binds again is defined, where the validator reads the text's words, as the one
+  -- that is there for it, and that is what the name stands for.
+  let valueOf (m : Expr) : TermElabM Expr := do
     let m ← instantiateMVars m
-    return m.isMVar || m.isFVar
+    unless m.isFVar && !own.contains m do return m
+    let value ← whnfCore m
+    return if value.isFVar then value else m
+  let namesValues : TermElabM Bool := mvars.allM fun m => do
+    let m ← valueOf m
+    return m.isMVar || (m.isFVar && own.contains m)
   -- A premise shown with its new names, not the metavariables they stand for here.
   let shown (c : Expr) : TermElabM Expr := do
     let c ← instantiateMVars c
@@ -1053,13 +1124,15 @@ def premiseNames (statedItems : Array Syntax) (known : Array Expr)
   catch e =>
     saved.restore
     throw e
-  let values ← mvars.mapM instantiateMVars
+  let values ← mvars.mapM valueOf
   saved.restore
   let mut renames := #[]
   for (value, name) in values.zip names do
     unless value.isFVar do
       throwErrorAt stated m!"{name} stands for{indentExpr value}\nwhich is not a value the \
         case introduces; write it out"
+    if taken.contains name then
+      throwErrorAt stated m!"the text has something called {name} already, so that it names no value of the case"
     renames := renames.push (value.fvarId!, name)
   return renames ++ labelled
 
@@ -1070,12 +1143,12 @@ pattern's; a name new in a premise names the value it stands for (`premiseNames`
 rule's index; a premise's clause names the hypothesis; and an induction hypothesis for a field so
 named is named after it, `(b) for ho` or `ihho`. -/
 def fieldPremiseNames (stated : Array Syntax) (labels : Array (Option Name)) (alt : Alt)
-    (names : Array Name) : TermElabM (Array Name) := do
+    (names : Array Name) (taken : Array Name := #[]) : TermElabM (Array Name) := do
   let lctx := (alt.binders.zip names).foldl (init := ← getLCtx) fun l (b, n) =>
     if n.isAnonymous || !b.isFVar then l else l.setUserName b.fvarId! n
   withLCtx lctx (← getLocalInstances) do
     let known ← alt.binders.filterM fun b => return (← isProp (← inferType b))
-    let renames ← premiseNames stated known labels
+    let renames ← premiseNames stated known alt.binders labels (taken := taken)
     let mut result := names
     for (fvarId, name) in renames do
       if let some i := alt.binders.findIdx? (·.fvarId! == fvarId) then
@@ -1121,26 +1194,454 @@ def citedHypothesis? (field? : Option Name) : MetaM (Option LocalDecl) := do
     if let some ih := hypotheses.find? (·.userName == `ih) then return some ih
     if hypotheses.size == 1 then return hypotheses[0]? else return none
 
+/-! ## What a proof binds again
+
+The kernel checks a proof without the names of its binders, so in a proof those names say nothing. Between an
+analysis and the text that goes on in its cases, a proof binds variables that no sentence introduces: a rule's
+fields, and again, by functions that it applies to them, the variables and facts that the analysis restates. Were
+such a variable known by the proof's name for it, a proof could give one variable the name of another, and a
+sentence would be read of what it does not speak of. So it is known by the name of what the proof applies the
+function to, or by one that a rule or the text gives it, and else by one that no text can write (`Way`). -/
+
+/-- A premise of an eliminator, `∀ ys, motive v`, where the eliminator proves `motive t` or, as a recursor of several
+types does, an instance of another motive. -/
+structure Premise where
+  /-- How many variables `ys` the premise binds. -/
+  own : Nat
+  /-- Each target `t`, by its position among the arguments, with its value `v` in this premise, a function of
+  the arguments before the premise and of `ys`. A premise of another motive says none. -/
+  values : Array (Nat × Expr) := #[]
+  /-- Which argument is the motive, if the premise is of the one that the eliminator proves. What the eliminator is applied
+  to after its own arguments, it passes on to such a premise, after `ys` (`passedOn`), and nothing to one of another
+  motive. -/
+  motive? : Option Nat := none
+
+/-- What proves a statement by an equation of it and another, the argument before the one that proves the other. -/
+def casts : Array Name := #[``Eq.mp, ``Eq.mpr, ``cast]
+
+/-- Whether argument `i` of the eliminator `head` is one of several motives: of a recursor by what Lean records of it, and of
+a principle that a text cites as the reader has it (`SimultaneousElim.ofPrinciple`). The type of another argument says
+nothing of this, since a type can speak of a statement and a proof of it, both its parameters. -/
+def isMotive (head : Expr) (i : Nat) : MetaM Bool := do
+  let some name := head.constName? | return false
+  let elim? : Option SimultaneousElim ← match (← getEnv).find? name with
+    | some (.recInfo r) => pure (some r)
+    | _ => try some <$> SimultaneousElim.ofPrinciple name catch e => do Unanswered.rethrow e; pure none
+  return elim?.any fun elim => elim.numParams ≤ i && i < elim.numParams + elim.numMotives
+
+/-- Of which arguments of `head` the types of its other arguments speak, if it is a recursor, what Lean makes of one, or a
+`noConfusion`: the parameters and the indices of the values that it takes apart, or the parts of two values that it
+compares. -/
+def spokenOf (head : Expr) : MetaM (Array Nat) := do
+  let some name := head.constName? | return #[]
+  let env ← getEnv
+  unless isRecCore env name || isAuxRecursor env name || isNoConfusion env name do return #[]
+  forallTelescope (← inferType head) fun xs _ => do
+    let types ← xs.mapM (inferType ·)
+    return (Array.range xs.size).filter fun i => types.any (·.containsFVar xs[i]!.fvarId!)
+
+/-- The premise that argument `i` of `head` proves, if it proves one: what it concludes is what `head`
+concludes, but for the values, or an instance of another of the motives (`isMotive`), or the statement that `head` casts
+(`casts`). `Eq.ndrec`, `Or.elim`, a `match` and the marks of ArtaReader's rules are eliminators in this sense. -/
+def premise? (head : Expr) (i : Nat) : MetaM (Option Premise) := do
+  if casts.any head.isConstOf then return if i == 3 then some { own := 0 } else none
+  forallTelescope (← inferType head) fun xs conclusion => do
+    let some x := xs[i]? | return none
+    forallTelescopeReducing (← inferType x) fun ys claim => do
+      let claim := zetaHead claim
+      let some motive := xs.idxOf? conclusion.getAppFn | return none
+      let some claimed := xs.idxOf? claim.getAppFn | return none
+      unless claimed == motive do return if ← isMotive head claimed then some { own := ys.size } else none
+      let mut values := #[]
+      for (target, value) in conclusion.getAppArgs.zip claim.getAppArgs do
+        let some t := xs.idxOf? target | continue
+        values := values.push (t, ← mkLambdaFVars (xs.extract 0 i ++ ys) value)
+      return some { own := ys.size, values, motive? := some motive }
+
+/-- What the next variable of a proof stands for: what the proof is applied to there, or a variable of the rule whose
+premise it proves, the argument that was entered as number `premise` (`Way.premises`). -/
+inductive Awaited where
+  | argument (e : Expr)
+  | own (premise : Nat)
+  deriving BEq
+
+/-- Those of `arguments`, what the next variables of a proof of `motive t` stand for, that the next variables of a proof of
+`motive v` stand for, whatever the values `t` and `v`: as many as the motive binds before it has a value. What it binds only
+for some values, as `fun p => p` does, may be bound in another order in a value that is equal to the first. -/
+def passedOn (motive : Expr) (arguments : List Awaited) : MetaM (List Awaited) := do
+  if arguments.isEmpty then return []
+  forallTelescopeReducing (← inferType motive) fun targets _ =>
+    forallTelescopeReducing (motive.beta targets) fun ys _ => return arguments.take ys.size
+
+/-- The variable that `e` is, at most cast along an equation of types, as a step restates a hypothesis. -/
+partial def castVariable? (e : Expr) : Option FVarId :=
+  let e := e.consumeMData
+  if e.isAppOfArity ``Eq.mp 4 || e.isAppOfArity ``id 2 || e.isAppOfArity ``Rule.restated 2 then
+    castVariable? e.appArg!
+  else e.fvarId?
+
+/-- The fact that `proof` specializes, as `h 0 rfl` and `fun x => h x rfl` specialize `h`. -/
+partial def specializedFact? (proof : Expr) : Option FVarId :=
+  match proof.consumeMData with
+  | .lam _ _ body _ => specializedFact? body
+  | proof => (castVariable? proof).orElse fun _ => castVariable? proof.getAppFn
+
+/-- An argument of an application that is entered on the way (`Way`). If it proves a premise of an eliminator, `own`
+are the variables of its rule that are bound, and `values` what each target of the eliminator is there, a function of
+them. The premise can be a case of the analysis (`ofRule`), or what a constructor's being injective gives of an equation
+of such a case (`injected`). Its variables can be parts of what is made of a reason of the text's (`Way.reasons`). -/
+structure EnteredPremise where
+  own : Array Expr := #[]
+  values : Array (Expr × Expr) := #[]
+  ofRule := false
+  injected := false
+  ofReason := false
+
+/-- A case of an analysis, for which of the variables there stand for something else. Lean's `cases` replaces a variable
+by an equation that the case binds between a value taken apart and what the rule makes of it, or by one that follows
+of their parts. A proof can cast along others, `b = b`, say, or `2 * n - a = b`, and take a number of the case apart
+itself. That replaces nothing: else the proof would say which of the case's numbers have no name there. -/
+structure RuleCase where
+  /-- What is taken apart, the value and the indices of its type, each with what the rule makes of it, once the
+  variables of the rule are bound. -/
+  values : Array (Expr × Expr) := #[]
+  /-- The variables that prove such equations. -/
+  equations : Array Expr := #[]
+
+/-- The letters of the name of a variable that the text does not name. A justification finds what ArtaReader
+generated by the letters it writes (`Hygiene.findGenerated?`), so no text can write these. -/
+private def unnamedLetters : Name := .num `unnamed 1
+
+/-- The name of a variable that the text does not name: never the proof's name for it. -/
+def unnamed : MetaM Name := Hygiene.internalName unnamedLetters
+
+/-- Whether `name` is one that the text does not have, `unnamed`'s. -/
+def isUnnamed (name : Name) : Bool := name.eraseMacroScopes == unnamedLetters
+
+/-- The context `here` of a case as the text has it, where an analysis that stands in `outer` takes the variables `apart`
+apart. None of these has its name there, nor has what the proof binds for it: a variable of the case can have it. Each
+other name stays with the variable or the fact that has it in `outer`, whatever the proof does with that, but for `this`,
+which is the latest fact. Returns also the names that nothing has in the case, as the proof has dropped what had them: the
+case gives them to nothing either. -/
+def asNamed (outer : LocalContext) (apart : Array FVarId) (here : LocalContext) : LocalContext × Array Name := Id.run do
+  let left := apart.foldl (·.erase ·) outer
+  let mut (here, missing) := (here, #[])
+  for d in outer do
+    let name := d.userName
+    -- Each name once, at the variable that has it in `outer`.
+    let hasIt := (outer.findFromUserName? name).any (·.fvarId == d.fvarId)
+    if isUnnamed name || name == `this || !hasIt then continue
+    let meant? := left.findFromUserName? name
+    let means (h : LocalDecl) : Bool :=
+      if outer.contains h.fvarId then meant?.any (·.fvarId == h.fvarId) else !apart.contains d.fvarId
+    repeat
+      let some h := here.findFromUserName? name | break
+      if means h then break
+      here := here.setUserName h.fvarId unnamedLetters
+    if meant?.isSome && (here.findFromUserName? name).isNone then missing := missing.push name
+  return (here, missing)
+
+/-- What Lean's `cases`, by which the elaborator takes a derivation apart, leaves where it takes apart one of `type`: for
+each rule of `info`, what `read` finds in the goal of its case, or none if it leaves none, as the values there cannot
+be. -/
+def casesLeft {α : Type} (info : InductiveVal) (type : Expr) (read : MVarId → MetaM α) :
+    TermElabM (Array (Option α)) := do
+  let derivation ← mkFreshUserName `derivation
+  withLocalDeclD derivation type fun _ => do
+    let goal ← mkFreshExprMVar (mkConst ``True)
+    let cases ← Tactic.run goal.mvarId! do
+      Tactic.evalTactic (← `(tactic| cases $(mkIdent derivation):ident))
+    let rules ← cases.toArray.mapM fun case => do
+      let tag := (← case.getTag).eraseMacroScopes
+      let some k := info.ctors.findIdx? fun rule => !tag.isAnonymous && rule.getString! == tag.getString!
+        | throwError "the cases of{indentExpr type}\nleave a goal, {tag}, that is none of its rules'"
+      return (k, case)
+    (Array.range info.ctors.length).mapM fun k => do
+      (rules.find? (·.1 == k)).mapM fun (_, case) => case.withContext (read case)
+
+/-- For each rule of `info`, the variables of `type` that are gone in its case where a derivation of `type` is taken apart
+(`casesLeft`). None if that fails. -/
+def variablesReplaced? (info : InductiveVal) (type : Expr) : TermElabM (Option (Array (Array FVarId))) := do
+  -- Lean binds again, by its name, what depends on a variable that it replaces, so each has a name of its own here.
+  let xs ← (collectFVars {} type).fvarIds.mapM fun x => return (x, ← mkFreshUserName `x)
+  let marked := xs.foldl (init := ← getLCtx) fun lctx (x, name) => lctx.setUserName x name
+  try
+    let left ← withLCtx' marked <| casesLeft info type fun _ => do
+      let lctx ← getLCtx
+      return xs.filterMap fun (x, name) => if (lctx.findFromUserName? name).isNone then some x else none
+    return some (left.map (·.getD #[]))
+  catch e => do
+    Unanswered.rethrow e
+    return none
+
+/-- `lctx` where the text calls the variable `x` `name`. A variable that the proof binds after `x` has that name no
+more. -/
+def naming (lctx : LocalContext) (x : FVarId) (name : Name) : LocalContext :=
+  let later (d : LocalDecl) : Bool := d.userName == name && (lctx.find? x).any (·.index < d.index)
+  let lctx := lctx.foldl (init := lctx) fun lctx d => if later d then lctx.setUserName d.fvarId unnamedLetters else lctx
+  lctx.setUserName x name
+
+/-- The way from an analysis down to where its text goes on, past the binders of the proof. -/
+structure Way where
+  /-- The context where the analysis is, for the variables that its cases are read without. -/
+  outer : LocalContext
+  /-- The variables bound on the way. -/
+  bound : Array Expr := #[]
+  /-- What the next variables stand for, in order. -/
+  awaiting : List Awaited := []
+  /-- What the proof has on the way for a variable, and binds none for (`Way.into`). -/
+  dropped : List Awaited := []
+  /-- The arguments entered, outermost first. -/
+  premises : Array EnteredPremise := #[]
+  /-- What a variable is here: the one bound again for it, or its value in the case. -/
+  now : Array (Expr × Expr) := #[]
+  /-- The variables that a premise gives a value, with those that stood for one and those that one stood for. -/
+  replaced : Array Expr := #[]
+  /-- The case that the way is in, if it is in one (`Way.intoCase`). -/
+  case? : Option RuleCase := none
+  /-- The proofs of several equations together that a text gives as its one reason for them (`Accounted.substitution`), and
+  the variables bound on the way that are made of such a proof. -/
+  reasons : Array Expr := #[]
+
+/-- What `e` is here. -/
+def Way.here (way : Way) (e : Expr) : Expr :=
+  e.replaceFVars (way.now.map (·.1)) (way.now.map (·.2))
+
+/-- The way where `x`, if it is a variable, is `value`. -/
+def Way.knowing (way : Way) (x value : Expr) : Way :=
+  if !x.isFVar || way.now.any (·.1 == x) then way else
+  let value := way.here value
+  { way with now := (way.now.map fun (y, v) => (y, v.replaceFVar x value)).push (x, value) }
+
+/-- The way once the variables of the rule whose premise was entered as number `k` are bound, if they are: each target has
+its value. -/
+def Way.settled (way : Way) (k : Nat) : Way :=
+  match way.premises[k]?, way.awaiting.contains (.own k) with
+  | none, _ | _, true => way
+  | some premise, false =>
+    let values := premise.values.map fun (target, value) => (target, value.beta premise.own)
+    let way := { way with
+      premises := way.premises.modify k ({ · with values := #[] })
+      case? := if premise.ofRule then some { values } else way.case? }
+    values.foldl (init := way) fun way (target, value) =>
+      let now := way.here target
+      let alike := (way.now.filter (·.2 == now)).map (·.1)
+      { way.knowing now value with replaced := way.replaced ++ #[target, now] ++ alike }
+
+/-- The variable bound on the way that `x` is here, none if a premise replaced it by a value. -/
+def Way.variable? (way : Way) (x : Expr) : Option Expr :=
+  let here := way.here x
+  if way.replaced.contains x || !way.bound.contains here then none else some here
+
+/-- The variables that a rule binds, where `inner` is the way on from `way` into the premise of that rule and further.
+A proof can bind others there, before them, among them and after them, which are not the rule's. -/
+def Way.ruleOwn (way inner : Way) : Array Expr :=
+  (inner.premises[way.premises.size]?.map (·.own)).getD #[]
+
+/-- The variables bound on the way on from `way`, `inner`, of which the text knows: those of the rule entered, in the
+rule's order, and then those of the text that are bound again there, in the text's. A proof can bind them again in
+another. -/
+def Way.knownIn (way inner : Way) : Array Expr :=
+  let again := inner.outer.foldl (init := #[]) fun again d =>
+    if isUnnamed d.userName || !inner.now.any (·.1 == d.toExpr) then again else again.push d.toExpr
+  (way.ruleOwn inner ++ again).foldl (init := #[]) fun known x =>
+    match inner.variable? x with
+    | some y => if known.contains y || way.bound.contains y then known else known.push y
+    | none => known
+
+/-- The name by which the text means the variable `x`, here or, if `x` is not in scope here, where the
+analysis is; none if a later variable has it, or one that has been named since the analysis. -/
+def Way.nameOf? (way : Way) (x : FVarId) : MetaM (Option Name) := do
+  let here ← getLCtx
+  let inScope := here.contains x
+  let some d := (if inScope then here else way.outer).find? x | return none
+  let meantIn (scope : LocalContext) : MetaM (Option LocalDecl) :=
+    if Hygiene.isGenerated d.userName then
+      withLCtx' scope <| Hygiene.findGenerated? d.userName.eraseMacroScopes
+    else pure (scope.findFromUserName? d.userName)
+  let (meantHere?, meantOutside?) := (← meantIn here, ← meantIn way.outer)
+  let known := if inScope then meantHere?.any (·.fvarId == x)
+    else meantOutside?.any (·.fvarId == x) && meantHere?.all (way.outer.contains ·.fvarId)
+  return if known then some d.userName else none
+
+/-- Whether `e` is made of a reason of the text's (`Way.reasons`). -/
+def Way.ofReason (way : Way) (e : Expr) : Bool :=
+  !way.reasons.isEmpty && (e.find? way.reasons.contains).isSome
+
+/-- The way past the variable `x`, which can be made of a reason of the text's, as what it stands for is. -/
+def Way.past (way : Way) (x : Expr) (ofReason := false) : Way :=
+  { way with bound := way.bound.push x, reasons := if ofReason then way.reasons.push x else way.reasons }
+
+/-- Whether `proof` is an equation of the case (`RuleCase`), turned round perhaps, or taken for one of the other kind. -/
+partial def Way.provesEquation (way : Way) (proof : Expr) : Bool :=
+  let proof := proof.consumeMData
+  let same := #[(``Eq.symm, 4), (``HEq.symm, 5), (``eq_of_heq, 4), (``heq_of_eq, 4), (``Nat.succ.inj, 3)]
+  if same.any fun (name, arity) => proof.isAppOfArity name arity then way.provesEquation proof.appArg!
+  else way.case?.any (·.equations.contains proof)
+
+/-- Whether a variable of the type `type` that stands here for `argument` proves an equation of the case: one between a
+value taken apart and what the rule makes of it, or one that did so before a variable in it was replaced. A fact of the
+case is no value for being a proof of what a value proves. -/
+def Way.equates (way : Way) (argument type : Expr) : MetaM Bool := withoutProofIrrelevance do
+  let some { values, .. } := way.case? | return false
+  let sides? := (type.eq?.map fun (_, a, b) => (a, b)) <|> (type.heq?.map fun (_, a, _, b) => (a, b))
+  let some (a, b) := sides? | return false
+  if way.provesEquation argument then return ← isDefEq (way.here type) (way.here (← inferType argument))
+  let (a, b) := (way.here a, way.here b)
+  values.anyM fun (value, made) => do
+    let (value, made) := (way.here value, way.here made)
+    (isDefEq a value <&&> isDefEq b made) <||> (isDefEq a made <&&> isDefEq b value)
+
+/-- The way where `x` proves an equation of the case. -/
+def Way.equating (way : Way) (x : Expr) : Way :=
+  { way with case? := way.case?.map fun case => { case with equations := case.equations.push x } }
+
+/-- The name for a variable of the type `type` that stands here for `argument`, none if the text has none for
+it, and the way past that variable once it is bound. A name of the text's means the same thing after as before,
+so only what `argument` is, at most cast, can have it: a variable's name, that variable, and a fact's, also what
+the proof specializes that fact to. A variable that has a value here already, or stands here for itself already,
+gives its name to nothing more. -/
+def Way.again (way : Way) (argument type : Expr) : MetaM (Option Name × (Expr → Way)) := do
+  let ofReason := way.ofReason argument
+  match castVariable? argument with
+  | some y =>
+    if way.now.any (·.1 == .fvar y) then return (none, way.past (ofReason := ofReason))
+    return (← way.nameOf? y, fun x => (way.knowing (.fvar y) x).past x ofReason)
+  | none =>
+    let name? ← match specializedFact? argument with
+      | some y => if (← isProp type) && (← isProof (.fvar y)) then way.nameOf? y else pure none
+      | none => pure none
+    return (name?, way.past (ofReason := ofReason))
+
+/-- The name of the variable of the type `type` that a `fun` of the proof binds here, and the way past it once it
+is bound. One of which nothing says what it stands for can be made of a reason, if there is one. -/
+def Way.function (way : Way) (type : Expr) : MetaM (Name × (Expr → Way)) := do
+  match way.awaiting with
+  | [] => return (← unnamed, way.past (ofReason := !way.reasons.isEmpty))
+  | .own k :: awaiting =>
+    return (← unnamed, fun x =>
+      let premises := way.premises.modify k fun premise => { premise with own := premise.own.push x }
+      let way := if way.premises[k]?.any (·.injected) then way.equating x else way
+      let ofReason := way.premises[k]?.any (·.ofReason)
+      ({ way with awaiting, premises }.settled k).past x ofReason)
+  | .argument argument :: awaiting =>
+    let equates ← way.equates argument type
+    let (name?, past) ← { way with awaiting }.again argument type
+    return (← name?.getDM unnamed, fun x => if equates then (past x).equating x else past x)
+
+/-- The variable of the text that a `let` of the proof, called `name` there, defines again here as `value`: an
+induction defines one again in each case, as what it is there. None if the text has given the name to another since,
+or if the variable is a value here, as the one is that a case analysis is of. -/
+def Way.defined? (way : Way) (name : Name) (value : Expr) : MetaM (Option Expr) := do
+  let some d := way.outer.findFromUserName? name | return none
+  let now := way.here d.toExpr
+  let given := ((← getLCtx).findFromUserName? name).any fun h => !way.outer.contains h.fvarId && h.toExpr != now
+  let some expected := if now == d.toExpr then d.value?.map way.here else some now | return none
+  if given || !now.isFVar then return none
+  return if value == expected || (← isDefEq value expected) then some d.toExpr else none
+
+/-- The name of the variable that a `let` of the proof, called `name` there, binds here to `value`, and the way
+past it once it is bound: that of the variable that it defines again (`Way.defined?`), and no other. -/
+def Way.definition (way : Way) (name : Name) (value : Expr) : MetaM (Name × (Expr → Way)) := do
+  let ofReason := way.ofReason value
+  let some defined ← way.defined? name value | return (← unnamed, way.past (ofReason := ofReason))
+  let others := way.now.filter fun (x, _) => x != defined
+  return (name, fun x => { way with now := others.push (defined, x) }.past x ofReason)
+
+/-- The variables that `e` is made of here, and those in `found`: the ones in it and, for each of these that is bound on
+the way, the ones in its definition, in what it is here and in what it stands for. -/
+partial def Way.madeOf (way : Way) (lctx : LocalContext) (e : Expr) (found : FVarIdSet := {}) : FVarIdSet :=
+  (collectFVars {} e).fvarIds.foldl (init := found) fun found x =>
+    if found.contains x || !way.bound.contains (.fvar x) then found.insert x else
+    let same := way.now.filterMap fun (y, value) =>
+      if y == .fvar x then some value else if value == .fvar x then some y else none
+    let defined? := (lctx.find? x).bind (·.value?)
+    (same ++ defined?.toArray).foldl (init := found.insert x) fun found e => way.madeOf lctx e found
+
+/-- Whether the eliminator applied in `app` replaces `target`, which it gives the value `value`. In a case of an
+analysis it replaces a variable only if it substitutes by an equation of the case (`RuleCase`), and only by a value that
+is not made of the variable itself: `b = b` replaces no b. -/
+def Way.replaces (way : Way) (app target value : Expr) : MetaM Bool := do
+  let (true, .fvar x) := (way.case?.isSome, way.here target) | return true
+  let substitutes := app.isAppOf ``Eq.ndrec || app.isAppOf ``Eq.rec
+  return substitutes && app.getAppArgs[5]?.any way.provesEquation && !(way.madeOf (← getLCtx) value).contains x
+
+/-- The way into argument `i` of the application `app`. An argument that proves no premise, and is not cast
+along an equation between two instances of one statement, is applied to nothing that is known, and one that is, to
+what that statement passes on (`passedOn`). A variable of a rule is bound by the function that proves the rule's
+premise, and by none that stands inside another application there. But where a constructor's being injective gives several
+equations, Lean's `cases` substitutes by each before it binds the next. The argument can be a case of the analysis, `ofRule`
+(`Way.intoCase`).
+
+The head of `app` takes as many arguments as its type says. What comes after them, in `app` or on the way, is for what the
+argument proves, if that is what the head concludes, and what is not passed on is dropped (`Way.dropped`). -/
+def Way.into (way : Way) (app : Expr) (i : Nat) (ofRule := false) : MetaM Way := do
+  let args := app.getAppArgs
+  let all := args.toList.map .argument ++ way.awaiting
+  let given := all.takeWhile fun
+    | .argument _ => true
+    | .own k => way.premises[k]?.any (·.injected)
+  let arity := (← inferType app.getAppFn).getForallArity
+  let passing (passed : List Awaited) : Way :=
+    { way with awaiting := passed, dropped := way.dropped ++ all.drop (arity + passed.length) }
+  if (app.isAppOf ``Eq.mpr || app.isAppOf ``Eq.mp) && i == 3 && args[2]!.isAppOfArity ``congrArg 6 then
+    return passing (← passedOn args[2]!.getAppArgs[4]! (given.drop arity))
+  let k := way.premises.size
+  let ofReason := (args.eraseIdx! i).any way.ofReason
+  let enter (premise : EnteredPremise) (own : Nat) (way : Way) : Way :=
+    { way with
+      awaiting := List.replicate own (Awaited.own k) ++ way.awaiting
+      premises := way.premises.push { premise with ofRule, ofReason } }.settled k
+  let some head := app.getAppFn.constName? | return enter {} 0 (passing [])
+  let some premise ← premise? app.getAppFn i | return enter {} 0 (passing [])
+  let values := premise.values.filterMap fun (t, value) => match given[t]? with
+    | some (.argument target) => some (target, value.beta (args.extract 0 i))
+    | _ => none
+  let values ← if ofRule then pure values else values.filterM fun (target, value) => way.replaces app target value
+  let within ← match premise.motive? with
+    | some motive => passing <$> passedOn args[motive]! (given.drop arity)
+    -- A premise of another motive has no part in what the head concludes, nor in what that is applied to.
+    | none => pure (if casts.contains head then passing [] else { way with awaiting := [] })
+  let injects := isNoConfusion (← getEnv) head || head == ``Nat.Internal.elimOffset
+  let injected := injects && i != 0 && args[i - 1]?.any way.provesEquation
+  return enter { values, injected } premise.own within
+
+/-- The way into the case of a rule that argument `i` of the analysis `app` proves. -/
+def Way.intoCase (way : Way) (app : Expr) (i : Nat) : MetaM Way :=
+  { way with case? := some {} }.into app i (ofRule := true)
+
+/-- The parts of the application `app` in which its proof can go on, the function first, each with the way into
+it. -/
+def Way.parts (way : Way) (app : Expr) : Array (MetaM Way × Expr) :=
+  let (function, args) := (app.getAppFn.consumeMData, app.getAppArgs)
+  let aside (parts : Array Expr) := parts.map fun part => (pure { way with awaiting := [] }, part)
+  let applied (args : Array Expr) : MetaM Way := pure { way with awaiting := args.toList.map .argument ++ way.awaiting }
+  match function with
+  -- `(fun P => P) k`, which a rule's equation between two values without fields leaves, is `k`.
+  | .lam _ _ (.bvar 0) _ =>
+    #[(applied (args.extract 1 args.size), args[0]!)] ++ aside (args.extract 1 args.size)
+  | .lam .. | .letE .. => #[(applied args, function)] ++ aside args
+  | _ => args.mapIdx fun i arg => (way.into app i, arg)
+
 end Arta.Cases
 
 namespace Arta
 
 open Lean
 
-/-- The names `In each case` gives a case's binders where the text names none, from the names
-`binderNames` the case gives them: a field its rule's own name, if no other field of the case
+/-- The names `In each case` gives a case's binders where the text names none: a field the name that
+its rule declares for it, if no other field of the case
 has that name and no fact in scope (`inScope`), as `n` of ℕ's `n + 1`, but neither `a` of
 `mul a✝ a✝¹`; each induction hypothesis after its named field, `ihn`, and one for no field `ih`,
 as a `Case` names it (`patternNames?`); anonymous otherwise. -/
-def defaultCaseNames (alt : Cases.Alt) (binderNames : Array Name) (inScope : Name → Bool) :
-    Array Name :=
-  let base := binderNames.map (·.eraseMacroScopes)
+def defaultCaseNames (alt : Cases.Alt) (inScope : Name → Bool) : Array Name :=
+  let base := (Array.range alt.binders.size).map fun i => (alt.declared[i]?.getD .anonymous).eraseMacroScopes
   let isHypothesis (i : Nat) := alt.isHypothesis[i]?.getD false || (alt.hypothesisFor[i]?.join).isSome
   let fieldName (i : Nat) : Name :=
     let n := base[i]!
     let alike := (List.range base.size).filter fun j => !isHypothesis j && base[j]! == n
     if n.isAnonymous || isHypothesis i || alike.length > 1 || inScope n then .anonymous else n
-  (List.range binderNames.size).toArray.map fun i =>
+  (Array.range base.size).map fun i =>
     match alt.hypothesisFor[i]?.join with
     | some j =>
       let field := fieldName j

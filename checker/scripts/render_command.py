@@ -37,6 +37,7 @@ from render.site import PageInput, PresentationOptions  # noqa: E402
 
 COMMAND: Final = "arta-lean render"
 FRONT_PAGE: Final = PurePosixPath("index.html")
+INCONCLUSIVE: Final = 3  # the exit code of a check that ends without a verdict
 
 
 class Stop(Exception):
@@ -279,7 +280,8 @@ def _pages(chapters: Sequence[Chapter], asked: Request, *, in_book: bool) -> tup
             ended = how
         except (Refused, ValueError) as error:
             if isinstance(error, Refused):
-                ended = "no answer" if isinstance(error, NoAnswer) else "refused"
+                ended = "no answer" if isinstance(error, NoAnswer) else \
+                    "no verdict" if error.code == INCONCLUSIVE else "refused"
             later = len(chapters) - number
             rest = "" if later == 0 else "The later chapter was not checked. " if later == 1 else \
                 f"The {later} later chapters were not checked. "

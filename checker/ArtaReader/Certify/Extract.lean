@@ -2,6 +2,7 @@ import Lean
 import ArtaReader.Budget
 import ArtaReader.Rules
 import ArtaReader.Cases
+import ArtaReader.Accounted
 import ArtaReader.Certify.Erase
 import ArtaSemantics.Embed
 
@@ -409,18 +410,24 @@ partial def walk (e : Expr) : ExtractM Node := do
   modify (·.push { node, source := e, levels := s.levels, glue := s.glue, lctx, localInstances })
   return node
 
-/-- Read `e`. -/
+/-- Read `e`. A part of the proof that no sentence gives, a case that the text leaves out for one, is refused where it is
+opened (`Accounted`): in the skeleton it would be data, which the checker compares with no text. -/
 partial def walkCore (e : Expr) : ExtractM Node := do
+  let accounted : ExtractM Unit := do
+    if let some what ← Accounted.unaccounted? e (substitutions? := none) then refuse what
   if let some (r, a) := ruleApp? e then
     -- A restated hypothesis's proof is part of the proof that uses it.
     if r == ``Rule.restated && !mentionsRules e then return ← leaf e
+    accounted
     return ← walkRule e r a
   -- A justification may bind, as `set` does; only rules make a node.
   if !mentionsRules e then return ← leaf e
   match e with
   | .letE .. => walkLet e
   | .lam .. => walkUnder e #[]
-  | e => walkGlued e
+  | e => do
+    accounted
+    walkGlued e
 
 /-- A justification: a term no rule's application is read in. -/
 partial def leaf (e : Expr) : ExtractM Node := do
@@ -915,11 +922,6 @@ partial def isDefinition (e : Expr) : Bool :=
     b.isAppOfArity ``Rule.definedAs 6 && b.getArg! 1 == .bvar 0
   | _ => false
 
-/-- Whether `x` is a second mark, where a case's text begins once restated (`Rule.reduced`) or
-unified at its indices (`Rule.unified`). -/
-partial def isSecondMark (x : Expr) : Bool :=
-  x.isAppOfArity ``Rule.reduced 2 || x.isAppOfArity ``Rule.unified 2
-
 /-- Rebind the exact closed hypothesis markers that native validation exposes at a reduced
 case. Each path segment retains its original marked proof; embedding substitutes the fresh
 variable back to that value, so neither a fabricated binding nor an erased marker can pass. -/
@@ -958,7 +960,7 @@ the mark, if there is one, with the administrative binders inside that second ma
 partial def afterMark (e : Expr) (path : Path) :
     ExtractM (Path × Term × Node × Option Term × Path) := do
   let e := e.consumeMData
-  if isSecondMark e then
+  if Accounted.isSecondMark e then
     let mark := Term.rule (ruleName e.getAppFn.constName!)
     if e.isAppOfArity ``Rule.reduced 2 then
       return ← withRestatedPath (e.getArg! 1) path fun body path => do
@@ -966,7 +968,7 @@ partial def afterMark (e : Expr) (path : Path) :
         return (path, ← field (e.getArg! 0), proof, some mark, inside)
     let (inside, proof) ← afterSecondMark (e.getArg! 1) {}
     return (path, ← field (e.getArg! 0), proof, some mark, inside)
-  let below := (e.find? isSecondMark).isSome
+  let below := (e.find? Accounted.isSecondMark).isSome
   if isDefinition e then return (path, .sort, ← walk e, none, {})
   match e with
   | .letE n t v b _ =>
@@ -977,7 +979,7 @@ partial def afterMark (e : Expr) (path : Path) :
   | e =>
     if (ruleApp? e).isSome || !mentionsRules e then return (path, .sort, ← walk e, none, {})
     let wanted (x : Expr) : Bool :=
-      if below then isSecondMark x else (ruleApp? x).any fun (r, _) => isStructuralRule r
+      if below then Accounted.isSecondMark x else (ruleApp? x).any fun (r, _) => isStructuralRule r
     let some (glue, rest) ← throughGlue e wanted
       | refuse m!"a case's proof is not one the extraction reads:{indentExpr e}"
     afterMark rest { path with segments := path.segments.push glue }
@@ -1013,11 +1015,10 @@ partial def walkBranch (elimApp? : Option Expr) (position : Nat) (constructor : 
           | m :: more => do
             try
               let alt ← Cases.altOf app k (leading.extract 0 m)
-              let names ← (leading.extract 0 m).mapM (·.fvarId!.getUserName)
               let later ← (leading.extract m leading.size).mapM (·.fvarId!.getUserName)
               let inScope (name : Name) := later.contains name || outer.any fun d =>
                 d.userName == name && !(outerNumbering[d.fvarId]?).any erased.contains
-              return (alt.isHypothesis, Arta.defaultCaseNames alt names inScope)
+              return (alt.isHypothesis, Arta.defaultCaseNames alt inScope)
             catch _ => hypothesesOf app more
         let (hypotheses, defaults) ← match elimApp?, rec? with
           | none, _ => pure (#[], #[])
@@ -1025,10 +1026,11 @@ partial def walkBranch (elimApp? : Option Expr) (position : Nat) (constructor : 
           -- binders, the parts of the hypotheses of motives several claims share, each a `let`
           -- of a part of one.
           | some app, some rec => try
-              let own := (← Cases.simultaneousAltOf app rec k leading #[]).isHypothesis
+              let some rule ← Cases.premise? app.getAppFn (rec.numParams + rec.numMotives + k) | pure (#[], #[])
+              let own := (← Cases.simultaneousAltOf app rec k (leading.extract 0 rule.own) #[] #[]).isHypothesis
               let lctx ← getLCtx
-              pure (own.mapIdx (fun i ih => ih ||
-                ((leading[i]?.bind fun x => lctx.find? x.fvarId!).bind (·.value?)).any fun v =>
+              pure (leading.mapIdx (fun i x => own[i]?.getD false ||
+                ((lctx.find? x.fvarId!).bind (·.value?)).any fun v =>
                   (List.range own.size).any fun j => own[j]! && v.containsFVar leading[j]!.fvarId!), #[])
             catch _ => pure (#[], #[])
           | some app, none => hypothesesOf app (List.range (leading.size + 1)).reverse

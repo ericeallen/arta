@@ -248,7 +248,7 @@ class Judge(unittest.TestCase):
             frozenset({"after_unclosed_list", "after_unclosed_bq", "outer", "active_after_all"}),
         )
 
-    def test_defined_footnotes_matches_all_97_shipped_labels(self) -> None:
+    def test_defined_footnotes_matches_all_98_shipped_labels(self) -> None:
         definition = ROOT.parent.parent / "docs/definition"
         expected: dict[str, frozenset[str]] = {
             "1-introduction.md": frozenset({"preview"}),
@@ -262,7 +262,7 @@ class Judge(unittest.TestCase):
                 "choose-obligation", "closer-credit", "local-credit", "rule-constants",
             }),
             "6-derived-forms.md": frozenset({
-                "app", "baseline", "carrier", "cases", "chain-references", "choose", "citations",
+                "again", "app", "baseline", "carrier", "cases", "chain-references", "choose", "citations",
                 "claimforms", "closing", "completing", "contradiction-rule", "contradiction-term",
                 "desired-result", "each-choice-binder", "equation", "formula", "further-forms",
                 "groups", "induction", "leads", "let-forms", "names", "naming-binders",
@@ -290,7 +290,7 @@ class Judge(unittest.TestCase):
         }
         shipped_chapters = {path.name for path in definition.glob("*.md")}
         self.assertEqual(shipped_chapters, set(expected))
-        self.assertEqual(sum(len(labels) for labels in expected.values()), 97)
+        self.assertEqual(sum(len(labels) for labels in expected.values()), 98)
         for chapter, labels in expected.items():
             with self.subTest(chapter=chapter):
                 text = (definition / chapter).read_text(encoding="utf-8")

@@ -33,7 +33,7 @@ typed shows on the page: as itself, as its symbol, or as a place. In `x ^ (n + 1
 ## Status
 
 <!-- BEGIN ARTA STATUS -->
-**v0.4.3** · The engine provides `arta check`. [Engine status](STATUS.md)
+**v0.4.2** · The engine provides `arta check`. [Engine status](STATUS.md)
 <!-- END ARTA STATUS -->
 
 [The architecture of Arta](ARCHITECTURE.md) shows in five diagrams how Arta is built and what it trusts. The
@@ -84,6 +84,9 @@ lake exe cache get
 LEAN_NUM_THREADS=2 lake build
 ./arta-lean doctor
 ```
+
+If `lake exe cache get` says that it could not unpack some files, run `ulimit -n 8192` in the same shell and repeat the
+command. This helped on one Mac, where 953 files had failed. We have not found the cause.
 
 On a busy Mac with Apple silicon the first build took 37 to 46 minutes, and 33 in a Linux container. It builds the
 checker, what the examples need, and Axler chapters 1–6. `doctor` reports the Lean toolchain, the free disk space,
@@ -180,6 +183,9 @@ Three skills teach coding agents to write Arta and to check it with `arta-lean`.
 /plugin marketplace add ericeallen/arta
 /plugin install arta@arta
 ```
+
+To install the skills without opening a chat, run `claude plugin marketplace add ericeallen/arta` and then
+`claude plugin install arta@arta` in a shell.
 
 Agents that read skills from a directory need the three folders under [`plugins/arta/skills/`](plugins/arta/skills/)
 instead, each with all its files. The plugin does not bring the checker, so

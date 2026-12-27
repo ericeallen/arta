@@ -106,7 +106,7 @@ FROM_THE_ROOT = "a constant's full name, from the root"
 
 # file -> (how many calls of `mkIdent` and `mkIdentFrom` it has, what they name)
 BARE_NAMES: dict[str, tuple[int, str]] = {
-    "ArtaReader/Cases.lean": (1, MADE),
+    "ArtaReader/Cases.lean": (2, MADE),
     "ArtaReader/Certify/Certify.lean": (1, f"{LOCAL}, in a check of how its hypothesis is named"),
     "ArtaReader/Certify/Discharge.lean": (2, LOCAL),
     "ArtaReader/Certify/Slots.lean": (3, LOCAL),
@@ -129,13 +129,14 @@ BARE_NAMES: dict[str, tuple[int, str]] = {
     "ArtaReader/ReservedNames.lean": (1, SYNTAX_KIND),
     "ArtaReader/Scopes.lean": (1, SYNTAX_KIND),
     "ArtaReader/Standing.lean": (7, f"{LOCAL}; and {MADE}"),
-    "ArtaReader/Structure.lean": (18, f"{LOCAL}; and {MADE}"),
+    "ArtaReader/Structure.lean": (17, f"{LOCAL}; and {MADE}"),
     "ArtaReader/Structures.lean": (
         8, f"{AUTHORED}, for the carrier, an operation or an axiom; and {FROM_THE_ROOT}"),
     "ArtaReader/Theorems.lean": (2, f"{LOCAL}, which a theorem takes or leaves out"),
     "ArtaReader/Theories.lean": (10, f"{FROM_THE_ROOT}; {LOCAL}; and {MADE}"),
     "ArtaReader/Unreported.lean": (1, SYNTAX_KIND),
-    "ArtaReader/Validate.lean": (1, "a display's own name"),
+    "ArtaReader/Validate.lean": (
+        2, f"a display's own name; and {LOCAL}, whose equation gets its name from it"),
     "ArtaReader/Words.lean": (9, f"{LOCAL}; and {AUTHORED}, in a reason"),
 }
 

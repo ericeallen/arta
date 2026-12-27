@@ -19,12 +19,15 @@ from __future__ import annotations
 
 import bisect
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, is_dataclass, replace
 import hashlib
 from html.parser import HTMLParser
+from itertools import zip_longest
 import json
 import re
 from typing import Final, Literal, TypeVar, Union
+
+from render.identifiers import NUMBER_SETS
 
 SCHEMA_VERSION: Final = "arta-render-doc/1"
 
@@ -55,7 +58,7 @@ OptOutKind = Literal["setOption", "waiver"]
 FormulaRole = Literal["term", "binder", "type", "chainLink", "pattern", "notationSpan"]
 SymbolRole = Literal["infixOp", "infixRel", "prefixOp", "postfixOp", "binderOp",
                      "openDelim", "closeDelim", "separator", "keyword", "other"]
-FormulaNodeKind = Literal["app", "pow", "div", "image", "postfixScript", "restriction", "ringArrow",
+FormulaNodeKind = Literal["app", "pow", "div", "image", "postfixScript", "restriction", "ringArrow", "propArrow",
                           "paren", "delim", "setBuilder", "matchExpr", "letExpr", "quant",
                           "infix", "prefix", "ascribe", "coe", "tacticBlock", "bigOperator", "group"]
 TargetKind = Literal["decl", "localDisplay", "localHyp"]
@@ -85,6 +88,7 @@ class IdentNode:
     name: str
     quoted: bool
     in_tactic: bool
+    library: bool = False       # whether the name is known to be the library's, of a number set
 
 
 @dataclass(frozen=True)
@@ -154,6 +158,15 @@ FormulaNode = Union[IdentNode, ProjNode, NumNode, StrNode, CharNode, QuotedNameN
                     CommentNode, WhitespaceNode, RawSourceNode, CompoundNode]
 LeafNode = Union[IdentNode, ProjNode, NumNode, StrNode, CharNode, QuotedNameNode, SymbolNode,
                  CommentNode, WhitespaceNode, RawSourceNode]
+
+
+def formula_leaves(node: FormulaNode) -> list[LeafNode]:
+    """The written leaves of `node` in order, whitespace excluded."""
+    if isinstance(node, CompoundNode):
+        return [leaf for child in node.children for leaf in formula_leaves(child)]
+    if isinstance(node, WhitespaceNode):
+        return []
+    return [node]
 
 
 @dataclass(frozen=True)
@@ -561,10 +574,12 @@ _JsonObject = Mapping[str, object]
 
 
 class _Decoder:
-    """Closed-object decoding with the byte of the innermost span read so far, for error lines."""
+    """Closed-object decoding with the byte of the innermost span read so far, for error lines. The names in `library`
+    are known to be the library's."""
 
-    def __init__(self, raw: bytes) -> None:
+    def __init__(self, raw: bytes, library: frozenset[str] = frozenset()) -> None:
         self.raw = raw
+        self.library = library
         self.newlines = tuple(i for i, b in enumerate(raw) if b == 0x0A)
         self.anchor = 0
 
@@ -660,7 +675,7 @@ _OPT_KINDS: Final = ("setOption", "waiver")
 _ROLES: Final = ("term", "binder", "type", "chainLink", "pattern", "notationSpan")
 _SYMBOL_ROLES: Final = ("infixOp", "infixRel", "prefixOp", "postfixOp", "binderOp",
                         "openDelim", "closeDelim", "separator", "keyword", "other")
-_NODE_KINDS: Final = ("app", "pow", "div", "image", "postfixScript", "restriction", "ringArrow",
+_NODE_KINDS: Final = ("app", "pow", "div", "image", "postfixScript", "restriction", "ringArrow", "propArrow",
                       "paren", "delim", "setBuilder", "matchExpr", "letExpr", "quant",
                       "infix", "prefix", "ascribe", "coe", "tacticBlock", "bigOperator", "group")
 _TARGET_KINDS: Final = ("decl", "localDisplay", "localHyp")
@@ -690,8 +705,9 @@ def _formula_node(d: _Decoder, ctx: str, value: object) -> FormulaNode:
     c = f"{ctx}.{kind}"
     if kind == "ident":
         o = d.obj(c, raw, ("kind", "span", "name", "quoted", "inTactic"))
-        return IdentNode(d.span(f"{c}.span", o["span"]), d.string(f"{c}.name", o["name"]),
-                         d.boolean(f"{c}.quoted", o["quoted"]), d.boolean(f"{c}.inTactic", o["inTactic"]))
+        name = d.string(f"{c}.name", o["name"])
+        return IdentNode(d.span(f"{c}.span", o["span"]), name, d.boolean(f"{c}.quoted", o["quoted"]),
+                         d.boolean(f"{c}.inTactic", o["inTactic"]), name in d.library)
     if kind == "proj":
         o = d.obj(c, raw, ("kind", "span", "field", "numeric"))
         return ProjNode(d.span(f"{c}.span", o["span"]), d.string(f"{c}.field", o["field"]),
@@ -743,7 +759,8 @@ def _as_symbol_role(text: str) -> SymbolRole:
 def _as_node_kind(text: str) -> FormulaNodeKind:
     kinds: dict[str, FormulaNodeKind] = {
         "app": "app", "pow": "pow", "div": "div", "image": "image", "postfixScript": "postfixScript",
-        "restriction": "restriction", "ringArrow": "ringArrow", "paren": "paren", "delim": "delim",
+        "restriction": "restriction", "ringArrow": "ringArrow", "propArrow": "propArrow",
+        "paren": "paren", "delim": "delim",
         "setBuilder": "setBuilder", "matchExpr": "matchExpr", "letExpr": "letExpr", "quant": "quant",
         "infix": "infix", "prefix": "prefix", "ascribe": "ascribe", "coe": "coe",
         "tacticBlock": "tacticBlock", "bigOperator": "bigOperator", "group": "group"}
@@ -826,6 +843,35 @@ def _inlines(d: _Decoder, ctx: str, value: object) -> tuple[Inline, ...]:
     return d.array(ctx, value, lambda x, v: _inline(d, x, v))
 
 
+def _function_in_one(raw: bytes, inlines: tuple[Inline, ...]) -> tuple[Inline, ...]:
+    """The `inlines` of a defining sentence, with the function that it gives by its values in one formula. After `Define`
+    the checker lists the names of `Define f x y : A → B by f x y a = …` one by one. Together they are the term `f x y`,
+    as they are in the equation, and a row of the notation table prints a term."""
+    if not inlines or raw[inlines[0].span.start:inlines[0].span.stop].strip() != b"Define":
+        return inlines
+    nodes: list[FormulaNode] = []
+    for inline in inlines[1:]:
+        if isinstance(inline, FormulaInline) and inline.role == "binder" and isinstance(inline.tree, IdentNode):
+            nodes.append(inline.tree)
+        elif isinstance(inline, WhitespaceInline):
+            nodes.append(WhitespaceNode(inline.span))
+        elif isinstance(inline, CommentInline):
+            nodes.append(CommentNode(inline.span, inline.comment_kind))
+        else:
+            break
+    names = [at for at, node in enumerate(nodes) if isinstance(node, IdentNode)]
+    if len(names) < 2:
+        return inlines
+
+    def node(kind: FormulaNodeKind, children: Sequence[FormulaNode]) -> CompoundNode:
+        return CompoundNode(ByteSpan(children[0].span.start, children[-1].span.stop), kind, None, None, tuple(children))
+
+    function, first, stop = names[0], names[1], names[-1] + 1
+    arguments = nodes[first:stop]
+    applied = node("app", (*nodes[function:first], arguments[0] if len(arguments) == 1 else node("group", arguments)))
+    return (*inlines[:1 + function], FormulaInline(applied.span, "pattern", None, applied), *inlines[1 + stop:])
+
+
 def _justification(d: _Decoder, ctx: str, value: object) -> Justification:
     o = d.obj(ctx, value, ("span", "indent", "isTactic"))
     return Justification(d.span(f"{ctx}.span", o["span"]), d.nat(f"{ctx}.indent", o["indent"]),
@@ -869,10 +915,11 @@ def _result_part(d: _Decoder, ctx: str, value: object) -> ResultPart:
                            "justification"))
         span = d.span(f"{c}.span", o["span"])
         clause = d.enum(f"{c}.clauseKind", o["clauseKind"], _CLAUSE_KINDS)
+        inlines = _inlines(d, f"{c}.inline", o["inline"])
         return StatementClausePart(span, _as_clause_kind(clause), d.nat(f"{c}.indent", o["indent"]),
                                    d.option(f"{c}.label", o["label"], d.string),
                                    d.boolean(f"{c}.isListItem", o["isListItem"]),
-                                   _inlines(d, f"{c}.inline", o["inline"]),
+                                   _function_in_one(d.raw, inlines) if clause == "definitionBody" else inlines,
                                    d.option(f"{c}.justification", o["justification"],
                                             lambda x, v: _justification(d, x, v)))
     if kind == "proofHeader":
@@ -1012,7 +1059,13 @@ def parse_document(data: str | bytes) -> Document:
         top = json.loads(data)
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise DocumentError(1, 0, f"not JSON: {exc}") from exc
-    d = _Decoder(_raw_bytes(top))
+    raw = _raw_bytes(top)
+    document = _document(_Decoder(raw), top)
+    library = frozenset(name for name in NUMBER_SETS if name.encode() in raw) - _names_that_may_be_bound(document)
+    return _document(_Decoder(raw, library), top) if library else document
+
+
+def _document(d: _Decoder, top: object) -> Document:
     o = d.obj("Document", top, ("schema", "module", "namespace", "sourceLabel", "sourceBytes",
                                 "sourceSha256", "elements"))
     schema = d.string("Document.schema", o["schema"])
@@ -1027,6 +1080,64 @@ def parse_document(data: str | bytes) -> Document:
     document = Document(module, namespace, label, size, digest, elements, d.raw, d.newlines)
     _verify(d, document)
     return document
+
+
+# ---------------------------------------------------------------------------------------------
+# Names of number sets. A document says how a name is spelled and not what constant it stands for, and a text may call
+# something of its own `Nat`. So a name is the library's for certain only in a document that uses it for a type and
+# nowhere else.
+
+_OPERATORS: Final = frozenset({"infixOp", "infixRel", "prefixOp", "postfixOp"})
+# In Lean code, which a document keeps as text, only what directly follows a colon is known to be a type. The last part
+# of `Small.Nat` counts, since `Nat` may stand for that name too, and `Nat.succ` is another name.
+_NAMED_IN_CODE: Final = re.compile(rf"(?<!:)(?<!: )(?<![\w'!?])(?:{'|'.join(NUMBER_SETS)})(?![\w'!?]|\.\w)")
+
+
+def _names_that_may_be_bound(document: Document) -> frozenset[str]:
+    """The last part of every name that `document` writes elsewhere than in a type: there it may be a variable, a field or
+    a declaration. A comment gives no name a meaning, and a justification gives none beyond itself."""
+    def names(node: object) -> Iterator[str]:
+        match node:
+            case CommentElement() | ModuleDocElement() | DocCommentPart() | CommentPart() | CommentInline() \
+                    | Justification() | RawProofPart():
+                pass
+            case FormulaInline(role=role, tree=tree):
+                yield from _names_outside_types(tree, document, role == "type")
+            case SetupElement() | CommandCodeElement() | CommandPrefixPart() | BodyPart() | RefusedSentencePart() \
+                    | ProofSuffixPart():
+                yield from _NAMED_IN_CODE.findall(document.slice(node.span))
+            case ResultMeta(full_name=name):
+                yield from _NAMED_IN_CODE.findall(name)
+            case tuple():
+                for item in node:
+                    yield from names(item)
+            case _ if is_dataclass(node):
+                for member in fields(node):
+                    yield from names(getattr(node, member.name))
+    return frozenset(names(document.elements))
+
+
+def _names_outside_types(node: FormulaNode, document: Document, within: bool) -> Iterator[str]:
+    """The last part of each name in `node`, a part of a formula, but those in types. A type begins after a colon or `∈`,
+    goes on over parentheses and the operators between its terms, and ends at any other sign. `node` may stand `within`
+    a type: there `∀ n : A, B` is one after its comma too, and the `n` of `(n : A) → B` is a variable."""
+    if isinstance(node, IdentNode):
+        *space, name = node.name.split(".")
+        if space or not within:
+            yield name
+    elif isinstance(node, RawSourceNode):
+        yield from _NAMED_IN_CODE.findall(document.slice(node.span))
+    elif isinstance(node, CompoundNode):
+        written = [child for child in node.children if not isinstance(child, (WhitespaceNode, CommentNode))]
+        in_type, of_all = within, document.raw.startswith("∀".encode(), node.span.start)
+        for part, following in zip_longest(written, written[1:]):
+            if isinstance(part, SymbolNode):
+                sign = document.slice(part.span)
+                in_type = sign in (":", "∈") or within and of_all and sign == "," \
+                    or in_type and (sign == "(" or part.role in _OPERATORS)
+            else:
+                named = following is not None and document.raw.startswith(b":", following.span.start)
+                yield from _names_outside_types(part, document, in_type and not named)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1062,6 +1173,12 @@ def _verify_formula(d: _Decoder, node: FormulaNode, expected: ByteSpan) -> None:
             raise d.fail(f"FormulaNode.node children ended at {cur}, expected {node.span.stop}", cur)
         if node.node_kind == "bigOperator" and big_operator(node, d.raw) is None:
             raise d.fail("FormulaNode.bigOperator is not its sign, a range, one comma and a body", node.span.start)
+        if node.node_kind == "propArrow":
+            written = [c for c in node.children if not isinstance(c, (WhitespaceNode, CommentNode))]
+            if not (node.op == "→" and node.prec == 25 and len(written) == 3
+                    and isinstance(written[1], SymbolNode)
+                    and d.raw[written[1].span.start:written[1].span.stop] == "→".encode("utf-8")):
+                raise d.fail("FormulaNode.propArrow is not an antecedent, →, and a consequent", node.span.start)
 
 
 def _verify_inlines(d: _Decoder, ctx: str, inlines: Sequence[Inline], lo: int, hi: int) -> None:

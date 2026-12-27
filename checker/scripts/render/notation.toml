@@ -5,39 +5,62 @@
 # Each entry maps a Lean term to LaTeX. The key is written in Lean, with holes:
 #   #1 … #9   any term, inserted where the template says
 #   #x        a bound name, as in "Finset.univ.filter fun #x => #1"
+# A function's key matches only a function that writes its variable the same way, so that the page loses no type:
+#   fun #x ↦ #1        a variable with a name, as in "fun t ↦ t + 1"
+#   fun _ ↦ #1         a variable without one
+#   fun #x : #1 ↦ #2   a variable with its type, as in "fun t : ℝ ↦ t + 1"
+#   fun _ : ℝ ↦ #1     a variable without a name, whose type is ℝ
+# No key matches a function of two variables, or one with parentheses around its variable.
+# "![#1, #2]" matches a list of two, and none of another length.
 # A value is a string, or { tex = '…', prec = '…' } where the template's outermost construct is not
 # what the key's is: prec is one of, from the tightest to the loosest, atom, application, power,
-# unary, product, big, sum, relation, not, and, or, implies, iff, binder, low.
+# unary, product, big, sum, relation, not, and, or, implies, iff, binder, low. A row that states no
+# prec has the level of its key, or that of the loosest sign at its top if that is looser.
 #
 # The renderer adds the parentheses that these levels call for. A term gets them where it is looser
 # than a sign beside it, a sign of the template that holds it or of the formula around its row:
-# '#1 \otimes #2' sets a + b in parentheses and a ⋅ b without. In particular:
+# '#1 \cdot #2' sets a + b in parentheses and f x without. In particular:
 #   - An opening parenthesis or a script right after #1 is a sign. '#1(#2)' and '#1^{2}' set f x in
 #     parentheses, and f(x) without.
 #   - A number or a letter right before #1 multiplies it. '4#1' sets a + b, a ⋅ b and -a in
 #     parentheses, and f x without.
-#   - The body of a big operator, '\sum_i #1', may be a product and not a sum, and before a product
-#     the whole gets them. An integral's body may be either where a dt comes after it and ends it.
-#   - A term as loose as the sign gets them where it would be regrouped: on the right of a minus, a
-#     division or a set difference, on the left of an arrow, and on both sides of ×.
-#   - A product written × is a little looser than one written ⋅.
+#   - The body of a big operator, '\sum_i #1', may be a product and not a sum. Before a product, and
+#     before ∪ or another sign of a sum's level but + and -, the whole gets them. An integral's body
+#     may be a sum too where a dt comes after it and ends it.
+#   - A term with the same sign gets them where it would be regrouped: on the right of a minus, a
+#     division or a set difference, on the left of an arrow, and on both sides of × and of a relation.
+#   - A term with another sign of the same level gets them, since the page does not show which of the
+#     two holds more tightly: c + (x ⊔ u), (a ⋅ b) ⊗ c. Only + and -, and ⋅ and /, stand side by side
+#     without, since a reader takes them from the left. A quotient after ⋅ or after a minus in front
+#     keeps its parentheses: in ℕ, 2 ⋅ (1 / 2) is 0 and 2 ⋅ 1 / 2 is 1.
+#   - No reader knows which of × and another sign of a product holds more tightly, so a term with the one
+#     gets them beside the other: 2 × (1 / 2), (A × B) ∩ C.
 #   - Whatever its prec says, a row is no tighter than a sign at its top that no prec names: ×, \bullet,
 #     \circ, which is just looser than an application, and mod, which is looser than a sum. And the
 #     row '#1' is as loose as the term in it.
+#   - No reader sees braces, a font, \operatorname or a space such as \mathord, so a sign, a comma or a
+#     big operator in them counts as without them: '{#1 \sqcup #2}'. So does one in a command that the
+#     renderer does not know, and the command itself counts as a sign that the renderer does not know. A
+#     name in \operatorname stays one, also with a hyphen or a star: '\operatorname{ess-sup} #^1'.
+#   - An accent or a label on a sign or a big operator leaves it what it is: '\dot{\bigcup}_{i} #^1'. And
+#     \mathop makes a big operator of a sign only where no term stands before it: '\mathop{\dotplus}_{i} #^1'.
 # #^1 asks for more: parentheses around all but an atom and an application f x. Write it where a loose
 # term would mislead beside something that asks for nothing:
 #   - the name of a function, another hole, or a letter after the hole: '\log #1', '#1 #2', '#1 x';
 #   - a sign that the renderer does not know, words, or a big operator after the hole: '#1 \between #2',
-#     '#1 \text{ at late stages}', '#1 \sum_i #2'. arta_render.py names a row that has one of these
-#     beside '#1', but not beside '{#1}'. Beside words, only a quantifier gets parentheses;
-#   - a relation, for a term that is one too: '#1 = #2' sets a < b bare.
+#     '#1 \text{ before sunset}', '#1 \sum_i #2'. arta_render.py names a row that has one of these
+#     beside '#1', but not beside '{#1}'. Beside words, only a quantifier gets parentheses.
 # Three things the renderer does not see:
 #   - a digit after a digit: '4#1' sets 2 as 42;
 #   - an accent on a sign, without braces: write '\hat{\otimes}', not '\hat\otimes';
-#   - that a row is looser than its prec says, where its sign stands in braces, '{#1 \times #2}', or the
-#     body of a big operator before its last one runs on, '\prod_i \int #1 \, dt'.
+#   - that a row is looser than its prec says, where the body of a big operator before its last one runs
+#     on, '\prod_i \int #1 \, dt'.
 #
 # Use TOML's literal strings, in single quotes, so that a backslash is a backslash.
+#
+# For print, --latex or --pdf, a template may use only commands that set mathematics: LuaLaTeX could read a file or run a
+# program by another, and no setting keeps it from that. The renderer names each row that has one, and writes nothing.
+# Write a sign whose name it does not take as itself: '#1 ≬ #2'.
 #
 # More specific patterns win: "#1 ∈ Finset.univ \\ #2" before "#1 ∈ #2". A section
 # [namespace."A.B".names] or [namespace."A.B".patterns] applies in files whose namespace is A.B or

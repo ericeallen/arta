@@ -47,7 +47,9 @@ REASON_CODES = [
     "manuscript-interface", "manuscript-produce", "manuscript-kernel",
     "manuscript-independent-core-check", "manuscript-surface-check",
     "heartbeat-limit", "recursion-depth-limit", "timeout", "memory-limit", "certificate-search-limit",
-    "stale-imports", "check-unavailable"]
+    "unknown-step", "stale-imports", "check-unavailable"]
+# Only a limit that a check reached has a stage of its own in the record.
+WITHOUT_A_STAGE = {"unknown-step", "check-unavailable"}
 CLOSERS = ["rw", "simp only", "ring", "linarith", "nlinarith", "omega", "norm_num", "trans", "absurd"]
 # The start of a program in the place of `lean` which is that `lean`, unless it is to be a heading reader.
 READER_WRAPPER = (
@@ -57,11 +59,14 @@ READER_WRAPPER = (
     "script = pathlib.Path(lean_args[lean_args.index('--run') + 1]) if '--run' in lean_args else None\n"
     "if script is None or 'ArtaCore.Input.serveHeadings' not in script.read_text():\n"
     "    os.execv(real_lean, [real_lean, *lean_args])\n")
+# The same, where only the process is the wrapper's that checks how a module was built, once it has read its input.
+BUILD_CHECK_WRAPPER = (READER_WRAPPER.replace("ArtaCore.Input.serveHeadings", "read-only dependency check")
+                       + "sys.stdin.read()\n")
 # The fields of an object of `dev certify --json` that a program may rely on. A theorem's object has others,
 # which describe the search and may change.
 THEOREM_FIELDS = {
     "kind", "file", "name", "stage", "why", "validator", "validator_mismatches", "steps",
-    "identifications", "conventions", "reached_conventions", "pipeline_complete"}
+    "identifications", "open_results", "conventions", "reached_conventions", "pipeline_complete"}
 SUMMARY_FIELDS = {"kind", "schema", "file", "status", "proofs", "error_count", "stages", "pipeline_complete"}
 
 
@@ -994,7 +999,8 @@ end Three
             with patch.object(check_release, "release_environment", lambda: environment):
                 record = check_release.check_manuscript(sysroot, proof, entry)
         self.assertEqual(record["stage"], "parse")
-        self.assertIn(f"the heading reader of {entry.module} was ended by signal 9 before it answered", record["error"])
+        self.assertIn(f"before it answered, the heading reader of {entry.module} ended with status 137, possibly signal 9",
+                      record["error"])
         # `test_without_git` has what `check` makes of such a record.
         self.assertEqual(record["unanswered"], "fault")
 
@@ -1031,15 +1037,55 @@ end Three
                 return (run / "said").read_text().splitlines()
 
         ends = {
-            "": "ended with exit status 0 before it answered",
-            "sys.stdin.readline()\nsys.exit(3)\n": "ended with exit status 3 before it answered",
-            "sys.stdin.readline()\nos.kill(os.getpid(), signal.SIGKILL)\n": "was ended by signal 9 before it answered",
+            "": "ended with exit status 0",
+            "sys.stdin.readline()\nsys.exit(3)\n": "ended with exit status 3",
+            "sys.stdin.readline()\nos.kill(os.getpid(), signal.SIGKILL)\n": "ended with status 137, possibly signal 9",
         }
         with processes.command_pool(len(ends)) as pool:
             for end, said in zip(ends, pool.map(asked_after, ends)):
                 with self.subTest(end=end):
-                    self.assertEqual(said, [f"the heading reader of Corpus.Axler.Ch1B {how}"
-                                            for how in (ends[end], "has been closed")])
+                    self.assertEqual(said, [f"before it answered, the heading reader of Corpus.Axler.Ch1B {ends[end]}",
+                                            "the heading reader of Corpus.Axler.Ch1B has been closed"])
+
+    def test_the_error_says_how_the_check_of_a_build_ended(self) -> None:
+        """The system can end the process of a check that runs out of memory, which then says nothing itself."""
+        sysroot = Path(processes.output(["lean", "--print-prefix"], cwd=ROOT).strip())
+        input_of = "heading closure: Corpus.Axler.Ch1B's source cannot be shown to be the compiled input: "
+
+        def said_after(end: str) -> str:
+            with tempfile.TemporaryDirectory() as tmp:
+                run = Path(tmp).resolve()
+                (run / "sysroot").mkdir()
+                self._make_lean_wrapper(sysroot, run / "sysroot", BUILD_CHECK_WRAPPER + end)
+                (run / "Asked.lean").write_text(
+                    "import ArtaCore.Input.DeclarationContext\n"
+                    "import Corpus.Axler.Ch1B\n\n"
+                    "open Lean Elab Command\n\n"
+                    "run_cmd liftTermElabM do\n"
+                    "  try discard <| ArtaCore.Input.Parser.theoremClosure ``Corpus.Axler.zero_smul\n"
+                    '  catch error => IO.FS.writeFile "said" (← error.toMessageData.toString)\n')
+                result = processes.run(
+                    [sysroot / "bin/lean", "-DwarningAsError=true", "-DautoImplicit=false", "Asked.lean"], cwd=run,
+                    env={**check_release.release_environment(), "LEAN_SYSROOT": str(run / "sysroot")},
+                    capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return (run / "said").read_text()
+
+        ends = {
+            "os.kill(os.getpid(), signal.SIGKILL)\n":
+                "the process that checks the build of Corpus.Axler.Ch1B ended with status 137, possibly signal 9",
+            "print('half a line', flush=True)\nos.kill(os.getpid(), signal.SIGKILL)\n":
+                "the process that checks the build of Corpus.Axler.Ch1B ended with status 137, possibly signal 9: half a line",
+            # A process can also end so by itself, and its status does not tell which of the two it was.
+            "sys.exit(137)\n":
+                "the process that checks the build of Corpus.Axler.Ch1B ended with status 137, possibly signal 9",
+            "sys.exit(5)\n": "the process that checks the build of Corpus.Axler.Ch1B ended with exit status 5",
+            "sys.exit('the olean differs')\n": "the olean differs",
+        }
+        with processes.command_pool(len(ends)) as pool:
+            for end, said in zip(ends, pool.map(said_after, ends)):
+                with self.subTest(end=end):
+                    self.assertEqual(said, input_of + ends[end])
 
     def test_published_driver_checks_one_proof_and_refuses_unregistered_keys(self) -> None:
         sysroot = Path(processes.output(["lean", "--print-prefix"], cwd=ROOT).strip())
@@ -1612,6 +1658,7 @@ end Three
                 ("kernel", "heartbeats", "heartbeat-limit", kernel_failed),
                 ("kernel", "recursionDepth", "recursion-depth-limit", kernel_failed),
                 ("kernel", "memory", "memory-limit", kernel_failed),
+                ("kernel", "unknownStep", "unknown-step", kernel_failed),
                 ("parse", "fault", "check-unavailable", PARSE_FAILURE),
                 ("startup", "timeout", "timeout", startup),
                 ("startup", "fault", "check-unavailable", startup),
@@ -1624,7 +1671,7 @@ end Three
                     data = json.loads(self.invoke(3, "check", PROOF, "--theorem", TARGET, "--json", tool=tool).stdout)
                     self.assertEqual(data["status"], "inconclusive")
                     self.assertEqual(data["scope"], "no verdict")
-                    expected = stages if code == "check-unavailable" else {**stages, code: "failed"}
+                    expected = stages if code in WITHOUT_A_STAGE else {**stages, code: "failed"}
                     self.assertEqual(data["stages"], expected)
                     self.assertEqual(data["reasons"][0]["code"], code)
 
@@ -1946,15 +1993,15 @@ class RenderBook(NamedFilesWorkspace):
         pages = {path.name: path.read_text(encoding="utf-8") for path in self.out.iterdir()}
         self.assertEqual(sorted(pages), ["Shelf.Plan.html", "Shelf.Signs.html", "Shelf.Words.html", "index.html"])
         for name in ("Words", "Plan"):
-            self.assertIn("This chapter is text only. Nothing in it was checked by computer.", pages[f"Shelf.{name}.html"])
-        self.assertIn("Every step of the proof on this page was checked by computer.", pages["Shelf.Signs.html"])
-        self.assertIn("Every step of the proof in this book was checked by computer.", pages["index.html"])
+            self.assertIn("This chapter is text only. Arta checked nothing in it.", pages[f"Shelf.{name}.html"])
+        self.assertIn("Arta checked every step of the proof on this page.", pages["Shelf.Signs.html"])
+        self.assertIn("Arta checked every step of the proof in this book.", pages["index.html"])
         for name, page in pages.items():
             self.assertNotIn("Copyright", page, name)
 
     def test_a_chapter_gets_its_page_and_a_draft_says_that_it_is_one(self) -> None:
         for name, options, said in (
-                ("Signs", [], "Every step of the proof on this page was checked by computer."),
+                ("Signs", [], "Arta checked every step of the proof on this page."),
                 ("Wrong", ["--draft"], "A draft. Nothing on this page has been checked.")):
             with self.subTest(name=name):
                 self.out = self.out.with_name(f"{name}.html")

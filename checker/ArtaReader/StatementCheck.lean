@@ -195,16 +195,11 @@ def statementType (body : Syntax) : TermElabM (Expr × Nat) := do
   Term.synthesizeSyntheticMVarsNoPostponing
   return (← instantiateMVars e, ← count.get)
 
-/-- `e` with every binder explicit and named alike, and no metadata: the comparison is up to the
-kinds and names of binders. -/
-partial def plain : Expr → Expr
-  | .forallE _ t b _ => .forallE `x (plain t) (plain b) .default
-  | .lam _ t b _ => .lam `x (plain t) (plain b) .default
-  | .app f a => .app (plain f) (plain a)
-  | .mdata _ e => plain e
-  | .letE _ t v b d => .letE `x (plain t) (plain v) (plain b) d
-  | .proj s i e => .proj s i (plain e)
-  | e => e
+/-- `e` without its metadata. -/
+def withoutMetadata (e : Expr) : CoreM Expr :=
+  Core.transform e (pre := fun
+    | .mdata _ e => return .visit e
+    | _ => return .continue)
 
 /-- How many `∀`s `e` begins with. -/
 def forallDepth : Expr → Nat
@@ -358,17 +353,29 @@ def citedPremiseRefusals (type : Expr) : MetaM (Array MessageData) := do
   unless ← Prerequisites.inBook do return #[]
   return (← Cited.packagedPremises type).map fun reason => m!"{reason}"
 
-/-- Check the statement `body` against the type of the theorem it declares, `type`, in a context
-holding the section's variables `sections` (as the validator's `runTermElabM` gives them): the
-proposition, then the kinds of the statement's parameters. Each mismatch, with where it is. -/
-def check (body : Syntax) (type : Expr) (sections : Array Expr) (uids : Array Name) :
-    TermElabM (Array (Syntax × MessageData)) := do
-  if let some problem := Preamble.openingProblem? (← getFileMap).source body then
-    return #[problem]
-  let (stated, count) ← try statementType body
-    catch e =>
-      Unanswered.rethrow e
-      return #[(body, m!"the validator could not read the statement: {e.toMessageData}")]
+/-- A statement as the validator reads it. -/
+structure Reading where
+  /-- The proposition that the text states. -/
+  statement : Expr
+  /-- How many parameters its preamble gives (`statementType`). -/
+  count : Nat
+  /-- The section's variables that the theorem takes besides, each with its unique id. -/
+  included : Array (Expr × Name)
+  /-- The proposition over those variables too: the theorem's type, as the text writes it. -/
+  stated : Expr
+
+/-- The proposition that the header of a `theorem`, `binders : type`, states, elaborated here as Lean does. -/
+def headerType (signature : Syntax) : TermElabM Expr :=
+  elabBinders signature[0].getArgs fun xs => do
+    let type ← elabType signature[1][1]
+    synthesizeSyntheticMVarsNoPostponing
+    instantiateMVars (← mkForallFVars xs type)
+
+/-- The proposition `stated` over the section's variables that the theorem of the type `type`, which it declares, takes
+besides, and these, each with its unique id; or why that is not the theorem's type. The context holds the section's
+variables `sections` (as the validator's `runTermElabM` gives them), whose unique ids are `uids`. -/
+def overSections (stated type : Expr) (sections : Array Expr) (uids : Array Name) :
+    TermElabM (Except MessageData (Expr × Array (Expr × Name))) := do
   -- The theorem's leading parameters beyond the statement's are the section variables it
   -- includes, by name, in the section's order: anonymous instance variables, `[Field F]
   -- [AddCommGroup V]`, all have the name `inst`, so each is the next variable of its name.
@@ -399,17 +406,42 @@ def check (body : Syntax) (type : Expr) (sections : Array Expr) (uids : Array Na
     | some i =>
       included := included.push (sections[i]!, uids[i]!)
       next := i + 1
-    | none => return #[(body, m!"the statement the text states,{indentExpr stated}\nis not the \
-        theorem's,{indentExpr type}")]
-  let statement := stated
+    | none => return .error m!"the statement the text states,{indentExpr stated}\nis not the \
+        theorem's,{indentExpr type}"
   let stated ← instantiateMVars (← mkForallFVars (included.map (·.1)) stated)
-  unless plain stated == plain type || (← isDefEq stated type) do
-    return #[(body, m!"the statement the text states,{indentExpr stated}\nis not the theorem's,\
-      {indentExpr type}")]
+  -- `==` reads neither the names of binders nor their kinds.
+  unless (← withoutMetadata stated) == (← withoutMetadata type) || (← isDefEq stated type) do
+    return .error m!"the statement the text states,{indentExpr stated}\nis not the theorem's,\
+      {indentExpr type}"
+  return .ok (← instantiateMVars stated, included)
+
+/-- Read the statement `body`, which declares a theorem of the type `type`, in a context holding the
+section's variables `sections`, whose unique ids are `uids` (`overSections`); or why it does not state that type, and
+where. -/
+def read (body : Syntax) (type : Expr) (sections : Array Expr) (uids : Array Name) :
+    TermElabM (Except (Syntax × MessageData) Reading) := do
+  if let some problem := Preamble.openingProblem? (← getFileMap).source body then
+    return .error problem
+  let (statement, count) ← try statementType body
+    catch e =>
+      Unanswered.rethrow e
+      return .error (body, m!"the validator could not read the statement: {e.toMessageData}")
+  match ← overSections statement type sections uids with
+  | .error why => return .error (body, why)
+  | .ok (stated, included) => return .ok { statement := ← instantiateMVars statement, count, included, stated }
+
+/-- Check the statement `body` against the type of the theorem it declares, `type`, in a context
+holding the section's variables `sections` (as the validator's `runTermElabM` gives them): the
+proposition, then the kinds of the statement's parameters. Each mismatch, with where it is. -/
+def check (body : Syntax) (type : Expr) (sections : Array Expr) (uids : Array Name) :
+    TermElabM (Array (Syntax × MessageData)) := do
+  let { statement, count, included, .. } ← match ← read body type sections uids with
+    | .ok reading => pure reading
+    | .error problem => return #[problem]
   -- The premises: what the theorem takes from the Lean setup.
-  let premises ← setupRefusals (← getEnv) included (← instantiateMVars statement)
-    (some (discard <| statementType body))
+  let premises ← setupRefusals (← getEnv) included statement (some (discard <| statementType body))
   -- The kinds, from the theorem's type alone.
+  let extra := included.size
   forallBoundedTelescope type (some (extra + count)) fun xs _ => do
     let params := xs.extract extra xs.size
     let mut found := (premises ++ (← citedPremiseRefusals type)).map (body, ·)

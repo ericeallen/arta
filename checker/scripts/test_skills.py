@@ -290,7 +290,7 @@ PROGRAMS: Final = frozenset({"arta-lean", "bash", "git", "lake", "lean", "lualat
 # installation, or a built checker that the caller names.
 VARIABLES: Final[Mapping[str, frozenset[str]]] = {
     "arta_render.py": frozenset({"tool"}),
-    "check_licenses.py": frozenset({"*reuse"}),
+    "check_licenses.py": frozenset({"*reuse_command()"}),
     "compare_render_document.py": frozenset({"args"}),
     "installed.py": frozenset({"command"}),
     "migrate_repo_periods.py": frozenset({"cmd", "str(engine_bin)"}),
@@ -310,7 +310,6 @@ VARIABLES: Final[Mapping[str, frozenset[str]]] = {
     "test_processes.py": frozenset({"both", "missing", "name", "self.stubborn('child')",
                                     "self.stubborn('child', 'exit 3')"}),
     "test_reading_adapter.py": frozenset({"ADAPTER"}),
-    "test_release_tools.py": frozenset({"*check_licenses.reuse_command()"}),
     "test_render_command.py": frozenset({"self.author.command(source)", "self.command(*arguments)", "str(launcher)"}),
     "test_render_document.py": frozenset({"CHROME"}),
     "test_render_document_bytes.py": frozenset({"str(TOOL)"}),

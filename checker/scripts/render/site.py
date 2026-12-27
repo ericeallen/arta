@@ -437,7 +437,7 @@ def render(pages: Sequence[PageInput], options: PresentationOptions) -> Presenta
             first, stop = sr[slot_idx]
             return markup.format_converted_slot(
                 b.sources[slot_idx],
-                b.requests[slot_idx].display,
+                b.requests[slot_idx],
                 converted[first:stop],
                 line=b.lines[slot_idx],
                 ledger=led,

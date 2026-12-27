@@ -15,18 +15,6 @@ allowance independently of earlier auxiliary-body erasure. Verification uses the
 def equationsFor (owner : Name) : MetaM (List Name) :=
   withCurrHeartbeats <| Arta.definitionEquationsFor owner
 
-/-- An admission in the actual source term or any declaration it reaches. A matching theorem
-name lets Lean collect its whole footprint in one memoized walk; arbitrary API inputs are
-checked by their actual constants instead, never by trusting a supplied name. -/
-def hasAdmission (name : Name) (type value : Expr) : MetaM Bool := do
-  if type.hasSorry || value.hasSorry then return true
-  if let some (.thmInfo info) := (← getEnv).find? name then
-    if info.type == type && info.value == value then
-      return (← collectAxioms name).contains ``sorryAx
-  for constant in (type.getUsedConstants ++ value.getUsedConstants).toList do
-    if (← collectAxioms constant).contains ``sorryAx then return true
-  return false
-
 /-- Add authentic definition families to the emitted candidate environment. -/
 def withDefinitionEquations (aux : Auxiliaries) (names : List Name) : MetaM Auxiliaries := do
   let mut families := []

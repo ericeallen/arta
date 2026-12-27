@@ -64,10 +64,10 @@ class FrozenCorpus(unittest.TestCase):
     def test_release_documents_name_the_manifest_edition_and_the_definition_pin(self) -> None:
         record = json.loads((ROOT / frozen_corpus.OUTPUT).read_bytes())["editionChange"]
         pin = frozen_corpus.DEFINITION_COMMIT
-        notice = (ROOT / "EDITION-v0.4.3.md").read_text()
+        notice = (ROOT / "EDITION-v0.4.4.md").read_text()
         self.assertIn(f"The language edition is `{record['languageEdition']}`. Its Definition pin is `{pin}`.",
                       notice)
-        self.assertIn(f"uses the Definition at `{pin}`", (ROOT / "RELEASE-RECORD-v0.4.3.md").read_text())
+        self.assertIn(f"uses the Definition at `{pin}`", (ROOT / "RELEASE-RECORD-v0.4.4.md").read_text())
 
     def test_check_with_only_public_history(self) -> None:
         # Fetch the tree alone so the release cannot borrow its development history.

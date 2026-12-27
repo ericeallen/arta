@@ -3692,6 +3692,50 @@ class TestRenderDocumentReadsOnce(unittest.TestCase):
         }
         self.assertEqual(formulas, {"claimed": ["(a) = a"], "listed": ["a = a", "a + 0 = a"]})
 
+    def test_a_forall_or_an_arrow_makes_a_claim_only_where_lean_made_a_proposition(self) -> None:
+        """A page prints words for the `∀` and the `→` of a claim, and the signs for those of a type."""
+        claim = (
+            "(∃ F : ∀ m : Nat, Fin (m + 1) → Nat, ∀ m : Nat, ∀ i : Fin (m + 1), F m i = m → F m i = m)\n"
+            "    ∧ (Nonempty (∀ k < n, Fin (k + 1)) → ∀ k < n, k = k)"
+        )
+        src = (
+            "import ArtaReader\n\n"
+            "namespace Signs\n\narta_book\n\n"
+            "Definition Family\n"
+            "  Define family : ∀ m : Nat, Fin (m + 1) → Nat by family m i = m\n\n"
+            "Theorem families\n"
+            "  Let n ∈ Nat\n"
+            f"  Then {claim}\n"
+            "Proof\n"
+            f"  Then {claim}, as desired\n"
+            "    := ⟨⟨fun m _ ↦ m, fun _ _ h ↦ h⟩, fun _ _ _ ↦ rfl⟩\n\n"
+            "end Signs\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            raw, doc = _render_source(self, Path(tmp), "Signs", src)
+
+        def kinds(name: str) -> dict[str, str]:
+            """What makes a type or a claim in the first formula of `name` that has any, each with its node's kind."""
+            return next(found for inline in _iter_inlines(_results_named(doc, name)[0]) if inline["kind"] == "formula"
+                        if (found := {
+                            raw[slice(*_span_pair(node))].decode("utf-8"): _as_str(node["nodeKind"], "nodeKind")
+                            for node in _iter_formula_nodes(_as_obj(inline["tree"], "tree")) if node["kind"] == "node"
+                            for child in _as_list(node["children"], "children")
+                            if raw[slice(*_span_pair(_as_obj(child, "child")))].decode("utf-8") in ("∀", "→")}))
+
+        self.assertEqual(kinds("Family"), {
+            "∀ m : Nat, Fin (m + 1) → Nat": "group",
+            "Fin (m + 1) → Nat": "infix"})
+        self.assertEqual(kinds("families"), {
+            "∀ m : Nat, Fin (m + 1) → Nat": "group",
+            "Fin (m + 1) → Nat": "infix",
+            "∀ m : Nat, ∀ i : Fin (m + 1), F m i = m → F m i = m": "quant",
+            "∀ i : Fin (m + 1), F m i = m → F m i = m": "quant",
+            "F m i = m → F m i = m": "propArrow",
+            "Nonempty (∀ k < n, Fin (k + 1)) → ∀ k < n, k = k": "propArrow",
+            "∀ k < n, Fin (k + 1)": "group",
+            "∀ k < n, k = k": "quant"})
+
     def test_comment_between_the_head_of_a_part_and_its_first_sentence_stands_there_once(self) -> None:
         """A page once took its comments from the joined words of a sentence, and refused a chapter for such a comment."""
         raw, doc = _render_checked_once(CHECKER_DIR / "scripts/render_document_fixtures/sources/remark_before_a_part.lean")

@@ -404,11 +404,39 @@ def Stop.ofException (cmd : Syntax) (says : String) (error : Exception) : Comman
     why := .ofException error, ref := if ref.getPos?.isSome then ref else cmd
     message := ← addMessageContext m!"{says}: {error.toMessageData}" }
 
+/-- `log` with every message among its unreported ones, the only ones that `MessageLog.toList` gives.
+Lean marks a message as reported when it has shown it. Lean code in a file can mark an error that
+nothing has shown, and `MessageLog.hasErrors` counts that one too. A task of Lean's starts with
+marked copies of its command's messages. The marked ones come last here, so a reader that prints
+each error once prints it in its place. -/
+def everyMessage (log : MessageLog) : MessageLog :=
+  { log with reported := {}, unreported := log.unreported ++ log.reported }
+
+/-- The errors in `log`, those that Lean has marked as shown last (`everyMessage`). -/
+def errorsIn (log : MessageLog) : List Message :=
+  (everyMessage log).toList.filter (·.severity == .error)
+
+/-- The first of `errors` that says why there is no answer, and why: Lean did not elaborate the command to its end. -/
+def stopAmong? (errors : List Message) : Option (Arta.Unanswered × Message) :=
+  errors.findSome? fun error => (Arta.Unanswered.ofMessage? error.data).map (·, error)
+
+/-- What was found in the commands before the first that Lean did not elaborate to its end. What that one would have
+declared is missing after it, so what is found from there on can follow from that stop. This cannot. -/
+structure BeforeStop where
+  /-- Where the command that stopped begins. -/
+  start : String.Pos.Raw
+  errors : List Message
+  mismatches : Array Mismatch := #[]
+
 structure Validation where
   mismatches : Array Mismatch := #[]
   discardedProof : Bool := false
   /-- The first place where a check stopped. An observed defect decides before it. -/
   stop : Option Stop := none
+  /-- What was found before the first command that Lean did not elaborate to its end, if there is one. -/
+  beforeStop? : Option BeforeStop := none
+  /-- What the certified check says of each proof that it was given. -/
+  certificates : Array Arta.Certify.Certificates.Verdict := #[]
 
 /-- What a check does with the certificates that it makes, beside judging by them. -/
 structure Certifying where
@@ -761,6 +789,7 @@ partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
     pure (result, (← observedAnonymousExamples.get).getD #[])
   finally
     observedAnonymousExamples.set none
+  let earlier := errorsIn (← messages.get)
   messages.modify (· ++ logged)
   let found ← if !validate then do
       if snapshots?.isSome && (keepElabMessages || !logged.hasErrors) then
@@ -771,7 +800,8 @@ partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
     let cmd := (← get).commands.back!
     -- Each check stands at the command, unless it says more nearly what it reads.
     -- Neither the validator nor the certified check has read a theorem of a command where it stopped.
-    let (validated?, mismatches, failures, certified?, stop) ← Frontend.runCommandElabM <| withRef cmd do
+    let (validated?, mismatches, failures, certified?, certificates, stop) ←
+        Frontend.runCommandElabM <| withRef cmd do
       modify ({ · with messages := {} })
       try
         let mut failures : Array Mismatch := #[]
@@ -816,6 +846,7 @@ partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
         catch e =>
           stop := stop.or (some (← Stop.ofException cmd "the junk-value check could not complete this command" e))
         let mut certified? : Option (Array Name) := some #[]
+        let mut certificates : Array Arta.Certify.Certificates.Verdict := #[]
         if certify then
           let found := mismatches.size + failures.size
           let env ← getEnv
@@ -827,6 +858,7 @@ partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
               certified? := none
               pure #[]
           certified? := certified?.map (· ++ verdicts.map (·.name))
+          certificates := verdicts
           for verdict in verdicts do
             if let some why := verdict.unanswered then
               stop := stop.or (some {
@@ -836,11 +868,11 @@ partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
               let failure := (cmd,
                 s!"the certified check refused {verdict.name} at {verdict.stage.name}: {verdict.why}")
               failures := failures.push failure
-              if verdict.admission then admissionEchoes.modify (·.push failure)
+              if verdict.onlyOpen then admissionEchoes.modify (·.push failure)
           for verdict in Arta.Certify.Certificates.reconcileInventory env added.toArray verdicts do
             certifying.observe env { verdict with
               validatorKnown := validated?.any (·.contains verdict.name), mismatches := found }
-        pure (validated?, mismatches, failures, certified?, stop)
+        pure (validated?, mismatches, failures, certified?, certificates, stop)
       finally
         messages.modify (· ++ (← get).messages)
     let mut found ← mismatches.mapM fun mismatch => do
@@ -866,14 +898,20 @@ partial def processCommands (validate : Bool) (messages : IO.Ref MessageLog)
       if certify && certified?.any (!·.contains name) then
         found := found.push (cmd,
           s!"{name} is built from ArtaReader's rules, but the certified check found no certificate for it")
-    pure { mismatches := found, discardedProof := !discarded.isEmpty, stop }
+    pure { mismatches := found, discardedProof := !discarded.isEmpty, certificates, stop }
+  let stopsHere := (stopAmong? earlier).isNone && (stopAmong? (errorsIn (← messages.get))).isSome
+  let start := ((← get).commands.back!.getPos?).getD 0
+  let found := if stopsHere then { found with beforeStop? := some { start, errors := earlier } } else found
   if done then return found
   let later ← processCommands validate messages certify bounds junk reading? snapshots? keepElabMessages
     certifying
   return {
     mismatches := found.mismatches ++ later.mismatches
     discardedProof := found.discardedProof || later.discardedProof
-    stop := found.stop.or later.stop }
+    certificates := found.certificates ++ later.certificates
+    stop := found.stop.or later.stop
+    beforeStop? := found.beforeStop? <|> later.beforeStop?.map fun before =>
+      { before with mismatches := found.mismatches ++ before.mismatches } }
 
 /-- The build type's and `package`'s `leanOptions` (`autoImplicit` off in this package). A
 library's own options are not taken, since `-K collectFailures` sets one that reports a failed
@@ -1158,14 +1196,6 @@ private def importRefusal? (path : System.FilePath) (setup : FileSetup) (imports
     let some cycle ← importCycle? #[setup.module] (some (setup.module, imports)) setup.olean | return none
     refused cycle
 
-/-- `log` with every message among its unreported ones, the only ones that `MessageLog.toList` gives.
-Lean marks a message as reported when it has shown it. Lean code in a file can mark an error that
-nothing has shown, and `MessageLog.hasErrors` counts that one too. A task of Lean's starts with
-marked copies of its command's messages. The marked ones come last here, so a reader that prints
-each error once prints it in its place. -/
-def everyMessage (log : MessageLog) : MessageLog :=
-  { log with reported := {}, unreported := log.unreported ++ log.reported }
-
 /-- Parse the header of `input`, the text of the file at `path` as the file has it, and refuse each
 character that can make it display otherwise than Lean reads it (`displayHazards`). -/
 def parseFileHeader (path : System.FilePath) (input : String) :
@@ -1297,7 +1327,7 @@ inductive Reason where
   | manuscriptParse | manuscriptHeading | manuscriptInterface | manuscriptProduce
   | manuscriptKernel | manuscriptIndependentCore | manuscriptSurface
   | limit (limit : Arta.ResourceLimit)
-  | staleImports | checkUnavailable
+  | unknownStep | staleImports | checkUnavailable
   deriving BEq
 
 /-- What a reason tells its two readers: a program, its code in the JSON record, which keeps its
@@ -1377,6 +1407,9 @@ def Reason.entry : Reason → Reason.Entry
       the check gives no verdict."⟩
   | .limit .certificateSearch => ⟨Arta.ResourceLimit.certificateSearch.code, "The search for a proof's \
       certificate reached one of its limits, and the check gives no verdict."⟩
+  | .unknownStep => ⟨"unknown-step", "A proof has a step that Arta Lean does not know, so the check cannot tell \
+      whether the text leaves something out, and gives no verdict. This is a limit of Arta Lean: please report the \
+      text."⟩
   | .staleImports => ⟨"stale-imports", "What the file imports is not what its project gives it now, as \
       when a source has changed since it was built. The message says what happened and what to run. The \
       check gives no verdict."⟩
@@ -1392,7 +1425,7 @@ def Reason.all : List Reason :=
     .manuscriptParse, .manuscriptHeading, .manuscriptInterface,
     .manuscriptProduce, .manuscriptKernel, .manuscriptIndependentCore, .manuscriptSurface,
     .limit .heartbeats, .limit .recursionDepth, .limit .timeout, .limit .memory,
-    .limit .certificateSearch, .staleImports, .checkUnavailable]
+    .limit .certificateSearch, .unknownStep, .staleImports, .checkUnavailable]
 
 theorem Reason.mem_all (reason : Reason) : reason ∈ Reason.all := by
   cases reason with
@@ -1406,6 +1439,7 @@ instance : ToJson Reason := ⟨fun reason => toJson reason.entry.code⟩
 
 def Reason.ofUnanswered : Arta.Unanswered → Reason
   | .limit reached => .limit reached
+  | .unknownStep => .unknownStep
   | .fault => .checkUnavailable
 
 structure Diagnostic where
@@ -1616,6 +1650,7 @@ def unansweredCheck (mode : Mode) (target : String) (stages : List (String × St
     CheckResult :=
   let (stopped, summary) := match why with
     | .limit limit => ([(limit.code, "failed")], "The check reached a resource limit.")
+    | .unknownStep => ([], "The check does not know a step of a proof.")
     | .fault => ([], "Could not complete the check.")
   { mode, target, scope := "no verdict", stages := stages ++ stopped
     qualifications := [], optOuts := none, standings := none
@@ -2250,6 +2285,27 @@ def declarationLine (env : Environment) (decl : Name) : IO Nat :=
     let ranges ← findDeclarationRanges? decl
     return ranges.map (·.range.pos.line) |>.getD 0
 
+/-- Why the check of axioms refuses the declaration `info` for a `sorry`: it is open itself, or it rests
+on open results. If it is complete and has an Arta text, which `verdict?` judges, the message also says
+what became of that text. -/
+def admissionMessage (info : ConstantInfo) (verdict? : Option Arta.Certify.Certificates.Verdict) :
+    MetaM String := do
+  let { own, results } ← Arta.Certify.Admissions.ofDeclaration info
+  let value := (info.value? (allowOpaque := true)).getD info.type
+  let shown := privateToUserName info.name
+  if results.isEmpty || own && !Arta.Certify.Admissions.onlyRecovered info.type value then
+    let part := if info.isTheorem then "proof" else "definition"
+    return s!"{shown}: the {part} is open: it has a `sorry`; finish the {part}"
+  let rests := s!"{shown} rests on {if results.size == 1 then "an open result" else "open results"}: \
+    {Arta.Certify.Admissions.describe results}"
+  let some verdict := verdict? | return rests
+  let reading := if own then "did not read its text: Lean reports an error in the proof"
+    else if verdict.admission || verdict.unanswered.isSome || verdict.stage == .operational then
+      s!"did not read its text: {verdict.why}"
+    else s!"read its text, with what is open taken as given, and \
+      {if verdict.onlyOpen then "found no fault" else "refused it"}"
+  return s!"{rests}. The certified check {reading}"
+
 /-- The messages of the linters that read a whole file. Lean runs them once, with the last command, on
 the commands before it. -/
 def moduleLinterMessages : Frontend.FrontendM MessageLog := do
@@ -2379,15 +2435,12 @@ def checkCore (path : System.FilePath) (snapshot : SourceSnapshot) (setup : File
   -- supplies the author's whole file to validation and scope.
   let frontendPassed := !messages.hasErrors
   if frontendPassed then (← pending.get)
-  let errors := messages.toList.filter (·.severity == .error)
-  let stopped := errors.findSome? fun message =>
-    (Arta.Unanswered.ofMessage? message.data).map (·, message)
-  -- What a command that stopped would have declared is missing after it, so another error can follow
-  -- from that one: the errors are told together, and none of them is a verdict.
-  if let some (why, message) := stopped then
-    return (unansweredCheck .author path.toString
-      [("frontend", "failed"), ("validation", "unreached"), ("scope", "unreached")]
-      why (← message.data.toString) (Span.ofLine? message.pos.line) (← errors.mapM frontendFailure), none)
+  let allErrors := errorsIn messages
+  -- Where Lean stopped in a command, only what was found before that can decide (`BeforeStop`). A stop after the last
+  -- command, in a linter that reads the whole file or in the kernel, leaves all standing.
+  let (errors, mismatches) := match validation.beforeStop? with
+    | some before => (before.errors, before.mismatches)
+    | none => (allErrors.filter (Arta.Unanswered.ofMessage? ·.data |>.isNone), validation.mismatches)
   if let some message := messages.toList.find? (·.data.hasTag (· == staleImports)) then
     return ({
       mode := .author, target := path.toString, scope := "no verdict", qualifications := []
@@ -2464,8 +2517,8 @@ def checkCore (path : System.FilePath) (snapshot : SourceSnapshot) (setup : File
   let found ← standings env checkerLib
   let externalChunks? := if importsLoaded then some found.externalChunks else none
   unless found.nonstandard.isEmpty do validationFailed := true
-  -- A file whose commands were not read may declare one.
-  let missingBook := kind.isNone && !notABook && importsLoaded
+  -- A file whose commands were not all read may declare one.
+  let missingBook := kind.isNone && !notABook && importsLoaded && validation.beforeStop?.isNone
   let isBook := kind == some .book
   -- A declared book needs its reader's consent to every external chunk, even under `--not-a-book`.
   let untrusted := if isBook then untrustedChunks trust found.externalChunks else #[]
@@ -2478,7 +2531,7 @@ def checkCore (path : System.FilePath) (snapshot : SourceSnapshot) (setup : File
         !found.refusals.isEmpty || !found.order.isEmpty then "failed"
     else if isBook then "passed" else "unchecked"
   let echoes ← admissionEchoes.get
-  for (ref, why) in validation.mismatches do
+  for (ref, why) in mismatches do
     if hasAdmission && echoes.contains (ref, why) then continue
     let line := (position fileMap (ref.getPos?.getD 0).byteIdx).line
     let direct := why.startsWith "the check cannot validate an anonymous `example`:" ||
@@ -2510,13 +2563,14 @@ def checkCore (path : System.FilePath) (snapshot : SourceSnapshot) (setup : File
         for dependency in info.type.getUsedConstants ++ value.getUsedConstants do
           if dependency != ``sorryAx && (← collectAxioms dependency).contains ``sorryAx then
             return false
-        return !info.type.hasNonSyntheticSorry && !value.hasNonSyntheticSorry &&
-          (info.type.hasSyntheticSorry || value.hasSyntheticSorry) &&
+        return Arta.Certify.Admissions.onlyRecovered info.type value &&
           messages.toList.any (fun m => m.severity == .error &&
             ranges.range.pos.line ≤ m.pos.line && m.pos.line ≤ ranges.range.endPos.line)
       unless recovered do
         let line ← declarationLine env name
-        failures := failures.push <| atLine .admission line s!"{privateToUserName name}: the actual source proof contains an admission; finish the proof"
+        let message ← runMetaIn env do
+          admissionMessage (← getConstInfo name) (validation.certificates.find? (·.name == name))
+        failures := failures.push <| atLine .admission line message
   -- Installation-pinned Almanac and core provenance (never bypassed).
   for err in found.provenanceErrors do
     failures := failures.push (atLine .forgedChunk 1 err.message)
@@ -2566,6 +2620,15 @@ def checkCore (path : System.FilePath) (snapshot : SourceSnapshot) (setup : File
     if !frontendPassed then "unreached" else if validationFailed then "failed" else "passed"
   let stages := [("frontend", if frontendPassed then "passed" else "failed"),
     ("validation", validationStage), ("scope", scopeStage)]
+  -- What the whole file was asked, as for its axioms, stands too where it is about a line before that command.
+  if let some before := validation.beforeStop? then
+    let line := (position fileMap before.start.byteIdx).line
+    failures := failures.filter (·.span.any (·.line < line))
+  -- The errors after the stop are told with it.
+  if failures.isEmpty then if let some (why, message) := stopAmong? allErrors then
+    return (unansweredCheck .author path.toString
+      [("frontend", "failed"), ("validation", "unreached"), ("scope", "unreached")]
+      why (← message.data.toString) (Span.ofLine? message.pos.line) (← allErrors.mapM frontendFailure), none)
   if failures.isEmpty then if let some { why, ref, message } := validation.stop.or setupStop then
     let line := (position fileMap (ref.getPos?.getD 0).byteIdx).line
     return (unansweredCheck .author path.toString
@@ -3047,6 +3110,8 @@ def certificateJson (path : System.FilePath) (v : Arta.Certify.Certificates.Verd
     "claims": $(Json.mkObj (v.claims.map fun (kind, count) => (kind, toJson count))),
     "rows_tried": $(v.tried), "notes": $(v.notes), "noted_facts": $(v.noted),
     "identifications": $(v.identifications.map (·.toString)),
+    "open_results": $(v.openResults.map (·.map fun result => json% {
+      "name": $(result.name.toString), "module": $(result.module?.map (·.toString))})),
     "conventions": $(conventions), "reached_conventions": $(reached),
     "claim_millis": $(if v.claimMeasured then toJson v.claimMillis else Json.null),
     "row_counts": $(observedCountsJson v.rowCounts?),

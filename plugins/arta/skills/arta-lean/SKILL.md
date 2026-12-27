@@ -69,8 +69,12 @@ The reason's `span` gives the source location when available. If a justification
 limit, split the step into smaller sentences and keep the statement intact. The other limits have
 the codes `recursion-depth-limit`, `timeout`, `memory-limit` and `certificate-search-limit`. The
 last is that of the search for a proof's certificate, and its message says how to make the search
-shorter. `stale-imports` means that a file it imports has changed since it was built, or was never
-built: run the command that the message gives, and check again. An unavailable checker can give
+shorter. `unknown-step` means that the proof has a step that the checker does not know, so it cannot
+tell whether the text leaves something out. A case of a value that begins with
+`Without loss of generality` gives it: write that sentence before the cases, or under a claim. For
+any other text it is a limit of the checker that nobody knows yet: show the user the message.
+`stale-imports` means that a file it imports has changed since it was built, or was never built: run
+the command that the message gives, and check again. An unavailable checker can give
 `check-unavailable`.
 
 ## Making pages
@@ -245,7 +249,15 @@ scope, never the theorem itself.
    speak of x. And `aₙ` is one name that n does not change: for a sequence, write `a : ℕ → ℝ` and
    `a n`.
 7. `By X, q` requires `X` to occur in the term that justifies `q`.
-8. `, as desired` closes the current goal; a claim that does not state the goal cannot carry it.
+8. `, as desired` closes the current goal; a claim that does not state the goal cannot carry it. In
+   an author file, `Then φ k, as desired` states the goal `there exists k ∈ ℕ such that φ k` once the
+   statement or a sentence has introduced k: write no `Take k` before it. `Take` gives any other
+   witness, as in `Take k + 1`. It gives k too where something else says that k exists: a definition,
+   as it does for `T is diagonalizable`; a term that the text takes, or substitutes for a variable;
+   a branch of an `if` or a `match`; or the premise of a supposition. It gives k where only a case
+   names k, by its pattern, by a premise or by its rule. And it gives k where the proof binds k
+   again: after `Without loss of generality`, in an induction `for every k`, in the cases of an n of
+   which the type or the value of k speaks, and in a proof that `Similarly` repeats for another k.
 9. In an indexed manuscript, formulas in sentences never mention `this`, `‹…›`, fact names,
    `True` or `False`. In an author file, `False` in the text is a prose finding.
 10. `Take x = a` is for indexed manuscripts only, and needs a visible `∃ x` in the goal as written.

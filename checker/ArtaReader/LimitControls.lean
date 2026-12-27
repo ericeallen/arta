@@ -279,6 +279,9 @@ elab "#reader_stops " what:str text:command : command => do
   mustStop what.getString do
     if let some error := said.find? (·.severity == .error) then throwError error.data
 
+-- A program reads why there is no answer by the word that another writes.
+#guard [Unanswered.limit .memory, .unknownStep, .fault].all fun why => (fromJson? (toJson why)).toOption == some why
+
 /-! ## The junk-value check -/
 
 run_cmd do

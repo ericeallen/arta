@@ -170,7 +170,7 @@ private def assertion (s : Syntax) (term : Expr) (allowSymm : Bool) :
   let some use ← useOf? term | return ← unobserved s
   match use with
   | .note p e _ => return (p, e, false)
-  | .closes p _ e =>
+  | .closes p _ e _ =>
     unless (ruleArgs? term ``Arta.Rule.closes 4).isSome ||
         (allowSymm && (ruleArgs? term ``Arta.Rule.closesSymm 4).isSome) do unobserved s
     return (p, e, true)

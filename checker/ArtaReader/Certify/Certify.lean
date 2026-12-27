@@ -5,6 +5,7 @@ import ArtaReader.Certify.Extract
 import ArtaReader.Certify.Slots
 import ArtaReader.Certify.Search
 import ArtaReader.Certify.Fill
+import ArtaReader.Certify.Admissions
 import ArtaReader.Certify.Declarations
 import ArtaReader.Certify.Inputs
 import ArtaReader.Certify.Formulas
@@ -20,7 +21,8 @@ It runs the compiled checker and reports the last stage the certificate reached.
 1. `core`: the translator reads every sentence;
 2. `extract`: the skeleton denotes the erased term;
 3. `walk`: the validator walks the proof, recording its snapshots (the validator's own
-   correspondence mismatches are reported beside, never as certify's verdict);
+   correspondence mismatches are reported beside, and are certify's verdict only where a later
+   step of the proof or a limit leaves it without an answer);
    `policy` separately enforces the native construction-source and foundation checks;
 4. `slots`: every formula of the core text is filled from the walk (`ArtaReader.Certify.Slots`);
 5. `derivation`: the bounded guided search finds a derivation (`ArtaReader.Certify.Search`); a
@@ -34,6 +36,8 @@ It runs the compiled checker and reports the last stage the certificate reached.
 
 Token tiling is also checked, as stage `tokens`. `checked` means the implemented
 stages passed; the full corpus differential and release integration remain separate gates.
+`relative` means that they passed for a proof that rests on open results, whose statements they
+took as given (`ArtaReader.Certify.Admissions`): its text is read as any other, and it is not certified.
 Diagnostic row/core-move counts and checker failures are cross-checked against the proved
 function. The certificate is hash-consed in one pass (`ShareCommon`) before checking, so its
 fast paths walk graphs.
@@ -68,6 +72,9 @@ inductive Stage where
   /-- Certification could not run or complete for this proof; no stage-specific verdict was
   observed. -/
   | operational
+  /-- Every stage passes, with the statements of open results taken as given. It is a refusal, since
+  those results have no proof. -/
+  | relative
   /-- Every stage built so far passes, including the emitted claims' discharge. -/
   | checked
   deriving BEq, Repr, Inhabited
@@ -79,7 +86,14 @@ def Stage.name : Stage → String
   | .derivation => "derivation" | .checker => "checker" | .claims => "claims"
   | .readings => "readings" | .formulas => "formulas"
   | .operational => "operational"
+  | .relative => "relative"
   | .checked => "checked"
+
+/-- Whether no stage finds a fault in the text. -/
+def Stage.passed : Stage → Bool
+  | .checked | .relative => true
+  | .statement | .tokens | .core | .extract | .walk | .policy | .slots | .derivation | .checker
+  | .readings | .formulas | .claims | .operational => false
 
 /-- One theorem's verdict: the stage it failed at, or `checked`, and what it says. -/
 structure Verdict where
@@ -88,8 +102,11 @@ structure Verdict where
   why : String := ""
   /-- Why there is no verdict, if there is none: `why` then says where the certification stopped. -/
   unanswered : Option Unanswered := none
-  /-- Refusal caused by an admission, for the CLI to avoid repeating its root diagnostic. -/
+  /-- The text was not read, because of an admission that `why` names. -/
   admission : Bool := false
+  /-- The open results behind the proof, itself included if it is one. The check takes the statements of the
+  others as given. None where nobody knows them: the search for them stopped, or the proof was not read. -/
+  openResults : Option (Array Admissions.OpenResult)
   /-- The validator's mismatches on the same proof. -/
   mismatches : Nat := 0
   /-- The validator actually ran; zero is not an acceptance measurement before the walk. -/
@@ -130,6 +147,11 @@ def Verdict.withoutDerivation (verdict : Verdict) (bounds : Search.Bounds) (foun
       why := s!"the search for {sought} stopped at {stop.describe bounds}. State a fact that many \
         sentences rest on once, with `Note`, name each variable that a reason leaves without a name, \
         or split the proof into lemmas" }
+
+/-- Whether the proof is refused for no more than what is open in it or behind it. The check of axioms
+refuses it for that, so the CLI need not repeat it. -/
+def Verdict.onlyOpen (v : Verdict) : Bool :=
+  v.admission || v.stage == .relative && v.validatorKnown && v.mismatches == 0
 
 /-- The kind of a trusted claim, as a report names it. -/
 abbrev claimKind := Inputs.kind
@@ -255,24 +277,59 @@ structure Assembly where
   candidate : Candidate
   base : Verdict
 
-/-- Assemble an untrusted candidate from a theorem in its command scope. -/
-def assemble (name : Name) (block : Syntax) (type value : Expr) (sections : Array (Name × Name))
-    (bounds : Search.Bounds := {}) : TermElabM (Except Verdict Assembly) := do
-  if ← Declarations.hasAdmission name type value then
-    return .error {
-      name, stage := .walk, admission := true
-      why := "the actual source proof contains an admission" }
+/-- A proof with what the walk of its text found and recorded, and the verdict on it as it stands after the walk. -/
+structure WalkedProof where
+  block : Syntax
+  type : Expr
+  value : Expr
+  found : Validate.Found
+  record : Validate.WalkRecord
+  measured : Verdict
+
+/-- Walk the text of a theorem in its command scope, unless the proof cannot be read for what is open in it or behind
+it (`admissions`). -/
+def walkProof (name : Name) (statement : Validate.StatementSource) (block : Syntax) (type value : Expr)
+    (sections : Array (Name × Name)) (admissions : Admissions.Admissions) :
+    TermElabM (Except Verdict WalkedProof) := do
+  let openResults := admissions.all name
+  let unread (why : String) : Verdict :=
+    { name, stage := .walk, admission := true, openResults := some openResults, why }
+  if admissions.own then return .error <| unread <| if Admissions.onlyRecovered type value
+    then "Lean reports an error in the proof" else "the proof has a `sorry` of its own"
+  unless openResults.isEmpty do
+    let computing ← Admissions.computedWith type value
+    unless computing.isEmpty do
+      return .error (unread s!"the check unfolds {Admissions.describe computing}, which \
+        {if computing.size == 1 then "computes" else "compute"} with a `sorry`")
   progress name "walk and slots"
+  let (found, record) ← Slots.walk statement block type value sections
+  let mismatches := found.mismatches.size
+  -- A walk that stopped has an answer only where it had found a mismatch.
+  let validatorKnown := found.stop?.isNone || mismatches > 0
+  return .ok { block, type, value, found, record
+               measured := { name, stage := .walk, openResults := some openResults, mismatches, validatorKnown } }
+
+/-- What `check` says of the proof. A mismatch that the walk found is a defect of the text, whatever comes after it. So
+where `check` has no answer, the mismatches decide. -/
+def WalkedProof.decided (proof : WalkedProof) (check : TermElabM Verdict) : TermElabM Verdict := do
+  let mismatches := proof.found.mismatches
+  if mismatches.isEmpty then return ← check
+  let verdict? ← tryCatchRuntimeEx (some <$> check) fun _ => return none
+  if let some verdict := verdict? then if verdict.unanswered.isNone then return verdict
+  return { proof.measured with why := "; ".intercalate (← mismatches.mapM (·.message.toString)).toList }
+
+/-- Assemble an untrusted candidate from a proof whose text is walked. -/
+def assembleWalked (proof : WalkedProof) (bounds : Search.Bounds := {}) : TermElabM (Except Verdict Assembly) := do
+  let { block, type, value, found, record, measured } := proof
+  let { name, openResults, .. } := measured
   -- Ordinary exceptions retain their stage. Resource limits reach the reporting boundary.
   let slots : String ⊕ Slots.ProofSlots ←
-    tryCatchRuntimeEx (.inr <$> Slots.proofSlots name block type value sections) fun e => do
+    tryCatchRuntimeEx (.inr <$> Slots.proofSlots name block found record) fun e => do
       Unanswered.rethrow e
       return .inl (← e.toMessageData.toString)
   let slots ← match slots with
-    | .inl why => return .error { name, stage := .walk, why := s!"an exception: {why}" }
+    | .inl why => return .error { measured with why := s!"an exception: {why}" }
     | .inr slots => pure slots
-  let mismatches := slots.mismatches
-  let measured : Verdict := { name, stage := .walk, mismatches, validatorKnown := true }
   unless slots.policyFailures.isEmpty do
     return .error { measured with
       stage := .policy, why := String.intercalate "\n" slots.policyFailures.toList }
@@ -366,7 +423,11 @@ def assemble (name : Name) (block : Syntax) (type value : Expr) (sections : Arra
     -- The whole certificate hash-consed in one pass, so that the checker's fast paths walk graphs.
     let (Γ, G, text, skeleton, derivation) := ShareCommon.shareCommon (Γ, G, text, skeleton, derivation)
     let size := derivationSize derivation
-    let base : Verdict := { missedVerdict with stage := .checked, why := "", stepCount := size }
+    let passed : Verdict := if openResults.any (·.isEmpty) then { missedVerdict with stage := .checked, why := "" }
+      else { missedVerdict with
+        stage := .relative
+        why := s!"text checked relative to open results: {(openResults.map Admissions.describe).getD "not known"}" }
+    let base := { passed with stepCount := size }
     return .ok {
       block
       slots
@@ -382,6 +443,14 @@ def assemble (name : Name) (block : Syntax) (type value : Expr) (sections : Arra
       searchSkeleton
       candidate := { context := Γ, goal := G, text, skeleton, derivation }
       base }
+
+/-- Assemble an untrusted candidate from a theorem in its command scope. -/
+def assemble (name : Name) (statement : Validate.StatementSource) (block : Syntax) (type value : Expr)
+    (sections : Array (Name × Name)) (bounds : Search.Bounds := {}) :
+    TermElabM (Except Verdict Assembly) := do
+  match ← walkProof name statement block type value sections (← Admissions.ofProof name type value) with
+  | .error verdict => return .error verdict
+  | .ok proof => assembleWalked proof bounds
 
 /-- Authenticate each candidate's metadata against the actual kernel input. Each independent
 check gets the configured finite allowance, regardless of work spent re-embedding the proof. -/
@@ -575,19 +644,20 @@ def verifyRefined (initial : Assembly) (bounds : Search.Bounds := {}) :
 def notedFactsOf (body : Syntax) : Nat :=
   (body[0].getArgs.filter (·.isOfKind ``Arta.Preamble.notedSentence)).size
 
-/-- The verdict on one theorem, in its command's scope. -/
-def certify (name : Name) (block : Syntax) (type value : Expr) (sections : Array (Name × Name))
-    (bounds : Search.Bounds := {}) : TermElabM Verdict := do
+/-- The verdict on one theorem, in its command's scope. `admissions` is what is open in its proof or behind it. -/
+def certify (name : Name) (statement : Validate.StatementSource) (block : Syntax) (type value : Expr)
+    (sections : Array (Name × Name)) (admissions : Admissions.Admissions) (bounds : Search.Bounds := {}) :
+    TermElabM Verdict := do
   Validate.enableUsedRealizations value
   let identifications := Identification.usedConventions (← getEnv) value
-  match ← assemble name block type value sections bounds with
-  | .error verdict =>
-    progress name s!"finished at {verdict.stage.name}"
-    return { verdict with identifications }
-  | .ok assembled =>
-    let verdict := (← verifyRefined assembled bounds).1
-    progress name s!"finished at {verdict.stage.name}"
-    return { verdict with identifications }
+  let verdict ← match ← walkProof name statement block type value sections admissions with
+    | .error verdict => pure verdict
+    | .ok proof => proof.decided do
+      match ← assembleWalked proof bounds with
+      | .error verdict => return verdict
+      | .ok assembled => return (← verifyRefined assembled bounds).1
+  progress name s!"finished at {verdict.stage.name}"
+  return { verdict with identifications }
 
 /-- Whether `selector` names the theorem `name`: in full, or by its last components. -/
 def selects (selector : String) (name : Name) : Bool :=
@@ -608,27 +678,42 @@ partial def certifyCommand (cmd : Syntax) (bounds : Search.Bounds := {})
   let blocks := Validate.theoremBlocksIn (← getEnv) cmd
   unless blocks.isEmpty do
     return ← blocks.foldlM (init := #[]) fun verdicts (id, block) => do
-      return verdicts ++ (← certifyTheorem id block (Validate.statementOf? (← getEnv) cmd id))
+      let env ← getEnv
+      return verdicts ++
+        (← certifyTheorem id block (Validate.statementOf? env cmd id) (Validate.statementSource env cmd id))
   cmd.getArgs.foldlM (init := #[]) fun acc arg =>
     return acc ++ (← certifyCommand arg bounds explain?)
 where
   /-- The verdict on the theorem named `id` whose proof is `block`, if it has a ArtaReader proof, its
-  statement `statement?` if it is written in ArtaReader. -/
-  certifyTheorem (id block : Syntax) (statement? : Option Syntax) :
+  statement `statement?` if it is written in ArtaReader, and `source` what writes it. -/
+  certifyTheorem (id block : Syntax) (statement? : Option Syntax) (source : Validate.StatementSource) :
       CommandElabM (Array Verdict) := do
     let some name ← Validate.declarationName? id | return #[]
     let some (.thmInfo info) := (← getEnv).find? name | return #[]
-    unless Validate.builtFromRules (.thmInfo info) do
-      -- Ordinary private helpers share the reader's exemption. A public block must
-      -- fail closed even if a future sentence can elaborate without a rule marker.
-      if isPrivateName name && (← liftCoreM (Transcription.transcribed? name)).isNone then
-        return #[]
-      let admission ← Command.liftTermElabM <|
-        Declarations.hasAdmission name info.type info.value
+    let fromRules := Validate.builtFromRules (.thmInfo info)
+    -- Ordinary private helpers share the reader's exemption. A public block must
+    -- fail closed even if a future sentence can elaborate without a rule marker.
+    if !fromRules && isPrivateName name && (← liftCoreM (Transcription.transcribed? name)).isNone then return #[]
+    let stopped (openResults : Option (Array Admissions.OpenResult)) (error : Exception) : TermElabM Verdict := do
+      return {
+        name
+        stage := .operational
+        openResults
+        unanswered := some (.ofException error)
+        why := "certification could not complete: " ++ (← operationalMessage error) }
+    -- What is open is looked up before all else, so that every verdict names it, wherever the rest stops.
+    let found : Except Verdict Admissions.Admissions ← Command.liftTermElabM <|
+      tryCatchRuntimeEx (.ok <$> Admissions.ofProof name info.type info.value) (.error <$> stopped none ·)
+    let admissions ← match found with
+      | .ok admissions => pure admissions
+      | .error verdict => return #[verdict]
+    let openResults := some (admissions.all name)
+    unless fromRules do
       return #[{
         name
         stage := .operational
-        admission
+        admission := admissions.own
+        openResults
         why := "certification cannot validate this proof block: its term is not built from \
           ArtaReader's rules" }]
     let explain := explain?.any (selects · name)
@@ -649,17 +734,11 @@ where
               let found ← StatementCheck.check body info.type xs scope.varUIds
               unless found.isEmpty do
                 let why ← found.mapM fun (_, message) => message.toString
-                return { name, stage := .statement, why := "; ".intercalate why.toList, noted,
+                return { name, stage := .statement, openResults, why := "; ".intercalate why.toList, noted,
                          validatorKnown := true, mismatches := found.size }
-          return { ← certify name block info.type info.value sections { bounds with explain } with
+          return { ← certify name source block info.type info.value sections admissions { bounds with explain } with
                    noted })
-        (fun error => do
-          let why ← operationalMessage error
-          return {
-            name
-            stage := .operational
-            unanswered := some (.ofException error)
-            why := "certification could not complete: " ++ why })
+        (stopped openResults)
     return #[verdict]
 
 /-- Account for every rule-built constant the elaborator added, independently of the text
@@ -674,6 +753,7 @@ def reconcileInventory (env : Environment) (added : Array Name) (verdicts : Arra
       found := found.push {
         name
         stage := .operational
+        openResults := none
         why := "certificate inventory mismatch: this declaration is built from ArtaReader's rules, \
           but no certificate was produced for it" }
   return found
@@ -682,14 +762,13 @@ def reconcileInventory (env : Environment) (added : Array Name) (verdicts : Arra
 def Verdict.line (v : Verdict) : String :=
   let validator := if !v.validatorKnown then "validator unknown" else
     if v.mismatches == 0 then "validated" else s!"{v.mismatches} mismatches"
-  match v.stage with
-  | .checked =>
+  if v.stage.passed then
     let claims := ", ".intercalate (v.claims.map fun (k, n) => s!"{n} {k}")
     let noted := if v.noted == 0 then "" else
       s!"; {v.noted} noted {if v.noted == 1 then "fact" else "facts"} checked"
-    s!"{v.name}: checked ({v.stepCount} steps, claims: {if claims.isEmpty then "none" else claims}; \
-      {v.tried} rows tried{noted}; {validator})"
-  | stage => s!"{v.name}: refused at {stage.name}: {v.why.replace "\n" " "} ({validator})"
+    s!"{v.name}: {if v.stage == .relative then v.why else "checked"} ({v.stepCount} steps, \
+      claims: {if claims.isEmpty then "none" else claims}; {v.tried} rows tried{noted}; {validator})"
+  else s!"{v.name}: refused at {v.stage.name}: {v.why.replace "\n" " "} ({validator})"
 
 /-- `#certify cmd`: elaborate the command, then certify each of its ArtaReader proofs and report. -/
 syntax (name := certifyTestCommand) "#certify " command : command

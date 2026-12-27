@@ -2,7 +2,7 @@
  "surfaceChecked": true,
  "stage": "complete",
  "sourceNodes": 17,
- "recordCommit": "0459b68aadf97452e44c4af6d483574d4997ccd7",
+ "recordCommit": "e45e78e536a7f29c9b91ef59a12de7596c49f050",
  "proof": "norm_basic",
  "parsed": true,
  "mutationRejected": true,
@@ -38,7 +38,7 @@
  "headingMutationError":
  "parsed heading differs from the frozen theorem type: ∀ (v : V),\n  (¬‖v‖ = 0 ↔ v = 0) ∧\n    ∀ (a : F.carrier), ‖a • v‖ = ‖a‖ ⋅ ‖v‖ versus ∀ (v : V), (‖v‖ = 0 ↔ v = 0) ∧ ∀ (a : F.carrier), ‖a • v‖ = ‖a‖ ⋅ ‖v‖",
  "headingChecked": true,
- "elapsedMs": 296714,
+ "elapsedMs": 213077,
  "coreRevision": "1.0",
  "coreChecked": true,
  "checkedSource":

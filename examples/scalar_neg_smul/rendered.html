@@ -16,6 +16,8 @@
   --code: #f1f3f5;
   --row: 27px; /* from one line of text to the next */
   --column: 0ch; /* where the claim stands whose proof this is */
+  --read: var(--blue); --line: 0px; /* the line beside what Lean has read: none until the page's claim gives it one */
+  --inset: 0em; --ground: var(--paper); /* how far from that line a comment's block begins, and what color it has */
   --serif: "Not Equal", "STIX Two Text", "Iowan Old Style", "Palatino Linotype", Palatino, "Source Serif 4",
     Georgia, serif;
   --mono: "SF Mono", Menlo, "JetBrains Mono", Consolas, monospace;
@@ -53,12 +55,24 @@ h2 { font-size: 1.15rem; margin: 2.2rem 0 .6rem; display: flex; flex-wrap: wrap;
 html { scroll-padding-top: 5rem; }
 @media (max-width: 640px) { html { scroll-padding-top: 9rem; } }
 .result:target > h2, :is(.other, .standing, .command, .unchecked, .s):target {
-  background: var(--tag-bg); box-shadow: -.35rem 0 0 var(--accent); }
+  --ground: var(--tag-bg); background: var(--tag-bg); box-shadow: -.35rem 0 0 var(--accent); }
 /* A result stands in a box: its heading in the band, its documentation and statement in the panel. */
-.result > h2 { margin: 1.6rem 0 0; padding: 6px 15px 5px; background: var(--band);
-  border-radius: 9px 9px 0 0; font-size: 1em; line-height: 1.3; }
+.result > h2 { --ground: var(--band); margin: 1.6rem 0 0; padding: 6px 15px 5px 1em; background: var(--band);
+  border-radius: 0 9px 0 0; font-size: 1em; line-height: 1.3; }
 .result > h2 .title { font-weight: 500; }
 .result > .doc { display: flow-root; padding: 3px 15px 0; background: var(--panel); }
+:is(.result > .doc, .stmt) { --ground: var(--panel); }
+/* One line runs along what Lean has read: a result from below its heading, whose title is prose, to the end of its
+   proof, a standing sentence, a line of code. No other text has a line at its side. A heading, a comment and the copy of
+   a result's source cover this one, and a pixel on either side, in the color of the ground. Each is a border, since a
+   printer leaves out backgrounds. */
+:is(.result, .standing, main > .command, .other > details) { border-left: var(--line) solid var(--read); }
+:is(.standing, main > .command, .other > details) { padding-left: 1em; }
+:is(.result > h2, .result > .doc, .result > details.src, .stmt > .comment, .proof .comment:not(.comment-inline)) {
+  margin-left: calc(-1 * (var(--inset) + var(--line) + 1px));
+  border-left: calc(var(--line) + 2px) solid var(--ground); }
+:is(.result > h2, .result > .doc, .stmt > .comment) { padding-left: calc(1em - 1px); }
+.proof .comment:not(.comment-inline) { padding-left: calc(var(--inset) + var(--column) + 2ch - 1px); }
 .lean-name { font: .9em var(--mono); overflow-wrap: anywhere; }
 /* A heading's number and title show; the heading as written, with its Lean name and any
    citation, shows with the justifications. */
@@ -66,7 +80,7 @@ html { scroll-padding-top: 5rem; }
 #t-just:checked ~ main .heading-source { display: inline; }
 .prose-table { border-collapse: collapse; margin: .5rem 0; }
 .prose-table th, .prose-table td { border: 1px solid var(--rule, #bbb); padding: .2rem .5rem; text-align: left; }
-.stmt { padding: 8px 15px 11px; background: var(--panel); border-radius: 0 0 9px 9px; }
+.stmt { --inset: 1em; padding: 8px 15px 11px 1em; background: var(--panel); border-radius: 0 0 9px 0; }
 .stmt math { font-style: normal; }
 .stmt p { margin: 0; padding-left: 1.25em; text-indent: -1.25em; }
 .stmt ul, .standing ul { list-style: none; padding-left: 0; }
@@ -74,9 +88,8 @@ html { scroll-padding-top: 5rem; }
 .stmt > .quoted { margin-top: 8px; padding-left: .8em; border-left: 3px double var(--muted); color: var(--muted);
   font: .8em/1.5 var(--sans); text-indent: 0; }
 .standing p { margin: 0; }
-/* A proof stands at the margin, under its box: its steps are written two columns in, and what has no
-   column of its own, its heading or a comment, starts where they do. */
-.proof { margin-left: -2ch; }
+/* A proof stands under its box: its steps are written two columns in, and what has no column of its own, its
+   heading or a comment, starts where they do. */
 :is(.proof, .steps) > :not([style*="margin-left"]) { margin-left: calc(var(--column) + 2ch); }
 .proof-head { margin: 10px 0 0; font: .82em/var(--row) var(--sans); color: var(--blue); }
 /* A little air where the proof of a case opens and closes; in print around a claim's too. */
@@ -100,7 +113,8 @@ html { scroll-padding-top: 5rem; }
   :is(.claim[open], #t-args:checked ~ main .claim) > summary::before { left: -.7em; margin-top: .1em;
     border: .25em solid transparent; border-top: .35em solid var(--blue); }
   .steps { padding-bottom: .3em; }
-  .proof > .claim > .steps { --row: 25px; font-size: .9em; line-height: var(--row); }
+  .proof > .claim > .steps { --row: 25px; font-size: .9em; line-height: var(--row);
+    --inset: calc(var(--column) / 9); } /* so far does .9 of a column fall short of a column, in its own measure */
 }
 body:not(:has(.claim)) :is(#t-args, label[for="t-args"]) { display: none; }
 @supports not selector(::details-content) { :is(#t-args, label[for="t-args"]) { display: none; } }
@@ -165,8 +179,7 @@ main > .standing + .comment, main > .comment:has(+ .standing) { margin: 0; }
 .prose h3 { font-size: 1.45rem; }
 .prose h4 { font-size: 1.3rem; }
 .prose h5 { font-size: 1.2rem; }
-blockquote { margin: .7rem 0; padding-left: 1rem; border-left: 3px solid var(--rule);
-  white-space: normal; }
+blockquote { margin: .7rem 0; padding-left: 1rem; white-space: normal; }
 .md { display: block; margin: .35rem 0; overflow-x: auto; overflow-y: hidden; }
 .md math[display="block"] { text-align: left; margin-left: 0; margin-right: 0; }
 .md.math-wrap { padding-left: 1.25em; text-indent: -1.25em; overflow: visible; }
@@ -184,11 +197,13 @@ code.lean { font: .82em var(--mono); color: var(--ink); background: var(--code);
 .setup, .result > details.src { display: none; }
 #t-just:checked ~ main :is(.setup, .result > details.src) { display: block; }
 details.src { margin: 1rem 0 0; font: 13px system-ui, sans-serif; color: var(--muted); }
+.result > details.src { margin-top: 0; padding-top: 1rem; } /* the line ends where the proof does */
 details.src summary { cursor: pointer; }
 details.src pre { font: 12px/1.45 var(--mono); background: var(--code); padding: .6rem .8rem;
   border-radius: 6px; overflow-x: auto; color: var(--ink); }
 section.other { margin: 1rem 0; }
 @media print { :root { --paper: white; }
+  .result > h2 { --ground: var(--paper); } /* a printer leaves out the band */
   .unchecked { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 
 .book-nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem;
@@ -211,6 +226,9 @@ section.other { margin: 1rem 0; }
 .check.partly { padding-left: .8rem; border-left: 3px solid var(--tag); }
 .check.draft { padding: .4rem .85rem; border-left: 4px solid var(--unchecked-rule); background: var(--unchecked-bg); }
 .check.draft > .said { font-weight: 600; }
+/* Only the claim of a check gives a page the line beside what Lean has read. A draft's is gray: Lean has not read it. */
+:is(.check.read, .check.draft) ~ * { --line: 2px; }
+.check.draft ~ * { --read: var(--unchecked-rule); }
 .meaning > summary { cursor: pointer; color: var(--accent); }
 .record { font-size: .87em; overflow-wrap: anywhere; }
 .meaning:not([open]) + .record { display: none; }
@@ -234,7 +252,7 @@ section.other { margin: 1rem 0; }
   header { position: static; border-bottom: 1px solid #999; padding: 0 0 .4rem; margin-bottom: .8rem; }
   header nav, .book-nav, .book-nav-footer, .jl, .jt, .toggle, details.src:not([open]) {
     display: none !important; }
-  main { max-width: none; margin: 0; padding: 0; }
+  main { max-width: none; margin: 0; padding: 0 0 0 1px; } /* a comment covers the line beside it, and this pixel */
   .s { padding-right: 0; }
   .proof > :nth-last-child(2) .s { padding-right: 1.8rem; } /* the end mark's room */
   a, .cite-link, .cite-ext { color: inherit; text-decoration: none; }
@@ -630,16 +648,16 @@ body {
 <main>
 <section class="result" id="Corpus-Axler-scalar_neg_smul">
 <h2><span class="title">Theorem <span class="lean-name">scalar_neg_smul</span></span> <span class="heading-source">Theorem scalar_neg_smul</span></h2>
-<div class="stmt"> <div class="proof-line" style="margin-left: 0ch"><div class="s" id="L2"><span class="txt">Let <span class="m" title="a ∈ F"><math><mrow><mi>a</mi><mo>∈</mo><mi>F</mi></mrow></math></span> and <span class="m" title="x ∈ V"><math><mrow><mi>x</mi><mo>∈</mo><mi>V</mi></mrow></math></span></span></div></div>
-<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L3"><span class="txt">Then <span class="m" title="(-a) • x = -(a • x)"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mi>a</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo>=</mo><mo form="prefix" stretchy="false">−</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>a</mi><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span></div></div></div>
+<div class="stmt"> <div class="proof-line" style="margin-left: 0ch"><div class="s" id="L2"><span class="txt">Let <span class="m" title="a ∈ F" data-tex="a \in F"><math><mrow><mi>a</mi><mo>∈</mo><mi>F</mi></mrow></math></span> and <span class="m" title="x ∈ V" data-tex="x \in V"><math><mrow><mi>x</mi><mo>∈</mo><mi>V</mi></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L3"><span class="txt">Then <span class="m" title="(-a) • x = -(a • x)" data-tex="( - a ) \mathbin{\bullet} x = - ( a \mathbin{\bullet} \artanobreak x )"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mi>a</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo>=</mo><mo form="prefix" stretchy="false">−</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>a</mi><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span></div></div></div>
 <div class="proof">
 <p class="proof-head">Proof</p>
-<div class="proof-line" style="margin-left: 2ch"><div class="s" id="L5"><input type="checkbox" class="jt" id="j5" aria-label="Justification for line 5"><label class="jl" for="j5" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="-a = (-1) ⋅ a"><math><mrow><mo form="prefix" stretchy="false">−</mo><mi>a</mi><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>⋅</mo><mi>a</mi></mrow></math></span></span><pre class="just">:= ring</pre></div></div>
-<div class="proof-line" style="margin-left: 2ch"><div class="s" id="L7"><input type="checkbox" class="jt" id="j7" aria-label="Justification for line 7"><label class="jl" for="j7" title="Show the justification">⊢</label><span class="txt">Hence <span class="m" title="(-a) • x = ((-1) ⋅ a) • x"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mi>a</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>⋅</mo><mi>a</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi></mrow></math></span></span><pre class="just">:= congrArg (fun b : F ↦ b • x) this</pre></div></div>
-<div class="proof-line" style="margin-left: 2ch"><div class="s" id="L9"><input type="checkbox" class="jt" id="j9" aria-label="Justification for line 9"><label class="jl" for="j9" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="((-1) ⋅ a) • x = (-1) • (a • x)"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>⋅</mo><mi>a</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>a</mi><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span><pre class="just">:= VectorSpace.scalar_associativity (-1) a x</pre></div></div>
-<div class="proof-line" style="margin-left: 2ch"><div class="s" id="L11"><input type="checkbox" class="jt" id="j11" aria-label="Justification for line 11"><label class="jl" for="j11" title="Show the justification">⊢</label><span class="txt">By 1.32, <span class="m" title="(-a) • x = -(a • x)"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mi>a</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo>=</mo><mo form="prefix" stretchy="false">−</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>a</mi><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span>, as desired</span><pre class="just">:= rw [‹(-a) • x = ((-1 : F) ⋅ a) • x›, this, neg_one_smul (F := F) (a • x)]</pre></div></div>
+<div class="proof-line" style="margin-left: 2ch"><div class="s" id="L5"><input type="checkbox" class="jt" id="j5" aria-label="Justification for line 5"><label class="jl" for="j5" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="-a = (-1) ⋅ a" data-tex="- a = ( - 1 ) \cdot a"><math><mrow><mo form="prefix" stretchy="false">−</mo><mi>a</mi><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>⋅</mo><mi>a</mi></mrow></math></span></span><pre class="just">:= ring</pre></div></div>
+<div class="proof-line" style="margin-left: 2ch"><div class="s" id="L7"><input type="checkbox" class="jt" id="j7" aria-label="Justification for line 7"><label class="jl" for="j7" title="Show the justification">⊢</label><span class="txt">Hence <span class="m" title="(-a) • x = ((-1) ⋅ a) • x" data-tex="( - a ) \mathbin{\bullet} x = ( ( - 1 ) \cdot \artanobreak a ) \mathbin{\bullet} x"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mi>a</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>⋅</mo><mi>a</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi></mrow></math></span></span><pre class="just">:= congrArg (fun b : F ↦ b • x) this</pre></div></div>
+<div class="proof-line" style="margin-left: 2ch"><div class="s" id="L9"><input type="checkbox" class="jt" id="j9" aria-label="Justification for line 9"><label class="jl" for="j9" title="Show the justification">⊢</label><span class="txt">We have <span class="m" title="((-1) ⋅ a) • x = (-1) • (a • x)" data-tex="( ( - 1 ) \cdot \artanobreak a ) \mathbin{\bullet} x = ( - 1 ) \mathbin{\bullet} ( a \mathbin{\bullet} \artanobreak x )"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>⋅</mo><mi>a</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>a</mi><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span><pre class="just">:= VectorSpace.scalar_associativity (-1) a x</pre></div></div>
+<div class="proof-line" style="margin-left: 2ch"><div class="s" id="L11"><input type="checkbox" class="jt" id="j11" aria-label="Justification for line 11"><label class="jl" for="j11" title="Show the justification">⊢</label><span class="txt">By 1.32, <span class="m" title="(-a) • x = -(a • x)" data-tex="( - a ) \mathbin{\bullet} x = - ( a \mathbin{\bullet} \artanobreak x )"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">−</mo><mi>a</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo>=</mo><mo form="prefix" stretchy="false">−</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>a</mi><mo lspace="0.2222em" rspace="0.2222em">∙</mo><mi>x</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span>, as desired</span><pre class="just">:= rw [‹(-a) • x = ((-1 : F) ⋅ a) • x›, this, neg_one_smul (F := F) (a • x)]</pre></div></div>
 <p class="qed">∎</p></div>
-<details class="src"><summary>Lean source (line 1)</summary><pre>Theorem scalar_neg_smul
+<details class="src"><summary>Arta source (line 1)</summary><pre>Theorem scalar_neg_smul
   Let a ∈ F and x ∈ V
   Then (-a) • x = -(a • x)
 Proof

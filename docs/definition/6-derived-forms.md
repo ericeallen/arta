@@ -211,9 +211,14 @@ An ending closes the goal by stating it or by a contradiction.
    required` and `as claimed` are `as desired`, and `, contradicting` is `, which contradicts`.
 2. The first row translates the sentence without its ending, as a last claim of [Chapter 6, §6.3](#63-claims) compared with
    the goal by conversion: in side condition 7 of [Chapter 6, §6.3](#63-claims), ≡ replaces ≡ᵣ, so `, as desired` lets the
-   claim state the goal as a reader unfolds it. `, completing the proof` and the last row require
-   the sentence to end the whole proof, and `, completing the proof of (ℓ)` the proof of part
-   (ℓ).[^completing]
+   claim state the goal as a reader unfolds it. Where that goal is `∃ y : A, ψ`, as the statement or a
+   claim writes it, no definition being unfolded, and the statement or a sentence before introduces the
+   y : A in scope, a claim that states ψ states it too, and the sentence means what it means after
+   `Take y` ([Chapter 6, §6.11](#611-existentials)).[^again] The text writes the `Take y` everywhere else:
+   where a definition says that y exists, or a proposition that the text takes or substitutes for a
+   variable, and where only a case gives y, by its pattern, by a premise that it states or by its rule.
+   `, completing the proof` and the last row require the sentence to end the whole proof, and
+   `, completing the proof of (ℓ)` the proof of part (ℓ).[^completing]
 3. k is the fact `this` names, and k₁, …, kₘ the facts c₁, …, cₘ refer to; c₁, …, cₘ refer to
    facts before the sentence. f is h in the third and fourth rows and k in the fifth and sixth. A
    formula *negates* P when its weak-head normal form is Π y : P′ · False with P′ ≡ P.
@@ -664,12 +669,13 @@ for coming releases.
     `, as desired` or `, completing the proof`). However, Arta Lean's book reader refuses a
     non-closing claim (`Have`) that states the goal, contrary to [Chapter 6, §6.3](#63-claims)
     (position decides whether a claim closes the goal); and with `, as desired` or `, completing
-    the proof` the book reader also closes a goal by automatically supplying witnesses or
-    already-known parts, which this section does not define. Arta Lean's manuscript reader allows
-    a non-closing claim that states the goal. In `zero_smul` it refuses a last claim that repeats
-    the heading's formula, unless the claim ends `, as desired`. The book reader also lets a last
-    claim say more than the goal: `Then p ∧ q, as desired` closes the goal p. It does so, and
-    supplies witnesses and known parts, also after `, proving that (b) implies (a)`.
+    the proof` the book reader also closes a goal whose other conjuncts are facts already known, and so
+    the goal `∃! y : A, ψ` by a claim of ψ where one of them says that y is unique, which this section
+    does not define. Arta Lean's manuscript reader allows a non-closing claim that states the goal, and
+    does not close the goal `∃ y : A, ψ` by a claim of ψ. In `zero_smul` it refuses a last claim that
+    repeats the heading's formula, unless the claim ends `, as desired`. The book reader also lets a last
+    claim say more than the goal: `Then p ∧ q, as desired` closes the goal p. It does so, and supplies
+    known parts, also after `, proving that (b) implies (a)`.
 
 [^unused-claims]: Known nonconformance: both readers of Arta Lean drop the remarks that nothing uses
     before they look for what a proof uses. So they refuse a claim, a choice's property or an
@@ -688,6 +694,11 @@ for coming releases.
     specifies. Arta Lean's book reader checks the claim through its `Arta.Rule.contradiction`
     marker, and its reading observer labels the third row's claim node `have^restate` instead of
     `have^arg`. Settled in Round 6 of the Arta Lean in-sync plan (Chapter 6, §§6.2–6.7).
+
+[^again]: Known nonconformance: Arta Lean asks for the `Take y` also where the statement or the claim
+    writes the ∃ in a branch of an `if` or a `match`, and where its proof binds y again: after `Without
+    loss of generality`, in an induction `for every y`, in the cases of an x of which the type or the
+    value of y speaks, and in a replay that does not state what it puts for y.
 
 [^completing]: Known nonconformance: in a proof with parts, Arta Lean's manuscript reader refuses
     `, completing the proof` and `This completes the proof`, and refuses `, completing the proof of
@@ -863,10 +874,11 @@ for coming releases.
     `Case Banana.succ k` is the case of a successor. After `Case a ≠ b` the fact is `¬ a = b`, which
     ‹a ≠ b› finds too. It also accepts `using E` after `We consider the cases of n`, and the cases
     of a fact p ∧ q. In the third row it gives the hidden fact k the name h. So in every arm but the
-    first a reason can cite an h that no sentence names, and an h of the text is out of reach. The
-    manuscript reader accepts a heading that equals its case when only reducible definitions are
-    unfolded, such as `Case ¬ a = b` for a ≠ b or `Case 3 > n` for n < 3. Both readers accept a
-    comma before the `and` of the second row, but a pair so written owes its reason.
+    first a justification can use an h that no sentence names, while `By h` is refused there, and an
+    h of the text is out of reach. The manuscript reader accepts a heading that equals its case when
+    only reducible definitions are unfolded, such as `Case ¬ a = b` for a ≠ b or `Case 3 > n` for
+    n < 3. Both readers accept a comma before the `and` of the second row, but a pair so written
+    owes its reason.
 
 [^induction]: Known nonconformance: for one target of type ℕ by Nat.recAux or Nat.rec, Arta Lean's
     manuscript reader requires the numeric headings `Case 0` and `Case x + 1`, and names the

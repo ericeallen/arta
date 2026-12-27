@@ -164,7 +164,8 @@ def snapshotScopes (record : Validate.WalkRecord) (slot : FormulaSlot) : List So
   | some range => (Slots.readingsAt record range slot.point).toList.map sourceScope
 
 /-- Snapshot numbering agrees with the checker's context entry by entry. The names are restored
-from the certified context when elaborating; generated binder names are immaterial. -/
+from the certified context when elaborating; generated binder names are immaterial. A variable that the
+text does not name has no name in the walk (`Cases.unnamed`), and the proof's in the checker's context. -/
 def agreement (record : Validate.WalkRecord) (snapshot : SourceScope)
     (ctx : ArtaSemantics.Context) : TermElabM (Except String Unit) := do
   let variables := Slots.variablesOf record snapshot.lctx
@@ -179,7 +180,7 @@ def agreement (record : Validate.WalkRecord) (snapshot : SourceScope)
     if id?.isNone && entry.kind == .gone then continue
     let some id := id? | return .error s!"certified entry #{entry.id} `{entry.name}` has no source variable"
     let some decl := snapshot.lctx.find? id | return .error s!"source declaration for #{entry.id} is missing"
-    unless decl.userName.eraseMacroScopes == entry.name.eraseMacroScopes do
+    unless Cases.isUnnamed decl.userName || decl.userName.eraseMacroScopes == entry.name.eraseMacroScopes do
       return .error s!"entry #{entry.id} is named `{decl.userName}`, certified as `{entry.name}`"
     match eraseShared numbering (← instantiateMVars decl.type) with
     | .error why => return .error s!"type of entry #{entry.id}: {why}"

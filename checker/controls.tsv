@@ -6,6 +6,7 @@
 ArtaReader/Certify/ResourceControls.lean	check-controls	off
 ArtaReader/Certify/SharedTermControls.lean	check-controls	off
 ArtaReader/Certify/SearchControls.lean	check-controls	off
+ArtaReader/Certify/AdmissionControls.lean	check-controls	off
 ArtaReader/Certify/KernelCheckControls.lean	check-controls	off
 ArtaReader/Certify/EmissionControls.lean	check-controls	off
 ArtaReader/StatementPeriodControls.lean	check-controls	off
@@ -18,6 +19,10 @@ ArtaReader/PeriodRuleControls.lean	check-controls	off
 ArtaReader/PeriodConversionControls.lean	check-controls	off
 ArtaReader/MeaningControls.lean	check-controls	off
 ArtaReader/CaseWordingControls.lean	check-controls	off
+ArtaReader/WitnessControls.lean	check-controls	off
+ArtaReader/CaseControls.lean	check-controls	off
+ArtaReader/TakeLinterControls.lean	check-controls	off
+ArtaReader/InheritedStructuresControls.lean	check-controls	off
 ArtaCore/Input/KernelResourceControls.lean	check-controls	off
 ArtaCore/CheckerControls.lean	check-controls	readings
 ArtaCore/RecordFuzzerTests.lean	check-controls	readings
@@ -94,4 +99,5 @@ scripts/ConvertHeading.lean	scripts/period_conversion.py	-
 scripts/HeadingPrefixTree.lean	scripts/migrate_repo_periods.py	-
 scripts/compare_render_probe.lean	scripts/compare_render_document.py	-
 scripts/count_formula_choices.lean	scripts/count_formula_choices.py	-
+scripts/right_texts.lean	scripts/right_texts.py	-
 scripts/sentence_parts_probe.lean	scripts/test_sentence_parts_extractor.py	-

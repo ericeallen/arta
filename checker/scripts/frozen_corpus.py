@@ -27,7 +27,7 @@ TEST_BOOKS = "scripts/render_document_fixtures/"
 EDITION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 # The reviewed Definition commit every frozen text is read against. Only this line
 # names it; the tests import it.
-DEFINITION_COMMIT: Final = "0f7c0f972"
+DEFINITION_COMMIT: Final = "ce2dbe66d"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 # These inputs enter the driver through Lean's include_str rather than module imports.
 EMBEDDED = ("Corpus/Axler/Counterparts.lean", MANIFEST, INDEX, "lake-manifest.json",

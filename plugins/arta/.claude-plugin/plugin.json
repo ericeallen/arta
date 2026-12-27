@@ -1,6 +1,6 @@
 {
   "name": "arta",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Write proofs in Arta, a proof language in which the proof is the prose, check them with Arta Lean, transcribe a book or a paper, and make a checked proof read like one.",
   "author": {
     "name": "Eric Allen"

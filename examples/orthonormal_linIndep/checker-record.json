@@ -2,7 +2,7 @@
  "surfaceChecked": true,
  "stage": "complete",
  "sourceNodes": 10,
- "recordCommit": "0459b68aadf97452e44c4af6d483574d4997ccd7",
+ "recordCommit": "e45e78e536a7f29c9b91ef59a12de7596c49f050",
  "proof": "orthonormal_linIndep",
  "parsed": true,
  "mutationRejected": true,
@@ -34,7 +34,7 @@
  "headingMutationError":
  "parsed heading differs from the frozen theorem type: ∀ {m : ℕ} {e : Fin m → V},\n  Corpus.Axler.IsOrthonormal e →\n    ¬Corpus.Axler.LinIndep e versus ∀ {m : ℕ} {e : Fin m → V}, Corpus.Axler.IsOrthonormal e → Corpus.Axler.LinIndep e",
  "headingChecked": true,
- "elapsedMs": 686168,
+ "elapsedMs": 432677,
  "coreRevision": "1.0",
  "coreChecked": true,
  "checkedSource":

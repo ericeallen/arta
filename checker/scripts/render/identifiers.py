@@ -1,4 +1,5 @@
-"""The Greek letter spellings and book heading/number patterns shared by rendering and headers."""
+"""The Greek letter spellings, the library's names of the number sets, and the book heading/number patterns, shared by
+rendering and headers."""
 
 from typing import Final
 
@@ -12,6 +13,11 @@ GREEK: Final[dict[str, str]] = {
 }
 # Fortress's rule: a name that spells a Greek letter is that letter.
 GREEK_NAMES: Final = frozenset(GREEK.values()) | {"epsilon", "phi", "lambda"}
+
+# The names that Lean's library gives to the number sets, each with the TeX of its set.
+NUMBER_SETS: Final[dict[str, str]] = {
+    "Nat": r"\mathbb{N}", "Int": r"\mathbb{Z}", "Rat": r"\mathbb{Q}", "Real": r"\mathbb{R}", "Complex": r"\mathbb{C}",
+}
 
 # Parts are adjacent to their number; the title follows the declaration's name instead.
 NUMBER_PART: Final = r"\((?:[a-z]|[ivxlcdm]+)\)"

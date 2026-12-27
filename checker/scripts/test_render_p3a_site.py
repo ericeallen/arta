@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from render.document import Document
 from ArtaCore.Input.check_corpus import git_environment
 from ArtaCore.processes import run
+from render.markup import HtmlMarkup  # noqa: E402
 from render.provenance import (  # noqa: E402
     ArtaLeanCheckedClaim, Assumed, BookPage, CheckClaim, Conjecture, Contents, DraftClaim, EngineCheckedClaim, Head,
     Line, Link, Quoted, Supposed, TextOnlyClaim, TrustedChunks, VerbatimCheckJson, book_head, head_of, row_of,
@@ -109,13 +110,15 @@ class HeadTests(unittest.TestCase):
 
     maxDiff = None
 
-    PROVED: Final = "Every step of the proof on this page was checked by computer."
+    PROVED: Final = "Arta checked every step of the proof on this page."
     GUESS: Final = Conjecture("4.1", "Zeta.Guess", "#guess")
     AXLER: Final = ("Ch3.rests", "Axler2024", "Theorem 4.8")
     # What each explanation is made of.
-    STEPS: Final = ("Lean, a program that mathematicians use to check proofs, went through every step. Each step follows "
-                    "from what the statement supposes, the definitions, the steps before it, and other results.")
-    READ: Final = "Lean, a program that mathematicians use to check proofs, read this page and accepted it."
+    STEPS: Final = ("Arta, a program that reads proofs written in words, went through every step. Each step follows from "
+                    "what the statement supposes, the definitions, the steps before it, and other results. Lean, the proof "
+                    "checker on which Arta is built, has checked a proof of each step and of each of those results")
+    READ: Final = "Arta, a program that reads mathematics written in words, read this page and accepted it."
+    CODE: Final = "Lean, the proof checker on which Arta is built, checked its Lean code."
     JUDGE: Final = ("No program can tell whether a definition or a theorem says what it should: that is for you to judge. "
                     "The author’s comments were not checked.")
     ELSEWHERE: Final = "What this page uses from other files was checked by Lean with those files, and not again here."
@@ -126,14 +129,16 @@ class HeadTests(unittest.TestCase):
         axler, guess = self.AXLER, self.GUESS
         rows: list[tuple[str, CheckClaim, Contents, str, str]] = [
             ("five proofs", checked_claim(), contents(5), "checked",
-             "Every step of the five proofs on this page was checked by computer."),
+             "Arta checked every step of the five proofs on this page."),
             ("thirteen proofs", checked_claim(), contents(13, definitions=2, code=True), "checked",
-             "Every step of the 13 proofs on this page was checked by computer."),
+             "Arta checked every step of the 13 proofs on this page. Lean checked its Lean code."),
+            ("one proved, one quoted, and Lean code", checked_claim(), contents(1, quoted("2.1"), code=True), "checked",
+             f"{self.PROVED} Lean checked its Lean code. One result is quoted without proof: [2.1](#r2.1)."),
             ("one quoted, one proved", checked_claim([("Ch2.recalled", "BookX", "Theorem 2.1")]),
              contents(1, quoted("2.1")), "checked",
              f"{self.PROVED} One result is quoted without proof: [2.1](#r2.1)."),
             ("six quoted", checked_claim(), contents(5, *map(quoted, ("2.4", "2.6", "2.8", "2.9", "2.10", "2.11"))),
-             "checked", "Every step of the five proofs on this page was checked by computer. Six results are quoted "
+             "checked", "Arta checked every step of the five proofs on this page. Six results are quoted "
              "without proof: [2.4](#r2.4), [2.6](#r2.6), [2.8](#r2.8), [2.9](#r2.9), [2.10](#r2.10) and [2.11](#r2.11)."),
             ("only quoted", checked_claim(), contents(0, quoted("1"), quoted("2", "BookY"), definitions=1), "partly",
              "Nothing is proved on this page. Its two theorems are quoted from BookX and BookY."),
@@ -145,18 +150,24 @@ class HeadTests(unittest.TestCase):
             ("a theorem and a lemma, quoted", checked_claim(), contents(0, quoted("1"), quoted("2", kind="lemma")),
              "partly", "Nothing is proved on this page. Its two results are quoted from BookX."),
             ("only quoted, with Lean code", checked_claim(), contents(0, quoted("1"), code=True), "partly",
-             "This page has no proof in words. Its one theorem is quoted from BookX."),
+             "Lean checked its Lean code. One result is quoted without proof: [1](#r1)."),
+            # The Lean code may have a theorem of its own, so "its two theorems" would be a count of too few.
+            ("two quoted, with a definition and Lean code", checked_claim(),
+             contents(0, quoted("1"), quoted("2"), definitions=1, code=True), "partly",
+             "Arta checked its definition, and Lean checked its Lean code. Two results are quoted without proof: [1](#r1) "
+             "and [2](#r2)."),
             ("a definition", checked_claim(), contents(definitions=1), "checked",
-             "Nothing is proved on this page. Its definition was checked by computer."),
+             "Nothing is proved on this page. Arta checked its definition."),
             ("definitions", checked_claim(), contents(definitions=2), "checked",
-             "Nothing is proved on this page. Its definitions were checked by computer."),
-            ("Lean code", checked_claim(), contents(code=True), "checked",
-             "This page has no proof in words. Its Lean code was checked by computer."),
+             "Nothing is proved on this page. Arta checked its definitions."),
+            # The proof after `:= by` may be in Arta's words, and the checker's document gives it as code. So the page does
+            # not say that it has no proof in words.
+            ("Lean code", checked_claim(), contents(code=True), "checked", "Lean checked its Lean code."),
             ("a definition and Lean code", checked_claim(), contents(definitions=1, code=True), "checked",
-             "This page has no proof in words. Its definition and its Lean code were checked by computer."),
+             "Arta checked its definition, and Lean checked its Lean code."),
             ("comments alone", checked_claim(), contents(), "partly", "Nothing is proved on this page."),
             ("a conjecture", checked_claim(), contents(definitions=1, conjectures=[guess]), "partly",
-             "Nothing is proved on this page. Its definition was checked by computer. One conjecture is stated without "
+             "Nothing is proved on this page. Arta checked its definition. One conjecture is stated without "
              "proof: [4.1](#guess)."),
             ("a conjecture, supposed", checked_claim(supposes=[("Zeta.then", "Zeta.Guess")]),
              contents(1, conjectures=[guess]), "checked",
@@ -164,7 +175,7 @@ class HeadTests(unittest.TestCase):
              "conjecture: [4.1](#guess)."),
             ("a conjecture of another file, supposed",
              checked_claim(supposes=[("A.x", "Zeta.RH"), ("A.y", "Zeta.RH")]), contents(2), "checked",
-             "Every step of the two proofs on this page was checked by computer. Two statements suppose a "
+             "Arta checked every step of the two proofs on this page. Two statements suppose a "
              "conjecture: RH."),
             ("two conjectures, supposed", checked_claim(supposes=[("A.x", "Zeta.RH"), ("A.x", "Zeta.GRH")]),
              contents(1), "checked", f"{self.PROVED} One statement supposes conjectures: RH and GRH."),
@@ -226,7 +237,7 @@ class HeadTests(unittest.TestCase):
             ("two chunks on trust", checked_claim(chunks=["MyBook.Notation", "MyBook.Sums"]), contents(1), "partly",
              f"{self.PROVED} The check took on trust two files that this page may use: MyBook.Notation and MyBook.Sums."),
             ("text only", TEXT_ONLY, contents(opt_outs=[Link("line 12", "#L12")]), "partly",
-             "This chapter is text only. Nothing in it was checked by computer."),
+             "This chapter is text only. Arta checked nothing in it."),
         ]
         for name, claim, shown, tone, line in rows:
             with self.subTest(name):
@@ -234,28 +245,36 @@ class HeadTests(unittest.TestCase):
                 self.assertEqual((head.tone, said(head.line)), (tone, line))
 
     def test_meaning_says_what_lean_did_and_what_no_program_can(self) -> None:
-        assumed = " Lean has checked a proof of each of those results, except of those that the line above names."
+        assumed = f"{self.STEPS}, except of those that the line above names."
         relies = "Whether what is quoted or taken as given is true: for that, this page relies on "
         nothing, nothing_else = (f"{word} is assumed without proof, beyond the usual axioms of mathematics."
                                  for word in ("Nothing", "Nothing else"))
         rows: list[tuple[str, CheckClaim, Contents, str, str, str]] = [
             ("proofs", checked_claim(), contents(5),
-             f"{self.STEPS} Lean has checked a proof of each of those results.", self.JUDGE, nothing),
-            ("one quoted, one proved", checked_claim(), contents(1, quoted("2.1")), self.STEPS + assumed,
+             f"{self.STEPS}.", self.JUDGE, nothing),
+            ("one quoted, one proved", checked_claim(), contents(1, quoted("2.1")), assumed,
              f"{relies}BookX. {self.JUDGE}", nothing_else),
             ("only quoted", checked_claim(), contents(0, quoted("1"), quoted("2", "BookY"), definitions=1),
              f"{self.READ[:-1]}, and took what is quoted as given.", f"{relies}BookX and BookY. {self.JUDGE}",
              nothing_else),
             ("definitions", checked_claim(), contents(definitions=2), self.READ, self.JUDGE, nothing),
+            ("Lean code", checked_claim(), contents(code=True),
+             "Lean, a program that mathematicians use to check proofs, read this page and accepted it.", self.JUDGE, nothing),
+            ("a definition and Lean code", checked_claim(), contents(definitions=1, code=True), f"{self.READ} {self.CODE}",
+             self.JUDGE, nothing),
+            ("a conjecture and Lean code", checked_claim(), contents(conjectures=[self.GUESS], code=True),
+             f"{self.READ} {self.CODE}", f"{self.CONJECTURE} {self.JUDGE}", nothing),
+            ("only quoted, with Lean code", checked_claim(), contents(0, quoted("1"), code=True),
+             f"{self.READ[:-1]}, and took what is quoted as given. {self.CODE}", f"{relies}BookX. {self.JUDGE}", nothing_else),
             ("a proof that rests on another file's quoted theorem", checked_claim([self.AXLER]),
-             contents(1, quoted("2.1")), self.STEPS + assumed, f"{relies}BookX and Axler2024. {self.JUDGE}", nothing_else),
+             contents(1, quoted("2.1")), assumed, f"{relies}BookX and Axler2024. {self.JUDGE}", nothing_else),
             ("a conjecture", checked_claim(), contents(definitions=1, conjectures=[self.GUESS]), self.READ,
              f"{self.CONJECTURE} {self.JUDGE}", nothing),
             ("a conjecture of another file, supposed", checked_claim(supposes=[("A.x", "Zeta.RH")]), contents(1),
-             f"{self.STEPS} Lean has checked a proof of each of those results.", f"{self.CONJECTURE} {self.JUDGE}",
+             f"{self.STEPS}.", f"{self.CONJECTURE} {self.JUDGE}",
              nothing_else),
             ("a chunk on trust", checked_claim(chunks=["MyBook.Notation"]), contents(1),
-             f"{self.STEPS} Lean has checked a proof of each of those results.",
+             f"{self.STEPS}.",
              "Whether what was taken on trust brings in proofs that this book should not use, or changes which steps the "
              f"check accepts. The check says of it: “{CHUNK_WARNING}” {self.JUDGE}", nothing_else),
         ]
@@ -266,12 +285,22 @@ class HeadTests(unittest.TestCase):
                     ("What is taken from elsewhere.", f"{self.ELSEWHERE} {elsewhere}")])
         for reason, checked in (
                 ("unchecked-flag", "Nothing. The page was made with the check switched off, to show how the text looks."),
-                ("text-preview", "Nothing. The page was made from the text alone, and Lean did not read it.")):
+                ("text-preview", "Nothing. The page was made from the text alone, and Arta did not check it.")):
             with self.subTest(reason):
                 draft = DraftClaim("arta-lean", None, None, cast(Literal["unchecked-flag", "text-preview"], reason))
                 self.assertEqual(page_head(draft, contents(5, quoted("2.1"))).explained, (("What was checked.", (checked,)),))
         self.assertEqual(page_head(ENGINE_CLAIM, contents(5)).explained, ())
         self.assertEqual(page_head(TEXT_ONLY, contents()).explained, ())
+
+    def test_a_page_counts_as_read_only_if_its_whole_text_was(self) -> None:
+        """Then a line stands beside the text. The engine's claim may be of one statement alone."""
+        for claim, read in ((checked_claim(), True), (checked_claim([self.AXLER], chunks=["MyBook.Notation"]), True),
+                            (ENGINE_PAGE, True), (ENGINE_CLAIM, False),
+                            (DraftClaim("arta-lean", None, None, "unchecked-flag"), False), (TEXT_ONLY, False)):
+            with self.subTest(claim):
+                head = page_head(claim, contents() if isinstance(claim, TextOnlyClaim) else contents(1))
+                self.assertEqual(head.read, read)
+                self.assertEqual(f'class="check {head.tone} read"' in HtmlMarkup().page_head(head), read)
 
     def test_record_names_the_check_and_leaves_out_what_the_claim_does_not_state(self) -> None:
         file = "Ch1.lean, SHA-256 bfd0172f183e"
@@ -305,11 +334,11 @@ class HeadTests(unittest.TestCase):
         named = "with the result that this book names as its proof, where it names one."
         rows: list[tuple[str, list[BookPage], str, str]] = [
             ("proved", [page("Ch1", checked_claim(), contents(5)), page("Ch2", checked_claim(), contents(1000))], "checked",
-             "Every step of the 1,005 proofs in this book was checked by computer."),
+             "Arta checked every step of the 1,005 proofs in this book."),
             # The same result quoted on two pages is one; what one page quotes, another may rest on.
             ("quoted", [page("Ch1", checked_claim(), contents(1, quoted("2.1"))),
                         page("Ch2", checked_claim(cited), contents(1, quoted("2.1")))], "checked",
-             f"Every step of the two proofs in this book was checked by computer. One result is quoted without proof, on two "
+             f"Arta checked every step of the two proofs in this book. One result is quoted without proof, on two "
              f"pages. {listed} it, {named} One result that no page of this book states is taken as given, without proof: "
              "Axler2024, Theorem 4.8."),
             ("only quoted", [page("Ch1", checked_claim(), contents(0, quoted("1"))),
@@ -318,20 +347,26 @@ class HeadTests(unittest.TestCase):
              f"{listed} them, {named}"),
             ("definitions", [page("Ch1", checked_claim(), contents(definitions=1)),
                              page("Ch2", checked_claim(), contents(definitions=1, code=True))], "checked",
-             "This book has no proof in words. Its definitions and its Lean code were checked by computer."),
+             "Arta checked its definitions, and Lean checked its Lean code."),
+            ("only quoted, with Lean code on another page",
+             [page("Ch1", checked_claim(), contents(0, quoted("1"))), page("Ch2", checked_claim(), contents(code=True))],
+             "partly", f"Lean checked its Lean code. One result is quoted without proof, on one page. {listed} it, {named}"),
+            ("proofs, and Lean code on another page",
+             [page("Ch1", checked_claim(), contents(5)), page("Ch2", checked_claim(), contents(code=True))], "checked",
+             "Arta checked every step of the five proofs in this book. Lean checked its Lean code."),
             ("a conjecture, supposed on another page",
              [page("Ch1", checked_claim(), contents(definitions=1, conjectures=[self.GUESS])),
               page("Ch2", checked_claim(supposes=[("Ch2.then", "Zeta.Guess")]), contents(1))], "checked",
-             "Every step of the proof in this book was checked by computer. One conjecture is stated without proof, on "
+             "Arta checked every step of the proof in this book. One conjecture is stated without proof, on "
              "one page. One statement supposes a conjecture: [4.1](Ch1.html#guess)."),
             ("changed settings", [page("Ch1", checked_claim(), contents(1, opt_outs=[Link("line 12", "#L12")])),
                                   page("Ch2", checked_claim(), contents(1)),
                                   page("Ch3", checked_claim(), contents(1, opt_outs=[Link("line 9", "#L9")]))], "partly",
-             "Every step of the three proofs in this book was checked by computer. The author changed the check’s settings "
+             "Arta checked every step of the three proofs in this book. The author changed the check’s settings "
              "on two pages: [Ch1](Ch1.html) and [Ch3](Ch3.html)."),
             ("settings that the project changes",
              [page(name, checked_claim(project_opt_outs=self.LAKEFILE), contents(1)) for name in ("Ch1", "Ch2")], "partly",
-             "Every step of the two proofs in this book was checked by computer. The project changes the check’s settings "
+             "Arta checked every step of the two proofs in this book. The project changes the check’s settings "
              "for every file: arta.names = \"off\"; arta.prose.strict = false."),
             ("a draft page", [page("Ch1", checked_claim(), contents(5)), page("Ch2", draft, contents(5))], "draft",
              "A draft. One of the two pages of this book has not been checked."),
@@ -345,10 +380,10 @@ class HeadTests(unittest.TestCase):
             ("chunks on trust", [page("Ch1", checked_claim(chunks=["MyBook.Notation", "MyBook.Sums"]), contents(1)),
                                  page("Ch2", checked_claim(), contents(1)),
                                  page("Ch3", checked_claim(chunks=["MyBook.Sums", "MyBook.Words"]), contents(1))], "partly",
-             "Every step of the three proofs in this book was checked by computer. The check took on trust three files that "
+             "Arta checked every step of the three proofs in this book. The check took on trust three files that "
              "this book may use: MyBook.Notation, MyBook.Sums and MyBook.Words."),
             ("a text-only chapter", [page("Preface", TEXT_ONLY, contents()), page("Ch1", checked_claim(), contents(5))],
-             "checked", "Every step of the five proofs in this book was checked by computer."),
+             "checked", "Arta checked every step of the five proofs in this book."),
             ("text alone", [page("Preface", TEXT_ONLY, contents())], "partly", "Nothing is proved in this book."),
         ]
         for name, pages, tone, line in rows:
@@ -374,6 +409,7 @@ class HeadTests(unittest.TestCase):
             (checked_claim(), contents(5, *map(quoted, "123456")), "5 proofs checked, 6 results quoted"),
             (checked_claim(), contents(1, quoted("1")), "1 proof checked, 1 result quoted"),
             (checked_claim(), contents(0, quoted("1"), quoted("2"), definitions=3), "no proof, 2 results quoted"),
+            (checked_claim(), contents(0, quoted("1"), code=True), "Lean code checked, 1 result quoted"),
             (checked_claim(), contents(definitions=2, code=True), "definitions and Lean code checked"),
             (checked_claim(), contents(definitions=1), "definition checked"),
             (checked_claim(), contents(code=True), "Lean code checked"),
@@ -512,7 +548,7 @@ for name in ("index.html", "Ch1.html", "Ch2.html", "Ch3.html", "Draft.html"):
     assert PurePosixPath(name) in out.files, name
 
 ch1 = out.files[PurePosixPath("Ch1.html")]
-assert "Every step of the three proofs on this page was checked by computer." in ch1
+assert "Arta checked every step of the three proofs on this page." in ch1
 assert "is taken as given, without proof: Axler2024, Theorem 1.45." in ch1
 assert "checked against installed imports" in ch1
 assert "arta-lean-v0.4.2-period-free" in ch1
@@ -583,7 +619,7 @@ class TestProvenanceLinksSecurityAndPublish(unittest.TestCase):
         out = render(pages, PresentationOptions(book_mode=True, book_title="B"))
         self.assertEqual(out.status, "rendered", out.errors)
         front = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", out.files[PurePosixPath("index.html")].partition("<main>")[2]))
-        self.assertIn(" Every step of the proof in this book was checked by computer. Three results are quoted without proof, "
+        self.assertIn(" Arta checked every step of the proof in this book. Three results are quoted without proof, "
                       "on two pages. Cited Premises , below, lists them,", front)
         self.assertIn(" Record: Arta Lean 0.4.3 ", front)
         for row in ("no proof, 2 results quoted", "no proof, 1 result quoted", "1 proof checked"):

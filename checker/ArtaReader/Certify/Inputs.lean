@@ -9,6 +9,11 @@ import ArtaReader.Certify.Search
 The walk supplies candidates, never judgments. A source matches the claim's numbered entries
 by erased type, and discharge checks each expression again in the reconstructed scope. Missing
 or incompatible candidates fall back to structural un-erasure. No proof leaf supplies a context.
+
+One thing the walk alone can say: the letters of a goal that a claim is said to be, as the text writes it,
+and what the text calls the variables there (`Discharge.CompletedClaim`). Discharge computes the closing
+from them again, and refuses a closing that the walk did not record. (`Slots.misnamedWitness?` does the
+like for a claim that names its own witness.)
 -/
 
 namespace Arta.Certify.Inputs
@@ -147,6 +152,18 @@ def ofSlots (slots : Slots.ProofSlots) (contexts : List ArtaSemantics.Context :=
     let numbering := Slots.numberingOf record elaboration.lctx
     index ← rememberCached numbering next (← instantiateMVars elaboration.expr)
     if let some expr := elaboration.expected? then index ← rememberCached numbering index expr
+  let mut completed := #[]
+  for { lctx, claim, goal, glue, written } in record.completed do
+    let numbering := Slots.numberingOf record lctx
+    let (.ok claim, .ok goal, .ok glue) := (← eraseCached numbering claim, ← eraseCached numbering goal,
+      ← eraseCached numbering glue) | continue
+    let erased ← eraseCached numbering written
+    if let .ok erased := erased then index := index.insert erased written
+    let names := lctx.foldl (init := {}) fun names decl =>
+      match numbering[decl.fvarId]? with
+      | some id => names.insert id decl.userName
+      | none => names
+    completed := completed.push { claim, goal, glue, written := erased, names }
   if arta.certify.progress.get (← getOptions) then
     let entries := contexts.flatMap id
     let unique := entries.foldl (init := ([] : List ArtaSemantics.Entry)) fun seen entry =>
@@ -154,7 +171,7 @@ def ofSlots (slots : Slots.ProofSlots) (contexts : List ArtaSemantics.Context :=
     IO.eprintln s!"source lookup inputs: {entries.length} entries, {unique.length} distinct id/type pairs, {scopes.size} recorded scopes"
   let cache := prepareSources scopes contexts
   let built ← IO.mkRef ({} : ScopeCache)
-  return { index, sourceOf := sourceWithCache scopes cache, scopes := some built }
+  return { index, sourceOf := sourceWithCache scopes cache, scopes := some built, completed }
 
 /-- Candidate types selected at actual operation sites, paired with the source's selection
 rule. They guide search only: discharge independently recomputes the exact selected identities

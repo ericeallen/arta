@@ -19,6 +19,7 @@ python3 -m unittest -v scripts.test_external_chunks
 python3 -m unittest -v scripts.test_checked_file_name
 python3 -m unittest -v scripts.test_stale_imports
 python3 -m unittest -v scripts.test_kernel_check
+python3 -m unittest -v scripts.test_open_results
 python3 -m unittest -v scripts.test_setup
 python3 -m unittest -v scripts.test_rule_books
 python3 -m unittest -v scripts.test_whole_file
@@ -41,6 +42,8 @@ while IFS=$'\t' read -r source _ fuzz; do
     ARTA_RECORD_FUZZ=$fuzz lake env lean "${flags[@]}" "$source" </dev/null
   fi
 done <<<"$controls"
+# One in 23 of the right texts that a program writes. Before a release all are tried (scripts/README.md).
+python3 -m scripts.right_texts
 # These chunks state what Lean's operations give outside their domains. The junk-value check has to answer for all of it.
 for chunk in ElementaryFunctions IdentificationLaws Polynomial; do
   ./arta-lean dev junk "ArtaReader.Almanac.$chunk"

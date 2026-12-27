@@ -1,0 +1,371 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 17,
+    "start": 0
+   },
+   "text": "import ArtaReader"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 19,
+    "start": 17
+   },
+   "text": "\n\n"
+  },
+  {
+   "inline": [
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 22,
+      "start": 19
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 159,
+      "start": 22
+     }
+    },
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 161,
+      "start": 159
+     }
+    }
+   ],
+   "kind": "moduleDoc",
+   "span": {
+    "end": 161,
+    "start": 19
+   },
+   "text": "/-! A theorem's number is Arta's, and what stands after it can be Lean's alone. A book may hold no such theorem, so only a\ndraft shows one. -/"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 163,
+    "start": 161
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 6,
+   "span": {
+    "end": 189,
+    "start": 163
+   },
+   "text": "namespace LeanUnderANumber"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 191,
+    "start": 189
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 8,
+   "span": {
+    "end": 200,
+    "start": 191
+   },
+   "text": "arta_book"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 202,
+    "start": 200
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "LeanUnderANumber-plain",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "LeanUnderANumber.plain",
+    "line": 10,
+    "module": "_stdin",
+    "ref": "5.55",
+    "selectors": [
+     "LeanUnderANumber.plain",
+     "plain",
+     "5.55"
+    ],
+    "shortName": "plain",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 238,
+        "start": 202
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 238,
+      "start": 202
+     }
+    },
+    {
+     "kind": "rawProof",
+     "span": {
+      "end": 242,
+      "start": 238
+     }
+    },
+    {
+     "kind": "rawProof",
+     "span": {
+      "end": 245,
+      "start": 242
+     }
+    }
+   ],
+   "span": {
+    "end": 245,
+    "start": 202
+   },
+   "text": "Theorem 5.55 plain (n : Nat) : n = n := rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 247,
+    "start": 245
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "LeanUnderANumber-worded",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "LeanUnderANumber.worded",
+    "line": 12,
+    "module": "_stdin",
+    "ref": "5.56",
+    "selectors": [
+     "LeanUnderANumber.worded",
+     "worded",
+     "5.56"
+    ],
+    "shortName": "worded",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 284,
+        "start": 247
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 284,
+      "start": 247
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 285,
+      "start": 284
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 290,
+        "start": 285
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 290,
+      "start": 285
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 293,
+      "start": 290
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 298,
+        "start": 293
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 303,
+        "start": 298
+       },
+       "tree": {
+        "children": [
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 299,
+           "start": 298
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 300,
+           "start": 299
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 301,
+           "start": 300
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 302,
+           "start": 301
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 303,
+           "start": 302
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 303,
+         "start": 298
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 320,
+        "start": 303
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 326,
+       "start": 320
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 326,
+      "start": 293
+     }
+    }
+   ],
+   "span": {
+    "end": 326,
+    "start": 247
+   },
+   "text": "Theorem 5.56 worded (n : Nat) : n = n\nProof\n  Then n = n, as desired\n    := rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 328,
+    "start": 326
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 17,
+   "span": {
+    "end": 348,
+    "start": 328
+   },
+   "text": "end LeanUnderANumber"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 349,
+    "start": 348
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "LeanUnderANumber",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 349,
+ "sourceLabel": "lean_under_a_number.lean",
+ "sourceSha256": "316556009526f62f55435fd1757124dae9bddb1d5c0225cbdb6cb4689f534ccf"
+}

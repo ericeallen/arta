@@ -51,7 +51,8 @@ elab "#check_domain_limits " cmd:command : command => do
   let some (.thmInfo info) := (← getEnv).find? name
     | throwError "expected the elaborated application-domain theorem"
   let .ok assembled ← liftTermElabM <|
-      Arta.Certify.Certificates.assemble name block info.type info.value #[]
+      Arta.Certify.Certificates.assemble name (Arta.Validate.statementSource (← getEnv) cmd id) block info.type
+        info.value #[]
     | throwError "could not assemble the application-domain certificate"
   withScope (fun scope => { scope with opts := Arta.arta.junkValueWalkHeartbeats.set scope.opts 1 }) do
     let exhausted ← try

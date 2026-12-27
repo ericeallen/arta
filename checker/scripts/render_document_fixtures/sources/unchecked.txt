@@ -9,3 +9,5 @@ big_operators
 range_read_by_mathlib
 words_in_formulas
 remark_in_a_draft
+table_forms
+lean_under_a_number

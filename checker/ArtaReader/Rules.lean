@@ -267,13 +267,12 @@ theorem closes (φ : Prop) {G : Prop} (same : φ = G) (j : φ) : G := same ▸ j
 theorem closesSymm {α : Sort u} {a b : α} (j : b = a) : a = b := j.symm
 
 /-- A claim that is the goal once a reader supplies what the text leaves implicit closes it:
-the witnesses of a goal that something exists, as "S and T both have diagonal matrices with
-respect to this basis, as desired" closes "S and T are simultaneously diagonalizable" (there
-is a basis with respect to which …); and the parts of the goal already known, as "Thus
+the witness of a goal that something exists, what the goal's letter for it names in the text, as
+"ℳ(S, v) and ℳ(T, v) are diagonal, as desired" closes "S and T are simultaneously diagonalizable"
+(there is a basis v with respect to which …); and the parts of the goal already known, as "Thus
 A = QR, as desired" closes "A = QR and R is upper triangular" once the second is a fact.
-`glue` proves the goal from the claim, by `Exists.intro` at each witness unification finds,
-`And.intro`, and the known facts; a claim that closes a goal this way ends `, as desired`.
-Obligation: the claim. -/
+`glue` proves the goal from the claim, by `Exists.intro` at each witness, `And.intro`, and the known
+facts; a claim that closes a goal this way ends `, as desired`. Obligation: the claim. -/
 theorem closesWith (φ : Prop) {G : Prop} (glue : φ → G) (j : φ) : G := glue j
 
 /-- `φ, a contradiction`: a claim that contradicts what is known closes any goal.

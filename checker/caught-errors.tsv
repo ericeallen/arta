@@ -18,6 +18,7 @@ ArtaCli.lean	importCycle?	1	refuses	a cycle of imports is not named, and the imp
 ArtaCli.lean	outputWithin	1	none	a program that has ended already is not stopped
 ArtaCli/Project.lean	Source.read	1	none	no limit reaches it: Lean parses the header of a file
 ArtaCli/RenderDocument.lean	chaptersCommand	1	none	a file that cannot be read has no chapters to list
+ArtaCli/RenderDocument.lean	elaboratedPis	1	none	on a page an arrow between claims keeps its sign, and a type that begins with ∀ can print as a claim does, in words
 ArtaCli/RenderDocument.lean	renderDocumentCommand	1	none	a page does not name its module
 ArtaCli/RenderDocument.lean	verifyDigestsCommand	1	refuses	a file that cannot be read counts as changed
 ArtaCli/RenderDocument.lean	writeDocumentExclusive	4	none	where a page may be written; a file that is there is never written over
@@ -99,7 +100,7 @@ ArtaReader/Preamble.lean	isKnown	1	none	a message proposes another way to write 
 ArtaReader/Preamble.lean	isType	1	mended	a range that is a type counted as a set
 ArtaReader/Preamble.lean	typeReadings	2	mended	the ranges after a sentence that stopped counted as sets
 ArtaReader/Preamble.lean	unconstrainedSubjectType?	1	mended	a phrase that supposes nothing became a premise of the statement
-ArtaReader/PremiseNames.lean	remainingPremise?	1	mended	a rule whose instance was not found counted as one that applies
+ArtaReader/PremiseNames.lean	argumentsAt?	1	mended	a rule whose instance was not found counted as one that applies
 ArtaReader/Prerequisites.lean	unconfinedRefusals	1	refuses	a step that failed already is refused without the results that it would need
 ArtaReader/ProofArguments.lean	declareWrapper	1	none	only whether Lean compiles the declaration, to run it
 ArtaReader/ProofArguments.lean	evalFillProof	2	refuses	a proof that a formula needs is not found

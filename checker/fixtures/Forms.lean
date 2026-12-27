@@ -67,4 +67,12 @@ Proof
     which implies that b + 1 = a + 1, as desired
       := congrArg Nat.succ this
 
+Theorem larger
+  Let n ∈ ℕ
+  Then there exists k ∈ ℕ such that n < k
+Proof
+  Define k = n + 1
+  Then n < k, as desired
+    := Nat.lt_succ_self n
+
 end Forms

@@ -398,6 +398,7 @@ Proof
       := fun k ↦ ⟨(hv.2 k).choose, (hv.2 k).choose_spec.2⟩
     Choose a : Fin n → F such that ∀ k, T (v k) = a k • v k
       := Classical.axiomOfChoice this
+    To prove that (a) holds, take n, v
     By hv, (ℳ(T, v)) is diagonal, proving that (b) implies (a)
       := ((diagonal_matrix_criterion T a hv.1).mpr ‹∀ k, T (v k) = a k • v k›).1
 

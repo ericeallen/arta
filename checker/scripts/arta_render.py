@@ -10,8 +10,8 @@ A `.lean` file is never read here: `arta-lean dev render-document` checks it and
 document (`render/document.py`), and a refused file has none, so nothing is rendered and the run
 exits with the check's code. The page opens with what the check's record says of it: what is proved,
 what is only quoted, what is taken as given; with `--unchecked`, that nothing was checked. `--document`
-formats a document written before, whose check is not known, so its page says nothing of one. The
-check's verdict is reported on standard error.
+formats a document written before, whose check is not known, so its page says nothing of one and has no
+line beside its text. The check's verdict is reported on standard error.
 
 On the web page the proof of a claim, `We claim that p`, stays closed until a click, a link or a
 search opens it, and a button opens all; printed, all are open. A browser that does not know CSS's
@@ -177,7 +177,10 @@ def check_lualatex() -> None:
 
 
 def typeset_pdf(latex: str) -> bytes:
-    """Typeset in scratch, leaving the source's directory untouched; never serve a partial PDF."""
+    """Typeset in scratch, leaving the source's directory untouched; never serve a partial PDF.
+
+    `latex` reads no file: `render/comment_tex.py` sees to that. TeX's own setting, `openin_any`, does nothing since TeX
+    Live 2026, and before that its value `p` keeps LuaLaTeX from opening the files of its fonts."""
     check_lualatex()
     with tempfile.TemporaryDirectory(prefix="arta-pdf-") as scratch:
         directory = Path(scratch)
@@ -186,7 +189,7 @@ def typeset_pdf(latex: str) -> bytes:
             result = run(
                 ["lualatex", "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error",
                  "-file-line-error", "proof.tex"], cwd=directory, capture_output=True,
-                env={**git_environment(), "openin_any": "p", "openout_any": "p"}, timeout=120)
+                env={**git_environment(), "openout_any": "p"}, timeout=120)
         except subprocess.TimeoutExpired as error:
             raise PdfFailed("LuaLaTeX exceeded 120 seconds") from error
         pdf = directory / "proof.pdf"

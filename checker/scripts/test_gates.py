@@ -1,6 +1,9 @@
 """The checks of a release notice what is missing, and do not pass on nothing."""
 from __future__ import annotations
 
+from collections.abc import Mapping
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -13,7 +16,7 @@ import unittest
 from unittest.mock import patch
 
 from ArtaCore.processes import output, run
-from scripts import build_modules, diagnostics, readme_paths, skill_refs
+from scripts import build_modules, diagnostics, readme_paths, right_texts, skill_refs
 
 ROOT: Final = Path(__file__).resolve().parents[1]
 
@@ -258,6 +261,27 @@ class ReadmePaths(unittest.TestCase):
     def test_a_check_of_nothing_is_a_failure(self) -> None:
         nothing = readme_paths.check({"README.md": "No command.\n"}, self.tree)
         self.assertIn("no path in any command", readme_paths.faults(nothing, {}))
+
+
+class RightTexts(unittest.TestCase):
+    """The trial of the checks on right texts passes only if each check of each text came to its end."""
+
+    def reported(self, *lines: Mapping[str, object]) -> tuple[int, str]:
+        """The exit and the report for what the Lean program writes of some texts."""
+        found = [right_texts.read(json.dumps({"form": "cases", "of": "Nat", **line})) for line in lines]
+        with redirect_stdout(StringIO()) as shown:
+            return right_texts.report(found), shown.getvalue()
+
+    def test_a_text_that_the_reader_refuses_is_none_of_the_checks(self) -> None:
+        refused = {"outcome": "refused", "said": ["reader: no such name"], "text": "Theorem refused"}
+        self.assertEqual(self.reported({"outcome": "accepted"}, refused)[0], 0)
+
+    def test_an_error_that_ends_a_check_fails_the_run_and_shows_the_text(self) -> None:
+        failed = {"outcome": "failed", "said": ["error: the validator leaves terms"], "text": "Theorem ended"}
+        code, shown = self.reported({"outcome": "accepted"}, failed)
+        self.assertEqual(code, 1)
+        self.assertIn("error: the validator leaves terms", shown)
+        self.assertIn("Theorem ended", shown)
 
 
 if __name__ == "__main__":

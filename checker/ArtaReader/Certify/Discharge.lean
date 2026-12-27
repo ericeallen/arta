@@ -40,6 +40,10 @@ claims are taken on, are these, and nothing else:
   structure;
 - `derives`: `Arta.derive`, on the operation's syntax rebuilt from its name, the variables it
   replaces by theirs (`operationSyntax`);
+  The reserved `Arta.Claims.closing` operation instead calls `Arta.closingWith?` on the claim and the
+  goal. Which variable is the witness of the goal's ∃ is what its letter names in the text. The kernel's
+  term cannot show the letter, nor the text's name of a variable, so the walk of the text gives both
+  (`Inputs.completed`), and is trusted for them alone.
   The reserved `Arta.Backward.extensionality` and `Arta.Backward.definition` operations
   instead call `Arta.backwardReduction` with the corresponding reduction, compare the
   implication exactly, and compare the erased bridge structurally up to binder names;
@@ -207,16 +211,32 @@ structure ScopeCache where
   termsAsked : Nat := 0
   termsBuilt : Nat := 0
 
+/-- A claim that is the goal for what the goal's letters name, as the walk of the text found it
+(`Validate.Completed`), its terms over the numbered variables. -/
+structure CompletedClaim where
+  claim : Term
+  goal : Term
+  /-- The step from the claim to the goal, as the proof takes it there. -/
+  glue : Term
+  /-- The goal as the text writes it, with its letters, or why it is no term of these variables. -/
+  written : Except String Term
+  /-- The name that the text gives each variable there. -/
+  names : Std.HashMap Nat Name
+
 /-- What the discharge reads besides the claims: the exact terms the emitter erased, the local
 context it had at each claim's context, and the kernel's budget, in heartbeats (thousands),
 `none` the declaration's own (`maxHeartbeats`). Each is a preference, never trusted: an `Expr`
 counts only if it type-checks in the claim's context and erases to the claim's term. `scopes`, if
-given, keeps the scopes built for one verification, so that each is built once (`scopeOf`). -/
+given, keeps the scopes built for one verification, so that each is built once (`scopeOf`).
+
+`completed` is no preference: it says what the text's letters are, which nothing in the claims or in the
+kernel's proof can show. A closing by those letters is refused if it is not here. -/
 structure Inputs where
   index : TermIndex := {}
   sourceOf : Context → ContextSource := fun _ => {}
   kernelHeartbeats : Option Nat := none
   scopes : Option (IO.Ref ScopeCache) := none
+  completed : Array CompletedClaim := #[]
 
 /-! ## The claim's context as a local context -/
 
@@ -904,13 +924,30 @@ def derives (inputs : Inputs) (scope : Scope) (op : Name) (variables : List Name
       throwError "the closing fact is not the claimed implication"
     let eclaim ← termIn inputs scope claim
     let egoal ← termIn inputs scope goal
-    scope.run do
-      let some bridge ← Arta.closingWith? eclaim egoal
-        | throwError "the claim does not supply the goal's witnesses and missing facts"
-      let .ok actual := eraseShared scope.numbering (← instantiateMVars bridge)
-        | throwError "the recomputed closing bridge cannot be erased in its context"
-      unless sameUpToBinderNames actual proof do
-        throwError "the closing bridge differs structurally from the kernel's proof"
+    -- Every place of the text that says this, by this step: the claim does not say which place it is of. Two
+    -- goals that differ only in their letters are one goal here, and the step tells them apart. Where it does not,
+    -- it must be the step for the letters of each.
+    let places := inputs.completed.filter fun place =>
+      sameUpToBinderNames place.claim claim && sameUpToBinderNames place.goal goal &&
+        sameUpToBinderNames place.glue proof
+    if places.isEmpty then throwError "the text does not say of this claim that it is the goal"
+    for { written, names, .. } in places do
+      let .ok written := written
+        | throwError "the goal cannot be read here as the text writes it"
+      let ewritten ← termIn inputs scope written
+      let lctx := scope.fvars.foldl (init := scope.lctx) fun lctx x =>
+        match scope.numbering[x.fvarId!]?.bind (names[·]?) with
+        | some name => lctx.setUserName x.fvarId! name
+        | none => lctx
+      withLCtx lctx scope.localInstances do
+        unless ← withTransparency .all (isDefEq ewritten egoal) do
+          throwError "the goal that the text writes is not the goal"
+        let some bridge ← Arta.closingWith? eclaim (.of egoal ewritten)
+          | throwError "the claim does not supply the goal's witnesses and missing facts"
+        let .ok actual := eraseShared scope.numbering (← instantiateMVars bridge)
+          | throwError "the recomputed closing bridge cannot be erased in its context"
+        unless sameUpToBinderNames actual proof do
+          throwError "the closing bridge differs structurally from the kernel's proof"
     return
   if op == `Arta.Backward.extensionality || op == `Arta.Backward.definition then
     let byDefinition := op == `Arta.Backward.definition
@@ -1010,7 +1047,13 @@ def recompute (inputs : Inputs) : TrustedClaim → TermElabM Unit
     let ea ← termIn inputs scope a
     let results ← scope.run (unfolded names ea)
     scope.run do
-      unless ← results.anyM (fun result => erasesTo scope result b) do
+      -- The names of bound variables say nothing here: the letters of a goal are the text's
+      -- (`Inputs.completed`).
+      let unfolds (result : Expr) : MetaM Bool := do
+        match eraseShared scope.numbering (← instantiateMVars result) with
+        | .ok erased => return sameUpToBinderNames erased b
+        | .error _ => return false
+      unless ← results.anyM (unfolds ·) do
         let alternatives := MessageData.joinSep (results.toList.map indentExpr) "\nor"
         throwError "unfolding {names} gives{alternatives}\nnot the claim's{← shown scope b}"
   | .given Γ p => do

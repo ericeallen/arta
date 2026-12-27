@@ -1,6 +1,6 @@
 ACCEPTED
 Arta core derivation. Parsed-tree derivation.
-Implementation commit: 0459b68aadf97452e44c4af6d483574d4997ccd7
+Implementation commit: e45e78e536a7f29c9b91ef59a12de7596c49f050
 Input: examples/ordered_degrees_independent/proof.arta.lean
 Input SHA-256: 829ebbc1eb0f27f4462686c59d944c03515be38757221926fead1596c75f13b9
 Input bytes: 5346

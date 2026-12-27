@@ -236,10 +236,10 @@ Proof
   By symmetry, b + a = b + a
   Thus a + b = a + b ∧ b + a = b + a, as desired
     := ⟨‹a + b = a + b›, this⟩"""),
-            ("closesWith", "generalSentence", """  Let n ∈ Nat
-  Then ∃ x : Nat, x = n
+            ("closesWith", "generalSentence", """  Let x ∈ Nat
+  Then ∃ x : Nat, x = x
 Proof
-  Then n = n, as desired
+  Then x = x, as desired
     := rfl"""),
             ("chainClosesSymm", "generalSentence", """  Let a, b, c ∈ Nat
   Suppose a = b and b = c

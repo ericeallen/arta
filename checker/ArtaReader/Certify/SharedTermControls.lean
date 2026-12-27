@@ -286,7 +286,7 @@ elab "#certificate_is " expected:term " => " cmd:command : command => do
   let some (.thmInfo info) := (← getEnv).find? name | throwError "no theorem {name}"
   withScope (fun scope => { scope with opts := maxHeartbeats.set scope.opts 200000 }) do
     let .ok assembled ← liftTermElabM <|
-        Certificates.assemble name block info.type info.value #[]
+        Certificates.assemble name (Validate.statementSource (← getEnv) cmd id) block info.type info.value #[]
       | throwError m!"{name}: no certificate was assembled"
     let (verdict, candidate) ← liftTermElabM <| Certificates.verifyRefined assembled
     let some claims := ArtaSemantics.checkDerivation assembled.signature assembled.auxiliaries

@@ -1,10 +1,5 @@
 # Changelog
 
-## v0.4.3
-
-- Correct the guides after the platform checks
-- Make web pages of a checked book, and check more of each file
-
 ## v0.4.2
 
 - Correct the guides after the platform checks

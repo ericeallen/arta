@@ -51,7 +51,7 @@ inductive SymbolRole where
 
 /-- Compound layout node kinds derived directly from Lean's `Syntax` kinds. -/
 inductive FormulaNodeKind where
-  | app | pow | div | image | postfixScript | restriction | ringArrow
+  | app | pow | div | image | postfixScript | restriction | ringArrow | propArrow
   | paren | delim | setBuilder | matchExpr | letExpr | quant
   | infix | prefix | ascribe | coe | tacticBlock
   | bigOperator  -- `op` is its sign, one of `bigOperators`; then come a range, one comma and one body
@@ -429,6 +429,7 @@ instance : ToJson FormulaNodeKind where
     | .postfixScript => toJson "postfixScript"
     | .restriction => toJson "restriction"
     | .ringArrow => toJson "ringArrow"
+    | .propArrow => toJson "propArrow"
     | .paren => toJson "paren"
     | .delim => toJson "delim"
     | .setBuilder => toJson "setBuilder"
@@ -453,6 +454,7 @@ instance : FromJson FormulaNodeKind where
     | "postfixScript" => return .postfixScript
     | "restriction" => return .restriction
     | "ringArrow" => return .ringArrow
+    | "propArrow" => return .propArrow
     | "paren" => return .paren
     | "delim" => return .delim
     | "setBuilder" => return .setBuilder
@@ -1275,6 +1277,21 @@ private def verifyBigOperator (raw : ByteArray) (span : ByteSpan) (op? : Option 
   unless shaped do
     failAt raw span.start "FormulaNode.bigOperator is not its sign, a range, one comma and a body"
 
+/-- A proposition arrow writes `→` at precedence 25 between an antecedent and a consequent,
+with blanks and comments only between them. -/
+private def verifyPropArrow (raw : ByteArray) (span : ByteSpan) (op? : Option String) (level? : Option Nat)
+    (children : Array FormulaNode) : Except String Unit := do
+  let written : FormulaNode → Bool
+    | .whitespace _ | .comment .. => false
+    | _ => true
+  let shaped :=
+    op? == some "→" && level? == some 25 &&
+    match (children.toList.filter written) with
+    | [_, .symbol s .., _] => raw.extract s.start s.stop == "→".toUTF8
+    | _ => false
+  unless shaped do
+    failAt raw span.start "FormulaNode.propArrow is not an antecedent, →, and a consequent"
+
 private partial def verifyFormulaNode (raw : ByteArray) (node : FormulaNode) (expected : ByteSpan) :
     Except String Unit := do
   let s := node.span
@@ -1293,6 +1310,7 @@ private partial def verifyFormulaNode (raw : ByteArray) (node : FormulaNode) (ex
     if cur != s.stop then
       failAt raw cur s!"FormulaNode.node children ended at {cur}, expected {s.stop}"
     if kind == .bigOperator then verifyBigOperator raw s op? prec? children
+    if kind == .propArrow then verifyPropArrow raw s op? prec? children
   | .whitespace _ => checkBlank raw "FormulaNode" s
   | _ => pure ()
 

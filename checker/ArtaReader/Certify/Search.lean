@@ -164,7 +164,7 @@ inductive Miss where
   | discharge (sentence? : Option Sentence) (proof : Skeleton)
   /-- A row reads it, but no witnesses of an obligation's reasons are accepted; the citations
   the proof does not meet, if they are why. -/
-  | reasons (sentence? : Option Sentence) (reasons : List Reason) (unmet : List Cited)
+  | reasons (sentence? : Option Sentence) (reasons : List Reason) (unmet : List ArtaSemantics.Cited)
   /-- A row reads it, but the rest does not use what the step adds. -/
   | uses (sentence? : Option Sentence)
   /-- A row reads it, but its justification, written once, is read again for a proof whose leaf
@@ -279,7 +279,7 @@ def reasonKind : Reason → String
   | .extensionality => "extensionality"
 
 /-- What a citation names, as a report says it. -/
-def citedName : Cited → String
+def citedName : ArtaSemantics.Cited → String
   | .result n => toString n
   | .definitionOf ns => s!"the definition of {", ".intercalate (ns.map toString)}"
   | .inductionHypotheses none => "the induction hypotheses"
@@ -633,7 +633,7 @@ def partSplits (text : Text) : List Nat :=
   ((starts.zip starts.tail).map fun (a, b) => b - a - 1).dropLast
 
 /-- Whether the source explicitly closes its current body, including a written consequence. -/
-def closingEnding : Option Ending → Bool
+def closingEnding : Option ArtaSemantics.Ending → Bool
   | some .desired | some (.completing _) => true
   | _ => false
 

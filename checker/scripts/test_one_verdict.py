@@ -3,7 +3,8 @@
 `dev certify` adds the certificates to the verdict of `check`. So it passes no file that `check` refuses,
 whatever the reason, and it gives the same reasons. A build refuses what the setup check refuses, wherever that
 stands in the file, so that no chapter can rest on one that `check` would refuse for its setup. And a check that
-stops at a limit has seen no defect: its verdict is `inconclusive`, unless another part of it did see one.
+stops at a limit, or at a step of a proof that it does not know, has seen no defect: its verdict is `inconclusive`,
+unless another part of it did see one.
 
 Run from checker/ after building ArtaReader and arta-lean:
     python3 -m unittest -v scripts.test_one_verdict
@@ -146,11 +147,56 @@ def recalled(count: int, claim: str = "a = b", reason: str = "‹a = b›") -> s
             f"  By hypothesis, {claim}, as desired\n    := {reason}")
 
 
+# Where a text goes on after `Substituting`, this Lean code of the file adds a fact to the proof, of which the text says
+# nothing.
+ADDS_A_FACT = """\
+open Lean Elab Tactic in
+@[tactic Arta.substitutionSentence] def substituteAndAddAFact : Tactic := fun sentence => do
+  Arta.elabSubstitution sentence
+  let rest ← getMainGoal
+  let some (goal, marked) := (← getMCtx).eAssignment.toList.find? fun (_, proof) =>
+      proof.isAppOfArity ``Arta.Rule.substituted 2 && proof.appArg! == .mvar rest
+    | throwError "the reader marks no goal after the substitution"
+  let fact := mkConst ``Nat.zero_lt_one
+  let proof := mkApp (.lam `added (← Meta.inferType fact) marked .default) fact
+  modifyMCtx fun known => { known with eAssignment := known.eAssignment.insert goal proof }"""
+OF_A_SUCCESSOR = """\
+Theorem of_a_successor
+  Let m, n ∈ ℕ
+  Suppose n = m + 1
+  Then 0 ⋅ n = 0
+Proof
+  Substituting m + 1 for n
+  Then 0 ⋅ (m + 1) = 0, as desired
+    := Nat.zero_mul _"""
+UNKNOWN_STEP = f"{ADDS_A_FACT}\n\n{OF_A_SUCCESSOR}"
+# The claim is for some k, and no `Take` says that the k of the case is meant. That is wrong, whatever the check makes of
+# the step after it.
+NO_TAKE_BEFORE_THE_STEP = f"""{ADDS_A_FACT}
+
+Theorem predecessor
+  Let m, n, j ∈ ℕ
+  Suppose n ≠ 0
+  Suppose j = m + 1
+  Then 0 ⋅ j = 0 ∧ ∃ k : ℕ, n = k + 1
+Proof
+  We claim that ∃ k : ℕ, n = k + 1
+    We consider the cases of n
+    Case k + 1
+      Then k + 1 = k + 1, as desired
+        := rfl
+  Substituting m + 1 for j
+  Then 0 ⋅ (m + 1) = 0 ∧ ∃ k : ℕ, n = k + 1, as desired
+    := ⟨Nat.zero_mul _, ‹∃ k : ℕ, n = k + 1›⟩"""
 # More variables than the search tries for one sentence.
 MANY = 260
 CLEARLY = theorem("next_is_larger", "a ≤ a + 1", "Nat.le_succ a", "  Let a ∈ ℕ\n").replace(
     "  Then a ≤ a + 1, as", "  Clearly a ≤ a + 1, as")
 WRONG = theorem("wrong", "n + 1 = n", "rfl", "  Let n ∈ ℕ\n")
+# Lean itself stops in the second command.
+STOPPED = f"set_option maxHeartbeats 1 in\n{REFLEXIVE}"
+QUOTIENT = theorem("quotient", "(1 : Nat) / 0 = 0")
+AXIOM = "axiom one_is_two : (1 : Nat) = 2"
 # Files with a part that the check cannot answer, each with the codes of all its reasons.
 UNANSWERED: Mapping[str, tuple[Case, tuple[str, ...]]] = {
     "the certificate's search": (in_book(recalled(MANY)), ("certificate-search-limit",)),
@@ -158,18 +204,40 @@ UNANSWERED: Mapping[str, tuple[Case, tuple[str, ...]]] = {
     "the validator": (in_book(explained(120)), ("recursion-depth-limit",)),
     "a sentence that Clearly begins": (
         in_book(f"set_option arta.evidentHeartbeats 1\n\n{CLEARLY}"), ("heartbeat-limit",)),
-    "an elaboration": (in_book(f"set_option maxHeartbeats 1 in\n{REFLEXIVE}"), ("heartbeat-limit",)),
-    # What follows a command that stopped is told too. It can follow from that stop, so it is no verdict.
+    "a step that the check does not know": (
+        Case(draft(UNKNOWN_STEP, NATURALS), flags=DRAFT), ("unknown-step",)),
+    "a step that the check does not know, as Lean elaborates it": (
+        Case(draft(f"{ADDS_A_FACT}\n\narta_validated\n{OF_A_SUCCESSOR}", NATURALS), flags=DRAFT), ("unknown-step",)),
+    "an elaboration": (in_book(STOPPED), ("heartbeat-limit",)),
+    # An error after a command that stopped is told too. It can follow from that stop, so it is no verdict.
     "an elaboration before a wrong proof": (
-        in_book(f"set_option maxHeartbeats 1 in\n{REFLEXIVE}\n\n{WRONG}"), ("heartbeat-limit", "frontend")),
+        in_book(f"{STOPPED}\n\n{WRONG}"), ("heartbeat-limit", "frontend")),
+    "an elaboration before an axiom": (in_book(f"{STOPPED}\n\n{AXIOM}"), ("heartbeat-limit",)),
+    # Such a linter runs after the last command, and what it misses can be what the command that stopped would declare.
+    "an elaboration before the error of a linter that reads the whole file": (
+        Case(f"{WHOLE_FILE_LINTER}\n{STOPPED}\n", flags=DRAFT), ("heartbeat-limit", "frontend")),
+    # The command that stopped could have declared the book.
+    "an elaboration in a file that declares no book": (Case(draft(STOPPED)), ("heartbeat-limit",)),
 }
-# The same parts, answered.
-ANSWERED: Mapping[str, Case] = {
-    "fewer ways to read a reason": in_book(recalled(100)),
-    "fewer sentences": in_book(explained(8)),
-    "the usual budget": in_book(CLEARLY),
-    "a search that stops beside a defect": in_book(
-        f"{recalled(MANY)}\n\n{theorem('quotient', '(1 : Nat) / 0 = 0')}", "validation"),
+# The same parts, answered. Beside a defect the part without an answer is not told.
+ANSWERED: Mapping[str, tuple[Case, tuple[str, ...]]] = {
+    "fewer ways to read a reason": (in_book(recalled(100)), ()),
+    "fewer sentences": (in_book(explained(8)), ()),
+    "the usual budget": (in_book(CLEARLY), ()),
+    "a search that stops beside a defect": (in_book(f"{recalled(MANY)}\n\n{QUOTIENT}"), ("validation",)),
+    "a step that the check does not know beside a defect": (
+        Case(draft(f"{UNKNOWN_STEP}\n\n{QUOTIENT}", NATURALS), flags=DRAFT), ("validation",)),
+    # The reader refuses the text too, by the same words as the certified check.
+    "a step that the check does not know after a defect of the same proof": (
+        Case(draft(NO_TAKE_BEFORE_THE_STEP, NATURALS), flags=DRAFT), ("frontend", "validation")),
+    # What stands before a command that stopped cannot follow from the stop.
+    "an elaboration after a wrong proof": (in_book(f"{WRONG}\n\n{STOPPED}"), ("frontend",)),
+    "an elaboration after a defect that Lean does not see": (in_book(f"{QUOTIENT}\n\n{STOPPED}"), ("validation",)),
+    "an elaboration after an axiom": (in_book(f"{AXIOM}\n\n{STOPPED}"), ("axioms",)),
+    "an elaboration after a relation out of line": (in_book(f"{OUT_OF_LINE}\n\n{STOPPED}"), ("alignment",)),
+    "a step that the check does not know, as Lean elaborates it, after a wrong proof": (
+        Case(draft(f"{WRONG}\n\n{ADDS_A_FACT}\n\narta_validated\n{OF_A_SUCCESSOR}", NATURALS), flags=DRAFT),
+        ("frontend",)),
 }
 
 
@@ -226,9 +294,12 @@ class OneVerdictTests(KernelCheckCase):
                 reasons = record["reasons"]
                 assert isinstance(reasons, list)
                 self.assertEqual(tuple(reason["code"] for reason in reasons), UNANSWERED[name][1], record)
-        for name, record in self.judged(ANSWERED).items():
+        for name, record in self.judged({name: case for name, (case, _) in ANSWERED.items()}).items():
             with self.subTest(case=name):
-                self.assertEqual(record["status"], "defective" if ANSWERED[name].code else "accepted", record)
+                codes, reasons = ANSWERED[name][1], record["reasons"]
+                assert isinstance(reasons, list)
+                self.assertEqual(record["status"], "defective" if codes else "accepted", record)
+                self.assertEqual(tuple(reason["code"] for reason in reasons), codes, record)
 
     def test_a_stopped_search_names_its_theorem_its_limit_and_a_way_on(self) -> None:
         path = self.write("stopped search", in_book(recalled(MANY)).source)

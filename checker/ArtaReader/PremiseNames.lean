@@ -81,6 +81,27 @@ def matchesGoal (entry : Declaration) (target : Expr) : MetaM Bool := withoutMod
   let some index := indices[entry.premise]? | return false
   isDefEq (← inferType arguments[index]!) target
 
+/-- The arguments of a declared introduction rule whose conclusion is the goal, as the goal and the
+instances in scope determine them, and which of them are its premises. -/
+private def argumentsAt? (entry : Declaration) (target : Expr) :
+    MetaM (Option (Array Expr × Array Nat)) := do
+  let head ← mkConstWithFreshMVarLevels entry.rule
+  let (arguments, binders, conclusion) ← forallMetaTelescopeReducing (← inferType head)
+  unless ← isDefEq conclusion target do return none
+  for i in [:arguments.size] do
+    if binders[i]! == .instImplicit && !(← arguments[i]!.mvarId!.isAssigned) then
+      try arguments[i]!.mvarId!.assign (← synthInstance (← instantiateMVars (← inferType arguments[i]!)))
+      catch error => Unanswered.rethrow error
+  return some (arguments, ← proofArguments arguments binders)
+
+/-- The named premise of a declared introduction rule whose conclusion is the goal, if the goal determines
+it: no part of it is left to a local fact. -/
+def premiseOf? (entry : Declaration) (target : Expr) : MetaM (Option Expr) := withoutModifyingState do
+  let some (arguments, indices) ← argumentsAt? entry target | return none
+  let some selected := indices[entry.premise]? | return none
+  let premise ← instantiateMVars (← inferType arguments[selected]!)
+  return if premise.hasExprMVar then none else some premise
+
 /-- Find the named missing premise of a declared introduction rule whose conclusion is the
 goal and whose other premises follow from local facts. Candidates supported by a newer local fact
 take precedence. The returned type contains no metavariables. -/
@@ -88,14 +109,7 @@ def remainingPremise? (entries : Array Declaration) (target : Expr) : MetaM (Opt
   let mut best : Option (Expr × Nat) := none
   for entry in entries do
     let candidate ← withoutModifyingState do
-      let head ← mkConstWithFreshMVarLevels entry.rule
-      let (arguments, binders, conclusion) ← forallMetaTelescopeReducing (← inferType head)
-      unless ← isDefEq conclusion target do return none
-      for i in [:arguments.size] do
-        if binders[i]! == .instImplicit && !(← arguments[i]!.mvarId!.isAssigned) then
-          try arguments[i]!.mvarId!.assign (← synthInstance (← instantiateMVars (← inferType arguments[i]!)))
-          catch error => Unanswered.rethrow error
-      let indices ← proofArguments arguments binders
+      let some (arguments, indices) ← argumentsAt? entry target | return none
       let some selected := indices[entry.premise]? | return none
       let others := indices.filter (· != selected)
       if others.isEmpty then return none

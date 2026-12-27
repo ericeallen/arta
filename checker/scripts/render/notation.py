@@ -9,8 +9,10 @@ holes (`#1` … `#9`, `#a` … `#z`), fields (`#1.card`, `#1.1`, `(r • v).norm
 (`σ⁻¹`), prefix operators (`-`, `¬`), words with arguments (`gardenWallTower(#1, #2)`,
 `𝓠[#1]`), applications with any atom at the head, every infix sign the checker's trees carry
 (refusing unbracketed combinations involving an unlisted sign), brackets (`(…)`, `{…}`, `[…]`,
-`‖…‖`), tuples, ascriptions, `fun #x => …` / `fun #x ↦ …`, big operators (`∑`, `∏`, `∫`, …),
-and mixfix notations. This module reads that language and nothing else; it never reads a formula.
+`‖…‖`), tuples, lists of a fixed length (`![#1, #2]`), ascriptions, functions of one variable
+(`fun #x => …` / `fun #x ↦ …`, `fun #x : #1 ↦ …` with its type, `fun _ ↦ …` without a name), big
+operators (`∑`, `∏`, `∫`, …), and mixfix notations. This module reads that language and nothing
+else; it never reads a formula.
 """
 
 from __future__ import annotations
@@ -25,9 +27,10 @@ from pathlib import Path
 from types import ModuleType
 from typing import Final
 
+from render.comment_tex import row_fault
 from render.document import Document, ResultElement, SetupElement
 from render.levels import (AND, APPLICATION, ATOM, BIG, BINDER, IFF, IMPLIES, LOW, NOT, OR, POWER, PRECEDENCE_NAMES, PRODUCT,
-                           RELATION, SMUL, SUM, UNARY, Template, read_template, unknown_signs)
+                           RELATION, SMUL, SUM, UNARY, Template, loosest_sign, read_line, read_template, unknown_signs)
 
 TRADITIONAL_TABLE: Final = Path(__file__).with_name("notation.toml")
 DEFAULT_TABLE: Final[None] = None
@@ -51,7 +54,7 @@ PATTERN_INFIX: Final[Mapping[str, int]] = {
     "∘": APPLICATION - 1,
 }
 _RIGHT_ASSOC: Final = frozenset({"→", "∨", "∧", "×", "•", "^", "∘"})
-BRACKETS: Final[Mapping[str, str]] = {"(": ")", "{": "}", "[": "]", "‖": "‖"}
+BRACKETS: Final[Mapping[str, str]] = {"(": ")", "{": "}", "[": "]", "![": "]", "‖": "‖"}
 _PREFIX_OPS: Final[Mapping[str, int]] = {"¬": NOT, "!": NOT, "-": UNARY, "↑": UNARY, "⇑": UNARY, "↥": UNARY}
 _POSTFIX_SCRIPTS: Final = frozenset({"⁻¹", "ˣ", "ᶜ", "ᵀ", "ᴴ", "ᗮ", "∗", "†", "⁰"})
 _BIG_OPS: Final = frozenset({"∑", "∑'", "∏", "∏'", "⨁", "∐", "⋃", "⋂", "⨆", "⨅", "∫", "lim"})
@@ -134,8 +137,10 @@ class PBracket:
 
 @dataclass(frozen=True)
 class PTuple:
-    """Comma-separated terms in parentheses: `(#1, #2)`, `(Sum.inr #1, #2)`."""
+    """Terms between commas: a tuple `(#1, #2)`, `(Sum.inr #1, #2)`, or a list `![#1, #2]`, which has that length."""
+    open: str
     items: tuple[Pattern, ...]
+    close: str
 
 
 @dataclass(frozen=True)
@@ -147,7 +152,10 @@ class PAscribe:
 
 @dataclass(frozen=True)
 class PFun:
-    binder: PHole
+    """A function of one variable: `fun #x ↦ #1`, or `fun _ ↦ #1`, whose binder is None. In `fun #x : #1 ↦ #2` the key
+    writes the variable's type; `type` is None in a key that writes none."""
+    binder: PHole | None
+    type: Pattern | None
     body: Pattern
 
 
@@ -184,7 +192,7 @@ _MULTI_TOKENS: Final = (
     "ℝ≥0∞", "ℝ≥0",
     "→+*", "≃+*", ">>=", "<$>", "<|>",
     "=>", "..", "::", ":=", "++", "==", "!=", "&&", "||", "''", "|_",
-    "∑'", "∏'", "⁻¹", "→+", "→*", "≃*", "≃+", "≃ₐ", "≃ᵢ", "∘ₗ", "*ᵥ", "⬝ᵥ", "×ˢ", "∃!",
+    "∑'", "∏'", "⁻¹", "→+", "→*", "≃*", "≃+", "≃ₐ", "≃ᵢ", "∘ₗ", "*ᵥ", "⬝ᵥ", "×ˢ", "∃!", "![",
 )
 _SINGLE_TOKENS: Final = frozenset("()[]{}‖,↦∂/-:¬↑⇑↥!ˣᶜᵀᴴᗮ∗†⁰")
 _SUBSCRIPT_MODS: Final = frozenset("₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₕₖₗₘₙₚₛₜᵢᵣᵤᵥⱼˢ")
@@ -203,7 +211,7 @@ def _is_infix_sign(token: str) -> bool:
         return True
     if not token or token[0] == "#" or token[0].isalpha() or token[0].isdigit() or token[0] == "_":
         return False
-    if token in _SINGLE_TOKENS or token in _BIG_OPS or token in _POSTFIX_SCRIPTS \
+    if token in _SINGLE_TOKENS or token in BRACKETS or token in _BIG_OPS or token in _POSTFIX_SCRIPTS \
             or token in _OPERAND_SYMBOLS or token in _MAPS_TO or token in (";", "|", "."):
         return False
     return True
@@ -236,6 +244,9 @@ def _tokenize(key: str) -> list[_Tok]:
             if key.startswith(tok, i):
                 # Do not match `ℝ≥0` if followed immediately by identifier chars.
                 if tok in ("ℝ≥0", "ℝ≥0∞") and i + len(tok) < n and _is_ident_cont(key[i + len(tok)]):
+                    continue
+                # In Lean `!![` opens a matrix, and `f![a]` is the name `f!` before `[a]`: neither holds a list.
+                if tok == "![" and tokens and not spaced and re.match(r"!$|[\w#]", tokens[-1].text):
                     continue
                 matched_multi = tok
                 break
@@ -403,26 +414,33 @@ def parse_pattern(key: str) -> Pattern:
                     ty = parse_full()
                     take(")")
                     node: Pattern = PAscribe(inner, ty)
-                elif text == "(" and peek_text() == ",":
+                elif text == "![" or text == "(" and peek_text() == ",":
                     items = [inner]
                     while peek_text() == ",":
                         take(",")
                         items.append(parse_full())
-                    take(")")
-                    node = PTuple(tuple(items))
+                    take(close)
+                    node = PTuple(text, tuple(items), close)
                 else:
                     node = PBracket(text, inner, take(close).text)
             finally:
                 closing_norm = saved
         elif text in ("fun", "λ"):
-            binder = atom()
-            if not isinstance(binder, PHole) or binder.key.isdigit():
-                raise NotationError(f"notation key {key!r}: `fun` binds a name hole such as #x")
+            variable, after = peek_text() or "", peek_text(1)
+            named = variable.startswith("#") and not variable[1:].isdigit()
+            if not (named or variable == "_") or after not in (":", *_MAPS_TO):
+                raise NotationError(f"notation key {key!r}: `fun` binds one variable, #x or _, without parentheses: "
+                                    "write `fun #x ↦ #1`, or `fun #x : #1 ↦ #2` with its type")
+            take(variable)
+            written_type: Pattern | None = None
+            if after == ":":
+                take(":")
+                written_type = parse_full()
             arrow = peek_text()
             if arrow not in _MAPS_TO:
                 raise NotationError(f"notation key {key!r}: expected '=>' or '↦' at {arrow!r}")
             take()
-            node = PFun(PHole(binder.key, name_only=True), parse_full())
+            node = PFun(PHole(variable[1:], name_only=True) if named else None, written_type, parse_full())
         elif text in _BIG_OPS:
             node = parse_big_op(text)
         elif text.startswith("#"):
@@ -641,13 +659,15 @@ def _holes_in(pattern: Pattern) -> Iterator[PHole]:
             return
         case PField(part, _) | PPostfix(part, _) | PPrefix(_, part) | PBracket(_, part, _):
             yield from _holes_in(part)
-        case PWord(_, _, parts, _) | PTuple(parts) | PGroup(parts):
+        case PWord(_, _, parts, _) | PTuple(_, parts, _) | PGroup(parts):
             yield from chain.from_iterable(map(_holes_in, parts))
         case PApp(head, args):
             yield from chain.from_iterable(map(_holes_in, (head, *args)))
-        case PInfix(_, first, second) | PAscribe(first, second) | PFun(first, second):
+        case PInfix(_, first, second) | PAscribe(first, second):
             yield from _holes_in(first)
             yield from _holes_in(second)
+        case PFun(binder, ty, body):
+            yield from chain.from_iterable(_holes_in(part) for part in (binder, ty, body) if part is not None)
         case PBigOp(_, rng, body, tail):
             yield from chain.from_iterable(map(_holes_in, (*rng, body, *tail)))
 
@@ -672,12 +692,12 @@ def pattern_size(pattern: Pattern) -> int:
             return 1 + pattern_size(left) + pattern_size(right)
         case PBracket(_, inner, _):
             return 1 + pattern_size(inner)
-        case PTuple(items) | PGroup(items):
+        case PTuple(_, items, _) | PGroup(items):
             return 1 + sum(pattern_size(item) for item in items)
         case PAscribe(term, ty):
             return 1 + pattern_size(term) + pattern_size(ty)
-        case PFun(_, body):
-            return 2 + pattern_size(body)
+        case PFun(_, ty, body):
+            return 2 + (pattern_size(ty) if ty is not None else 0) + pattern_size(body)
         case PBigOp(_, rng, body, tail):
             return 2 + sum(pattern_size(p) for p in rng) + pattern_size(body) + sum(pattern_size(p) for p in tail)
 
@@ -893,7 +913,7 @@ def _rule(key: str, value: object) -> Rule:
         raise NotationError(f"notation entry {key!r}: its template {tex!r} has {', '.join(unknown)}, "
                          "which the key does not")
     if prec_name is None:
-        return Rule(key, pattern, template, _default_prec(pattern))
+        return Rule(key, pattern, template, min(_default_prec(pattern), loosest_sign(template)))
     if not isinstance(prec_name, str) or prec_name not in PRECEDENCE_NAMES:
         raise NotationError(f"notation entry {key!r}: unknown precedence {prec_name!r}")
     return Rule(key, pattern, template, PRECEDENCE_NAMES[prec_name])
@@ -1014,10 +1034,26 @@ def sign_notes(table: Table) -> tuple[str, ...]:
     (`levels.unknown_signs`)."""
     def beside(rule: Rule) -> dict[str, None]:
         names = frozenset(hole.key for hole in _holes_in(rule.pattern) if hole.name_only)
-        return dict.fromkeys(rule.template.tex[item.start:item.stop] for item in unknown_signs(rule.template.line, names))
+        return dict.fromkeys(rule.template.tex[item.start:item.stop] for item in unknown_signs(read_line(rule.template.tex), names))
 
     return tuple(f"notation entry {rule.key!r}: a loose argument beside {' or '.join(signs)} may take no parentheses; "
                  "write #^ to give it some" for rule in (*table.names.values(), *table.patterns) if (signs := beside(rule)))
+
+
+def check_print(table: Table) -> None:
+    """Refuse `table` for print if a row's template does more than set mathematics. A web page needs no such rule: Temml
+    opens no file, and LuaLaTeX does."""
+    def without_holes(template: Template) -> str:
+        tex = template.tex
+        for hole in reversed(template.holes):
+            tex = f"{tex[:hole.start]} {tex[hole.stop:]}"
+        return tex
+
+    faults = [f"notation entry {rule.key!r} cannot be printed: {fault}" for rule in (*table.names.values(), *table.patterns)
+              if (fault := row_fault(without_holes(rule.template)))]
+    if faults:
+        raise NotationError("\n".join([
+            *faults, "In print a row may use only commands that set mathematics. Write a sign that it may not name as itself."]))
 
 
 def table_namespace(document: Document) -> str | None:

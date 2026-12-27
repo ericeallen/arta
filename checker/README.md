@@ -208,6 +208,12 @@ A file without `arta_book` is not a book. `./arta-lean check FILE --not-a-book` 
 gets a second meaning: the check refuses an `instance` that changes `+` on ℕ, a formula whose `+` had another meaning
 before, and a `notation`, a `macro` or an attribute that changes how formulas are read.
 
+A proof that holds `sorry` is open. No file passes while a proof in it is open or rests on an open result, of the same
+file or of an imported one. But the check reads the text of a proof that only rests on open results, with their
+statements taken as given, so you can repair the text before those results are proved. The message names the open
+results with their files, and says whether that text has a fault. The check cannot read the text of a proof that uses a
+definition or an instance whose value is computed with a `sorry`, and then it says so.
+
 ### Numbers, and what a chunk brings
 
 `import ArtaReader` brings Lean's logic, `Nat` and little else. With this import alone, `Let x ∈ ℝ` is refused, and Lean
@@ -302,14 +308,20 @@ They accept these as well:
 - `Because` and `Since`;
 - `, which implies that`;
 - `Take` with several witnesses and a justification;
+- no `Take` for a witness that the claim already names: where the statement or a claim writes the goal
+  `there exists k ∈ ℕ such that φ k`, and the statement or a sentence has introduced k, `Then φ k, as desired` closes
+  it. Everywhere else write `Take k` first, as where a definition says that k exists.
+  [The table](#updating-a-book-from-v043) has an example of each such place;
 - `We consider the cases of n`, with a case for each constructor;
 - `Similarly`;
 - justifications written as tactic blocks (`:= by …`).
 
 **Cases.** A split into claims names each of them, and gives on the next line the reason why one of them holds. A claim
 and its negation need no reason: write `We consider the cases n = 0 and n ≠ 0`. The negation stands second, after `and`
-without a comma, and the page shows that it is one, by `¬ p`, `a ≠ b`, `a ∉ S` or a notion's `is not`. Without a reason,
-each case also settles every `if n = 0`, and a case that this proves is left out of the text.
+without a comma, and the page shows that it is one. It strikes through the sign of a relation, as in `a ≠ b` or `a ∉ S`,
+and it says `is not` of a notion. Any other negation it says in words, such as `it is not the case that p`,
+`neither p nor q` or `there is no n such that …`, or writes as `¬ p` in a formula that keeps its signs. Without a
+reason, each case also settles every `if n = 0`, and a case that this proves is left out of the text.
 
 If one of two such cases takes a single sentence, a book often announces nothing. Write `If x = 0, then …`, and then
 `Now suppose x ≠ 0` with `:= by inspection` on the next line and the rest of the proof indented below it. There
@@ -507,6 +519,10 @@ path = "/path/to/arta/checker"
 name = "MyBook"
 ```
 
+Give your library a name that no package it requires uses for one. `Corpus` is taken, by the checker's own examples. With
+that name `lake build` and `check` still find your files, but `lake env lean` looks for them in the checker's `Corpus`, and
+fails.
+
 Keep both `autoImplicit` lines. With `true` there, the check accepts a statement in parts that uses a name it never
 declares, such as r in `(b) p ∨ r`, where q was meant. Lean adds “for every r”. The verdict does not say so, and a page
 shows r as if the text had introduced it. With `false`, the check refuses the statement and names r. The fix is planned
@@ -618,7 +634,10 @@ chapter after the other, and says when each check starts and ends. If a chapter 
 the pages are done, it writes nothing. So run `lake build` first: a chapter that imports one which has changed since it
 was built gets no verdict ([Verdicts](#verdicts)).
 
-The top of each page says what was checked, what is only cited, and what is taken as given.
+The top of each page says what was checked, what is only cited, and what is taken as given. A thin blue line at the left
+marks the text that was checked. On a draft the line is gray, since nothing there was checked. No comment is checked,
+not even one that stands inside a sentence, beside the line. There it is set in gray italics, and in a PDF in small
+sans-serif type.
 
 - **The book's own file holds only imports and plain comments,** `/- … -/`. With text in `/-! … -/`, such as a title,
   it is taken for a chapter. Put a title or an introduction in a chapter of its own, such as `MyBook/Preface.lean`, and
@@ -628,6 +647,8 @@ The top of each page says what was checked, what is only cited, and what is take
 - **A formula in a comment stands between backticks.** With a TeX command in it, such as `` `\sqrt{2} > 1` ``, it is read
   as TeX. Without one, such as `` `n + 0 = n` ``, it is read as the chapter's own formulas are, and shown as code if it
   is none. If some TeX cannot be set, `render` names each such formula with its chapter and line, and writes nothing.
+- **A program may read the formulas of a page.** The element of each formula has two attributes: `title` is the formula
+  as the chapter has it, and `data-tex` is the TeX that it was set by.
 - **A license header does not show.** A comment such as `/- Copyright … -/` above the imports stays off the page.
 - **Some files get no page,** and `render` names them: a file that holds only imports and plain comments, and a chapter
   that another chapter imports but the book does not.
@@ -637,13 +658,42 @@ The top of each page says what was checked, what is only cited, and what is take
 | `-o OUT` | Give the page or the directory another name. `render` never replaces anything: if the name exists, it stops before the first check. |
 | `--only RESULT` | Show only this result of a chapter, by its number or its Lean name. Repeat the option for more results. |
 | `--draft` | Leave the checks out, to see sooner how a text looks. Each page then says that nothing on it was checked. |
-| `--pdf` | Make a PDF of one chapter instead. This needs LuaLaTeX from a full TeX Live or MacTeX of 2026 or later. With an older one, such as Debian 13's, it stops with an error of `luaotfload` and writes nothing. You can then print the web page from a recent browser. |
+| `--pdf` | Make a PDF of one chapter instead. This needs LuaLaTeX from a full TeX Live or MacTeX. We tried 2026 and Debian 13's, whose packages are `texlive-luatex`, `texlive-latex-extra`, `texlive-fonts-extra` and `fonts-dejavu-extra`. Without LuaLaTeX, you can print the web page from a recent browser. |
 | `--trust-chunks PFX[,PFX…]` | As in `check`: accept the book's own chunks (`arta_chunk external`) whose names begin with `PFX`. Give it only for chunks that you have inspected. The pages name them, and say what was not checked about them. |
 
 `check` also warns about some chapters that it accepts. `render` does not show these warnings.
 
 A page printed from Chrome 131, Safari 18.4, Firefox 143 or a later version shows every proof in full. An older browser
 leaves the proofs of claims folded. We tried Chrome 159 and the engine of a current Safari, not Firefox.
+
+### Updating a book from v0.4.3
+
+First build Arta Lean again, and then your book. A check gives no verdict on a chapter while a module that it imports is
+not built from its present source ([Verdicts](#verdicts)).
+
+v0.4.4 refuses three kinds of text that v0.4.3 accepted:
+
+- Before some sentences that close a goal such as `there exists k ∈ ℕ such that n ≤ k`, it asks for the `Take` that
+  v0.4.3 did without. `check` and `lake build` name each place, and the `Take` to write.
+- One reason can give several equations of a substitution, and say more than they do. In v0.4.3 a later step could use the
+  rest without a word in the text. Now the text has to state it, or the reason of that step fails.
+- In a list of three or more cases, a later case could cite by the name `h` that one of the cases that are left holds.
+  No sentence gives that name, so `By h` is refused now.
+
+| Refused now | Example | Write instead |
+| --- | --- | --- |
+| A witness with another name than the goal gives it | `Then n ≤ n, as desired` | `Take n` before the sentence. `Then n ≤ k, as desired` needs none, if the statement or a sentence has introduced k. |
+| A witness that only a definition asks for | `Then n = 2 ⋅ k, as desired`, where the goal is `n is twice a number` | `Take k` before the sentence |
+| A witness that is asked for by a term that the text takes, or substitutes for a variable | `Then m ≤ k, as desired` after `Take (fun n : ℕ ↦ ∃ k : ℕ, n ≤ k)`, for the goal `there exists P ∈ ℕ → Prop such that P m` | `Take k` before the sentence |
+| A witness that a branch of an `if` or a `match` asks for | `Then n ≤ k, as desired` in `Case m = 0`, for the goal `if m = 0 then (∃ k : ℕ, n ≤ k) else True` | `Take k` before the sentence |
+| A witness that the premise of a supposition asks for | `Then m ≤ k, as desired`, where the text supposes `(∀ m : ℕ, ∃ k : ℕ, m ≤ k) → 0 = n` and proves that premise without stating it | `Take k` before the sentence. A claim that states the premise, `We claim that ∀ m : ℕ, ∃ k : ℕ, m ≤ k`, needs none. |
+| A witness that only a case gives, by its pattern, by a premise or by its rule | `Then k + 1 = k + 1, as desired` in `Case k + 1`, for the goal `there exists k ∈ ℕ such that n = k + 1` | `Take k` before the sentence |
+| A witness that the proof binds again | `Then k ⋅ 0 = 0, as desired` in `Case i + 1` of `We use induction on n, for every k`, for the goal `∃ k : ℕ, k ⋅ 0 = 0`. The same holds after `Without loss of generality`, and in the cases of an n of which the type or the value of k speaks. | `Take k` before the sentence |
+| A witness in a proof that `Similarly` repeats for another one | `Then a ≤ k, as desired` in the proof that `∃ k : ℕ, a ≤ k`, before `Similarly, ∃ k : ℕ, b ≤ k` | `Take k` before the sentence, or say what the repeated proof puts for k: `Similarly with b, l for a, k, ∃ k : ℕ, b ≤ k` |
+| What else the reason of a substitution says | `Then 0 + 0 + k ≤ 7, as desired := by omega` after `Substituting 0 for m and 0 for n := smallness ‹Small m n k›`, where `smallness` says that m = 0, n = 0 and k ≤ 5 | `Then k ≤ 5 := (smallness ‹Small 0 0 k›).2.2` before the sentence |
+| That one of the cases that are left holds, cited as `h` | `By this and h, ((n = 1 ∨ n = 2) ∧ n < 3) ∨ n = 0, as desired := Or.inl ⟨h, this⟩` in `Case n = 1`, where the cases are `n = 0 and n = 1 and n = 2` | A reason that uses the case's own supposition: `Then ((n = 1 ∨ n = 2) ∧ n < 3) ∨ n = 0, as desired := Or.inl ⟨Or.inl ‹n = 1›, this⟩` |
+
+A book that comes from an earlier version needs the next section too.
 
 ### Updating a book from v0.4.0, v0.4.1 or v0.4.2
 
@@ -842,7 +892,8 @@ Corpus.Axler.orthonormal_length_dim: accepted — The heading, kernel, independe
 ```
 
 This check needs much memory. On macOS the most that we measured was 15.6 GiB, and on Linux 14.3 GiB. It passed there
-with 16 GiB, and with 7.65 GiB it ended `inconclusive`.
+with 16 GiB, and with 7.65 GiB it ended `inconclusive`. Linux ends a process when no memory is left. The reason can then
+say of a process that it “ended with status 137, possibly signal 9”.
 
 [Published proof of 6.28](manuscripts/orthonormal_length_dim/proof.arta.lean)
 
@@ -996,7 +1047,8 @@ or copy a clone whose `checker/` is built, the check of an indexed manuscript st
 
 The [Arta Lean v0.4.0 edition notice](EDITION-v0.4.0.md) describes the rules for bare proof endings and typed
 definitions. The [v0.4.2 edition notice](EDITION-v0.4.2.md) describes the end of the statement sentence's final period,
-and the [v0.4.3 edition notice](EDITION-v0.4.3.md) the texts that are refused or accepted since.
+the [v0.4.3 edition notice](EDITION-v0.4.3.md) the texts that it refuses or accepts since, and the
+[v0.4.4 edition notice](EDITION-v0.4.4.md) when a sentence that closes a goal needs a `Take`.
 
 ## Verdicts
 
@@ -1007,12 +1059,14 @@ Every check that runs ends in one of four verdicts, each with its exit status:
 | `accepted` | 0 | Every check of the selected mode passed, with the scope the verdict states |
 | `defective` | 1 | The file has an error, reported with its line when the error has one. An author file that uses a form this release lacks gets this verdict too. |
 | `unsupported` | 2 | `--theorem` names an unknown theorem, or a manuscript uses a form that this release does not read, such as `Clearly`. The message names the form. |
-| `inconclusive` | 3 | The check could not complete. The record gives the reason, such as a resource limit, an import that has changed since it was built, or an unavailable checker. Such a verdict says nothing against the file. |
+| `inconclusive` | 3 | The check could not complete. The record gives the reason, such as a resource limit, a step of a proof that the checker does not know, an import that has changed since it was built, or an unavailable checker. Such a verdict says nothing against the file. |
 
 A check that reaches Lean's heartbeat limit reports `inconclusive` (exit 3) in either mode. Its JSON record reports
 scope `no verdict`, a failed `heartbeat-limit` stage, and a reason with code `heartbeat-limit`. The reason's span
-reports the source location when one is available. When the check asks Lean's kernel about an author file, it sets the
-kernel a limit of its own for each declaration, and no option changes it: split a step that reaches it.
+reports the source location when one is available. What the check found in the commands before the one that reached the
+limit still counts: with an error there, the verdict is `defective`. What it finds after that command says nothing,
+because what the command would have declared is missing. When the check asks Lean's kernel about an author file, it sets
+the kernel a limit of its own for each declaration, and no option changes it: split a step that reaches it.
 
 Two questions of the check have a limit of their own: whether two formulas are the same by definition
 (`arta.comparisonHeartbeats`), and whether a fact in scope gives the condition that an operation such as `a / b` needs
@@ -1021,6 +1075,14 @@ error, so the verdict is `inconclusive` here too, and the reason names the optio
 `--junk=report`, which lists junk values and refuses none, the second limit still has this effect where the statement
 cites a convention, as in `Then, under total real division, …`: the check refuses a convention that covers no junk
 value, in either mode.
+
+The check compares the proof that Lean made of a text with the text, and refuses a proof with a case that the text
+leaves out. The proof can also have a step that the checker does not know. It then cannot tell whether the text leaves
+something out. If the check finds no defect elsewhere in the file, the verdict is `inconclusive`, and a reason with code
+`unknown-step` shows the step. If it finds one, the verdict is `defective`, and its reasons name that defect but not the
+step. Such a step is a limit of Arta Lean. If it is not
+[the one that we know](#what-is-refused-or-slow-though-it-is-right), a case of a value that begins with
+`Without loss of generality`, please report the text and the message.
 
 A check reads the modules that a file imports as Lake last built them. So it first asks Lake whether each of them that
 belongs to the file's project, or to a package that the project requires by `path`, is built from its present source.
@@ -1064,7 +1126,7 @@ missing record as a failure, never as a pass.
 
 ## Known issues
 
-These faults of v0.4.3 are known. Lean's kernel still checks every theorem that a check accepts. What can go wrong is
+These faults of v0.4.4 are known. Lean's kernel still checks every theorem that a check accepts. What can go wrong is
 that a sentence means something else than you meant, that a verdict leaves something out, or that a right text is
 refused. Arta Lean's rules for a text differ in places from
 [*The Definition of Arta*](../docs/definition/1-introduction.md). Footnotes there that begin “Known nonconformance”
@@ -1123,14 +1185,6 @@ registers such a pair, and v0.4.2 has this fault too. `KNOWN_WRONG_READINGS` in
   `Classical.choose (hex (hqr (hpq ‹p›))) + 1`; and one in or beside a written type, as in
   `({Classical.choose (hex (hqr (hpq ‹p›)))} : Set Nat)`. v0.4.1 has this too. State each step as a sentence of its
   own. The fix is planned for v0.5.0.
-- **A case that the text leaves out.** Arta Lean asks a text for every case of a split that it does not settle by
-  itself, and it marks each of these cases in the proof that it makes from the text. The check looks only for the marks.
-  So a text can leave out such a case, if its proof proves the case without the mark. In the smallest example, the text
-  of a theorem on n ∈ ℕ says `We consider the cases of n` and gives `Case 0` alone, and its proof proves the case n + 1
-  too. In the same way a text can claim something false, such as 3 = 4, if its proof has that step where it does not use
-  it. No proof that Arta Lean makes from a text does this. It takes Lean code that makes the proof in another way.
-  Lean's kernel still checks the theorem, but the text does not show the whole proof. v0.4.2 has this too. The fix is
-  planned for v0.4.4.
 - **A proof from elsewhere.** `arta-lean check` makes each proof from the text itself. For a proof from elsewhere, the
   two checks that compare a proof with its text do not always notice that it takes another value for a name that a case
   introduces or restates, for `this`, or for a variable whose type has a second reading. The theorem is true all the
@@ -1238,6 +1292,13 @@ registers such a pair, and v0.4.2 has this fault too. `KNOWN_WRONG_READINGS` in
   define what it names, as in `ℝ, with the openness open_set s = IsOpen s, is a topological space`. The Definition does
   not have this form yet, and in an indexed manuscript the check refuses it.
 
+### When a notation table drops parentheses
+
+Where two rows of a notation table print the signs, a page can show A ∪ (B ∖ C) as A ∪ B ∖ C. Read from the left,
+that would remove C from A too. In ℕ, a page can show 1 + (1 − 2) as 1 + 1 − 2. The first is 1 and the second is 0.
+Where the order is in doubt, look at the source. To make it clear on the page, write the parentheses into the
+row itself, for example `(#1 \setminus #2)`. These formulas keep their parentheses when printed in Lean's own signs.
+
 ### What is refused or slow though it is right
 
 - **`for all` inside a claim.** After ∧, ↔ or ¬ a claim refuses `for all`, `for every` and `for each`, as in
@@ -1260,33 +1321,37 @@ registers such a pair, and v0.4.2 has this fault too. `KNOWN_WRONG_READINGS` in
 - **A fact named h in a list of cases.** Where a sentence lists three or more cases, every case but the first hides a
   fact that you named h. A reason that uses it is refused, with a message such as
   `The argument h has type n = 1 ∨ n = 2`. Give the fact another name. v0.4.2 has this too.
-- **One reason for several substitutions.** `Substituting f 2 for f 1, y for x, and w for z` is refused if a cited result
-  is its one reason, and if it replaces an expression, such as f 1, before two variables. The message ends
+- **One reason for several substitutions.** `Substituting f 2 for f 1, y for x, and w for z` is refused if a cited
+  result is its one reason, and if it replaces an expression, such as f 1, before two variables. The message ends
   `no row reads a substitute of several pairs`. State first what the result says, as in
-  `Then f 1 = f 2 ∧ x = y ∧ z = w`, and then substitute without a reason. Or replace the variables first.
+  `Then f 1 = f 2 ∧ x = y ∧ z = w`, and then substitute without a reason. Or replace the variables first. v0.4.3 has
+  this too.
 - **A strong induction at the beginning of a case.** In a case of a number, a list or another value,
   `We use strong induction on k = m + n` is refused as the first sentence, with a message that ends
   `no row reads a split.induction against a under`. Put it under a claim, as in `We claim that 0 < f (m + n)`. A strong
-  induction on a variable is accepted there.
-- **`Without loss of generality` at the beginning of a case.** In a case of a number, a list or another value, it is
-  refused as the first sentence, with a message that says `does not split on the supposition or its negation`. Write it
-  before the cases, or under a claim.
+  induction on a variable is accepted there. v0.4.3 has this too.
+- **`Without loss of generality` at the beginning of a case.** In a case of a number, a list or another value, the check
+  does not know it as the first sentence. The verdict is then `inconclusive`, with the reason `unknown-step`. Write it
+  before the cases, or under a claim. v0.4.3 calls such a text `defective`.
 - **One sentence for several cases.** After `We consider the cases of n`, a sentence under `In each case,` or under
   `In the cases zero and succ i,` is refused if it writes a value that one of these cases has, such as 0, [] or true, as
   in `Then 0 ≤ n, as desired`. Under `In each case,` it is refused too if the number is called n, because the case of a
   successor has an n of its own. The message says `source formula differs from the emitted term`. Write a case for each,
-  `Case 0` and `Case i + 1`.
+  `Case 0` and `Case i + 1`. v0.4.3 has this too.
 - **A strong induction inside another.** After `We use strong induction on m` and then `We use strong induction on n`,
   `ih` still means the first hypothesis, if that speaks of n too. The message is Lean's `Type mismatch`, or
   `the proof does not use the induction hypothesis`. Write the first sentence as
-  `We use strong induction on m, for every n`: after the second one, `ih` then means the second hypothesis.
+  `We use strong induction on m, for every n`: after the second one, `ih` then means the second hypothesis. v0.4.3 has
+  this too.
 - **The cases of a value that cannot exist.** `We consider the cases of x`, for an x ∈ Empty, is refused, with a message
   that says `the proof applies no eliminator with cases`. Write `Then f x = 0, as desired`, with the reason `x.elim`.
+  v0.4.3 has this too.
 - **Building a chapter.** For our Axler chapters `lake build` takes about two to three times as long as in v0.4.2. That
   changes no verdict, and our times of `arta-lean check` show no such rise: 39 files of Axler took 3,303 s together, and
   3,692 s in v0.4.2, though not at the same load. To build the 32 modules of chapters 1 to 6 took 714 s in all on a Mac,
   in place of 410 s. In a Linux container it took 1,095 s, in place of 350 s, and section 6C alone took 4.8 times as
-  long. Arta Lean's own modules took about as long as before. The cause is not known yet. The fix is planned for v0.5.0.
+  long. Arta Lean's own modules took about as long as before. These times are v0.4.3's. The cause is not known yet. The
+  fix is planned for v0.5.0.
 - **A proof with hundreds of reasons of the same kind.** The check stops after 200,000 steps. The verdict is then
   `inconclusive`, and the message names the theorem and the limit. That took 400 sentences that begin with a fact the
   proof has not stated, such as `Because 0 < 2, …`, or 800 whose reason has a variable without a name, such as
@@ -1359,12 +1424,16 @@ proof, so it gives none. The last object has `kind` `summary`, and its `status` 
 
 | `kind` | Other fields |
 | --- | --- |
-| `theorem` | `file`, `name`, `stage`, `why`, `validator`, `validator_mismatches`, `steps`, `identifications`, `conventions`, `reached_conventions`, `pipeline_complete` |
+| `theorem` | `file`, `name`, `stage`, `why`, `validator`, `validator_mismatches`, `steps`, `identifications`, `open_results`, `conventions`, `reached_conventions`, `pipeline_complete` |
 | `summary` | `schema` (2), `file`, `status`, `proofs`, `error_count`, `stages`, `pipeline_complete` |
 
-`stage` is `checked` or the stage that refused the proof, and `why` gives the reason. `validator` is the reader's own
-verdict on how the proof follows its text: `accepted`, `refused` or `unknown`. A `theorem` object also has fields about
-the search for its certificate, which can change in any release.
+`stage` is `checked`, `relative` or the stage that refused the proof, and `why` gives the reason. `relative` is for a
+proof that rests on open results, those that hold a `sorry`: its text passed every stage, with their statements taken as
+given. It has no certificate, so the command exits 1. `open_results` lists the open results behind a proof, first the
+theorem itself if its own proof holds a `sorry`. Each has its `name` and its `module`, which is `null` for one of the
+file itself. The list is `null` where the check cannot say which they are: the search for them reached a limit, or the
+proof was not read. `validator` is the reader's own verdict on how the proof follows its text: `accepted`, `refused` or
+`unknown`. A `theorem` object also has fields about the search for its certificate, which can change in any release.
 
 If the run is cut short, the objects already written stay and no summary follows. A crash of Lean does this, and so does
 code in the file that ends the process, which can even exit 0. So a program should accept the output only if the command
@@ -1418,14 +1487,19 @@ checker records and a README. The text and JSON records identify the local imple
 
 With `--table TABLE`, `scripts/arta_render.py` typesets the formulas by a notation table of your own, which gives a Lean
 term its TeX. The head of [`scripts/render/notation.toml`](scripts/render/notation.toml) says how to write one. The
-renderer now adds the parentheses that the levels of the signs call for: a row `'#1 \otimes #2'` sets a + b in
-parentheses and a ⋅ b without. In v0.4.2 only a hole written `#^1` got them. Signs such as + and ⊔, or ⋅ and ⊗, share a
-level, and the renderer adds none between them. So if a row prints another sign of a sum's or a product's level, write
-the parentheses into the row and give it `prec = 'atom'`, as in `{ tex = '(#^1 \sqcup #^2)', prec = 'atom' }`. A key can
-now be nearly any formula, also one with a book's own words, as in `image(#1, #2)`. The renderer checks the syntax of
-each row, refuses a table with a faulty one, and names each such row with its line. A row is faulty too if its template
-leaves out an argument of its key. Give a command its argument in braces, `\sqrt{#1}`: without them TeX takes only the
-first letter of what the hole holds, and the renderer does not refuse such a row.
+renderer adds the parentheses that the levels of the signs call for: a row `'#1 \cdot #2'` sets a + b in parentheses
+and f x without. Signs such as + and ⊔, or ⋅ and ⊗, share a level, and the page does not show which of the two holds more
+tightly. So a term beside another sign of its level gets parentheses too, as in c + (x ⊔ u), (a ⋅ b) ⊗ c and
+A × (B ∩ C). There are [exceptions](#when-a-notation-table-drops-parentheses), including + beside −. A quotient
+after ⋅ or after a minus in front keeps its parentheses: in ℕ, 2 ⋅ (1 / 2) is 0 and 2 ⋅ 1 / 2 is 1. In v0.4.3 a row had
+to write these itself, and one that does may stay as it is.
+A key can be nearly any formula, also one with a book's own words, as in `image(#1, #2)`. The renderer checks the syntax
+of each row, refuses a table with a faulty one, and names each such row with its line. A row is faulty too if its
+template leaves out an argument of its key. Where the text gives the variable of a function its type, the key does too,
+as in `fun #x : #1 ↦ #2`. Give a command its argument in braces, `\sqrt{#1}`: without them TeX takes only the first
+letter of what the hole holds, and the renderer does not refuse such a row. For `--latex` and `--pdf`, a row may use only
+commands that set mathematics, and the renderer names each row that uses another, such as `\input`: LuaLaTeX could read a
+file by it. Write a sign that it may not name as itself.
 
 In the records of `norm_basic`, `orthogonality_zero`, `parallelogram`, `orthonormal_linIndep` and
 `orthonormal_length_dim`, `coreRevision` is `"1.0"`, the version of the calculus printed in *The Core Semantics of

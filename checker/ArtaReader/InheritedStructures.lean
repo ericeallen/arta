@@ -38,13 +38,29 @@ structure Derivations where
   byClass : NameMap (DiscrTree Derivation) := {}
   deriving Inhabited
 
-/-- A field such as `Set.Mem ?U` can reduce to any value once its receiver is
-    known. In a discrimination path an unapplied projection has exactly one
-    child. Collapse that subtree when the receiver is a wildcard. -/
-private def wildcardUnresolvedProjections : List DiscrTree.Key → List DiscrTree.Key
-  | .proj _ _ 0 :: .star :: rest => .star :: wildcardUnresolvedProjections rest
-  | key :: rest => key :: wildcardUnresolvedProjections rest
-  | [] => []
+/-- Lean 4.36 puts the applied arguments before the receiver in a projection
+path. Skip whole argument trees, counting the children still to visit. -/
+private def afterArguments : Nat → List DiscrTree.Key → List DiscrTree.Key
+  | 0, keys => keys
+  | _ + 1, [] => []
+  | n + 1, key :: keys => afterArguments (n + key.arity) keys
+
+/-- A field on an unknown receiver can reduce to any value, even when applied.
+Fold from the right so the receiver has already been normalized. Its wildcard
+then replaces the entire application, leaving all following siblings intact. -/
+private def wildcardUnresolvedProjections (keys : List DiscrTree.Key) : List DiscrTree.Key :=
+  keys.foldr (fun key rest =>
+    match key with
+    | .proj _ _ n =>
+      match afterArguments n rest with
+      | .star :: siblings => .star :: siblings
+      | _ => key :: rest
+    | _ => key :: rest) []
+
+private def indexPath (type : Expr) : MetaM (Array DiscrTree.Key) :=
+  withCanUnfoldPred
+    (fun config info => canUnfoldDefault { config with transparency := .default } info)
+    (DiscrTree.mkPath type)
 
 initialize registry : SimpleScopedEnvExtension Derivation Derivations ←
   registerSimpleScopedEnvExtension {
@@ -71,9 +87,7 @@ initialize registerBuiltinAttribute {
         unless proofs.size == 1 do
           throwError "an inheritance declaration must take one stated predicate"
         let (_, _, indexedResult) ← forallMetaTelescopeReducing (← getConstInfo name).type
-        let resultKeys ← withCanUnfoldPred
-          (fun config info => canUnfoldDefault { config with transparency := .default } info)
-          (DiscrTree.mkPath indexedResult)
+        let resultKeys ← indexPath indexedResult
         return { name, predicateIndex := xs.idxOf proofs[0]!, resultClass, resultKeys : Derivation }
     registry.add entry kind
 }
@@ -136,8 +150,8 @@ private def canProduce (entry : Derivation) (fact requested : Expr) : MetaM Bool
 /-- Follow ordinary instance premises from the concrete target, without synthesizing
 any of them. Its class head selects registered constructors and stated facts whose
 result and predicate can both match. Lean's own table keys identify repeated routes within this
-walk, including unresolved output parameters. Unknown class heads or an unusually
-deep route retain every constructor. The discrimination tree records the reached
+walk, including unresolved output parameters. Unknown class heads, unresolved
+receiver projections or an unusually deep route retain every constructor. The discrimination tree records the reached
 target types with metavariables as wildcards, so directly derived values on unrelated
 carriers need no supply probe. All assignments are discarded; no result is cached
 across requests. -/
@@ -152,6 +166,11 @@ private def relevantDerivations (facts : Array Expr) (requested : Expr) : MetaM 
       if seen.contains key then return some (seen, constructors, targets)
       let fuel + 1 := fuel | return none
       let some className ← isClass? requested | return none
+      let targetKeys ← indexPath requested
+      -- An earlier instance premise can determine this receiver later. Neither
+      -- getUnify nor canProduce can yet compare its projection to a fixed index.
+      if requested.hasExprMVar && wildcardUnresolvedProjections targetKeys.toList != targetKeys.toList then
+        return none
       let mut seen := seen.push key
       let mut constructors := constructors
       let indexed ← withCanUnfoldPred
@@ -163,9 +182,7 @@ private def relevantDerivations (facts : Array Expr) (requested : Expr) : MetaM 
             let matching := (constructors.find? entry.name).getD #[]
             unless matching.contains fact do
               constructors := constructors.insert entry.name (matching.push fact)
-      let mut targets ← withCanUnfoldPred
-        (fun config info => canUnfoldDefault { config with transparency := .default } info)
-        (targets.insert requested ())
+      let mut targets := targets.insertKeyValue targetKeys ()
       for candidate in ← SynthInstance.getInstances requested do
         let probe ← saveState
         try

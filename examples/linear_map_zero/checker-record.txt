@@ -1,6 +1,6 @@
 ACCEPTED
 Arta core derivation. Parsed-tree derivation.
-Implementation commit: 0459b68aadf97452e44c4af6d483574d4997ccd7
+Implementation commit: e45e78e536a7f29c9b91ef59a12de7596c49f050
 Input: examples/linear_map_zero/proof.arta.lean
 Input SHA-256: e7b288daf55864c65ac98311454b393e60aa39d6b1495ae4b4bbf7306a0e9341
 Input bytes: 569

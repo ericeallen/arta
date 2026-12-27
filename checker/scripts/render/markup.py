@@ -8,7 +8,7 @@ Temml as MathML, which needs no script or font, and the LaTeX document by TeX it
 
 Both formats retain the source's prose, proof lines, and indentation. HTML folds each
 justification under the line it justifies, the proof of each claim under the claim, and each
-declaration's Lean under a disclosure; print shows the proof of every claim, omits justifications
+declaration's source under a disclosure; print shows the proof of every claim, omits justifications
 by default and can include them beneath their lines. Neither format rewrites the source's prose.
 """
 
@@ -20,25 +20,21 @@ import unicodedata
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Final
+from typing import Final, Literal
 
 from render.fallbacks import FallbackLedger, FallbackToken, verify_fallback_token
 from render.mathml import Converted, Request, temml_css, to_mathml
+from render.leaf_tex import BREAK_NAME, name_breaks
 from render.provenance import Head, Line
-from render.source_math import (
-    BREAK,
-    BREAK_BETWEEN,
-    BREAK_INSIDE,
-    BREAK_NAME,
-    name_breaks,
-)
+from render.source_math import BREAK, BREAK_BETWEEN, BREAK_INSIDE
 from render.token_check import tex_tokens
 
 # Source columns a statement or a proof sits under its heading, the source's own step: the page is
 # laid out as the source is.
 BLOCK_STEP: Final = 2
 PLACEHOLDER: Final = re.compile("\x00([0-9]+)\x00")
-# A name literal as `source_math.quoted_name_tex` writes it, `\artaname{`this}`, its text
+Language = Literal["Arta", "Lean"]  # what the source of a result is written in
+# A name literal as `leaf_tex.quoted_name_tex` writes it, `\artaname{`this}`, its text
 # escaped for TeX.
 _QUOTED_NAME: Final = re.compile(
     r"\\artaname\{((?:\\textasciicircum\{\}|\\textasciitilde\{\}|\\backslash|\\.|[^{}\\])*)\}")
@@ -136,7 +132,7 @@ class Markup(ABC):
 
     @abstractmethod
     def setup(self, plain_source: str, line: int) -> str:
-        """Lean setup from `line` on, collapsed in the interactive preview and omitted from print."""
+        """Setup from `line` on, collapsed in the interactive preview and omitted from print."""
 
     @abstractmethod
     def command(self, plain_source: str, line: int) -> str:
@@ -165,11 +161,12 @@ class Markup(ABC):
 
     @abstractmethod
     def result(self, anchor: str, lead: str, name: str, title: str, statement: str, doc: str | None,
-               proof: str | None, line: int, plain_source: str, *, proof_headed: bool = False,
+               proof: str | None, line: int, plain_source: str, language: Language, *, proof_headed: bool = False,
                heading_source: str = "") -> str:
         """A result headed by `lead`, its kind and number (`Theorem 6.26`), then its Lean name in
         monospace, then `title` (`(Bessel’s inequality)`), each absent when empty. On the page,
-        `heading_source`, the heading as written, sits behind the justifications' toggle."""
+        `heading_source`, the heading as written, sits behind the justifications' toggle, and the whole
+        source, written in `language`, folds under it."""
 
     @abstractmethod
     def comment(self, text: str, quoted: bool, *, inline: bool = False) -> str:
@@ -237,8 +234,8 @@ class Markup(ABC):
 
 _HTML_TEX_TOKEN: Final = re.compile(r"\\(?:[A-Za-z]+|.)|[{}()\[\]]")
 _HTML_BREAKS: Final = frozenset({BREAK, BREAK_BETWEEN, BREAK_INSIDE, BREAK_NAME})
-_HTML_OPENING: Final = frozenset({"(", "[", r"\langle", r"\{"})
-_HTML_CLOSING: Final = frozenset({")", "]", r"\rangle", r"\}"})
+_HTML_OPENING: Final = frozenset({"(", "[", r"\langle", r"\lAngle", r"\{"})
+_HTML_CLOSING: Final = frozenset({")", "]", r"\rangle", r"\rAngle", r"\}"})
 # A browser breaks at the last opportunity that fits, with no penalty to prefer one over another,
 # so a page offers an application's argument boundary only where the text between operators is
 # longer than this many symbols, and no column may hold it. Print's penalties do the same by weight.
@@ -387,7 +384,7 @@ class HtmlMarkup(Markup):
     def setup(self, plain_source: str, line: int) -> str:
         last = line + plain_source.count("\n")
         lines = f"line {line}" if last == line else f"lines {line}–{last}"
-        return (f'<details class="src setup"><summary>Lean setup ({lines})</summary>'
+        return (f'<details class="src setup"><summary>Setup ({lines})</summary>'
                 f'<pre>{html.escape(plain_source)}</pre></details>')
 
     def command(self, plain_source: str, line: int) -> str:
@@ -406,7 +403,8 @@ class HtmlMarkup(Markup):
     def page_head(self, head: Head) -> str:
         meaning = "".join(f"<p><b>{html.escape(heading)}</b> {self.line(text)}</p>\n"
                           for heading, text in head.explained)
-        return (f'<aside class="check {head.tone}" role="note">\n<p class="said">{self.line(head.line)}</p>\n'
+        read = " read" if head.read else ""
+        return (f'<aside class="check {head.tone}{read}" role="note">\n<p class="said">{self.line(head.line)}</p>\n'
                 + (f'<details class="meaning"><summary>What does that mean?</summary>\n{meaning}</details>\n' if meaning
                    else "")
                 + f'<p class="record">{html.escape(head.record)}</p>\n</aside>')
@@ -419,7 +417,7 @@ class HtmlMarkup(Markup):
         return f"<blockquote>{text}</blockquote>"
 
     def result(self, anchor: str, lead: str, name: str, title: str, statement: str, doc: str | None,
-               proof: str | None, line: int, plain_source: str, *, proof_headed: bool = False,
+               proof: str | None, line: int, plain_source: str, language: Language, *, proof_headed: bool = False,
                heading_source: str = "") -> str:
         shown_name = f'<span class="lean-name">{html.escape(name)}</span>' if name else ""
         heading = " ".join(part for part in (lead, shown_name, title) if part)
@@ -436,7 +434,7 @@ class HtmlMarkup(Markup):
                 parts.append('<div class="proof"><p class="proof-head">Proof</p>')
             parts.append(proof if proof_headed else self.indented(proof, BLOCK_STEP))
             parts.append('<p class="qed">∎</p></div>')
-        parts.append(f'<details class="src"><summary>Lean source (line {line})</summary>'
+        parts.append(f'<details class="src"><summary>{language} source (line {line})</summary>'
                      f'<pre>{html.escape(plain_source)}</pre></details></section>')
         return "\n".join(parts)
 
@@ -531,14 +529,15 @@ class HtmlMarkup(Markup):
     def format_converted_slot(
         self,
         source: str,
-        display: bool,
+        request: Request,
         results: list[Converted],
         *,
         line: int,
         ledger: FallbackLedger,
         unread: list[str] | None = None,
     ) -> str:
-        """Render one formula slot from its Temml `Converted` chunks, recording any error in `ledger`."""
+        """Render one formula slot from its Temml `Converted` chunks, recording any error in `ledger`. The span names the
+        text that the author wrote, and the TeX that it was set by, for programs that read the page."""
         fragments: list[str] = []
         multi = len(results) > 1
         for result in results:
@@ -551,10 +550,10 @@ class HtmlMarkup(Markup):
             mathml = re.sub(r'<mrow mathbackground="#f2f2f2" style="[^"]*">',
                             '<mrow class="comment comment-math">', result.mathml)
             fragments.append(f'<span class="math-chunk">{mathml}</span>' if multi else mathml)
-        kind = "md" if display else "m"
+        kind = "md" if request.display else "m"
         if len(fragments) > 1:
             kind += " math-wrap"
-        return (f'<span class="{kind}" title="{html.escape(source)}">'
+        return (f'<span class="{kind}" title="{html.escape(source)}" data-tex="{html.escape(request.tex)}">'
                 + "<wbr/>".join(fragments) + "</span>")
 
     def resolve(self, text: str, typeset: Typeset) -> str:
@@ -569,7 +568,7 @@ class HtmlMarkup(Markup):
             line = typeset.lines[index] if index < len(typeset.lines) else 1
             return self.format_converted_slot(
                 source,
-                typeset.requests[index].display,
+                typeset.requests[index],
                 converted[first:stop],
                 line=line,
                 ledger=ledger,
@@ -806,7 +805,7 @@ class LatexMarkup(Markup):
         return "\\begin{quote}\n" + text + "\n\\end{quote}"
 
     def result(self, anchor: str, lead: str, name: str, title: str, statement: str, doc: str | None,
-               proof: str | None, line: int, plain_source: str, *, proof_headed: bool = False,
+               proof: str | None, line: int, plain_source: str, language: Language, *, proof_headed: bool = False,
                heading_source: str = "") -> str:
         parts = [_DOCUMENTED_RESULT_SPACE] if doc else []
         heading = " ".join(part for part in (
@@ -1119,9 +1118,9 @@ _LATEX: Final = r"""% Written by scripts/arta_render.py --latex; typeset with lu
 \newcommand{\artabreakbetween}{\hskip 0pt plus 1fil\penalty 600\hskip 0pt plus -1fil\relax}
 \newcommand{\artabreakinside}{\hskip 0pt plus 1fil\penalty 2000\hskip 0pt plus -1fil\relax}
 % A long qualified name may break after a dot, last of all, in a formula or in prose
-% (source_math.BREAK_NAME).
+% (leaf_tex.BREAK_NAME).
 \newcommand{\artabreakname}{\hskip 0pt plus 1fil\penalty 2500\hskip 0pt plus -1fil\relax}
-% A character literal's quote, 'a', as written: the text face would curl it (source_math.char_tex).
+% A character literal's quote, 'a', as written: the text face would curl it (leaf_tex.char_tex).
 \newcommand{\artaquote}{\text{\textquotesingle}}
 % A name literal, `this, as written: the typewriter face keeps its backquote, which the text
 % face would set as an opening quotation mark.
@@ -1185,6 +1184,9 @@ _SITE_EXTRA_CSS: Final = """
 .check.partly { padding-left: .8rem; border-left: 3px solid var(--tag); }
 .check.draft { padding: .4rem .85rem; border-left: 4px solid var(--unchecked-rule); background: var(--unchecked-bg); }
 .check.draft > .said { font-weight: 600; }
+/* Only the claim of a check gives a page the line beside what Lean has read. A draft's is gray: Lean has not read it. */
+:is(.check.read, .check.draft) ~ * { --line: 2px; }
+.check.draft ~ * { --read: var(--unchecked-rule); }
 .meaning > summary { cursor: pointer; color: var(--accent); }
 .record { font-size: .87em; overflow-wrap: anywhere; }
 .meaning:not([open]) + .record { display: none; }
@@ -1208,7 +1210,7 @@ _SITE_EXTRA_CSS: Final = """
   header { position: static; border-bottom: 1px solid #999; padding: 0 0 .4rem; margin-bottom: .8rem; }
   header nav, .book-nav, .book-nav-footer, .jl, .jt, .toggle, details.src:not([open]) {
     display: none !important; }
-  main { max-width: none; margin: 0; padding: 0; }
+  main { max-width: none; margin: 0; padding: 0 0 0 1px; } /* a comment covers the line beside it, and this pixel */
   .s { padding-right: 0; }
   .proof > :nth-last-child(2) .s { padding-right: 1.8rem; } /* the end mark's room */
   a, .cite-link, .cite-ext { color: inherit; text-decoration: none; }
@@ -1239,6 +1241,8 @@ _CSS: Final = """
   --code: #f1f3f5;
   --row: 27px; /* from one line of text to the next */
   --column: 0ch; /* where the claim stands whose proof this is */
+  --read: var(--blue); --line: 0px; /* the line beside what Lean has read: none until the page's claim gives it one */
+  --inset: 0em; --ground: var(--paper); /* how far from that line a comment's block begins, and what color it has */
   --serif: "Not Equal", "STIX Two Text", "Iowan Old Style", "Palatino Linotype", Palatino, "Source Serif 4",
     Georgia, serif;
   --mono: "SF Mono", Menlo, "JetBrains Mono", Consolas, monospace;
@@ -1276,12 +1280,24 @@ h2 { font-size: 1.15rem; margin: 2.2rem 0 .6rem; display: flex; flex-wrap: wrap;
 html { scroll-padding-top: 5rem; }
 @media (max-width: 640px) { html { scroll-padding-top: 9rem; } }
 .result:target > h2, :is(.other, .standing, .command, .unchecked, .s):target {
-  background: var(--tag-bg); box-shadow: -.35rem 0 0 var(--accent); }
+  --ground: var(--tag-bg); background: var(--tag-bg); box-shadow: -.35rem 0 0 var(--accent); }
 /* A result stands in a box: its heading in the band, its documentation and statement in the panel. */
-.result > h2 { margin: 1.6rem 0 0; padding: 6px 15px 5px; background: var(--band);
-  border-radius: 9px 9px 0 0; font-size: 1em; line-height: 1.3; }
+.result > h2 { --ground: var(--band); margin: 1.6rem 0 0; padding: 6px 15px 5px 1em; background: var(--band);
+  border-radius: 0 9px 0 0; font-size: 1em; line-height: 1.3; }
 .result > h2 .title { font-weight: 500; }
 .result > .doc { display: flow-root; padding: 3px 15px 0; background: var(--panel); }
+:is(.result > .doc, .stmt) { --ground: var(--panel); }
+/* One line runs along what Lean has read: a result from below its heading, whose title is prose, to the end of its
+   proof, a standing sentence, a line of code. No other text has a line at its side. A heading, a comment and the copy of
+   a result's source cover this one, and a pixel on either side, in the color of the ground. Each is a border, since a
+   printer leaves out backgrounds. */
+:is(.result, .standing, main > .command, .other > details) { border-left: var(--line) solid var(--read); }
+:is(.standing, main > .command, .other > details) { padding-left: 1em; }
+:is(.result > h2, .result > .doc, .result > details.src, .stmt > .comment, .proof .comment:not(.comment-inline)) {
+  margin-left: calc(-1 * (var(--inset) + var(--line) + 1px));
+  border-left: calc(var(--line) + 2px) solid var(--ground); }
+:is(.result > h2, .result > .doc, .stmt > .comment) { padding-left: calc(1em - 1px); }
+.proof .comment:not(.comment-inline) { padding-left: calc(var(--inset) + var(--column) + 2ch - 1px); }
 .lean-name { font: .9em var(--mono); overflow-wrap: anywhere; }
 /* A heading's number and title show; the heading as written, with its Lean name and any
    citation, shows with the justifications. */
@@ -1289,7 +1305,7 @@ html { scroll-padding-top: 5rem; }
 #t-just:checked ~ main .heading-source { display: inline; }
 .prose-table { border-collapse: collapse; margin: .5rem 0; }
 .prose-table th, .prose-table td { border: 1px solid var(--rule, #bbb); padding: .2rem .5rem; text-align: left; }
-.stmt { padding: 8px 15px 11px; background: var(--panel); border-radius: 0 0 9px 9px; }
+.stmt { --inset: 1em; padding: 8px 15px 11px 1em; background: var(--panel); border-radius: 0 0 9px 0; }
 .stmt math { font-style: normal; }
 .stmt p { margin: 0; padding-left: 1.25em; text-indent: -1.25em; }
 .stmt ul, .standing ul { list-style: none; padding-left: 0; }
@@ -1297,9 +1313,8 @@ html { scroll-padding-top: 5rem; }
 .stmt > .quoted { margin-top: 8px; padding-left: .8em; border-left: 3px double var(--muted); color: var(--muted);
   font: .8em/1.5 var(--sans); text-indent: 0; }
 .standing p { margin: 0; }
-/* A proof stands at the margin, under its box: its steps are written two columns in, and what has no
-   column of its own, its heading or a comment, starts where they do. */
-.proof { margin-left: -2ch; }
+/* A proof stands under its box: its steps are written two columns in, and what has no column of its own, its
+   heading or a comment, starts where they do. */
 :is(.proof, .steps) > :not([style*="margin-left"]) { margin-left: calc(var(--column) + 2ch); }
 .proof-head { margin: 10px 0 0; font: .82em/var(--row) var(--sans); color: var(--blue); }
 /* A little air where the proof of a case opens and closes; in print around a claim's too. */
@@ -1323,7 +1338,8 @@ html { scroll-padding-top: 5rem; }
   :is(.claim[open], #t-args:checked ~ main .claim) > summary::before { left: -.7em; margin-top: .1em;
     border: .25em solid transparent; border-top: .35em solid var(--blue); }
   .steps { padding-bottom: .3em; }
-  .proof > .claim > .steps { --row: 25px; font-size: .9em; line-height: var(--row); }
+  .proof > .claim > .steps { --row: 25px; font-size: .9em; line-height: var(--row);
+    --inset: calc(var(--column) / 9); } /* so far does .9 of a column fall short of a column, in its own measure */
 }
 body:not(:has(.claim)) :is(#t-args, label[for="t-args"]) { display: none; }
 @supports not selector(::details-content) { :is(#t-args, label[for="t-args"]) { display: none; } }
@@ -1388,8 +1404,7 @@ main > .standing + .comment, main > .comment:has(+ .standing) { margin: 0; }
 .prose h3 { font-size: 1.45rem; }
 .prose h4 { font-size: 1.3rem; }
 .prose h5 { font-size: 1.2rem; }
-blockquote { margin: .7rem 0; padding-left: 1rem; border-left: 3px solid var(--rule);
-  white-space: normal; }
+blockquote { margin: .7rem 0; padding-left: 1rem; white-space: normal; }
 .md { display: block; margin: .35rem 0; overflow-x: auto; overflow-y: hidden; }
 .md math[display="block"] { text-align: left; margin-left: 0; margin-right: 0; }
 .md.math-wrap { padding-left: 1.25em; text-indent: -1.25em; overflow: visible; }
@@ -1407,10 +1422,12 @@ code.lean { font: .82em var(--mono); color: var(--ink); background: var(--code);
 .setup, .result > details.src { display: none; }
 #t-just:checked ~ main :is(.setup, .result > details.src) { display: block; }
 details.src { margin: 1rem 0 0; font: 13px system-ui, sans-serif; color: var(--muted); }
+.result > details.src { margin-top: 0; padding-top: 1rem; } /* the line ends where the proof does */
 details.src summary { cursor: pointer; }
 details.src pre { font: 12px/1.45 var(--mono); background: var(--code); padding: .6rem .8rem;
   border-radius: 6px; overflow-x: auto; color: var(--ink); }
 section.other { margin: 1rem 0; }
 @media print { :root { --paper: white; }
+  .result > h2 { --ground: var(--paper); } /* a printer leaves out the band */
   .unchecked { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 """

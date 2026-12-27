@@ -1,6 +1,6 @@
 ACCEPTED
 Arta core derivation. Parsed-tree derivation.
-Implementation commit: 0459b68aadf97452e44c4af6d483574d4997ccd7
+Implementation commit: e45e78e536a7f29c9b91ef59a12de7596c49f050
 Input: examples/bessel_6_26/proof.arta.lean
 Input SHA-256: 8768ba9852043982dabc8cb33718e6c115e12b3cdecca98751467ad03a441ba6
 Input bytes: 1421

@@ -2,25 +2,27 @@
 
 Everything outside a matched rule keeps the ordinary typesetter (`source_math`). A colon inside
 what a hole holds stops nothing because the hole still prints it; a colon outside the holes
-requires a key that writes one. A coercion outside the holes or a comment makes a subtree
-ineligible, though rules may still match inside it. Matching compares the checker's node kinds
-and the written names of leaves; it reads no formula text.
+requires a key that writes one. A coercion outside the holes makes a subtree ineligible, though
+rules may still match inside it. A comment is no part of a term. Matching compares the checker's
+node kinds and the written names of leaves; it reads no formula text.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 from render.document import (ByteSpan, CommentNode, CompoundNode, FormulaNode, IdentNode, NumNode,
-                             ProjNode, SymbolNode, WhitespaceNode, big_operator)
+                             ProjNode, SymbolNode, WhitespaceNode, big_operator, formula_leaves)
+from render.forms import LOGIC_ON_THE_LINE, on_the_line
+from render.leaf_tex import leaf_tex
 from render.levels import (ALONE, WHOLE, Ends, Hole, Place, printed_ends, set_in, written_ends, written_place,
                            written_terms)
 from render.notation import (PAscribe, PApp, PBigOp, PBracket, Pattern, PField, PFun, PGroup, PHole, PInfix, PName,
                              PPostfix, PPrefix, PTuple, PWord, Rule, Table)
 from render.source_math import Replacement, added_brackets, application_arguments, formula_tex, integral_range
-from render.token_check import only_groups
+from render.token_check import only_groups, significant
 
 _FUN_KEYWORDS = frozenset({"fun", "λ"})
 _MAPS_TO = frozenset({"↦", "=>"})
@@ -54,14 +56,14 @@ def _pattern_writes_colon(pattern: Pattern) -> bool:
             return _pattern_writes_colon(base)
         case PPrefix(_, operand):
             return _pattern_writes_colon(operand)
-        case PWord(_, _, items, _) | PTuple(items) | PGroup(items):
+        case PWord(_, _, items, _) | PTuple(_, items, _) | PGroup(items):
             return any(_pattern_writes_colon(item) for item in items)
         case PApp(head, args):
             return _pattern_writes_colon(head) or any(_pattern_writes_colon(arg) for arg in args)
         case PInfix(_, left, right):
             return _pattern_writes_colon(left) or _pattern_writes_colon(right)
-        case PFun(_, body):
-            return _pattern_writes_colon(body)
+        case PFun(_, ty, body):
+            return ty is not None or _pattern_writes_colon(body)
         case PBigOp(_, rng, body, tail):
             return any(_pattern_writes_colon(p) for p in (*rng, body, *tail))
 
@@ -123,16 +125,15 @@ def _split_comma_args(
 ) -> list[FormulaNode] | None:
     """Split an argument sequence on top-level `,` separators.
 
-    When `unwrap_tuple` is set (inside parenthesized tuples or function calls), unwraps Lean's
-    single transparent tuple-contents `group[a, ',', b]` without unwrapping a word `group` such as
-    `trays(h, A, B)`. A 3-node flat infix slot `[lhs, SymbolNode(op), rhs]` (as `scoped syntax`
-    writes inside `petalsAt(q < n, y)` or `family(x ∈ S, e)`) is grouped as one operand."""
+    When `unwrap_tuple` is set (inside parenthesized tuples, lists or function calls), unwraps Lean's
+    single transparent tuple-contents `group[a, ',', b]`, in which each term is one node, without unwrapping
+    a term that writes a comma of its own, such as `trays(h, A, B)` or `for every x ∈ S, p x`. A 3-node flat
+    infix slot `[lhs, SymbolNode(op), rhs]` (as `scoped syntax` writes inside `petalsAt(q < n, y)` or
+    `family(x ∈ S, e)`) is grouped as one operand."""
     items = list(nodes)
     if unwrap_tuple and len(items) == 1 and isinstance(items[0], CompoundNode) and items[0].node_kind == "group":
-        inner = written_terms(items[0])
-        is_delimited = bool(inner) and isinstance(inner[-1], SymbolNode) \
-            and _written(inner[-1], raw) in (b")", b"]", b"}")
-        if not is_delimited and any(isinstance(c, SymbolNode) and _written(c, raw) == b"," for c in inner):
+        inner = significant(items[0])
+        if len(inner) > 1 and all((_written(c, raw) == b",") == (at % 2 == 1) for at, c in enumerate(inner)):
             items = inner
 
     def _slot(cur: list[FormulaNode]) -> FormulaNode | None:
@@ -173,7 +174,7 @@ def _flatten_phrase_group(nodes: Sequence[FormulaNode], raw: bytes) -> list[Form
     out: list[FormulaNode] = []
     for child in nodes:
         if isinstance(child, CompoundNode) and child.node_kind == "group":
-            inner = written_terms(child)
+            inner = significant(child)
             if inner and all(_is_alpha_word_symbol(c, raw)
                              or (isinstance(c, CompoundNode) and c.node_kind == "group")
                              for c in inner):
@@ -197,18 +198,18 @@ def _flatten_range(nodes: Sequence[FormulaNode], raw: bytes) -> list[FormulaNode
         if isinstance(child, WhitespaceNode):
             continue
         if isinstance(child, CompoundNode) and child.node_kind == "group":
-            inner = written_terms(child)
+            inner = significant(child)
             if inner and (_is_range_connector(inner[0], raw)
                           or (len(inner) >= 2 and _is_range_connector(inner[1], raw))
                           or (len(inner) >= 2 and isinstance(inner[-1], CompoundNode)
                               and inner[-1].node_kind == "group"
-                              and (last_terms := written_terms(inner[-1]))
+                              and (last_terms := significant(inner[-1]))
                               and _is_range_connector(last_terms[0], raw))):
                 out.extend(_flatten_range(inner, raw))
                 continue
         if isinstance(child, CompoundNode) and child.node_kind == "infix" \
                 and child.op in _RANGE_CONNECTORS:
-            out.extend(_flatten_range(written_terms(child), raw))
+            out.extend(_flatten_range(significant(child), raw))
             continue
         out.append(child)
     return out
@@ -221,7 +222,7 @@ def _flatten_group_parts(nodes: Sequence[FormulaNode], raw: bytes) -> list[Formu
         if isinstance(child, WhitespaceNode):
             continue
         if isinstance(child, CompoundNode) and child.node_kind == "group":
-            inner = written_terms(child)
+            inner = significant(child)
             if inner and (all(_is_alpha_word_symbol(c, raw) for c in inner)
                           or _is_range_connector(inner[0], raw)
                           or (len(inner) >= 2 and _is_range_connector(inner[1], raw))):
@@ -261,7 +262,7 @@ def _match_word_box(open_: str, close: str, args: Sequence[Pattern], node: Formu
                     raw: bytes, binds: dict[str, FormulaNode], hole_spans: set[ByteSpan]) -> bool:
     if not isinstance(node, CompoundNode):
         return False
-    terms = written_terms(node)
+    terms = significant(node)
     if len(terms) < 3 or not isinstance(terms[0], SymbolNode) or not isinstance(terms[-1], SymbolNode):
         return False
     if _written(terms[0], raw) != open_.encode("utf-8") or _written(terms[-1], raw) != close.encode("utf-8"):
@@ -269,6 +270,29 @@ def _match_word_box(open_: str, close: str, args: Sequence[Pattern], node: Formu
     arg_nodes = _split_comma_args(terms[1:-1], raw, unwrap_tuple=True)
     return arg_nodes is not None and len(arg_nodes) == len(args) \
         and all(_match(p, a, raw, binds, hole_spans) for p, a in zip(args, arg_nodes))
+
+
+def _function(node: FormulaNode, raw: bytes) -> tuple[FormulaNode, FormulaNode | None, FormulaNode] | None:
+    """The variable of a function, the type after it if the function writes one there, and the body: `fun x : A ↦ b` gives
+    x, A and b. Two variables, or one in parentheses, are one node in the variable's place. None for any other term."""
+    if not (isinstance(node, CompoundNode) and node.node_kind == "quant"):
+        return None
+    terms = significant(node)
+    if len(terms) != 2 or _written_str(terms[0], raw) not in _FUN_KEYWORDS:
+        return None
+    scope = terms[1]
+    if not (isinstance(scope, CompoundNode) and scope.node_kind == "quant"):
+        return None
+    parts = significant(scope)
+    if len(parts) not in (3, 4) or _written_str(parts[-2], raw) not in _MAPS_TO:
+        return None
+    if len(parts) == 3:
+        return parts[0], None, parts[2]
+    # Lean's `optType`: one group of the colon and the type.
+    annotation = significant(parts[1]) if isinstance(parts[1], CompoundNode) else []
+    if len(annotation) != 2 or _written(annotation[0], raw) != b":":
+        return None
+    return parts[0], annotation[1], parts[3]
 
 
 def _match(pattern: Pattern, node: FormulaNode, raw: bytes, binds: dict[str, FormulaNode],
@@ -294,19 +318,19 @@ def _match(pattern: Pattern, node: FormulaNode, raw: bytes, binds: dict[str, For
             # `s.card` reaches the formatter as one name, which it cannot tell from a constant's.
             if not (isinstance(node, CompoundNode) and node.node_kind == "group"):
                 return False
-            terms = written_terms(node)
+            terms = significant(node)
             return len(terms) == 2 and isinstance(terms[1], ProjNode) and terms[1].field == field \
                 and _match(base, terms[0], raw, binds, hole_spans)
         case PPostfix(base, op):
             if not (isinstance(node, CompoundNode) and node.node_kind == "postfixScript"):
                 return False
-            terms = written_terms(node)
+            terms = significant(node)
             return len(terms) == 2 and isinstance(terms[1], SymbolNode) \
                 and _written(terms[1], raw) == op.encode("utf-8") and _match(base, terms[0], raw, binds, hole_spans)
         case PPrefix(op, operand):
             if not (isinstance(node, CompoundNode) and node.node_kind == "prefix" and node.op == op):
                 return False
-            terms = written_terms(node)
+            terms = significant(node)
             return len(terms) == 2 and isinstance(terms[0], SymbolNode) \
                 and _written(terms[0], raw) == op.encode("utf-8") and _match(operand, terms[1], raw, binds, hole_spans)
         case PWord(name, open_, args, close):
@@ -317,7 +341,7 @@ def _match(pattern: Pattern, node: FormulaNode, raw: bytes, binds: dict[str, For
             if not isinstance(node, CompoundNode):
                 return False
             if node.node_kind == "group":
-                terms = written_terms(node)
+                terms = significant(node)
                 if len(terms) >= 3 and isinstance(terms[0], SymbolNode) and isinstance(terms[-1], SymbolNode) \
                         and _written(terms[0], raw) == f"{name}{open_}".encode("utf-8") \
                         and _written(terms[-1], raw) == close.encode("utf-8"):
@@ -334,7 +358,7 @@ def _match(pattern: Pattern, node: FormulaNode, raw: bytes, binds: dict[str, For
                 return False
             if node.node_kind == "app":
                 written_args = application_arguments(node)
-                return len(written_args) == 1 and _match(PName(name), written_terms(node)[0], raw, binds, hole_spans) \
+                return len(written_args) == 1 and _match(PName(name), significant(node)[0], raw, binds, hole_spans) \
                     and _match_word_box(open_, close, args, written_args[0], raw, binds, hole_spans)
             return False
         case PApp(head, args):
@@ -342,10 +366,10 @@ def _match(pattern: Pattern, node: FormulaNode, raw: bytes, binds: dict[str, For
                 return False
             if node.node_kind == "app":
                 written_args = application_arguments(node)
-                return len(written_args) == len(args) and _match(head, written_terms(node)[0], raw, binds, hole_spans) \
+                return len(written_args) == len(args) and _match(head, significant(node)[0], raw, binds, hole_spans) \
                     and all(_match(p, a, raw, binds, hole_spans) for p, a in zip(args, written_args))
             if node.node_kind == "group":
-                terms = written_terms(node)
+                terms = significant(node)
                 if len(args) == 1 and isinstance(args[0], PBracket) and len(terms) == 4 \
                         and isinstance(terms[1], SymbolNode) and isinstance(terms[3], SymbolNode) \
                         and _written(terms[1], raw) == args[0].open.encode("utf-8") \
@@ -365,14 +389,14 @@ def _match(pattern: Pattern, node: FormulaNode, raw: bytes, binds: dict[str, For
                 return False
             if node.op is not None and node.op != op:
                 return False
-            terms = written_terms(node)
+            terms = significant(node)
             if node.node_kind == "restriction" and node.op == op and len(terms) >= 3:
                 return _match(left, terms[0], raw, binds, hole_spans) \
                     and _match(right, terms[-1], raw, binds, hole_spans)
             # A binder's membership/relation (`for every d ∈ shelf(r)`) is lowered as `group[d, group[∈, shelf(r)]]`.
             if node.node_kind == "group" and len(terms) == 2 \
                     and isinstance(terms[1], CompoundNode) and terms[1].node_kind == "group":
-                rhs_terms = written_terms(terms[1])
+                rhs_terms = significant(terms[1])
                 if len(rhs_terms) == 2 and isinstance(rhs_terms[0], SymbolNode) \
                         and _written(rhs_terms[0], raw) == op.encode("utf-8"):
                     return _match(left, terms[0], raw, binds, hole_spans) \
@@ -383,17 +407,17 @@ def _match(pattern: Pattern, node: FormulaNode, raw: bytes, binds: dict[str, For
         case PBracket(open_, inner, close):
             if not isinstance(node, CompoundNode):
                 return False
-            terms = written_terms(node)
+            terms = significant(node)
             return len(terms) == 3 and isinstance(terms[0], SymbolNode) and isinstance(terms[2], SymbolNode) \
                 and _written(terms[0], raw) == open_.encode("utf-8") \
                 and _written(terms[2], raw) == close.encode("utf-8") \
                 and _match(inner, terms[1], raw, binds, hole_spans)
-        case PTuple(items):
-            return _match_word_box("(", ")", items, node, raw, binds, hole_spans)
+        case PTuple(open_, items, close):
+            return _match_word_box(open_, close, items, node, raw, binds, hole_spans)
         case PAscribe(term, ty):
             if not (isinstance(node, CompoundNode) and node.node_kind == "ascribe"):
                 return False
-            terms = written_terms(node)
+            terms = significant(node)
             if len(terms) == 5 and isinstance(terms[0], SymbolNode) and isinstance(terms[2], SymbolNode) \
                     and isinstance(terms[4], SymbolNode) and _written(terms[0], raw) == b"(" \
                     and _written(terms[2], raw) == b":" and _written(terms[4], raw) == b")":
@@ -401,19 +425,17 @@ def _match(pattern: Pattern, node: FormulaNode, raw: bytes, binds: dict[str, For
             if len(terms) == 3 and isinstance(terms[1], SymbolNode) and _written(terms[1], raw) == b":":
                 return _match(term, terms[0], raw, binds, hole_spans) and _match(ty, terms[2], raw, binds, hole_spans)
             return False
-        case PFun(binder, body):
-            if not (isinstance(node, CompoundNode) and node.node_kind == "quant"):
+        case PFun(binder, ty, body):
+            function = _function(node, raw)
+            if function is None:
                 return False
-            terms = written_terms(node)
-            if len(terms) != 2 or _written_str(terms[0], raw) not in _FUN_KEYWORDS:
-                return False
-            scope = terms[1]
-            if not (isinstance(scope, CompoundNode) and scope.node_kind == "quant"):
-                return False
-            parts = written_terms(scope)
-            return len(parts) == 3 and _written_str(parts[1], raw) in _MAPS_TO \
-                and _match(binder, parts[0], raw, binds, hole_spans) \
-                and _match(body, parts[2], raw, binds, hole_spans)
+            variable, written_type, value = function
+            # A key that writes no type takes no function that does: the page would lose it.
+            return (_match(binder, variable, raw, binds, hole_spans) if binder is not None
+                    else _written(variable, raw) == b"_") \
+                and (written_type is None if ty is None
+                     else written_type is not None and _match(ty, written_type, raw, binds, hole_spans)) \
+                and _match(body, value, raw, binds, hole_spans)
         case PBigOp(op, range_parts, body, tail):
             if not isinstance(node, CompoundNode):
                 return False
@@ -425,7 +447,7 @@ def _match(pattern: Pattern, node: FormulaNode, raw: bytes, binds: dict[str, For
                 return _match_seq(range_parts, flat_range, raw, binds, hole_spans) \
                     and _match(body, big.body, raw, binds, hole_spans)
             if node.node_kind in ("quant", "group"):
-                terms = written_terms(node)
+                terms = significant(node)
                 if not terms or not isinstance(terms[0], SymbolNode) or _written(terms[0], raw) != op.encode("utf-8"):
                     return False
                 commas = [k for k, c in enumerate(terms) if isinstance(c, SymbolNode) and _written(c, raw) == b","]
@@ -443,7 +465,7 @@ def _match(pattern: Pattern, node: FormulaNode, raw: bytes, binds: dict[str, For
         case PGroup(parts):
             if not (isinstance(node, CompoundNode) and node.node_kind == "group"):
                 return False
-            flat = _flatten_group_parts(written_terms(node), raw)
+            flat = _flatten_group_parts(significant(node), raw)
             return _match_seq(parts, flat, raw, binds, hole_spans)
 
 
@@ -515,18 +537,18 @@ def table_replacements(tree: FormulaNode, raw: bytes, table: Table, *, solidus: 
     """The largest disjoint subtrees of `tree` that a rule of `table` matches, each with its TeX. A hole is typeset
     from its own subtree, with the table applied inside it. What a rule prints, and what a hole holds, takes
     parentheses where it is looser than its place asks (`levels`). `solidus` is `formula_tex`'s."""
-    return {} if table.source_faithful else _printed(tree, raw, table, solidus=solidus).found
+    return {} if table.source_faithful else _printed(tree, raw, table, solidus=solidus, in_words=True).found
 
 
-def _printed(tree: FormulaNode, raw: bytes, table: Table, *, solidus: bool = False) -> _Print:
-    """A whole formula as `formula_tex` sets it: by itself, with the parentheses that the typesetter adds."""
-    return _print(tree, raw, table, ALONE, added_brackets(tree, raw, solidus=solidus), solidus=solidus)
+def _printed(tree: FormulaNode, raw: bytes, table: Table, *, solidus: bool = False, in_words: bool) -> _Print:
+    """A whole formula as `formula_tex` sets it: by itself, with the parentheses that the typesetter adds. Its logic may
+    print `in_words`, or it keeps its signs wherever it stands."""
+    return _print(tree, raw, table, ALONE, added_brackets(tree, raw, solidus=solidus), solidus=solidus,
+                  in_words=in_words)
 
 
 def _matching_rule(node: FormulaNode, raw: bytes, table: Table) -> tuple[Rule, Mapping[str, FormulaNode]] | None:
     """The rule that prints `node`, with what its holes hold."""
-    if any(isinstance(d, CommentNode) for d in _descendants(node)):
-        return None
     for rule in _candidates(node, raw, table):
         binds: dict[str, FormulaNode] = {}
         hole_spans: set[ByteSpan] = set()
@@ -547,13 +569,14 @@ def _place(node: CompoundNode, terms: Sequence[FormulaNode], index: int, outer: 
 
 
 def _print(node: FormulaNode, raw: bytes, table: Table, outer: Place, bracketed: frozenset[ByteSpan], *,
-           solidus: bool) -> _Print:
+           solidus: bool, in_words: bool) -> _Print:
     """`node` as the table prints it in the place `outer`, where what a row prints takes brackets if it is looser.
     The typesetter sets a term of `bracketed` in brackets of its own, unless a row prints it."""
     if (match := _matching_rule(node, raw, table)) is not None:
         rule, binds = match
-        tex, ends = set_in(outer, *_fill(rule, binds, raw, table))
-        return _Print({node.span: Replacement(tex, rule.key)}, ends, matched=True)
+        tex, ends = set_in(outer, *_fill(rule, binds, raw, table, in_words=in_words))
+        beside = _comments_beside(node, binds.values(), raw)
+        return _Print({node.span: Replacement(beside + tex, rule.key)}, ends, matched=True)
     if not isinstance(node, CompoundNode):
         return _Print({}, WHOLE)
     added = node.span in bracketed
@@ -563,33 +586,47 @@ def _print(node: FormulaNode, raw: bytes, table: Table, outer: Place, bracketed:
     if node.node_kind == "app":
         terms = [*terms[:1], *application_arguments(node)]
     if node.node_kind == "group" and len(terms) == 1:
-        return _print(terms[0], raw, table, outer, bracketed, solidus=solidus)
+        return _print(terms[0], raw, table, outer, bracketed, solidus=solidus, in_words=in_words)
     places = [_place(node, terms, index, outer, raw, solidus) for index in range(len(terms))]
-    prints = [_print(term, raw, table, where, bracketed, solidus=solidus) for term, where in zip(terms, places)]
+    prints = [_print(term, raw, table, where, bracketed, solidus=solidus, in_words=in_words)
+              for term, where in zip(terms, places)]
     found = {span: replacement for held in prints for span, replacement in held.found.items()}
     grouped = only_groups(node, raw) and len(terms) == 3 and not isinstance(terms[1], CommentNode)
     return _Print(found, WHOLE if added else written_ends(node, places, [held.ends for held in prints]),
                   inside=(terms[1], prints[1]) if grouped else None)
 
 
-def _fill(rule: Rule, binds: Mapping[str, FormulaNode], raw: bytes, table: Table) -> tuple[str, Ends]:
+def _comments_beside(node: FormulaNode, held: Collection[FormulaNode], raw: bytes) -> str:
+    """The comments of `node` that stand in none of the terms that its rule's holes have `held`. No rule has a place for
+    them, so they go before what it prints: an exponent after the term stays with the term."""
+    return "".join(leaf_tex(leaf, raw, script=False) + " " for leaf in formula_leaves(node) if isinstance(leaf, CommentNode)
+                   and not any(term.span.start <= leaf.span.start < term.span.stop for term in held))
+
+
+def _fill(rule: Rule, binds: Mapping[str, FormulaNode], raw: bytes, table: Table, *,
+          in_words: bool) -> tuple[str, Ends]:
     """`rule`'s template with each hole's term set in it, and the ends of the whole."""
     template = rule.template
     pieces: list[str] = []
     stand: dict[int, Ends] = {}
     at = 0
     for hole in template.holes:
-        tex, stand[hole.start] = _in_hole(hole, template.tex, binds[hole.key], raw, table)
+        value = binds[hole.key]
+        tex, stand[hole.start] = _in_hole(hole, template.tex, value, raw, table, in_words=in_words)
+        if in_words and hole.listed and not LOGIC_ON_THE_LINE.isdisjoint(on_the_line(tex)):
+            # A reader would take the words of a claim, "p, q and r", for more of the terms that commas part there.
+            tex, stand[hole.start] = _in_hole(hole, template.tex, value, raw, table, in_words=False)
         pieces += [template.tex[at:hole.start], "{" + tex + "}" if hole.bare else tex]
         at = hole.stop
     return "".join([*pieces, template.tex[at:]]), printed_ends(template, rule.prec, stand)
 
 
-def _in_hole(hole: Hole, template: str, value: FormulaNode, raw: bytes, table: Table) -> tuple[str, Ends]:
+def _in_hole(hole: Hole, template: str, value: FormulaNode, raw: bytes, table: Table, *,
+             in_words: bool) -> tuple[str, Ends]:
     """`value` as it stands in `hole`, and its ends there."""
     if not hole.caret and _set_apart(template, hole):
         value = _unwrap_groups(value, raw)
-    held = _printed(value, raw, table)
+    held = _printed(value, raw, table, in_words=in_words)
     if hole.caret and held.inside is not None:
         term, inner = held.inside
         while inner.inside is not None:
@@ -597,4 +634,4 @@ def _in_hole(hole: Hole, template: str, value: FormulaNode, raw: bytes, table: T
         # Lean's own parentheses go around a leaf, and around what a row prints whole enough for this place.
         if not isinstance(term, CompoundNode) or inner.matched and hole.place.holds(inner.ends):
             value, held = term, inner
-    return set_in(hole.place, formula_tex(value, raw, held.found), held.ends)
+    return set_in(hole.place, formula_tex(value, raw, held.found, in_words=in_words), held.ends)

@@ -1,6 +1,6 @@
 ACCEPTED
 Arta core derivation. Parsed-tree derivation.
-Implementation commit: 0459b68aadf97452e44c4af6d483574d4997ccd7
+Implementation commit: e45e78e536a7f29c9b91ef59a12de7596c49f050
 Input: examples/scalar_neg_smul/proof.arta.lean
 Input SHA-256: 174223d2c2f47a2df276c136bab1502e2ce533fa99ecc1af4f734a74562bea72
 Input bytes: 449

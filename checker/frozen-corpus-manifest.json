@@ -1,306 +1,30 @@
 {
   "editionChange": {
-    "baselineCommit": "a329b8efcbb9c6860ee872945733213638fd610e",
+    "baselineCommit": "c3dab83a0f66278576c9c480a66b0d0fc122c8ed",
     "files": [
       {
         "path": "ArtaCore/Input/release-corpus.tsv",
-        "previousSha256": "7a8920899b9ece71c07af41406d9587f243499a11fb6f3d59637e080bf3083db",
-        "reason": "Refresh the source hashes of the indexed chapters that changed, and all 25 import-closure hashes: the reader has new modules, which say what a point, a sign and a name mean, read text again, read a bound before its variable is bound, and read a type back that the reader writes into a statement.",
-        "sourceSha256": "65b05fde0961a394ca5a3e0f31a496246cef273fdd749cea680a67a7a32b1655"
-      },
-      {
-        "path": "Corpus/Axler/Ch1A.lean",
-        "previousSha256": "ec65fb1e0d032c222469b643c84e5dd3f277e79e6af8ba9bd878ba4e3271328d",
-        "reason": "Its remarks name the book's pages.",
-        "sourceSha256": "ebf0f5708c85462a7ddcc4b99da4d1d59ca7496b3e3cc3a83666a73e8ff10802"
-      },
-      {
-        "path": "Corpus/Axler/Ch1C.lean",
-        "previousSha256": "a67c539e692c71cf5d5b4741c4cf96cc9b199dead13cf23dfc693b0dbaccbfd4",
-        "reason": "Name both cases in a split on a claim.",
-        "sourceSha256": "ba69ab942b2b331a807cf6ecf93aa3925b6a1c5f7e9fb2203a5967c9cb4f678c"
-      },
-      {
-        "path": "Corpus/Axler/Ch2A.lean",
-        "previousSha256": "fd591b97f3c94f80cc3a13d828a072088c19950c70aa099775ee1d179c6143e9",
-        "reason": "Name both cases in 3 splits on a claim. Its remarks name the book's pages.",
-        "sourceSha256": "513746b0946ea2d7cda2f246c2155c0f07561da0b4382c802487e17136eb564f"
-      },
-      {
-        "path": "Corpus/Axler/Ch2B.lean",
-        "previousSha256": "853f15e364498c2ca4c565990b70110ab2b17eeccc8f0a7bebb7238f1b3c7a76",
-        "reason": "Name both cases in a split on a claim.",
-        "sourceSha256": "bdd5f885ce53df0ed168994156b4e7a72eea91d3f52f6202653af0e7432c0de1"
-      },
-      {
-        "path": "Corpus/Axler/Ch2C.lean",
-        "previousSha256": "019e810d329feb0a046d38baf60383d04d3b3559671fa8ef75811e1040ad3799",
-        "reason": "The split in the proof of 2.35 names both of its cases, `U is finite-dimensional and U is not finite-dimensional`, and its second heading says `U is not finite-dimensional`.",
-        "sourceSha256": "57e5b5ba25f53def80a54d14b62d2c842e36a44d3b19f452301676ebcb3aaad4"
-      },
-      {
-        "path": "Corpus/Axler/Ch3A.lean",
-        "previousSha256": "555990f32bfa7dfe4be28d4fb8935ffbb031a53906324c6e910ce6ec61464339",
-        "reason": "Name both cases in a split on a claim.",
-        "sourceSha256": "7d2723bcb3d75519bc718a3057d159b2e3281e921a21b0a20462db4a4ebb6a2a"
-      },
-      {
-        "path": "Corpus/Axler/Ch3C.lean",
-        "previousSha256": "9f20f4edc2c017e2243a241102b0b6cd6ff0a7c539119cb835173b5437c0eca5",
-        "reason": "Name both cases in 2 splits on a claim.",
-        "sourceSha256": "2a64f559be75f8c3c6e910c178083ce78860a5620f53e199fa06c3bf192c352c"
-      },
-      {
-        "path": "Corpus/Axler/Ch3D.lean",
-        "previousSha256": "66177ce7109b75b9ee30481e1ba97115be889b3eb02dea2c43bc140a22e4d7af",
-        "reason": "Name both cases in 6 splits on a claim. Bind z, not y, in two goals about a set that binds y itself.",
-        "sourceSha256": "6a70bd2c402561abde814c2a89df2476781f2a54b7cb5e96c231075138425184"
-      },
-      {
-        "path": "Corpus/Axler/Ch3F.lean",
-        "previousSha256": "bb0b5c0ddf34216c0c663d2080bff686f515943699a0c6aa1879a271e96c69a8",
-        "reason": "Name both cases in 6 splits on a claim.",
-        "sourceSha256": "ca331eddd20014b97fb4e04e04949e1ed3eb9d927baf11a6d2365840af3b7c8a"
-      },
-      {
-        "path": "Corpus/Axler/Ch4.lean",
-        "previousSha256": "c0adf01ba560912bdc70ec98d089db44b6d924bd7fa3570fa9d6f59ee4098abd",
-        "reason": "Name both cases in 8 splits on a claim. Its remarks name the book's pages.",
-        "sourceSha256": "3e8388ca75c35fd9ab12c35bc64d52008b546b42474b39a28230c6d5ff70065b"
-      },
-      {
-        "path": "Corpus/Axler/Ch5A.lean",
-        "previousSha256": "88d98115917f620e537c0f20317be91b13405e0741aaac6195ad85b0c1b56c2e",
-        "reason": "Name both cases in a split on a claim. A remark at 5.13 says where the book's definition stands.",
-        "sourceSha256": "5054e8dbf4baef2185730008455527878398d2dd3502bd18078e431f33a762e3"
-      },
-      {
-        "path": "Corpus/Axler/Ch5B.lean",
-        "previousSha256": "410b766c93c20515ec9805cc98a0866274744205bb365ce0158d08a9cff95303",
-        "reason": "Name both cases in 4 splits on a claim. Its remarks name the book's pages.",
-        "sourceSha256": "94550bf4e05856b6eac08b6f30904fcc73d6973047097cb64320a14ce48778d3"
-      },
-      {
-        "path": "Corpus/Axler/Ch5C.lean",
-        "previousSha256": "03df061f8fe99d12135f5ab69c90263d148981099b2630546a7e651f605e734a",
-        "reason": "Name both cases in 9 splits on a claim. Bind u, not x, in a function whose value quotes a fact that binds x.",
-        "sourceSha256": "54a34d862c4d8bb8e33cdae0e1ae670e9d42966d9e93fe25aab392ef75dc5792"
+        "previousSha256": "65b05fde0961a394ca5a3e0f31a496246cef273fdd749cea680a67a7a32b1655",
+        "reason": "Refresh all 25 import-closure hashes: the reader has new modules, which say what a proof gives beside its text and where a goal's letter comes from.",
+        "sourceSha256": "53dedd7ed54c1e1ff212b695c69be248a96b4ec619fcf87f24012f39befd4fd5"
       },
       {
         "path": "Corpus/Axler/Ch5D.lean",
-        "previousSha256": "a63339331593edcc18f4823f136425557710d68610d21ba30372ec97cd869f9c",
-        "reason": "Name both cases in 3 splits on a claim.",
-        "sourceSha256": "9bc6171892c0e785d3deec59cf4983dcd8cde2843099114aee3444caa6fc1cab"
-      },
-      {
-        "path": "Corpus/Axler/Ch5E.lean",
-        "previousSha256": "bdd722d5d2bd780ef6b608ac9dcb3ce7ca72a8ab8f67df96b3e0e3788ddaa940",
-        "reason": "Name both cases in 7 splits on a claim.",
-        "sourceSha256": "62a0c9040c4ad7bbdff9fdc4e2ab783ffc2c7f5b694a5dca890f3b60e96083e3"
-      },
-      {
-        "path": "Corpus/Axler/Ch6A.lean",
-        "previousSha256": "7615c24d81d994285caf07b21c6bcac82631c4801758551fa2c6838fcdbbde8d",
-        "reason": "Name both cases in 5 splits on a claim. Its remarks name the book's pages. End the dot product's section where it ends, and say again after it what the rest of the section needs, since F is declared anew there.",
-        "sourceSha256": "40dc3359166885a65865fb205ef478099e6fb50cc540e68f9f44741e003e1f86"
-      },
-      {
-        "path": "Corpus/Axler/Ch6B.lean",
-        "previousSha256": "bfd0172f183e9ba0d87a85a4aa8eac1c8b1f43107c2945df5db6512156f14375",
-        "reason": "Name both cases in 4 splits on a claim. Its remarks name the book's pages.",
-        "sourceSha256": "17537bec81a87d6594166ca1e2ddf4385f3599d728eb02ed59f953ef32808e4a"
-      },
-      {
-        "path": "Corpus/Axler/Ch6C.lean",
-        "previousSha256": "4949eaf7fb57606aa13bc679566d628ce8304d0b3b0eb7f86afffb894c238ecf",
-        "reason": "Name both cases in 4 splits on a claim. Its remarks name the book's pages.",
-        "sourceSha256": "066dcbe953acfa500e4978e902810b8ea3ebc5c071909b6c802d17612ad14606"
-      },
-      {
-        "path": "Corpus/Axler/Ch7A.lean",
-        "previousSha256": "f32a2fe4a1d9affefd1cbc304f4433e9e63345370a5a2e4f87bd7ef4f859bb78",
-        "reason": "Name both cases in 2 splits on a claim. Its remarks name the book's pages.",
-        "sourceSha256": "2b3a4464e74d3b901b374984fc9d863ffc6d731cb1f1d7ed943194c2a371f3c1"
-      },
-      {
-        "path": "Corpus/Axler/Ch7B.lean",
-        "previousSha256": "32a4df7fc63877d9f80e3a88a0ebcc0a7067a570e30c988a1f9f8c0e52d02a86",
-        "reason": "Name both cases in 7 splits on a claim. Its remarks name the book's pages.",
-        "sourceSha256": "794733a42d0f1a0d9ecc6fba8e157d5602f729896883c0cfd4b54593f9591136"
-      },
-      {
-        "path": "Corpus/Axler/Ch7C.lean",
-        "previousSha256": "c30efb20f2f9d8bd869dc35dd96a801f0eb29a77294001a0e41b5317ecaa1496",
-        "reason": "Name both cases in 5 splits on a claim. Its remarks name the book's pages.",
-        "sourceSha256": "4a893da616e8eb75c4d23b1d52ef87ac2fa6ca4399b36f44767587b66a03be95"
-      },
-      {
-        "path": "Corpus/Axler/Ch7D.lean",
-        "previousSha256": "b2ef0c9a53effc3c478958afbae27cf27f401dc4db4bfd9fb0d409a52db471be",
-        "reason": "Name both cases in 8 splits on a claim. Its remarks name the book's pages.",
-        "sourceSha256": "cea4ea5fb683d0a9cc121caf6c8ff7ad132a7f66d5ff44442ff4f39dc6f836d2"
-      },
-      {
-        "path": "Corpus/Axler/Ch7E.lean",
-        "previousSha256": "0a897322a38aa78ab9e2bd4ca571e9bee0a5e4a1a09a3cf2f59b29cd97ad25cf",
-        "reason": "Name both cases in 8 splits on a claim. Its remarks name the book's pages.",
-        "sourceSha256": "faa7202bdb4a691e681b0f37916ba2ed27fb52776900ff6d8a708d5504492331"
-      },
-      {
-        "path": "Corpus/Axler/Ch7F.lean",
-        "previousSha256": "aa5e9cdde033db47d4f43a27f80110b92e81b8838d7e8a8441ca740864e4542f",
-        "reason": "Name both cases in 9 splits on a claim. 7.104 and 7.107 also say that the image is a parallelepiped and a box, as the printed theorems do. Its remarks name the book's pages. A remark at 7.108 says how the volume here differs from the book's.",
-        "sourceSha256": "d83c7e723dc3cbd25df30ffabfc07fb93f26c8f9986e21fa05ef97847704fe86"
-      },
-      {
-        "path": "Corpus/Axler/Ch8A.lean",
-        "previousSha256": "b71def2af7786166a8dc8127e90b7f9543d6331156fc9175472990bb70d9d8b2",
-        "reason": "Name both cases in a split on a claim. A remark at 8.11 says that the middle of the proof is not the book's.",
-        "sourceSha256": "be8aaa332b86c541d8e0e92c8c34b643898b3559c11b5cf349e646d2fadd9313"
-      },
-      {
-        "path": "Corpus/Axler/Ch8B.lean",
-        "previousSha256": "752961b968ed3267c332604548592ee9f6dc24fab29db57c40fc38ea6ec17502",
-        "reason": "Name both cases in 2 splits on a claim. Call a second basis b, since w is in scope.",
-        "sourceSha256": "92d0081c135da4aa53a4ef90612a1e10d2de60ab795122534562d77bfa429622"
-      },
-      {
-        "path": "Corpus/Axler/Ch8C.lean",
-        "previousSha256": "ea59f0d59130031ea362e1131e0a2e82f3c61b64ba745e2e84158467eef58f62",
-        "reason": "Name both cases in 12 splits on a claim. Choose an index q, since i is in scope.",
-        "sourceSha256": "c09ea940c0be654592b207fa36c7be01689201329561e6efeaead2f2b545dcda"
-      },
-      {
-        "path": "Corpus/Axler/Ch8D.lean",
-        "previousSha256": "953d560e1b07ead10f9fb421780853cc6de5ca874b1a939a4e66fd1d6822ae29",
-        "reason": "Name both cases in 2 splits on a claim.",
-        "sourceSha256": "a9d9a16ce5eef911375ce1d23387838544e2da71787f3dd1a6fc03d2c8517766"
-      },
-      {
-        "path": "Corpus/Axler/Ch9A.lean",
-        "previousSha256": "a8706709c550d44df3b57155fd532f7f3efbc8cb77c9a36e9f07b51c86f79eb8",
-        "reason": "Name both cases in a split on a claim.",
-        "sourceSha256": "5a8614bacda76af9e6637f44b043eb944a9b5270bd0fd8eb16c14e628b476c9f"
-      },
-      {
-        "path": "Corpus/Axler/Ch9C.lean",
-        "previousSha256": "0eea693dcc3d33d06098b99427e2f1c0eb567cb597bf983c3ecffdc341ef9e55",
-        "reason": "Name both cases in 9 splits on a claim. Its remarks name the book's pages. A remark at 9.61 names the case that 7.111 does not cover. Call an index q, since j is in scope, and bind i in a function inside \"for all j\".",
-        "sourceSha256": "ba86981c08a408ed70d4c43c7d4029adf85052a0f7f6df55f5bf19ad13f013fa"
-      },
-      {
-        "path": "Corpus/Axler/Ch9D.lean",
-        "previousSha256": "ad15f43e208e7c13a4d6e4eea707095852efed38d972ae5b7eb9f8a8bedb337d",
-        "reason": "Name both cases in 5 splits on a claim. 9.87 and 9.89 also say that the space is finite-dimensional, as the printed theorems do. A remark at 9.82 says what the word unique means there. End the section on bilinear forms before inner products give V another meaning, and call the space of two lemmas U.",
-        "sourceSha256": "9ddfd53632e94da18c65885d8acf595d3700c7ca9a7be6ba17d92037ba5eb34b"
-      },
-      {
-        "path": "Corpus/Axler/Counterparts.lean",
-        "previousSha256": "3aecd6c23d187ff7e73a7b337d9a7b8f5c69587f469b8a954b13200ffd2151d5",
-        "reason": "Name `arta-lean dev citations`, the command that checks the whole book, in a comment. Two remarks about the book are corrected. The counterparts of 3.41 and 3.71 are `Matrix.toLpLin_apply` and `Matrix.toLpLin_eq_toLin`, the names that Mathlib gives them now. No statement or proof changes.",
-        "sourceSha256": "284f5c66c2cb2c204d5e9f1c44f67781d68752aa8aff0c822570edd424482f89"
-      },
-      {
-        "path": "Corpus/Axler/Lists.lean",
-        "previousSha256": "36e0eb799d5e36e6f7a4d2190c6d110d7ccca65319ea99be091bce289168d5a2",
-        "reason": "Name both cases in a split on a claim.",
-        "sourceSha256": "01bc254663c86124968e4afe7a73f577e6f2a9ab2d15b69f937e7da430a74f7b"
-      },
-      {
-        "path": "Corpus/Axler/TriangularMatrices.lean",
-        "previousSha256": "e9a66ffc6958736797b0ad627144f3b2afdc2f61d17740d41e9e9f25b7517cec",
-        "reason": "Name both cases in a split on a claim.",
-        "sourceSha256": "c59284b2f31bdad69b0d59253dc39eb574c8300233f0c4d82aeb4660674e9ab2"
+        "previousSha256": "9bc6171892c0e785d3deec59cf4983dcd8cde2843099114aee3444caa6fc1cab",
+        "reason": "The proof of 5.55 takes n and v before it closes (a), since only the definition of `diagonalizable` asks for them.",
+        "sourceSha256": "85e15a6484273b2efd1718b848d6f3a46e6f1911ee6087b67693530c8d9e5542"
       },
       {
         "path": "Corpus/LinearAlgebraAndSequences/Diagonalizable.lean",
-        "previousSha256": "3ac701e16a12727200acd86343211726b7cb5e3555c394d1d6fd0df9f61bc34d",
-        "reason": "Name both cases in 2 splits on a claim. matrix_expansion is proved from 2.28 and is no longer a cited result.",
-        "sourceSha256": "d876c59b4a40cfb4bd47ca6415bc10aaa8c860631830c45bc1fedb83a8e06430"
+        "previousSha256": "d876c59b4a40cfb4bd47ca6415bc10aaa8c860631830c45bc1fedb83a8e06430",
+        "reason": "The proof of 5.55 takes n and v before it closes (a), since only the definition of `diagonalizable` asks for them.",
+        "sourceSha256": "bb241b10b632cde532ba8bd413a2ae4bfade34460e9e5a58feb53f8d6443f35b"
       },
       {
-        "path": "Corpus/LinearAlgebraAndSequences/VectorSpace.lean",
-        "previousSha256": "2211e6be3ec1ec30248fceb57ad1e05820e5c13c691ca4a6e66542abd1ce5f30",
-        "reason": "The definition of w - v and the theorem a0 = 0 have the book's numbers, 1.28(b) and 1.31.",
-        "sourceSha256": "02f82f8ec44f0939d0895ac0d3d7d53bea4ba0c0f3f81af4c50dfb7091da6c3e"
-      },
-      {
-        "path": "Corpus/OpenAIMath/F049Lemma21.lean",
-        "previousSha256": "6623f01b560dd669b9d1fc6b484c131e319ad6b2051fd8808ee7496a55ca6e93",
-        "reason": "Call the classes of U and G in the quotient u and g and the variable over it w, since U, G and W are in scope.",
-        "sourceSha256": "a40605f3384c1d83f3cb03c4c15549f7677a8b2a0c5be785322800906387935e"
-      },
-      {
-        "path": "Corpus/OpenAIMath/F049Theorem11.lean",
-        "previousSha256": "2f603e7b7a977ad2a9ba39ea4b18452915de81a20e9490657a704bc7fffd5d58",
-        "reason": "Call the residue classes in B₀ x₀, y₀ and s₀, in three proofs and in Lemma 3.3, since x, y and s name the elements of R that the file defines.",
-        "sourceSha256": "d2db221f76cdf42e8d5c9b4bab36662248ed0e0e99fd722f7470c7b650e82fb8"
-      },
-      {
-        "path": "Corpus/OpenAIMath/F132Support/Basic.lean",
-        "previousSha256": "d3ac47bc27b5b49f0719a151f71f29c2d838157d46c28a900a5600f4b920df0a",
-        "reason": "Name both cases in 4 splits on a claim. Bind c, not a, in a function inside \"for all a\".",
-        "sourceSha256": "7b82d6af60a99e20727a79dfebedf9c7d7f32a6bcae055c532a1f2b0c931184d"
-      },
-      {
-        "path": "Corpus/OpenAIMath/F132Support/Composition.lean",
-        "previousSha256": "2e4e4b36ac011c6e2a22db310e9a9d926184fd41f956777bd02c4f6035903d4a",
-        "reason": "Name both cases in 4 splits on a claim.",
-        "sourceSha256": "6100b66e6fb447e526ff0bd688727cb14ba8ed6fb697de8ec8a16a6905985eff"
-      },
-      {
-        "path": "Corpus/OpenAIMath/F132Support/HammingBase.lean",
-        "previousSha256": "8d334f83ecc48b9734ef9bbc9d1d38e10a4467025a0b80ab2d575fe5b323c27b",
-        "reason": "Name both cases in 2 splits on a claim. Bind k, not j, in the sets inside \"for all j\".",
-        "sourceSha256": "310cf80013dab1a9337779cc4acf9fbb4dc17b99ed140dfff5f11b0106fb9fc7"
-      },
-      {
-        "path": "Corpus/OpenAIMath/F132Support/InitialPredicates.lean",
-        "previousSha256": "da3cf01f517090dfd0a46a642a8fcfe754c858211583d519de04d221777239a6",
-        "reason": "Name both cases in 2 splits on a claim. Bind q, not p, in the sets inside \"for all p\".",
-        "sourceSha256": "a7873cd782df8dd7873a136ea5a550268919748ce630f5ad52ca5c8040a25e5f"
-      },
-      {
-        "path": "Corpus/OpenAIMath/F132Support/Or.lean",
-        "previousSha256": "dfaf314440e6d554ca18805320836d7f8ee5390aaebe66265f28524231771c43",
-        "reason": "Name both cases in 2 splits on a claim.",
-        "sourceSha256": "bb19e2b37b585d8d7b626751db93275ce8f44a9663659208c5c94c2b803b7f1a"
-      },
-      {
-        "path": "Corpus/OpenAIMath/F132Support/RecursiveBlocks.lean",
-        "previousSha256": "f0599e0524031e806527081655a24beef26d1bc82f35e83d426b98f2f14d325b",
-        "reason": "Name both cases in a split on a claim.",
-        "sourceSha256": "903e8a526732f5ddcee391c1816abf5c4b22d8cc7f03ec12896205c7352089c2"
-      },
-      {
-        "path": "Corpus/OpenAIMath/F132Support/RecursiveFlips.lean",
-        "previousSha256": "78e88d97057a466263ac65e69338b1c4505a6e96aa9fb9a6d4d4c5e337b0c0a9",
-        "reason": "Name both cases in 2 splits on a claim.",
-        "sourceSha256": "4f8893a9bf14d632390334925ef4412cb57d199f125408ca8831da99071672bc"
-      },
-      {
-        "path": "Corpus/OpenAIMath/F132Support/RecursiveZero.lean",
-        "previousSha256": "c5f8bff908fcc1a74246fe1399e7c3a87f55bf274bfa3f73461c6c540152d8b1",
-        "reason": "Name both cases in a split on a claim.",
-        "sourceSha256": "8c34921a11aa417b36ef2264342b0f1bc9842ac24980b8713a3164fab22b512e"
-      },
-      {
-        "path": "Corpus/OpenAIMath/F132Support/Reindex.lean",
-        "previousSha256": "8b447483e8dcc7fe8b608188799b27415561698032288af9538b9929b40eac4a",
-        "reason": "Bind another letter in a function and in a set inside \"for all i\".",
-        "sourceSha256": "f2df7aab1f007ed0dcef849a23781f7c2d792f19f65bb76259d70ec6d4da862b"
-      },
-      {
-        "path": "manuscripts/ordered_degrees_independent/proof.arta.lean",
-        "previousSha256": "191800a12a83861a71a4cc3864676339f2d9829554a1562f217e6fa9eb5f74f9",
-        "reason": "One split names both of its cases, `i.val < k.val and ¬ i.val < k.val`.",
-        "sourceSha256": "829ebbc1eb0f27f4462686c59d944c03515be38757221926fead1596c75f13b9"
-      },
-      {
-        "path": "starters/First.lean",
-        "previousSha256": "423e686286cd8233ac56ea06c797b833e3330865ec9b9e6daa4294d7a6a94941",
-        "reason": "End its one-sentence proof as the style card says: a last sentence that is the goal word for word says no “as desired”.",
-        "sourceSha256": "3241d8582aa61c8ed01dc27c3491ccc50b483b892e0126b09133f534e6f38960"
+        "path": "fixtures/Forms.lean",
+        "previousSha256": "a2a9ba711e2ddee3a61f8fa456b95c8239c162944f09ebc4e4e1761b34219134",
+        "reason": "A new theorem closes its goal with a k that the goal's own letter names, without a `Take`.",
+        "sourceSha256": "f66bcc9535f37f184ae525731d372990c5c860921d60a4b782283d6decd09c04"
       }
     ],
     "languageEdition": "arta-lean-4.36-layout"
@@ -308,7 +32,7 @@
   "entries": [
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -355,7 +79,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -375,7 +99,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -396,7 +120,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -417,7 +141,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -439,7 +163,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -460,7 +184,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -479,7 +203,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -499,7 +223,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -518,7 +242,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -537,7 +261,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -556,7 +280,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -576,7 +300,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -596,7 +320,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -620,7 +344,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -641,7 +365,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -664,7 +388,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -683,7 +407,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -694,15 +418,15 @@
       "mode": "F",
       "path": "Corpus/Axler/Ch5D.lean",
       "role": "book",
-      "sourceSha256": "9bc6171892c0e785d3deec59cf4983dcd8cde2843099114aee3444caa6fc1cab",
+      "sourceSha256": "85e15a6484273b2efd1718b848d6f3a46e6f1911ee6087b67693530c8d9e5542",
       "standingContext": {
         "path": "Corpus/Axler/Ch5D.lean",
-        "sourceSha256": "9bc6171892c0e785d3deec59cf4983dcd8cde2843099114aee3444caa6fc1cab"
+        "sourceSha256": "85e15a6484273b2efd1718b848d6f3a46e6f1911ee6087b67693530c8d9e5542"
       }
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -721,7 +445,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -744,7 +468,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -765,7 +489,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -784,7 +508,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -804,7 +528,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -823,7 +547,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -842,7 +566,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -861,7 +585,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -880,7 +604,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -901,7 +625,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -921,7 +645,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -940,7 +664,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -959,7 +683,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -979,7 +703,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -999,7 +723,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1018,7 +742,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1039,7 +763,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1058,7 +782,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1100,7 +824,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1119,7 +843,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1138,7 +862,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1157,7 +881,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1177,7 +901,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1196,7 +920,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1216,7 +940,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1236,7 +960,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1256,7 +980,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1275,7 +999,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1294,7 +1018,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1313,7 +1037,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1332,7 +1056,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1351,7 +1075,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1374,7 +1098,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1387,15 +1111,15 @@
       "mode": "F",
       "path": "Corpus/LinearAlgebraAndSequences/Diagonalizable.lean",
       "role": "book",
-      "sourceSha256": "d876c59b4a40cfb4bd47ca6415bc10aaa8c860631830c45bc1fedb83a8e06430",
+      "sourceSha256": "bb241b10b632cde532ba8bd413a2ae4bfade34460e9e5a58feb53f8d6443f35b",
       "standingContext": {
         "path": "Corpus/LinearAlgebraAndSequences/Diagonalizable.lean",
-        "sourceSha256": "d876c59b4a40cfb4bd47ca6415bc10aaa8c860631830c45bc1fedb83a8e06430"
+        "sourceSha256": "bb241b10b632cde532ba8bd413a2ae4bfade34460e9e5a58feb53f8d6443f35b"
       }
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1416,7 +1140,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1438,7 +1162,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1460,7 +1184,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1483,7 +1207,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1505,7 +1229,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1526,7 +1250,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1550,7 +1274,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1573,7 +1297,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1597,7 +1321,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1617,7 +1341,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1647,7 +1371,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1667,7 +1391,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1688,7 +1412,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1710,7 +1434,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1734,7 +1458,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1756,7 +1480,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1780,7 +1504,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1800,7 +1524,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1819,7 +1543,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1841,7 +1565,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1866,7 +1590,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1889,7 +1613,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1916,7 +1640,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1940,7 +1664,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1962,7 +1686,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -1985,7 +1709,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2011,7 +1735,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2030,7 +1754,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2050,7 +1774,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2070,7 +1794,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2091,7 +1815,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2113,7 +1837,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2134,7 +1858,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2157,7 +1881,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2177,7 +1901,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2198,7 +1922,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2218,7 +1942,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2241,7 +1965,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2263,7 +1987,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2284,7 +2008,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2304,7 +2028,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2324,7 +2048,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2345,7 +2069,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2365,7 +2089,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2386,7 +2110,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2406,7 +2130,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2427,7 +2151,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2448,7 +2172,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2471,7 +2195,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2494,7 +2218,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2518,7 +2242,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2542,7 +2266,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2562,7 +2286,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2583,7 +2307,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2591,7 +2315,7 @@
         "ArtaReader.Almanac.Sets",
         "ArtaReader.Almanac.RingIdentities"
       ],
-      "interfaceSha256": "153775eae4c0f4de50ff69ce53875c2fbf6d424a0238be0be2f80f42a8469f17",
+      "interfaceSha256": "0c7b2a8dce702e0c0ac3f632128b6864e424f03e83b5cce0b964fa39059ebff8",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",
@@ -2606,7 +2330,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2625,7 +2349,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2637,15 +2361,15 @@
       "mode": "F",
       "path": "fixtures/Forms.lean",
       "role": "fixture",
-      "sourceSha256": "a2a9ba711e2ddee3a61f8fa456b95c8239c162944f09ebc4e4e1761b34219134",
+      "sourceSha256": "f66bcc9535f37f184ae525731d372990c5c860921d60a4b782283d6decd09c04",
       "standingContext": {
         "path": "fixtures/Forms.lean",
-        "sourceSha256": "a2a9ba711e2ddee3a61f8fa456b95c8239c162944f09ebc4e4e1761b34219134"
+        "sourceSha256": "f66bcc9535f37f184ae525731d372990c5c860921d60a4b782283d6decd09c04"
       }
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2665,7 +2389,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2673,7 +2397,7 @@
         "Corpus.Axler.InnerCarriers",
         "ArtaReader.Almanac.OrderedArithmetic"
       ],
-      "interfaceSha256": "4787a8929dc2cbe3626a72e7a4c7e5f21d368851187978ccb31254ad53ac2d9d",
+      "interfaceSha256": "3d4610a3c0c94622117f6339d530ee9a0823f6c038d6c9fcb54290a02e3341c0",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",
@@ -2688,14 +2412,14 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
         "Corpus.Axler.Ch2C",
         "ArtaReader.Almanac.Functions"
       ],
-      "interfaceSha256": "cdfff1499954ab5b50662ef64d426875833dadd49a53f45ab425a93f809cc332",
+      "interfaceSha256": "830d07f478fea7235e2dfc0bb1a0d997daccf89eca69f657739096c2d4f12756",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",
@@ -2710,7 +2434,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2720,7 +2444,7 @@
         "ArtaReader.Almanac.Reals",
         "ArtaReader.Almanac.OrderedArithmetic"
       ],
-      "interfaceSha256": "038065492e94205818dddf786500c640c71474d1c7f1d6037e82645cdb1ebbcf",
+      "interfaceSha256": "cf8f15fe48f61a3b92412a0ccbd6fc80e584a3a7b93fd674dbd70d24ee98e974",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",
@@ -2735,7 +2459,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2746,7 +2470,7 @@
         "ArtaReader.Almanac.PolynomialFunctions.RealOrComplex",
         "ArtaReader.Almanac.FiniteFamilies"
       ],
-      "interfaceSha256": "07881fceb5edd3eb10b6f19cd794cd733a7d2058cdfd0df27dfe63ef584f4580",
+      "interfaceSha256": "4a07585d493dd2851ecf62a526fccdc751caffa94b2c828c460e97cb70295473",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",
@@ -2761,7 +2485,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2771,7 +2495,7 @@
         "ArtaReader.Almanac.Reals",
         "ArtaReader.Almanac.OrderedArithmetic"
       ],
-      "interfaceSha256": "fce6494b14cdcf0fd599921330360ddda88c021dd35276552b761dd8b42019dc",
+      "interfaceSha256": "5366a86b20c017df551d3d5cadc2ad88fddbe90c7dc737ca5498e404566e664a",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",
@@ -2786,7 +2510,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2794,7 +2518,7 @@
         "Corpus.Axler.InnerCarriers",
         "ArtaReader.Almanac.OrderedArithmetic"
       ],
-      "interfaceSha256": "460e7035e6e7490daa197552f9cb12b8ea7cfbf624b26d9fe81d465795049576",
+      "interfaceSha256": "63dc215da389ee3bda692a575c21873b5b30c30a59e7020b02d82210fb6683cf",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",
@@ -2809,7 +2533,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2817,7 +2541,7 @@
         "Corpus.Axler.InnerCarriers",
         "ArtaReader.Almanac.OrderedArithmetic"
       ],
-      "interfaceSha256": "d352c487907ba00656207a5ceed36137a6100c27fad01fdbac0671a0bf4ed802",
+      "interfaceSha256": "96d45c975feb96fc88cd9b3a4274e749eed60edb2e9c9913bb82ae4ba6c4bb04",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",
@@ -2832,7 +2556,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2842,7 +2566,7 @@
         "ArtaReader.Almanac.Reals",
         "ArtaReader.Almanac.OrderedArithmetic"
       ],
-      "interfaceSha256": "9033f31d0ea5a93cdaa57ccca62bf3043a8b42d570e50c5369bb68d8987d4dbb",
+      "interfaceSha256": "06111aec9aca699f045d8bd9266f711507a2b2e587686641b505aab05cc03eb0",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",
@@ -2857,7 +2581,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2867,7 +2591,7 @@
         "ArtaReader.Almanac.Reals",
         "ArtaReader.Almanac.OrderedArithmetic"
       ],
-      "interfaceSha256": "f2de3ee1ebeec96927d600b953c72efce93ee9e8fed71a7073120887b2899b79",
+      "interfaceSha256": "909a672d04120cf59f18962bfea9fe77afaa2b04fec7239cf094440ad5f9c74e",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",
@@ -2882,7 +2606,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2891,7 +2615,7 @@
         "ArtaReader.Almanac.IntegerArithmetic",
         "ArtaReader.Almanac.PolynomialFunctions.FromRootBound"
       ],
-      "interfaceSha256": "d66448d93fe468e5bd428311afeb14f11b56899b7edbe1351b55ad7d30c95ef0",
+      "interfaceSha256": "23e81ebf27b207e969b0349696f406f11622fe9e63cdbfe4051dea8235f28a3f",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",
@@ -2906,7 +2630,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2914,7 +2638,7 @@
         "Corpus.Axler.InnerCarriers",
         "ArtaReader.Almanac.OrderedArithmetic"
       ],
-      "interfaceSha256": "460e7035e6e7490daa197552f9cb12b8ea7cfbf624b26d9fe81d465795049576",
+      "interfaceSha256": "63dc215da389ee3bda692a575c21873b5b30c30a59e7020b02d82210fb6683cf",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",
@@ -2929,7 +2653,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2937,7 +2661,7 @@
         "ArtaReader.Almanac.Sets",
         "ArtaReader.Almanac.RingIdentities"
       ],
-      "interfaceSha256": "153775eae4c0f4de50ff69ce53875c2fbf6d424a0238be0be2f80f42a8469f17",
+      "interfaceSha256": "0c7b2a8dce702e0c0ac3f632128b6864e424f03e83b5cce0b964fa39059ebff8",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",
@@ -2952,7 +2676,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2971,7 +2695,7 @@
     },
     {
       "dEdition": {
-        "definitionCommit": "0f7c0f972",
+        "definitionCommit": "ce2dbe66d",
         "languageEdition": "arta-lean-4.36-layout"
       },
       "imports": [
@@ -2979,7 +2703,7 @@
         "ArtaReader.Almanac.Sets",
         "ArtaReader.Almanac.RingIdentities"
       ],
-      "interfaceSha256": "153775eae4c0f4de50ff69ce53875c2fbf6d424a0238be0be2f80f42a8469f17",
+      "interfaceSha256": "0c7b2a8dce702e0c0ac3f632128b6864e424f03e83b5cce0b964fa39059ebff8",
       "lakeManifestSha256": "a1245a6c29f6bf85a3c7e77c88dcddf7f32134e19d90d75f819e674447078053",
       "leanToolchain": "leanprover/lean4:v4.36.0",
       "mode": "M",

@@ -2,7 +2,7 @@
  "schema": "arta-case/1",
  "id": "parallelogram-statement",
  "edition": {
-  "definitionCommit": "0f7c0f972",
+  "definitionCommit": "ce2dbe66d",
   "languageEdition": "arta-lean-4.36-layout"
  },
  "clause": "7.2 headings and statements; 5.2 Rd-written",

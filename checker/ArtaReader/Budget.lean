@@ -70,30 +70,39 @@ def ResourceLimit.ofKernel? : Kernel.Exception → Option ResourceLimit
   | .exprTypeMismatch .. | .appTypeMismatch .. | .invalidProj .. | .thmTypeIsNotProp .. | .other ..
   | .interrupted => none
 
-/-- Why a check has no answer: it stopped at a limit, or at an error of its own. Neither is a defect of
-the text that it read, so the text has no verdict. -/
+/-- Why a check has no answer: it stopped at a limit, or at an error of its own, or it does not know a step of the
+proof (`Accounted`). None is a defect of the text that it read, so the text has no verdict. -/
 inductive Unanswered where
   | limit (limit : ResourceLimit)
+  | unknownStep
   | fault
   deriving BEq, Inhabited
 
-/-- One word: the limit's own, or `fault`. -/
-instance : ToJson Unanswered := ⟨fun | .limit limit => toJson limit | .fault => "fault"⟩
+/-- One word: the limit's own, `unknownStep` or `fault`. -/
+instance : ToJson Unanswered := ⟨fun
+  | .limit limit => toJson limit
+  | .unknownStep => "unknownStep"
+  | .fault => "fault"⟩
 
 instance : FromJson Unanswered := ⟨fun json =>
-  if json == "fault" then return .fault else .limit <$> fromJson? json⟩
-
-def Unanswered.ofException (error : Exception) : Unanswered :=
-  (ResourceLimit.ofException? error).elim .fault .limit
+  if json == "fault" then return .fault
+  else if json == "unknownStep" then return .unknownStep
+  else .limit <$> fromJson? json⟩
 
 /-- `message` with a mark that says why there is no answer (`Unanswered.ofMessage?`). -/
 def Unanswered.tagMessage (message : MessageData) : Unanswered → MessageData
   | .limit reached => reached.tagMessage message
+  | .unknownStep => .tagged `arta.unknownStep message
   | .fault => .tagged `arta.fault message
 
 def Unanswered.ofMessage? (message : MessageData) : Option Unanswered :=
-  if message.hasTag (· == `arta.fault) then some .fault else
-    (ResourceLimit.ofMessage? message).map .limit
+  if message.hasTag (· == `arta.fault) then some .fault
+  else if message.hasTag (· == `arta.unknownStep) then some .unknownStep
+  else (ResourceLimit.ofMessage? message).map .limit
+
+/-- Why the check that `error` stopped has no answer. An error that does not say why is a fault. -/
+def Unanswered.ofException (error : Exception) : Unanswered :=
+  (ofMessage? error.toMessageData).getD .fault
 
 /-- Throw `error` again if it says why there is no answer, before it becomes a refusal or a string. -/
 def Unanswered.rethrow {m : Type → Type} [Monad m] [MonadExceptOf Exception m]

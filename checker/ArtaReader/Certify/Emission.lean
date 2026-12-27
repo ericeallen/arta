@@ -231,12 +231,13 @@ def requireReasons (cmd : Syntax) : Command.CommandElabM Unit := do
     throwError "certificate theorem emission requires every reason, and this text gives no reason \
       {", ".intercalate places.eraseDups}"
 
-/-- Emit the certificate theorems of the theorem named `id` with ArtaReader proof `block`, which
-the current command `cmd` has already elaborated in the current scope, recovering exactly the theorem
-and section variables the production certifier uses. The generated declarations contain no free
+/-- Emit the certificate theorems of the theorem named `id`, which `statement` writes, with ArtaReader proof
+`block`, which the current command `cmd` has already elaborated in the current scope, recovering exactly the
+theorem and section variables the production certifier uses. The generated declarations contain no free
 section variables. Returns the theorem's name, or `none` if its proof is not built from ArtaReader's
 rules. -/
-def emitTheorem (cmd id block : Syntax) (mode : Mode) : Command.CommandElabM (Option Name) := do
+def emitTheorem (cmd id : Syntax) (statement : Validate.StatementSource) (block : Syntax) (mode : Mode) :
+    Command.CommandElabM (Option Name) := do
   let some name ← Validate.declarationName? id
     | throwError "certificate theorem emission cannot resolve declaration {id}"
   let some (.thmInfo info) := (← getEnv).find? name
@@ -254,7 +255,7 @@ def emitTheorem (cmd id block : Syntax) (mode : Mode) : Command.CommandElabM (Op
   let names ← Command.runTermElabM fun xs => do
     let sections ← (scope.varUIds.zip xs).mapM fun (uid, x) =>
       return (uid, (← x.fvarId!.getUserName).eraseMacroScopes)
-    match ← assemble name block info.type info.value sections with
+    match ← assemble name statement block info.type info.value sections with
     | .error verdict => throwError "{verdict.line}"
     | .ok assembled => certifyAndEmit name mode assembled
   let acceptedAxioms ← collectAxioms names.1
@@ -291,7 +292,9 @@ partial def emitElaborated (cmd : Syntax) (mode : Mode) : Command.CommandElabM (
       Command.elabCommand (← `(command| end))
   let blocks := Validate.theoremBlocksIn (← getEnv) cmd
   unless blocks.isEmpty do
-    return ← blocks.filterMapM fun (id, block) => emitTheorem cmd id block mode
+    let env ← getEnv
+    return ← blocks.filterMapM fun (id, block) =>
+      emitTheorem cmd id (Validate.statementSource env cmd id) block mode
   cmd.getArgs.foldlM (init := #[]) fun acc arg => return acc ++ (← emitElaborated arg mode)
 
 /-- Elaborate `cmd` in the current scope, then emit the certificate theorems of the one theorem

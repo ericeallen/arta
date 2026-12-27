@@ -27,7 +27,7 @@ private def checkBuild (dir : System.FilePath) (args : Array String) (buildHash 
   if out.exitCode == Lake.noBuildCode then
     throw <| IO.userError "module or transitive import is out of date"
   unless out.exitCode == 0 do
-    throw <| IO.userError (out.stderr ++ out.stdout).trimAscii.toString
+    throw <| processFailure s!"checks the build of {setup.name}" (out.stderr ++ out.stdout) out.exitCode
   return out.stdout
 
 /-- Only the release process, which never loads a book's configuration,
@@ -132,8 +132,7 @@ private def spawnReader (mod : Name) (cmd : String) (args : Array String)
   modify fun state => { state with children := state.children.push owned }
   return owned
 
-/-- What `owned` answers to `message`. If it gives no answer it is closed, and the error says how it ended:
-for a process that a signal ended, `wait` gives 128 and the signal's number. -/
+/-- What `owned` answers to `message`. If it gives no answer it is closed, and the error says how it ended. -/
 private def send (owned : OwnedReader) (message : Json) : HeadingReaderM HeadingReply :=
   owned.process.atomically do
     let some reader ← get
@@ -147,9 +146,8 @@ private def send (owned : OwnedReader) (message : Json) : HeadingReaderM Heading
     set (none : Option ReaderProcess)
     -- One that lives on without its streams must not be waited for.
     try reader.kill catch _ : IO.Error => pure ()
-    let status ← reader.wait
-    let how := if status > 128 then s!"was ended by signal {status - 128}" else s!"ended with exit status {status}"
-    throwThe IO.Error <| .userError s!"the heading reader of {owned.mod} {how} before it answered"
+    let how := howItEnded (← reader.wait)
+    throwThe IO.Error <| .userError s!"before it answered, the heading reader of {owned.mod} {how}"
 
 private def startModule (mod : Name) (data : ModuleReadingInput) (paths : SearchPath) (hash : Lake.Hash) :
     Std.AtomicT ReaderRegistry HeadingReaderM ReadModule := do

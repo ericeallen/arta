@@ -90,13 +90,19 @@ private def ask (env : Kernel.Environment) (trial : Name) (info : ConstantInfo) 
   | .ok _ => none
   | .error error => withOwnName info error
 
-/-- The declaration that `name` belongs to, as its author wrote it: `f` for `f._proof_1`, a lemma of
-Lean's own. -/
-private partial def written (name : Name) : Name :=
-  let parent := name.getPrefix
-  if (privateToUserName name).isInternalDetail && !(privateToUserName parent).isAnonymous then
-    written parent
-  else name
+/-- The declaration of `env` that `name` belongs to, as its author wrote it: `f` for `f._proof_1`, a lemma of
+Lean's own. An author may call a result `proof_1` too. Lean records where that one stands in its file, and records no
+place for a lemma of its own. `name` itself, if it belongs to no declaration. -/
+def written (env : Environment) (name : Name) : Name :=
+  owner name
+where
+  owner : Name → Name
+    | .anonymous => name
+    | part@(.str parent _) | part@(.num parent _) =>
+      let hasPlace := (declRangeExt.find? (level := .exported) env part <|>
+        declRangeExt.find? (level := .server) env part).isSome
+      if (privateToUserName part).isInternalDetail && !hasPlace then owner parent
+      else if env.contains part then part else name
 
 /-- The constants that `final` adds to `imports`, with the command that added each: the first of
 `commands` whose environment holds it. What none of them holds comes last, without a command. A
@@ -176,7 +182,7 @@ def refusals (imports : Environment) (commands : Array (Syntax × Environment)) 
         else if info.isUnsafe || info.isPartial then none
         else ask final.toKernelEnv trial info heartbeats
       let some error := error? | continue
-      let declaration := written name
+      let declaration := written final name
       let declaration? := if imports.contains declaration then none else some declaration
       let shown := privateToUserName declaration
       if let some limit := ResourceLimit.ofKernel? error then

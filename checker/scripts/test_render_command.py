@@ -75,7 +75,9 @@ else:
 """
 
 LUALATEX_STAND_IN: Final = f"""#!{sys.executable} -I
-import pathlib
+import os, pathlib, sys
+if os.environ.get("openin_any") == "p":  # with it, LuaLaTeX before TeX Live 2026 cannot open files of its own
+    sys.exit("luaotfload | load : FATAL ERROR")
 tex = pathlib.Path("proof.tex").read_bytes()
 pathlib.Path("proof.log").write_text("typeset", encoding="utf-8")
 pathlib.Path("proof.pdf").write_bytes(b"%PDF-1.7 " + tex)
@@ -155,13 +157,15 @@ class Author:
             "document": document, **others}))
 
     def refused(self, name: str, report: str, code: int) -> Path:
-        """The chapter `MyBook.NAME`, which the checker refuses."""
+        """The chapter `MyBook.NAME`, which the checker does not accept, for the verdict of the exit status CODE."""
         source = self.chapter(name)
         self._refuse(source, report, code, "sentence")
         return source
 
     def _refuse(self, source: Path, report: str, code: int, *reasons: str) -> None:
-        check = {"status": "defective", "scope": "book", "target": str(source), "summary": f"{len(reasons)} error(s)",
+        status = {1: "defective", 2: "unsupported", 3: "inconclusive"}[code]
+        check = {"status": status, "scope": "no verdict" if code == 3 else "book", "target": str(source),
+                 "summary": f"{len(reasons)} error(s)",
                  "reasons": [{"code": reason, "message": "", "span": None} for reason in reasons]}
         self.answer(f"dev render-document {source.resolve()}", json.dumps({
             "kind": "checked", "check": check, "report": report, "sourceSha256": sha256(source), "document": None,
@@ -318,7 +322,7 @@ class RenderCommand(unittest.TestCase):
             0, "Wrote quoted_and_proved.html. To read it, open it in a web browser.\n"), done.err)
         page = (self.author.project / "quoted_and_proved.html").read_text(encoding="utf-8")
         self.assertIn("<title>quoted_and_proved</title>", page)
-        self.assertIn("Every step of the two proofs on this page was checked by computer.", page)
+        self.assertIn("Arta checked every step of the two proofs on this page.", page)
         self.assertEqual(self.author.questions(),
                          ["chapters", "render-document quoted_and_proved", "verify-digests"])
         self.assertEqual(self.author.asked("render-document"),
@@ -438,10 +442,10 @@ class RenderCommand(unittest.TestCase):
         self.assertRegex(done.err, r"\[1/2\] MyBook\.Preface: checking\n\[1/2\] MyBook\.Preface: text only \(\d+ s\)\n")
         book = self.author.project / "MyBook-html"
         page = (book / "MyBook.Preface.html").read_text(encoding="utf-8")
-        self.assertIn("This chapter is text only. Nothing in it was checked by computer.", page)
+        self.assertIn("This chapter is text only. Arta checked nothing in it.", page)
         self.assertIn("Two theorems quoted from a book", page)
         front = (book / "index.html").read_text(encoding="utf-8")
-        self.assertIn("Every step of the two proofs in this book was checked by computer.", front)
+        self.assertIn("Arta checked every step of the two proofs in this book.", front)
         self.assertIn("<td>text only</td>", front)
 
     def test_a_text_only_file_is_refused_alone_and_shown_as_a_draft(self) -> None:
@@ -623,10 +627,14 @@ class RenderCommand(unittest.TestCase):
 
     # What is refused after a check.
 
-    def test_a_refused_chapter_ends_the_book_with_the_words_and_the_code_of_its_check(self) -> None:
-        report = "Arta Lean · author file · book\nMyBook/citations.lean: defective — 1 error\n  line 7: `:=` does not begin its own line"
+    def test_a_chapter_that_is_not_accepted_ends_the_book_with_the_words_and_the_code_of_its_check(self) -> None:
         first, last, more = (self.author.chapter(name) for name in ("quoted_and_proved", "supposed", "claims"))
-        for code in (1, 2, 3):
+        for code, ended, said in (
+                (1, "refused", "book\nMyBook/citations.lean: defective — 1 error\n  line 7: `:=` does not begin its own line"),
+                (2, "refused", "book\nMyBook/citations.lean: unsupported — 1 error\n  line 7: this release reads no such form"),
+                (3, "no verdict", "no verdict\nMyBook/citations.lean: inconclusive — Could not complete the check.\n"
+                                  "  MyBook.supposed has changed since it was built")):
+            report = f"Arta Lean · author file · {said}"
             refused = self.author.refused("citations", report, code)
             for chapters, later in (
                     ((first, refused, last, more), "The 2 later chapters were not checked. Nothing is written.\n"),
@@ -637,7 +645,7 @@ class RenderCommand(unittest.TestCase):
                     before = entries(self.author.project)
                     done = self.author.render("MyBook.lean")
                     self.assertEqual((done.code, done.out), (code, ""), done.err)
-                    self.assertRegex(done.err, rf"\[2/{len(chapters)}\] MyBook\.citations: refused \(\d+ s\)\n")
+                    self.assertRegex(done.err, rf"\[2/{len(chapters)}\] MyBook\.citations: {ended} \(\d+ s\)\n")
                     self.assertTrue(done.err.endswith(f"{report}\n{later}"), done.err)
                     self.assertEqual(self.author.questions()[-2:],
                                      ["render-document quoted_and_proved", "render-document citations"])

@@ -7,6 +7,7 @@ import ArtaReader.Labels
 import ArtaReader.Sentence
 import ArtaReader.Reserved
 import ArtaReader.TakenBounds
+import ArtaReader.WrittenGoal
 import ArtaReader.Binders
 import ArtaReader.Names
 
@@ -31,7 +32,8 @@ proof would still be valid, but its text would say something untrue about it.
 
 A claim that states the current goal closes it, an equation counting as stated either
 way round; otherwise it is added as `this`. A claim ending `, as desired` must state the
-goal, with definitions unfolded as a reader unfolds them.
+goal, with definitions unfolded as a reader unfolds them. For the goal "there exists t such that
+φ" it may state φ of the t that the text already has: `Then φ, as desired` needs no `Take t`.
 -/
 
 namespace Arta
@@ -1427,37 +1429,78 @@ partial def proveGoalPart : GoalPart → MetaM (Option Expr)
     let some pb ← proveGoalPart r | return none
     return some (mkApp4 (mkConst ``And.intro) a b pa pb)
 
-/-- A proof of `target` from a claim that is the goal once a reader supplies what the text
-leaves implicit, if there is one (`Rule.closesWith`): the witnesses of `∃ x, …` (or
-`∃ x, ∃ y, …`), which unification finds, as the claim "T has a diagonal matrix with respect
-to this basis" is of the goal "T is diagonalizable"; and the parts of the goal, `a ∧ b ∧ …`,
-that facts already state. The claim's parts are matched first, so that a fact does not
-choose a witness the claim contradicts; every other part must be a fact; and the claim must
-give one part at least. -/
-partial def closingWith? (claim target : Expr) : MetaM (Option Expr) := do
+/-- The `∃ t : α, p t` that a proposition is, as definitions unfold. -/
+structure ExistentialForm where
+  /-- The type α. -/
+  type : Expr
+  /-- The property p. -/
+  property : Expr
+  /-- The letter for t, where a claim's own words write one (`letterOf?`). -/
+  letter? : Option Name
+
+/-- The ∃ that `e` is, as definitions unfold, if it is one. The letter of a unique existence is the one
+written, the t of `∃! t, φ t`, not the x of `ExistsUnique`'s own definition, which `Rule.takeUnique` shows. -/
+def existentialOf? (e : Expr) : MetaM (Option ExistentialForm) := do
+  let unique? ← whnfUntil e `ExistsUnique
+  let some (type, property) := (← whnf (unique?.getD e)).app2? ``Exists | return none
+  let letter? := match ((unique?.map (·.appArg!)).getD property).consumeMData with
+    | .lam binder .. => (letterOf? binder).filter Names.writable
+    | _ => none
+  return some { type, property, letter? }
+
+/-- A goal that says that something exists: `∃ t : type, property t`, and the letter that the text writes
+for t. -/
+structure Existential where
+  type : Expr
+  property : Goal
+  letter? : Option Name
+
+/-- The goal as an ∃, as definitions unfold, if it is one. What it says is read from the goal that the proof
+records, and its letter from the goal that the text writes (`Goal`). -/
+def existential? (goal : Goal) : MetaM (Option Existential) := do
+  let some { type, property, .. } ← existentialOf? goal.recorded | return none
+  let written? ← goal.written?.bindM existentialOf?
+  return some { type, property := .of property (written?.map (·.property)), letter? := written?.bind (·.letter?) }
+
+/-- What the ∃ says of `witness`. -/
+def Existential.at (found : Existential) (witness : Expr) : Goal :=
+  .of (found.property.recorded.beta #[witness]) (found.property.written?.map (·.beta #[witness]))
+
+/-- The witness of the goal's `∃ t : α, p t` that a text need not `Take`: what the letter t names here.
+A name in scope is not bound again (`Names`), so it names one thing. None where the text writes no letter,
+nothing here has its name, or what has it is of another type. -/
+def namedWitness? (found : Existential) : MetaM (Option Expr) := do
+  let some letter := found.letter? | return none
+  let some (.declared named) := Names.meaning? (← Names.scopeHere) letter | return none
+  return if ← isDefEq named.type found.type then some named.toExpr else none
+
+/-- A proof of `target` from a claim that is the goal once a reader supplies what the text leaves
+implicit, if there is one (`Rule.closesWith`): the witness of `∃ t, …`, which is the t of the text
+(`namedWitness?`), as "φ k" is of the goal "there is a k such that φ k"; and the parts of the goal,
+`a ∧ b ∧ …`, that facts already state. A witness with another name, or none, is the text's to give, with
+`Take`, as is the basis v where the goal is "T is diagonalizable": a definition says there that a basis exists.
+
+The claim is matched with the goal as it stands before another witness is supplied, since it can say that
+something exists itself: `∃ b, φ a b` is `∃ a b, φ a b` for the a of the text (the Definition, §6.5). It
+gives one part of what is left at least, and its parts are matched before facts are. `taken` are the
+witnesses supplied so far. -/
+partial def closingWith? (claim : Expr) (target : Goal) (taken : Array (Existential × Expr) := #[]) :
+    MetaM (Option Expr) := do
   let saved ← saveState
-  let proof? ← withLocalDeclD `h claim fun h => do
-    -- The witnesses, as metavariables unification assigns.
-    let mut witnesses : Array (Expr × Expr × Expr) := #[]
-    let mut body := target
-    repeat
-      let some (α, p) := (← whnf body).app2? ``Exists | break
-      let w ← mkFreshExprMVar α
-      witnesses := witnesses.push (α, p, w)
-      body := (mkApp p w).headBeta
+  let glue? : Option Expr ← withLocalDeclD `h claim fun h => do
     let given ← conjunctsOf claim h
-    let (goal, _) ← (splitGoal given body).run (given.map fun _ => false)
+    let (goal, _) ← (splitGoal given target).run (given.map fun _ => false)
     unless goal.usesClaim do return none
     let some proof ← proveGoalPart goal | return none
-    -- The witnesses, innermost last.
-    let mut proof := proof
-    for (α, p, w) in witnesses.reverse do
-      let w ← instantiateMVars w
-      if w.hasExprMVar then return none
-      proof ← mkAppOptM ``Exists.intro #[α, ← instantiateMVars p, w, proof]
-    return some (← mkLambdaFVars #[h] (← instantiateMVars proof))
-  if proof?.isNone then saved.restore
-  return proof?
+    let proof ← taken.foldrM (init := proof) fun (found, witness) proof =>
+      mkAppOptM ``Exists.intro #[found.type, found.property.recorded, witness, proof]
+    return some (← instantiateMVars (← mkLambdaFVars #[h] proof))
+  if glue?.isSome then return glue?
+  saved.restore
+  -- Read here, where the claim is no fact yet: its name could be a letter of the goal.
+  let some found ← existential? target | return none
+  let some witness ← namedWitness? found | return none
+  closingWith? claim (found.at witness) (taken.push (found, witness))
 
 /--
 A proof of the goal from a proof of the claim, if the claim states the goal: the same
@@ -1466,8 +1509,8 @@ since `a = b` and `b = a` are one statement to a mathematician. An unmarked clai
 the goal only up to reducible unfolding, so that a claim is never taken for the goal by
 surprise. A claim ending `as desired` says it is the goal, as a reader checks by unfolding
 definitions: `v = 0` is what `v ∈ {0}` means; it may also be the goal once a reader supplies
-the witnesses and the parts already known (`Rule.closesWith`), as "T has a diagonal matrix
-with respect to this basis, as desired" is of "T is diagonalizable".
+the witnesses that the goal's letters name and the parts already known (`closingWith?`), as "φ k, as
+desired" is of "there is a k such that φ k".
 -/
 def provesGoal (claim proof target : Expr) (unfold : Bool := false) : TacticM (Option Expr) := do
   let same (a b : Expr) : TacticM Bool := statesGoal a b unfold
@@ -1481,7 +1524,7 @@ def provesGoal (claim proof target : Expr) (unfold : Bool := false) : TacticM (O
     if ← same (← inferType symm) target' then return some symm
   -- A claim the reader completes with witnesses and known facts: only `as desired`.
   if unfold then
-    if let some glue ← closingWith? claim target then
+    if let some glue ← closingWith? claim (.stated target target) then
       return some (mkAppN (mkConst ``Rule.closesWith) #[claim, target, glue, proof])
   return none
 
@@ -1966,6 +2009,97 @@ def checkComplete (ref : Syntax) : TacticM Unit := do
     assertionFails ref m!"`completing the proof`, but {remaining.length} goal(s) remain, \
       the first being{indentD (MessageData.ofGoal remaining[0]!)}"
 
+/-- What a `Take` makes of a goal that says that something exists. Each is said of the witness. -/
+structure Taking where
+  /-- The type of the witness. -/
+  type : Expr
+  /-- The bound that the `Take` has to prove, where the goal writes one. -/
+  bound? : Option Expr
+  /-- The goal that follows. -/
+  rest : Expr
+  /-- That the witness is the only one, the goal after that one, where the goal says so. -/
+  only? : Option Expr
+
+/-- What `Take` makes of `goal`, if it says that something exists: `Rule.takeUnique` or
+`Rule.takeUniqueBounded` where that applies, and otherwise `Rule.take` or `Rule.takeBounded`. -/
+def taking? (goal : Expr) : MetaM (Option Taking) := do
+  let some { type, property, .. } ← existentialOf? goal | return none
+  let (args, _, unique) ← forallMetaTelescope (← inferType (← mkConstWithFreshMVarLevels ``Rule.takeUnique))
+  if ← isDefEq unique goal then
+    let property ← instantiateMVars args[1]!
+    let bounded? := (← uniqueProperty? goal).bind existentialBound?
+    let only ← withLocalDeclD `t type fun t => do
+      let only ← withLocalDeclD `y type fun y => do
+        mkForallFVars #[y] (← mkArrow (property.beta #[y]) (← mkEq y t))
+      mkLambdaFVars #[t] only
+    return some { type, bound? := bounded?.map (·.1), rest := (bounded?.map (·.2)).getD property, only? := some only }
+  let bounded? := (← whnfR goal).app2? ``Exists |>.bind fun (_, property) => existentialBound? property
+  return some { type, bound? := bounded?.map (·.1), rest := (bounded?.map (·.2)).getD property, only? := none }
+
+/-- The witnesses, each with what its `Take` makes of the goal, after which `claim` is the goal `target` for
+the reader (`provesGoal`), if there are such. The claim itself fixes them. -/
+partial def takesFor? (claim target : Expr) (taken : Array (Expr × Taking) := #[]) :
+    TacticM (Option (Array (Expr × Taking))) := do
+  unless taken.isEmpty do
+    let saved ← saveState
+    if (← provesGoal claim (← mkFreshExprMVar claim) target (unfold := true)).isSome then
+      let fixed ← taken.mapM fun (witness, taking) => return (← instantiateMVars witness, taking)
+      unless fixed.any (·.1.hasExprMVar) do return some fixed
+    saved.restore
+  let some taking ← taking? target | return none
+  let witness ← mkFreshExprMVar taking.type
+  takesFor? claim (taking.rest.beta #[witness]) (taken.push (witness, taking))
+
+/-- How a `Take` before the sentence begins: where only that sentence says that the goal is the condition `aim?`,
+the `Take` must say so first. -/
+def takeLead (aim? : Option String) : String := aim?.elim "Take" (s!"To prove that {·} holds, take")
+
+/-- The advice to write a `Take` of each of `taken` before the sentence (`takeLead`), and to prove what they
+leave after it. Several share one, but a `Take` of the only one stands alone. -/
+def takeAdvice (taken : Array (Expr × Taking)) (aim? : Option String) : MetaM MessageData := do
+  let sentences := taken.toList.splitBy fun (_, a) (_, b) => a.only?.isNone && b.only?.isNone
+  let written ← sentences.zipIdx.mapM fun (taken, i) => do
+    let bounds := taken.filterMap fun (witness, taking) => taking.bound?.map (·.beta #[witness])
+    let known ← bounds.allM fun bound => do
+      (← mkFreshExprSyntheticOpaqueMVar bound).mvarId!.assumptionCore
+    let sentence := s!"{takeLead (guard (i == 0) *> aim?)} {", ".intercalate (← taken.mapM (inlineFormula ·.1))}"
+    if bounds.isEmpty then return m!"`{sentence}`"
+    if known then return m!"`{sentence} := by assumption`"
+    let proved ← bounds.mapM fun bound => return m!"`{← inlineFormula bound}`"
+    return m!"`{sentence}`, justified by a proof of {.andList proved},"
+  let left ← taken.toList.reverse.filterMapM fun (witness, taking) => taking.only?.mapM fun only => do
+    return m!"that {witness} is the only one:{indentExpr (only.beta #[witness])}"
+  let after := if left.isEmpty then m!"." else m!", and prove after it {MessageData.joinSep left "\nand "}"
+  return m!"write {MessageData.joinSep written " and then "} before this sentence{after}"
+
+/-- What to write where the goal `target` says that something exists and `claim`, which the text says
+is the goal, is not the goal for the witnesses that the goal's letters name here (`namedWitness?`): the
+`Take`s after which the claim is the goal, if there are such (`takesFor?`); or else the goal for what its
+letters name; or, where a letter names nothing here, that a `Take` must say what it is. `aim?` is as for
+`takeLead`. -/
+def witnessNote (claim target : Expr) (aim? : Option String) : TacticM MessageData := withoutModifyingState do
+  let taken? ← takesFor? claim target
+  let mut goal := Goal.stated target target
+  let mut letters : Array MessageData := #[]
+  let mut unnamed? : Option MessageData := none
+  repeat
+    -- Of the ∃s that the `Take`s would take, or of all.
+    if taken?.any (·.size == letters.size) then break
+    let some found ← existential? goal | break
+    let named? ← namedWitness? found
+    if named?.isNone then
+      unnamed? := unnamed? <|> some (match found.letter? with
+        | some letter => m!"No variable of type {found.type} is named {letter} here"
+        | none => m!"The goal itself writes no letter for its witness")
+    letters := letters.push (found.letter?.elim m!"" (m!"{·}"))
+    goal := found.at (← named?.getDM (mkFreshExprMVar found.type))
+  if letters.isEmpty then return m!""
+  let why := unnamed?.getD m!"The claim is not about the {.andList letters.toList} here"
+  if let some taken := taken? then return m!"\n{why}: {← takeAdvice taken aim?}"
+  if unnamed?.isNone then
+    return m!"\nFor the {.andList letters.toList} here the goal is{indentExpr goal.recorded}"
+  return m!"\n{why}: write `{takeLead aim?}` and what it is before this sentence."
+
 /-- Where `claim` and the goal `target` print alike but differ, as `0 ≤ 0` of naturals and of
 integers, a line showing them so that the difference shows: with the types of their numerals,
 or else with every argument. -/
@@ -2006,6 +2140,7 @@ def concludeImplication (ref aStx bStx : Syntax) (claim proof : Expr) : TacticM 
     | throwErrorAt ref "the implication open has no fact to return with"
   let .forallE _ _ conclusion _ := (← instantiateMVars implication.type).consumeMData
     | throwErrorAt ref "the implication open is not an implication"
+  let aim? := if conclusion.isMVar then some s!"({letter b})" else none
   match conclusion with
   | .mvar open_ => open_.assign named
   | conclusion =>
@@ -2016,7 +2151,7 @@ def concludeImplication (ref aStx bStx : Syntax) (claim proof : Expr) : TacticM 
   let some closing ← provesGoal claim proof target (unfold := true)
     | throwErrorAt ref m!"the text concludes that ({letter a}) implies ({letter b}) with this \
         claim, but the claim is{indentExpr claim}\nand the goal is{indentExpr target}\
-        {← alikeNote claim target}"
+        {← witnessNote claim target aim?}{← alikeNote claim target}"
   closeMainGoal `Arta (mkAppN (mkConst ``Rule.implied)
     #[list, mkNatLit a, mkNatLit b, target, closing])
   -- The whole proof's goals, not only the block's: in a case, the implication ends only in its
@@ -2320,7 +2455,7 @@ def useClaim (proved : ProvedClaim) (asFact : Bool := true) (final : Bool := tru
     let some closing ← provesGoal claim proof target (unfold := true)
       | throwErrorAt ref m!"the ending says this claim is the goal, but the claim is\
           {indentExpr claim}\nand the goal is{indentExpr target}{← restatedBoundNote claim target}\
-          {← alikeNote claim target}"
+          {← witnessNote claim target none}{← alikeNote claim target}"
     closeMainGoal `Arta closing
     if ending.map (·.2) == some .completing then checkComplete ref
     -- `, completing the proof of (a)`: no goal of part (a) remains. A label of no part, neither a

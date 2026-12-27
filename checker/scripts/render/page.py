@@ -15,11 +15,12 @@ quotations. A formula, citation or code span inside it is never split by that st
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections import Counter
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Final
 
-from render import links
+from render import links, sentence
 from render.comment_tex import CommentMathError, validate_comment_math
 from render.document import (
     AttributesPart,
@@ -70,13 +71,18 @@ from render.document import (
     WhitespaceInline,
     WhitespacePart,
     disclosures_of,
+    formula_leaves,
 )
-from render.markup import LatexMarkup, Markup, ProofRow, Typeset
+from render.forms import (LOGIC_ON_THE_LINE, SIGNS_OF_LOGIC, WORDS_OF_LOGIC, Replacement, on_the_line, signs_of_types,
+                          with_types, words_in)
+from render.markup import Language, LatexMarkup, Markup, ProofRow, Typeset
 from render.mathml import Request
-from render.notation import Table
+from render.notation import Rule, Table, check_print
 from render.provenance import CheckClaim, Conjecture, Contents, Link, Quoted, head_of, quoted_from
-from render.source_math import divide, divisions, formula_tex
+from render.sentence import ALONE, Beside
+from render.source_math import decide_definition_iff, divide, divisions, formula_tex
 from render.table_check import table_replacements
+from render.token_check import ProsePiece, check_prose_iff, compounds, writes
 
 Cite = Callable[[str, tuple[links.ResolvedTarget, ...]], str]
 _TARGET_KINDS: Final[Mapping[str, links.TargetKind]] = {
@@ -140,6 +146,11 @@ def _proof_start(parts: Sequence[ResultPart]) -> int:
                  or isinstance(part, RawProofPart) and k > last_clause), len(parts))
 
 
+def _language(parts: Sequence[ResultPart]) -> Language:
+    """What a result is written in: a numbered theorem may have the signature and the proof of Lean's own."""
+    return "Arta" if any(isinstance(part, (StatementClausePart, ProofHeaderPart)) for part in parts) else "Lean"
+
+
 def contents_of(document: Document, only: frozenset[str] = frozenset()) -> Contents:
     """What the page of `document` shows under `--only`, so far as it speaks of its own check."""
     shown = [element for element in document.elements if _selected(element, only)]
@@ -153,10 +164,12 @@ def contents_of(document: Document, only: frozenset[str] = frozenset()) -> Conte
         elif meta.decl_kind == "conjecture":
             conjectures.append(Conjecture(label, meta.full_name, href))
     lines = dict.fromkeys(note.line for element in shown for note in disclosures_of(element))
+    worded = [result for result in results if _language(result.parts) == "Arta"]
     return Contents(
-        proofs=sum(_proof_start(result.parts) < len(result.parts) for result in results), quoted=tuple(quoted),
+        proofs=sum(_proof_start(result.parts) < len(result.parts) for result in worded), quoted=tuple(quoted),
         conjectures=tuple(conjectures), definitions=sum(r.metadata.decl_kind == "definition" for r in results),
-        code=any(isinstance(element, (OtherDeclElement, DischargeElement, CommandCodeElement)) for element in shown),
+        code=len(worded) < len(results) or any(
+            isinstance(element, (OtherDeclElement, DischargeElement, CommandCodeElement)) for element in shown),
         opt_outs=tuple(Link(f"line {line}", f"#L{line}") for line in lines),
         hidden=frozenset(_declared(element) for element in document.elements if not _selected(element, only)) - {""})
 
@@ -332,6 +345,44 @@ def _calculation(parts: Sequence[ResultPart], first: int) -> list[tuple[int, Pro
     return steps
 
 
+def _in_logic(table: Table) -> Table:
+    """The rules of `table` for a formula with signs of logic: a reader could not tell the "and" of a rule that prints
+    "f and g split H" from one that a sign prints."""
+    def is_plain(rule: Rule) -> bool:
+        return WORDS_OF_LOGIC.isdisjoint(words_in(re.sub(r"\\[A-Za-z]+", " ", rule.template.tex)))
+
+    def plain(rules: Mapping[str, Rule]) -> Mapping[str, Rule]:
+        return {name: rule for name, rule in rules.items() if is_plain(rule)}
+
+    return replace(table, names=plain(table.names), leaf_rules=plain(table.leaf_rules),
+                   patterns=tuple(filter(is_plain, table.patterns)))
+
+
+def _uses(tree: FormulaNode, raw: bytes, table: Table, *, solidus: bool) -> Iterator[Replacement]:
+    """Each use of a rule of `table` in `tree`, and in the terms that another one sets."""
+    nodes = {part.span: part for part in compounds(tree)}
+    for span, replacement in table_replacements(tree, raw, table, solidus=solidus).items():
+        yield replacement
+        for child in nodes[span].children if span in nodes else ():
+            yield from _uses(child, raw, table, solidus=False)
+
+
+def _logic_on_the_line(tex: str) -> Counter[str]:
+    return Counter(piece for piece in on_the_line(tex) if piece in LOGIC_ON_THE_LINE)
+
+
+def _clear_in_logic(table: Table, trees: Sequence[FormulaNode], raw: bytes, *, solidus: bool) -> Table:
+    """The rules of `table` for `trees`, a formula with signs of logic or its halves, but those that set the logic of
+    one of their terms there outside all brackets: "P and Q for every large n" may say P ∧ (Q for every large n) too."""
+    own = {rule.key: _logic_on_the_line(rule.template.tex) for rule in reversed(table.patterns)}
+    unclear = {use.rule for tree in trees for use in _uses(tree, raw, table, solidus=solidus)
+               if use.rule in own and _logic_on_the_line(use.tex) - own[use.rule]}
+    if not unclear:
+        return table
+    clear = tuple(rule for rule in table.patterns if rule.key not in unclear)
+    return _clear_in_logic(replace(table, patterns=clear), trees, raw, solidus=solidus)
+
+
 class _Page:
     """One page under construction; its formula requests and emitter belong to it alone."""
 
@@ -339,8 +390,11 @@ class _Page:
         self.doc = document
         self.markup = markup
         self.options = options
+        self.table_in_logic = _in_logic(options.table)
         self.cite = cite
         self.latex = isinstance(markup, LatexMarkup)
+        if self.latex:
+            check_print(options.table)
         self.emitter = ElementEmitter.of_document(document, latex=self.latex)
         self.requests: list[Request] = []
         self.sources: list[str] = []
@@ -359,14 +413,25 @@ class _Page:
         self.lines.append(line)
         return f"\x00{len(self.requests) - 1}\x00"
 
-    def typeset(self, inline: FormulaInline, tree: FormulaNode, *, quoted: bool = False) -> str:
-        """The placeholder of `tree`, all of `inline`'s formula or a part of it."""
-        replacements = table_replacements(tree, self.doc.raw, self.options.table, solidus=quoted)
+    def typeset(self, inline: FormulaInline, *parts: FormulaNode, quoted: bool = False,
+                around: Beside = ALONE) -> list[str]:
+        """The placeholders of `parts`: all of `inline`'s formula, or the halves that it is divided into. Its sentence
+        says what is `around` it."""
+        raw, claim = self.doc.raw, inline.role != "type"
+        # A rule sets each of its terms alone, where nothing shows that a `∀` or an arrow in it makes a type.
+        types = signs_of_types(inline.tree, raw, claim=claim)
+        trees = [with_types(part, types) for part in parts]
+        has_logic = any(writes(leaf, raw, *SIGNS_OF_LOGIC) for leaf in formula_leaves(inline.tree))
+        table = _clear_in_logic(self.table_in_logic, trees, raw, solidus=quoted) if has_logic else self.options.table
+        replacements = {span: replacement for tree in trees
+                        for span, replacement in table_replacements(tree, raw, table, solidus=quoted).items()}
         try:
-            tex = formula_tex(tree, self.doc.raw, replacements, solidus=quoted)
+            texs = [formula_tex(part, raw, replacements, solidus=quoted, whole=inline.tree, claim=claim, around=around)
+                    for part in parts]
         except ValueError as error:
             raise ValueError(f"{self.doc.source_label}:{self.line(inline.span)}: {error}") from error
-        return self.formula(tex, self.text(tree.span), bool(inline.display), self.line(inline.span))
+        return [self.formula(tex, self.text(part.span), bool(inline.display), self.line(inline.span))
+                for part, tex in zip(parts, texs, strict=True)]
 
     def comment_formula(self, inline: CommentTexInline, written: str) -> str:
         """The placeholder of TeX that an author wrote in a comment. TeX that `comment_tex.py` refuses goes to no
@@ -381,7 +446,16 @@ class _Page:
 
     # Inline content.
 
-    def leaf(self, uid: UnitId, inline: Inline, *, quoted: bool = False) -> tuple[str, EmittedFragment | None]:
+    def leaf(
+        self,
+        uid: UnitId,
+        inline: Inline,
+        around: Beside,
+        *,
+        quoted: bool = False,
+        prose_pieces: Sequence[ProsePiece] | None = None,
+        allow_definition_if: bool = False,
+    ) -> tuple[str, EmittedFragment | None]:
         """One inline unit closed, and what it contributes to its container; `quoted`: inside a
         comment, whose formulas are running text."""
         written = self.text(inline.span)
@@ -389,9 +463,23 @@ class _Page:
             self.emitter.layout(uid, "whitespace" if isinstance(inline, WhitespaceInline) else "comment delimiter")
             return (" " if isinstance(inline, WhitespaceInline) else ""), None
         if isinstance(inline, ProseInline):
-            fragment = self.markup.escape(written)
+            if prose_pieces is not None:
+                open_it, close_it = self.markup.emphasis(strong=False)
+                fragment = "".join(
+                    open_it + self.markup.escape(piece.text) + close_it if piece.kind == "defined"
+                    else self.markup.escape(piece.text)
+                    for piece in prose_pieces
+                )
+                try:
+                    check_prose_iff(inline.span, self.doc.raw, prose_pieces, fragment,
+                                    allow_definition_if=allow_definition_if,
+                                    italic_open=open_it, italic_close=close_it, escape=self.markup.escape)
+                except ValueError as error:
+                    raise ValueError(f"{self.doc.source_label}:{self.line(inline.span)}: {error}") from error
+            else:
+                fragment = self.markup.escape(written)
         elif isinstance(inline, FormulaInline):
-            fragment = self.typeset(inline, inline.tree, quoted=quoted)
+            [fragment] = self.typeset(inline, inline.tree, quoted=quoted, around=around)
         elif isinstance(inline, CitationInline):
             fragment = self.cite(written, link_targets(inline.targets))
         elif isinstance(inline, CommentTexInline):
@@ -411,12 +499,30 @@ class _Page:
         emitted = self.emitter.emit(uid, fragment)
         return emitted.fragment, emitted
 
-    def inlines(self, path: UnitId, inlines: Sequence[Inline], *,
-                quoted: bool = False) -> tuple[str, list[EmittedFragment]]:
+    def inlines(
+        self,
+        path: UnitId,
+        inlines: Sequence[Inline],
+        *,
+        quoted: bool = False,
+        rewrite_iff: bool = False,
+        headed_definition: bool = False,
+        is_definition_body: bool = False,
+    ) -> tuple[str, list[EmittedFragment]]:
+        rewritten = (
+            decide_definition_iff(inlines, self.doc.raw, headed_definition=headed_definition,
+                                  is_definition_body=is_definition_body)
+            if rewrite_iff else {}
+        )
+        allow_def_if = headed_definition and is_definition_body
+        around = sentence.around(inlines, self.doc.raw)
         pieces: list[str] = []
         children: list[EmittedFragment] = []
         for index, inline in enumerate(inlines):
-            piece, emitted = self.leaf((*path, index), inline, quoted=quoted)
+            piece, emitted = self.leaf(
+                (*path, index), inline, around[index], quoted=quoted,
+                prose_pieces=rewritten.get(index), allow_definition_if=allow_def_if,
+            )
             pieces.append(piece)
             if emitted is not None:
                 children.append(emitted)
@@ -429,6 +535,7 @@ class _Page:
         atoms: dict[int, tuple[str, EmittedFragment | None]] = {}
 
         def collect(prefix: UnitId, items: Sequence[Inline]) -> None:
+            around = sentence.around(items, self.doc.raw)
             for index, inline in enumerate(items):
                 uid = (*prefix, index)
                 if isinstance(inline, (ProseInline, WhitespaceInline)):
@@ -439,7 +546,7 @@ class _Page:
                     text.add(" " * len(self.text(inline.span)), -1)
                 else:
                     leaves.append((uid, inline))
-                    atoms[len(leaves) - 1] = self.leaf(uid, inline, quoted=True)
+                    atoms[len(leaves) - 1] = self.leaf(uid, inline, around[index], quoted=True)
                     text.add(_ATOM, len(leaves) - 1)
 
         collect(path, inlines)
@@ -571,11 +678,11 @@ class _Page:
             shown = self.markup.command(element.text.strip("\n"), element.line) + notes_html
             return self.emitter.wrap(uid, shown, notes).fragment
         if isinstance(element, (StandingElement, ConventionElement)):
-            body, children = self.inlines((index, 0), element.inline)
+            body, children = self.inlines((index, 0), element.inline, rewrite_iff=True)
             shown = self.markup.standing(self.markup.paragraph(body), element.line) + notes_html
             return self.emitter.wrap(uid, shown, [*children, *notes]).fragment
         if isinstance(element, DischargeElement):
-            body, children = self.inlines((index, 0), element.inline)
+            body, children = self.inlines((index, 0), element.inline, rewrite_iff=True)
             prover = self.cite(element.proved_by_full_name,
                                (links.ResolvedTarget("decl", element.proved_by_full_name, element.proved_by_module),))
             label = self.markup.escape(f"{element.premise.source}: {element.premise.item} → ")
@@ -613,8 +720,11 @@ class _Page:
         children.append(self.emitter.emit(just_uid, self.markup.escape(written)))
         return written
 
-    def row(self, uid: UnitId, part: StatementClausePart | ProofStepPart, indent: int) -> EmittedFragment:
-        body, children = self.inlines(uid, part.inline)
+    def row(self, uid: UnitId, part: StatementClausePart | ProofStepPart, indent: int, *,
+            headed_definition: bool = False) -> EmittedFragment:
+        is_def_body = isinstance(part, StatementClausePart) and part.clause_kind == "definitionBody"
+        body, children = self.inlines(uid, part.inline, rewrite_iff=True,
+                                      headed_definition=headed_definition, is_definition_body=is_def_body)
         justification = self.justification(uid, part, children)
         row = ProofRow(self.line(part.span), max(0, indent), "", body, None, justification)
         proof = part.children if isinstance(part, ProofStepPart) else ()
@@ -665,7 +775,7 @@ class _Page:
                         + self.markup.keep_with_next() + "\n"
                     line, indent, left = self.doc.line_of(relation), column, ""
             else:
-                body, children = self.inlines(uid, step.inline)
+                body, children = self.inlines(uid, step.inline, rewrite_iff=True)
             justification = self.justification(uid, step, children)
             margin = first.indent if in_line else indent
             row = ProofRow(line, indent, left, body, None, justification,
@@ -693,22 +803,24 @@ class _Page:
         before: list[str] = []
         after: list[str] = []
         children: list[EmittedFragment] = []
+        around = sentence.around(inlines, self.doc.raw)
         for index, inline in enumerate(inlines):
             uid = (*path, index)
             if isinstance(inline, FormulaInline) and inline.span.start < at < inline.span.stop:
                 left, right = self.emitter.emit_pieces(
-                    uid, [self.typeset(inline, half) for half in divide(inline.tree, at)])
+                    uid, self.typeset(inline, *divide(inline.tree, at), around=around[index]))
                 before.append(left.fragment)
                 after.append(right.fragment)
                 children += [left, right]
                 continue
-            piece, emitted = self.leaf(uid, inline)
+            piece, emitted = self.leaf(uid, inline, around[index])
             (before if inline.span.start < at else after).append(piece)
             if emitted is not None:
                 children.append(emitted)
         return "".join(before).strip(), "".join(after).strip(), children
 
-    def part(self, uid: UnitId, part: ResultPart, *, in_proof: bool) -> EmittedFragment | None:
+    def part(self, uid: UnitId, part: ResultPart, *, in_proof: bool,
+             headed_definition: bool = False) -> EmittedFragment | None:
         """One statement or proof part closed; None for layout."""
         if isinstance(part, (WhitespacePart, AttributesPart, CommandPrefixPart)):
             self.emitter.layout(uid, type(part).__name__)
@@ -716,7 +828,8 @@ class _Page:
         if isinstance(part, (DocCommentPart, CommentPart)):
             return self.comment_part(uid, part)
         if isinstance(part, StatementClausePart):
-            return self.row(uid, part, part.indent if in_proof else part.indent - 2)
+            return self.row(uid, part, part.indent if in_proof else part.indent - 2,
+                            headed_definition=headed_definition and not in_proof)
         if isinstance(part, RefusedSentencePart):
             tag = f"not read as a sentence ({part.reason})"
             return self.emitter.emit(uid, self.markup.opt_out(self.text(part.span), self.line(part.span), tag))
@@ -734,6 +847,9 @@ class _Page:
         meta = element.metadata
         parts = element.parts
         proof_start = _proof_start(parts)
+        headed_definition = meta.decl_kind == "definition" and any(
+            isinstance(part, HeadingPart) and part.lead == "Definition" for part in parts[:proof_start]
+        )
         heading = ""
         lead = ""
         docs: list[EmittedFragment] = []
@@ -757,7 +873,7 @@ class _Page:
                 heading = emitted.fragment
                 headings.append(emitted)
                 continue
-            emitted_part = self.part(uid, part, in_proof=False)
+            emitted_part = self.part(uid, part, in_proof=False, headed_definition=headed_definition)
             if emitted_part is not None:
                 (docs if isinstance(part, DocCommentPart) else statement).append(emitted_part)
         proof = self.proof_parts((index, 0), parts, proof_start)
@@ -769,7 +885,7 @@ class _Page:
         doc_html = "\n".join(f.fragment for f in docs) or None
         if self.latex:
             shown = self.markup.result(meta.anchor, heading, "", "", statement_html, doc_html, proof_html,
-                                       meta.line, element.text, proof_headed=True)
+                                       meta.line, element.text, _language(parts), proof_headed=True)
         else:
             number = " ".join(p for p in (lead, meta.ref or "") if p)
             title = f"({meta.title})" if meta.title else ""
@@ -777,7 +893,7 @@ class _Page:
             name = "" if meta.ref or meta.title else meta.short_name
             shown = self.markup.result(meta.anchor, self.markup.escape(number), name, self.markup.escape(title),
                                        statement_html, doc_html, proof_html, meta.line, element.text,
-                                       proof_headed=True, heading_source=heading)
+                                       _language(parts), proof_headed=True, heading_source=heading)
         return self.emitter.wrap((index,), notes_html + shown,
                                  [*notes, *headings, *docs, *statement, *proof]).fragment
 

@@ -1,0 +1,3135 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 17,
+    "start": 0
+   },
+   "text": "import ArtaReader"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 18,
+    "start": 17
+   },
+   "text": "\n"
+  },
+  {
+   "kind": "headerItem",
+   "line": 2,
+   "span": {
+    "end": 48,
+    "start": 18
+   },
+   "text": "import ArtaReader.Almanac.Sets"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 50,
+    "start": 48
+   },
+   "text": "\n\n"
+  },
+  {
+   "inline": [
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 53,
+      "start": 50
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 213,
+      "start": 53
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "notationSpan",
+     "span": {
+      "end": 218,
+      "start": 213
+     },
+     "tree": {
+      "inTactic": false,
+      "kind": "ident",
+      "name": "Rat",
+      "quoted": false,
+      "span": {
+       "end": 217,
+       "start": 214
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 237,
+      "start": 218
+     }
+    },
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 239,
+      "start": 237
+     }
+    }
+   ],
+   "kind": "moduleDoc",
+   "span": {
+    "end": 239,
+    "start": 50
+   },
+   "text": "/-! Four of the names that the library gives to number sets have another meaning here. A sentence, a formula, a\ndeclaration and an opened namespace each give one. `Rat` is the library's. -/"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 241,
+    "start": 239
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 7,
+   "span": {
+    "end": 259,
+    "start": 241
+   },
+   "text": "namespace OwnNames"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 261,
+    "start": 259
+   },
+   "text": "\n\n"
+  },
+  {
+   "anchor": "OwnNames-Real",
+   "disclosures": [],
+   "keyword": "def",
+   "kind": "otherDecl",
+   "line": 9,
+   "name": "OwnNames.Real",
+   "parts": [
+    {
+     "kind": "body",
+     "span": {
+      "end": 278,
+      "start": 261
+     }
+    }
+   ],
+   "span": {
+    "end": 278,
+    "start": 261
+   },
+   "text": "def Real := Fin 4"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 280,
+    "start": 278
+   },
+   "text": "\n\n"
+  },
+  {
+   "anchor": "OwnNames-Small-Point",
+   "disclosures": [],
+   "keyword": "def",
+   "kind": "otherDecl",
+   "line": 11,
+   "name": "OwnNames.Small.Point",
+   "parts": [
+    {
+     "kind": "body",
+     "span": {
+      "end": 304,
+      "start": 280
+     }
+    }
+   ],
+   "span": {
+    "end": 304,
+    "start": 280
+   },
+   "text": "def Small.Point := Fin 2"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 306,
+    "start": 304
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 13,
+   "span": {
+    "end": 343,
+    "start": 306
+   },
+   "text": "open Small renaming Point → Complex"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 345,
+    "start": 343
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 15,
+   "span": {
+    "end": 367,
+    "start": 345
+   },
+   "text": "open Arta.Almanac.Sets"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 369,
+    "start": 367
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 17,
+   "span": {
+    "end": 378,
+    "start": 369
+   },
+   "text": "arta_book"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 380,
+    "start": 378
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "OwnNames-bySentence",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "OwnNames.bySentence",
+    "line": 19,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "OwnNames.bySentence",
+     "bySentence"
+    ],
+    "shortName": "bySentence",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 398,
+        "start": 380
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 398,
+      "start": 380
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 401,
+      "start": 398
+     }
+    },
+    {
+     "clauseKind": "preamble",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 405,
+        "start": 401
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "binder",
+       "span": {
+        "end": 408,
+        "start": 405
+       },
+       "tree": {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "Nat",
+        "quoted": false,
+        "span": {
+         "end": 408,
+         "start": 405
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 417,
+        "start": 408
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 417,
+      "start": 401
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 420,
+      "start": 417
+     }
+    },
+    {
+     "clauseKind": "preamble",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 428,
+        "start": 420
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 449,
+        "start": 428
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "symbol",
+          "prec": 40,
+          "role": "prefixOp",
+          "span": {
+           "end": 430,
+           "start": 428
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 431,
+           "start": 430
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "binderOp",
+            "span": {
+             "end": 434,
+             "start": 431
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 435,
+             "start": 434
+            }
+           },
+           {
+            "children": [
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "x",
+              "quoted": false,
+              "span": {
+               "end": 436,
+               "start": 435
+              }
+             },
+             {
+              "kind": "whitespace",
+              "span": {
+               "end": 437,
+               "start": 436
+              }
+             },
+             {
+              "children": [
+               {
+                "kind": "symbol",
+                "prec": null,
+                "role": "separator",
+                "span": {
+                 "end": 438,
+                 "start": 437
+                }
+               },
+               {
+                "kind": "whitespace",
+                "span": {
+                 "end": 439,
+                 "start": 438
+                }
+               },
+               {
+                "inTactic": false,
+                "kind": "ident",
+                "name": "Nat",
+                "quoted": false,
+                "span": {
+                 "end": 442,
+                 "start": 439
+                }
+               }
+              ],
+              "kind": "node",
+              "nodeKind": "group",
+              "op": null,
+              "prec": null,
+              "span": {
+               "end": 442,
+               "start": 437
+              }
+             }
+            ],
+            "kind": "node",
+            "nodeKind": "group",
+            "op": null,
+            "prec": null,
+            "span": {
+             "end": 442,
+             "start": 435
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "separator",
+            "span": {
+             "end": 443,
+             "start": 442
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 444,
+             "start": 443
+            }
+           },
+           {
+            "children": [
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "x",
+              "quoted": false,
+              "span": {
+               "end": 445,
+               "start": 444
+              }
+             },
+             {
+              "kind": "whitespace",
+              "span": {
+               "end": 446,
+               "start": 445
+              }
+             },
+             {
+              "kind": "symbol",
+              "prec": 50,
+              "role": "infixRel",
+              "span": {
+               "end": 447,
+               "start": 446
+              }
+             },
+             {
+              "kind": "whitespace",
+              "span": {
+               "end": 448,
+               "start": 447
+              }
+             },
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "x",
+              "quoted": false,
+              "span": {
+               "end": 449,
+               "start": 448
+              }
+             }
+            ],
+            "kind": "node",
+            "nodeKind": "infix",
+            "op": "=",
+            "prec": 50,
+            "span": {
+             "end": 449,
+             "start": 444
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "quant",
+          "op": null,
+          "prec": null,
+          "span": {
+           "end": 449,
+           "start": 431
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "prefix",
+        "op": "¬",
+        "prec": 40,
+        "span": {
+         "end": 449,
+         "start": 428
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 449,
+      "start": 420
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 452,
+      "start": 449
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 457,
+        "start": 452
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 477,
+        "start": 457
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "binderOp",
+          "span": {
+           "end": 460,
+           "start": 457
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 461,
+           "start": 460
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "x",
+          "quoted": false,
+          "span": {
+           "end": 462,
+           "start": 461
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 463,
+           "start": 462
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "separator",
+            "span": {
+             "end": 464,
+             "start": 463
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 465,
+             "start": 464
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "Nat",
+            "quoted": false,
+            "span": {
+             "end": 468,
+             "start": 465
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "group",
+          "op": null,
+          "prec": null,
+          "span": {
+           "end": 468,
+           "start": 463
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "separator",
+          "span": {
+           "end": 469,
+           "start": 468
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 470,
+           "start": 469
+          }
+         },
+         {
+          "children": [
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 471,
+             "start": 470
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 472,
+             "start": 471
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": 50,
+            "role": "infixRel",
+            "span": {
+             "end": 475,
+             "start": 472
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 476,
+             "start": 475
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 477,
+             "start": 476
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "infix",
+          "op": "≠",
+          "prec": 50,
+          "span": {
+           "end": 477,
+           "start": 470
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "quant",
+        "op": null,
+        "prec": null,
+        "span": {
+         "end": 477,
+         "start": 457
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 477,
+      "start": 452
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 478,
+      "start": 477
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 483,
+        "start": 478
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 483,
+      "start": 478
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 486,
+      "start": 483
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 491,
+        "start": 486
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 511,
+        "start": 491
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "binderOp",
+          "span": {
+           "end": 494,
+           "start": 491
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 495,
+           "start": 494
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "x",
+          "quoted": false,
+          "span": {
+           "end": 496,
+           "start": 495
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 497,
+           "start": 496
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "separator",
+            "span": {
+             "end": 498,
+             "start": 497
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 499,
+             "start": 498
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "Nat",
+            "quoted": false,
+            "span": {
+             "end": 502,
+             "start": 499
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "group",
+          "op": null,
+          "prec": null,
+          "span": {
+           "end": 502,
+           "start": 497
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "separator",
+          "span": {
+           "end": 503,
+           "start": 502
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 504,
+           "start": 503
+          }
+         },
+         {
+          "children": [
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 505,
+             "start": 504
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 506,
+             "start": 505
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": 50,
+            "role": "infixRel",
+            "span": {
+             "end": 509,
+             "start": 506
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 510,
+             "start": 509
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 511,
+             "start": 510
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "infix",
+          "op": "≠",
+          "prec": 50,
+          "span": {
+           "end": 511,
+           "start": 504
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "quant",
+        "op": null,
+        "prec": null,
+        "span": {
+         "end": 511,
+         "start": 491
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 528,
+        "start": 511
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 583,
+       "start": 528
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 583,
+      "start": 486
+     }
+    }
+   ],
+   "span": {
+    "end": 583,
+    "start": 380
+   },
+   "text": "Theorem bySentence\n  Let Nat be a set\n  Suppose ¬ ∃ x : Nat, x = x\n  Then ∀ x : Nat, x ≠ x\nProof\n  Then ∀ x : Nat, x ≠ x, as desired\n    := fun x _ ↦ ‹¬ ∃ x : Nat, x = x› ⟨x, rfl⟩"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 585,
+    "start": 583
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "OwnNames-byFormula",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "OwnNames.byFormula",
+    "line": 27,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "OwnNames.byFormula",
+     "byFormula"
+    ],
+    "shortName": "byFormula",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 602,
+        "start": 585
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 602,
+      "start": 585
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 605,
+      "start": 602
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 642,
+        "start": 605
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "binderOp",
+          "span": {
+           "end": 608,
+           "start": 605
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 609,
+           "start": 608
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "Int",
+          "quoted": false,
+          "span": {
+           "end": 612,
+           "start": 609
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 613,
+           "start": 612
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "separator",
+            "span": {
+             "end": 614,
+             "start": 613
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 615,
+             "start": 614
+            }
+           },
+           {
+            "children": [
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "Set",
+              "quoted": false,
+              "span": {
+               "end": 618,
+               "start": 615
+              }
+             },
+             {
+              "kind": "whitespace",
+              "span": {
+               "end": 619,
+               "start": 618
+              }
+             },
+             {
+              "kind": "symbol",
+              "prec": null,
+              "role": "other",
+              "span": {
+               "end": 622,
+               "start": 619
+              }
+             }
+            ],
+            "kind": "node",
+            "nodeKind": "app",
+            "op": null,
+            "prec": null,
+            "span": {
+             "end": 622,
+             "start": 615
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "group",
+          "op": null,
+          "prec": null,
+          "span": {
+           "end": 622,
+           "start": 613
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "separator",
+          "span": {
+           "end": 623,
+           "start": 622
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 624,
+           "start": 623
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "binderOp",
+            "span": {
+             "end": 627,
+             "start": 624
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 628,
+             "start": 627
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 629,
+             "start": 628
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 630,
+             "start": 629
+            }
+           },
+           {
+            "children": [
+             {
+              "kind": "symbol",
+              "prec": null,
+              "role": "separator",
+              "span": {
+               "end": 631,
+               "start": 630
+              }
+             },
+             {
+              "kind": "whitespace",
+              "span": {
+               "end": 632,
+               "start": 631
+              }
+             },
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "Int",
+              "quoted": false,
+              "span": {
+               "end": 635,
+               "start": 632
+              }
+             }
+            ],
+            "kind": "node",
+            "nodeKind": "group",
+            "op": null,
+            "prec": null,
+            "span": {
+             "end": 635,
+             "start": 630
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "separator",
+            "span": {
+             "end": 636,
+             "start": 635
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 637,
+             "start": 636
+            }
+           },
+           {
+            "children": [
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "x",
+              "quoted": false,
+              "span": {
+               "end": 638,
+               "start": 637
+              }
+             },
+             {
+              "kind": "whitespace",
+              "span": {
+               "end": 639,
+               "start": 638
+              }
+             },
+             {
+              "kind": "symbol",
+              "prec": 50,
+              "role": "infixRel",
+              "span": {
+               "end": 640,
+               "start": 639
+              }
+             },
+             {
+              "kind": "whitespace",
+              "span": {
+               "end": 641,
+               "start": 640
+              }
+             },
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "x",
+              "quoted": false,
+              "span": {
+               "end": 642,
+               "start": 641
+              }
+             }
+            ],
+            "kind": "node",
+            "nodeKind": "infix",
+            "op": "=",
+            "prec": 50,
+            "span": {
+             "end": 642,
+             "start": 637
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "quant",
+          "op": null,
+          "prec": null,
+          "span": {
+           "end": 642,
+           "start": 624
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "quant",
+        "op": null,
+        "prec": null,
+        "span": {
+         "end": 642,
+         "start": 605
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 642,
+      "start": 605
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 643,
+      "start": 642
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 648,
+        "start": 643
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 648,
+      "start": 643
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 651,
+      "start": 648
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 656,
+        "start": 651
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 693,
+        "start": 656
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "binderOp",
+          "span": {
+           "end": 659,
+           "start": 656
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 660,
+           "start": 659
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "Int",
+          "quoted": false,
+          "span": {
+           "end": 663,
+           "start": 660
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 664,
+           "start": 663
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "separator",
+            "span": {
+             "end": 665,
+             "start": 664
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 666,
+             "start": 665
+            }
+           },
+           {
+            "children": [
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "Set",
+              "quoted": false,
+              "span": {
+               "end": 669,
+               "start": 666
+              }
+             },
+             {
+              "kind": "whitespace",
+              "span": {
+               "end": 670,
+               "start": 669
+              }
+             },
+             {
+              "kind": "symbol",
+              "prec": null,
+              "role": "other",
+              "span": {
+               "end": 673,
+               "start": 670
+              }
+             }
+            ],
+            "kind": "node",
+            "nodeKind": "app",
+            "op": null,
+            "prec": null,
+            "span": {
+             "end": 673,
+             "start": 666
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "group",
+          "op": null,
+          "prec": null,
+          "span": {
+           "end": 673,
+           "start": 664
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "separator",
+          "span": {
+           "end": 674,
+           "start": 673
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 675,
+           "start": 674
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "binderOp",
+            "span": {
+             "end": 678,
+             "start": 675
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 679,
+             "start": 678
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 680,
+             "start": 679
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 681,
+             "start": 680
+            }
+           },
+           {
+            "children": [
+             {
+              "kind": "symbol",
+              "prec": null,
+              "role": "separator",
+              "span": {
+               "end": 682,
+               "start": 681
+              }
+             },
+             {
+              "kind": "whitespace",
+              "span": {
+               "end": 683,
+               "start": 682
+              }
+             },
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "Int",
+              "quoted": false,
+              "span": {
+               "end": 686,
+               "start": 683
+              }
+             }
+            ],
+            "kind": "node",
+            "nodeKind": "group",
+            "op": null,
+            "prec": null,
+            "span": {
+             "end": 686,
+             "start": 681
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "separator",
+            "span": {
+             "end": 687,
+             "start": 686
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 688,
+             "start": 687
+            }
+           },
+           {
+            "children": [
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "x",
+              "quoted": false,
+              "span": {
+               "end": 689,
+               "start": 688
+              }
+             },
+             {
+              "kind": "whitespace",
+              "span": {
+               "end": 690,
+               "start": 689
+              }
+             },
+             {
+              "kind": "symbol",
+              "prec": 50,
+              "role": "infixRel",
+              "span": {
+               "end": 691,
+               "start": 690
+              }
+             },
+             {
+              "kind": "whitespace",
+              "span": {
+               "end": 692,
+               "start": 691
+              }
+             },
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "x",
+              "quoted": false,
+              "span": {
+               "end": 693,
+               "start": 692
+              }
+             }
+            ],
+            "kind": "node",
+            "nodeKind": "infix",
+            "op": "=",
+            "prec": 50,
+            "span": {
+             "end": 693,
+             "start": 688
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "quant",
+          "op": null,
+          "prec": null,
+          "span": {
+           "end": 693,
+           "start": 675
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "quant",
+        "op": null,
+        "prec": null,
+        "span": {
+         "end": 693,
+         "start": 656
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 710,
+        "start": 693
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 728,
+       "start": 710
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 728,
+      "start": 651
+     }
+    }
+   ],
+   "span": {
+    "end": 728,
+    "start": 585
+   },
+   "text": "Theorem byFormula\n  ∀ Int : Set ℕ, ∀ x : Int, x = x\nProof\n  Then ∀ Int : Set ℕ, ∀ x : Int, x = x, as desired\n    := fun _ _ ↦ rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 730,
+    "start": 728
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "OwnNames-byDeclaration",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "OwnNames.byDeclaration",
+    "line": 33,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "OwnNames.byDeclaration",
+     "byDeclaration"
+    ],
+    "shortName": "byDeclaration",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 751,
+        "start": 730
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 751,
+      "start": 730
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 754,
+      "start": 751
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 773,
+        "start": 754
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "binderOp",
+          "span": {
+           "end": 757,
+           "start": 754
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 758,
+           "start": 757
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "x",
+          "quoted": false,
+          "span": {
+           "end": 759,
+           "start": 758
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 760,
+           "start": 759
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "separator",
+            "span": {
+             "end": 761,
+             "start": 760
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 762,
+             "start": 761
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "Real",
+            "quoted": false,
+            "span": {
+             "end": 766,
+             "start": 762
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "group",
+          "op": null,
+          "prec": null,
+          "span": {
+           "end": 766,
+           "start": 760
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "separator",
+          "span": {
+           "end": 767,
+           "start": 766
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 768,
+           "start": 767
+          }
+         },
+         {
+          "children": [
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 769,
+             "start": 768
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 770,
+             "start": 769
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": 50,
+            "role": "infixRel",
+            "span": {
+             "end": 771,
+             "start": 770
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 772,
+             "start": 771
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 773,
+             "start": 772
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "infix",
+          "op": "=",
+          "prec": 50,
+          "span": {
+           "end": 773,
+           "start": 768
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "quant",
+        "op": null,
+        "prec": null,
+        "span": {
+         "end": 773,
+         "start": 754
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 773,
+      "start": 754
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 774,
+      "start": 773
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 779,
+        "start": 774
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 779,
+      "start": 774
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 782,
+      "start": 779
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 787,
+        "start": 782
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 806,
+        "start": 787
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "binderOp",
+          "span": {
+           "end": 790,
+           "start": 787
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 791,
+           "start": 790
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "x",
+          "quoted": false,
+          "span": {
+           "end": 792,
+           "start": 791
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 793,
+           "start": 792
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "separator",
+            "span": {
+             "end": 794,
+             "start": 793
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 795,
+             "start": 794
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "Real",
+            "quoted": false,
+            "span": {
+             "end": 799,
+             "start": 795
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "group",
+          "op": null,
+          "prec": null,
+          "span": {
+           "end": 799,
+           "start": 793
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "separator",
+          "span": {
+           "end": 800,
+           "start": 799
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 801,
+           "start": 800
+          }
+         },
+         {
+          "children": [
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 802,
+             "start": 801
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 803,
+             "start": 802
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": 50,
+            "role": "infixRel",
+            "span": {
+             "end": 804,
+             "start": 803
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 805,
+             "start": 804
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 806,
+             "start": 805
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "infix",
+          "op": "=",
+          "prec": 50,
+          "span": {
+           "end": 806,
+           "start": 801
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "quant",
+        "op": null,
+        "prec": null,
+        "span": {
+         "end": 806,
+         "start": 787
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 823,
+        "start": 806
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 839,
+       "start": 823
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 839,
+      "start": 782
+     }
+    }
+   ],
+   "span": {
+    "end": 839,
+    "start": 730
+   },
+   "text": "Theorem byDeclaration\n  ∀ x : Real, x = x\nProof\n  Then ∀ x : Real, x = x, as desired\n    := fun _ ↦ rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 841,
+    "start": 839
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "OwnNames-byOpening",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "OwnNames.byOpening",
+    "line": 39,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "OwnNames.byOpening",
+     "byOpening"
+    ],
+    "shortName": "byOpening",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 858,
+        "start": 841
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 858,
+      "start": 841
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 861,
+      "start": 858
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 883,
+        "start": 861
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "binderOp",
+          "span": {
+           "end": 864,
+           "start": 861
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 865,
+           "start": 864
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "x",
+          "quoted": false,
+          "span": {
+           "end": 866,
+           "start": 865
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 867,
+           "start": 866
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "separator",
+            "span": {
+             "end": 868,
+             "start": 867
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 869,
+             "start": 868
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "Complex",
+            "quoted": false,
+            "span": {
+             "end": 876,
+             "start": 869
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "group",
+          "op": null,
+          "prec": null,
+          "span": {
+           "end": 876,
+           "start": 867
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "separator",
+          "span": {
+           "end": 877,
+           "start": 876
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 878,
+           "start": 877
+          }
+         },
+         {
+          "children": [
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 879,
+             "start": 878
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 880,
+             "start": 879
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": 50,
+            "role": "infixRel",
+            "span": {
+             "end": 881,
+             "start": 880
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 882,
+             "start": 881
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 883,
+             "start": 882
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "infix",
+          "op": "=",
+          "prec": 50,
+          "span": {
+           "end": 883,
+           "start": 878
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "quant",
+        "op": null,
+        "prec": null,
+        "span": {
+         "end": 883,
+         "start": 861
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 883,
+      "start": 861
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 884,
+      "start": 883
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 889,
+        "start": 884
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 889,
+      "start": 884
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 892,
+      "start": 889
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 897,
+        "start": 892
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 919,
+        "start": 897
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "binderOp",
+          "span": {
+           "end": 900,
+           "start": 897
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 901,
+           "start": 900
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "x",
+          "quoted": false,
+          "span": {
+           "end": 902,
+           "start": 901
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 903,
+           "start": 902
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "separator",
+            "span": {
+             "end": 904,
+             "start": 903
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 905,
+             "start": 904
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "Complex",
+            "quoted": false,
+            "span": {
+             "end": 912,
+             "start": 905
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "group",
+          "op": null,
+          "prec": null,
+          "span": {
+           "end": 912,
+           "start": 903
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "separator",
+          "span": {
+           "end": 913,
+           "start": 912
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 914,
+           "start": 913
+          }
+         },
+         {
+          "children": [
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 915,
+             "start": 914
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 916,
+             "start": 915
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": 50,
+            "role": "infixRel",
+            "span": {
+             "end": 917,
+             "start": 916
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 918,
+             "start": 917
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 919,
+             "start": 918
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "infix",
+          "op": "=",
+          "prec": 50,
+          "span": {
+           "end": 919,
+           "start": 914
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "quant",
+        "op": null,
+        "prec": null,
+        "span": {
+         "end": 919,
+         "start": 897
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 936,
+        "start": 919
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 952,
+       "start": 936
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 952,
+      "start": 892
+     }
+    }
+   ],
+   "span": {
+    "end": 952,
+    "start": 841
+   },
+   "text": "Theorem byOpening\n  ∀ x : Complex, x = x\nProof\n  Then ∀ x : Complex, x = x, as desired\n    := fun _ ↦ rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 954,
+    "start": 952
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "OwnNames-byTheLibrary",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "OwnNames.byTheLibrary",
+    "line": 45,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "OwnNames.byTheLibrary",
+     "byTheLibrary"
+    ],
+    "shortName": "byTheLibrary",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 974,
+        "start": 954
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 974,
+      "start": 954
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 977,
+      "start": 974
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 995,
+        "start": 977
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "binderOp",
+          "span": {
+           "end": 980,
+           "start": 977
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 981,
+           "start": 980
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "x",
+          "quoted": false,
+          "span": {
+           "end": 982,
+           "start": 981
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 983,
+           "start": 982
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "separator",
+            "span": {
+             "end": 984,
+             "start": 983
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 985,
+             "start": 984
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "Rat",
+            "quoted": false,
+            "span": {
+             "end": 988,
+             "start": 985
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "group",
+          "op": null,
+          "prec": null,
+          "span": {
+           "end": 988,
+           "start": 983
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "separator",
+          "span": {
+           "end": 989,
+           "start": 988
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 990,
+           "start": 989
+          }
+         },
+         {
+          "children": [
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 991,
+             "start": 990
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 992,
+             "start": 991
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": 50,
+            "role": "infixRel",
+            "span": {
+             "end": 993,
+             "start": 992
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 994,
+             "start": 993
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 995,
+             "start": 994
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "infix",
+          "op": "=",
+          "prec": 50,
+          "span": {
+           "end": 995,
+           "start": 990
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "quant",
+        "op": null,
+        "prec": null,
+        "span": {
+         "end": 995,
+         "start": 977
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 995,
+      "start": 977
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 996,
+      "start": 995
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 1001,
+        "start": 996
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 1001,
+      "start": 996
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 1004,
+      "start": 1001
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 1009,
+        "start": 1004
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 1027,
+        "start": 1009
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "binderOp",
+          "span": {
+           "end": 1012,
+           "start": 1009
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 1013,
+           "start": 1012
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "x",
+          "quoted": false,
+          "span": {
+           "end": 1014,
+           "start": 1013
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 1015,
+           "start": 1014
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "symbol",
+            "prec": null,
+            "role": "separator",
+            "span": {
+             "end": 1016,
+             "start": 1015
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 1017,
+             "start": 1016
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "Rat",
+            "quoted": false,
+            "span": {
+             "end": 1020,
+             "start": 1017
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "group",
+          "op": null,
+          "prec": null,
+          "span": {
+           "end": 1020,
+           "start": 1015
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "separator",
+          "span": {
+           "end": 1021,
+           "start": 1020
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 1022,
+           "start": 1021
+          }
+         },
+         {
+          "children": [
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 1023,
+             "start": 1022
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 1024,
+             "start": 1023
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": 50,
+            "role": "infixRel",
+            "span": {
+             "end": 1025,
+             "start": 1024
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 1026,
+             "start": 1025
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "x",
+            "quoted": false,
+            "span": {
+             "end": 1027,
+             "start": 1026
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "infix",
+          "op": "=",
+          "prec": 50,
+          "span": {
+           "end": 1027,
+           "start": 1022
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "quant",
+        "op": null,
+        "prec": null,
+        "span": {
+         "end": 1027,
+         "start": 1009
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 1044,
+        "start": 1027
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 1060,
+       "start": 1044
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 1060,
+      "start": 1004
+     }
+    }
+   ],
+   "span": {
+    "end": 1060,
+    "start": 954
+   },
+   "text": "Theorem byTheLibrary\n  ∀ x : Rat, x = x\nProof\n  Then ∀ x : Rat, x = x, as desired\n    := fun _ ↦ rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 1062,
+    "start": 1060
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 51,
+   "span": {
+    "end": 1074,
+    "start": 1062
+   },
+   "text": "end OwnNames"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 1075,
+    "start": 1074
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "OwnNames",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 1075,
+ "sourceLabel": "own_names.lean",
+ "sourceSha256": "2d364e7a04fb714067d7a709e50ffcbab76b3c36878071ea191af34b4f044dbf"
+}

@@ -20,6 +20,7 @@ python3 -m unittest scripts.test_reading_adapter
 python3 -m unittest scripts.test_render_document scripts.test_render_publish scripts.test_render_p3a_site scripts.test_render_command
 python3 -m unittest scripts.test_render_document_comparison scripts.test_render_document_lint scripts.test_sentence_parts_extractor
 python3 -m unittest scripts.test_render_document_bytes  # about 45 minutes
+python3 -m scripts.right_texts --sample 1 --jobs 4  # about 20 minutes
 python3 -m scripts.corpus_manifest --check
 python3 -m scripts.compare_bundles --policy "$scan_policy"
 python3 -m scripts.check_licenses
@@ -31,9 +32,23 @@ python3 -m scripts.public_scan --arta-lean --policy "$scan_policy"
 other module imports. `controls.tsv` lists the Lean files that it leaves out, each with the program that runs it, and
 `./check-controls` takes its controls from the same table. A new Lean file is built until it has a row there.
 
+**The checks on right texts** (`scripts.right_texts`). A program, `scripts/right_texts.lean`, writes some 13,000 small
+theorems with their proofs. Each is right, so the validator and the certificate must accept what the reader makes of it.
+The command prints what became of the texts by their form. It fails if a check objects, or gives no verdict, in a way
+that its list `KNOWN` does not have, and if an error ends a check: then repair the check. `./check-controls` tries one
+text in 23. Try them all, with `--sample 1`, before a release and after a change of `ArtaReader/Accounted.lean` or of
+what the reader's tactics write into a proof. Each process takes 4 GB.
+
 **The reading adapter's tests** (`scripts.test_reading_adapter`) need Python 3.13 or later. `./check-controls`
 leaves them out, because it also has to run on Python 3.10, the oldest version Arta Lean supports. With Python 3.10,
 install `tomli` before you run the renderer's tests.
+
+**The renderer's tests** (`scripts.test_render_document`). Those of `BrowserTests` start Chrome, which needs a home
+folder with a keychain, so they fail in an empty one. They are skipped where there is no Chrome, as `PrintedPageTests`
+is where LuaLaTeX or `pdftotext` is missing.
+
+**The tests that need every module** (`scripts.test_command`, `scripts.test_skills`). They import chapters that a plain
+`lake build` leaves out, and fail before `scripts.build_modules` has made these.
 
 **The two-track check** (`scripts.tracks`) renders the root README's two-track block from the segments that
 `scripts/tracks.py` holds. It compares the README and every copy with the rendering byte for byte, and checks the
@@ -186,7 +201,7 @@ including negative examples. Store generated starter snapshots under
 unlisted text in either directory, an unlisted manuscript with an `.arta` or
 `.arta.lean` suffix, or an unlisted book with an `arta_book` command.
 
-Set `edition` to the ID in the [edition notice](../EDITION-v0.4.3.md). The Definition commit
+Set `edition` to the ID in the [edition notice](../EDITION-v0.4.4.md). The Definition commit
 each entry names is `DEFINITION_COMMIT` in `frozen_corpus.py`, the only place it is written. Regeneration reads the
 `editionChange` record from the existing manifest. The record names the
 baseline commit and supplies source digests and a reason for every changed
