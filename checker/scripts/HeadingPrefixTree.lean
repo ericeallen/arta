@@ -19,9 +19,6 @@ preserving module context, matching `period_rewriter.normalize_bytes`):
    elaborates `FILE`'s normalized source via `ArtaCli.elaborateWith` (preserving `FILE`'s path
    and module identity, with `Arta.cacheDisabled` set so no cache files are written), emitting
    one command tree per line followed by `{"declared": [], "commandCount": N}`.
-
-Note: `rangeJson`/`treeJson` intentionally mirror `scripts/render/ParseTrees.lean:35-46`
-unchanged; share the encoder if either schema changes before this pre-switch helper is retired.
 -/
 
 open Lean Meta Elab
@@ -68,19 +65,12 @@ private def fallbackBookSetup (file : System.FilePath) : IO ArtaCli.FileSetup :=
     opts := opts.set `arta.formula.proofs true
   if modName.getRoot == `ArtaCore then
     opts := opts.set `maxHeartbeats (1000000 : Nat)
-  return { module := modName, options := ArtaCli.interpretedOptions opts }
+  return { module := modName, options := ArtaCli.interpretedOptions opts, importFault? := fun _ => pure none }
 
 private def bookSetupFor (file : System.FilePath) (noLakeSetup : Bool) : IO ArtaCli.FileSetup := do
   if noLakeSetup then
     return ← fallbackBookSetup file
-  let setup ← IO.Process.output { cmd := "lake", args := #["setup-file", file.toString] }
-  if setup.exitCode == 0 then
-    if let .ok json := Json.parse setup.stdout then
-      if let .ok (ms : ModuleSetup) := fromJson? json then
-        return {
-          module := if ms.name == `_unknown then `_stdin else ms.name
-          options := ArtaCli.interpretedOptions ms.options.toOptions }
-  fallbackBookSetup file
+  try ArtaCli.interpretedFileSetup file catch _ => fallbackBookSetup file
 
 private unsafe def runBook (file : System.FilePath) (noLakeSetup : Bool) : IO UInt32 := do
   let raw ← IO.FS.readFile file
@@ -89,7 +79,7 @@ private unsafe def runBook (file : System.FilePath) (noLakeSetup : Bool) : IO UI
   initSearchPath (← findSysroot)
   enableInitializersExecution
   Arta.cacheDisabled.set true
-  let (state, messages, _) ← ArtaCli.elaborateWith file setup
+  let { state, messages, .. } ← ArtaCli.elaborateWith file setup
     (ArtaCli.processCommands false) (input? := some source)
   if messages.hasErrors then
     for message in messages.toList do

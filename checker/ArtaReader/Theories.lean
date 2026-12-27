@@ -62,12 +62,19 @@ def sourceNumber := leading_parser
   (numLit <|> scientificLit) >> optional Numbering.attachedPart
 
 /-- A citation: `(cited: Source, Item)`, the source's key and the item, a word and a number,
-optionally with an attached part, as `(cited: Axler2024, Theorem 8.17(b))`. -/
-syntax citation := "(" &"cited" ":" ident ", " ident sourceNumber ")"
+optionally with an attached part, as `(cited: Axler2024, Theorem 8.17(b))`. Its opening is atomic, so
+that a statement that begins with a bracket, `(1.5 : ℝ) = x`, keeps its own errors. -/
+syntax citation := atomic("(" &"cited") ":" ident ", " ident sourceNumber ")"
 
 /-- A cited result's statement, after its citation: `(cited: Source, Item)`, then the statement,
 with no proof. The heading's `Proof`, if it has one, is refused. -/
 syntax (name := citedStatement) citation ppLine Arta.Theorems.statement : arta_heading_body
+
+/-- The `(citation, statement)` children of a `citedStatement` body. -/
+def citedStatementParts? (stx : Syntax) : Option (Syntax × Syntax) :=
+  if stx.isOfKind ``citedStatement && stx.getNumArgs ≥ 2 then
+    some (stx[0], stx[1])
+  else none
 
 /-- The text of a number literal, `3.8` or `418`. -/
 def numberText (stx : Syntax) : Option String :=
@@ -194,6 +201,7 @@ def elabCited (h : Heading) (source : Name) (item : String) (ref body : Syntax) 
   let items ← preambleItems body
   liftTermElabM <| Preamble.refuseNoted items "a cited result, whose statement is not proved here"
   let parameters ← runTermElabM fun _ => Preamble.decide items
+  Theorems.recordPreamble body parameters
   let conclusion ← liftMacroM <| Preamble.conclusionTerm body[1]
   refuseProofsInStatement h parameters conclusion
   let formula := Preamble.conclusionBody body[1]
@@ -237,12 +245,13 @@ def elabCited (h : Heading) (source : Name) (item : String) (ref body : Syntax) 
   addConditionalBinder { binder := variable_.getId, mode := .includeThenPruneIfUnused }
   if data then
     let names := fields.map (·.1)
-    elabCommand (← `(command| open $(Lean.mkIdent cls):ident ($names*)))
+    elabCommand (← `(command| open $(Lean.mkIdent (`_root_ ++ cls)):ident ($names*)))
 
 @[heading_elab citedStatement] def elabCitedStatement : HeadingElab := fun h => do
   let some (source, item) := citationParts h.body[0]
     | throwErrorAt h.body[0] "expected a citation, `(cited: Source, Item)`"
-  elabCited h source item h.body[0] h.body[1]
+  let (citStx, stmtStx) := (citedStatementParts? h.body).getD (h.body[0], h.body[1])
+  elabCited h source item citStx stmtStx
 
 /-- A statement's heading, as `ArtaReader.Theorems` elaborates it, recording a conjecture as one. A
 citation is never a title (`Theorems.titleTextFn`), so a cited heading without a title is a
@@ -299,11 +308,58 @@ partial def withoutCitedBinders {α : Type} (type : Expr) (k : Expr → MetaM α
     else k type
   | _ => k type
 
-@[command_elab adaptorLine] def elabAdaptorLine : CommandElab := fun stx => do
+/-- Parsed components of an `adaptorLine` command (`Theorem 3.8 of Source is proved by ref`). -/
+structure AdaptorLineParts where
+  source : Name
+  item : String
+  provingRef : Syntax
+  deriving Inhabited
+
+/-- Extract the source, item label, and proving reference of an `adaptorLine` command. -/
+def adaptorLineParts? (stx : Syntax) : Option AdaptorLineParts := do
+  guard (stx.isOfKind ``adaptorLine && stx.getNumArgs ≥ 8)
   let word := if stx[0].isIdent then stx[0].getId.eraseMacroScopes.toString else stx[0].getAtomVal
-  let some number := numberText stx[1] | throwErrorAt stx[1] "expected the item's number"
-  let source := stx[3].getId
-  let item := s!"{word} {number}"
+  let number ← numberText stx[1]
+  return { source := stx[3].getId, item := s!"{word} {number}", provingRef := stx[7] }
+
+/-- Resolved proving theorem and its declaring module recorded during `elabAdaptorLine` inside
+its live command scope (`open ... in`, `namespace`, etc.). -/
+structure RecordedAdaptor where
+  ref : Syntax
+  source : Name
+  item : String
+  proof : Name
+  module : Name
+  deriving TypeName
+
+private def recordAdaptor (stx : Syntax) (source : Name) (item : String)
+    (proof module : Name) : CommandElabM Unit :=
+  pushInfoLeaf <| .ofCustomInfo {
+    stx
+    value := Dynamic.mk (RecordedAdaptor.mk stx source item proof module)
+  }
+
+/-- Collect every `RecordedAdaptor` stored in `trees`. -/
+partial def recordedAdaptors (trees : PersistentArray InfoTree) : Array RecordedAdaptor :=
+  trees.toArray.foldl (init := #[]) fun acc t => acc ++ go t
+where
+  go : InfoTree → Array RecordedAdaptor
+    | .context _ child => go child
+    | .node info children =>
+      let here := match info with
+        | .ofCustomInfo ci =>
+          match ci.value.get? RecordedAdaptor with
+          | some r => #[r]
+          | none => #[]
+        | _ => #[]
+      children.toArray.foldl (init := here) fun acc c => acc ++ go c
+    | .hole _ => #[]
+
+@[command_elab adaptorLine] def elabAdaptorLine : CommandElab := fun stx => do
+  let some parts := adaptorLineParts? stx
+    | throwErrorAt stx[1] "expected the item's number"
+  let source := parts.source
+  let item := parts.item
   let cls := Cited.classOf source item
   let env ← getEnv
   let some citation := Cited.citation? env cls
@@ -312,7 +368,9 @@ partial def withoutCitedBinders {α : Type} (type : Expr) (k : Expr → MetaM α
   unless (← classParameters cls).isEmpty do
     throwErrorAt stx m!"`{cls}` states a result about the variables of the book that cites it, \
       and an adaptor line discharges only a closed result"
-  let proof ← provingTheorem stx[7]
+  let proof ← provingTheorem parts.provingRef
+  let proofMod := (← liftTermElabM Arta.Prerequisites.scope).moduleOf proof
+  recordAdaptor stx source item proof proofMod
   -- A theorem that rests on the result itself proves nothing of it.
   if (← liftTermElabM (Cited.standingOfDeclaration proof)).cited.contains cls then
     throwErrorAt stx[7] m!"`{proof}` rests on {citation.text} itself, so it does not prove it"
@@ -330,7 +388,7 @@ partial def withoutCitedBinders {α : Type} (type : Expr) (k : Expr → MetaM α
         unless ← Meta.withReducible (Meta.isDefEq stated expected) do
           throwErrorAt stx[7] m!"`{proof}` does not state {citation.text}: its statement\
             {indentExpr stated}\nis not the cited result's{indentExpr expected}"
-  let proofId := Lean.mkIdent proof
+  let proofId := Lean.mkCIdent proof
   let clsId := Lean.mkIdent (`_root_ ++ cls)
   let instId := Lean.mkIdent (Name.mkSimple s!"{cls.toString.replace "." "_"}_by_{proof.getString!}")
   let value ← if citation.data then do
@@ -343,6 +401,6 @@ partial def withoutCitedBinders {α : Type} (type : Expr) (k : Expr → MetaM α
     else `(command| instance $instId:ident : $clsId := $value)
   elabPruning instId cmd
   if let some name ← DeclarationNames.declarationName? instId then
-    Cited.record (.discharged cls name)
+    Cited.record (.discharged cls name proof)
 
 end Arta.Theories

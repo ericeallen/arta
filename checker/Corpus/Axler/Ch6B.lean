@@ -14,8 +14,8 @@ namespace Corpus.Axler
 arta_book source Axler2024
 
 Throughout, let F be ℝ or ℂ
--- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
--- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
+-- LADR 1.1, p. 2: "we think of 𝐑 as a subset of 𝐂";
+-- with 1.6, p. 4: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
 Throughout, we think of ℝ as a subfield of F
 Throughout, let V be an inner product space over F
 
@@ -45,7 +45,7 @@ Theorem inner_orthonormal_combination
 Proof
   We claim that ∀ j, ⟪a j • e j, e k⟫ = if j = k then a k else 0
     Let j ∈ Fin m
-    We consider the cases of j = k
+    We consider the cases j = k and j ≠ k
     Case j = k
       Then ⟪a j • e j, e k⟫ = a k
         := by rw [inner_smul_first, ‹IsOrthonormal e› j k,
@@ -332,7 +332,7 @@ Theorem span_upTo_subset
 Proof
   We claim that ∀ j, upTo v k j ∈ span v
     Let j ∈ Fin n
-    We consider the cases of j ≤ k
+    We consider the cases j ≤ k and ¬ j ≤ k
     Case j ≤ k
       By 2.6, upTo v k j ∈ span v
         := by rw [upTo, ite_eq_left this]; exact (span_smallest v).2.1 j
@@ -443,7 +443,7 @@ Proof
     := by rw [upTo, ite_eq_right this]; exact (span_smallest (upTo p k)).1.2.2.1
   We claim that ∀ j : Fin n, upTo v k.castSucc j.castSucc ∈ span (upTo p k)
     Let j ∈ Fin n
-    We consider the cases of j ≤ k
+    We consider the cases j ≤ k and ¬ j ≤ k
     Case j ≤ k
       We have j.castSucc ≤ k.castSucc
         := this
@@ -464,7 +464,7 @@ Proof
     := (span_smallest (upTo v k.castSucc)).2.2 _ this ‹∀ j, upTo v k.castSucc j ∈ span (upTo p k)›
   We claim that ∀ j, upTo p k j ∈ span (upTo v k.castSucc)
     Let j ∈ Fin n
-    We consider the cases of j ≤ k
+    We consider the cases j ≤ k and ¬ j ≤ k
     Case j ≤ k
       We have j.castSucc ≤ k.castSucc
         := this

@@ -9,7 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 forms that Chapters 2, 6 and 7 define, and Chapter 6's side conditions decide which form a position
 admits. The reserved words, symbols and delimiters were checked against the engine's lexicon at
 private commit e739a5fbb, and the stop phrases against Arta Lean at private commit
-31dd5d414. The footnotes record most of the differences found so far.*
+31dd5d414. The footnotes record nearly all the differences found so far.*
 
 This appendix gives the concrete syntax of every sentence form
 ([Appendix A, §A.2](#a2-chapters-and-statements) to [Appendix A, §A.4](#a4-citations-and-justifications)),
@@ -44,7 +44,7 @@ The items of a chapter are those of [Chapter 7, §7.1](7-books-and-modules.md#71
 ```text
 statement   ::=  pre₁  …  preₖ  conclusion
 pre         ::=  Let groups  |  Suppose φ [, and call this h]
-groups      ::=  group₁ and … and groupₘ [be such that φ]
+groups      ::=  group₁ and … and groupₘ [[be] such that φ]
 group       ::=  x₁, …, xₙ : τ  |  x₁, …, xₙ ∈ S  |  x be N
 conclusion  ::=  Then φ  |  φ  |  Then the following hold: (ℓ₁) φ₁; …; (ℓₘ) φₘ
 standing    ::=  Throughout, let groups  |  Throughout, suppose φ
@@ -124,7 +124,7 @@ equation`, which mean `the equation above`.
 **Binders ([Chapter 6, §6.8](6-derived-forms.md#68-binders)), definitions ([Chapter 6, §6.9](6-derived-forms.md#69-definitions)) and suppositions ([Chapter 6, §6.10](6-derived-forms.md#610-suppositions)).**
 
 ```text
-s       ::=  Let x  |  Let pgroup₁ and … and pgroupₘ [be such that φ]
+s       ::=  Let x  |  Let pgroup₁ and … and pgroupₘ [[be] such that φ]
           |  Let x = t  |  Let x : τ = t          (Define for Let)
           |  Suppose φ₁ N₁, …, φₙ Nₙ
           |  Suppose for a contradiction [,] [that] φ N
@@ -150,7 +150,7 @@ D  ::=  : τ  |  ∈ S
 **Cases and induction ([Chapter 6, §6.12](6-derived-forms.md#612-cases-and-induction)).**
 
 ```text
-s  ::=  L W We consider the cases of φ  Case ψ₁ N {p̄₁}  Case ψ₂ N {p̄₂}
+s  ::=  L W We consider the cases ψ₁ and ψ₂  Case ψ₁ N {p̄₁}  Case ψ₂ N {p̄₂}
      |  L W We consider the cases ψ₁, …, ψₙ U := j  Case ψ₁ N {p̄₁}  …  Case ψₙ N {p̄ₙ}
      |  Q  In each case, {p̄}
      |  Q  Case ψ₁ N {p̄₁}  …  Case ψₖ N {p̄ₖ}  In each remaining case, {p̄}
@@ -160,8 +160,9 @@ s  ::=  L W We consider the cases of φ  Case ψ₁ N {p̄₁}  Case ψ₂ N {p�
      |  We use [strong] induction on the size [m] of e [, for every y₁, …, yₙ]  s̄
 ```
 
-Q is the first sentence of one of the first two forms, without its arms, and ψ₁, …, ψₖ are some of
-its cases. E names an induction principle, m is a variable, and s̄ is the rest of the block.
+In the first form ψ₂ is the negation of ψ₁, which is why it gives no reason. Q is the first
+sentence of one of the first two forms, without its arms, and ψ₁, …, ψₖ are some of its cases. E
+names an induction principle, m is a variable, and s̄ is the rest of the block.
 
 **Parts and frames ([Chapter 6, §6.13](6-derived-forms.md#613-parts-and-frames)).**
 
@@ -299,8 +300,9 @@ backslash, an unknown run of symbols such as `<->`, and the source characters of
     [Appendix A, §A.7](#a7-symbols-and-delimiters). As a chosen name both readers refuse only
     `this`, `ih`, ih followed by a variable name in scope, Lean's own keywords, and the words
     that a citation reads as words: the leads and reason words, `and`, `definition`, `assumption`,
-    `hypothesis` and `extensionality`. A theorem may bear any of these words but Lean's keywords, as
-    in `Theorem this`.
+    `hypothesis` and `extensionality`. But the manuscript reader accepts `this`, `ih` and
+    `assumption` after `Define`. A theorem may bear any of these words but Lean's keywords, as in
+    `Theorem this`.
 
 [^meanings]: Known nonconformance: in Arta Lean's book reader these symbols have the meaning that
     Lean gives them at the type it finds, and the page does not always show that type. A quotient of

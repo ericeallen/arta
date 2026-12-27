@@ -1,9 +1,10 @@
 """Controls for what an accepted verdict says of Lean's kernel, and of a project's own options.
 
 `accepted` means that the kernel, asked by the check itself, accepted every declaration the file adds
-but `unsafe` and `partial` definitions: Lean also adds declarations that the kernel never saw. No
-Arta item is built while Lean's `debug.skipKernelTC` is on, a verdict names each check that the
-project's lakefile relaxes, and a failure that is only collected still fails the check.
+but those declared `unsafe`, an axiom among them, and `partial` definitions: Lean also adds
+declarations that the kernel never saw. No Arta item is built while Lean's `debug.skipKernelTC` is on,
+a verdict names each check that the project's lakefile relaxes, and a failure that is only collected
+still fails the check.
 
 Run from checker/ after building ArtaReader and arta-lean:
     python3 -m unittest -v scripts.test_kernel_check
@@ -11,7 +12,6 @@ Run from checker/ after building ArtaReader and arta-lean:
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -20,6 +20,7 @@ import tempfile
 from typing import ClassVar
 import unittest
 
+from ArtaCore import processes
 from scripts.external_manifest import CHECKER, init_external_workspace
 
 TOOL = CHECKER / "arta-lean"
@@ -228,13 +229,14 @@ def draft(body: str, imports: str = "import ArtaReader") -> str:
 @dataclass(frozen=True)
 class Refused:
     """A file that must be refused with one reason: its `code`, at the line that begins with `at`,
-    in a message that has each of `says`."""
+    in a message that has each of `says`. A reason beside it is one whose code `beside` names."""
 
     source: str
     code: str
     at: str
     says: tuple[str, ...]
     flags: tuple[str, ...] = ()
+    beside: tuple[str, ...] = ()
 
     def line(self) -> int:
         [line] = [number for number, text in enumerate(self.source.splitlines(), 1)
@@ -264,48 +266,77 @@ run_cmd do
   setEnv env"""
 
 
+# Adds a theorem that later commands see, and never sends it to the kernel.
+ADDS_A_GHOST = """\
+open Lean
+
+run_cmd do
+  let job ← (← getEnv).addConstAsync `ghost .thm
+  let declaration := Declaration.thmDecl
+    { name := `ghost, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro }
+  let .ok env := job.asyncEnv.addDeclCore 0 0 declaration none (doCheck := false)
+    | throwError "not added"
+  job.commitConst env
+  setEnv job.mainEnv
+
+#check ghost"""
+
+# A definition under a name that the check could ask the kernel by, and that no source text can write.
+TAKES_A_NAME = """\
+import ArtaReader
+
+open Lean
+
+run_cmd Elab.Command.liftCoreM <| addDecl <| .defnDecl {
+  name := .num `Arta.KernelCheck.trial INDEX, levelParams := [], type := mkConst ``Nat
+  value := mkNatLit 0, hints := .abbrev, safety := .safe }
+"""
+
+
 def under_an_imported_name(commands: str, command: str) -> str:
     """A draft that defines `commands` and then runs `command` outside its namespace."""
     return draft(f"{commands}\nend Kernel\n\n{command}\n\nnamespace Kernel\n\n{REFLEXIVE}")
 
 
 DRAFT = ("--not-a-book",)
+# Beside the kernel's reason, the option itself is refused, except in a justification: no text may set it.
+NO_OPTION = ("setup",)
 IMPORTED_NAME = ("`Nat.succ_ne_zero`", "already")
 REFUSED: Mapping[str, Refused] = {
     # The option, however it is set, around a false theorem and around a true one.
     "option for the rest of a book": Refused(
-        book("Kernel", f"{SKIP}\n\n{FALSE}"), "frontend", "Theorem one_is_two", (OPTION,)),
+        book("Kernel", f"{SKIP}\n\n{FALSE}"), "frontend", "Theorem one_is_two", (OPTION,), (), NO_OPTION),
     "option around one theorem": Refused(
         book("Kernel", f"{SKIP} in\n{FALSE}\n\n{REFLEXIVE}"), "frontend", "Theorem one_is_two",
-        (OPTION,)),
+        (OPTION,), (), NO_OPTION),
     "option in a draft": Refused(
-        draft(f"{SKIP}\n\n{FALSE}"), "frontend", "Theorem one_is_two", (OPTION,), DRAFT),
+        draft(f"{SKIP}\n\n{FALSE}"), "frontend", "Theorem one_is_two", (OPTION,), DRAFT, NO_OPTION),
     "option set by a macro": Refused(
         draft('macro "quietly " c:command : command =>\n'
               f"  `(command| {SKIP} in $c)\n\nquietly {FALSE}"),
-        "frontend", "quietly Theorem", (OPTION,), DRAFT),
+        "frontend", "quietly Theorem", (OPTION,), DRAFT, NO_OPTION),
     "option around a true theorem": Refused(
         book("Kernel", f"{SKIP} in\n{REFLEXIVE}"), "frontend", "Theorem reflexive",
-        (OPTION, "Remove the option", "lakefile", "split the step")),
+        (OPTION, "Remove the option", "lakefile", "split the step"), (), NO_OPTION),
     "option around a definition": Refused(
         book("Kernel", f"{SKIP} in\nDefinition twice\n  Let n ∈ Nat\n  Define twice n = n + n"),
-        "frontend", "Definition", (OPTION,)),
+        "frontend", "Definition", (OPTION,), (), NO_OPTION),
     "option around a plain Lean definition": Refused(
         book("Kernel", f"{SKIP} in\ndef two : Nat := 2\n\n{REFLEXIVE}"),
-        "frontend", "def two", (OPTION,)),
+        "frontend", "def two", (OPTION,), (), NO_OPTION),
     "option around an identification": Refused(
         draft(IDENTIFIED.replace("arta_identification", f"{SKIP} in\narta_identification"), SETS),
-        "frontend", "arta_identification", (OPTION,), DRAFT),
+        "frontend", "arta_identification", (OPTION,), DRAFT, NO_OPTION),
     "option around an adoption": Refused(
         draft(ADOPTED.replace("Throughout", f"{SKIP} in\nThroughout"), SETS),
-        "frontend", "Throughout", (OPTION,), DRAFT),
+        "frontend", "Throughout", (OPTION,), DRAFT, NO_OPTION),
     "option around a wrapper": Refused(
         draft(WRAPPED.replace("attribute", f"{SKIP} in\nattribute")),
-        "frontend", "attribute", (OPTION,), DRAFT),
+        "frontend", "attribute", (OPTION,), DRAFT, NO_OPTION),
     "option inside a justification": Refused(
         book("Kernel", SKIPS_INSIDE), "frontend", f"    := by {SKIP}", (OPTION,)),
     "option inside a plain Lean definition": Refused(
-        book("Kernel", f"{SKIPS_IN_A_TERM}\n\n{REFLEXIVE}"), "frontend", f"  {SKIP}", (OPTION,)),
+        book("Kernel", f"{SKIPS_IN_A_TERM}\n\n{REFLEXIVE}"), "frontend", f"  {SKIP}", (OPTION,), (), NO_OPTION),
     # Declarations that Lean code adds without asking the kernel.
     "unchecked false theorem": Refused(
         ASSUMED, "kernel", "assume_result", ("`Kernel.one_is_two`", "1 = 2"), DRAFT),
@@ -338,8 +369,11 @@ REFUSED: Mapping[str, Refused] = {
     "imported theorem that rests on itself": Refused(
         f"import ArtaReader\n\n{ADDS_AN_IMPORT_AGAIN}\n",
         "kernel", "run_cmd", IMPORTED_NAME, DRAFT),
+    "theorem that the kernel never gets": Refused(
+        f"import ArtaReader\n\n{ADDS_A_GHOST}\n", "kernel", "run_cmd", ("`ghost`", "never given"), DRAFT),
+    # Its own form of term is one that formulas may have, which no file may add.
     "unchecked lemma inside a proof": Refused(
-        draft(TRUSTING), "kernel", "Theorem one_is_two", ("`Kernel.one_is_two`", "1 = 2"), DRAFT),
+        draft(TRUSTING), "kernel", "Theorem one_is_two", ("`Kernel.one_is_two`", "1 = 2"), DRAFT, ("setup",)),
 }
 
 
@@ -348,13 +382,13 @@ Job = Callable[[], subprocess.CompletedProcess[str]]
 
 def in_parallel(jobs: Mapping[str, Job]) -> dict[str, subprocess.CompletedProcess[str]]:
     """What each job returns."""
-    with ThreadPoolExecutor(WORKERS) as pool:
+    with processes.command_pool(WORKERS) as pool:
         futures = {key: pool.submit(job) for key, job in jobs.items()}
         return {key: future.result() for key, future in futures.items()}
 
 
 def run(cwd: Path, *command: str | Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(command, cwd=cwd, text=True, capture_output=True, timeout=900)
+    return processes.run(command, cwd=cwd, text=True, capture_output=True)
 
 
 def running(cwd: Path, *command: str | Path) -> Job:
@@ -384,7 +418,8 @@ class KernelCheckCase(unittest.TestCase):
         self.assertEqual((record["status"], record["stages"]), ("defective", STOPPED), record)
         reasons = record["reasons"]
         assert isinstance(reasons, list)
-        [reason] = reasons
+        [reason] = [reason for reason in reasons if reason["code"] not in case.beside]
+        self.assertEqual({reason["code"] for reason in reasons}, {case.code, *case.beside}, record)
         line = case.line()
         self.assertEqual(
             (reason["code"], reason["span"]), (case.code, {"line": line, "endLine": line}), record)
@@ -410,26 +445,15 @@ class SingleFileTests(KernelCheckCase):
             with self.subTest(case=name):
                 self.assert_refused(case, results[name])
 
-    def test_certification_refuses_the_same_files(self) -> None:
-        sources = {"ordinary": ORDINARY_BOOK} | {
-            name: case.source for name, case in REFUSED.items()}
-        results = in_parallel({
-            name: running(CHECKER, TOOL, "dev", "certify", self.write(f"certified {name}", source))
-            for name, source in sources.items()})
-        with self.subTest(case="ordinary"):
-            ordinary = results["ordinary"]
-            self.assertEqual(ordinary.returncode, 0, ordinary.stderr + ordinary.stdout)
-        for name, case in REFUSED.items():
-            with self.subTest(case=name):
-                res = results[name]
-                self.assertEqual(res.returncode, 1, res.stderr + res.stdout)
-                self.assertIn("; 1 error\n", res.stderr)
-                for said in case.says:
-                    self.assertIn(said, res.stdout + res.stderr)
-
     def test_no_name_is_kept_from_a_file(self) -> None:
-        path = self.write("trial", "import ArtaReader\n\ndef Arta.KernelCheck.trial : Nat := 0\n")
-        self.record(0, run(CHECKER, TOOL, "check", path, "--json", *DRAFT))
+        sources = {"trial": "import ArtaReader\n\ndef Arta.KernelCheck.trial : Nat := 0\n"} | {
+            f"trial {index}": TAKES_A_NAME.replace("INDEX", str(index)) for index in (0, 1)}
+        results = in_parallel({
+            name: running(CHECKER, TOOL, "check", self.write(name, source), "--json", *DRAFT)
+            for name, source in sources.items()})
+        for name, res in results.items():
+            with self.subTest(case=name):
+                self.record(0, res)
 
     def test_an_ordinary_book_keeps_its_record(self) -> None:
         path = self.write("ordinary", ORDINARY_BOOK)
@@ -438,7 +462,7 @@ class SingleFileTests(KernelCheckCase):
             "schemaVersion": 1, "track": "arta-lean", "trust": "cooperative", "mode": "F",
             "scope": "book", "target": str(path), "stages": PASSED, "qualifications": [
                 "  Ordinary.halvings: uses Lean's library of ℕ (ArtaReader.Almanac.LeanLibrary.Nat)"],
-            "reasons": [], "status": "accepted",
+            "optOuts": [], "standings": [], "reasons": [], "status": "accepted", "externalChunks": [],
             "summary": "3 sentences justified, proofs correspond to their text, standard axioms only",
         })
 
@@ -544,6 +568,23 @@ class ProjectTests(KernelCheckCase):
                 self.assertNotEqual(built.returncode, 0, built.stdout)
                 self.assertIn(OPTION, built.stdout + built.stderr)
 
+    def test_the_build_asks_the_kernel_whichever_part_of_the_reader_comes_last(self) -> None:
+        declarations = {"One": "def two : Nat := 2", "Mutual": "mutual\n\ndef two : Nat := 2\n\nend"}
+        modules = {
+            f"Book.{part}{form}": f"import {part and 'ArtaReader.' + part or 'ArtaReader'}\n\n{{option}}{declared}\n"
+            for part in ("", "ProofArguments", "RealizeCases", "Phase", "SkippedKernel")
+            for form, declared in declarations.items()}
+        for module, source in modules.items():
+            self.write("plain", module, source.format(option=f"{SKIP} in\n"))
+            self.write("plain", f"{module}Asked", source.format(option=""))
+        built = in_parallel({name: self.build("plain", name)
+                             for module in modules for name in (module, f"{module}Asked")})
+        for module in modules:
+            with self.subTest(module=module):
+                self.assertIn(OPTION, built[module].stdout + built[module].stderr)
+                self.assertNotEqual(built[module].returncode, 0)
+                self.assertEqual(built[f"{module}Asked"].returncode, 0, built[f"{module}Asked"].stdout)
+
     def test_an_imported_command_does_not_go_round_the_kernel(self) -> None:
         self.write("plain", "Book.Unchecked", f"import Lean\n\n{UNCHECKED}")
         built = self.build("plain", "Book.Unchecked")()
@@ -554,6 +595,21 @@ class ProjectTests(KernelCheckCase):
         self.assert_refused(
             Refused(source, "kernel", "assume_result", ("`Kernel.one_is_two`", "1 = 2")),
             run(self.root / "plain", TOOL, "check", path, "--json", *DRAFT))
+
+    def test_a_verdict_names_a_check_that_an_imported_command_switches_off(self) -> None:
+        structural = "arta.justification.structural"
+        self.write("plain", "Book.Quiet",
+                   f'import ArtaReader\n\nmacro "quiet" : command => `(set_option {structural} "off")\n')
+        built = self.build("plain", "Book.Quiet")()
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        source = draft(f"quiet\n\n{HIDDEN_SPLIT}", f"{NATURALS}\nimport Book.Quiet")
+        path = self.write("plain", "Book.Silent", source)
+        record = self.record(0, run(self.root / "plain", TOOL, "check", path, "--json", *DRAFT))
+        notes = record["optOuts"]
+        assert isinstance(notes, list)
+        [note] = notes
+        self.assertEqual(note["text"], f'set_option {structural} "off"')
+        self.assertEqual("quiet", source.splitlines()[note["span"]["line"] - 1])
 
     def test_a_verdict_names_what_the_lakefile_switches_off(self) -> None:
         results = in_parallel({

@@ -67,6 +67,15 @@ private def rawRefs (src : Source) (site : Syntax) (proof : Expr) : TermElabM (A
       refs := refs.push (reference span (if name == `this then "this" else "label") (localTarget d.fvarId))
   return refs
 
+/-- Whether a justification body term is a tactic block (`by ...`), tested at its root. -/
+def isTacticJustificationBody (body : Syntax) : Bool :=
+  body.isOfKind ``Lean.Parser.Term.byTactic
+
+/-- Whether an `Arta.justification` syntax node (`:= body`) has a tactic block as its root body,
+sharing the body extraction with `Arta.justificationTerm` and the root test with `justify`. -/
+def justificationIsTactic (jStx : Syntax) : Bool :=
+  (Arta.justificationTerm (mkNullNode #[jStx])).any isTacticJustificationBody
+
 private def justify (src : Source) (node : Node) (claim proof : Expr) (site : Option Syntax)
     (items : Array CitationOrigin := #[]) (hence := false) (extra : Array FVarId := #[])
     (form? : Option Json := none) : TermElabM Node := do
@@ -76,7 +85,7 @@ private def justify (src : Source) (node : Node) (claim proof : Expr) (site : Op
   let span ← site.mapM src.span
   let form ← if let some form := form? then pure form
     else if let some stx := site then do
-      if stx.isOfKind ``Lean.Parser.Term.byTactic then
+      if isTacticJustificationBody stx then
         pure (json% {"tactic": $span})
       else
         let raw ← src.reading (← src.span stx) proof (some claim) true
@@ -95,6 +104,15 @@ private def snapshot (w : WalkRecord) (s : Syntax) : TermElabM Snapshot := do
   let some snap := w.snapshots.find? fun snap => !snap.replayed && sameSite snap.sentence s
     | throwErrorAt s "no checked snapshot for {s.getKind}"
   return snap
+
+/-- What the text writes at `site`, as the validator read it there, having compared it with
+`proved`, the proof's own proposition. The proof may spell it another way, as `¬ a = b` where the
+text has `a ≠ b`; it gives only the universe levels the text leaves open. -/
+private def writtenAt (w : WalkRecord) (site : Syntax) (proved : Expr) : TermElabM Expr := do
+  let some read := w.elaborations.find? (sameSite ·.stx site)
+    | throwErrorAt site "the validator did not read this formula"
+  if read.expr.hasLevelMVar then discard <| isDefEq read.expr proved
+  instantiateMVars read.expr
 
 private def added (w : WalkRecord) (before after : LocalContext) : Array LocalDecl :=
   ((variablesOf w after).filter (!before.contains ·)).map after.get!
@@ -173,7 +191,7 @@ private def citedWords (s : Syntax) : Array CitationOrigin :=
 private def claims (src : Source) (w : WalkRecord) (s chain : Syntax) (term goal : Expr)
     (node : Node) : TermElabM (Array Node) := do
   let links ← textLinks chain
-  if (rangeNode? chain).isSome || links.any (fun l => l.since?.isSome || l.witness?.isSome ||
+  if !(rangesOf chain).isEmpty || links.any (fun l => l.since?.isSome || l.witness?.isSome ||
       l.ending.any (fun e => e.2 != .desired &&
         !(e.2 == .contradiction && (endingContradicts e.1).isEmpty))) then
     unobserved s
@@ -420,19 +438,16 @@ private partial def walk (src : Source) (w : WalkRecord) (items : Array Syntax)
         goalIn := ← src.term snap.goal, introduces := intro}
       if move.isOfKind ``Arta.casesSentence || move.isOfKind ``Arta.enumeratedCases then
         if let some a := ruleArgs? term ``Arta.Rule.disjunctionCases 4 then
-          let listed := move.isOfKind ``Arta.enumeratedCases
-          unless arms.size == 2 && (listed || move[6].getNumArgs == 0) do unobserved move
+          unless arms.size == 2 && move.isOfKind ``Arta.enumeratedCases do unobserved move
           let majorGoal := a[0]!.consumeMData
           unless majorGoal.isAppOfArity ``Or 2 do unobserved move
           let major := #[majorGoal.appFn!.appArg!, majorGoal.appArg!]
-          let formulas := if listed then listedCases move else #[move[5]]
-          if listed then
-            unless formulas.size == 2 do unobserved move
-          else
-            unless formulas.size == 1 && a[1]!.consumeMData.isAppOf ``Classical.em do unobserved move
+          let formulas := listedCases move
+          unless formulas.size == 2 do unobserved move
           let mut readings := #[]
           for t in formulas, prop in major do
-            readings := readings.push (← src.reading (← src.span t) prop (some (mkSort .zero)))
+            readings := readings.push
+              (← src.reading (← src.span t) (← writtenAt w t prop) (some (mkSort .zero)))
           let regions ← armSpans src arms spans[i+arms.size]!.stop
           let mut children := #[]
           for arm in arms, region in regions do
@@ -444,7 +459,7 @@ private partial def walk (src : Source) (w : WalkRecord) (items : Array Syntax)
             let branch ← snapshot w first
             let addedDecls := added w snap.lctx branch.lctx
             let some armDecl := addedDecls[0]? | throwErrorAt arm "missing case arm hypothesis"
-            let armProp := resolved.disjunct?.getD armDecl.type
+            let armProp ← writtenAt w arm[2][0] (resolved.disjunct?.getD armDecl.type)
             readings := readings.push (← src.reading (← src.span arm[2][0]) armProp (some (mkSort .zero)))
             let bs ← declarations src branch.lctx addedDecls
             let body ← walk src w nested (some region)
@@ -456,11 +471,10 @@ private partial def walk (src : Source) (w : WalkRecord) (items : Array Syntax)
           let casesNode : Node := { node with
             span := ⟨span.start, spans[i+arms.size]!.stop⟩,
             headSpan := ⟨span.start, spans[i+1]!.start⟩,
-            form := derived "6.12" (if listed then 2 else 1),
+            form := derived "6.12" (if (unjustifiedPair? move).isNone then 2 else 1),
             rule := some "cases", readings, children }
-          let justSite := if listed then justificationTerm move[7] else none
-          let cited := if listed then (citedTerms move[6]).map fun c => { written := c, resolved := c } else #[]
-          return #[← justify src casesNode a[0]! a[1]! justSite cited]
+          let cited := (citedTerms move[6]).map fun c => { written := c, resolved := c }
+          return #[← justify src casesNode a[0]! a[1]! (justificationTerm move[7]) cited]
         unless move.isOfKind ``Arta.casesSentence && !arms.isEmpty && move[6].getNumArgs == 0 &&
             (ruleArgs? term ``Arta.Rule.casesOf 4).isSome do unobserved move
         let [subject] := (w.elaborations.filter (fun e => sameSite e.stx move[5])).toList

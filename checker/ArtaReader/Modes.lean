@@ -32,6 +32,69 @@ namespace Arta
 
 open Lean
 
+/-! ## A check that is relaxed says so
+
+A text can set an option in more ways than anyone can list: `set_option`, a macro, an elaborator of its
+own, the project's lakefile. Only the check that reads the option sees them all. So each check reads its
+option through `checkOption`, which writes down a value other than the default, and `arta-lean check` names
+what was written down with its verdict. -/
+
+/-- A check that was read with its option away from the default, where the check may pass what it refuses
+at the default. -/
+structure Relaxed where
+  option : Name
+  /-- The option's value, as `set_option` writes it. -/
+  value : String
+  /-- The first byte, in the file as Lean reads it, of the text that the check was reading, and the byte after
+  its last. -/
+  start : Nat
+  stop : Nat
+  deriving BEq, Hashable, Inhabited
+
+/-- What each check that was read with its option away from the default wrote down, while `arta-lean` reads
+a file to decide on it. -/
+initialize relaxedChecks : IO.Ref (Option (Std.HashSet Relaxed)) ← IO.mkRef none
+
+/-- The option's value `value`, as `set_option` writes it. -/
+def optionText : DataValue → String
+  | .ofString text => text.quote
+  | value => toString value
+
+/-- Write down that a check read `ref` with its option `option` at `value`, which relaxes it
+(`relaxedChecks`). A text without a character, as the end of a file, has nothing to check. -/
+def relaxes {α : Type} [KVMap.Value α] (option : Lean.Option α) (value : α) (ref : Syntax) : BaseIO Unit := do
+  let (start?, stop?) := (ref.getPos?, ref.getTailPos?)
+  if start?.isSome && start? == stop? then return
+  relaxedChecks.modify (·.map (·.insert {
+    option := option.name, value := optionText (KVMap.Value.toDataValue value)
+    start := (start?.getD 0).byteIdx, stop := (stop?.getD 0).byteIdx }))
+
+/-- The value that `options` give the option of a check that is reading `ref`. A value other than the default
+is written down (`relaxes`). -/
+def checkOption {α : Type} [KVMap.Value α] [BEq α] (option : Lean.Option α) (options : Options)
+    (ref : Syntax) : BaseIO α := do
+  let value := option.get options
+  unless value == option.defValue do relaxes option value ref
+  return value
+
+/-- Whether the check of `option` is on where it reads `ref`: at `error`, the default, or at any other value
+but `off`, which is an error of its own, so that a misspelled value cannot turn a check off. -/
+def checkMode (option : Lean.Option String) (options : Options) (ref : Syntax) :
+    BaseIO (Except String Bool) := do
+  match ← checkOption option options ref with
+  | "error" => return .ok true
+  | "off" => return .ok false
+  | other => return .error s!"unknown {option.name} value `{other}`; use error or off"
+
+/-- Whether the check of `option` is on here (`checkMode`). -/
+def checkIsOn {m : Type → Type} [Monad m] [MonadOptions m] [MonadError m] [MonadLiftT BaseIO m]
+    (option : Lean.Option String) : m Bool := do
+  match ← checkMode option (← getOptions) (← getRef) with
+  | .ok on => return on
+  | .error why => throwError why
+
+/-! ## Collecting failures -/
+
 register_option arta.collectFailures : Bool := {
   defValue := false
   descr := "report each failure of a text as a warning marked [collected], so that one build \
@@ -55,6 +118,11 @@ def deciding (env : Environment) : Environment :=
 on a file (`deciding`), wherever the option is set. -/
 def collecting (env : Environment) (options : Options) : Bool :=
   arta.collectFailures.get options && !decidingExt.getState env
+
+/-- `options` without collecting failures: for a text read or elaborated as a trial, whose warnings
+are lost, so that what fails in it must fail there. -/
+def withoutCollecting (options : Options) : Options :=
+  arta.collectFailures.set options false
 
 /-- `message`, marked as a failure collected rather than reported as an error. -/
 def collectedMessage (message : MessageData) : MessageData :=
@@ -121,8 +189,9 @@ def phaseOf? (options : Options) : Option Phase :=
   Phase.ofName? (arta.phase.get options)
 
 /-- The phase the module declares; a value that names none is an error. -/
-def currentPhase {m : Type → Type} [Monad m] [MonadOptions m] [MonadError m] : m Phase := do
-  let value := arta.phase.get (← getOptions)
+def currentPhase {m : Type → Type} [Monad m] [MonadOptions m] [MonadError m] [MonadLiftT BaseIO m] :
+    m Phase := do
+  let value ← checkOption arta.phase (← getOptions) (← getRef)
   match Phase.ofName? value with
   | some phase => return phase
   | none => throwError (unknownPhaseMessage value)
@@ -135,8 +204,10 @@ def admitsObligations (options : Options) : Bool :=
 
 /-- Whether obligations are admitted here (`admitsObligations`); a phase that names none is an
 error. -/
-def obligationsAdmitted {m : Type → Type} [Monad m] [MonadOptions m] [MonadError m] : m Bool := do
+def obligationsAdmitted {m : Type → Type} [Monad m] [MonadOptions m] [MonadError m]
+    [MonadLiftT BaseIO m] : m Bool := do
   discard currentPhase
+  discard <| checkOption arta.admitObligations (← getOptions) (← getRef)
   return admitsObligations (← getOptions)
 
 /-- The linters of the tactics a proof runs, which flag each tactic of a justification never

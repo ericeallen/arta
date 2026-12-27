@@ -1043,11 +1043,11 @@ Part (a) of the outline theorem ($T2$) locates a subterm of $e$ at each proof or
 
 Part (c) applies at the obligation that *owns* a closer call ([`ObligationOwnsCloser`](../metatheory/Arta/OutlineCloser.lean#L145)). From [O-Just](#o-just) one reaches [J-Closer](#j-closer) directly or through [J-App](#j-app), [J-Tuple](#j-tuple), [A-Closer](#a-closer) and [A-Just](#a-just). Ownership stops at a block. For example, the call to `rw` on line 21 of [Figure 1](#figure-1-bessels-proof-text) belongs to the obligation for link $`b_1`$ inside the block. Form the restriction of [Section 4.3](#43-closers) with the owner's telescope and the call's own expected formula. Every fact free in the returned term belongs to the restricted telescope, and every result it mentions belongs to the restricted signature. Each fact free in a bracketed reading occurs free in the returned term. Each result $`r\notin\Sigma_0`$ that occurs in a bracketed reading must also occur as a constant in the returned term. These bounds use only the scoping of free variables and constants (H1). Neither (b) nor (c) requires `Setup`. [`T2`](../metatheory/Arta/Metatheory.lean#L31)
 
-[Appendix A](#a-the-host-assumptions) states the host assumptions. The mechanization also assumes that typing and equality ignore equation marks and that a typed term and its type have no dangling bound indices. Of the two H6 checks on argument origins in [Section 5](#5-the-checker-and-leans-kernel), the optional extension `FullHost` specifies the one on non-instance proof arguments. The library's restriction on instance resolution is a separate checker obligation. Both metatheorems quantify over `Host`.
+[Appendix A](#a-the-host-assumptions) states the host assumptions. The mechanization also assumes that typing and equality ignore equation marks on assumptions and that a typed term and its type have no dangling bound indices. Of the two H6 checks on argument origins in [Section 5](#5-the-checker-and-leans-kernel), the optional extension `FullHost` specifies the one on non-instance proof arguments. The library's restriction on instance resolution is a separate checker obligation. Both metatheorems quantify over `Host`.
 
 The library registers single-constructor types and eliminators one universe instance at a time. It must also ensure that each member of $`\mathrm{eqn}(f)`$ is a declared result mentioning $f$, and that the four rule constants belong to $`\Sigma_0`$. Finally, the checker must verify the marks in the starting telescope. Each must be on a fact stating the equation of the earlier definition it names. [Section 4.1](#41-reasons-and-the-occurrence-test) · [Reading and setup](#reading-and-setup) · [Scope of the mechanization](../metatheory/METATHEORY-LIMITS.md)
 
-Soundness establishes a typing judgment of $H$. Appendix A gives the status of its assumptions for Lean. Its clauses on equation marks contradict one another, so no $H$ meets them, and until they are repaired in v0.4.3 soundness and part (a) of the outline theorem say nothing about Lean. No verdict rests on them: for a particular proof in Lean, the checker submits the assembled term to Lean's kernel. [Host assumptions](#a-the-host-assumptions)
+Soundness establishes a typing judgment of $H$. Appendix A gives the status of its assumptions for Lean. No verdict rests on them: for a particular proof in Lean, the checker submits the assembled term to Lean's kernel. [Host assumptions](#a-the-host-assumptions)
 
 ### What is not here
 
@@ -1069,27 +1069,27 @@ We currently prove soundness and the outline theorem in Lean. A future goal is m
 
 | Label | Fields in Lean | What is known of Lean |
 | --- | --- | --- |
-| P0 | [`typing`](../metatheory/Arta/Host.lean#L174), [`P0_const`](../metatheory/Arta/Host.lean#L187), [`P0_var`](../metatheory/Arta/Host.lean#L190), [`P0_app`](../metatheory/Arta/Host.lean#L192), [`P0_lam`](../metatheory/Arta/Host.lean#L194), [`P0_let`](../metatheory/Arta/Host.lean#L197), [`P0_piProp`](../metatheory/Arta/Host.lean#L200) | Assumed |
-| H1 | [`H1_free`](../metatheory/Arta/Host.lean#L203), [`H1_const`](../metatheory/Arta/Host.lean#L205), [`H1_bound`](../metatheory/Arta/Host.lean#L207), [`H1_level`](../metatheory/Arta/Host.lean#L209) | Assumed |
-| H2 | [`H2_type`](../metatheory/Arta/Host.lean#L211), [`H2_equal`](../metatheory/Arta/Host.lean#L213), [`H2_sigType`](../metatheory/Arta/Host.lean#L215) | Assumed |
-| H3 | [`H3_type`](../metatheory/Arta/Host.lean#L218), [`H3_equal`](../metatheory/Arta/Host.lean#L221), [`H3_wf`](../metatheory/Arta/Host.lean#L224) | Assumed |
-| X1 | [`X1`](../metatheory/Arta/Host.lean#L269) | Assumed |
-| H4 | [`equal`](../metatheory/Arta/Host.lean#L176), [`equal_typed`](../metatheory/Arta/Host.lean#L227), [`H4_refl`](../metatheory/Arta/Host.lean#L229), [`H4_symm`](../metatheory/Arta/Host.lean#L231), [`H4_trans`](../metatheory/Arta/Host.lean#L233), [`H4_beta`](../metatheory/Arta/Host.lean#L235), [`H4_let`](../metatheory/Arta/Host.lean#L237), [`H4_local`](../metatheory/Arta/Host.lean#L239), [`H4_const`](../metatheory/Arta/Host.lean#L243), [`H4_congr`](../metatheory/Arta/Host.lean#L246) | Assumed |
-| H4a | [`H4a`](../metatheory/Arta/Host.lean#L249) | Assumed |
-| H4b | [`H4b`](../metatheory/Arta/Host.lean#L251) | Rests on unique typing, Conjecture 7 of [[2]](#ref-2) |
-| H5 | [`whnf`](../metatheory/Arta/Host.lean#L253), [`H5`](../metatheory/Arta/Host.lean#L255) | Assumed |
-| H6 | [`ReaderState`](../metatheory/Arta/Host.lean#L257), [`OpenNames`](../metatheory/Arta/Host.lean#L259), [`read`](../metatheory/Arta/Host.lean#L261), [`H6_expected`](../metatheory/Arta/Host.lean#L263), [`H6_infer`](../metatheory/Arta/Host.lean#L265), [`statedTree`](../metatheory/Arta/Host.lean#L267) | Assumed |
-| X2 | [`X2_pi`](../metatheory/Arta/Host.lean#L272), [`X2_let`](../metatheory/Arta/Host.lean#L277), [`X2_spine`](../metatheory/Arta/Host.lean#L281) | Assumed |
-| X3 | [`X3_type`](../metatheory/Arta/Host.lean#L286) | Conjecture 10 of [[2]](#ref-2) |
-| X4 | [`X4`](../metatheory/Arta/Host.lean#L289) | Assumed |
-| X5 | [`X5`](../metatheory/Arta/Host.lean#L292) | Assumed |
-| Marks | [`marks_type`](../metatheory/Arta/Host.lean#L179), [`marks_equal`](../metatheory/Arta/Host.lean#L183) | Assumed |
+| P0 | [`typing`](../metatheory/Arta/Host.lean#L190), [`P0_const`](../metatheory/Arta/Host.lean#L201), [`P0_var`](../metatheory/Arta/Host.lean#L204), [`P0_app`](../metatheory/Arta/Host.lean#L206), [`P0_lam`](../metatheory/Arta/Host.lean#L208), [`P0_let`](../metatheory/Arta/Host.lean#L211), [`P0_piProp`](../metatheory/Arta/Host.lean#L214) | Assumed |
+| H1 | [`H1_free`](../metatheory/Arta/Host.lean#L217), [`H1_const`](../metatheory/Arta/Host.lean#L219), [`H1_bound`](../metatheory/Arta/Host.lean#L221), [`H1_level`](../metatheory/Arta/Host.lean#L223) | Assumed |
+| H2 | [`H2_type`](../metatheory/Arta/Host.lean#L225), [`H2_equal`](../metatheory/Arta/Host.lean#L227), [`H2_sigType`](../metatheory/Arta/Host.lean#L229) | Assumed |
+| H3 | [`H3_type`](../metatheory/Arta/Host.lean#L232), [`H3_equal`](../metatheory/Arta/Host.lean#L235), [`H3_wf`](../metatheory/Arta/Host.lean#L238) | Assumed |
+| X1 | [`X1`](../metatheory/Arta/Host.lean#L283) | Assumed |
+| H4 | [`equal`](../metatheory/Arta/Host.lean#L192), [`equal_typed`](../metatheory/Arta/Host.lean#L241), [`H4_refl`](../metatheory/Arta/Host.lean#L243), [`H4_symm`](../metatheory/Arta/Host.lean#L245), [`H4_trans`](../metatheory/Arta/Host.lean#L247), [`H4_beta`](../metatheory/Arta/Host.lean#L249), [`H4_let`](../metatheory/Arta/Host.lean#L251), [`H4_local`](../metatheory/Arta/Host.lean#L253), [`H4_const`](../metatheory/Arta/Host.lean#L257), [`H4_congr`](../metatheory/Arta/Host.lean#L260) | Assumed |
+| H4a | [`H4a`](../metatheory/Arta/Host.lean#L263) | Assumed |
+| H4b | [`H4b`](../metatheory/Arta/Host.lean#L265) | Rests on unique typing, Conjecture 7 of [[2]](#ref-2) |
+| H5 | [`whnf`](../metatheory/Arta/Host.lean#L267), [`H5`](../metatheory/Arta/Host.lean#L269) | Assumed |
+| H6 | [`ReaderState`](../metatheory/Arta/Host.lean#L271), [`OpenNames`](../metatheory/Arta/Host.lean#L273), [`read`](../metatheory/Arta/Host.lean#L275), [`H6_expected`](../metatheory/Arta/Host.lean#L277), [`H6_infer`](../metatheory/Arta/Host.lean#L279), [`statedTree`](../metatheory/Arta/Host.lean#L281) | Assumed |
+| X2 | [`X2_pi`](../metatheory/Arta/Host.lean#L286), [`X2_let`](../metatheory/Arta/Host.lean#L291), [`X2_spine`](../metatheory/Arta/Host.lean#L295) | Assumed |
+| X3 | [`X3_type`](../metatheory/Arta/Host.lean#L300) | Conjecture 10 of [[2]](#ref-2) |
+| X4 | [`X4`](../metatheory/Arta/Host.lean#L303) | Assumed |
+| X5 | [`X5`](../metatheory/Arta/Host.lean#L306) | Assumed |
+| Marks | [`marks_type`](../metatheory/Arta/Host.lean#L195), [`marks_equal`](../metatheory/Arta/Host.lean#L198) | Assumed |
 
 We state constant lookup (`P0_const`), scoping of levels in a term and its type (`H1_level`), and transparent unfolding (`H4_const`) in the item's universe context $U$. An earlier statement admitted a one-parameter constant instantiated at index $U$. The instance has the right arity, but Lean rejects it because the universe parameter at that index is undeclared. [Lean4Lean, Section 2.3](#ref-2) · [The Lean Language Reference](#ref-6)
 
-The theorem [`Host.H6_wf`](../metatheory/Arta/Host.lean#L352) derives two consequences of a successful reading from the reader's typing judgments and X1. The telescope is well formed, and any supplied expected type has a sort.
+The theorem [`Host.H6_wf`](../metatheory/Arta/Host.lean#L366) derives two consequences of a successful reading from the reader's typing judgments and X1. The telescope is well formed, and any supplied expected type has a sort.
 
-#### [Host](../metatheory/Arta/Host.lean#L172)
+#### [Host](../metatheory/Arta/Host.lean#L188)
 
 <!-- BEGIN GENERATED generated/host.md#Host -->
 
@@ -1099,8 +1099,8 @@ The host supplies typing, equality, reduction and reading. Its contracts are the
 | --- | --- | --- | --- |
 | P0 | `typing` | `Signature → Nat → Telescope → Term → Term → Prop` | P0. Σ; U; Γ ⊢ a : A is the host typing judgment. |
 | H4 | `equal` | `Signature → Nat → Telescope → Term → Term → Prop` | H4. Σ; U; Γ ⊢ a ≡ b is the host equality judgment. |
-| Marks | `marks_type` | `∀ (Σ : Signature), ∀ (U : Nat), ∀ (Γ : Telescope), ∀ (a : Term), ∀ (A : Term), ∀ (Γ' : Telescope), List.map   (fun e => { name := e.name, type := e.type, value := e.value, equationFor := none }) Γ = List.map   (fun e => { name := e.name, type := e.type, value := e.value, equationFor := none })   Γ' → (Σ; U; Γ ⊢ a : A) ↔ (Σ; U; Γ' ⊢ a : A)` | Marks. Erasing equation marks preserves host typing. |
-| Marks | `marks_equal` | `∀ (Σ : Signature), ∀ (U : Nat), ∀ (Γ : Telescope), ∀ (a : Term), ∀ (b : Term), ∀ (Γ' : Telescope), List.map   (fun e => { name := e.name, type := e.type, value := e.value, equationFor := none }) Γ = List.map   (fun e => { name := e.name, type := e.type, value := e.value, equationFor := none })   Γ' → (Σ; U; Γ ⊢ a ≡ b) ↔ (Σ; U; Γ' ⊢ a ≡ b)` | Marks. Erasing equation marks preserves host equality. |
+| Marks | `marks_type` | `∀ (Σ : Signature), ∀ (U : Nat), ∀ (Γ : Telescope), ∀ (a : Term), ∀ (A : Term), ∀ (Γ' : Telescope), List.map Entry.unmark Γ = List.map Entry.unmark Γ' → (Σ; U; Γ ⊢ a : A) ↔ (Σ; U; Γ' ⊢ a : A)` | Marks. Erasing equation marks on assumptions preserves host typing. |
+| Marks | `marks_equal` | `∀ (Σ : Signature), ∀ (U : Nat), ∀ (Γ : Telescope), ∀ (a : Term), ∀ (b : Term), ∀ (Γ' : Telescope), List.map Entry.unmark Γ = List.map Entry.unmark Γ' → (Σ; U; Γ ⊢ a ≡ b) ↔ (Σ; U; Γ' ⊢ a ≡ b)` | Marks. Erasing equation marks on assumptions preserves host equality. |
 | P0 | `P0_const` | `∀ (Σ : Signature), ∀ (U : Nat), ∀ (Γ : Telescope), ∀ (c : Name), ∀ (us : List Level), ∀ (A : Term), WFsig(Σ) → WFtel(Σ; U; Γ) → Declared Σ U c us A → Σ; U; Γ ⊢ c.⟨us⟩ : A` | P0. A declared constant has its instantiated type in a well-formed telescope. |
 | P0 | `P0_var` | `∀ (Σ : Signature), ∀ (U : Nat), ∀ (Γ : Telescope), ∀ (e : Entry), ∀ (x : Name), WFtel(Σ; U; Γ) → e ∈ Γ → e.name = x → Σ; U; Γ ⊢ x : e.type` | P0. A local name has the type recorded in its telescope entry. |
 | P0 | `P0_app` | `∀ (Σ : Signature), ∀ (U : Nat), ∀ (Γ : Telescope), ∀ (f : Term), ∀ (A : Term), ∀ (B : Term), ∀ (a : Term), (Σ; U; Γ ⊢ f : Π y : A · B) → (Σ; U; Γ ⊢ a : A) → Σ; U; Γ ⊢ f a : B[a/y]` | P0. Application substitutes the argument in the codomain. |
@@ -1148,7 +1148,7 @@ The host supplies typing, equality, reduction and reading. Its contracts are the
 
 ### Table 3. Additional host and signature fields
 
-#### [FullHost](../metatheory/Arta/Host.lean#L298)
+#### [FullHost](../metatheory/Arta/Host.lean#L312)
 
 <!-- BEGIN GENERATED generated/host.md#FullHost -->
 
@@ -1169,9 +1169,9 @@ FullHost also requires the appendix's equality clauses for signature weakening a
 
 <!-- END GENERATED -->
 
-`FullHost` adds equality under signature weakening ([`H2_sigEqual`](../metatheory/Arta/Host.lean#L300)) and telescope strengthening ([`X3_equal`](../metatheory/Arta/Host.lean#L310)). For a stated reading, [`nonInstanceProofArgument`](../metatheory/Arta/Host.lean#L303) identifies the proof arguments outside instance positions, and [`H6_proofArgument`](../metatheory/Arta/Host.lean#L306) requires each such argument to be a fact of the telescope at its exact formula.
+`FullHost` adds equality under signature weakening ([`H2_sigEqual`](../metatheory/Arta/Host.lean#L314)) and telescope strengthening ([`X3_equal`](../metatheory/Arta/Host.lean#L324)). For a stated reading, [`nonInstanceProofArgument`](../metatheory/Arta/Host.lean#L317) identifies the proof arguments outside instance positions, and [`H6_proofArgument`](../metatheory/Arta/Host.lean#L320) requires each such argument to be a fact of the telescope at its exact formula.
 
-The remaining fields govern declaration blocks ([`acceptsBlock`](../metatheory/Arta/Host.lean#L315), [`H7`](../metatheory/Arta/Host.lean#L318)) and realizations ([`realizationUnits`](../metatheory/Arta/Host.lean#L324), [`realizationFixed`](../metatheory/Arta/Host.lean#L326), [`H8_type`](../metatheory/Arta/Host.lean#L328), [`H8_equal`](../metatheory/Arta/Host.lean#L332)).
+The remaining fields govern declaration blocks ([`acceptsBlock`](../metatheory/Arta/Host.lean#L329), [`H7`](../metatheory/Arta/Host.lean#L332)) and realizations ([`realizationUnits`](../metatheory/Arta/Host.lean#L338), [`realizationFixed`](../metatheory/Arta/Host.lean#L340), [`H8_type`](../metatheory/Arta/Host.lean#L342), [`H8_equal`](../metatheory/Arta/Host.lean#L346)).
 
 #### [Setup](../metatheory/Arta/Rules.lean#L10)
 
@@ -1227,7 +1227,7 @@ Checking the host assumptions against Lean4Lean’s declarative formalization ex
 
 Unique typing, which would give H4b, remains open for Lean, as does telescope strengthening (X3). Section 2.5 of Carneiro’s *Lean4Lean* (TYPES 2025) gives unique typing as Conjecture 7 and strengthening as Conjecture 10, with the typed form in Corollary 11(2).
 
-X4 also remains open for closed subsignatures with bodyless opaque entries. The Prop clause of X2(a), application generation X2(c) and substitution into a let type X5 remain assumptions. H6 is a reader contract. Kernel checks address typing and scoping, while proof arguments and instance selection require reader checks.
+The equality judgment hides its common type. Conversion (H4a) and transitivity (H4_trans) in this form, and beta reduction from a typed application (H4_beta), remain conditional. X4 also remains open for closed subsignatures with bodyless opaque entries. The Prop clause of X2(a), application generation X2(c) and substitution into a let type X5 remain assumptions. H6 is a reader contract. Kernel checks address typing and scoping, while proof arguments and instance selection require reader checks.
 <!-- END GENERATED -->
 
 Under Conjecture 10, Corollary 11(2) gives strengthening for equality at a specified type. Taking both sides to be the same term gives strengthening for typing, the form assumed in X3. [Lean4Lean, Section 2.5](#ref-2)
@@ -2196,6 +2196,21 @@ equationFor : Option Name
 
 <!-- END GENERATED -->
 
+#### Entry.unmark
+
+<!-- BEGIN GENERATED generated/definitions.md#Entry.unmark -->
+
+Erase the equation mark of an assumption, and leave a definition as it is.
+
+```text
+Entry.unmark (e : Entry) :=
+  match e.value with
+  | none => { name := e.name, type := e.type, value := e.value, equationFor := none }
+  | some val => e
+```
+
+<!-- END GENERATED -->
+
 #### Telescope
 
 <!-- BEGIN GENERATED generated/definitions.md#Telescope -->
@@ -2278,7 +2293,7 @@ Telescope.mark (Γ : Telescope) (h : Name) (x : Name) (A : Term) :=
 
 <!-- BEGIN GENERATED generated/definitions.md#Telescope.equation -->
 
-Marks survive subsequences and substitution and do not participate in typing.
+Marks survive subsequences and substitution. On assumptions they do not affect typing or equality.
 
 ```text
 Telescope.equation (Γ : Telescope) (x : Name) (h : Name) :=

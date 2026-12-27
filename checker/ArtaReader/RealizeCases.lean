@@ -1,4 +1,5 @@
 import ArtaReader.DeclarationNames
+import ArtaReader.SkippedKernel
 
 /-!
 # A definition's cases principle, realized where it is defined
@@ -53,7 +54,7 @@ def realizeCasesOf (f : Name) : CommandElabM Unit := do
   let env ← getEnv
   unless (env.getModuleIdxFor? f).isNone && takesApart env f do return
   if env.contains (casesPrincipleName f) then return
-  try discard <| liftTermElabM <| realizeGlobalConstNoOverload (mkIdent (casesPrincipleName f))
+  try discard <| liftTermElabM <| realizeGlobalConstNoOverload (mkIdent (`_root_ ++ casesPrincipleName f))
   catch _ => pure ()
 
 /-- The definitions a declaration `decl` declares, by their full names in the environment. -/
@@ -73,7 +74,7 @@ def realizeCasesAfter (decls : Array Syntax) : CommandElabM Unit := do
 realized (the module's docstring). -/
 @[command_elab Lean.Parser.Command.declaration, incremental]
 def elabDeclarationRealizingCases : CommandElab := fun stx => do
-  elabDeclaration stx
+  elabUnlessSkipped elabDeclaration stx
   realizeCasesAfter #[stx]
   if stx[1].isOfKind ``Lean.Parser.Command.theorem &&
       !(← read).macroStack.any (fun expansion => expansion.before.isOfKind `Arta.Theorems.resultHeading) then
@@ -83,7 +84,7 @@ def elabDeclarationRealizingCases : CommandElab := fun stx => do
 realized. -/
 @[command_elab Lean.Parser.Command.mutual, incremental]
 def elabMutualRealizingCases : CommandElab := fun stx => do
-  elabMutual stx
+  elabUnlessSkipped elabMutual stx
   realizeCasesAfter stx[1].getArgs
 
 /-- The cases principle of `f`, to invert it in this module: one already in the environment,
@@ -97,7 +98,7 @@ def casesPrincipleFor (f : Name) : CoreM Name := do
   if env.contains name then return name
   match env.getModuleIdxFor? f with
   | none =>
-    try realizeGlobalConstNoOverload (mkIdent name)
+    try realizeGlobalConstNoOverload (mkIdent (`_root_ ++ name))
     catch _ => throwError "{f} is not defined by equations whose cases Lean can take apart: it \
       has no functional cases principle"
   | some index =>
@@ -122,7 +123,7 @@ syntax (name := realizeCases) "realize_cases" (ppSpace ident)+ : command
     if (← getEnv).contains name then
       logWarningAt id m!"{f}'s cases principle is realized already, in a module this one imports"
       continue
-    try discard <| liftTermElabM <| realizeGlobalConstNoOverload (mkIdent name)
+    try discard <| liftTermElabM <| realizeGlobalConstNoOverload (mkIdent (`_root_ ++ name))
     catch _ => throwErrorAt id m!"{f} is not defined by equations whose cases Lean can take \
       apart: it has no functional cases principle"
 

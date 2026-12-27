@@ -16,8 +16,8 @@ namespace Corpus.Axler
 arta_book source Axler2024
 
 Throughout, let F be ℝ or ℂ
--- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
--- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
+-- LADR 1.1, p. 2: "we think of 𝐑 as a subset of 𝐂";
+-- with 1.6, p. 4: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
 Throughout, we think of ℝ as a subfield of F
 
 section Operators
@@ -377,7 +377,7 @@ Theorem singular_general_norm_maximum
   Let T be a linear map from V to W
   Then ∃ M : ℝ, IsGreatest {r : ℝ | ∃ v : V, ‖v‖ ≤ 1 ∧ r = ‖T v‖} M
 Proof
-  We consider the cases of V = {0}
+  We consider the cases V = {0} and V ≠ {0}
   Case V = {0}
     We claim that ∀ v : V, T v = 0, and call this zero_map
       Let v ∈ V
@@ -474,7 +474,7 @@ Definition 7.86 linearMapNorm (norm of a linear map)
       IsGreatest {s : ℝ | ∃ v : V, ‖v‖ ≤ 1 ∧ s = ‖T v‖} r) ∧
     (¬ (V is finite-dimensional) → r = 0)
 Proof of existence and uniqueness
-  We consider the cases of V is finite-dimensional
+  We consider the cases V is finite-dimensional and ¬ (V is finite-dimensional)
   Case V is finite-dimensional
     Choose r ∈ ℝ such that IsGreatest {s : ℝ | ∃ v : V, ‖v‖ ≤ 1 ∧ s = ‖T v‖} r,
         and call this greatest using singular_general_norm_maximum
@@ -612,7 +612,7 @@ Proof of (a), (b), (c) and (d)
     We claim that ∀ u : V, T u = (0 : LinearMap V W) u
       Let u ∈ V
       We claim that T u = 0
-        We consider the cases of u = 0
+        We consider the cases u = 0 and u ≠ 0
         Case u = 0
           By linear_map_zero, T u = 0, as desired
             := by rw [this]; exact linear_map_zero T
@@ -753,7 +753,7 @@ Proof of (a), (b) and (c)
   (b) Choose v ∈ V such that ‖v‖ ≤ 1 ∧ ‖T‖ = ‖T v‖, and call this attained using maximal
     := maximal.1
   We claim that ∃ u : V, ‖u‖ = 1 ∧ ‖T‖ = ‖T u‖, and call this unit_attained
-    We consider the cases of v = 0
+    We consider the cases v = 0 and v ≠ 0
     Case v = 0
       By linear_map_zero, T v = 0
         := by rw [this]; exact linear_map_zero T
@@ -820,7 +820,7 @@ Proof of (a), (b) and (c)
     := ⟨unit_attained, this⟩
   (c) We claim that (∀ v : V, ‖T v‖ ≤ ‖T‖ ⋅ ‖v‖), and call this global_bound
     Let v ∈ V
-    We consider the cases of v = 0
+    We consider the cases v = 0 and v ≠ 0
     Case v = 0
       By linear_map_zero, T v = 0
         := by rw [this]; exact linear_map_zero T
@@ -918,7 +918,7 @@ Proof
         ‹IsFiniteDimensional W› ‹W ≠ {0}› T).1
     By Arta.Almanac.Reals.multiply_nonnegative, 0 ≤ ‖T‖ ⋅ ‖w‖
       := Arta.Almanac.Reals.multiply_nonnegative this ‹0 ≤ ‖w‖›
-    We consider the cases of adjoint T w = 0
+    We consider the cases adjoint T w = 0 and adjoint T w ≠ 0
     Case adjoint T w = 0
       By 6.9, ‖adjoint T w‖ = 0
         := (norm_basic (adjoint T w)).1.mpr this
@@ -1375,7 +1375,7 @@ Proof
       original j - initial j = (d j ⋅ ⟪v, e j⟫) • f j
     Let j ∈ (Finset.univ : Finset (Fin m))
     We claim that s j ⋅ ⟪v, e j⟫ - u j ⋅ ⟪v, e j⟫ = d j ⋅ ⟪v, e j⟫
-      We consider the cases of j.val < k
+      We consider the cases j.val < k and ¬ j.val < k
       Case j.val < k
         By real_cast_zero, s j ⋅ ⟪v, e j⟫ - u j ⋅ ⟪v, e j⟫ = d j ⋅ ⟪v, e j⟫
           := by simp only [u, d, ite_eq_left this, real_cast_zero]; ring
@@ -1415,7 +1415,7 @@ Proof
     := by norm_num
   We claim that ∀ j, 0 ≤ d j ∧ d j ≤ s k, and call this bounds
     Let j ∈ Fin m
-    We consider the cases of j.val < k.val
+    We consider the cases j.val < k.val and ¬ j.val < k.val
     Case j.val < k.val
       We have d j = 0
         := ite_eq_left this
@@ -1693,7 +1693,7 @@ Proof
     Define indicator = fun j : Fin n ↦ if j = k then (s k : F) • e k else 0
     We claim that ∀ j ∈ Finset.univ, D j k • e j = indicator j
       Let j ∈ (Finset.univ : Finset (Fin n))
-      We consider the cases of j = k
+      We consider the cases j = k and j ≠ k
       Case j = k
         Then D j k • e j = indicator j
           := by simp only [D, indicator, this, ite_eq_left rfl]
@@ -2294,13 +2294,32 @@ Theorem 7.104 parallelepiped_image (invertible operator takes parallelepipeds to
   Suppose v is a basis of V
   Let T be a linear map from V to V
   Suppose T is invertible
-  Then T '' translate u (openParallelepiped v) =
-    translate (T u) (openParallelepiped (fun k ↦ T (v k)))
+  Then (fun k ↦ T (v k)) is a basis of V ∧
+    T '' translate u (openParallelepiped v) =
+      translate (T u) (openParallelepiped (fun k ↦ T (v k)))
 Proof
+  By 3.63, T is injective ∧ T is surjective, and call this both
+    := (invertible_iff T).mp ‹IsInvertible T›
+  We claim that ∀ z : V, z ∈ {y : V | ∃ x ∈ (Set.univ : Set V), y = T x}
+    Let z ∈ V
+    Choose x ∈ V such that T x = z using both
+      := both.2 z
+    Take x
+    Then x ∈ (Set.univ : Set V) ∧ z = T x
+      := ⟨True.intro, this.symm⟩
+  By Arta.Almanac.Sets.eq_univ_of_forall, {y : V | ∃ x ∈ (Set.univ : Set V), y = T x} = Set.univ,
+      and call this everything
+    := Arta.Almanac.Sets.eq_univ_of_forall this
+  By basis_image_injective and both,
+      (fun k ↦ T (v k)) is a basis of {y : V | ∃ x ∈ (Set.univ : Set V), y = T x}
+    := basis_image_injective ‹IsBasis v Set.univ› both.1
+  By everything, (fun k ↦ T (v k)) is a basis of V
+    := by rw [← everything]; exact this
   By singular_parallelepiped_linear_image,
-      T '' translate u (openParallelepiped v) =
-        translate (T u) (openParallelepiped (fun k ↦ T (v k))), as desired
-    := singular_parallelepiped_linear_image u v T
+      (fun k ↦ T (v k)) is a basis of V ∧
+        T '' translate u (openParallelepiped v) =
+          translate (T u) (openParallelepiped (fun k ↦ T (v k))), as desired
+    := ⟨this, singular_parallelepiped_linear_image u v T⟩
 
 Definition 7.105 IsBox (box)
   Let B ⊆ V
@@ -2319,12 +2338,41 @@ Theorem 7.107 box_image_box (every invertible operator takes some boxes to boxes
   Suppose IsOrthonormalBasis V f
   Suppose ∀ v : V, T v = ∑ k, (s k ⋅ ⟪v, e k⟫) • f k
   Then ∀ r : Fin n → ℝ, (∀ k, 0 < r k) → ∀ u : V,
-    T '' translate u (openParallelepiped (fun k ↦ (r k : F) • e k)) =
-      translate (T u) (openParallelepiped (fun k ↦ ((r k ⋅ s k : ℝ) : F) • f k))
+    (∀ k, 0 < r k ⋅ s k) ∧
+      T '' translate u (openParallelepiped (fun k ↦ (r k : F) • e k)) =
+        translate (T u) (openParallelepiped (fun k ↦ ((r k ⋅ s k : ℝ) : F) • f k))
 Proof
   Let r ∈ Fin n → ℝ
   Suppose ∀ k, 0 < r k
   Let u ∈ V
+  By 3.63, T is injective ∧ T is surjective
+    := (invertible_iff T).mp ‹IsInvertible T›
+  By 7.68, ∀ k, singularValues T k ≠ 0, and call this nonzero
+    := (positive_singularValues ‹IsFiniteDimensional V› ‹V ≠ {0}›
+      ‹IsFiniteDimensional V› ‹V ≠ {0}› T).1.mp this.1
+  By 7.65, ∀ k, 0 ≤ singularValues T k, and call this nonnegative
+    := ((singularValues_spec T).1 ‹IsFiniteDimensional V›).1
+  We claim that ∀ k, 0 < s k, and call this positive_values
+    Let k ∈ Fin n
+    We have s k ∈ List.ofFn (singularValues T)
+      := by rw [← ‹List.ofFn s = List.ofFn (singularValues T)›]; exact List.mem_ofFn.mpr ⟨k, rfl⟩
+    Choose j ∈ Fin (dim V) such that singularValues T j = s k
+      := List.mem_ofFn.mp this
+    By nonnegative, 0 ≤ s k
+      := by rw [← this]; exact nonnegative j
+    Suppose for a contradiction that ¬ 0 < s k
+    We have s k = 0
+      := by linarith only [‹0 ≤ s k›, ‹¬ 0 < s k›]
+    By nonzero, s k ≠ 0, a contradiction
+      := by rw [← ‹singularValues T j = s k›]; exact nonzero j
+  We claim that ∀ k, 0 < r k ⋅ s k, and call this positive
+    Let k ∈ Fin n
+    We have 0 < r k
+      := ‹∀ k, 0 < r k› k
+    We have 0 < s k using positive_values
+      := positive_values k
+    Then 0 < r k ⋅ s k, as desired
+      := by positivity
   We have T '' translate u (openParallelepiped (fun k ↦ (r k : F) • e k)) =
       translate (T u) (openParallelepiped (fun k ↦ T ((r k : F) • e k)))
       using singular_parallelepiped_linear_image
@@ -2342,13 +2390,21 @@ Proof
       := by rw [LinearMap.homogeneity, this]
     By real_cast_product, T ((r k : F) • e k) = ((r k ⋅ s k : ℝ) : F) • f k, as desired
       := by rw [this, ← VectorSpace.scalar_associativity, ← real_cast_product]
-  Thus T '' translate u (openParallelepiped (fun k ↦ (r k : F) • e k)) =
-      translate (T u) (openParallelepiped (fun k ↦ ((r k ⋅ s k : ℝ) : F) • f k)), as desired
+  Then T '' translate u (openParallelepiped (fun k ↦ (r k : F) • e k)) =
+      translate (T u) (openParallelepiped (fun k ↦ ((r k ⋅ s k : ℝ) : F) • f k))
     := by rw [← this]; exact ‹T '' translate u (openParallelepiped (fun k ↦ (r k : F) • e k)) =
       translate (T u) (openParallelepiped (fun k ↦ T ((r k : F) • e k)))›
+  Thus (∀ k, 0 < r k ⋅ s k) ∧
+      T '' translate u (openParallelepiped (fun k ↦ (r k : F) • e k)) =
+        translate (T u) (openParallelepiped (fun k ↦ ((r k ⋅ s k : ℝ) : F) • f k)), as desired
+      using positive
+    := ⟨positive, this⟩
 
 end Operators
 
+-- The book's volume (7.109, p. 292) is approximately a sum over finitely many disjoint boxes. Here it is
+-- the infimum over countable covers by open boxes, which is Lebesgue outer measure. The book's equation
+-- for a box, 7.108, is then the theorem `volume_box`.
 Definition 7.108 boxVolume (volume of a box)
   Let n ∈ ℕ and r : Fin n → ℝ
   Define boxVolume r = ENNReal.ofReal (∏ k, r k)
@@ -2743,8 +2799,8 @@ Proof
     Suppose ∀ k, 0 < r k
     By 7.107, T '' domain_boxes u r = image_boxes (T u) (fun k ↦ r k ⋅ singularValues T k),
         as desired using decomposition
-      := box_image_box ‹IsFiniteDimensional U› ‹U ≠ {0}›
-        ‹IsInvertible T› rfl decomposition.1 decomposition.2.1 decomposition.2.2 r ‹∀ k, 0 < r k› u
+      := (box_image_box ‹IsFiniteDimensional U› ‹U ≠ {0}›
+        ‹IsInvertible T› rfl decomposition.1 decomposition.2.1 decomposition.2.2 r ‹∀ k, 0 < r k› u).2
   By 3.63, T is a bijection
     := (invertible_iff T).mp ‹IsInvertible T›
   By Arta.Almanac.Volume.boxInfimum_image, Arta.Almanac.Volume.boxInfimum image_boxes (T '' Ω) =

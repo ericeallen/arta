@@ -248,7 +248,7 @@ elab "#generic_induction_controls" : command => liftTermElabM do
               let _ ← verify interface (multipleSource.replace "on m and n" "on m") goal
             refuses "target is not a data variable" do
               let _ ← verify interface (multipleSource.replace "on m and n" "on base and n") goal
-            refuses "pilot contextual reader: structural induction targets must be variables" do
+            refuses "an induction on something other than variables" do
               let _ ← verify interface (multipleSource.replace "on m and n" "on m + 1 and n") goal
             refuses "one unambiguous original Case" do
               let _ ← verify interface (multipleSource.replace "Case H0 j" "Case 1, j") goal
@@ -350,9 +350,10 @@ elab "#induction_wildcard" : command => liftTermElabM do
 elab "#induction_value_fallback" : command => liftTermElabM do
   let ctx ← [`n, `m, `k, `n', `m', `k'].foldlM (init := ({} : Telescope)) fun ctx n =>
     return ctx.mkLocalDecl (← mkFreshFVarId) n (mkConst ``Nat)
-  let fallback := Parser.inductionValueName ctx (Parser.telescopeNames ctx) none
+  let fallback ← Parser.inductionValueName ctx (Parser.telescopeNames ctx) none
   let .num .. := fallback | throwError "induction fallback is an author-writable name: {fallback}"
-  unless Parser.inductionValueName {} {} none == `n && Parser.inductionValueName ctx (Parser.telescopeNames ctx) (some `v) == `v do
+  unless (← Parser.inductionValueName {} {} none) == `n &&
+      (← Parser.inductionValueName ctx (Parser.telescopeNames ctx) (some `v)) == `v do
     throwError "the default or explicit induction value lost its source name"
   logInfo "INDUCTION_NAME/internal fallback concealed and author value names preserved"
 

@@ -133,7 +133,7 @@ Proof
     := ‹Pairwise fun a b ↦ Disjoint (blocks a) (blocks b)›
   Let a, b ∈ Fin k × K
   Suppose a ≠ b
-  We consider the cases of a.1 = b.1
+  We consider the cases a.1 = b.1 and a.1 ≠ b.1
   Case a.1 = b.1
     We claim that a.2 ≠ b.2
       Suppose a.2 = b.2

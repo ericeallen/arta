@@ -2,7 +2,7 @@
  "schema": "arta-case/1",
  "id": "parallelogram-statement",
  "edition": {
-  "definitionCommit": "70caea691",
+  "definitionCommit": "0f7c0f972",
   "languageEdition": "arta-lean-4.36-layout"
  },
  "clause": "7.2 headings and statements; 5.2 Rd-written",
@@ -16,7 +16,6 @@
   "ArtaReader.Almanac.OrderedArithmetic"
  ],
  "standingScope": "Corpus/Axler/Ch6A.lean",
- "interface": "ab22ae33486d9ae13439409a73becb030a27937a5d9004b5b1d636d9fa6277c7",
  "text": "manuscripts/parallelogram/proof.arta.lean",
  "textSha256": "3d5fa36c1dfbd8ab137b27f72a535ef99eef585330a2562d8b75b2f931d46575",
  "proofRegion": null,

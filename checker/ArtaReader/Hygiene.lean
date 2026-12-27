@@ -1,5 +1,6 @@
 import Lean
 import ArtaReader.ProofLocal
+import ArtaReader.Modes
 
 /-!
 # Implicit names, hygienic and visible only to justifications
@@ -39,12 +40,10 @@ register_option arta.hygiene : String := {
     (the default), or off during migration"
 }
 
-/-- Whether hygiene is on. The mode is checked when used, so an unknown value cannot disable it. -/
-def enabled {m : Type → Type} [Monad m] [MonadOptions m] [MonadError m] : m Bool := do
-  match arta.hygiene.get (← getOptions) with
-  | "error" => return true
-  | "off" => return false
-  | mode => throwError "unknown arta.hygiene value `{mode}`; use error or off"
+/-- Whether hygiene is on (`checkIsOn`). -/
+def enabled {m : Type → Type} [Monad m] [MonadOptions m] [MonadError m] [MonadLiftT BaseIO m] :
+    m Bool :=
+  checkIsOn arta.hygiene
 
 /-! ## Generated names -/
 

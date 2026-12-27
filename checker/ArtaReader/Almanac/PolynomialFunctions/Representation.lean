@@ -87,7 +87,7 @@ Theorem toPolynomial_evaluation
 Proof
   We have (fun z : F ↦ P.eval z) is a polynomial function
     := evaluation_is_polynomial P
-  We claim that ∀ z : F, (toPolynomial (fun z : F ↦ P.eval z)).eval z = P.eval z
+  We claim that ∀ z : F, (toPolynomial (fun y : F ↦ P.eval y)).eval z = P.eval z
     Let z ∈ F
     By toPolynomial_eval, the desired result holds
       := toPolynomial_eval ‹PolynomialFunction (fun z : F ↦ P.eval z)› z
@@ -99,7 +99,7 @@ Theorem degree_evaluation
   Then, under total polynomial degree,
     degree (fun z : F ↦ P.eval z) = P.degree
 Proof
-  We consider the cases of P = 0
+  We consider the cases P = 0 and ¬ P = 0
   Case P = 0
     We have (fun z : F ↦ P.eval z) = 0
       := by simp only [this, _root_.Polynomial.eval_zero, Pi.zero_def]
@@ -135,7 +135,7 @@ Theorem toPolynomial_coefficient
   Let p : F → F and k ∈ ℕ
   Then (toPolynomial p).coeff k = polynomialCoefficient p k
 Proof
-  We consider the cases of p is a polynomial function
+  We consider the cases p is a polynomial function and ¬ p is a polynomial function
   Case p is a polynomial function
     By coefficientRepresentation_spec, ∀ z : F,
       p z = ∑ i, (coefficientRepresentation p).2 i ⋅ z ^ i.val

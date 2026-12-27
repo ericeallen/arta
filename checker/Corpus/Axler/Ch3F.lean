@@ -123,7 +123,7 @@ Definition 3.112 dualBasis (dual basis)
     (¬ (v is a basis of V) → φ = 0)
 Proof of existence and uniqueness
   Define coordinates = fun j k : Fin n ↦ if k = j then (1 : F) else 0
-  We consider the cases of v is a basis of V
+  We consider the cases v is a basis of V and ¬ (v is a basis of V)
   Case v is a basis of V
     We claim that (∀ j : Fin n, ∃ φ : Dual, ∀ k, φ (v k) = coordinates j k)
       Let j ∈ Fin n
@@ -199,7 +199,7 @@ Proof
       := by rw [‹x = ∑ k, a k • v k›]; exact linear_map_combination _ _ _
     We claim that (∀ k, a k • dualBasis v j (v k) = if k = j then a j else 0)
       Let k ∈ Fin n
-      We consider the cases of k = j
+      We consider the cases k = j and k ≠ j
       Case k = j
         Then a k • dualBasis v j (v k) = a j using dualBasis_apply
           := by rw [dualBasis_apply ‹IsBasis v Set.univ›, this, ite_eq_left rfl]; ring
@@ -231,7 +231,7 @@ Proof
       := linear_map_sum_apply (T := dualBasis v) (a := a) (x := v k)
     We claim that (∀ j, a j • dualBasis v j (v k) = if j = k then a k else 0)
       Let j ∈ Fin n
-      We consider the cases of j = k
+      We consider the cases j = k and j ≠ k
       Case j = k
         Then a j • dualBasis v j (v k) = a k using dualBasis_apply
           := by rw [dualBasis_apply ‹IsBasis v Set.univ›, this, ite_eq_left rfl]; ring
@@ -818,7 +818,7 @@ Proof
       := by rw [this]; exact linear_map_sum_apply (T := dualBasis v) (a := fun r ↦ C r j) (x := v k)
     We claim that (∀ r, C r j • dualBasis v r (v k) = if r = k then C k j else 0)
       Let r ∈ Fin n
-      We consider the cases of r = k
+      We consider the cases r = k and r ≠ k
       Case r = k
         Then C r j • dualBasis v r (v k) = C k j using dualBasis_apply
           := by rw [dualBasis_apply ‹IsBasis v Set.univ›, this, ite_eq_left rfl]; ring
@@ -834,7 +834,7 @@ Proof
       := by rw [this]; exact linear_map_combination _ _ _
     We claim that (∀ r, A r k • dualBasis w j (w r) = if r = j then A j k else 0)
       Let r ∈ Fin m
-      We consider the cases of r = j
+      We consider the cases r = j and r ≠ j
       Case r = j
         Then A r k • dualBasis w j (w r) = A j k using dualBasis_apply
           := by rw [dualBasis_apply ‹IsBasis w Set.univ›, this, ite_eq_left rfl]; ring
@@ -878,7 +878,7 @@ Proof
         := ‹∀ x j, T x j = ∑ k, A j k ⋅ x k› (v k) j
       We claim that (∀ r : Fin n, A j r ⋅ (if r = k then 1 else 0) = if r = k then A j k else 0)
         Let r ∈ Fin n
-        We consider the cases of r = k
+        We consider the cases r = k and r ≠ k
         Case r = k
           Then A j r ⋅ 1 = A j k
             := by rw [this]; ring

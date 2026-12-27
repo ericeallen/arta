@@ -1,0 +1,180 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 17,
+    "start": 0
+   },
+   "text": "import ArtaReader"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 19,
+    "start": 17
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 3,
+   "span": {
+    "end": 38,
+    "start": 19
+   },
+   "text": "namespace FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 40,
+    "start": 38
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 5,
+   "span": {
+    "end": 49,
+    "start": 40
+   },
+   "text": "arta_book"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 51,
+    "start": 49
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "FirstBook-LocalField",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "definition",
+    "fullName": "FirstBook.LocalField",
+    "line": 7,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "FirstBook.LocalField",
+     "LocalField"
+    ],
+    "shortName": "LocalField",
+    "title": "field"
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 80,
+        "start": 51
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Definition",
+     "span": {
+      "end": 80,
+      "start": 51
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 83,
+      "start": 80
+     }
+    },
+    {
+     "clauseKind": "structureHead",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 101,
+        "start": 83
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "binder",
+       "span": {
+        "end": 102,
+        "start": 101
+       },
+       "tree": {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "F",
+        "quoted": false,
+        "span": {
+         "end": 102,
+         "start": 101
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 102,
+      "start": 83
+     }
+    }
+   ],
+   "span": {
+    "end": 102,
+    "start": 51
+   },
+   "text": "Definition LocalField (field)\n  A field is  a set F"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 104,
+    "start": 102
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 10,
+   "span": {
+    "end": 117,
+    "start": 104
+   },
+   "text": "end FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 118,
+    "start": 117
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "FirstBook",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 118,
+ "sourceLabel": "structure_spaces.lean",
+ "sourceSha256": "294212197ea6d5daa17189cd359e324cbbfe2ff7b3c3e2e6b10d39491340866c"
+}

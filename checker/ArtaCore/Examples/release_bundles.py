@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import re
@@ -19,6 +20,7 @@ from typing import Final, Literal, TypedDict, cast
 
 ROOT: Final = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from ArtaCore import processes
 from ArtaCore.Input.justifications import erasure, justification_slots  # noqa: E402
 
 PROTOTYPE: Final = ROOT / ".cache/prototype"
@@ -148,8 +150,9 @@ def verify_run(example: Example, run: Run, commit: str) -> None:
     verify_universe_records(run.record_text, name)
     require(record.get("recordCommit") == commit, f"{name}: record commit differs")
     require(f"Implementation commit: {commit}\n" in run.record_text, f"{name}: record text commit differs")
-    if example.kind == "run":
-        require(record.get("checkedSource") == run.proof, f"{name}: checked source differs")
+    same_proof = (record.get("checkedSource") == run.proof if example.kind == "run" else
+                  record.get("inputSha256") == hashlib.sha256(run.proof.encode()).hexdigest())
+    require(same_proof, f"{name}: checked source differs")
     require(run.rendered.lstrip().lower().startswith("<!doctype html>"), f"{name}: rendering is not HTML")
     require("⊢" in run.rendered and "⊣" not in run.rendered, f"{name}: rendering has the old mark")
     rows = list(csv.reader(run.source_map.splitlines(), delimiter="\t"))
@@ -357,9 +360,9 @@ class LakeManifest(TypedDict):
 def trusted_reader(commit: str, runs: dict[str, Run], checker_readme: str) -> str:
     """Describe the reader from the manifest of the run being packaged."""
     require(re.fullmatch(r"[0-9a-f]{40}", commit) is not None, "the reader requires the full checked commit")
-    manifest: LakeManifest = json.loads(subprocess.check_output(
+    manifest: LakeManifest = json.loads(processes.output(
         ["git", "show", f"{commit}:./lake-manifest.json"], cwd=ROOT))
-    pin = subprocess.check_output(["git", "show", f"{commit}:./lean-toolchain"], cwd=ROOT, text=True).strip()
+    pin = processes.output(["git", "show", f"{commit}:./lean-toolchain"], cwd=ROOT).strip()
     toolchains = {(text(run.record, "leanVersion"), text(run.record, "leanCommit"))
                   if "leanVersion" in run.record or "leanCommit" in run.record else (None, None)
                   for run in runs.values()}
@@ -367,8 +370,8 @@ def trusted_reader(commit: str, runs: dict[str, Run], checker_readme: str) -> st
     version, compiler = toolchains.pop()
     if version is None and compiler is None:
         # Older records identify the checker revision and its toolchain pin.
-        version = subprocess.check_output(["lean", "--short-version"], cwd=ROOT, text=True).strip()
-        compiler = subprocess.check_output(["lean", "--githash"], cwd=ROOT, text=True).strip()
+        version = processes.output(["lean", "--short-version"], cwd=ROOT).strip()
+        compiler = processes.output(["lean", "--githash"], cwd=ROOT).strip()
     require(isinstance(version, str) and pin == f"leanprover/lean4:v{version}",
             "the Lean version differs from the checked revision's toolchain")
     require(isinstance(compiler, str) and re.fullmatch(r"[0-9a-f]{40}", compiler) is not None,
@@ -380,8 +383,8 @@ def trusted_reader(commit: str, runs: dict[str, Run], checker_readme: str) -> st
     for name, revision in pins.items():
         require(re.fullmatch(r"[0-9a-f]{40}", revision) is not None, f"{name}: missing pinned revision")
     rows = "\n".join(f"| {name} | `{pins[name]}` |" for name in names)
-    theorem_index = subprocess.check_output(
-        ["git", "show", f"{commit}:./ArtaCore/Examples/release-theorems.tsv"], cwd=ROOT, text=True)
+    theorem_index = processes.output(
+        ["git", "show", f"{commit}:./ArtaCore/Examples/release-theorems.tsv"], cwd=ROOT)
     theorem_rows = [line.split() for line in theorem_index.splitlines() if line and not line.startswith("#")]
     require([row[2] for row in theorem_rows] == [example.name for example in EXAMPLES],
             "the theorem index and published examples differ")
@@ -511,11 +514,15 @@ def index(runs: dict[str, Run], commit: str, directory: Path) -> str:
         "the term it returns to the permitted declarations.\n")
 
 
+def require_empty(output: Path) -> None:
+    if output.exists() and any(output.iterdir()):
+        raise ValueError(f"choose an empty bundle output directory: {output}")
+
+
 def write(output: Path, commit: str, notes: dict[str, dict[str, str]], prototype: Path = PROTOTYPE,
           *, for_release: bool = False) -> None:
     require(set(notes) == {example.name for example in EXAMPLES}, "expected notes for every published proof")
-    if output.exists() and any(output.iterdir()):
-        raise ValueError(f"choose an empty bundle output directory: {output}")
+    require_empty(output)
     runs: dict[str, Run] = {}
     closers: set[str] = set()
     for example in EXAMPLES:

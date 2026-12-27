@@ -165,9 +165,9 @@ Proof
       := hv.2
     We claim that ∀ j k r, A j r ⋅ B r k = B j r ⋅ A r k
       Let j, k, r ∈ Fin n
-      We consider the cases of j = r
+      We consider the cases j = r and j ≠ r
       Case j = r
-        We consider the cases of r = k
+        We consider the cases r = k and r ≠ k
         Case r = k
           Then A j r ⋅ B r k = B j r ⋅ A r k, as desired
             := by rw [‹j = r›, ‹r = k›]; ring
@@ -625,7 +625,7 @@ Proof
     := (span_smallest _).1
   We claim that ∀ j, upTo v k j ∈ W
     Let j ∈ Fin m
-    We consider the cases of j ≤ k
+    We consider the cases j ≤ k and ¬ j ≤ k
     Case j ≤ k
       We have Fin.natAdd n j ≤ Fin.natAdd n k
         := (show n + j.val ≤ n + k.val from by omega)
@@ -767,7 +767,7 @@ Proof
     := ‹∃ b : Fin m → W, IsBasis b W›
   By dim_eq_length, dim W = m
     := dim_eq_length ‹IsBasis b W›
-  We consider the cases of d ≤ 1
+  We consider the cases d ≤ 1 and ¬ d ≤ 1
   Case d ≤ 1
     We claim that ∀ A : Fin m → Fin m → ℂ, A is upper triangular
       Let A : Fin m → Fin m → ℂ
@@ -953,7 +953,7 @@ Proof
     Suppose k < j
     We claim that ∀ r, A j r ⋅ B r k = 0
       Let r ∈ Fin n
-      We consider the cases of r < j
+      We consider the cases r < j and ¬ r < j
       Case r < j
         Because A is upper triangular, A j r ⋅ B r k = 0, as desired
           := by rw [‹A is upper triangular› j r this]; ring
@@ -972,12 +972,12 @@ Proof
     Let k ∈ Fin n
     We claim that ∀ r, A k r ⋅ B r k = if r = k then A k k ⋅ B k k else 0
       Let r ∈ Fin n
-      We consider the cases of r = k
+      We consider the cases r = k and r ≠ k
       Case r = k
         Then A k r ⋅ B r k = A k k ⋅ B k k, as desired
           := by rw [this]
       Case r ≠ k
-        We consider the cases of r < k
+        We consider the cases r < k and ¬ r < k
         Case r < k
           Because A is upper triangular, A k r ⋅ B r k = 0, as desired
             := by rw [‹A is upper triangular› k r this]; ring

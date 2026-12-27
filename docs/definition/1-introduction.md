@@ -56,10 +56,11 @@ follow.
 should change. A change to the language is a change to this document and to the metatheory
 together, never to the engine alone.
 
-**Most known disagreements are recorded where they occur.** A footnote that begins "Known
-nonconformance" says what the engine does instead, at the commit its chapter names. A footnote
-that says the Definition is weaker than the engine marks the opposite case: a check that the
-engine makes and this edition does not yet require.
+**Nearly all known disagreements are recorded where they occur.** A footnote that begins "Known
+nonconformance" says what the engine does instead, at the commit that the note or its chapter names,
+or what Arta Lean does instead, in the release that this edition comes with. A footnote that says
+the Definition is weaker than the engine marks the opposite case: a check that the engine makes and
+this edition does not yet require.
 
 **Only normative text binds.** In each chapter the rules, grammars, translations and side
 conditions are normative. The comments after a figure, the one-sentence statement printed with
@@ -79,12 +80,9 @@ before it produces:
 3. Chapter 5 decides whether the judgment Γ ⊢ p ⇐ G ⇝ e has a derivation. Its rules read each
    written formula through a reading premise, whose reader obeys the contract of Chapter 4, and a
    derivation assembles a host term e.
-4. The host's kernel checks e against G. Under the host assumptions of Appendix C, Chapter 9
-   proves that the assembled term of every derivation has its goal as its type (Theorem T1⁺), so
-   a proof that the rules accept does not fail in the kernel. As published, those assumptions
-   contradict one another, so for Lean this is not proved yet
-   ([Chapter 9, §9.4](9-soundness.md#94-what-the-theorems-rest-on)). Chapter 8 lists what an
-   acceptance then rests on.
+4. The host's kernel checks e against G. Under the hypotheses of Chapter 9, Theorem T1⁺ gives e
+   type G in the verifier. The kernel can still refuse e. Chapter 8 explains why its check is
+   a separate condition of acceptance.
 
 A proof proves its statement when the derivation of stage 3 exists. Take this theorem, as a book
 might state and prove it:
@@ -121,15 +119,16 @@ three sources.
 - **Metatheory.** The Lean mechanization is private. The printer reads the Lean definitions
   at commit 59b079d45 for this edition. Chapters 3, 5 and 9 and the Show rule in
   [Chapter 1, §1.5](#15-notation) use the later commit 3736ceef6, which adds the restating mode of
-  Have and the induction premise of Cases and proves the outline theorem for both.
+  Have and the induction premise of Cases and proves the outline theorem for both. Appendices C
+  and D identify the passages reprinted with the correction to equation marks used in Chapter 9.
 - **Table.** Appendix B is generated from the almanac and the word table.
 - **Not yet mechanized.** Chapters 2, 4, 6, 7 and 8 and Appendix A are written by hand until
   the metatheory covers them. Such a chapter names the development commit it was checked against, and
   it may quote printed definitions, as Chapter 4 quotes the reader's contract.
 
 The engine checks exported proofs. Arta Lean is an earlier Lean implementation
-that reads written proofs. The engine and Arta Lean pins `dd8440d14`, `31dd5d414` and
-`e739a5fbb` identify private development commits.
+that reads written proofs. The engine and Arta Lean pins `dd8440d14`, `31dd5d414`, `e739a5fbb` and
+`4b03e0464` identify private development commits.
 
 A printed block is quoted verbatim, and the text around it is written by hand. The commits
 identify the sources of the printed blocks. No chapter quotes the engine's source code. Where a

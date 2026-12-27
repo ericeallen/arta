@@ -1,5 +1,6 @@
 import ArtaCore.Input.HeadingProtocol
 import ArtaCore.Input.HeadingFormulas
+import ArtaReader.ReadText
 
 /-! The statement’s parts are resolved before reading any body. The returned bridge
 and formulas are computed from the statement, never from a certificate. -/
@@ -186,27 +187,47 @@ structure PartScreen where
   stated, where the parser has an interface; Lean's own, the third argument, where it has none. -/
   read : String → Bool → Expr → TermElabM Expr
 
-/-- The formula a heading's text reads as: none unless it parses as a term and passes the kind
+/-- The term a part heading's text `text` reads as, if it is one. A heading keeps its text as
+written, so what Arta refuses in it, a number with a bare point or a spelling, is refused here
+(`Arta.ReadText`), as it is where a sentence is read. The message quotes the heading, as those of its
+other faults do, since this client prints no position. -/
+private def headingTerm? (text : String) : TermElabM (Option Syntax) := do
+  match ← Arta.ReadText.term #[{ text }] with
+  | .read stx => return some stx
+  | .noTerm => return none
+  | .refused _ why => throwError "parts: {why} In this heading: {text}"
+
+/-- The term that a part's formula `text` reads as: one the checker prints, or one the statement
+holds, which its own reader has read. -/
+private def formulaTerm? (text : String) : TermElabM (Option Syntax) :=
+  return (Lean.Parser.runParserCategory (← getEnv) `term text).toOption
+
+/-- The formula that `stx`, the reading of `text`, states: none unless it passes the kind
 screen, which runs before anything elaborates it, since Lean's elaborator would run whatever
 program a node of an undeclared kind, as `by_elab`, carries; then, once Lean reads it, the
 reading the parser gives it (`PartScreen.read`), the reader's own where it has an interface. A text that fails the screen is no formula a book may write, so it names no part
 by its formula. -/
-private def headingFormula? (screen : PartScreen) (text : String) (proposition : Bool) :
-    TermElabM (Option Expr) := do
-  let .ok stx := Lean.Parser.runParserCategory (← getEnv) `term text | return none
+private def screenedFormula? (screen : PartScreen) (stx : Syntax) (text : String)
+    (proposition : Bool) : TermElabM (Option Expr) := do
   try (NativeReading.checkKinds screen.interface stx).run' {} catch _ => return none
   let some elaborated ← elaborated? stx proposition | return none
   return some (← screen.read text proposition elaborated)
 
+/-- The formula a heading's text states (`screenedFormula?`), if it reads as a term. -/
+private def headingFormula? (screen : PartScreen) (text : String) (proposition : Bool) :
+    TermElabM (Option Expr) := do
+  let some stx ← headingTerm? text | return none
+  screenedFormula? screen stx text proposition
+
 /-- Why a heading's text is no formula a book may write, where it parses as a term and fails the
 kind screen: added to the refusal of a heading that names no part, so that it gives the reason. -/
 private def kindRefusal (screen : PartScreen) (text : String) : TermElabM String := do
-  let .ok stx := Lean.Parser.runParserCategory (← getEnv) `term text | return ""
+  let some stx ← headingTerm? text | return ""
   try
     (NativeReading.checkKinds screen.interface stx).run' {}
     return ""
   catch error =>
-    Arta.ResourceLimit.rethrow error
+    Arta.Unanswered.rethrow error
     return s!"; as a formula, it is not one a book may write: {← error.toMessageData.toString}"
 
 private def selectPart? (screen : PartScreen) (parts : Array Arta.ProofParts.Part) (descriptor : String) :
@@ -232,7 +253,8 @@ private def selectParts (screen : PartScreen) (parts : Array Arta.ProofParts.Par
 /-- Printing a derived part can expose its predicate as a lambda. Carry the
 names from the derivation across the print only where the terms agree. -/
 private def printedBinderNames (screen : PartScreen) (text : String) (source : Expr) : TermElabM (Array Name) := do
-  let some printed ← headingFormula? screen text true | throwError "parts: cannot read the derived formula {text}"
+  let printed? ← (← formulaTerm? text).bindM fun stx => screenedFormula? screen stx text true
+  let some printed := printed? | throwError "parts: cannot read the derived formula {text}"
   if sameTerm printed source then return binderNames source
   let reduced ← Core.betaReduce source
   if sameTerm printed reduced then return binderNames reduced
@@ -252,7 +274,7 @@ private def partBinderNames (screen : PartScreen) (parts : Array Arta.ProofParts
       if NativeReading.hasWitnessBinder part.proposition &&
           !part.names.contains (normalizePartDescriptor descriptor) && !descriptor.endsWith " is well defined" then
         if let some stated ← headingFormula? screen descriptor true then
-          let .ok tree := Lean.Parser.runParserCategory (← getEnv) `term descriptor
+          let some tree ← headingTerm? descriptor
             | throwError "parts: lost the syntax of a checked part heading"
           let source ← NativeReading.writtenBinderSource screen.interface (← getLCtx) (pure tree) stated
           restated := restated.set! index (some source)
@@ -262,8 +284,7 @@ private def partBinderNames (screen : PartScreen) (parts : Array Arta.ProofParts
     if let some source := restated[index]! <|> (sources.bind (·[index]?)) then
       return ← printedBinderNames screen formulas[index]! source
     -- The other parts of a labelled conjunction still use their original text.
-    let .ok tree := Lean.Parser.runParserCategory (← getEnv) `term formulas[index]!
-      | throwError "parts: lost a labelled formula"
+    let some tree ← formulaTerm? formulas[index]! | throwError "parts: lost a labelled formula"
     let source ← NativeReading.writtenBinderSource screen.interface (← getLCtx) (pure tree) parts[index]!.proposition
     return binderNames source
   return (some (groups.flatMap fun group => group.flatMap (names[·]!)), restatedWitness)

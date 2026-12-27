@@ -22,14 +22,14 @@ structure Replay where
   /-- Names enter this index at their actual addition to the kernel environment. -/
   addedAt : NameMap Nat
 
-private def preserveLimit (message : MessageData) : HeadingReaderM Unit := do
-  if let some kind := Arta.ResourceLimit.ofMessage? message then
-    throwThe HeadingFailure (.limited { kind, message := ← message.toString })
+private def preserveStop (message : MessageData) : HeadingReaderM Unit := do
+  if let some why := Arta.Unanswered.ofMessage? message then
+    throwThe HeadingFailure (.stopped { why, message := ← message.toString })
 
-/-- Return the first error after checking whether any diagnostic carries a resource limit. -/
+/-- Return the first error after checking whether any diagnostic says that a reading stopped. -/
 private def firstError? (messages : MessageLog) : HeadingReaderM (Option Message) := do
   let errors := messages.toList.filter (·.severity == .error)
-  for error in errors do preserveLimit error.data
+  for error in errors do preserveStop error.data
   return errors.head?
 
 /-- Reinstall the native command's lexical scope. Queries leave its persistent
@@ -41,7 +41,7 @@ def atCommand {α : Type} (replay : Replay) (frame : CommandSnapshot)
     cmdPos := frame.command.getPos?.getD 0, snap? := none, cancelTk? := none }
   let state ← IO.mkRef {frame.before with messages := {}, traceState := {}, snapshotTasks := #[]}
   let result ← EIO.toIO' <| (Command.liftTermElabM (Term.withoutErrToSorry query)) ctx state
-  if let .error e := result then preserveLimit e.toMessageData
+  if let .error e := result then preserveStop e.toMessageData
   if let some e ← firstError? (← state.get).messages then
     throwThe IO.Error <| .userError (← e.toString)
   match result with
@@ -119,7 +119,7 @@ private def runCommand (input : Parser.InputContext) (command : Syntax) (pos : S
   let (output, result) ← IO.FS.withIsolatedStreams (isolateStderr := Core.stderrAsMessages.get opts) do
     EIO.toIO' <| (Command.withLoggingExceptions (getResetInfoTrees *> Command.elabCommandTopLevel command)) ctx state
   if let .error e := result then
-    preserveLimit e.toMessageData
+    preserveStop e.toMessageData
     throwThe IO.Error <| .userError (← e.toMessageData.toString)
   let after ← state.get
   if output.isEmpty then return after
@@ -208,7 +208,7 @@ def Replay.declarationState (replay : Replay) (declaration : DeclaringCommand) :
     let stateRef ← IO.mkRef {before with messages := {}, traceState := {}, snapshotTasks := #[]}
     let result ← EIO.toIO' <| ((commands.extract 0 atInner).forM Command.elabCommand) context stateRef
     if let .error e := result then
-      preserveLimit e.toMessageData
+      preserveStop e.toMessageData
       throwThe IO.Error <| .userError (← e.toMessageData.toString)
     before ← stateRef.get
     checkMessages before.env.mainModule before.messages

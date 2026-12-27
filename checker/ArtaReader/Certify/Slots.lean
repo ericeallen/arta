@@ -38,7 +38,7 @@ namespace Arta.Certify.Slots
 open Lean Meta Elab Term
 open Arta.Validate (WalkRecord Snapshot Elaboration)
 open Arta.Certify.Core (FormulaSlot FormulaRole BinderSpec BinderDomain Expected FromReading
-  SlotPoint Slots ImplicitSlot Refusal CasePattern LinkContinuation)
+  SlotPoint Slots ImplicitSlot Refusal CasePattern LinkContinuation raiseLoose)
 
 /-! ## Where a slot is read -/
 
@@ -69,17 +69,26 @@ def snapshotFor? (record : WalkRecord) (range : Nat × Nat) (point : SlotPoint) 
     | some (_, b) => if r.2 - r.1 < b.2 - b.1 then some (s, r) else best?
     | none => some (s, r)) none).map (·.1)
 
+/-- Every reading of the sentence that a formula at `range` is read in, the first of them the one
+that fills it (`snapshotFor?`): a block read in each of several cases has one for each. A replay
+reads the sentence again after a substitution, which is no reading of it where it stands. -/
+def readingsAt (record : WalkRecord) (range : Nat × Nat) (point : SlotPoint) : Array Snapshot :=
+  match snapshotFor? record range point with
+  | none => #[]
+  | some first => record.snapshots.filter fun s =>
+      !s.replayed && rangeOf? s.sentence == rangeOf? first.sentence
+
 /-- For a case's premise (`.caseBranch`), the names its case's patterns give values that a premise
-names again (`ResolvedCase.aliases`), of the innermost case the walk resolved that contains it. -/
-def caseAliases (record : WalkRecord) (range : Nat × Nat) (point : SlotPoint) :
+names again (`ResolvedCase.aliases`), of the innermost case the walk resolved that contains it. Each
+time the walk read the case it has values of its own: these are the ones of `lctx`. -/
+def caseAliases (record : WalkRecord) (lctx : LocalContext) (range : Nat × Nat) (point : SlotPoint) :
     Array (Name × FVarId) := Id.run do
   unless point == .caseBranch do return #[]
   let containing := record.cases.filterMap fun c =>
     (rangeOf? c.sentence).bind fun r => if within range r then some (c, r) else none
-  let innermost := containing.foldl (fun best? (c, r) => match best? with
-    | some (_, b) => if r.2 - r.1 < b.2 - b.1 then some (c, r) else best?
-    | none => some (c, r)) none
-  return (innermost.map (·.1.aliases)).getD #[]
+  let innermost := containing.filter fun (_, r) =>
+    containing.all fun (_, other) => r.2 - r.1 ≤ other.2 - other.1
+  return (innermost.flatMap (·.1.aliases)).filter (lctx.contains ·.2)
 
 /-- `k`'s term, read where each of `aliases` also names its value, `target` giving the value of
 each in this context, then said of the values themselves: a pattern's name for a value a premise
@@ -188,7 +197,7 @@ def letBoundSide (goal : Expr) (relation side : Syntax) : TermElabM Expr := do
 
 /-- The type of a variable bound by `x r side`: an element's of `side` for `∈`, `∉`, or `side`
 itself where it is a type, not a set, as `x ∈ Fin n` ranges `x` over `Fin n`
-(`Arta.rangesOverType?`); the type of `side` itself for an order or a subset. -/
+(`Arta.groupType?`); the type of `side` itself for an order or a subset. -/
 def boundType (relation side : Syntax) : TermElabM Expr := do
   let set ← instantiateMVars (← classically (withSynthesize (elabTerm side none)))
   let setType ← inferType set
@@ -203,8 +212,17 @@ def boundType (relation side : Syntax) : TermElabM Expr := do
     instantiateMVars α
   | _ => return setType
 
-/-- The types of the variables a binding form binds, by Lean's auto-binding, as the elaborator
-binds `If p`'s and `Choose x such that p`'s (`Arta.ifHypothesis`), by name. -/
+/-- What a claim's binding says, as the elaborator reads it (`Arta.Binding.read`), `form` its range
+or an `If`'s list or formula. -/
+def readBinding (form : Syntax) : TermElabM Arta.BindingReading := do
+  (← Arta.orRefuse (Arta.bindingOf form)).read
+
+/-- The names the binding binds, in order. -/
+def boundNames (reading : Arta.BindingReading) : List Name :=
+  reading.names.toList.map (·.1.eraseMacroScopes)
+
+/-- The types of the variables that a formula binds, by Lean's auto-binding, as the elaborator binds
+those of `Choose x such that p` (`Arta.ifHypothesis`), by name. -/
 def inferredTypes (form : Syntax) : TermElabM (Array (Name × Expr)) := do
   let (count, lam) ← Arta.ifHypothesis form
   lambdaBoundedTelescope lam count fun xs _ =>
@@ -247,11 +265,11 @@ def sourceFor (slot : FormulaSlot) (choice? : Option Expr := none) :
     if groups.size > 1 || groups.any (fun group => group.domain matches .noun ..) then
       return some (.choice (← Arta.elabWitnessClaim witnesses ⟨slot.stx⟩ none))
     else return none
-  | some (.hypothesis condition), _ =>
-    let (count, body) ← Arta.ifHypothesis condition
-    unless count == slot.under.length do
-      throwError "the source's implicit binders differ from its binding"
-    return some (.hypothesis body)
+  | some (.hypothesis form), _ =>
+    let reading ← readBinding form
+    unless boundNames reading == slot.under.map (·.name) do
+      throwError "the names the binding binds differ from its binders"
+    return some (.hypothesis reading.statement)
   | _, _ => return none
 
 /-- Consume exactly the source binders already entered, keeping its elaborated property. -/
@@ -267,6 +285,15 @@ supply omitted domains, as native `elabWitnessClaim` does; written types still a
 partial def withBinders {α : Type} (goal : Expr) (specs : List BinderSpec)
     (k : Array Expr → TermElabM α) (bound : Array Expr := #[])
     (choice? : Option Expr := none) (sourceBinders? : Option (Core.BindingSource Expr) := none) : TermElabM α := do
+  -- The names of a claim's binding are entered together, at the types its reading gives them.
+  if let some { domain := .binding form, .. } := specs.head? then
+    if sourceBinders?.isNone then
+      let reading ← readBinding form
+      let (own, more) := specs.span (·.domain.isBinding form)
+      unless boundNames reading == own.map (·.name) do
+        throwError "the names the binding binds differ from its binders"
+      return ← lambdaBoundedTelescope reading.statement own.length fun xs _ =>
+        withBinders goal more k (bound ++ xs) choice?
   let sourceBinders? ← if sourceBinders?.isNone && choice?.isNone then
       inferredSource? specs else pure sourceBinders?
   match specs with
@@ -281,6 +308,9 @@ partial def withBinders {α : Type} (goal : Expr) (specs : List BinderSpec)
     let type ← match spec.domain with
       | .type τ => instantiateMVars (← classically (withSynthesize (elabType τ)))
       | .bound r side => boundType r side
+      | .binding _ => do
+        let some (type, _) := presented? | throwError "the binding binds no {spec.name}"
+        pure type
       | .inferred form => do
         if let some (type, _) := presented? then pure type
         else if let some (type, _) := chosen? then
@@ -413,31 +443,68 @@ structure Stated where
   binders : Nat
 
 /-- Where two terms first differ, reading both in the same order, each the subterm there, or
-none if they are equal. -/
+none if they are equal. Both are shared as one graph first, so that each comparison on the way
+down meets equal subterms as one object. -/
 partial def firstDifference (a b : ArtaSemantics.Term) :
     Option (ArtaSemantics.Term × ArtaSemantics.Term) :=
-  if a == b then none else
-  let inner : List (ArtaSemantics.Term × ArtaSemantics.Term) := match a, b with
-    | .app f x, .app g y => [(f, g), (x, y)]
-    | .lam n t u, .lam m t' u' | .pi n t u, .pi m t' u' =>
-      if n == m then [(t, t'), (u, u')] else []
-    | .letE n t v u, .letE m t' v' u' => if n == m then [(t, t'), (v, v'), (u, u')] else []
-    | .proj s i e, .proj s' i' e' => if s == s' && i == i' then [(e, e')] else []
-    | _, _ => []
-  match inner.findSome? fun (x, y) => firstDifference x y with
-  | some d => some d
-  | none => some (a, b)
+  let (a, b) := _root_.ShareCommon.shareCommon' (a, b)
+  go a b
+where
+  go (a b : ArtaSemantics.Term) : Option (ArtaSemantics.Term × ArtaSemantics.Term) :=
+    if a == b then none else
+    let inner : List (ArtaSemantics.Term × ArtaSemantics.Term) := match a, b with
+      | .app f x, .app g y => [(f, g), (x, y)]
+      | .lam n t u, .lam m t' u' | .pi n t u, .pi m t' u' =>
+        if n == m then [(t, t'), (u, u')] else []
+      | .letE n t v u, .letE m t' v' u' => if n == m then [(t, t'), (v, v'), (u, u')] else []
+      | .proj s i e, .proj s' i' e' => if s == s' && i == i' then [(e, e')] else []
+      | _, _ => []
+    match inner.findSome? fun (x, y) => go x y with
+    | some d => some d
+    | none => some (a, b)
 
 /-- Formula elaborations compare structurally up to generated binder names. -/
 abbrev eraseBinderNames := Arta.Certify.eraseBinderNames
 abbrev sameUpToBinderNames := Arta.Certify.sameUpToBinderNames
 
-/-- A difference between two terms on one line: each subterm's `repr`, cut short. -/
+/-- `t` with every node after the first `count`, in the order `repr` prints them, replaced by
+`Sort`, and how many of `count` are left: a tree of at most `3 * count + 1` nodes, however large
+`t`'s is. -/
+def firstNodes : (t : ArtaSemantics.Term) → (count : Nat) → ArtaSemantics.Term × Nat
+  | _, 0 => (.sort, 0)
+  | .app f a, n + 1 =>
+    let (f, n) := firstNodes f n
+    let (a, n) := firstNodes a n
+    (.app f a, n)
+  | .lam name t b, n + 1 =>
+    let (t, n) := firstNodes t n
+    let (b, n) := firstNodes b n
+    (.lam name t b, n)
+  | .pi name t b, n + 1 =>
+    let (t, n) := firstNodes t n
+    let (b, n) := firstNodes b n
+    (.pi name t b, n)
+  | .letE name t v b, n + 1 =>
+    let (t, n) := firstNodes t n
+    let (v, n) := firstNodes v n
+    let (b, n) := firstNodes b n
+    (.letE name t v b, n)
+  | .proj s i e, n + 1 =>
+    let (e, n) := firstNodes e n
+    (.proj s i e, n)
+  | t, n + 1 => (t, n)
+
+/-- How much of a subterm's `repr` a difference shows. -/
+def shownCharacters : Nat := 160
+
+/-- A difference between two terms on one line: each subterm's `repr`, cut short. `repr` prints a
+node's constructor before its subterms, so `shownCharacters + 1` nodes print more than is shown,
+and no later node changes it or whether it is cut. -/
 def differenceText : ArtaSemantics.Term × ArtaSemantics.Term → String
   | (a, b) =>
     let cut (t : ArtaSemantics.Term) :=
-      let r := oneLineText (toString (repr t))
-      if r.length > 160 then (r.take 160).toString ++ "…" else r
+      let r := oneLineText (toString (repr (firstNodes t (shownCharacters + 1)).1))
+      if r.length > shownCharacters then (r.take shownCharacters).toString ++ "…" else r
     s!"{cut a} against {cut b}"
 
 /-- Why two elaborations of a slot, `t` and `t'`, differ, at their first difference `d`: only in
@@ -559,7 +626,7 @@ def elaborate (earlier : Array SlotOutcome) (sentence : Syntax) (slot : FormulaS
     return ← Arta.eachChoiceAt sentence bound[0]! bound[1]!
   if slot.role == .judgment then return (← Arta.ifHypothesis slot.stx).2
   if slot.role == .inducted then
-    let expression := (Arta.namedInducted? (← getLCtx) slot.stx).map (·.2) |>.getD slot.stx
+    let expression := (Arta.namedInducted? slot.stx).map (·.2) |>.getD slot.stx
     return ← Validate.elabHere expression (some (mkConst ``Nat))
   if let .operationOperand op := slot.expected then
     let selected ← Arta.derive op
@@ -715,7 +782,7 @@ def fill (record : WalkRecord) (earlier : Array SlotOutcome) (slot : FormulaSlot
     | return { slot, fill := .unfilled "the formula has no position" }
   let some snapshot := snapshotFor? record range slot.point
     | return { slot, fill := .unfilled "the walk read no sentence that contains it" }
-  let aliases := caseAliases record range slot.point
+  let aliases := caseAliases record snapshot.lctx range slot.point
   -- Elaborated in its snapshot.
   -- Labels name the conditions or the statement's items the walk had there (`ArtaReader.Labels`).
   let labels : Arta.Labels.Scope :=
@@ -726,14 +793,13 @@ def fill (record : WalkRecord) (earlier : Array SlotOutcome) (slot : FormulaSlot
       try
         let sourceBinders? ← sourceFor slot
         withBinders snapshot.goal slot.under (sourceBinders? := sourceBinders?) fun bound => do
-          let expr ← withAliases (aliases.filterMap fun (n, x) =>
-              if snapshot.lctx.contains x then some (n, .fvar x) else none) do
+          let expr ← withAliases (aliases.map fun (n, x) => (n, .fvar x)) do
             match sourceBinders? with
             | some source => instantiateSource source bound
             | none => elaborate earlier snapshot.sentence slot snapshot.goal bound
           filledAs record snapshot.lctx bound expr
       catch ex =>
-        ResourceLimit.rethrow ex
+        Unanswered.rethrow ex
         return .error (← ex.toMessageData.toString)
   -- Reuse, where the walk elaborated the slot's syntax with its binders in scope.
   if let some e := reusable? record slot then
@@ -754,7 +820,7 @@ def fill (record : WalkRecord) (earlier : Array SlotOutcome) (slot : FormulaSlot
                 | none => Validate.elabHere e.stx e.expected? (ensureType := e.ensureType)
               filledAs record snapshot.lctx bound e'
             catch ex =>
-              ResourceLimit.rethrow ex
+              Unanswered.rethrow ex
               return .error (← ex.toMessageData.toString)
         let (stable, difference?) := match again with
           | .ok (t', _) =>
@@ -817,7 +883,11 @@ def _root_.Arta.Certify.Core.ImplicitSlot.render : (s : ImplicitSlot) → s.Valu
     s!"the case of {c}, its fields {fields}"
   | .pattern _, (.premise p : CasePattern) => s!"the case that {termText p}"
   | .binderNames _, (names : List Name) => toString names
-  | .property .., (p? : Option ArtaSemantics.Term) | .generalizedProperty _, (p? : Option ArtaSemantics.Term) => (p?.map termText).getD "none"
+  | .binderTypes _, (types : ArtaSemantics.BinderTypes) => match types with
+    | .each τs => toString (τs.map termText)
+    | .none | .shared _ | .noun .. => "none"
+  | .hypothesis .., (p? : Option ArtaSemantics.Term) | .property .., (p? : Option ArtaSemantics.Term)
+  | .generalizedProperty _, (p? : Option ArtaSemantics.Term) => (p?.map termText).getD "none"
   | .asType _, (τ? : Option ArtaSemantics.Term)
   | .choiceType _, (τ? : Option ArtaSemantics.Term)
   | .nounProperty .., (τ? : Option ArtaSemantics.Term)
@@ -836,6 +906,7 @@ def _root_.Arta.Certify.Core.ImplicitSlot.render : (s : ImplicitSlot) → s.Valu
 def _root_.Arta.Certify.Core.ImplicitSlot.kindName : ImplicitSlot → String
   | .goal _ => "goal" | .negatedGoal _ => "negated goal" | .condition .. => "condition"
   | .equivalence .. => "equivalence" | .pattern _ => "pattern" | .binderNames _ => "binder names"
+  | .binderTypes _ => "binder types" | .hypothesis .. => "hypothesis"
   | .generalizedProperty _ => "generalized property"
   | .generalizedType _ => "generalized type"
   | .witnessType .. => "witness type"
@@ -852,7 +923,8 @@ def _root_.Arta.Certify.Core.ImplicitSlot.kindName : ImplicitSlot → String
 def _root_.Arta.Certify.Core.ImplicitSlot.ref? : ImplicitSlot → Option Syntax
   | .generalizedType r | .generalizedProperty r => some r
   | .witnessType _ property _ => some property
-  | .goal r | .negatedGoal r | .pattern r | .binderNames r | .property _ _ _ r | .asType r | .choiceType r
+  | .goal r | .negatedGoal r | .pattern r | .binderNames r | .binderTypes r | .hypothesis r _
+  | .property _ _ r | .asType r | .choiceType r
   | .nounProperty _ r | .nounType r
   | .sizeOf r | .eachPointwise r | .eachDefinitionType r | .namedPremise r | .uniqueType r | .uniquePredicate r | .cited r | .operation r | .condition _ r | .equivalence _ r => some r
 
@@ -910,45 +982,42 @@ def logImplicit (record : WalkRecord) (log : IO.Ref ProofSlots) (s : ImplicitSlo
   let form := (implicitSnapshot? record s).map (·.sentence.getKind) |>.getD .anonymous
   log.modify fun p => { p with implicits := p.implicits.push { kind := s.kindName, fill, form } }
 
-/-- A term of an implicit item's snapshot, erased, logged. -/
-def snapshotTerm (record : WalkRecord) (log : IO.Ref ProofSlots) (s : ImplicitSlot)
-    (e : Snapshot → Expr) : FillM (Option ArtaSemantics.Term) := do
-  let some snap := implicitSnapshot? record s
-    | logImplicit record log s (.deferred "the walk read no sentence that contains it"); return none
-  match ← (eraseUnder record snap.lctx #[] (e snap) : MetaM _) with
-  | .ok t => logImplicit record log s .filled; return some t
-  | .error why => logImplicit record log s (.deferred why); return none
+/-- The type at which a claim's binding binds each of its names (`ImplicitSlot.binderTypes`), read
+in the snapshot `snap`, under one binder for each before it; none for a binding that binds nothing.
+-/
+def bindingTypes (record : WalkRecord) (snap : Snapshot) (form : Syntax) :
+    TermElabM (Except String ArtaSemantics.BinderTypes) := do
+  let reading ← readBinding form
+  if reading.names.isEmpty then return .ok .none
+  lambdaBoundedTelescope reading.statement reading.names.size fun xs _ => ExceptT.run do
+    let types ← (List.range xs.size).mapM fun i => ExceptT.mk do
+      eraseUnder record snap.lctx (xs.extract 0 i) (← inferType xs[i]!)
+    return .each types
 
-/-- An implicit item elaborated in the snapshot of its sentence by `k`, logged. -/
-def snapshotElaboration {α : Type} (record : WalkRecord) (log : IO.Ref ProofSlots)
-    (s : ImplicitSlot) (k : Snapshot → TermElabM (Except String α)) : FillM (Option α) := do
-  let some snap := implicitSnapshot? record s
-    | logImplicit record log s (.deferred "the walk read no sentence that contains it"); return none
-  let result ← (withSnapshot snap do
-    try k snap
-    catch ex =>
-      ResourceLimit.rethrow ex
-      return .error (← ex.toMessageData.toString) : TermElabM _)
-  match result with
-  | .ok t => logImplicit record log s .filled; return some t
-  | .error why => logImplicit record log s (.deferred why); return none
+/-- What a claim's binding supposes of the names it binds (`ImplicitSlot.hypothesis`), read in the
+snapshot `snap`, under one binder for each, in order; none for one that supposes nothing, as
+`k ∈ Fin n`, which ranges `k` over the type. -/
+def bindingHypothesis (record : WalkRecord) (snap : Snapshot) (form : Syntax) :
+    TermElabM (Except String (Option ArtaSemantics.Term)) := do
+  let reading ← readBinding form
+  unless reading.supposes do return .ok none
+  lambdaBoundedTelescope reading.statement reading.names.size fun xs p =>
+    return (← eraseUnder record snap.lctx xs p).map some
 
-/-- What a bound `r side` states of the names it binds (`ImplicitSlot.property`), elaborated in
-the snapshot `snap`: of the first name alone, under one binder, or, `together`, of all of them,
-`x r side ∧ y r side`, under one binder each, the last the bound variable 0, as ArtaReader reads
-what a claim holds under (`rangingAsTerm`). The name a `Let` binds is at the type of the goal's
-`∀` it introduces, which is the proof's (`Rule.letSuch` records it), the goal unfolded as the
+/-- What a bound `r side` states of the first of the names it binds (`ImplicitSlot.property`),
+elaborated in the snapshot `snap`, under one binder. The name a `Let` binds is at the type of the
+goal's `∀` it introduces, which is the proof's (`Rule.letSuch` records it), the goal unfolded as the
 proof's binder is (`Function.Injective T` to its `∀`); any other at the type the bound gives it
 (`boundType`). A bound `∈ T` whose side is a type states nothing: the binding ranges its names
-over `T` and introduces no hypothesis (`Arta.rangesOverType?`), so the property is none. The one
-exception is a `Let` whose goal's next premise is membership in `T`'s whole set, which `Let x ∈ T`
-introduces as `x ∈ T` reads there, `x ∈ (Set.univ : Set T)`: `∀ x : T` and `∀ x ∈ T` differ only in Lean, so the text says the same of both. -/
-def boundProperty (record : WalkRecord) (snap : Snapshot) (names : List Name) (together : Bool)
+over `T` and introduces no hypothesis, so the property is none. The one exception is a `Let` whose
+goal's next premise is membership in `T`'s whole set, which `Let x ∈ T` introduces as `x ∈ T` reads
+there, `x ∈ (Set.univ : Set T)`: `∀ x : T` and `∀ x ∈ T` differ only in Lean, so the text says the
+same of both. -/
+def boundProperty (record : WalkRecord) (snap : Snapshot) (names : List Name)
     (relation side : Syntax) : TermElabM (Except String (Option ArtaSemantics.Term)) := do
-  let names := if together then names else names.take 1
   let some first := names.head? | return .error "the bound binds no name"
   let rel := Arta.firstAtom relation
-  let introducing := snap.sentence.getKind == ``Arta.letSentence && !together
+  let introducing := snap.sentence.getKind == ``Arta.letSentence
   if rel == "∈" || rel == "∉" then
     let set ← instantiateMVars (← classically (withSynthesize (elabTerm side none)))
     if let some carrier ← boundCarrier? set then
@@ -962,16 +1031,11 @@ def boundProperty (record : WalkRecord) (snap : Snapshot) (names : List Name) (t
     else pure none
   let statement (bound : Array Expr) :
       TermElabM (Except String (Option ArtaSemantics.Term)) := do
-    let parts ← names.mapM fun name => Arta.relationSyntax rel (mkIdent name) side
-    let whole ← parts.tail.foldlM (init := parts.head?.getD (mkIdent first)) fun sofar part =>
-      return (← `($(⟨sofar⟩) ∧ $(⟨part⟩))).raw
-    let e ← Validate.elabHere whole (some (mkSort .zero))
+    let e ← Validate.elabHere (← Arta.relationSyntax rel (mkIdent first) side) (some (mkSort .zero))
     return (← eraseUnder record snap.lctx bound e).map some
   match goalType? with
   | some type => withLocalDeclD first type fun x => statement #[x]
-  | none =>
-    let specs := names.map fun name => { name, domain := .bound relation side }
-    withBinders snap.goal specs statement
+  | none => withBinders snap.goal [{ name := first, domain := .bound relation side }] statement
 
 /-- How the noun phrase of a `Let`'s group `group` reads its names (`Preamble.nounReading`), in
 the snapshot's scope. -/
@@ -1023,7 +1087,8 @@ def boundAsType (record : WalkRecord) (snap : Snapshot) (side : Syntax) :
     let type ← instantiateMVars (← classically (withSynthesize (withoutErrToSorry
       (ensureType domain))))
     return (← eraseUnder record snap.lctx #[] type).map some
-  catch _ =>
+  catch error =>
+    Unanswered.rethrow error
     saved.restore
     -- The domain elaborated successfully, but has no reading as a type.
     return .ok none
@@ -1045,26 +1110,9 @@ def resolvedPattern? (record : WalkRecord) (stx : Syntax) :
         let p ← Validate.elabHere written (some (mkSort .zero))
         return (← eraseUnder record c.lctx #[] p).map .premise
       catch e =>
-        ResourceLimit.rethrow e
+        Unanswered.rethrow e
         return .error (← e.toMessageData.toString)
   | none => return .ok (.constructor c.constructor c.names.toList)
-
-/-- The names `If p` binds, from its snapshot, logged: those it ranges over a type, as `If k ∈ Fin
-n` ranges `k`, or else those Lean binds by auto-binding, as the elaborator reads `If p`
-(`Arta.proveIfClaim`). -/
-def snapshotNames (record : WalkRecord) (log : IO.Ref ProofSlots) (s : ImplicitSlot) (p : Syntax) :
-    FillM (Option (List Name)) := do
-  let names? ← match implicitSnapshot? record s with
-    | some snap => (withSnapshot snap do
-        try
-          if let some (xs, _, _) ← Arta.rangesOverType? p then return some xs.toList
-          let types ← inferredTypes p
-          pure (some (types.toList.map (·.1.eraseMacroScopes)))
-        catch _ => pure none : TermElabM (Option (List Name)))
-    | none => pure none
-  logImplicit record log s
-    (if names?.isSome then .filled else .deferred "the names do not elaborate")
-  return names?
 
 /-- A mixed choice's independently elaborated source supplies each witness's type, with the
 earlier witnesses abstracted in the same order as `Binders.types.each`. -/
@@ -1077,29 +1125,85 @@ partial def sourceWitnessType (record : WalkRecord) (snap : Snapshot) (existence
   withLocalDeclD `witness domain fun x =>
     sourceWitnessType record snap (property.beta #[x]) (index - 1) (bound.push x)
 
+/-- What the source leaves implicit at `s`, read at `snap`, one of the readings of its sentence; or why
+it cannot be read there. What a reason cites, an operation's declaration and a case's pattern are read
+by themselves (`implicitFor`). -/
+def implicitIn (record : WalkRecord) (snap : Snapshot) (s : ImplicitSlot) :
+    TermElabM (Except String s.Value) :=
+  withSnapshot snap do
+    try item s
+    catch ex =>
+      Unanswered.rethrow ex
+      return .error (← ex.toMessageData.toString)
+where
+  item : (s : ImplicitSlot) → TermElabM (Except String s.Value)
+  | .cited _ | .operation _ | .pattern _ => return .error "it is read by itself"
+  | .goal _ => eraseUnder record snap.lctx #[] snap.goal
+  | .negatedGoal _ => do
+    -- `Suppose not` introduces P when the goal is ¬ P; otherwise it introduces ¬ G.
+    -- Derive that assumption from the source goal, as `supposeContrary` does, not
+    -- from the proposed skeleton's hypothesis.
+    let goal ← whnfR snap.goal
+    let hypothesis := if goal.isAppOf ``Not then goal.appArg! else mkNot snap.goal
+    eraseUnder record snap.lctx #[] hypothesis
+  | .binderNames p => return .ok (boundNames (← readBinding p))
+  | .binderTypes form => bindingTypes record snap form
+  | .hypothesis form after => return (← bindingHypothesis record snap form).map (·.map (raiseLoose after 0))
+  | .condition c _ => do
+    -- The condition the label names, of those the walk's scope has there (`Conditions`).
+    let some conditions := snap.conditions? | return .error "the text names no conditions here"
+    let some p := conditions[c.toNat - 'a'.toNat]?
+      | return .error s!"there is no condition ({c})"
+    eraseUnder record snap.lctx #[] p
+  | .equivalence ls _ => do
+    -- That the conditions are equivalent, as `Conditions.labelStatement` states it: `↔` of two,
+    -- `Arta.Equivalent` of more.
+    let some conditions := snap.conditions? | return .error "the text names no conditions here"
+    let some props := ls.mapM (conditions[·.toNat - 'a'.toNat]?)
+      | return .error "a label names no condition"
+    let e ← match props with
+      | [p, q] => mkAppM ``Iff #[p, q]
+      | _ => pure (mkApp (mkConst ``Arta.Equivalent) (← mkListLit (mkSort .zero) props))
+    eraseUnder record snap.lctx #[] e
+  | .property names r side => boundProperty record snap names r side
+  | .asType side => boundAsType record snap side
+  | .nounProperty names group => nounProperty record snap names group
+  | .nounType group => nounType record snap group
+  | .choiceType side => do
+    if ← Arta.elaboratesToType side then boundAsType record snap side else return .ok none
+  | .witnessType witnesses property index => do
+    sourceWitnessType record snap (← Arta.elabWitnessClaim witnesses ⟨property⟩ none) index
+  | .eachDefinitionType source => do
+    eraseUnder record snap.lctx #[] (← Arta.eachDefinition source).2.1
+  | .generalizedType x => do
+    eraseUnder record snap.lctx #[] (← Arta.generalizedVariableType x)
+  | .generalizedProperty binding => do
+    match ← Arta.generalizedDomainProperty binding with
+    | none => return .ok none
+    | some p => return (← eraseUnder record snap.lctx #[] p).map some
+  | .eachPointwise source => do eraseUnder record snap.lctx #[] (← Arta.eachPointwise source)
+  | .sizeOf x => do
+    -- `sizeOf x`, the measure of `We use induction on the size of x`.
+    eraseUnder record snap.lctx #[] (← Validate.elabHere (← `(sizeOf $(⟨x⟩))) none)
+  | .uniqueType source => do
+    eraseUnder record snap.lctx #[] (← Arta.uniqueDefinitionSpecification source).1
+  | .uniquePredicate source => do
+    let (_, y, _, _) := Arta.propertyDefinitionParts (← getEnv) source
+    let (type, spec) ← Arta.uniqueDefinitionSpecification source
+    withLocalDeclD y.getId type fun value =>
+      eraseUnder record snap.lctx #[value] (mkApp spec value).headBeta
+  | .namedPremise descriptor => do
+    if descriptor.isOfKind ``Arta.ProofParts.heading then
+      return ← eraseUnder record snap.lctx #[] snap.goal
+    let entries := Arta.PremiseNames.declarations (← getEnv) (Arta.atomsOf descriptor)
+    let some premise ← Arta.PremiseNames.remainingPremise? entries snap.goal
+      | return .error "no declared introduction rule identifies this missing premise"
+    eraseUnder record snap.lctx #[] premise
+
 /-- An implicit item, from the snapshot of its sentence where the context decides it; otherwise as
 the stub gives it, logged as deferred. -/
 def implicitFor (record : WalkRecord) (log : IO.Ref ProofSlots) :
     (s : ImplicitSlot) → FillM s.Value
-  | .goal r => do
-    match ← snapshotTerm record log (.goal r) (·.goal) with
-    | some t => return t
-    | none => stubImplicit (.goal r)
-  | .negatedGoal r => do
-    match ← snapshotElaboration record log (.negatedGoal r) fun snap => do
-      -- `Suppose not` introduces P when the goal is ¬ P; otherwise it introduces ¬ G.
-      -- Derive that assumption from the source goal, as `supposeContrary` does, not
-      -- from the proposed skeleton's hypothesis.
-      let goal ← whnfR snap.goal
-      let hypothesis := if goal.isAppOf ``Not then goal.appArg! else mkNot snap.goal
-      return ← eraseUnder record snap.lctx #[] hypothesis
-    with
-    | some t => return t
-    | none => stubImplicit (.negatedGoal r)
-  | .binderNames p => do
-    match ← snapshotNames record log (.binderNames p) p with
-    | some names => return names
-    | none => stubImplicit (.binderNames p)
   | .operation op => do
     let some range := rangeOf? op | throwError "the operation has no source position"
     let some snap := snapshotFor? record range .sentence
@@ -1123,133 +1227,19 @@ def implicitFor (record : WalkRecord) (log : IO.Ref ProofSlots) :
               try Numbering.axiomCited? r [w] catch _ => pure none : TermElabM _)
             if let some proj := axiom? then return proj
     stubImplicit (.cited r)
-  | .condition c ref => do
-    -- The condition the label names, of those the walk's scope has there (`Conditions`).
-    let s := .condition c ref
-    match ← snapshotElaboration record log s fun snap => do
-        let some conditions := snap.conditions? | return .error "the text names no conditions here"
-        let some p := conditions[c.toNat - 'a'.toNat]?
-          | return .error s!"there is no condition ({c})"
-        eraseUnder record snap.lctx #[] p with
-    | some t => return t
-    | none => stubImplicit s
-  | .equivalence ls ref => do
-    -- That the conditions are equivalent, as `Conditions.labelStatement` states it: `↔` of two,
-    -- `Arta.Equivalent` of more.
-    let s := .equivalence ls ref
-    match ← snapshotElaboration record log s fun snap => do
-        let some conditions := snap.conditions? | return .error "the text names no conditions here"
-        let some props := ls.mapM (conditions[·.toNat - 'a'.toNat]?)
-          | return .error "a label names no condition"
-        let e ← match props with
-          | [p, q] => mkAppM ``Iff #[p, q]
-          | _ => pure (mkApp (mkConst ``Arta.Equivalent) (← mkListLit (mkSort .zero) props))
-        eraseUnder record snap.lctx #[] e with
-    | some t => return t
-    | none => stubImplicit s
   | .pattern p => do
     match ← resolvedPattern? record p with
     | .ok pattern => logImplicit record log (.pattern p) .filled; return pattern
     | .error why =>
       logImplicit record log (.pattern p) (.deferred why)
       stubImplicit (.pattern p)
-  | .property names together r side => do
-    let s := .property names together r side
-    match ← snapshotElaboration record log s (boundProperty record · names together r side) with
-    | some p => return p
-    | none => stubImplicit s
-  | .asType side => do
-    let s := .asType side
-    match ← snapshotElaboration record log s (boundAsType record · side) with
-    | some t => return t
-    | none => stubImplicit s
-  | .nounProperty names group => do
-    let s := .nounProperty names group
-    match ← snapshotElaboration record log s (nounProperty record · names group) with
-    | some p => return p
-    | none => stubImplicit s
-  | .nounType group => do
-    let s := .nounType group
-    match ← snapshotElaboration record log s (nounType record · group) with
-    | some t => return t
-    | none => stubImplicit s
-  | .choiceType side => do
-    let s := .choiceType side
-    match ← snapshotElaboration record log s fun snap => do
-      if ← Arta.elaboratesToType side then boundAsType record snap side
-      else return .ok none
-    with
-    | some type => return type
-    | none => stubImplicit s
-  | .witnessType witnesses property index => do
-    let s := .witnessType witnesses property index
-    match ← snapshotElaboration record log s fun snap => do
-      let existence ← Arta.elabWitnessClaim witnesses ⟨property⟩ none
-      sourceWitnessType record snap existence index with
-    | some t => return t
-    | none => stubImplicit s
-  | .eachDefinitionType source => do
-    let s := .eachDefinitionType source
-    match ← snapshotElaboration record log s fun snap => do
-      eraseUnder record snap.lctx #[] (← Arta.eachDefinition source).2.1 with
-    | some t => return t
-    | none => stubImplicit s
-  | .generalizedType x => do
-    let s := .generalizedType x
-    match ← snapshotElaboration record log s fun snap => do
-      eraseUnder record snap.lctx #[] (← Arta.generalizedVariableType x) with
-    | some t => return t
-    | none => stubImplicit s
-  | .generalizedProperty binding => do
-    let s := .generalizedProperty binding
-    match ← snapshotElaboration record log s fun snap => do
-      match ← Arta.generalizedDomainProperty binding with
-      | none => return .ok none
-      | some p => return (← eraseUnder record snap.lctx #[] p).map some with
-    | some p => return p
-    | none => stubImplicit s
-  | .eachPointwise source => do
-    let s := .eachPointwise source
-    match ← snapshotElaboration record log s fun snap => do
-      eraseUnder record snap.lctx #[] (← Arta.eachPointwise source) with
-    | some t => return t
-    | none => stubImplicit s
-  | .sizeOf x => do
-    -- `sizeOf x`, the measure of `We use induction on the size of x`.
-    let s := .sizeOf x
-    match ← snapshotElaboration record log s fun snap => do
-        eraseUnder record snap.lctx #[] (← Validate.elabHere (← `(sizeOf $(⟨x⟩))) none) with
-    | some t => return t
-    | none => stubImplicit s
-
-  | .uniqueType source => do
-    let slot := .uniqueType source
-    match ← snapshotElaboration record log slot fun snap => do
-        let (type, _) ← Arta.uniqueDefinitionSpecification source
-        eraseUnder record snap.lctx #[] type with
-    | some t => return t
-    | none => stubImplicit slot
-  | .uniquePredicate source => do
-    let slot := .uniquePredicate source
-    match ← snapshotElaboration record log slot fun snap => do
-        let (_, y, _, _) := Arta.propertyDefinitionParts (← getEnv) source
-        let (type, spec) ← Arta.uniqueDefinitionSpecification source
-        withLocalDeclD y.getId type fun value =>
-          eraseUnder record snap.lctx #[value] (mkApp spec value).headBeta with
-    | some t => return t
-    | none => stubImplicit slot
-
-  | .namedPremise descriptor => do
-    let slot := .namedPremise descriptor
-    match ← snapshotElaboration record log slot fun snap => do
-        if descriptor.isOfKind ``Arta.ProofParts.heading then
-          return ← eraseUnder record snap.lctx #[] snap.goal
-        let entries := Arta.PremiseNames.declarations (← getEnv) (Arta.atomsOf descriptor)
-        let some premise ← Arta.PremiseNames.remainingPremise? entries snap.goal
-          | return .error "no declared introduction rule identifies this missing premise"
-        eraseUnder record snap.lctx #[] premise with
-    | some t => return t
-    | none => stubImplicit slot
+  | s => do
+    let found ← match implicitSnapshot? record s with
+      | some snap => implicitIn record snap s
+      | none => pure (.error "the walk read no sentence that contains it")
+    match found with
+    | .ok value => logImplicit record log s .filled; return value
+    | .error why => logImplicit record log s (.deferred why); stubImplicit s
 
 /-- The slots that fill each formula from `record`, logging each outcome in `log`. The implicit
 items the context decides are given from the snapshot; the others as the stub gives them, logged

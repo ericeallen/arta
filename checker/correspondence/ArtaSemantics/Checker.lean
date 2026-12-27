@@ -771,7 +771,7 @@ def existEachRow (Γ : Context) (G : Term) : Text → Skeleton → RowCheck
           primary := [0],
           statements := (Γ.bound x domain,
               (Term.pi k indexType p).instantiate (.ref (.fvar Γ.next)), property) ::
-            (indices.typeStatements [indexType]).map (Γ, ·) ++
+            (indices.typeStatements Γ.next [indexType]).map (Γ, ·) ++
             (xs.choiceTypeStatements Γ.next [valueType]).map (fun (a, b) =>
               (Γ.bound k indexType, a.instantiate (.ref (.fvar Γ.next)),
                 b.instantiate (.ref (.fvar Γ.next)))) ++ [(Γ, G', G)],
@@ -1255,7 +1255,7 @@ def inductionAlongRow (Γ : Context) : Text → Skeleton → RowCheck
     if eliminator = `Arta.Rule.induction ∧ ih.fact = true ∧ ih.inductionHypothesis = true then
       some ({ statements := [(Γ, x, erased.inductionValue?.getD target)], uses := [(body, Γ.next + 1)],
               continuations :=
-                [⟨(Γ.erase erased).withStrongInduction target [name?.getD (Γ.inductedName x), `ih] value ih binds,
+                [⟨(Γ.erase erased).withStrongInduction target [name?.getD (Γ.inductedName value x), `ih] value ih binds,
                     goal, text, body, none, [], .rest, .inherit⟩] },
         both (convClaim Γ r .natLt) (both
           (require (Generalizes Γ x (erased.inductionValue?.getD target) generalized.names erased))
@@ -1758,16 +1758,23 @@ def disjunctionOfRow (Γ : Context) (named : List Nat) : Text → Skeleton → R
   | _, _ => none
 
 /-- `Matches.propositionCases`, whether each omitted branch's goal holds as `goalHolds` says,
-the cases its named patterns take as `named` says. -/
+the cases its named patterns take as `named` says. The text's second formula is the negation of
+its first with only reducible definitions unfolded, as the reader has it (`isNegationOf`): the
+proof's formulas alone would let a definition hide the negation, for which a reason is due. -/
 def propositionCasesRow (Γ : Context) (goalHolds : List Bool) (named : List Nat) :
     Text → Skeleton → RowCheck
-  | .mk [] none [] (.split (.cases p none)) [] :: items,
+  | .mk [] none [] (.split split) [] :: items,
     .disjunction statement (.leaf (.app (.ref (.const `Classical.em)) p')) branches =>
-    match disjunctItems Γ statement.disjuncts branches (givenBranches branches) named [] true
-        none items with
-    | some (cases, assigned) =>
-      some (Step.append { statements := [(Γ, p, p')], reads := Text.places items } cases,
-        both (omittedCheck Γ branches goalHolds) assigned)
+    match split.proposition? with
+    | some (p, q) =>
+      match disjunctItems Γ statement.disjuncts branches (givenBranches branches) named [] true
+          none items with
+      | some (cases, assigned) =>
+        some (Step.append
+            { statements := [(Γ, p, p'), (Γ, q, p'.not)], reads := Text.places items } cases,
+          both (convClaimWithin .reducible Γ q p.not)
+            (both (omittedCheck Γ branches goalHolds) assigned))
+      | none => none
     | none => none
   | _, _ => none
 
@@ -1775,12 +1782,12 @@ def propositionCasesRow (Γ : Context) (goalHolds : List Bool) (named : List Nat
 records, the goal in force up to the kernel's equality. -/
 def unfoldingBeforeViewRow (R : Replayable) (Γ : Context) (G : Term) (actual : Context) :
     Text → Skeleton → RowCheck
-  | .mk [] none [.unfolding names places?] (.split (.cases x principle?)) [] :: items,
+  | .mk [] none [.unfolding names places?] (.split split) [] :: items,
     .unfolding G' unfolded [] [] body =>
-    some ({ continuations := [⟨actual, unfolded,
-      moveSentence [] (.split (.cases x principle?)) :: items, body,
+    some ({ continuations := [⟨actual, unfolded, moveSentence [] (.split split) :: items, body,
       R.previous?, [], .rest, .inherit⟩] },
-      both (convClaim Γ G' G) (unfoldsBeforeViewCheck Γ G' names places? actual unfolded))
+      both (require (split.followsUnfolding = true))
+        (both (convClaim Γ G' G) (unfoldsBeforeViewCheck Γ G' names places? actual unfolded)))
   | _, _ => none
 
 /-- Listed disjunctions, with all introduction evidence and all actual case bodies retained. -/
@@ -1826,34 +1833,41 @@ def disjunctionOfViewedRow (Γ : Context) (G : Term) (named : List Nat)
     | _ => none
   | _, _ => none
 
-/-- Proposition cases retain all omitted-case checks and every actual continuation. -/
+/-- Proposition cases retain the comparison of the text's two formulas, all omitted-case checks
+and every actual continuation. -/
 def propositionCasesViewedRow (Γ : Context) (G : Term) (goalHolds : List Bool)
     (named : List Nat) (variants : List CaseVariant) : Text → Skeleton → RowCheck
-  | .mk [] none reasons (.split (.cases p none)) [] :: items, proof =>
-    match disjunctionView Γ G reasons proof with
-    | some ⟨[], statement, .leaf (.app (.ref (.const `Classical.em)) p'), branches,
-        view, unfolding⟩ =>
-      match disjunctItems Γ statement.disjuncts branches (givenBranches branches) named [] true
-          none items with
-      | some (cases, assigned) =>
-        match caseContinuations view cases.continuations variants with
-        | some (actuals, viewed) =>
-          some (Step.append { statements := [(Γ, p, p')], reads := Text.places items }
-            { cases with continuations := actuals },
-            both unfolding (both (omittedCheck Γ branches goalHolds) (both assigned viewed)))
+  | .mk [] none reasons (.split split) [] :: items, proof =>
+    match split.proposition? with
+    | some (p, q) =>
+      match disjunctionView Γ G reasons proof with
+      | some ⟨[], statement, .leaf (.app (.ref (.const `Classical.em)) p'), branches,
+          view, unfolding⟩ =>
+        match disjunctItems Γ statement.disjuncts branches (givenBranches branches) named [] true
+            none items with
+        | some (cases, assigned) =>
+          match caseContinuations view cases.continuations variants with
+          | some (actuals, viewed) =>
+            some (Step.append
+              { statements := [(Γ, p, p'), (Γ, q, p'.not)], reads := Text.places items }
+              { cases with continuations := actuals },
+              both unfolding (both (convClaimWithin .reducible Γ q p.not)
+                (both (omittedCheck Γ branches goalHolds) (both assigned viewed))))
+          | none => none
         | none => none
-      | none => none
-    | _ => none
+      | _ => none
+    | none => none
   | _, _ => none
 
 /-- `Matches.unfoldingCases`. -/
 def unfoldingCasesRow (Γ : Context) (G : Term) : Text → Skeleton → RowCheck
-  | .mk [] none [.unfolding names places?] (.split (.cases x principle?)) [] :: items,
+  | .mk [] none [.unfolding names places?] (.split split) [] :: items,
     .unfolding G' unfolded erased restated body =>
     some ({ continuations := [⟨(Γ.erase erased).withBinds [] restated, unfolded,
-              moveSentence [] (.split (.cases x principle?)) :: items, body, none, [], .rest, .inherit⟩] },
-      both (convClaim Γ G' G)
-        (unfoldsBeforeCheck Γ G' names places? erased (restated.map fun b => (b.name, b.type)) unfolded))
+              moveSentence [] (.split split) :: items, body, none, [], .rest, .inherit⟩] },
+      both (require (split.followsUnfolding = true)) (both (convClaim Γ G' G)
+        (unfoldsBeforeCheck Γ G' names places? erased (restated.map fun b => (b.name, b.type))
+          unfolded)))
   | _, _ => none
 
 /-- A conjunction split introduced by the current part's label, before its written aim. -/

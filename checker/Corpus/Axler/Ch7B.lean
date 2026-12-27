@@ -19,11 +19,11 @@ arta_book source Axler2024
 
 Throughout, we apply polynomial functions to operators
 Throughout, let F be ℝ or ℂ
--- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂".
+-- LADR 1.1, p. 2: "we think of 𝐑 as a subset of 𝐂".
 Throughout, we think of ℝ as a subfield of ℂ
--- LADR 1.6, line 731: "𝐅 stands for either 𝐑 or 𝐂", together with 1.1.
+-- LADR 1.6, p. 4: "𝐅 stands for either 𝐑 or 𝐂", together with 1.1.
 Throughout, we think of ℝ as a subfield of F
--- LADR 2.11, lines 1952 and 1955: "degree −∞" and "−∞ < 𝑚".
+-- LADR 2.11, p. 31: "degree −∞" and "−∞ < 𝑚".
 Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}
 open Arta.Almanac.FiniteSums Arta.Almanac.FiniteSets
 
@@ -278,7 +278,7 @@ Proof
     Define p = minimalPolynomial T
     We have p is monic using 5.24
       := ((minimalPolynomial_spec T).1 ‹IsFiniteDimensional V›).1
-    We consider the cases of ∃ c : ℝ, ∀ x, p x = c
+    We consider the cases ∃ c : ℝ, ∀ x, p x = c and ¬ ∃ c : ℝ, ∀ x, p x = c
     Case ∃ c : ℝ, ∀ x, p x = c
       Choose c ∈ ℝ such that ∀ x, p x = c
         := this
@@ -411,7 +411,7 @@ Theorem scalar_combination_single
 Proof
   We claim that ∀ j : Fin n, (if j = k then a else 0) • e j = if j = k then a • e k else 0
     Let j ∈ Fin n
-    We consider the cases of j = k
+    We consider the cases j = k and j ≠ k
     Case j = k
       Then a • e j = a • e k
         := by rw [this]
@@ -448,7 +448,7 @@ Proof
     Let k ∈ Fin n
     We claim that ∀ j, ℳ(T, e) j k = if j = k then ℳ(T, e) k k else 0, and call this diagonal_entries
       Let j ∈ Fin n
-      We consider the cases of j = k
+      We consider the cases j = k and j ≠ k
       Case j = k
         Then ℳ(T, e) j k = ℳ(T, e) k k
           := by rw [this]
@@ -596,7 +596,7 @@ Proof
       := this
     We claim that ∀ j k : Fin n, ℳ(T, e) j k = ℳ(T, e) k j
       Let j, k ∈ Fin n
-      We consider the cases of j = k
+      We consider the cases j = k and j ≠ k
       Case j = k
         Then ℳ(T, e) j k = ℳ(T, e) k j
           := by rw [this]
@@ -697,7 +697,7 @@ Proof
     We claim that ∀ k : Fin n, ‖ℳ(T, e) k j‖ ^ 2 =
         if k = j then ‖ℳ(T, e) j j‖ ^ 2 else 0
       Let k ∈ Fin n
-      We consider the cases of k = j
+      We consider the cases k = j and k ≠ j
       Case k = j
         Then ‖ℳ(T, e) k j‖ ^ 2 = ‖ℳ(T, e) j j‖ ^ 2
           := by rw [this]
@@ -754,7 +754,7 @@ Theorem diagonal_product_entry
 Proof
   We claim that ∀ r : Fin n, A j r ⋅ B r k = if r = j then A j j ⋅ B j k else 0
     Let r ∈ Fin n
-    We consider the cases of r = j
+    We consider the cases r = j and r ≠ j
     Case r = j
       Then A j r ⋅ B r k = A j j ⋅ B j k
         := by rw [this]
@@ -782,7 +782,7 @@ Proof
     := diagonal_product_entry B ‹diagonal_matrix A› j k
   We have matrix_product B A j k = B j j ⋅ A j k using diagonal_product_entry
     := diagonal_product_entry A ‹diagonal_matrix B› j k
-  We consider the cases of j = k
+  We consider the cases j = k and j ≠ k
   Case j = k
     Then matrix_product A B j k = matrix_product B A j k
       := by rw [‹matrix_product A B j k = A j j ⋅ B j k›,

@@ -70,3 +70,74 @@ diff --git a/Arta/Host.lean b/Arta/Host.lean
 +  | some A =>
 +    obtain ⟨wf, sorted⟩ := self.X1 (self.H6_expected success)
 +    exact ⟨wf, fun _ eq => Option.some.inj eq ▸ sorted⟩
+diff --git a/Arta/Host.lean b/Arta/Host.lean
+--- a/Arta/Host.lean
++++ b/Arta/Host.lean
+@@ -7,0 +8,16 @@
++
++/-- Erase the equation mark of an assumption, and leave a definition as it is. -/
++def Entry.unmark (e : Entry) : Entry :=
++  match e.value with
++  | none => { e with equationFor := none }
++  | some _ => e
++
++@[simp] theorem Entry.unmark_assumption : Entry.unmark ⟨x, A, none, m⟩ = ⟨x, A, none, none⟩ := rfl
++@[simp] theorem Entry.unmark_definition : Entry.unmark ⟨x, A, some a, m⟩ = ⟨x, A, some a, m⟩ := rfl
++theorem Entry.unmark_of_none {d : Entry} (h : d.value = none) :
++    d.unmark = ⟨d.name, d.type, none, none⟩ := by
++  rcases d with ⟨x, A, value, mark⟩
++  dsimp at h
++  subst value
++  rfl
++
+@@ -178,3 +194,2 @@
+-  /-- Marks. Erasing equation marks preserves host typing. -/
+-  marks_type : Γ.map (fun e => { e with equationFor := none }) =
+-      Γ'.map (fun e => { e with equationFor := none }) →
++  /-- Marks. Erasing equation marks on assumptions preserves host typing. -/
++  marks_type : Γ.map Entry.unmark = Γ'.map Entry.unmark →
+@@ -182,3 +197,2 @@
+-  /-- Marks. Erasing equation marks preserves host equality. -/
+-  marks_equal : Γ.map (fun e => { e with equationFor := none }) =
+-      Γ'.map (fun e => { e with equationFor := none }) →
++  /-- Marks. Erasing equation marks on assumptions preserves host equality. -/
++  marks_equal : Γ.map Entry.unmark = Γ'.map Entry.unmark →
+diff --git a/Arta/CasesSoundness.lean b/Arta/CasesSoundness.lean
+--- a/Arta/CasesSoundness.lean
++++ b/Arta/CasesSoundness.lean
+@@ -569,0 +570,4 @@
++    have named : ∀ d ∈ Δ, d.value ≠ none → d.equationFor = none := by
++      obtain ⟨_, ht, _⟩ := H.equal_typed eq
++      intro d hd
++      exact (TelescopeLemmas.wf_named H (H.X1 ht).1 d (List.mem_append_right _ hd)).2.2
+@@ -571 +575,11 @@
+-    simp only [piContext_binders, List.map_append, List.map_map, Function.comp_def]
++    rw [piContext_binders, List.map_append, List.map_append, List.map_map]
++    congr 1
++    apply List.map_congr_left
++    intro d hd
++    rcases d with ⟨x, A, value, mark⟩
++    cases value with
++    | none => rfl
++    | some a =>
++      have unmarked : mark = none := named _ hd (by simp)
++      subst unmarked
++      rfl
+diff --git a/Arta/TelescopeLemmas.lean b/Arta/TelescopeLemmas.lean
+--- a/Arta/TelescopeLemmas.lean
++++ b/Arta/TelescopeLemmas.lean
+@@ -852,2 +852,4 @@
+-        have he₂ : H.typing Sg U (Γ.define x A a) (Telescope.lambda Δ e) (Telescope.pi Δ G) :=
+-          (H.marks_type (by simp [Telescope.define])).mp he₁
++        have hm : mark = none :=
++          (wf_named H (H.X1 he₁).1 ⟨x, A, some a, mark⟩ (by simp)).2.2 (by simp)
++        subst hm
++        have he₂ : H.typing Sg U (Γ.define x A a) (Telescope.lambda Δ e) (Telescope.pi Δ G) := he₁
+@@ -965 +967 @@
+-      simp [Telescope.bind, hd]
++      simp [Telescope.bind, Entry.unmark_of_none hd]
+@@ -979,2 +981,2 @@
+-    (pre ++ d :: post).map (fun e => { e with equationFor := none }) =
+-    (pre.bind d.name d.type ++ post).map (fun e => { e with equationFor := none }) := by
++    (pre ++ d :: post).map Entry.unmark =
++    (pre.bind d.name d.type ++ post).map Entry.unmark := by

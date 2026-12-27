@@ -37,7 +37,9 @@ private def checkText (refusal : Option String) (label : String) (interface : In
       if observe then
         let native ← IO.mkRef #[]
         let (_, nodes) ← withoutModifyingState <| withCurrHeartbeats <|
-          Observation.capture [] interface.results parsed checked goal native
+          Observation.capture [] interface.results
+            (fun context => Parser.readFormula (Parser.readingContext interface context))
+            parsed checked goal native
         let [node] := nodes.toList | throwError "expected one observed cases node"
         unless node.form == Arta.Reading.derived "6.12" 2 && node.rule == some "cases" &&
             node.children.size == 2 && node.readings.size == 5 do
@@ -186,11 +188,12 @@ elab "#boundary_p6rejections" : command => liftTermElabM do
   let eqZero ← mkAppM ``Eq #[mkNatLit 0, mkNatLit 0]
   let eqOne ← mkAppM ``Eq #[mkNatLit 0, mkNatLit 1]
   let boolGoal := Expr.forallE `b (mkConst ``Bool) eqZero .default
-  let boolCases (subject : String) :=
-    s!"Theorem boolcase\n  Then ∀ b : Bool, 0 = 0\nProof\n  Let b ∈ Bool\n  We consider the cases of {subject}\n  Case {subject}\n    Then 0 = 0, as desired := And.left (And.intro rfl this)\n  Case ¬ ({subject})\n    Then 0 = 0, as desired := And.left (And.intro rfl this)\n"
+  let boolCases (cases subject : String) :=
+    s!"Theorem boolcase\n  Then ∀ b : Bool, 0 = 0\nProof\n  Let b ∈ Bool\n  We consider the cases {cases}\n  Case {subject}\n    Then 0 = 0, as desired := And.left (And.intro rfl this)\n  Case ¬ ({subject})\n    Then 0 = 0, as desired := And.left (And.intro rfl this)\n"
   checkText (some "outside the indexed grammar: constructor cases on a data variable (case analysis)")
-    "constructor cases on a Boolean variable" interface (boolCases "b") boolGoal
-  checkText none "excluded middle on the equality b = true" interface (boolCases "b = true") boolGoal
+    "constructor cases on a Boolean variable" interface (boolCases "of b" "b") boolGoal
+  checkText none "excluded middle on the equality b = true" interface
+    (boolCases "b = true and ¬ (b = true)" "b = true") boolGoal
   -- R2: `Let x ∈ S` does not end the argument, so the heading's fact counts for `Hence`.
   let (ctxA, _) ← (addVariable {} `ha eqZero).run' {}
   let forallK : Expr := .forallE `k (Lean.mkConst ``Nat) eqZero .default

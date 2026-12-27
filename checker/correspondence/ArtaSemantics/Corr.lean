@@ -241,12 +241,12 @@ def withBindsAfter (Γ : Context) (definition? : Option (Nat × Term)) :
         metadata := { value? := b.value?, restated? := b.restated? } }
     withBindsAfter (entry :: Γ) (b.value?.map (Γ.next, ·)) names.tail bs
 
-/-- The name the text gives the value a strong induction's step binds again: the variable
-inducted on, as the text names it, or `n` for an expression (ArtaReader's `walkInduction`). The
-proof binds it anonymously, as it does the induction hypothesis, which the text calls `ih`. -/
-def inductedName (Γ : Context) : Term → Lean.Name
-  | .ref (.fvar i) => (Γ.find? (·.id == i)).elim `n (·.name)
-  | _ => `n
+/-- The name the text gives `value`, which a strong induction's step binds again: the variable
+inducted on, as the text names it; or, for an expression whose value the text does not name, the
+name the proof gives it (ArtaReader's `induceStrongly`). The text calls the hypothesis `ih`. -/
+def inductedName (Γ : Context) (value : Bind) : Term → Lean.Name
+  | .ref (.fvar i) => (Γ.find? (·.id == i)).elim value.sourceName (·.name)
+  | _ => value.sourceName
 
 /-- `Γ` with what a branch of a split binds (`withBindsAfter`). -/
 def withBinds (Γ : Context) (names : List Lean.Name) (binds : List Bind) : Context :=
@@ -397,8 +397,11 @@ def appendBefore (x : Lean.Name) («prefix» : String) : Lean.Name :=
 /-- The equation a definition of `x` records, `x_def` (ArtaReader's `defIdent`). -/
 def definitionName (x : Lean.Name) : Lean.Name := appendAfter x "_def"
 
-/-- The hypothesis a variable `x` comes with, `hx` (ArtaReader's `hypIdent`). -/
-def hypothesisName (x : Lean.Name) : Lean.Name := appendBefore x "h"
+/-- The name of the hypothesis a variable `x` comes with, shown `hx✝` (ArtaReader's
+`Preamble.hypothesisName` and `Hygiene.generatedIdent`): one that no source can write, so that a
+fact the text calls `hx` is never taken for it. -/
+def hypothesisName (x : Lean.Name) : Lean.Name :=
+  .num (.str (.str (.str (appendBefore x "h") "_@") "_arta_generated") "_hyg") 0
 
 /-- The latest entry of `Γ` named `x` that a substitution has not erased, as Lean's local context
 finds a name. -/
@@ -418,10 +421,11 @@ def libraryDefinitionNames (x : Lean.Name) : List Lean.Name :=
     | .str p s => .str p (s.decapitalize ++ "_def")
     | x => definitionName x]
 
-/-- What `the definition of x` cites, as ArtaReader's `resolvedReason?` resolves it: for a value the proof defined, `Define x = t`, its equation `x_def`; failing
-that, for one it introduced with its defining property, as `Choose x such that p` does, that
-property `hx`; failing both, the book's or the library's equation for the notion, the first of
-`libraryDefinitionNames`; and failing all, the definition `x` itself, whose equations the
+/-- What `the definition of x` cites, as ArtaReader's `resolvedReason?` resolves it: for a value the
+proof defined, `Define x = t`, its equation `x_def`; failing that, for one introduced with a bound
+or its defining property, as the statement's `Let x ∈ S` and `Choose x such that p` do, that
+property (`hypothesisName`); failing both, the book's or the library's equation for the notion, the
+first of `libraryDefinitionNames`; and failing all, the definition `x` itself, whose equations the
 justification must use. -/
 inductive DefinitionCited (sig : Signature) (Γ : Context) (x : Lean.Name) : Ref → Prop where
   | equation {e : Entry} :
@@ -795,13 +799,19 @@ def Binders.typeAt (xs : Binders) (i : Nat) : Option Term :=
   | .shared τ => some τ
   | .each τs => τs[i]?
 
-/-- What a binding's written types state of the types `bound` its names are bound at, in order:
-the one type of `x, y : τ` is each's, and each of `(x : α) (y : β)` its own name's. -/
-def Binders.typeStatements (xs : Binders) (bound : List Term) : List (Term × Term) :=
+/-- The variables numbered `first`, `first + 1`, …, `n` of them, as terms. -/
+def variablesFrom (first n : Nat) : List Term :=
+  (List.range n).map fun i => .ref (.fvar (first + i))
+
+/-- What a binding's written types state of the types `bound` its names are bound at, in order,
+the names the variables numbered from `first`: the one type of `x, y : τ` is each's, and each of
+`(x : α) (y : β)` its own name's, which may name those before it, as `n : ℕ and k : Fin n` does. -/
+def Binders.typeStatements (xs : Binders) (first : Nat) (bound : List Term) : List (Term × Term) :=
   match xs.types with
   | .none | .noun .. => []
   | .shared τ => bound.map (τ, ·)
-  | .each τs => τs.zip bound
+  | .each τs => (τs.zip bound).zipIdx.map fun ((τ, type), i) =>
+      (τ.instantiateAll (variablesFrom first i), type)
 
 /-- The written types of a binding's names after its first. -/
 def BinderTypes.tail : BinderTypes → BinderTypes
@@ -908,10 +918,6 @@ def introduceRest (xs : Binders) (v : Term) (more : List Lean.Name) (text : Text
     | none => text
   else moveSentence [] (.bind (xs.afterFirst v more) none) :: text
 
-/-- The variables numbered `first`, `first + 1`, …, `n` of them, as terms. -/
-def variablesFrom (first n : Nat) : List Term :=
-  (List.range n).map fun i => .ref (.fvar (first + i))
-
 /-- A formula stored under a claim's named variables, instantiated in their numbered context.
 The hypothesis introduced after those names is not an extra abstraction in the source formula. -/
 def Binders.instantiate (xs : Binders) (first : Nat) (formula : Term) : Term :=
@@ -991,13 +997,13 @@ def underClaim (xs : Binders) (first : Nat) (claim : Term) : Option (List Bind �
 
 /-- What a claim's binders `xs` state of what its proof binds, `binds`, the first variable
 numbered `first`: each variable's type is the type the text writes, if it writes one, and the
-bound's set as a type, if the bound states no property of the names, as ArtaReader's validator compares the
-type of the variable; and the hypothesis is what the binding states of the names
+bound's set as a type, if the bound states no property of the names, as ArtaReader's validator
+compares the type of the variable; and the hypothesis is what the binding states of the names
 (`Binders.hypothesis?`) at the variables (`If x ∈ S ∧ y ∈ T`, `If u, w ∈ U` for a set,
 elaborated as `u ∈ U ∧ w ∈ U`, and `If k ∈ Fin n ∧ q`, `q`). -/
 def underStatements (xs : Binders) (first : Nat) (binds : List Bind) : List (Term × Term) :=
   let types := (binds.filter (!·.fact)).map (·.type)
-  xs.typeStatements types ++
+  xs.typeStatements first types ++
     (match xs.property?, xs.asType? with
       | none, some σ => types.map (σ, ·)
       | _, _ => []) ++
@@ -1859,6 +1865,17 @@ def Term.mentionsAny (e : Term) (Γ : Context) (names : List Lean.Name) : Bool :
     | .const c => names.contains c
     | .fvar i => names.any fun n => (Γ.named? n).any (·.id == i)
 
+/-- `mentionsAny`, over the references of `e` each once. -/
+def Term.mentionsAnyShared (e : Term) (Γ : Context) (names : List Lean.Name) : Bool :=
+  e.refsDistinct.any fun
+    | .const c => names.contains c
+    | .fvar i => names.any fun n => (Γ.named? n).any (·.id == i)
+
+@[csimp] theorem Term.mentionsAny_eq_shared : @Term.mentionsAny = @Term.mentionsAnyShared := by
+  funext e Γ names
+  apply Bool.eq_iff_iff.2
+  simp only [Term.mentionsAny, Term.mentionsAnyShared, List.any_eq_true, Term.mem_refsDistinct]
+
 /-- Whether an unfolding is to be made in the hypothesis named `name`: the text names it, or
 names no place. -/
 def AtPlace (places? : Option (List (Option Lean.Name))) (name : Lean.Name) : Prop :=
@@ -2128,6 +2145,20 @@ def Term.emOf? : Term → Option Term
   | .app (.ref (.const `Classical.em)) p => some p
   | _ => none
 
+/-- `¬ p`. -/
+def Term.not (p : Term) : Term := .app (.ref (.const `Not)) p
+
+/-- The proposition a split is on by the excluded middle, and its negation, each as the text
+states it. -/
+def Split.proposition? : Split → Option (Term × Term)
+  | .excludedMiddle p q => some (p, q)
+  | _ => none
+
+/-- Whether an unfolding may go on with a split: the cases of a value or of a proposition. -/
+def Split.followsUnfolding : Split → Bool
+  | .cases .. | .excludedMiddle .. => true
+  | _ => false
+
 /-- The name the rest of a result after part `c` has for it, `part_c`. -/
 def partName (c : Char) : Lean.Name := .mkSimple s!"part_{c}"
 
@@ -2380,6 +2411,7 @@ def Split.rename (f : Nat → Nat) : Split → Split
   | .computed e => .computed (e.rename f)
   | .simultaneous on claims => .simultaneous (on.rename f) (claims.map fun (c, p) => (c, p.rename f))
   | .listed cases ob => .listed (cases.map (·.rename f)) (ob.rename f)
+  | .excludedMiddle p q => .excludedMiddle (p.rename f) (q.rename f)
   | .statedMotive k state start last =>
     .statedMotive k (state.rename f) (start.rename f) (last.rename f)
   | .case c names label? premises body =>
@@ -2906,6 +2938,70 @@ def Term.foldValues (values : List (Nat × Term)) (term : Term) : Term :=
   match values.find? (·.2 == term) with
   | some (id, _) => .ref (.fvar id)
   | none => recur
+
+theorem Term.foldValues_nil (term : Term) : term.foldValues [] = term := by
+  induction term <;> simp_all [Term.foldValues]
+
+/-- `foldValues`, with immutable results shared for this traversal, and a value found before the
+subterms it replaces are folded. -/
+def Term.foldValuesWalk (values : List (Nat × Term)) : (term : Term) →
+    Squash (Term.Memo.Table (fun _ t => t.foldValues values)) →
+    Term.Memo.Result (fun _ t => t.foldValues values) 0 term
+  | term, table => Term.Memo.compute (fun _ t => t.foldValues values) 0 term table fun seen =>
+    match found : values.find? (·.2 == term) with
+    | some (id, _) => (⟨.ref (.fvar id), by unfold Term.foldValues; simp only [found]⟩, seen)
+    | none =>
+      match term with
+      | .app f a =>
+        let wf := foldValuesWalk values f seen
+        let wa := foldValuesWalk values a wf.2
+        (⟨.app wf.1.1 wa.1.1, by
+          conv => rhs; unfold Term.foldValues
+          simp only [found, wf.1.2, wa.1.2]⟩, wa.2)
+      | .lam n type body =>
+        let wt := foldValuesWalk values type seen
+        let wb := foldValuesWalk values body wt.2
+        (⟨.lam n wt.1.1 wb.1.1, by
+          conv => rhs; unfold Term.foldValues
+          simp only [found, wt.1.2, wb.1.2]⟩, wb.2)
+      | .pi n type body =>
+        let wt := foldValuesWalk values type seen
+        let wb := foldValuesWalk values body wt.2
+        (⟨.pi n wt.1.1 wb.1.1, by
+          conv => rhs; unfold Term.foldValues
+          simp only [found, wt.1.2, wb.1.2]⟩, wb.2)
+      | .letE n type value body =>
+        let wt := foldValuesWalk values type seen
+        let wv := foldValuesWalk values value wt.2
+        let wb := foldValuesWalk values body wv.2
+        (⟨.letE n wt.1.1 wv.1.1 wb.1.1, by
+          conv => rhs; unfold Term.foldValues
+          simp only [found, wt.1.2, wv.1.2, wb.1.2]⟩, wb.2)
+      | .proj n index value =>
+        let wv := foldValuesWalk values value seen
+        (⟨.proj n index wv.1.1, by
+          conv => rhs; unfold Term.foldValues
+          simp only [found, wv.1.2]⟩, wv.2)
+      | .ref reference => (⟨.ref reference, by unfold Term.foldValues; simp only [found]⟩, seen)
+      | .bvar index => (⟨.bvar index, by unfold Term.foldValues; simp only [found]⟩, seen)
+      | .natLit n => (⟨.natLit n, by unfold Term.foldValues; simp only [found]⟩, seen)
+      | .strLit text => (⟨.strLit text, by unfold Term.foldValues; simp only [found]⟩, seen)
+      | .sort => (⟨.sort, by unfold Term.foldValues; simp only [found]⟩, seen)
+
+/-- With no value to fold, the term itself; otherwise each subterm it shares folded once. -/
+def Term.foldValuesShared (values : List (Nat × Term)) (term : Term) : Term :=
+  if values.isEmpty then term else
+    (foldValuesWalk values term (Squash.mk (Term.Memo.Table.empty _))).1.1
+
+/-- Compiled folding computes the reference function exactly, and its result shares as its
+argument does. -/
+@[csimp] theorem Term.foldValues_eq_shared : @Term.foldValues = @Term.foldValuesShared := by
+  funext values term
+  unfold Term.foldValuesShared
+  split
+  · rename_i empty
+    rw [List.isEmpty_iff.1 empty, Term.foldValues_nil]
+  · exact (foldValuesWalk values term (Squash.mk (Term.Memo.Table.empty _))).1.2.symm
 
 /-- Source formulas, excluding the branch-specific proof terms. -/
 def Text.formulaRefs (text : Text) : List Nat :=
@@ -3666,7 +3762,7 @@ inductive Matches (J : Judgments) (sig : Signature) (aux : Auxiliaries) (R : Rep
         { primary := [0],
           statements := (Γ.bound x domain,
               (Term.pi k indexType p).instantiate (.ref (.fvar Γ.next)), property) ::
-            (indices.typeStatements [indexType]).map (Γ, ·) ++
+            (indices.typeStatements Γ.next [indexType]).map (Γ, ·) ++
             (xs.choiceTypeStatements Γ.next [valueType]).map (fun (a, b) =>
               (Γ.bound k indexType, a.instantiate (.ref (.fvar Γ.next)),
                 b.instantiate (.ref (.fvar Γ.next)))) ++ [(Γ, G', G)],
@@ -4206,9 +4302,9 @@ inductive Matches (J : Judgments) (sig : Signature) (aux : Auxiliaries) (R : Rep
   generalized (`Generalizes`). The text goes on there, with no cases. The original expression
   is compared in the source scope, using the embedding-authenticated induction value; the
   step marker stays in its own scope. The step must use `ih` (ArtaReader's
-  `walkInduction`). The step binds the value and the hypothesis anonymously, and the text calls
-  them by the written measure name when present, otherwise by the variable inducted on or
-  `n`, and `ih` (`Context.inductedName`). Along another relation is designed, not built. -/
+  `walkInduction`). The text calls the value by the written measure name when present, otherwise
+  by the name `Context.inductedName` gives, and the hypothesis `ih`. Along another relation is
+  designed, not built. -/
   | inductionAlong {Γ : Context} {G x r target goal : Term} {generalized : Binders}
       {erased : SplitBindings} {value ih : Bind} {binds : List Bind} {c : Lean.Name} {text : Text}
       {name? : Option Lean.Name} {body : Skeleton} :
@@ -4221,7 +4317,7 @@ inductive Matches (J : Judgments) (sig : Signature) (aux : Auxiliaries) (R : Rep
         (.split .induction `Arta.Rule.induction target erased
           [.mk c (value :: ih :: binds) goal body])
         { statements := [(Γ, x, erased.inductionValue?.getD target)], uses := [(body, Γ.next + 1)],
-          continuations := [⟨(Γ.erase erased).withStrongInduction target [name?.getD (Γ.inductedName x), `ih]
+          continuations := [⟨(Γ.erase erased).withStrongInduction target [name?.getD (Γ.inductedName value x), `ih]
             value ih binds, goal, text, body, none, [], .rest, .inherit⟩] }
   /-- The cases of an expression of an indexed family, `We consider the cases of g 0` for `g : ℕ →
   SizedValue (n + 1)`: ArtaReader names the expression's value first, `obtain
@@ -4365,19 +4461,25 @@ inductive Matches (J : Judgments) (sig : Signature) (aux : Auxiliaries) (R : Rep
       Matches J sig aux R Γ G (moveSentence [] (.split (.cases h none)) :: items)
         (.disjunction statement (.leaf j) branches)
         (Step.append { statements := [(Γ, h, j)], reads := Text.places items } cases)
-  /-- The excluded middle as cases, `We consider the cases of p`, `p` a proposition (§7's
-  classical row): `p ∨ ¬ p` by `Classical.em p`, its cases taken as a disjunction's are, each
-  beginning where its `if`s on `p` are reduced by its supposition (at `Rule.reduced`, where the
-  branch's goal and proof are read). The proof may omit a case, which then needs no text: its
-  hypotheses make it impossible, or its goal holds (`OmittedCase`). -/
-  | propositionCases {Γ : Context} {G p p' statement : Term} {items : Text}
+  /-- The excluded middle as cases, `We consider the cases p and ¬ p` (§7's classical row): the
+  text's first formula is the `p'` of `Classical.em p'` and its second is `¬ p'`, each checked,
+  for the proof may omit the case that would state it; and its second is the negation of its
+  first, which the checker compares with only reducible definitions unfolded, so that one which
+  hides the negation owes its reason (`propositionCasesRow`). The cases are taken as a
+  disjunction's are, each beginning where its `if`s on `p` are reduced by its supposition (at
+  `Rule.reduced`, where the branch's goal and proof are read). A case the proof omits needs no
+  text: its hypotheses make it impossible, or its goal holds (`OmittedCase`). -/
+  | propositionCases {Γ : Context} {G p q p' statement : Term} {split : Split} {items : Text}
       {branches : List Branch} {cases : Step} :
+      split.proposition? = some (p, q) →
+      J.conv Γ q p.not →
       (∀ b ∈ branches, b.isOmitted = true → OmittedCase J Γ b) →
       DisjunctItems J Γ statement.disjuncts branches (givenBranches branches) [] true none items
         cases →
-      Matches J sig aux R Γ G (moveSentence [] (.split (.cases p none)) :: items)
+      Matches J sig aux R Γ G (moveSentence [] (.split split) :: items)
         (.disjunction statement (.leaf (.app (.ref (.const `Classical.em)) p')) branches)
-        (Step.append { statements := [(Γ, p, p')], reads := Text.places items } cases)
+        (Step.append { statements := [(Γ, p, p'), (Γ, q, p'.not)], reads := Text.places items }
+          cases)
   /-- Listed disjunction cases with one checked context/body view for each actual continuation.
   The ordinary introduction reasons remain fixed when there is no deferred unfolding. Keep the
   source reasons as an independent index so inversion can reject a different sentence move
@@ -4410,34 +4512,38 @@ inductive Matches (J : Judgments) (sig : Signature) (aux : Auxiliaries) (R : Rep
       Matches J sig aux R Γ G (moveSentence front (.split (.cases h none)) :: items) proof
         (Step.append { statements := [(Γ, h, j)], reads := Text.places items }
           { cases with continuations := actuals })
-  /-- Proposition cases retain their omitted-case evidence, source patterns and every actual
-  proof. Their case contexts are independently unfolded and their body views preserve P1. -/
-  | propositionCasesViewed {Γ : Context} {G p p' statement : Term} {front : List Reason}
-      {proof : Skeleton} {items : Text} {branches : List Branch} {cases : Step}
-      {view : Context → Context → Prop} {actuals : List Continuation} :
+  /-- Proposition cases retain the comparison of their two formulas, their omitted-case evidence,
+  source patterns and every actual proof. Their case contexts are independently unfolded and their
+  body views preserve P1. -/
+  | propositionCasesViewed {Γ : Context} {G p q p' statement : Term} {split : Split}
+      {front : List Reason} {proof : Skeleton} {items : Text} {branches : List Branch}
+      {cases : Step} {view : Context → Context → Prop} {actuals : List Continuation} :
+      split.proposition? = some (p, q) →
+      J.conv Γ q p.not →
       CaseUnfolding J Γ G
         (.disjunction statement (.leaf (.app (.ref (.const `Classical.em)) p')) branches)
         front proof view →
       (∀ b ∈ branches, b.isOmitted = true → OmittedCase J Γ b) →
       DisjunctItems J Γ statement.disjuncts branches (givenBranches branches) [] true none items
         cases → CaseContinuations view cases.continuations actuals →
-      Matches J sig aux R Γ G (moveSentence front (.split (.cases p none)) :: items) proof
-        (Step.append { statements := [(Γ, p, p')], reads := Text.places items }
+      Matches J sig aux R Γ G (moveSentence front (.split split) :: items) proof
+        (Step.append { statements := [(Γ, p, p'), (Γ, q, p'.not)], reads := Text.places items }
           { cases with continuations := actuals })
   /-- A definitional pre-case restatement keeps hypothesis identifiers. It is supplied from
   the source walk, independently checked, and leaves the original inner proof unchanged. The
   unfolding is of the goal the proof records, `G'`, the goal in force up to the kernel's
   equality, as `unfoldingCases`'s is. -/
-  | unfoldingBeforeView {Γ actual : Context} {G G' unfolded x : Term} {names : List Lean.Name}
-      {places? : Option (List (Option Lean.Name))} {principle? : Option Cited}
+  | unfoldingBeforeView {Γ actual : Context} {G G' unfolded : Term} {names : List Lean.Name}
+      {places? : Option (List (Option Lean.Name))} {split : Split}
       {items : Text} {body : Skeleton} :
+      split.followsUnfolding = true →
       J.conv Γ G' G →
       UnfoldsBeforeView J Γ G' names places? actual unfolded →
       Matches J sig aux R Γ G
-        (moveSentence [.unfolding names places?] (.split (.cases x principle?)) :: items)
+        (moveSentence [.unfolding names places?] (.split split) :: items)
         (.unfolding G' unfolded [] [] body)
         { continuations := [⟨actual, unfolded,
-            moveSentence [] (.split (.cases x principle?)) :: items, body,
+            moveSentence [] (.split split) :: items, body,
             R.previous?, [], .rest, .inherit⟩] }
   /-- `Unfolding f in h, we consider the cases of x` (also `in h and the goal`; with no `in`,
   everywhere), where the definitions unfold before the cases: the unfolding the proof records
@@ -4447,17 +4553,18 @@ inductive Matches (J : Judgments) (sig : Signature) (aux : Auxiliaries) (R : Rep
   once its constructor's matches and projections are reduced (`reduceMatches`), and as a claim's
   recorded goal is (`claimNote`). An unfolding that changes nothing before the cases is left to
   each (`CaseUnfolding`). -/
-  | unfoldingCases {Γ : Context} {G G' unfolded x : Term} {names : List Lean.Name}
+  | unfoldingCases {Γ : Context} {G G' unfolded : Term} {names : List Lean.Name}
       {places? : Option (List (Option Lean.Name))} {erased : List Nat}
-      {restated : List Bind} {principle? : Option Cited} {items : Text}
+      {restated : List Bind} {split : Split} {items : Text}
       {body : Skeleton} :
+      split.followsUnfolding = true →
       J.conv Γ G' G →
       UnfoldsBefore J Γ G' names places? erased (restated.map fun b => (b.name, b.type)) unfolded →
       Matches J sig aux R Γ G
-        (moveSentence [.unfolding names places?] (.split (.cases x principle?)) :: items)
+        (moveSentence [.unfolding names places?] (.split split) :: items)
         (.unfolding G' unfolded erased restated body)
         { continuations := [⟨(Γ.erase erased).withBinds [] restated, unfolded,
-            moveSentence [] (.split (.cases x principle?)) :: items, body, none, [], .rest, .inherit⟩] }
+            moveSentence [] (.split split) :: items, body, none, [], .rest, .inherit⟩] }
   /-- A labeled part may leave an unlabeled conjunct after its own proof. The first proof
   retains its written aim, and the rest knows the completed part under its actual name. -/
   | partTail {Γ : Context} {G first second : Term} {c : Char} {outside : Nat}

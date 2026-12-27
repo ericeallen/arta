@@ -1466,42 +1466,42 @@ Proof
       exact tensor_spec v w (dualBasis e index.1) (dualBasis f index.2)
 
 Theorem orthonormal_basis_coordinates
-  Let V be an inner product space over F
-  Let n ∈ ℕ and e : Fin n → V
-  Suppose IsOrthonormalBasis V e
-  Let v ∈ V and k ∈ Fin n
+  Let U be an inner product space over F
+  Let n ∈ ℕ and e : Fin n → U
+  Suppose IsOrthonormalBasis U e
+  Let v ∈ U and k ∈ Fin n
   Then dualBasis e k v = ⟪v, e k⟫
 Proof
   Define a = fun j ↦ dualBasis e j v
   Define b = fun j ↦ ⟪v, e j⟫
   By 3.114, v = ∑ j, a j • e j
-    := dualBasis_coefficients ‹IsOrthonormalBasis V e›.2 v
+    := dualBasis_coefficients ‹IsOrthonormalBasis U e›.2 v
   By 6.30, v = ∑ j, b j • e j
-    := (orthonormal_expansion v v ‹IsOrthonormalBasis V e›).1
+    := (orthonormal_expansion v v ‹IsOrthonormalBasis U e›).1
   By 2.28, ∃! c : Fin n → F, v = ∑ j, c j • e j
-    := (isBasis_iff_unique e).mp ‹IsOrthonormalBasis V e›.2 v
+    := (isBasis_iff_unique e).mp ‹IsOrthonormalBasis U e›.2 v
   By Arta.Almanac.Logic.unique_equal, a = b
     := Arta.Almanac.Logic.unique_equal this ‹v = ∑ j, a j • e j› ‹v = ∑ j, b j • e j›
   Then dualBasis e k v = ⟪v, e k⟫
     := congrFun this k
 
 Theorem orthonormal_coordinate_inner_product
-  Let V be an inner product space over F
-  Let n ∈ ℕ and e : Fin n → V
-  Suppose IsOrthonormalBasis V e
-  Let u, v ∈ V
+  Let U be an inner product space over F
+  Let n ∈ ℕ and e : Fin n → U
+  Suppose IsOrthonormalBasis U e
+  Let u, v ∈ U
   Then (∑ k, dualBasis e k u ⋅ star (dualBasis e k v)) = ⟪u, v⟫
 Proof
   We claim that (∀ k, dualBasis e k u ⋅ star (dualBasis e k v) = ⟪u, e k⟫ ⋅ star ⟪v, e k⟫)
     Let k ∈ Fin n
     By orthonormal_basis_coordinates, the desired result holds
-      := by rw [orthonormal_basis_coordinates ‹IsOrthonormalBasis V e›,
-        orthonormal_basis_coordinates ‹IsOrthonormalBasis V e›]
+      := by rw [orthonormal_basis_coordinates ‹IsOrthonormalBasis U e›,
+        orthonormal_basis_coordinates ‹IsOrthonormalBasis U e›]
   We have (∑ k, dualBasis e k u ⋅ star (dualBasis e k v)) = ∑ k, ⟪u, e k⟫ ⋅ star ⟪v, e k⟫
       using Arta.Almanac.FiniteSums.sum_equal
     := Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun k _ ↦ this k)
   By 6.30, the desired result holds
-    := by rw [this]; exact (orthonormal_expansion u v ‹IsOrthonormalBasis V e›).2.2.symm
+    := by rw [this]; exact (orthonormal_expansion u v ‹IsOrthonormalBasis U e›).2.2.symm
 
 Theorem dual_zero_space
   Suppose V = {0}
@@ -1527,7 +1527,7 @@ Proof
   We claim that (∀ φ : Dual, ∀ τ : Dual (V := W), β φ τ = 0)
     Let φ ∈ Dual (V := V)
     Let τ ∈ Dual (V := W)
-    We consider the cases of V = {0}
+    We consider the cases V = {0} and V ≠ {0}
     Case V = {0}
       By dual_zero_space, φ = 0
         := dual_zero_space ‹V = {0}› φ
@@ -1586,8 +1586,11 @@ Proof
       ‹∀ u v w : V, (0 : F) = 0 + 0›,
       ‹∀ a : F, ∀ u v : V, 0 = a ⋅ 0›, fun _ _ ↦ this⟩
 
+end BinaryTensors
+
 section InnerProducts
 
+Throughout, let F be ℝ or ℂ
 Throughout, let V be an inner product space over F
 Throughout, let W be an inner product space over F
 Throughout, suppose V is finite-dimensional
@@ -1682,6 +1685,7 @@ end InnerProducts
 
 section TensorInnerDefinition
 
+Throughout, let F be ℝ or ℂ
 Throughout, let V be an inner product space over F
 Throughout, let W be an inner product space over F
 
@@ -1690,7 +1694,7 @@ Theorem tensor_inner_including_zero
   Then ∃! p : TensorSpace (V := V) → TensorSpace → F,
     (p is an inner product on (TensorSpace (V := V) (W := W))) ∧ ∀ v u : V, ∀ w x : W, p (v ⊗ w) (u ⊗ x) = ⟪v, u⟫ ⋅ ⟪w, x⟫
 Proof
-  We consider the cases of V = {0} ∨ W = {0}
+  We consider the cases V = {0} ∨ W = {0} and ¬ (V = {0} ∨ W = {0})
   Case V = {0} ∨ W = {0}
     By tensor_zero_space, ∀ β : TensorSpace (V := V) (W := W), β = 0
       := tensor_zero_space ‹V = {0} ∨ W = {0}›
@@ -1700,7 +1704,7 @@ Proof
     We claim that (∀ v u : V, ∀ w x : W, p (v ⊗ w) (u ⊗ x) = ⟪v, u⟫ ⋅ ⟪w, x⟫)
       Let v, u ∈ V
       Let w, x ∈ W
-      We consider the cases of V = {0}
+      We consider the cases V = {0} and V ≠ {0}
       Case V = {0}
         By Arta.Almanac.Sets.equal_singleton, (0 : V) ∈ Set.univ ∧ ∀ y ∈ V, y = 0
           := (Arta.Almanac.Sets.equal_singleton Set.univ 0).mp ‹V = {0}›
@@ -1741,6 +1745,7 @@ Proof
     By 9.80, the desired result holds
       := tensor_inner_exists_unique ‹IsFiniteDimensional V› ‹IsFiniteDimensional W› this.1 this.2
 
+-- The book says "the unique function" (p. 377). What 9.80 proves is uniqueness among inner products.
 Definition 9.82 tensorInnerProduct (inner product on the tensor product)
   Define tensorInnerProduct to be the unique p ∈
     (TensorSpace (V := V) (W := W) → TensorSpace (V := V) (W := W) → F) such that
@@ -1754,7 +1759,7 @@ Proof of existence and uniqueness
   Define compatible = fun p : TensorSpace (V := V) → TensorSpace → F ↦
     (p is an inner product on (TensorSpace (V := V) (W := W))) ∧ ∀ v u : V, ∀ w x : W, p (v ⊗ w) (u ⊗ x) = ⟪v, u⟫ ⋅ ⟪w, x⟫
   Define zeroProduct = fun u v : TensorSpace (V := V) (W := W) ↦ (0 : F)
-  We consider the cases of finite
+  We consider the cases finite and ¬ finite
   Case finite
     By tensor_inner_including_zero, ∃! p, compatible p
       := tensor_inner_including_zero ‹finite›.1 ‹finite›.2
@@ -1821,8 +1826,6 @@ Proof
     := ⟨‹IsBasis (tensorList e f) (Set.univ : Set TensorSpace)›, this⟩
 
 end TensorInnerDefinition
-
-end BinaryTensors
 
 section MultipleTensors
 
@@ -2224,7 +2227,7 @@ Proof
         We claim that (∀ l, r ≤ l.val → ∃ q, Function.update u k (e k j) l = e l q)
           Let l ∈ Fin m
           Suppose r ≤ l.val
-          We consider the cases of l = k
+          We consider the cases l = k and l ≠ k
           Case l = k
             We have Function.update u k (e k j) k = e k j using Arta.Almanac.Functions.update_at
               := Arta.Almanac.Functions.update_at u (e k j)
@@ -2526,11 +2529,11 @@ Theorem 9.87 dim_multilinear_functionals (dimension of the vector space of multi
   Suppose 1 < m
   Suppose for every k, (X k) is a vector space over F
   Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional
-  Then dim (Set.univ : Set (MultilinearFunctional (F := F) X)) =
-    ∏ k, dim (Set.univ : Set (X k))
+  Then (Set.univ : Set (MultilinearFunctional (F := F) X)) is finite-dimensional ∧
+    dim (Set.univ : Set (MultilinearFunctional (F := F) X)) = ∏ k, dim (Set.univ : Set (X k))
 Proof
   By multilinear_functionals_finite_dimension, the desired result holds
-    := (multilinear_functionals_finite_dimension ‹∀ k, IsFiniteDimensional (Set.univ : Set (X k))›).2
+    := multilinear_functionals_finite_dimension ‹∀ k, IsFiniteDimensional (Set.univ : Set (X k))›
 
 @[reducible]
 Definition 9.88 MultiTensorSpace (tensor product of multiple vector spaces)
@@ -2629,8 +2632,8 @@ Theorem 9.89 dim_multiTensor (dimension of the tensor product)
   Suppose 1 < m
   Suppose for every k, (X k) is a vector space over F
   Suppose ∀ k, (Set.univ : Set (X k)) is finite-dimensional
-  Then dim (Set.univ : Set (MultiTensorSpace (F := F) (X := X))) =
-    ∏ k, dim (Set.univ : Set (X k))
+  Then (Set.univ : Set (MultiTensorSpace (F := F) (X := X))) is finite-dimensional ∧
+    dim (Set.univ : Set (MultiTensorSpace (F := F) (X := X))) = ∏ k, dim (Set.univ : Set (X k))
 Proof
   We claim that (∀ k, (Set.univ : Set (Dual (V := X k))) is finite-dimensional)
     Let k ∈ Fin m
@@ -2638,8 +2641,9 @@ Proof
       := ‹∀ k, IsFiniteDimensional (Set.univ : Set (X k))› k
     By 3.111, the desired result holds
       := (dim_dual this).1
-  By 9.87, dim (Set.univ : Set (MultiTensorSpace (F := F) (X := X))) =
-      ∏ k, dim (Set.univ : Set (Dual (V := X k)))
+  By 9.87, (Set.univ : Set (MultiTensorSpace (F := F) (X := X))) is finite-dimensional ∧
+      dim (Set.univ : Set (MultiTensorSpace (F := F) (X := X))) =
+        ∏ k, dim (Set.univ : Set (Dual (V := X k))), and call this functionals
     := dim_multilinear_functionals ‹1 < m› this
   We claim that (∀ k, dim (Set.univ : Set (Dual (V := X k))) =
       dim (Set.univ : Set (X k)))
@@ -2651,9 +2655,8 @@ Proof
   We have (fun k ↦ dim (Set.univ : Set (Dual (V := X k)))) =
       (fun k ↦ dim (Set.univ : Set (X k))), and call this dualDimensions
     := funext this
-  Then the desired result holds using dualDimensions
-    := by rw [dualDimensions] at ‹dim (Set.univ : Set MultiTensorSpace) =
-      ∏ k, dim (Set.univ : Set (Dual (V := X k)))›; assumption
+  Then the desired result holds using functionals and dualDimensions
+    := by rw [dualDimensions] at functionals; exact functionals
 
 Theorem 9.90 multiTensor_basis (basis of a multiple tensor product)
   Let m ∈ ℕ and X ∈ SetFamily (Fin m) and n : Fin m → ℕ
@@ -2699,24 +2702,20 @@ Proof
         exact Arta.Almanac.FiniteSums.family_indicator ι j i
   By separating_functionals_independent, b is linearly independent
     := separating_functionals_independent this
-  We claim that (∀ k, (Set.univ : Set (Dual (V := X k))) is finite-dimensional)
-    Let k ∈ Fin m
-    We have (Set.univ : Set (X k)) is finite-dimensional
-      := ‹∀ k, IsFiniteDimensional (Set.univ : Set (X k))› k
-    By 3.111, the desired result holds
-      := (dim_dual this).1
-  By multilinear_functionals_finite_dimension, (Set.univ : Set (MultiTensorSpace (F := F) (X := X))) is finite-dimensional
-    := (multilinear_functionals_finite_dimension this).1
+  By 9.89, (Set.univ : Set (MultiTensorSpace (F := F) (X := X))) is finite-dimensional ∧
+      dim (Set.univ : Set (MultiTensorSpace (F := F) (X := X))) = ∏ k, dim (Set.univ : Set (X k)),
+      and call this dimension
+    := dim_multiTensor ‹1 < m› ‹∀ k, IsFiniteDimensional (Set.univ : Set (X k))›
   By Arta.Almanac.FiniteSets.card_finite_family, N = ∏ k, n k
     := Arta.Almanac.FiniteSets.card_finite_family ι
   We have n = fun k ↦ dim (Set.univ : Set (X k)), and call this lengths
     := funext ‹∀ k, n k = dim (Set.univ : Set (X k))›
   We have N = ∏ k, dim (Set.univ : Set (X k)) using lengths
     := by rw [lengths] at ‹N = ∏ k, n k›; exact ‹N = ∏ k, dim (Set.univ : Set (X k))›
-  By 9.89, N = dim (Set.univ : Set (MultiTensorSpace (F := F) (X := X)))
-    := by rw [this]; exact (dim_multiTensor ‹1 < m› ‹∀ k, IsFiniteDimensional (Set.univ : Set (X k))›).symm
-  By 2.38, the desired result holds
-    := isBasis_of_linIndep ‹IsFiniteDimensional (Set.univ : Set MultiTensorSpace)› this ‹LinIndep b›
+  By dimension, N = dim (Set.univ : Set (MultiTensorSpace (F := F) (X := X)))
+    := by rw [this]; exact dimension.2.symm
+  By 2.38 and dimension, the desired result holds
+    := isBasis_of_linIndep dimension.1 this ‹LinIndep b›
 
 Definition 9.91 MultilinearMap (multilinear map)
   Let m ∈ ℕ and X ∈ SetFamily (Fin m)

@@ -70,9 +70,13 @@ inductive Hole where
   constructor and the names of its fields (`Print.pattern`), or, for a disjunction's case, its
   premise after `where`. -/
   | pattern (text : String)
-  /-- The names `If p` binds, those of `p` not yet in scope, as a list closed by its comma: the
+  /-- The names a claim's binding binds that its text alone does not decide, as those of `If p` are
+  the names of `p` not yet in scope (`Arta.Binding.read`), as a list closed by its comma: the
   binders' names. -/
   | binderNames
+  /-- The type of each of those names, `of the types` and the list closed by its comma
+  (`Binders.types`). -/
+  | binderTypes
   /-- A binding's property, implied by its bound, `x ∈ S` from `∈ S`: nothing, or `such that` and
   the formula (`Binders.property?`). -/
   | property
@@ -135,14 +139,45 @@ structure Problem where
   ref : Syntax
   message : String
 
+/-- What role a recorded token plays for syntactic extraction (`TokState.recordSyntax`). -/
+inductive RecordedRole where
+  | token
+  | binderName
+  | binderComma
+  | typeColon
+  | factName
+  | citedName
+  | phrase
+  | dropped
+  | formula
+  | hole
+  deriving BEq, Repr, Inhabited
+
+/-- A token item together with the syntax nodes it read, recorded only when requested
+(`TokState.recordSyntax`). -/
+structure RecordedItem where
+  role : RecordedRole
+  item : Item
+  parts : Array Syntax
+  deriving Inhabited
+
 /-- The tokenizer's state: the displays the proof has numbered so far, which a citation by number
 names before a book's result, and what it could not read. -/
 structure TokState where
   displays : Array String := #[]
   problems : Array Problem := #[]
+  recordSyntax : Bool := false
+  skipBlocks : Bool := false
+  recorded : Array RecordedItem := #[]
 
 /-- The tokenizer, in a command's scope, where names resolve. -/
 abbrev TokM := StateT TokState CoreM
+
+/-- Record a syntax-backed item when `TokState.recordSyntax` is enabled; no-op otherwise. -/
+def recordItem (role : RecordedRole) (item : Item) (parts : Array Syntax) : TokM Item := do
+  if (← get).recordSyntax then
+    modify fun s => { s with recorded := s.recorded.push { role, item, parts } }
+  return item
 
 /-! ## Reading the parse tree -/
 
@@ -177,13 +212,18 @@ def textOf (stx : Syntax) : TokM String := do
   | some span => return String.Pos.Raw.extract source ⟨span.start⟩ ⟨span.stop⟩
   | none => problem stx "this node has no position in the source"; return ""
 
+/-- A token reading `parts`, recorded under `role` when `TokState.recordSyntax` is set. -/
+def tokOverAs (role : RecordedRole) (t : Tok String) (parts : Array Syntax) : TokM Item := do
+  let item := Item.tok t (← spansOf parts)
+  recordItem role item parts
+
 /-- A token reading `parts`. -/
 def tokOver (t : Tok String) (parts : Array Syntax) : TokM Item :=
-  return .tok t (← spansOf parts)
+  tokOverAs .token t parts
 
 /-- A phrase reading `parts`, the form's fixed words. -/
 def phraseOver (p : Phrase) (parts : Array Syntax) : TokM Item :=
-  tokOver (.phrase p) parts
+  tokOverAs .phrase (.phrase p) parts
 
 /-- A token the source leaves implicit. -/
 def inserted (t : Tok String) : Item := .tok t []
@@ -191,15 +231,18 @@ def inserted (t : Tok String) : Item := .tok t []
 /-- Optional words, dropped: nothing if they are absent. -/
 def drop (parts : Array Syntax) : TokM (Array Item) := do
   let spans ← spansOf parts
-  return if spans.isEmpty then #[] else #[.dropped spans]
+  if spans.isEmpty then return #[]
+  return #[← recordItem .dropped (.dropped spans) parts]
 
 /-- A formula slot, one token, its source text. -/
-def formula (stx : Syntax) : TokM Item :=
-  return .tok (.formula (← textOf stx)) (← spansOf #[stx])
+def formula (stx : Syntax) : TokM Item := do
+  let item := Item.tok (.formula (← textOf stx)) (← spansOf #[stx])
+  recordItem .formula item #[stx]
 
 /-- A hole reading `parts`. -/
-def holeOver (h : Hole) (parts : Array Syntax) : TokM Item :=
-  return .hole h (← spansOf parts)
+def holeOver (h : Hole) (parts : Array Syntax) : TokM Item := do
+  let item := Item.hole h (← spansOf parts)
+  recordItem .hole item parts
 
 /-- The atom an alternative of atoms puts at `stx`: the atom, or the one inside a `token.…` node. -/
 partial def atomText (stx : Syntax) : String :=
@@ -221,10 +264,14 @@ partial def atomsOf (stx : Syntax) : Array Syntax :=
 /-- The written name of an identifier. -/
 def identName (stx : Syntax) : Name := stx.getId.eraseMacroScopes
 
-/-- A name the text writes as it writes it, as a binder's. -/
-def nameTok (stx : Syntax) : TokM Item := do
+/-- A name the text writes as it writes it, tagged with its recorded role. -/
+def nameTokAs (role : RecordedRole) (stx : Syntax) : TokM Item := do
   unless stx.isIdent do problem stx "a name was expected here"
-  tokOver (.name (identName stx)) #[stx]
+  tokOverAs role (.name (identName stx)) #[stx]
+
+/-- A name the text writes as it writes it, as a binder's. -/
+def nameTok (stx : Syntax) : TokM Item :=
+  nameTokAs .binderName stx
 
 /-- The relation a chain's link or a bound writes, if the core has it. -/
 def relationOf? : String → Option Relation
@@ -281,11 +328,14 @@ def groupedList (first : Syntax) (rest : Array Syntax) : SourceList :=
 
 /-- The list `l` printed as the printer prints lists, `X and Y ,`: each item as `item` reads it,
 each separator the phrase `and`, and the closing comma reading `close`, or inserted. -/
-def andList (l : SourceList) (item : Syntax → TokM (Array Item)) (close : Array Syntax := #[]) :
+def andList (l : SourceList) (item : Syntax → TokM (Array Item)) (close : Array Syntax := #[])
+    (sepRole : Array Syntax → RecordedRole := fun _ => .phrase) :
     TokM (Array Item) := do
   let mut out := #[]
   for (x, i) in l.items.zipIdx do
-    if i > 0 then out := out.push (← phraseOver .and (l.separators[i - 1]?.getD #[]))
+    if i > 0 then
+      let sep := l.separators[i - 1]?.getD #[]
+      out := out.push (← tokOverAs (sepRole sep) (.phrase .and) sep)
     out := out ++ (← item x)
   return out.push (← tokOver (.punct .comma) close)
 
@@ -339,7 +389,7 @@ the hypothesis for a field, or all of them, `the induction hypothesis` citing th
 def inductionHypotheses (stx : Syntax) : TokM (Array Item) := do
   if stx.getKind == `Arta.inductionHypothesis && !absent stx[3] then
     return #[← phraseOver .theInductionHypothesisFor #[stx[0], stx[1], stx[2], stx[3][0]],
-      ← nameTok stx[3][1]]
+      ← nameTokAs .citedName stx[3][1]]
   return #[← phraseOver .theInductionHypotheses #[stx]]
 
 /-- A label cited (`Arta.labelCited`), as the translator reads it (`Core.labelCitedOf`): an
@@ -417,84 +467,89 @@ def obligation (citationGroup justificationGroup : Syntax) : TokM (Array Item) :
 
 /-! ## Binders -/
 
-/-- Whether `If p` is `If x ∈ X`, a name and its bound, which the core reads as a bound, as it
-reads `If u, w ∈ U`, since what it states depends on `X`: `x ∈ S` for a set, and nothing for a
-type, over which `If k ∈ Fin n` ranges `k` (`Arta.rangesOverType?`). The syntax alone decides,
-as the translator and the tokenizer both read it. -/
-def isIfBound (p : Syntax) : Bool :=
-  p.getKind == `«term_∈_» && p[0].isIdent
+/-- How the core records what a claim's binding binds (`Arta.Binding`). The syntax alone decides, as
+the translator and the tokenizer both read it (`bindingShape`). -/
+inductive BindingShape where
+  /-- One group of names and its bound, `x ∈ S`, `x, y > 0`: the core's bound. -/
+  | bound (group : Arta.Binders.Group) (relation side : Syntax)
+  /-- `If x ∈ X ∧ q`: the bound of `x`, and the further property `q` after it, which the core
+  records apart, since what ArtaReader supposes depends on `X`: `x ∈ S ∧ q` for a set, and `q` alone
+  for a type, over which `If k ∈ Fin n ∧ q` ranges `k`. -/
+  | boundFurther (x relation side further : Syntax)
+  /-- Any other `If p`: the names it binds, which the source leaves implicit, and `p`, their
+  property. -/
+  | formula (p : Syntax)
+  /-- Any other list of names, `x : τ`, `x ∈ S and y > x such that p`, `list` its node of the binder
+  grammar: each name at its type, and all that the binding supposes of them as one property, at the
+  words `such that p` if the source writes them. -/
+  | list (list : Syntax) (condition? : Option Syntax)
 
-/-- Whether `If p` is `If x ∈ X ∧ q`, a bound and a further property after it, which the core
-records apart, since what ArtaReader supposes depends on `X`:
-`x ∈ S ∧ q` for a set, and `q` alone for a type, over which `If k ∈ Fin n ∧ q` ranges `k`
-(`Arta.rangesOverType?`, its third form). The syntax alone decides, as for `isIfBound`. -/
-def isIfBoundFurther (p : Syntax) : Bool :=
-  p.getKind == `«term_∧_» && isIfBound p[0]
-
-/-- A bound as the source writes it: a name, its relation, and its side, one for each name of what a
-claim holds under when the source writes it as bounds: a range, `q for every v ∈ V`, or a bound
-`If`, `If x ∈ X`, `If u, w ∈ U`. -/
-abbrev WrittenBound := Name × Syntax × Syntax
-
-/-- Whether the bounds `a` say again what `b` say, as written: the same names, relations, and sides,
-as `…, which implies that r for every v ∈ V` after `q for every v ∈ V` does. -/
-def restates (a b : List WrittenBound) : Bool :=
-  a.length == b.length && (a.zip b).all fun ((x, r, s), (y, r', s')) =>
-    x == y && firstAtomText r == firstAtomText r' && s.structEq s'
-
-/-- The bounds `If p` writes, if it writes bounds (`ranging`, `isIfBound`); none for any other `p`. -/
-def ifBoundsOf (p : Syntax) : List WrittenBound :=
-  if p.getKind == `Arta.ranging then
-    (groupedList p[0] p[1].getArgs).items.toList.map fun n => (identName n, p[2], p[3])
-  else if isIfBound p then [(identName p[0], p[1], p[2])]
-  else []
-
-/-- The bounds the range of a chain writes, the chain regrouped as the elaborator reads it
-(`Arta.regroupChainShape`): its head's, `q for every v ∈ V`, and its links'. -/
-def rangeBoundsOf (stx : Syntax) : List WrittenBound :=
-  let steps := stx[1].getArgs.map fun s =>
-    if s.getKind == `Arta.chainStep || s.getKind == `Arta.iffStep then s else s[0]!
-  (#[stx[0][1]] ++ steps.map (·[2])).toList.flatMap fun g =>
-    if absent g then [] else
-    let f := Arta.rangeWords g[0]
-    if Arta.isBindersRange f then
-      match Arta.bindersHypothesis f[2] with
-      | .ok (hypothesis, _) => ifBoundsOf hypothesis
-      | .error _ => []
-    else if !f[2].isIdent then [] else [(identName f[2], f[3], f[4])]
+/-- The shape in which the core records the binding `b`. -/
+def bindingShape (b : Arta.Binding) : BindingShape :=
+  let bound? : Option (Arta.Binders.Group × Syntax × Syntax) := do
+    let #[g] := b.groups | none
+    let .pred pred _ side := g.domain | none
+    return (g, ← Arta.Binders.predRelationAtom? pred, side.raw)
+  let list := if b.ref.isOfKind ``Arta.forEvery then (Arta.rangeWords b.ref)[2][0] else b.ref
+  match b.form, bound?, b.condition? with
+  | .formula, some (g, relation, side), some q => .boundFurther g.names[0]! relation side q
+  | .formula, some (g, relation, side), none => .bound g relation side
+  | .formula, none, _ => .formula b.ref
+  -- The names of a bound are those it writes, but for one name of an `If`'s list, which may be in
+  -- scope (`Arta.BindingForm.listed`).
+  | _, some (g, relation, side), none =>
+    if b.alwaysBinds.size == g.names.size then .bound g relation side else .list list none
+  | _, _, p? => .list list (p?.map (·.raw))
 
 /-- A bound and the holes for what it implies: its relation and set, then the binding's property
 and, for `∈`, its set as a type (`Print.binders`). A binding that states its property, as `Choose x
 ∈ S such that p` does, has that property, the bound's included, and no hole: its `such that p`
 follows. -/
-def bound (relation side : Syntax) (stated : Bool := false) : TokM (Array Item) := do
-  let r ← relationTok relation
+def bound (relation side : Syntax) (stated : Bool := false)
+    (typeColonStx? : Option Syntax := none) : TokM (Array Item) := do
+  let r ← match typeColonStx? with
+    | some colonStx =>
+      let item := Item.tok (.relation (chainRelationOf (firstAtomText relation)))
+        (← spansOf #[relation])
+      recordItem .typeColon item #[colonStx]
+    | none => relationTok relation
   if stated then return #[r, ← formula side]
   let asType := if firstAtomText relation == "∈" then #[Item.hole .asType []] else #[]
   return #[r, ← formula side, .hole .property []] ++ asType
 
 /-- Names a binding introduces, as a list (`Print.binders`' first part). -/
-def names (l : SourceList) : TokM (Array Item) :=
-  andList l fun n => return #[← nameTok n]
+def names (l : SourceList) (allCommas : Bool := false) : TokM (Array Item) :=
+  andList l (fun n => return #[← nameTok n])
+    (sepRole := fun sep =>
+      if !sep.isEmpty && (allCommas || sep.all (·.isOfKind ``Arta.Preamble.nameSep)) then
+        .binderComma
+      else .phrase)
 
-/-- The binders of `If p`, `If p, then the desired result holds`: the names `p` binds, which the
-source leaves implicit, then `p` as their property; or, for `If u, w ∈ V` (`ranging`), the names
-and their bound; or, for `If x ∈ X ∧ q`, the bound and the further property after it, `∧ q`, then
-what the bound implies (`Print.binders`). -/
-def ifBinders (p : Syntax) : TokM (Array Item) := do
-  if p.getKind == `Arta.ranging then
-    let ns ← names (groupedList p[0] p[1].getArgs)
-    return ns ++ (← bound p[2] p[3])
-  -- `If x ∈ X`, a bound (`isIfBound`): the names it binds, at `x`, then the bound.
-  if isIfBound p then return #[← holeOver .binderNames #[p[0]]] ++ (← bound p[1] p[2])
-  -- `If x ∈ X ∧ q` (`isIfBoundFurther`): the names `p` binds, at `x`, the bound's relation and
-  -- side, the further property, then the bound's property and set as a type.
-  if isIfBoundFurther p then
-    let b := p[0]
-    let asType := if firstAtomText b[1] == "∈" then #[Item.hole .asType []] else #[]
-    return #[← holeOver .binderNames #[b[0]], ← relationTok b[1], ← formula b[2],
-      ← phraseOver .andFurther #[p[1]], ← formula p[2], .hole .property []] ++ asType
-  return #[.hole .binderNames [], inserted (.phrase .suchThat), ← formula p]
+/-- `such that p`, its words and its formula. -/
+def suchThat (words : Array Syntax) (p : Syntax) : TokM (Array Item) :=
+  return #[← phraseOver .suchThat words, ← formula p]
+
+/-- The binders of a claim's binding (`Print.binders`), in the shape in which the core records it
+(`bindingShape`): its names, a hole where the text alone does not decide them, their bound or types,
+and what the binding supposes of them. -/
+def bindingItems (b : Arta.Binding) : TokM (Array Item) := do
+  match bindingShape b with
+  | .bound g relation side =>
+    let ns ← if b.form == .formula then pure #[← holeOver .binderNames (g.names.map (·.raw))] else
+      let listed := if b.ref.isOfKind ``Arta.ranging then groupedList b.ref[0] b.ref[1].getArgs
+        else { items := g.names.map (·.raw), separators := g.nameSeparators.map (#[·]) }
+      names listed (allCommas := true)
+    return ns ++ (← bound relation side)
+  | .boundFurther x relation side further =>
+    let asType := if firstAtomText relation == "∈" then #[Item.hole .asType []] else #[]
+    return #[← holeOver .binderNames #[x], ← relationTok relation, ← formula side,
+      ← phraseOver .andFurther #[b.ref[1]], ← formula further, .hole .property []] ++ asType
+  | .formula p => return #[.hole .binderNames [], inserted (.phrase .suchThat), ← formula p]
+  | .list list condition? =>
+    let property ← match condition? with
+      | some p => suchThat #[list[1][0][0], list[1][0][1]] p
+      | none => pure #[.hole .property []]
+    return #[← holeOver .binderNames #[list[0]], .hole .binderTypes []] ++ property
 
 /-! ## Claims -/
 
@@ -544,26 +599,14 @@ where
     let (items, separators) := Arta.citedListParts stx[0]
     ({ items, separators }, #[])
 
-/-- What a claim holds under, `q for every v ∈ V` (`forEvery`): `if v , ∈ V` and the holes its
-bound implies, then `then`, the binders first. -/
-def forEveryBinders (stx : Syntax) : TokM (Array Item) := do
-  let f := Arta.rangeWords stx[0]
-  -- A binding of the binder grammar: the tokens of the hypothesis `If B, then q` reads it as.
-  if Arta.isBindersRange f then
-    let start ← phraseOver .if #[f[0], f[1]]
-    match Arta.bindersHypothesis f[2] with
-    | .error (ref, _) =>
-      return #[start, ← holeOver (.gap "a range `for every` cannot read") #[ref]]
-    | .ok (hypothesis, bare) =>
-      if bare.isEmpty then
-        return #[start] ++ (← ifBinders hypothesis) ++ #[inserted (.phrase .then)]
-      let st := f[2][1][0]
-      return #[start, ← holeOver .binderNames #[f[2][0]], ← phraseOver .suchThat #[st[0], st[1]],
-        ← formula st[2], inserted (.phrase .then)]
-  let bound₀ := f[2]
-  let name ← if bound₀.isIdent then nameTok bound₀ else formula bound₀
-  return #[← phraseOver .if #[f[0], f[1]], name, inserted (.punct .comma)] ++
-    (← bound f[3] f[4]) ++ #[inserted (.phrase .then)]
+/-- What a claim holds under, its range `q for every v ∈ V` (`forEvery`): `if`, what the range
+binds, and `then`, the binders first. -/
+def rangeItems (range : Syntax) : TokM (Array Item) := do
+  match Arta.bindingOf range with
+  | .error (ref, _) => return #[← holeOver (.gap "a range `for every` cannot read") #[ref]]
+  | .ok b =>
+    let f := Arta.rangeWords range
+    return #[← phraseOver .if #[f[0], f[1]]] ++ (← bindingItems b) ++ #[inserted (.phrase .then)]
 
 /-- The binders `∀ xs, s` writes over a chain whose links continue `s` (`Arta.forallChain?`):
 `if xs then`, the binders first, `∀` read as `if` and its comma as `then`. -/
@@ -634,12 +677,6 @@ structure ChainItems where
   claim : Array Item
   consequences : Array Item := #[]
 
-/-- What a claim's consequences hold under (`Core.Opening`): its binders' items, written again where
-the source leaves them implicit, and its bounds as written. -/
-structure OpeningItems where
-  items : Array Item
-  written : List WrittenBound
-
 /-- Items written again where the source leaves them implicit, as a consequence holds under its
 claim's binders: no spans, and no dropped words. -/
 def unspanned (items : Array Item) : Array Item :=
@@ -653,22 +690,21 @@ mutual
 /-- A claim (`claimChain`), as the printer writes a chain (`Print.chain`): what it holds under, its
 links, and its ending; its consequences apart, as the sentence's. A chain of equivalences is read as
 the elaborator reads it (`Arta.regroupChainShape`), and a chain under `∀ xs` within the
-binders (`Arta.forallChain?`). Its consequences hold under `opening?`, the binders of an `If p,
-then` around it, `if … then`, or else under its range if `rangeOpens`, as the translator records
-them (`Core.Opening`), and each says so, as the printer writes it and the source leaves
-implicit. -/
-partial def chain (stx : Syntax) (opening? : Option OpeningItems := none) (rangeOpens := true) :
+binders (`Arta.forallChain?`). Its consequences hold under `opening`, the binders of an `If p,
+then` around it, `if … then`, or else, where there are none, under its range if `rangeOpens`, as the
+translator records them (`Core.Opening`), and each says so, as the printer writes it and the source
+leaves implicit. -/
+partial def chain (stx : Syntax) (opening : Array Item := #[]) (rangeOpens := true) :
     TokM ChainItems := do
   let stx := Arta.regroupChainShape (← Lean.getEnv) stx
   if let some (head, inner) := Arta.forallChain? (← Lean.getEnv) stx then
     let under ← forallBinders head
     -- Its consequences hold under the binders around it, not under its `∀`'s.
-    let c ← chain inner opening? rangeOpens
+    let c ← chain inner opening rangeOpens
     return { c with claim := under ++ c.claim }
   let head := stx[0]
   let steps := stx[1].getArgs.map fun s =>
     if s.getKind == `Arta.chainStep || s.getKind == `Arta.iffStep then s else s[0]!
-  let mut under := #[]
   let mut links := #[]
   let mut endings := #[]
   -- The first link: a term, or a claim about labeled conditions.
@@ -691,34 +727,28 @@ partial def chain (stx : Syntax) (opening? : Option OpeningItems := none) (range
   else
     links := links ++ (← link none head[0] head[3] head[4] head[6] head[5])
     unless absent head[2] do endings := endings ++ (← ending head[2][0])
-  unless absent head[1] do under := under ++ (← forEveryBinders head[1])
+  let under ← (Arta.rangesOf stx).flatMapM rangeItems
   for step in steps do
     links := links ++ (← link (some step[0]) step[1] step[4] mkNullNode step[6] step[5])
-    unless absent step[2] do under := under ++ (← forEveryBinders step[2])
     unless absent step[3] do endings := endings ++ (← ending step[3][0])
   -- A consequence `, which shows that (a) implies (b)` is one, as ArtaReader reads it, not the claim's
   -- ending: its claim within the implication states (b), the
   -- implication's end after it (`labelStatement`).
-  let opening? := opening? <|> if !rangeOpens || under.isEmpty then none else
-    some { items := unspanned under, written := rangeBoundsOf stx }
+  let opening := if opening.isEmpty && rangeOpens then unspanned under else opening
   return { claim := under ++ links ++ endings,
-           consequences := ← consequences stx[2].getArgs.toList opening? }
+           consequences := ← consequences stx[2].getArgs.toList opening }
 
 /-- Consequences, `which implies that r` (`consequence`), each `so`, then its claim, the comma
-before it and its `that` dropped, under `opening?`, which the source leaves implicit, unless its own
-range says it again (`restates`). As ArtaReader reads it (`Arta.consequenceChain`), each is a claim
-whose consequences are those after it. -/
-partial def consequences (cs : List Syntax) (opening? : Option OpeningItems) :
-    TokM (Array Item) := do
+before it and its `that` dropped, under `opening`, which the source leaves implicit, unless the
+consequence writes it again, as its own range (`Arta.bindingUnder`). As ArtaReader reads it
+(`Arta.consequenceChain`), each is a claim whose consequences are those after it. -/
+partial def consequences (cs : List Syntax) (opening : Array Item) : TokM (Array Item) := do
   let some c := cs.head? | return #[]
   let lead := (← drop #[c[0]]) ++ #[← phraseOver .so #[c[1]]] ++ (← drop #[c[2]])
   let chainStx := mkNode `Arta.claimChain #[c[3], c[4], mkNullNode cs.tail.toArray]
-  let own := rangeBoundsOf (Arta.regroupChainShape (← Lean.getEnv) chainStx)
-  let implicit := match opening? with
-    | some o => if !own.isEmpty && restates own o.written then #[] else o.items
-    | none => #[]
-  let items ← chain chainStx opening?
-  return lead ++ implicit ++ items.claim ++ items.consequences
+  let items ← chain chainStx opening
+  return lead ++ (if (Arta.rangesOf chainStx).isEmpty then opening else #[]) ++ items.claim ++
+    items.consequences
 
 end
 
@@ -900,10 +930,6 @@ def witnessNames (stx : Syntax) : TokM (Array Item) := do
   let types ← andList typeList fun τ => return #[← formula τ]
   return ns ++ #[← phraseOver .ofTheTypes #[colons[0]!]] ++ types ++ brackets
 
-/-- `such that p`, its words and its formula. -/
-def suchThat (words : Array Syntax) (p : Syntax) : TokM (Array Item) :=
-  return #[← phraseOver .suchThat words, ← formula p]
-
 /-- A choice's move: `choose`, the witnesses, `such that p`, and its obligation. -/
 def chooseMove (chooseWords : Array Syntax) (witnesses suchWord thatWord p citationGroup
     justificationGroup : Syntax) : TokM (Array Item) :=
@@ -917,15 +943,21 @@ def namedCasesList (stx : Syntax) : SourceList :=
   let middle := groupedList stx[2] stx[3].getArgs
   { items := middle.items.push stx[6], separators := middle.separators.push #[stx[4], stx[5]] }
 
+/-- The direct tactic items of an indented or bracketed Lean tactic sequence node. -/
+def tacticSeqItems? (stx : Syntax) : Option (Array Syntax) :=
+  if stx.getKind == ``Lean.Parser.Tactic.tacticSeq1Indented && stx.getNumArgs > 0 then
+    some stx[0].getSepArgs
+  else if stx.getKind == ``Lean.Parser.Tactic.tacticSeqBracketed && stx.getNumArgs ≥ 2 then
+    some stx[1].getSepArgs
+  else none
+
 /-- The block of sentences a form opens, as Lean's tactic sequence reads it, a scope's block
 read as its sentences (`Arta.scopedItems`). -/
 partial def blockSentences (stx : Syntax) : Array Syntax :=
   if (stx.find? (·.isOfKind ``Arta.ProofParts.blocks)).isSome then
     (Arta.ProofParts.sentences stx).flatMap Arta.scopedItems
-  else if stx.getKind == ``Lean.Parser.Tactic.tacticSeq1Indented then
-    stx[0].getSepArgs.flatMap Arta.scopedItems
-  else if stx.getKind == ``Lean.Parser.Tactic.tacticSeqBracketed then
-    stx[1].getSepArgs.flatMap Arta.scopedItems
+  else if let some items := tacticSeqItems? stx then
+    items.flatMap Arta.scopedItems
   else if stx.getNumArgs == 1 then blockSentences stx[0]
   else #[]
 
@@ -971,7 +1003,8 @@ def sentences (read : Syntax → TokM SentenceItems) (ss : Array Syntax) : TokM 
   return out ++ pending
 
 /-- A block a form opens, bracketed as layout shows it. -/
-def block (read : Syntax → TokM SentenceItems) (stx : Syntax) : TokM (Array Item) :=
+def block (read : Syntax → TokM SentenceItems) (stx : Syntax) : TokM (Array Item) := do
+  if (← get).skipBlocks then return #[inserted .indent, inserted .dedent]
   return #[inserted .indent] ++ (← sentences read (blockSentences stx)) ++ #[inserted .dedent]
 
 /-- A frame on the sentence it takes: the frame first, then the sentence's own. -/
@@ -1255,9 +1288,10 @@ def letSentenceClause : Clause := fun _ stx => do
       let some stated := stated? |
         return { body := introTokens ++ (← suchThat words st[3]) ++ ob }
       let further := #[← phraseOver .andFurther words, ← formula st[3]]
-      let (relation, side) := if stated.getKind == ``Arta.Preamble.typeBinding then
-          (Lean.mkAtomFrom stated[0] "∈", stated[1]) else (stated[0][0], stated[0][1])
-      let boundTokens ← bound relation side
+      let (relation, side, typeColon?) := if stated.getKind == ``Arta.Preamble.typeBinding then
+          (Lean.mkAtomFrom stated[0] "∈", stated[1], some stated[0])
+        else (stated[0][0], stated[0][1], none)
+      let boundTokens ← bound relation side (typeColonStx? := typeColon?)
       let binder := boundTokens.extract 0 2 ++ further ++ boundTokens.extract 2 boundTokens.size
       return { body := introTokens ++ binder ++ ob }
     let some stated := stated? | return { body := introTokens }
@@ -1265,7 +1299,8 @@ def letSentenceClause : Clause := fun _ stx => do
       -- `: τ`, `: τ ∈ S`, or `: τ = t`.
       let typed := stated[1]
       let some (τ, relation, rest) := trailingRelation? typed |
-        return { body := introTokens ++ (← bound (Lean.mkAtomFrom stated[0] "∈") typed) }
+        return { body := introTokens ++
+          (← bound (Lean.mkAtomFrom stated[0] "∈") typed (typeColonStx? := some stated[0])) }
       let typedPart := #[← tokOver (.punct .colon) #[stated[0]], ← formula τ]
       if atomText relation == "=" then
         return { body := lead ++ #[← phraseOver .define #[verb], ← nameTok binding[0][0][0]] ++
@@ -1279,8 +1314,8 @@ def letSentenceClause : Clause := fun _ stx => do
 phrase, then the name. -/
 def namingItems (c : Syntax) : TokM (Array Item) := do
   let named ← if c[4].getKind == ``Arta.hypothesisPhrase then
-      tokOver (.name (Numbering.phraseIdentifier (Arta.phraseWordsOf c[4]))) #[c[4]]
-    else nameTok c[4]
+      tokOverAs .factName (.name (Numbering.phraseIdentifier (Arta.phraseWordsOf c[4]))) #[c[4]]
+    else nameTokAs .factName c[4]
   return #[← phraseOver .andCallThis #[c[0], c[1], c[2], c[3]], named]
 
 /-- An optional naming clause's items. -/
@@ -1352,17 +1387,23 @@ def sizeInductionSentenceClause : Clause := fun _ stx => do
       #[← holeOver (.sizeOf (← textOf stx[9])) #[stx[9]]] ++ (← generalizingItems stx[10]) }
 
 /-- `We consider the cases of x using P`. -/
-def casesSentenceClause : Clause := fun _ stx => do
-    let principle ← if absent stx[6] then pure #[] else
-      pure (#[← phraseOver .using #[stx[6][0]]] ++ (← cited stx[6][1]))
-    return { body := #[← phraseOver .weConsiderTheCasesOf #[stx[0], stx[1], stx[2], stx[3], stx[4]],
-      ← formula stx[5]] ++ principle }
+def casesOf (stx : Syntax) : TokM (Array Item) := do
+  let principle ← if absent stx[6] then pure #[] else
+    pure (#[← phraseOver .using #[stx[6][0]]] ++ (← cited stx[6][1]))
+  return #[← phraseOver .weConsiderTheCasesOf #[stx[0], stx[1], stx[2], stx[3], stx[4]],
+    ← formula stx[5]] ++ principle
 
-/-- `We consider the cases p, q, and r := j`: the cases as a list. -/
-def enumeratedCasesClause : Clause := fun _ stx => do
-    return { body := #[← phraseOver .weConsiderTheCases #[stx[0], stx[1], stx[2], stx[3]]] ++
-      (← andList (groupedList stx[4] stx[5].getArgs) fun c => return #[← formula c]) ++
-      (← obligation stx[6] stx[7]) }
+/-- `We consider the cases p, q, and r := j`, or `the cases p and ¬ p`: the cases as a list. -/
+def casesListed (stx : Syntax) : TokM (Array Item) := do
+  return #[← phraseOver .weConsiderTheCases #[stx[0], stx[1], stx[2], stx[3]]] ++
+    (← andList (groupedList stx[4] stx[5].getArgs) fun c => return #[← formula c]) ++
+    (← obligation stx[6] stx[7])
+
+/-- `casesOf` as a sentence. -/
+def casesSentenceClause : Clause := fun _ stx => return { body := ← casesOf stx }
+
+/-- `casesListed` as a sentence. -/
+def enumeratedCasesClause : Clause := fun _ stx => return { body := ← casesListed stx }
 
 /-- `We consider how h was derived`: `we consider the cases of h`. -/
 def inversionSentenceClause : Clause := fun _ stx => do
@@ -1400,7 +1441,8 @@ def computationSentenceClause : Clause := fun _ stx => do
     return { body := #[← phraseOver .weConsiderHow #[stx[0], stx[1], stx[2]], ← formula stx[3],
       ← phraseOver .wasComputed #[stx[4], stx[5]]] }
 
-/-- `Unfolding f and g in h and the goal, we consider the cases of e using P`. -/
+/-- `Unfolding f and g in h and the goal, we consider the cases of e using P`, or `the cases p and
+¬ p`. -/
 def unfoldingCasesSentenceClause : Clause := fun _ stx => do
     let ns := groupedList stx[1] stx[2].getArgs
     let mut unfolded := #[]
@@ -1415,11 +1457,10 @@ def unfoldingCasesSentenceClause : Clause := fun _ stx => do
         if p.isIdent then return #[← citedName p]
         return #[← holeOver (.gap "an unfolding is made in a hypothesis named, or the goal") #[p]])
         #[stx[4]]))
-    let principle ← if absent stx[11] then pure #[] else
-      pure (#[← phraseOver .using #[stx[11][0]]] ++ (← cited stx[11][1]))
-    return { body := #[← phraseOver .unfolding #[stx[0]]] ++ unfolded ++ places ++
-      #[← phraseOver .weConsiderTheCasesOf #[stx[5], stx[6], stx[7], stx[8], stx[9]],
-        ← formula stx[10]] ++ principle }
+    let analysis := Arta.unfoldedCases stx
+    let cases ← if analysis.isOfKind ``Arta.enumeratedCases then casesListed analysis
+      else casesOf analysis
+    return { body := #[← phraseOver .unfolding #[stx[0]]] ++ unfolded ++ places ++ cases }
 
 /-- Shared binders in a case's `where` clause, normalized to its checked premises.
 Each binding's source belongs to its formula; repeated copies of one type have no new span. -/
@@ -1626,12 +1667,12 @@ def substitutionSentenceClause : Clause := fun _ stx => do
 /-- `Choose x, y such that p := j`, `Choose (x : α) (y : β) such that p`. -/
 def chooseSentenceClause : Clause := fun _ stx => do
     let move ← chooseMove #[stx[0]] stx[1] stx[2] stx[3] stx[4] stx[6] stx[7]
-    return { body := move ++ (← consequences stx[8].getArgs.toList none) }
+    return { body := move ++ (← consequences stx[8].getArgs.toList #[]) }
 
 /-- `There exist x such that p := j`: `choose`. -/
 def existSentenceClause : Clause := fun _ stx => do
     let move ← chooseMove #[stx[0][0], stx[0][1]] stx[1] stx[2] stx[3] stx[4] stx[6] stx[7]
-    return { body := move ++ (← consequences stx[8].getArgs.toList none) }
+    return { body := move ++ (← consequences stx[8].getArgs.toList #[]) }
 
 /-- `(a) S`, `(hlen) S`: a part's label or a fact's, a frame; `(a)` alone frames the sentence after it. -/
 def partSentenceClause : Clause := fun read stx => do
@@ -1670,29 +1711,15 @@ def isContradictionClause : Clause := fun _ stx => do
     return { body := #[← phraseOver .thisContradicts #[stx[0], stx[1], stx[2], stx[3]],
       inserted (.punct .comma), inserted (.phrase .byInspection)] }
 
-/-- `If p, then q`, `If u, w ∈ V, then q`, `Hence if p, then q`, `Conversely, if p, then q`: the binders first. -/
-def ifSentenceClause : Clause := fun _ stx => do
-    let binders := #[← phraseOver .if #[stx[0]]] ++ (← ifBinders stx[1]) ++
-      #[← phraseOver .then #[stx[2], stx[3]]]
-    -- The claim's consequences hold under `p` too.
-    let c ← chain stx[4] (some { items := unspanned binders, written := ifBoundsOf stx[1] })
+/-- `If p, then q`, `If u, w ∈ V, then q`, `If x : τ such that p, then q`: the binders first. The
+claim's consequences hold under them too. -/
+def ifClause : Clause := fun _ stx => do
+    let xs ← match Arta.bindingOf stx[1] with
+      | .error (ref, _) => pure #[← holeOver (.gap "a binding `If` cannot read") #[ref]]
+      | .ok b => bindingItems b
+    let binders := #[← phraseOver .if #[stx[0]]] ++ xs ++ #[← phraseOver .then #[stx[2], stx[3]]]
+    let c ← chain stx[4] (unspanned binders)
     return { body := binders ++ c.claim ++ c.consequences }
-
-/-- `If B, then q` (`Arta.ifBinding`): the tokens of `If p, then q` for the hypothesis it is read
-as (`Arta.bindersHypothesis`), whose added symbols read the binding's words; where the binding
-writes bare names and a condition, `If x such that p`, the names it binds, at the names written,
-then `such that p`. -/
-def ifBindersClause : Clause := fun read stx => do
-    match Arta.bindersHypothesis stx[1] with
-    | .error (ref, _) =>
-      return { body := #[← holeOver (.gap "a binding `If` cannot read") #[ref]] }
-    | .ok (hypothesis, bare) =>
-      if bare.isEmpty then return ← ifSentenceClause read (stx.setArg 1 hypothesis)
-      let st := stx[1][1][0]
-      let binders := #[← phraseOver .if #[stx[0]], ← holeOver .binderNames #[stx[1][0]],
-        ← phraseOver .suchThat #[st[0], st[1]], ← formula st[2], ← phraseOver .then #[stx[2], stx[3]]]
-      let c ← chain stx[4] (some { items := unspanned binders, written := [] })
-      return { body := binders ++ c.claim ++ c.consequences }
 
 /-- `Similarly, q`, `Likewise with g for f, q`, `As in (A), q`, `By symmetry, q`, `By the argument for 6.3, q`: the replay, the substitution stated, the claim, its ending. -/
 def similarlySentenceClause : Clause := fun _ stx => do
@@ -1961,8 +1988,8 @@ def formClauses : List (Name × Clause) := [
   (``Arta.remarkSentence, remarkSentenceClause),
   (``Arta.contradictsSentence, contradictsSentenceClause),
   (``Arta.isContradiction, isContradictionClause),
-  (``Arta.ifSentence, ifSentenceClause),
-  (``Arta.ifBinding, ifBindersClause),
+  (``Arta.ifSentence, ifClause),
+  (``Arta.ifBinding, ifClause),
   (``Arta.similarlySentence, similarlySentenceClause),
   (``Arta.operationSentence, operationSentenceClause),
   (``Arta.definePropertiesSentence, definePropertiesSentenceClause),
@@ -2024,25 +2051,30 @@ def vocabularyKinds (env : Environment) : IO (Array Name) := do
   kinds.toArray.filterM fun kind => do
     return documentedKind kind && (← findDocString? env kind).isSome
 
-/-- A sentence's tokens, by its form's clause. A tie between forms, a sentence collected as unread,
-and a Lean tactic are no sentence the tokenizer reads. -/
-partial def sentence (stx : Syntax) : TokM SentenceItems := do
+/-- A sentence's tokens, by its form's clause; `read` reads a sentence it contains. A tie between
+forms, a sentence collected as unread, and a Lean tactic are no sentence the tokenizer reads. -/
+def sentenceWith (read : Syntax → TokM SentenceItems) (stx : Syntax) : TokM SentenceItems := do
   -- `S, and call this h`: `S`, its fact named, as `(h) S` frames it; the
   -- clause's bytes the frame's token.
   if let some (clause, stripped) := Arta.namedSentence? stx then
     let name := Arta.namingName clause
-    return framed #[← tokOver (.factLabel name) #[clause]] (← sentence stripped)
+    return framed #[← tokOver (.factLabel name) #[clause]] (← read stripped)
   let kind := stx.getKind
   match clauses.find? (·.1 == kind) with
-  | some (_, clause) => clause sentence stx
+  | some (_, clause) => clause read stx
   | none =>
     if let clause :: _ := tokenClauseAttribute.getValues (← getEnv) kind then
-      return ← clause sentence stx
+      return ← clause read stx
     let why := if kind == choiceKind then "two forms read this sentence alike"
       else if kind == ``Arta.unreadSentence then "this sentence does not parse"
       else s!"no clause of the tokenizer reads the form {kind}"
     problem stx why
     return {}
+
+/-- A sentence's tokens, by its form's clause. A tie between forms, a sentence collected as unread,
+and a Lean tactic are no sentence the tokenizer reads. -/
+partial def sentence (stx : Syntax) : TokM SentenceItems :=
+  sentenceWith sentence stx
 
 /-! ## Tiling -/
 
@@ -2124,6 +2156,10 @@ structure ProofTokens where
   /-- What the tokenizer could not read, and where the tokens do not tile the proof, by line. -/
   failures : Array (Nat × String)
 
+/-- The tactic-sequence body of a `Lean.Parser.Term.byTactic` node. -/
+def byBlockSeq (stx : Syntax) : Syntax :=
+  if stx.getKind == ``Lean.Parser.Term.byTactic && stx.getNumArgs ≥ 2 then stx[1] else stx
+
 /-- The `by` blocks of `stx`, outermost; a justification inside a proof is part of it. -/
 partial def byBlocks (stx : Syntax) : Array Syntax :=
   if stx.getKind == ``Lean.Parser.Term.byTactic then #[stx]
@@ -2148,10 +2184,10 @@ def tokenizeCommand (cmd : Syntax) : CoreM (Array ProofTokens) := do
   let fileMap ← getFileMap
   let source := fileMap.source
   let line (pos : Nat) : Nat := (fileMap.toPosition ⟨pos⟩).line
-  let blocks := (byBlocks cmd).filter fun b => (blockSentences b[1]).any (isArtaSentence env)
+  let blocks := (byBlocks cmd).filter fun b => (blockSentences (byBlockSeq b)).any (isArtaSentence env)
   let base := (declName? cmd).getD (.mkSimple s!"line {line ((cmd.getPos?.getD 0).byteIdx)}")
   blocks.zipIdx.mapM fun (b, i) => do
-    let ss := blockSentences b[1]
+    let ss := blockSentences (byBlockSeq b)
     let (items, state) ← (sentences sentence ss).run {}
     let start := ((ss[0]?.bind (·.getPos?)).getD 0).byteIdx
     let stop := ((ss.back?.bind (·.getTailPos?)).getD 0).byteIdx
@@ -2179,6 +2215,7 @@ def Hole.spelling : Hole → String
   | .equivalence cs => s!"⟨equivalence of {", ".intercalate (cs.map fun c => s!"({c})")}⟩"
   | .pattern text => s!"⟨pattern `{oneLineText text}`⟩"
   | .binderNames => "⟨names ,⟩"
+  | .binderTypes => "⟨types⟩"
   | .property => "⟨property⟩"
   | .asType => "⟨as type⟩"
   | .eachPointwise => "⟨pointwise existence⟩"

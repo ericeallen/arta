@@ -28,7 +28,7 @@ arta_book source Axler2024
 
 Throughout, we apply polynomial functions to operators
 
--- LADR 2.11, lines 1952 and 1955: "degree −∞" and "−∞ < 𝑚".
+-- LADR 2.11, p. 31: "degree −∞" and "−∞ < 𝑚".
 Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}
 
 Throughout, let F be ℝ or ℂ
@@ -790,7 +790,7 @@ Theorem bounded_monic_annihilator
     degree p ≤ dim V
 Proof
   We use strong induction on d = dim V
-  We consider the cases of dim V = 0
+  We consider the cases dim V = 0 and dim V ≠ 0
   Case dim V = 0
     Define p = fun _ : F ↦ (1 : F)
     By monic_one, p is monic ∧ p has degree 0
@@ -1136,7 +1136,7 @@ Definition 5.24 minimalPolynomial (minimal polynomial)
       ∀ q : F → F, q is monic ∧ (q(T)) = 0 → degree p ≤ degree q) ∧
     (¬ (V is finite-dimensional) → p = fun _ ↦ 0)
 Proof of existence and uniqueness
-  We consider the cases of V is finite-dimensional
+  We consider the cases V is finite-dimensional and ¬ (V is finite-dimensional)
   Case V is finite-dimensional
     By 5.22, ∃! p : F → F, p is monic ∧ (p(T)) = 0 ∧
         ∀ q : F → F, q is monic ∧ (q(T)) = 0 → degree p ≤ degree q
@@ -2077,7 +2077,7 @@ Proof
       and call this maximalU
     := ‹invariant_subspace U T ∧ Even (dim U) ∧
       ∀ Z : Set V, invariant_subspace Z T ∧ Even (dim Z) → dim Z ≤ dim U›.2.2
-  We consider the cases of U = V
+  We consider the cases U = V and U ≠ V
   Case U = V
     By evenU, Even (dim V), as desired
       := by rw [← this]; exact evenU
@@ -2434,7 +2434,7 @@ Theorem odd_dimension_from_quadratic_factors
   Then ∃ μ : F, μ is an eigenvalue of T
 Proof
   We use strong induction on d = dim V
-  We consider the cases of dim V = 1
+  We consider the cases dim V = 1 and dim V ≠ 1
   Case dim V = 1
     By one_dimensional_eigenvalue, ∃ μ : F, μ is an eigenvalue of T, as desired
       := one_dimensional_eigenvalue ‹IsFiniteDimensional V› this T

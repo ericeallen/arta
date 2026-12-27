@@ -81,8 +81,6 @@ Proof
 
 
 Theorem sum_one
-  Let A be a set
-  Suppose A is an additive commutative monoid
   Let f : Fin 1 → A
   Then (∑ i, f i) = f 0
 Proof
@@ -90,8 +88,6 @@ Proof
     := Fin.sum_univ_one f
 
 Theorem sum_remove_index
-  Let A be a set
-  Suppose A is an additive commutative monoid
   Let n ∈ ℕ and f : Fin (n + 1) → A and p ∈ Fin (n + 1)
   Then (∑ i, f i) = f p + ∑ i : Fin n, f (p.succAbove i)
 Proof
@@ -163,8 +159,6 @@ Proof
 
 Theorem product_equal
   Let X be a set
-  Let A be a set
-  Suppose A is a commutative monoid
   Let S : Finset X and f, g : X → A
   Suppose ∀ i ∈ S, f i = g i
   Then (∏ i ∈ S, f i) = ∏ i ∈ S, g i
@@ -173,8 +167,6 @@ Proof
     := Finset.prod_congr rfl ‹∀ i ∈ S, f i = g i›
 
 Theorem product_empty
-  Let A be a set
-  Suppose A is a commutative monoid
   Let f ∈ Fin 0 → A
   Then (∏ i, f i) = 1
 Proof
@@ -643,7 +635,7 @@ Proof
   Define g = fun j : ℕ ↦ if hj : j < m then a ⟨j, hj⟩ ⋅ f j else 0
   We claim that ∀ j : Fin n, Arta.Almanac.FiniteSets.padFinite a n j ⋅ f j.val = g j.val
     Let j ∈ Fin n
-    We consider the cases of j.val < m
+    We consider the cases j.val < m and ¬ j.val < m
     Case j.val < m
       Then Arta.Almanac.FiniteSets.padFinite a n j ⋅ f j.val = g j.val
         := by simp only [Arta.Almanac.FiniteSets.padFinite, g, dite_eq_left ‹j.val < m›]
@@ -679,7 +671,7 @@ Proof
   Define b = Arta.Almanac.FiniteSets.padFinite a (k.val + 1)
   We claim that ∀ j : Fin (M + 1), Arta.Almanac.FiniteSets.padFinite b (M + 1) j = a j
     Let j ∈ Fin (M + 1)
-    We consider the cases of j.val < k.val + 1
+    We consider the cases j.val < k.val + 1 and ¬ j.val < k.val + 1
     Case j.val < k.val + 1
       Choose i ∈ Fin (k.val + 1) such that i.val = j.val
         := ⟨⟨j.val, ‹j.val < k.val + 1›⟩, rfl⟩
@@ -766,7 +758,7 @@ Proof
   We claim that ∀ i : Fin n, f i =
       (if i = k then f k else 0) + (if i = k then 0 else f i)
     Let i ∈ Fin n
-    We consider the cases of i = k
+    We consider the cases i = k and ¬ i = k
     Case i = k
       Then f i = f k + 0
         := by rw [this, add_zero]
@@ -797,21 +789,21 @@ Proof
   We claim that ∀ i : Fin (n + 1),
       (if i = k then 0 else g i) = if k.val < i.val then f i else 0
     Let i ∈ Fin (n + 1)
-    We consider the cases of i = k
+    We consider the cases i = k and ¬ i = k
     Case i = k
       We have ¬ k.val < i.val
         := by rw [this]; omega
       Then 0 = if k.val < i.val then f i else 0
         := (ite_eq_right this).symm
     Case ¬ i = k
-      We consider the cases of i = 0
+      We consider the cases i = 0 and ¬ i = 0
       Case i = 0
         We have ¬ k.val < i.val
           := by rw [this]; simp only [Fin.val_zero]; omega
         Then g i = if k.val < i.val then f i else 0
           := by rw [ite_eq_right this]; exact ite_eq_left ‹i = 0›
       Case ¬ i = 0
-        We consider the cases of k.val < i.val
+        We consider the cases k.val < i.val and ¬ k.val < i.val
         Case k.val < i.val
           Then g i = f i
             := ite_eq_right ‹i ≠ 0›
@@ -1130,8 +1122,8 @@ Theorem coordinate_sum
   Let n ∈ ℕ and a : Fin n → R
   Then (∑ k, a k • (fun j : Fin n ↦ if j = k then 1 else 0)) = a
 Proof
-  It suffices to show that ∀ j : Fin n,
-      (∑ k, a k • (fun j : Fin n ↦ if j = k then 1 else 0)) j = a j
+  It suffices to show that ∀ i : Fin n,
+      (∑ k, a k • (fun j : Fin n ↦ if j = k then 1 else 0)) i = a i
     := funext
   Let j ∈ Fin n
   Then (∑ k, a k • (fun j : Fin n ↦ if j = k then 1 else 0)) j = a j
@@ -1185,7 +1177,7 @@ Proof
       (∑ j : Y, if Q (i, j) ∧ P i then 1 else 0) =
         if P i then (∑ j : Y, if Q (i, j) then 1 else 0) else 0
     Let i ∈ (Finset.univ : Finset X)
-    We consider the cases of P i
+    We consider the cases P i and ¬ P i
     Case P i
       Then (∑ j : Y, if Q (i, j) ∧ P i then 1 else 0) =
           ∑ j : Y, if Q (i, j) then 1 else 0, as desired
@@ -2201,7 +2193,7 @@ Theorem sum_equal_coordinates
 Proof
   Choose j ∈ Fin n such that j.val = a
     := ⟨⟨a, ‹a < n›⟩, rfl⟩
-  We consider the cases of a = b
+  We consider the cases a = b and a ≠ b
   Case a = b
     Then (∑ i : Fin n, if i.val = a ∧ i.val = b then x else 0) = x, since j.val = a
       := by simp [← ‹a = b›, ← ‹j.val = a›, ← Fin.ext_iff]
@@ -2318,7 +2310,7 @@ Proof
       (∑ j ∈ Finset.range (m + 1), if i + j = k then f i j else 0) =
         if i ≤ k then f i (k - i) else 0), and call this inner_sum
     Let i ∈ Finset.range (m + 1)
-    We consider the cases of i ≤ k
+    We consider the cases i ≤ k and ¬ i ≤ k
     Case i ≤ k
       We have k - i < m + 1
         := by omega
@@ -2353,7 +2345,7 @@ Proof
       ∑ i ∈ Finset.range (m + 1), if i ≤ k then f i (k - i) else 0, and call this matched_sum
     := sum_equal inner_sum
   We claim that (∀ i : ℕ,
-      i ∈ (Finset.range (m + 1)).filter (fun i ↦ i ≤ k) ↔ i ∈ Finset.range (k + 1))
+      i ∈ (Finset.range (m + 1)).filter (fun j ↦ j ≤ k) ↔ i ∈ Finset.range (k + 1))
     Let i ∈ ℕ
     Then i ∈ (Finset.range (m + 1)).filter (fun i ↦ i ≤ k) ↔ i ∈ Finset.range (k + 1)
       := by simp only [Finset.mem_filter, Finset.mem_range]; omega
@@ -2396,7 +2388,7 @@ Proof
   We claim that (∀ i : Fin n, f i.val =
       (if i.val = 0 then f 0 else 0) + (if i.val = 0 then 0 else f i.val))
     Let i ∈ Fin n
-    We consider the cases of i.val = 0
+    We consider the cases i.val = 0 and i.val ≠ 0
     Case i.val = 0
       Then f i.val = f 0 + 0
         := by rw [this, add_zero]
@@ -2445,7 +2437,7 @@ Proof
         (if i.val + j.val = k.val then f i.val j.val else 0) ⋅ g k.val), and call this weighted_entry
     Let k ∈ Fin (2 ⋅ m + 1)
     Let i, j ∈ Fin (m + 1)
-    We consider the cases of i.val + j.val = k.val
+    We consider the cases i.val + j.val = k.val and i.val + j.val ≠ k.val
     Case i.val + j.val = k.val
       Then f i.val j.val ⋅ g (i.val + j.val) = f i.val j.val ⋅ g k.val
         := by rw [this]
@@ -2635,7 +2627,7 @@ Theorem sum_supported_on
   Suppose ∀ x, ¬ P x → f x = 0
   Then (∑ x, f x) = ∑ y : {x // P x}, f y.val
 Proof
-  We claim that (∀ x, x ∉ Set.range (Subtype.val : {x // P x} → X) → f x = 0)
+  We claim that (∀ x, x ∉ Set.range (Subtype.val : {y // P y} → X) → f x = 0)
     Let x ∈ X
     Suppose x ∉ Set.range (Subtype.val : {x // P x} → X)
     We claim that ¬ P x
@@ -2889,7 +2881,7 @@ theorem paired_indicator {I J K R : Type*} [DecidableEq I] [DecidableEq J] [Deci
     [CommSemiring R] (e : I ≃ J × K) (i j : I) :
     (if (e i).1 = (e j).1 then (1 : R) else 0) ⋅
       (if (e i).2 = (e j).2 then 1 else 0) = if i = j then 1 else 0 := by
-  We consider the cases of i = j
+  We consider the cases i = j and ¬ i = j
   Case i = j
     By this, (if (e i).1 = (e j).1 then (1 : R) else 0) ⋅
         (if (e i).2 = (e j).2 then 1 else 0) = 1
@@ -2899,7 +2891,7 @@ theorem paired_indicator {I J K R : Type*} [DecidableEq I] [DecidableEq J] [Deci
       Suppose e i = e j
       Then i = j, a contradiction
         := e.injective this
-    We consider the cases of (e i).1 = (e j).1
+    We consider the cases (e i).1 = (e j).1 and ¬ (e i).1 = (e j).1
     Case (e i).1 = (e j).1
       We claim that ((e i).2 ≠ (e j).2)
         Suppose (e i).2 = (e j).2
@@ -2929,7 +2921,7 @@ Theorem family_indicator
   Let m, N ∈ ℕ and n : Fin m → ℕ and e : Fin N ≃ ((k : Fin m) → Fin (n k)) and i, j ∈ Fin N
   Then (∏ k, if e i k = e j k then (1 : R) else 0) = if i = j then 1 else 0
 Proof
-  We consider the cases of i = j
+  We consider the cases i = j and ¬ i = j
   Case i = j
     By this, (∏ k, if e i k = e j k then (1 : R) else 0) = 1
       := by rw [‹i = j›]; simp

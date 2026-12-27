@@ -830,7 +830,7 @@ private theorem fresh_of_wf_cons {H : Host} (h : H.WF Sg U (Γ ++ d :: Δ)) : Γ
   intro hx
   exact (List.nodup_append.mp hn).2.2 d.name hx d.name (by simp) rfl
 
-/-- Abstract all extension entries; equation marks are ignored by host typing. -/
+/-- Abstract all extension entries; equation marks on assumptions are ignored by host typing. -/
 theorem Ab {H : Host} (he : H.typing Sg U (Γ ++ Δ) e G) :
     H.typing Sg U Γ (Telescope.lambda Δ e) (Telescope.pi Δ G) := by
   induction Δ generalizing Γ with
@@ -847,8 +847,10 @@ theorem Ab {H : Host} (he : H.typing Sg U (Γ ++ Δ) e G) :
           (H.marks_type (by simp [Telescope.bind])).mp he₁
         simpa [Telescope.lambda, Telescope.pi] using H.P0_lam hx he₂
       | some a =>
-        have he₂ : H.typing Sg U (Γ.define x A a) (Telescope.lambda Δ e) (Telescope.pi Δ G) :=
-          (H.marks_type (by simp [Telescope.define])).mp he₁
+        have hm : mark = none :=
+          (wf_named H (H.X1 he₁).1 ⟨x, A, some a, mark⟩ (by simp)).2.2 (by simp)
+        subst hm
+        have he₂ : H.typing Sg U (Γ.define x A a) (Telescope.lambda Δ e) (Telescope.pi Δ G) := he₁
         simpa [Telescope.lambda, Telescope.pi] using H.P0_let hx he₂
 
 private theorem open_close_lc (t : Term) (h : t.locallyClosedAt n) :
@@ -960,7 +962,7 @@ theorem Op_type (wf : H.WF Sg U Γ) (named : Named Δ) (body : G.locallyClosedAt
       have hB0 : H.typing Sg U (Γ.bind d.name d.type) (Telescope.pi ds G) (.sort w) := by
         simpa only [open_close_lc _ htail] using hB
       apply (H.marks_type (Γ' := Γ ++ [d]) ?_).mp hB0
-      simp [Telescope.bind, hd]
+      simp [Telescope.bind, Entry.unmark_of_none hd]
     have wf' : H.WF Sg U (Γ ++ [d]) := by
       cases d with
       | mk x A value mark =>
@@ -974,8 +976,8 @@ theorem Op_type (wf : H.WF Sg U Γ) (named : Named Δ) (body : G.locallyClosedAt
 variable {H : Host} {Sg : Signature} {Γ Δ : Telescope}
 
 private theorem erase_marks_insert {pre post : Telescope} {d : Entry} (hd : d.value = none) :
-    (pre ++ d :: post).map (fun e => { e with equationFor := none }) =
-    (pre.bind d.name d.type ++ post).map (fun e => { e with equationFor := none }) := by
+    (pre ++ d :: post).map Entry.unmark =
+    (pre.bind d.name d.type ++ post).map Entry.unmark := by
   rcases d with ⟨x, A, value, mark⟩
   dsimp at hd
   subst value

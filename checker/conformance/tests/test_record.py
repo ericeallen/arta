@@ -7,7 +7,6 @@ import copy
 import hashlib
 import json
 import random
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -25,6 +24,7 @@ from conformance.record import (
     TERM, App, Bound, Const, Implicit, Instance, Lam, LetIn, LevelIMax, LevelMax, LevelParam,
     LevelSucc, LevelZero, Level, Local, NatLit, Outcome, Pi, Record, Sort, StrLit, Term,
     ENGINE_CAUSES, names_in_scope, parse_record, read_engine_native, render_record)
+from ArtaCore.processes import run  # fixtures.native.capture puts checker/ on the path
 
 FIXTURE: Final = Path(__file__).resolve().parents[1] / "fixtures/zero_smul/record.json"
 
@@ -634,6 +634,49 @@ class Refusals(RefusalCase):
             stages["manuscript"] = stages.pop("heading")
         self.assertRefused(mutated(change), "$.native.artaLean.record.stages", "no stage 'manuscript'")
 
+    def test_opt_outs_and_standings_are_read_whole(self) -> None:
+        """Version 1 gained both fields together. An older record has neither, as the captures of
+        older checkers do, and a check that stopped gives each as null."""
+        cited: dict[str, JSON] = {"name": "Cited.Basics.theorem_1", "source": "Basics",
+                                  "item": "Theorem 1", "notion": False}
+        standing: dict[str, JSON] = {
+            "declaration": "Forms.use_identity", "cited": [cited], "conjectures": ["Forms.guess"],
+            "conjecturesWithin": ["Forms.other"],
+            "provedCitations": [{"cited": cited, "provedBy": "Forms.proof"}],
+            "chunkTheorems": [], "externalChunkTheorems": []}
+        opt_out: dict[str, JSON] = {"text": 'set_option arta.types "off"', "span": None}
+
+        def with_fields(**fields: JSON) -> dict[str, JSON]:
+            document = wrap_capture("artaLean", captured_run("artaLean", "book accepted"))
+            record = at(document, "native", "artaLean", "record")
+            assert isinstance(record, dict)
+            for name in ("optOuts", "standings"):
+                record.pop(name, None)
+            record.update(fields)
+            return document
+
+        complete: list[dict[str, JSON]] = [
+            {}, {"optOuts": None, "standings": None}, {"optOuts": [], "standings": []},
+            {"optOuts": [opt_out, {**opt_out, "span": {"line": 3, "endLine": 3}}],
+             "standings": [standing]}]
+        for fields in complete:
+            with self.subTest(fields=fields):
+                self.assertIsInstance(parse_record(encode(with_fields(**fields))), Record)
+        here = "$.native.artaLean.record"
+        refused: list[tuple[JSON, JSON, str, str]] = [
+            (["off"], [], ".optOuts[0]", "expected an object"),
+            ([{"text": "off"}], [], ".optOuts[0]", "missing field 'span'"),
+            ([{**opt_out, "span": {"line": -1, "endLine": 3}}], [], ".optOuts[0].span.line", "natural"),
+            ([], [{**standing, "conjectures": None}], ".standings[0].conjectures", "expected a list"),
+            ([], [{**standing, "cited": [{**cited, "notion": "no"}]}],
+             ".standings[0].cited[0].notion", "expected a boolean"),
+            ([], [{**standing, "proved": []}], ".standings[0]", "unknown field 'proved'"),
+        ]
+        for opt_outs, standings, path, words in refused:
+            with self.subTest(path=path):
+                self.assertRefused(with_fields(optOuts=opt_outs, standings=standings), here + path, words)
+        self.assertRefused(with_fields(optOuts=[]), here, "missing field 'standings'")
+
     def test_defective_names_a_diagnostic(self) -> None:
         def change(document: dict[str, JSON]) -> None:
             put(document, ("native", "artaLean", "record", "status"), "defective")
@@ -761,7 +804,7 @@ class NativeCaptures(unittest.TestCase):
     def test_frozen_corpus_refuses_a_native_book_with_a_lean_suffix(self) -> None:
         # The corpus reads tracked paths. Supply the restored name to the same
         # freeze operation without changing the checkout or its Git index.
-        check = subprocess.run(
+        check = run(
             [sys.executable, "-c", """
 from pathlib import Path
 from scripts.frozen_corpus import freeze, sources
@@ -769,7 +812,7 @@ from scripts.frozen_corpus import freeze, sources
 book = Path("conformance/fixtures/native/inputs/book.lean")
 freeze({**sources(Path.cwd()), book.as_posix(): book.with_suffix(".lean.txt").read_bytes()}, "test")
 """],
-            cwd=CHECKER, capture_output=True, text=True, timeout=30,
+            cwd=CHECKER, capture_output=True, text=True,
         )
         self.assertEqual(check.returncode, 1, check.stdout + check.stderr)
         self.assertTrue(check.stderr.rstrip().endswith(
@@ -806,6 +849,85 @@ freeze({**sources(Path.cwd()), book.as_posix(): book.with_suffix(".lean.txt").re
                 assert isinstance(native, dict)
                 self.assertEqual({stage.name: stage.status.value for stage in record.stages},
                                  {name: NATIVE_STATUS[str(status)] for name, status in native.items()})
+
+    def read_with(self, name: str, fields: dict[str, JSON]) -> Record | FormatError:
+        """Read a captured Arta Lean record in which `fields` take the place of what was captured. They
+        give all that it says of external chunks; the captured runs name none."""
+        document = wrap_capture("artaLean", captured_run("artaLean", name))
+        native = at(document, "native", "artaLean", "record")
+        assert isinstance(native, dict)
+        native.pop("externalChunks", None)
+        native.update(fields)
+        return parse_record(encode(document))
+
+    def test_author_record_states_its_external_chunks(self) -> None:
+        # The fields v0.4.3 adds to an author file's record. An accepted book that rests on external
+        # chunks, which its scope says, has the whole disclosure, and no other record has any of it: a
+        # refused book's checks may not have run.
+        disclosure: dict[str, JSON] = {
+            "externalChunkChecking": "consent-only", "externalChunkWarning": "w",
+            "externalChunkBoundary": "b", "externalChunkChecksStopped": ["chunk-setup"],
+            "externalChunkChecksRun": ["chunk-theorem-reporting"]}
+        chunks: dict[str, JSON] = {"externalChunks": ["MyBook.Chunks.A"]}
+        consented: dict[str, JSON] = {"scope": "book (external chunks)"}
+
+        defective = "validation failed, scope passed"
+        accepted: tuple[tuple[str, dict[str, JSON]], ...] = (
+            ("book accepted", {}), ("book accepted", {"externalChunks": []}),
+            ("book accepted", {"externalChunks": None}),
+            ("book accepted", {"scope": "external chunk, scope unchecked", **chunks}),
+            ("book accepted", {"scope": "scope unchecked", **chunks}),
+            ("book accepted", {**consented, **chunks, **disclosure}),
+            (defective, {"externalChunks": []}), (defective, {**consented, **chunks}))
+        for name, fields in accepted:
+            with self.subTest(accepted=sorted(fields), run=name):
+                self.assertIsInstance(self.read_with(name, fields), Record)
+        partial = {key: value for key, value in disclosure.items() if key != "externalChunkWarning"}
+        refused: tuple[tuple[str, dict[str, JSON], str], ...] = (
+            ("book accepted", {"externalChunks": [], **disclosure}, "unknown field"),
+            ("book accepted", disclosure, "unknown field"),
+            ("book accepted", chunks, "its scope does not say so"),
+            ("book accepted", {"scope": "external chunk, scope unchecked", **chunks, **disclosure},
+             "unknown field"),
+            (defective, {**consented, **chunks, **disclosure}, "unknown field"),
+            (defective, {**consented, **chunks, "externalChunkChecking": "consent-only"},
+             "unknown field"),
+            (defective, {**consented, "externalChunks": []}, "names no external chunk"),
+            # A book that says it rests on external chunks names them and discloses them whole.
+            ("book accepted", consented, "missing field 'externalChunks'"),
+            ("book accepted", {**consented, **chunks}, "missing field 'externalChunkChecking'"),
+            ("book accepted", {**consented, "externalChunks": [], **disclosure},
+             "names no external chunk"),
+            ("book accepted", {**consented, "externalChunks": None, **disclosure},
+             "names no external chunk"),
+            ("book accepted", {**consented, **chunks, **partial},
+             "missing field 'externalChunkWarning'"),
+            ("book accepted", {"externalChunks": "MyBook.Chunks.A"}, "expected"),
+            ("indexed accepted", {"externalChunks": []}, "unknown field"),
+            ("indexed accepted", {**consented, **chunks, **disclosure}, "unknown field"))
+        for name, fields, words in refused:
+            with self.subTest(refused=sorted(fields), run=name):
+                error = self.read_with(name, fields)
+                assert isinstance(error, FormatError), "the record was accepted"
+                self.assertIn(words, error.message)
+
+    def test_a_scope_belongs_to_the_mode_of_its_record(self) -> None:
+        # An indexed theorem's scope says whether its target was found, and an author file's says what
+        # the file is. Neither mode writes the other's words.
+        indexed = ("selected theorem only", "no target selected", "no verdict")
+        author = ("book", "book (external chunks)", "chunk, scope unchecked",
+                  "external chunk, scope unchecked", "scope unchecked", "no verdict")
+        for name, own, other in (("indexed accepted", indexed, author), ("book accepted", author, indexed)):
+            for scope in (*own, *other, "everything checked"):
+                # A book that rests on external chunks also names them, which the test above covers.
+                if scope in own and scope != "book (external chunks)":
+                    with self.subTest(accepted=scope, run=name):
+                        self.assertIsInstance(self.read_with(name, {"scope": scope}), Record)
+                elif scope not in own:
+                    with self.subTest(refused=scope, run=name):
+                        error = self.read_with(name, {"scope": scope})
+                        assert isinstance(error, FormatError), "the record was accepted"
+                        self.assertEqual(error.path, "$.native.artaLean.record.scope")
 
     def test_validation_and_scope_fail_independently(self) -> None:
         entry = captured_run("artaLean", "validation failed, scope passed")

@@ -113,9 +113,8 @@ Diagram 3 shows what is inside:
 - **Statement pages** print the checked theorem, then read the page back and require it to match what was checked.
 
 Untrusted inputs cross the boundary only as inert bytes or a bounded message, and come back to be checked. The pinned
-inputs sit beneath everything. The rules also assume the *Host laws*, which are meant to be properties of Lean's type
-theory. Not all of them are proved, and as published they contradict one another; the repair is planned for v0.4.3. No
-verdict rests on them, because the kernels check every accepted proof.
+inputs sit beneath everything. The metatheory also assumes the *Host laws* of a verifier. Whether Lean satisfies them is
+open. No verdict rests on them, because the kernels check every accepted proof.
 
 ```mermaid
 flowchart TB
@@ -135,7 +134,7 @@ flowchart TB
         KERNELS["Independent kernels (sandboxed)<br/>con-agua + verified con-ron or con-leche"]
     end
 
-    PINS["Pinned inputs &amp; Host laws<br/>Book manifest · Lean foundation · toolchains · Host laws (contradictory as published)"]
+    PINS["Pinned inputs &amp; Host laws<br/>Book manifest · Lean foundation · toolchains · Host laws (unproven for Lean)"]
 
     STMT -->|"inert UTF-8"| LAUNCH
     BOOK -->|"inert data"| READER
@@ -202,12 +201,14 @@ flowchart TD
 The core calculus is mechanized in Lean over an abstract host theory, with two theorems. *Soundness*: every accepted
 derivation assembles a term of the goal's type. *The outline theorem*: at every sentence, the term contains a subterm
 proving that sentence's claim, every cited reason is used, and every closer stays within the facts it was allowed.
-Both rest on the Host laws. As published, these laws contradict one another, so until v0.4.3 repairs them the two
-theorems are proved but [say nothing about Lean](metatheory/METATHEORY-LIMITS.md). Neither covers the reader, the
-runtime or the kernels; those are what the trust boundary covers.
+Both hold for a host and a signature that satisfy the hypotheses of the [core calculus](metatheory/README.md), which
+builds an example of them. Whether Lean satisfies them [is open](metatheory/METATHEORY-LIMITS.md), so the kernel checks
+each assembled term separately. Neither theorem covers the reader, the runtime or the kernels; those are what the trust
+boundary covers.
 [*The Definition of Arta*](docs/definition/1-introduction.md) states the language normatively, with its rules printed
-from a later version of the metatheory, which is not published yet. Where the engine and the Definition disagree, the
-Definition governs.
+from a later version of the metatheory, which is not published yet. That version distinguishes the source checker from
+the verifier, where the calculus in `metatheory/` uses one host for both. Where the engine and the Definition disagree,
+the Definition governs.
 
 ## Where the code is
 
@@ -225,13 +226,13 @@ The plan moves between the two tracks (Diagram 5). v0.3.0 brings the first of th
 spine that reads a statement and checks an exported proof. v0.4.0, the Arta Lean MVP, checks theorems you state
 yourself. v0.4.1 clarifies the documentation. In v0.4.2, statement sentences in Arta Lean no longer end with a period;
 the engine's statement pages keep theirs, and the release carries an engine fix. v0.4.3 adds book rendering, skills
-for agents and books that bring chunks of their own. v0.4.4 imports the results of a compiled Lean development. v0.5.0
-brings Arta Lean into sync with the Definition, closing the known nonconformances and the justification issue (Arta Lean
-is still for files you trust). In v0.5.1, Arta Lean itself checks what v0.4.3 asks the reader to inspect in a book's own
-chunks. Then v0.6.0 brings in most of the rest of the engine: the sentence rules, closers, the full core and user-stated
-theorems. v0.7.0 makes books data. Hardened Arta Lean follows v0.5.0 and has no release number yet; book notation and
-the sentence forms that v0.6.0 does not read are also not yet scheduled. The [roadmap](ROADMAP.md) says what each
-release brings, and when it was tagged.
+for agents and books that bring chunks of their own. v0.4.4 prints logic in words, and refuses a text that leaves out a
+case. v0.5.0 brings Arta Lean into sync with the Definition, closing the known nonconformances and the justification
+issue (Arta Lean is still for files you trust). In v0.5.1, Arta Lean itself checks what v0.4.3 asks the reader to
+inspect in a book's own chunks. v0.5.2 imports the results of a compiled Lean development. Then v0.6.0 brings in most of
+the rest of the engine: the sentence rules, closers, the full core and user-stated theorems. v0.7.0 makes books data.
+Hardened Arta Lean follows v0.5.0 and has no release number yet; book notation and the sentence forms that v0.6.0 does
+not read are also not yet scheduled. The [roadmap](ROADMAP.md) says what each release brings, and when it was tagged.
 
 ```mermaid
 flowchart LR
@@ -254,8 +255,9 @@ flowchart LR
         C43B["Style skill, generated references"]
     end
 
-    subgraph R44["v0.4.4<br/>Arta Lean imports Lean results"]
-        C44A["arta-lean import"]
+    subgraph R44["v0.4.4<br/>Logic in words, and no case left out"]
+        C44A["Pages print logic in words"]
+        C44B["A text that leaves out a case is refused"]
     end
 
     subgraph R5["v0.5.0<br/>Arta Lean in sync with the Definition"]
@@ -266,6 +268,10 @@ flowchart LR
 
     subgraph R51["v0.5.1<br/>Arta Lean checks a book's own chunks"]
         C51A["Checks what v0.4.3 asks the reader to inspect"]
+    end
+
+    subgraph R52["v0.5.2<br/>Arta Lean imports Lean results"]
+        C52A["arta-lean import"]
     end
 
     subgraph R6["v0.6.0<br/>The engine reads written proofs"]
@@ -282,6 +288,6 @@ flowchart LR
 
     LATER["Not yet scheduled<br/>Hardened Arta Lean, book notation, remaining sentence forms"]
 
-    R3 --> R4 --> R43 --> R44 --> R5 --> R51 --> R6 --> R7
+    R3 --> R4 --> R43 --> R44 --> R5 --> R51 --> R52 --> R6 --> R7
     R7 -.-> LATER
 ```

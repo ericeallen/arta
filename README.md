@@ -26,7 +26,9 @@ Proof
 ```
 
 The [rendered page](examples/zero_smul/rendered.html) shows each justification behind a mark in the margin, and
-[`proof.arta.lean`](examples/zero_smul/proof.arta.lean) is the full text that was checked.
+[`proof.arta.lean`](examples/zero_smul/proof.arta.lean) is the full text that was checked. Every sign that the author
+typed shows on the page: as itself, as its symbol, or as a place. In `x ^ (n + 1)` the place is a raised one, and in
+`∑ n ≤ z, f n` it is the one at the ∑, where the range stands.
 
 ## Status
 
@@ -64,7 +66,8 @@ You need:
 - Git, and on macOS the Xcode command-line tools, or on Linux a C compiler;
 - [elan](https://github.com/leanprover/elan), the Lean toolchain manager, which its README says how to install;
 - Python 3.10 or later, first on your `PATH` as `python3`. The `python3` that comes with the Xcode tools is 3.9, and
-  with it `doctor`, `new`, `theorems`, `replay` and the check of an indexed manuscript stop at a `SyntaxError`;
+  with it `doctor`, `new`, `theorems`, `render`, `replay` and the check of an indexed manuscript stop at a Python
+  error, such as a `SyntaxError`;
 - about 13 GiB of free disk: 3 GiB for the Lean toolchain that elan downloads, and 9.4 GiB for the build and the
   archives it downloads;
 - 16 GiB of memory to check a proof from Axler's section 6B, such as the worked example, and to run
@@ -82,8 +85,9 @@ LEAN_NUM_THREADS=2 lake build
 ```
 
 The first build took 13 minutes on Apple silicon. It builds the checker, what the examples need, and Axler chapters
-1–6. `doctor` reports the Lean toolchain, the free disk space, and whether each kind of check is ready. After
-`git pull`, run both `lake` commands again: a check does not say that its build is old.
+1–6. `doctor` reports the Lean toolchain, the free disk space, whether the build is present and as new as its sources,
+and whether indexed manuscripts can be checked. After `git pull`, run both `lake` commands again. A check does not say
+that its build is old, but `doctor` does.
 [The checker's guide](checker/README.md#build) gives the installation details and the optional book targets.
 
 ### A book of your own
@@ -99,6 +103,15 @@ file, and then checks every proof's structure, its citations, the book's scope a
 
 A file without `arta_book` is a draft. `./arta-lean check MyBook.lean --not-a-book` checks it, and the verdict says
 **scope unchecked**.
+
+To read your book in a web browser, make a page of it:
+
+```sh
+./arta-lean render MyBook.lean
+```
+
+This checks the file again and writes `MyBook.html`. It needs [Node.js](https://nodejs.org) 18.13 or later. The guide
+says how to [render a book of several files](checker/README.md#render-your-book).
 
 ### A new proof of an indexed theorem
 
@@ -126,7 +139,7 @@ proof of Theorem 6.28:
 ```
 
 This check needs much memory. On macOS the most that we measured was 14.5 GiB, and on Linux 13.0 GiB. It passed there
-with 16 GiB, and with 7.65 GiB it ended `inconclusive` ([Known issues](checker/README.md#known-issues)).
+with 16 GiB, and with 7.65 GiB it ended `inconclusive`.
 
 These checks need a Git clone. So does `./arta-lean replay`, which checks the published proof of each indexed theorem
 again.
@@ -151,11 +164,24 @@ run it on an exported Lean proof of an indexed theorem, and what it trusts.
 | --- | --- |
 | [`examples/`](examples/README.md) | Published proofs, each with its rendered page and the checker's records |
 | [`checker/`](checker/README.md) | Arta Lean: the `arta-lean` command, its books and the indexed manuscripts |
-| [`plugins/`](plugins/) | Skills for [writing and checking proofs](plugins/arta/skills/arta-lean/SKILL.md) and [transcribing a source](plugins/arta/skills/arta-transcription/SKILL.md) |
+| [`plugins/`](plugins/) | Three [skills for agents](#install-the-skills): [writing and checking proofs](plugins/arta/skills/arta-lean/SKILL.md), [transcribing a source](plugins/arta/skills/arta-transcription/SKILL.md) and [style](plugins/arta/skills/arta-style/SKILL.md) |
 | [`docs/definition/`](docs/definition/1-introduction.md) | *The Definition of Arta*, the language specification |
 | [`semantics/`](semantics/README.md) | *The Core Semantics of Arta*: the rules of the calculus that sentences elaborate into |
-| [`metatheory/`](metatheory/README.md) | Lean proofs of the calculus's soundness and of the outline theorem, which ties each sentence to its subterm. Until v0.4.3 repairs their hypotheses, the two theorems [say nothing about Lean](metatheory/METATHEORY-LIMITS.md) |
+| [`metatheory/`](metatheory/README.md) | Lean proofs, for an abstract host, of the calculus's soundness and of the outline theorem, which ties each sentence to its subterm, with an example that meets their hypotheses |
 | [`engine/`](engine/README.md) | The Arta engine: its source, with a [reading guide](engine/ArtaEngine/README.md), `arta check` and its controls |
+
+### Install the skills
+
+Three skills teach coding agents to write Arta and to check it with `arta-lean`. They come as one plugin for Claude Code:
+
+```text
+/plugin marketplace add ericeallen/arta
+/plugin install arta@arta
+```
+
+Agents that read skills from a directory need the three folders under [`plugins/arta/skills/`](plugins/arta/skills/)
+instead, each with all its files. The plugin does not bring the checker, so
+[build it](#writing-and-checking-a-proof-with-arta-lean) first.
 
 ## What a check trusts
 

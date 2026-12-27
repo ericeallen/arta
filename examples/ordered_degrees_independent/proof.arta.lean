@@ -65,7 +65,7 @@ Proof
     We claim that ∀ i : Fin (n + 1), i ≠ k → c i ⋅ A i k = 0
       Let i ∈ Fin (n + 1)
       Suppose i ≠ k
-      We consider the cases of i.val < k.val
+      We consider the cases i.val < k.val and ¬ i.val < k.val
       Case i.val < k.val
         We have A i k = 0
           := (‹∀ i, A i i ≠ 0 ∧ (∀ j, i.val < j.val → A i j = 0) ∧

@@ -12,7 +12,7 @@ import ArtaReader.Certify.Diagnostics
 import ArtaReader.Certify.Progress
 
 /-!
-# `arta certify`: one certificate per theorem, checked
+# `arta-lean dev certify`: one certificate per theorem, checked
 
 For each proof, this command assembles the certificate in the scope of the proof.
 It runs the compiled checker and reports the last stage the certificate reached.
@@ -28,7 +28,8 @@ It runs the compiled checker and reports the last stage the certificate reached.
 6. `checker`: `checkDerivation … (complete := true)` accepts the certificate, the text's
    justifications the skeleton's leaves by position;
 7. `readings`: the required source readings and contexts agree;
-8. `formulas`: the source formulas elaborate to the core terms in those contexts;
+8. `formulas`: the source formulas elaborate to the core terms in those contexts; those of a split on
+   a disjunction must also have the proof's universe levels, which is reported after the claims;
 9. `claims`: each emitted claim independently discharged in its reconstructed context.
 
 Token tiling is also checked, as stage `tokens`. `checked` means the implemented
@@ -85,7 +86,8 @@ structure Verdict where
   name : Name
   stage : Stage
   why : String := ""
-  resourceLimit : Option ResourceLimit := none
+  /-- Why there is no verdict, if there is none: `why` then says where the certification stopped. -/
+  unanswered : Option Unanswered := none
   /-- Refusal caused by an admission, for the CLI to avoid repeating its root diagnostic. -/
   admission : Bool := false
   /-- The validator's mismatches on the same proof. -/
@@ -97,8 +99,8 @@ structure Verdict where
   claims : List (String × Nat) := []
   /-- Wall-clock milliseconds spent discharging emitted trusted claims. -/
   claimMillis : Nat := 0
-  /-- Exact independently refused claim, for producer refinement only. -/
-  failedClaim? : Option TrustedClaim := none
+  /-- Exact independently refused claims, for producer refinement only. -/
+  failedClaims : List TrustedClaim := []
   /-- Discharge actually ran, even if its measured duration rounded to zero milliseconds. -/
   claimMeasured : Bool := false
   /-- The rows the search tried. -/
@@ -115,6 +117,20 @@ structure Verdict where
   /-- Identification conventions found in the actual kernel proof, including book helpers. -/
   identifications : Array Name := #[]
 
+/-- `verdict` on a proof for which the search `found` no derivation, where `why` says so and `sought`
+is what it looked for. A search that a bound stopped has seen no defect: there is then no verdict, and
+the message names the bound and says what the proof's author can do. -/
+def Verdict.withoutDerivation (verdict : Verdict) (bounds : Search.Bounds) (found : Search.Found)
+    (sought why : String) : Verdict :=
+  let verdict := { verdict with tried := found.tried, notes := verdict.notes ++ found.notes }
+  match found.stopped? with
+  | none => { verdict with why }
+  | some stop => { verdict with
+      unanswered := some (.limit .certificateSearch)
+      why := s!"the search for {sought} stopped at {stop.describe bounds}. State a fact that many \
+        sentences rest on once, with `Note`, name each variable that a reason leaves without a name, \
+        or split the proof into lemmas" }
+
 /-- The kind of a trusted claim, as a report names it. -/
 abbrev claimKind := Inputs.kind
 
@@ -123,6 +139,10 @@ partial def derivationSize : ArtaSemantics.Derivation → Nat
   | .step _ blocks _ continuations =>
     1 + (blocks.filterMap id).foldl (· + derivationSize ·) 0 +
       continuations.foldl (· + derivationSize ·) 0
+
+/- The core finds the hypothesis that a statement's `Let x ∈ S` gives, as `the definition of x`
+cites it, by the name that the reader gives it, which no source can write. -/
+#guard (Arta.Preamble.hypothesisName (mkIdent `x)).getId == ArtaSemantics.hypothesisName `x
 
 /-- The context a proof begins in, and its goal: the statement's binders, numbered from 0, each
 a fact if a proposition, else bound, latest first; and the conclusion after them. -/
@@ -181,7 +201,8 @@ def signatureOf (block : Syntax) : CoreM Signature := do
   let mut names : Std.HashSet Name := {}
   for id in block.topDown do
     if let some number := id.isLit? scientificLitKind then
-      if let some name ← Arta.Numbering.resolve? number then
+      -- A decimal in a formula is a literal too, so a number may stand for several results here.
+      for name in Arta.Numbering.numbered env number do
         if env.contains name then names := names.insert name
     unless id.isIdent do continue
     for (c, _) in (← resolveGlobalName id.getId) do
@@ -245,7 +266,7 @@ def assemble (name : Name) (block : Syntax) (type value : Expr) (sections : Arra
   -- Ordinary exceptions retain their stage. Resource limits reach the reporting boundary.
   let slots : String ⊕ Slots.ProofSlots ←
     tryCatchRuntimeEx (.inr <$> Slots.proofSlots name block type value sections) fun e => do
-      ResourceLimit.rethrow e
+      Unanswered.rethrow e
       return .inl (← e.toMessageData.toString)
   let slots ← match slots with
     | .inl why => return .error { name, stage := .walk, why := s!"an exception: {why}" }
@@ -267,13 +288,13 @@ def assemble (name : Name) (block : Syntax) (type value : Expr) (sections : Arra
     -- The extraction, checked.
     let (levels, node, sourceReads, body) ← try extract type value
       catch e =>
-        ResourceLimit.rethrow e
+        Unanswered.rethrow e
         return .error { measured with stage := .extract, why := ← e.toMessageData.toString }
     progress name "extracted; metadata check"
     let skeleton := node.skeleton
     try Metadata.check skeleton
     catch e =>
-      ResourceLimit.rethrow e
+      Unanswered.rethrow e
       return .error { measured with stage := .extract, why := ← e.toMessageData.toString }
     progress name "kernel erasure"
     let term ← match eraseShared (Numbering.of levels) body with
@@ -330,15 +351,8 @@ def assemble (name : Name) (block : Syntax) (type value : Expr) (sections : Arra
     let deepest := match found.missed? with
       | some (depth, m) => s!"; at depth {depth}, {m.describe}"
       | none => ""
-    let missed := match found.exhausted? with
-      | some bound => s!"stopped at {bound}{deepest}"
-      | none => s!"no derivation within the bounds{deepest}"
-    let missedVerdict : Verdict :=
-      { measured with
-        stage := .derivation
-        tried := found.tried
-        why := missed
-        notes := found.notes }
+    let missedVerdict := Verdict.withoutDerivation { measured with stage := .derivation } bounds found
+      "its certificate" s!"no derivation within the bounds{deepest}"
     let some derivation := found.derivation? | return .error missedVerdict
     progress name "candidate assembly"
     -- The leaves the search read under a claim's binders, read so in the skeleton, which must
@@ -381,17 +395,17 @@ def checkCandidateMetadata (assembled : Assembly) (candidate : Candidate) :
   progress base.name "candidate eliminator metadata"
   try withCurrHeartbeats <| Metadata.check skeleton
   catch e =>
-    ResourceLimit.rethrow e
+    Unanswered.rethrow e
     return .error { base with stage := .extract, why := ← e.toMessageData.toString }
   progress base.name "candidate branch values"
   try withCurrHeartbeats <| Metadata.checkCaseValues assembled.sourceReads skeleton
   catch e =>
-    ResourceLimit.rethrow e
+    Unanswered.rethrow e
     return .error { base with stage := .extract, why := ← e.toMessageData.toString }
   progress base.name "candidate restated binders"
   try withCurrHeartbeats <| Metadata.checkRestatedBindings assembled.sourceReads skeleton
   catch e =>
-    ResourceLimit.rethrow e
+    Unanswered.rethrow e
     return .error { base with stage := .extract, why := ← e.toMessageData.toString }
   progress base.name "candidate environment declarations"
   match ← withCurrHeartbeats <| Declarations.check aux assembled.kernelTerm with
@@ -438,32 +452,34 @@ def verify (assembled : Assembly) (candidate : Candidate) : TermElabM Verdict :=
     let counts := kinds.map fun k => (k, (claims.filter (claimKind · == k)).length)
     let base := { base with claims := counts }
     progress base.name "source contexts and formulas"
-    let source : Except String (Discharge.Inputs × Except Formulas.Failure Unit) ←
+    let source : Except String (Discharge.Inputs × Except Formulas.Failure (Option String)) ←
       tryCatchRuntimeEx
         (withCurrHeartbeats do
           let readings := readingsOf sig aux Γ G text skeleton derivation
           let inputs ← Inputs.ofSlots slots (readings.map (·.ctx))
-          let result ← Formulas.check block slots text readings inputs
+          let result ← Formulas.check block slots text readings inputs assembled.sourceReads
+            diagnostic.replays diagnostic.handedOn
           return .ok (inputs, result))
         (fun error => do
-          ResourceLimit.rethrow error
+          Unanswered.rethrow error
           return .error (← operationalMessage error))
     match source with
     | .error why =>
       return { base with
         stage := .formulas
+        unanswered := some .fault
         why := "source formula check could not complete: " ++ why }
     | .ok (inputs, source) =>
-        match source with
-        | .error (.readings why) => return { base with stage := .readings, why }
-        | .error (.formulas why) => return { base with stage := .formulas, why }
-        | .ok () => pure ()
+        let mismatch? ← match source with
+          | .error (.readings why) => return { base with stage := .readings, why }
+          | .error (.formulas why) => return { base with stage := .formulas, why }
+          | .ok mismatch? => pure mismatch?
         progress base.name s!"discharge {claims.length} claims"
         let started ← IO.monoMsNow
         let discharged ← tryCatchRuntimeEx
           (Except.ok <$> Inputs.dischargeClaimsDetailed inputs claims base.name)
           fun e => do
-            ResourceLimit.rethrow e
+            Unanswered.rethrow e
             return .error (← operationalMessage e)
         let elapsed := (← IO.monoMsNow) - started
         if let some scopes := inputs.scopes then
@@ -472,10 +488,18 @@ def verify (assembled : Assembly) (candidate : Candidate) : TermElabM Verdict :=
             terms: {termsAsked} asked, {termsBuilt} built"
         let base := { base with claims := counts, claimMillis := elapsed, claimMeasured := true }
         match discharged with
-        | .ok (.ok ()) => return base
+        | .ok (.ok ()) =>
+          -- What the claims accept without universe levels must hold with them.
+          if let some why := mismatch? then return { base with stage := .formulas, why }
+          return base
         | .ok (.error failure) =>
-          return { base with stage := .claims, why := failure.message, failedClaim? := some failure.claim }
-        | .error why => return { base with stage := .claims, why := s!"claim discharge could not complete: {why}" }
+          return { base with
+            stage := .claims
+            why := failure.message
+            failedClaims := failure.claim :: failure.later }
+        | .error why => return { base with
+            stage := .claims, unanswered := some .fault
+            why := s!"claim discharge could not complete: {why}" }
 
 
 /-- Refine the producer's candidate using only exact independently refused claims. Return the
@@ -486,35 +510,42 @@ def verifyRefined (initial : Assembly) (bounds : Search.Bounds := {}) :
   let mut bounds := bounds
   let mut claimMillis := 0
   let mut claimMeasured := false
-  -- Every refusal excludes one exact contextual claim. The finite row allowance also bounds
+  -- Every refusal excludes one exact contextual claim, and a pass reports every one that it sees. Each
+  -- pass leaves out at least one more claim than the last. The finite row allowance also bounds
   -- refinement attempts; elapsed time and operational errors never select another candidate.
   for _ in [:bounds.rows + 1] do
     let verdict ← verify assembled assembled.candidate
     claimMillis := claimMillis + verdict.claimMillis
     claimMeasured := claimMeasured || verdict.claimMeasured
     let verdict := { verdict with claimMillis, claimMeasured }
-    let some failed := verdict.failedClaim? | return (verdict, assembled.candidate)
-    if bounds.excludedClaims.contains failed then
+    if verdict.failedClaims.isEmpty then return (verdict, assembled.candidate)
+    let refused := verdict.failedClaims.filter (!bounds.excludedClaims.contains ·)
+    if refused.isEmpty then
       return ({ verdict with why := verdict.why ++ "; search repeated an excluded claim" },
         assembled.candidate)
-    bounds := {
-      bounds with
-      excludedClaims := failed :: bounds.excludedClaims
-      rowsUsed := verdict.tried }
     progress verdict.name "refined derivation search"
     let operationTypes ← Inputs.operationSelectionTypes assembled.slots
     let casePreferences ← Inputs.casePreferences assembled.slots
     let reasonProjections ← Inputs.reasonProjections assembled.slots
-    let found := Search.search assembled.signature assembled.auxiliaries
-      assembled.initialContext assembled.initialGoal assembled.searchText assembled.searchSkeleton
-      bounds assembled.slots.unfoldings.toList operationTypes casePreferences reasonProjections
-      assembled.slots.beforeCaseUnfoldings.toList assembled.slots.localTypeUnfoldings.toList
-    let some derivation := found.derivation? | return ({
-      verdict with
-      tried := found.tried
-      notes := verdict.notes ++ found.notes
-      why := verdict.why ++ "; no alternative derivation within the remaining bounds" },
-      assembled.candidate)
+    let searchWithout (claims : List TrustedClaim) (rowsUsed : Nat) : Search.Bounds × Search.Found :=
+      let bounds := { bounds with excludedClaims := claims ++ bounds.excludedClaims, rowsUsed }
+      (bounds, Search.search assembled.signature assembled.auxiliaries
+        assembled.initialContext assembled.initialGoal assembled.searchText assembled.searchSkeleton
+        bounds assembled.slots.unfoldings.toList operationTypes casePreferences reasonProjections
+        assembled.slots.beforeCaseUnfoldings.toList assembled.slots.localTypeUnfoldings.toList)
+    let withoutAll := searchWithout refused verdict.tried
+    -- Where nothing is found without all of them, one belongs to a wrong sentence, and the first may
+    -- belong to a right one that can be read otherwise. Only the first is left out then, so that the
+    -- claim that the last pass refuses, and the report names, is the wrong sentence's.
+    let (narrowed, found) :=
+      if withoutAll.2.derivation?.isSome || refused.length == 1 then withoutAll
+      else searchWithout (refused.take 1) withoutAll.2.tried
+    bounds := narrowed
+    let some derivation := found.derivation?
+      | return (verdict.withoutDerivation bounds found
+          s!"another certificate, after the first was refused ({verdict.why}),"
+          (verdict.why ++ "; no alternative derivation within the remaining bounds"),
+          assembled.candidate)
     let skeleton := readUnder found.readings assembled.searchSkeleton
     let text := Fill.text
       (fun j => (Search.placeholder? j).bind (found.leaves[·]?) |>.getD j) assembled.searchText
@@ -535,6 +566,7 @@ def verifyRefined (initial : Assembly) (bounds : Search.Bounds := {}) :
   return ({
     assembled.base with
     stage := .derivation
+    unanswered := some (.limit .certificateSearch)
     claimMillis
     claimMeasured
     why := "candidate refinement exhausted the finite row allowance" }, assembled.candidate)
@@ -556,6 +588,10 @@ def certify (name : Name) (block : Syntax) (type value : Expr) (sections : Array
     let verdict := (← verifyRefined assembled bounds).1
     progress name s!"finished at {verdict.stage.name}"
     return { verdict with identifications }
+
+/-- Whether `selector` names the theorem `name`: in full, or by its last components. -/
+def selects (selector : String) (name : Name) : Bool :=
+  name.toString == selector || name.toString.endsWith ("." ++ selector)
 
 open Command in
 /-- The verdicts on the theorems `cmd` declares with a ArtaReader proof, in their scope, as
@@ -595,9 +631,7 @@ where
         admission
         why := "certification cannot validate this proof block: its term is not built from \
           ArtaReader's rules" }]
-    -- The theorem to explain, named in full or by its last components.
-    let explain := explain?.any fun e =>
-      name.toString == e || name.toString.endsWith ("." ++ e)
+    let explain := explain?.any (selects · name)
     let scope ← getScope
     let verdict ← runTermElabM fun xs =>
       tryCatchRuntimeEx
@@ -624,7 +658,7 @@ where
           return {
             name
             stage := .operational
-            resourceLimit := ResourceLimit.ofException? error
+            unanswered := some (.ofException error)
             why := "certification could not complete: " ++ why })
     return #[verdict]
 

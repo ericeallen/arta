@@ -252,16 +252,15 @@ private def requireConsumed (node : Syntax) (read words : List Nat) : ReadM Unit
       unless slot.isOfKind nullKind && slot.getNumArgs == 0 do
         if let some clause := optional slot then
           if clause.isOfKind ``Arta.witness then
-            throwErrorAt clause (outsidePrototype "witnesses" "a claim that supplies a witness with taking")
+            throwErrorAt clause (outsidePrototype .takenWitness)
           if clause.isOfKind ``Arta.consequence then
-            throwErrorAt clause (outsidePrototype "consequences" "an inline consequence of a claim")
+            throwErrorAt clause (outsidePrototype .consequence)
           if clause.isOfKind ``Arta.linkSince then
-            throwErrorAt clause (outsidePrototype "reasons" "a claim link with a since clause")
+            throwErrorAt clause (outsidePrototype .sinceReason)
           if clause.isOfKind ``Arta.forEvery then
-            throwErrorAt clause (outsidePrototype "ranges" "a claim link with a range")
+            throwErrorAt clause (outsidePrototype .range)
           if clause.isOfKind ``Arta.inductionClause then
-            throwErrorAt clause (outsidePrototype "induction"
-              "a supposition that cites the strong induction hypothesis for smaller values")
+            throwErrorAt clause (outsidePrototype .smallerValues)
         fail slot s!"this clause has no reading in the checker, so it may not be written here \
           (slot {index} of {node.getKind})"
 
@@ -334,10 +333,11 @@ clauses, labels, binders, definitions, witnesses, case patterns), it may not cho
 (`Arta.Hygiene.reservedMessage?`). The theorem's variables are in the local context; the proof's
 own are the parser's. -/
 private def checkChosenName (facts : Facts) (ref : Syntax) (name : Name) (asWord : Bool := true)
-    (binds : Bool := true) : ReadM Unit := do
+    (binds : Bool := true) (takenApart : Array Name := #[]) : ReadM Unit := do
   if let some message ← Arta.Hygiene.reservedMessage? name asWord then
     fail ref s!"reserved name: {← message.toString}"
-  if binds && asWord then discard <| enterSentenceBinder (← sentenceScope facts) ref name
+  if binds && asWord then
+    discard <| enterSentenceBinder (← sentenceScope facts) ref name (takenApart := takenApart)
   let .str .anonymous spelling := name.eraseMacroScopes.getRoot | return
   if spelling.startsWith "ih" && spelling.length > 2 then
     let field := Name.mkSimple (String.ofList (spelling.toList.drop 2))
@@ -345,10 +345,10 @@ private def checkChosenName (facts : Facts) (ref : Syntax) (name : Name) (asWord
       fail ref s!"reserved name: `{spelling}` is the name ArtaReader gives the induction hypothesis \
         for {field} inside justifications; choose another"
 
-/-- The facts an induction arm's body reads: its hypotheses, at the positions
+/-- The facts that an arm of an induction on `targets` reads in its body: its hypotheses, at the positions
 `withInductionHypotheses` owns, then its case binders, each a chosen name
 and a variable a reason cannot cite. -/
-private def armFacts (facts : Facts) (ref : Syntax) (binders hypotheses : Array Name) : ReadM Facts := do
+private def armFacts (facts : Facts) (ref : Syntax) (targets binders hypotheses : Array Name) : ReadM Facts := do
   let patterns := if ref.isOfKind ``Arta.caseSentence then Arta.casePatterns ref else #[]
   let fields := binders.filter (!hypotheses.contains ·)
   let mut inArm := inductionFacts facts fields
@@ -358,7 +358,7 @@ private def armFacts (facts : Facts) (ref : Syntax) (binders hypotheses : Array 
     if let some id := written then checkChosenName inArm id hypothesis (binds := false)
     inArm := inArm.push (hypothesis, if written.isSome then Syntax.missing else conventionalHypothesis)
   for binder in fields do
-    checkChosenName inArm ref binder
+    checkChosenName inArm ref binder (takenApart := targets)
     inArm := inArm.push (binder, variableMarker)
   return inArm
 
@@ -416,7 +416,7 @@ private def resolveCitation (source : String) (facts : Facts) (item : Syntax) : 
     return .inr name
   let name ← try resolveGlobalConstNoOverload item
     catch error =>
-      Arta.ResourceLimit.rethrow error
+      Arta.Unanswered.rethrow error
       fail item s!"cannot resolve citation `{spelling}`: {← error.toMessageData.toString}"
   return .inr name
 
@@ -435,8 +435,8 @@ private def reason (source : String) (facts : Facts) (nodes : Array Syntax)
     if node.isOfKind ``Arta.byCited then cites := cites ++ Arta.citedListItems node[1]
     else if let some (.consequence, _) := Arta.sentenceWordOf? node.getKind then hence := true
     else if node.isOfKind ``Arta.becauseReason then
-      throwErrorAt node (outsidePrototype "reasons" "a sentence introduced by Because or Since")
-    else fail node "unsupported reason"
+      throwErrorAt node (outsidePrototype .becauseReason)
+    else throwErrorAt node (outsidePrototype .otherOpening)
   let mut fs := #[]
   let mut rs := #[]
   for item in cites do
@@ -452,10 +452,10 @@ private def requirePlainReason (node : Syntax) (r : Reason) : ReadM Unit := do
   let plain := match r.facts, r.results with
     | .all, .all => !r.hence
     | _, _ => false
-  unless plain do fail node "reasons on this sentence form are outside the parser pilot"
+  unless plain do throwErrorAt node (outsidePrototype .reasonBefore)
 
-private def requirePlainCase (group : Syntax) (form : String) : ReadM Unit := do
-  unless group.getNumArgs == 0 do throwErrorAt group (outsidePrototype "case arms" form)
+private def requirePlainCase (group : Syntax) (form : OutsideForm) : ReadM Unit := do
+  unless group.getNumArgs == 0 do throwErrorAt group (outsidePrototype form)
 
 /-- A part's last sentence may say it completes that part when it produces its show.
 Interior shows have an enclosing continuation. A joined group has no individual end. -/
@@ -468,9 +468,9 @@ private def checkPartShow (chain group : Syntax) : ReadM Unit := do
   unless (← get).partEnds.any (fun (endPos, labels) => chain.getTailPos? == some endPos && labels.contains name) do
     throwErrorAt label "this proof does not complete the declared part {name}"
 
-private def checkBareCompletion (sentence : Syntax) (form : String) : ReadM Unit := do
+private def checkBareCompletion (sentence : Syntax) (form : OutsideForm) : ReadM Unit := do
   let state ← get
-  if state.hasParts then throwErrorAt sentence (outsidePrototype "proof endings" form)
+  if state.hasParts then throwErrorAt sentence (outsidePrototype form)
   unless sentence.getTailPos? == state.proofEnd do
     fail sentence "completing the proof must end the whole proof"
 
@@ -479,10 +479,10 @@ private def prototypeEnding (group : Syntax) : ReadM (Option (Syntax × Arta.End
   let ending := Arta.endingOf group
   if let some (ref, .completing) := ending then
     if (← get).hasParts then
-      throwErrorAt ref (outsidePrototype "proof endings" "the claim ending `completing the proof`")
+      throwErrorAt ref (outsidePrototype .completingEnding)
     return some (ref, .desired)
   if let some (ref, .implies) := ending then
-    throwErrorAt ref (outsidePrototype "labeled parts" "an inline ending proving that one labeled part implies another")
+    throwErrorAt ref (outsidePrototype .partImplication)
   return ending
 
 private def checkEnding (group : Syntax) : ReadM Unit := do
@@ -508,14 +508,14 @@ private def justification (source : String) (facts : Facts) (stx : Syntax) : Rea
       if stx.isIdent then return .closer name #[]
       let args := stx[1].getArgs
       unless args.size == 1 && args[0]!.isOfKind `«term[_]» do
-        fail stx "a closer must have exactly one explicit bracketed premise list"
+        throwErrorAt stx (outsidePrototype .closerArguments)
       return .closer name (← (args[0]!)[1].getSepArgs.mapM (fun node => sourceText source node))
   -- `simp only [...]` is an ordinary application of `simp` to `only` and a list.
   if stx.isOfKind ``Lean.Parser.Term.app && stx[0].isIdent && stx[0].getId == `simp &&
       (← get).closerNames.contains `«simp only» then
     let args := stx[1].getArgs
     unless args.size == 2 && args[0]!.isIdent && args[0]!.getId == `only &&
-        args[1]!.isOfKind `«term[_]» do fail stx "unsupported simp closer spelling"
+        args[1]!.isOfKind `«term[_]» do throwErrorAt stx (outsidePrototype .closerArguments)
     return .closer `«simp only» (← (args[1]!)[1].getSepArgs.mapM (fun node => sourceText source node))
   return .term (← sourceText source stx)
 
@@ -579,7 +579,7 @@ private def binderWritten (source : String) (group : Arta.Binders.Group) : ReadM
     -- in context.
     modify fun state => { state with goalDependent := true }
     return .carrier (← sourceText source side)
-  | _ => fail group.ref "the pilot requires a written type or membership carrier"
+  | _ => throwErrorAt group.ref (outsidePrototype .otherDomain)
 
 private def sourceBinder (group : Arta.Binders.Group) : ReadM Name := do
   let written := group.names[0]!
@@ -615,6 +615,19 @@ private def afterComputedFact (label : FactLabel) (facts : Facts) (following : L
 private def closingFormula (ref ending : Syntax) (formula : Written) : Written :=
   if (Arta.endingOf ending).isNone then .bareEnding ref formula else formula
 
+/-- The kinds of sentence that the proof of an indexed manuscript can have. `readMove` refuses every
+other kind before it looks for a reading, so the summary of the indexed grammar
+(`ArtaCore.Input.ModeM`) lists no sentence that the reader does not know, and leaves none out. -/
+def indexedSentences : List SyntaxNodeKind :=
+  [``Arta.generalSentence, ``Arta.claimMove, ``Arta.letSentence, ``Arta.defineSentence,
+    ``Arta.supposeSentence, ``Arta.supposeContradiction, ``Arta.firstSuppose,
+    ``Arta.converselySuppose, ``Arta.weClaim, ``Arta.chooseSentence, ``Arta.existSentence,
+    ``Arta.eachChoose, ``Arta.takeSentence, ``Arta.sufficesSentence, ``Arta.operationSentence,
+    ``Arta.enumeratedCases, ``Arta.caseSentence, ``Arta.inductionProduction,
+    ``contextualInductionProduction, ``Arta.inductionSentence, ``Arta.strongInductionSentence,
+    ``Arta.sizeInductionSentence, ``Arta.remarkSentence, ``formulaRemark, ``Arta.desiredFollows,
+    ``Arta.completesSentence, ``Arta.isContradiction, ``Arta.contradictsSentence]
+
 mutual
 private partial def readBlock (source : String) (facts : Facts) (nodes : List Syntax) : ReadM Proof := do
   let node :: rest := nodes | throwError "pilot parser: empty proof block"
@@ -643,9 +656,7 @@ private partial def readBlock (source : String) (facts : Facts) (nodes : List Sy
         parts := parts.push (← fresh, Proof.suppose label (.text (← sourceText source formula)) proof)
       modify fun state => {state with iffSplits := state.iffSplits.insert parts[0]!.1}
       return .split parts
-    unless rest.isEmpty do
-      fail node s!"a scoped block has an unsupported sibling: {openers.map Syntax.getKind}"
-    fail node "a terminal scope with no sibling must stay flat"
+    throwErrorAt node (outsidePrototype .scopedBlock)
   if kind == ``Arta.generalSentence then
     let r ← reason source facts node[1].getArgs
     return ← readMove source facts node[2] rest r
@@ -656,6 +667,13 @@ private partial def readMove (source : String) (facts : Facts) (node : Syntax)
   let kind := node.getKind
   for (ref, chosen) in ← sentenceChosenNames node do
     checkChosenName facts ref ref.getId chosen (binds := false)
+  if kind == ``Arta.casesSentence then
+    -- Refused, with what to write where the subject is a proposition. Only the context shows whether
+    -- it is, so the cases are left unread, for no complaint about them to come before this one.
+    let message := Arta.casesOfPropositionMessage (← getEnv) source "We consider the cases" node[5]
+    unless (← get).contextual do fail node message
+    return .cases #[] ``Or.elim #[.refusedSubject (← sourceText source node[5]) message] none #[]
+  unless indexedSentences.contains kind do throwErrorAt node (← outsideSentence node)
   if kind == ``contextualInductionProduction || kind == ``Arta.inductionProduction || kind == ``Arta.inductionSentence ||
       kind == ``Arta.strongInductionSentence || kind == ``Arta.sizeInductionSentence then
     requirePlainReason node r
@@ -678,7 +696,7 @@ private partial def readMove (source : String) (facts : Facts) (node : Syntax)
     let mut arms := #[]
     for arm in plan.arms do
       let outer := consumeTargets facts #[plan.target]
-      let scopedFacts ← armFacts outer sentence arm.binders arm.hypotheses
+      let scopedFacts ← armFacts outer sentence #[plan.target] arm.binders arm.hypotheses
       let body ← withInductionHypotheses outer arm.hypotheses <|
         -- The syntax-only pilot has no elaborated arm. Release reads use readInductionArm.
         readBlock source scopedFacts arm.sentences
@@ -702,12 +720,14 @@ private partial def readMove (source : String) (facts : Facts) (node : Syntax)
         | some (type, _) => pure (.typedDefinition (← sourceText source type) valueText)
       return .letDef name.getId term
         (← readBlock source extended rest)
-    requireConsumed binding [0] []
+    requireConsumed binding [0, 1] []
+    -- An introduction has no obligation, so nothing follows its condition.
+    requireConsumed binding[1] [0] []
     let groups := Arta.Binders.groupsOf binding[0]
     let #[g] := groups |
-      throwErrorAt node (outsidePrototype "binders" "multiple binders in one proof Let")
+      throwErrorAt node (outsidePrototype .severalLetBinders)
     unless g.names.size == 1 || (!g.names.isEmpty && (g.domain matches .type _ | .pred _ "∈" _)) do
-      throwErrorAt node (outsidePrototype "binders" "multiple binders in one proof Let")
+      throwErrorAt node (outsidePrototype .severalLetBinders)
     let mut scope := facts
     let mut binders := #[]
     for id in g.names do
@@ -717,13 +737,22 @@ private partial def readMove (source : String) (facts : Facts) (node : Syntax)
         | _ => variableAloneTicket id.getId
       binders := binders.push (name, ← letBinderWritten source g)
       scope ← enterVariable scope id ((membershipBinder? name).map Prod.fst |>.getD name)
-    return binders.foldr (fun (name, domain) body => .let name domain body)
-      (← readBlock source scope rest)
+    let body : Proof ← match Arta.Binders.suchThat? binding with
+      | none => readBlock source scope rest
+      | some condition =>
+        -- `Let B be such that φ` is `Let B`, then `Suppose φ`, which begins no contradiction.
+        let label ← fresh
+        let text ← sourceText source condition
+        let written := Written.text text
+        let ticket ← suppositionTicket
+          { label, formula := written, marked := false, negatedGoal := false, taken := g.names.map (·.getId) }
+        pure (.suppose ticket written (← readBlock source (scope.push (label, condition.raw)) rest))
+    return binders.foldr (fun (name, domain) body => .let name domain body) body
   else if kind == ``Arta.defineSentence then
     requirePlainReason node r
     requireConsumed node [1] [0]
     let defn := node[1]
-    unless defn.isOfKind ``Arta.defineTermSentence do fail node "unsupported definition"
+    unless defn.isOfKind ``Arta.defineTermSentence do throwErrorAt node (outsidePrototype .otherDefinition)
     requireConsumed defn [0, 1] []
     let name := defn[0].getId
     let extended ← enterVariable facts defn[0] name (definition := true)
@@ -755,7 +784,10 @@ private partial def readMove (source : String) (facts : Facts) (node : Syntax)
     if negatedGoal && caseVerb then fail node "`Now suppose not` supposes no case"
     let label ← factName facts (named clause) formula
     let written := Written.text (← sourceText source formula)
-    let ticket ← suppositionTicket { label, formula := written, marked := negatedGoal, negatedGoal, caseVerb }
+    let otherwise? := if caseVerb then
+        some (outsidePrototype .caseWithoutPremise)
+      else none
+    let ticket ← suppositionTicket { label, formula := written, marked := negatedGoal, negatedGoal, otherwise? }
     if negatedGoal && (← get).contextual then
       return .suppose ticket written (← afterComputedFact label facts rest)
     return .suppose ticket written (← readBlock source (facts.push (label, formula)) rest)
@@ -777,7 +809,7 @@ private partial def readMove (source : String) (facts : Facts) (node : Syntax)
     requireConsumed node [1, 4, 5, 6, 7] [0, 2, 3]
     let groups := Arta.witnessGroups node[1]
     unless groups.size == 1 && groups[0]!.names.size == 1 do
-      throwErrorAt node (outsidePrototype "choice" "multiple witnesses in one Choose")
+      throwErrorAt node (outsidePrototype .severalChosen)
     let g := groups[0]!
     let membership := match g.domain with | .pred _ "∈" _ => true | _ => false
     if membership && !(← get).contextual then
@@ -803,12 +835,12 @@ private partial def readMove (source : String) (facts : Facts) (node : Syntax)
     -- `Adding t to both sides`; `from both sides` belongs to `Subtracting`, and the elaborator
     -- reads the two slots differently (`Arta.operationCall?`).
     unless op.isOfKind ``Arta.operationUnary && op[0].getId == `Adding do
-      throwErrorAt node (outsidePrototype "operations" "an operation other than adding a term to both sides")
+      throwErrorAt node (outsidePrototype .otherOperation)
     unless Arta.firstAtom op[2] == "to" do fail op[2] "Adding a term to both sides requires the preposition to"
     let subject := op[6][0]
     let operand ← if subject.isOfKind ``Arta.latestFact then do
         unless Arta.firstAtom subject[2] == "equation" do
-          throwErrorAt subject (outsidePrototype "operations" "adding a term to both sides of an inequality")
+          throwErrorAt subject (outsidePrototype .inequalityOperation)
         pure none
       else do
         let .inl reference ← cite source facts subject | fail subject "an operation cites a fact"
@@ -822,74 +854,82 @@ private partial def readMove (source : String) (facts : Facts) (node : Syntax)
     -- justification), whose justification must use the derived fact.
     return .have false {} operationLabel (.operationResult sectionText operand) (.operation sectionText operand)
       (← readChain source facts chain rest { facts := .only #[.label operationLabel] })
-  else if kind == ``Arta.casesSentence || kind == ``Arta.enumeratedCases then
-    if kind == ``Arta.casesSentence then requireConsumed node [5] [0, 1, 2, 3, 4]
-    else requireConsumed node [4, 5, 6, 7] [0, 1, 2, 3]
+  else if kind == ``Arta.enumeratedCases then
+    requireConsumed node [4, 5, 6, 7] [0, 1, 2, 3]
+    let pair? := Arta.unjustifiedPair? node
+    if let some (p, q) := pair? then
+      -- In a context the second formula is read there (`lowerContextualProof`); without one, only
+      -- its spelling says that it is the negation.
+      unless (← get).contextual || polarity q == (true, syntaxKey p) do
+        fail node[7] "missing justification"
     let arms := rest.takeWhile (·.isOfKind ``Arta.caseSentence)
     let after := rest.drop arms.length
+    let #[p, q] := Arta.listedCases node | throwErrorAt node (outsidePrototype .otherCases)
     unless arms.length == 2 && after.isEmpty do fail node "pilot cases require exactly two terminal arms"
-    let formulas ← if kind == ``Arta.casesSentence then
-      pure #[node[5], ← parseFormula s!"¬ ({← sourceText source node[5]})"]
-      else pure (Arta.listedCases node)
-    unless formulas.size == 2 do fail node "pilot cases require two formulas"
-    let mut params ← if kind == ``Arta.casesSentence then
-      pure #[Written.text (← sourceText source node[5]), Written.text s!"¬ ({← sourceText source node[5]})"]
-      else formulas.mapM (fun f => return Written.text (← sourceText source f))
+    let (first, second) := (← sourceText source p, ← sourceText source q)
     -- The sentence's reasons govern the side premise (the Cases rule checks `R J` there).
-    let side ← if kind == ``Arta.casesSentence then
-      pure (some (addReasons r { facts := .only #[], results := .only #[] },
-        Justification.term s!"Classical.em ({← sourceText source formulas[0]!})"))
-      else pure (some (addReasons r (← reason source facts #[] (← citationItems node[6])),
-        ← requiredJustification source facts node[7]))
-    let mut translated := #[]
+    let (stated, side) ← if pair?.isSome then
+        pure (StatedCases.excludedMiddle first second,
+          addReasons r { facts := .only #[], results := .only #[] },
+          Justification.term s!"Classical.em ({first})")
+      else pure (.justified first second,
+        addReasons r (← reason source facts #[] (← citationItems node[6])),
+        ← requiredJustification source facts node[7])
+    let mut headings := #[]
+    let mut bodies := #[]
     for arm in arms do
       for (ref, chosen) in ← sentenceChosenNames arm do
         checkChosenName facts ref ref.getId chosen (binds := false)
-      requirePlainCase arm[1] "a labeled Case in a split on propositions"
-      requirePlainCase arm[2][1] "additional patterns in a case arm"
-      requirePlainCase arm[2][2] "a naming clause on a case arm"
-      requirePlainCase arm[3] "where premises on a case arm"
+      requirePlainCase arm[1] .labeledCase
+      requirePlainCase arm[2][1] .casePatterns
+      requirePlainCase arm[2][2] .namedCase
+      requirePlainCase arm[3] .caseWhere
       requireConsumed arm [2, 4] [0]
       let formula := arm[2][0]
-      let some idx := formulas.findIdx? (fun listed =>
-          sameSyntax formula listed || polarity formula == polarity listed)
-        | fail arm "case heading differs from the listed proposition"
-      let caseName := if idx == 0 then `inl else `inr
-      if translated.any (fun item => item.1 == caseName) then fail arm "repeated case heading"
-      -- Preserve the written arm's proposition in its telescope. In particular,
-      -- Ne and Not Eq are definitionally equal but quotations name exact facts.
-      params := params.set! idx (.text (← sourceText source formula))
+      if headings.any (sameSyntax formula) then fail arm "repeated case heading"
       let label ← fresh
       let body ← readBlock source (facts.push (label, formula))
         (Arta.Blocks.itemsOf arm[4])
-      translated := translated.push (caseName, #[label], body)
-    if translated[0]!.1 == `inr then translated := translated.reverse
-    if kind == ``Arta.casesSentence && (← get).contextual then
-      let .text arm := params[0]! | fail node "cases: missing positive arm"
-      params := params.set! 0 (.caseSubject (← sourceText source node[5]) arm)
-    return .cases #[] ``Or.elim params side translated
+      headings := headings.push formula
+      bodies := bodies.push (#[label], body)
+    -- Preserve each written arm's proposition in its telescope. In particular,
+    -- Ne and Not Eq are definitionally equal but quotations name exact facts.
+    let written ← headings.mapM fun heading => return Written.text (← sourceText source heading)
+    if (← get).contextual then
+      -- Which formula each heading states is known only in the context (`matchHeadings`).
+      return .cases #[] ``Or.elim (#[Written.statedCases stated] ++ written) (some side)
+        (casesInOrder bodies (reversed := false))
+    let places ← headings.mapM fun heading => do
+      let some place := #[p, q].findIdx? (fun listed =>
+          sameSyntax heading listed || polarity heading == polarity listed)
+        | fail heading "case heading differs from the listed proposition"
+      return place
+    if places[0]! == places[1]! then fail arms[1]! "repeated case heading"
+    let reversed := places[0]! == 1
+    return .cases #[] ``Or.elim (if reversed then written.reverse else written) (some side)
+      (casesInOrder bodies reversed)
   else if kind == ``Arta.eachChoose then
     requirePlainReason node r
     let prefixGroups := Arta.Binders.groupsOf node[0][2]
     unless prefixGroups.size == 1 && prefixGroups[0]!.names.size == 1 &&
         (Arta.Binders.suchThat? node[0][2]).isNone do
-      fail node "pointwise choice requires one unconditioned prefix binder"
+      throwErrorAt node (outsidePrototype .otherPointwise)
     match prefixGroups[0]!.domain with
     | .none => pure ()
-    | _ => throwErrorAt node (outsidePrototype "pointwise choice" "a pointwise choice with an explicit prefix domain")
+    | _ => throwErrorAt node (outsidePrototype .pointwiseDomain)
     requireConsumed node [0, 2, 3, 4, 7, 8, 9] [1, 5, 6]
     let refs ← citationItems node[8]
-    unless refs.size == 1 do fail node "pointwise choice requires one named source fact"
+    unless refs.size == 1 do throwErrorAt node (outsidePrototype .otherPointwise)
     let .inl (.label sourceName) ← cite source facts refs[0]!
       | fail refs[0]! "pointwise choice source must be a named fact"
     let tyGroup := node[4]
-    unless tyGroup.getNumArgs == 1 do fail node "pointwise choice requires its written value type"
+    unless tyGroup.getNumArgs == 1 do throwErrorAt node (outsidePrototype .otherPointwise)
     let relation := tyGroup[0][0].getAtomVal.trimAscii.toString
-    unless relation == ":" || relation == "∈" do fail node "unsupported pointwise witness range"
+    unless relation == ":" || relation == "∈" do throwErrorAt node (outsidePrototype .otherPointwise)
     let valueTy := tyGroup[0][1]
     let name := node[2].getId
     let arg := Arta.eachArguments node
-    unless arg.size == 1 do fail node "pointwise choice requires one argument"
+    unless arg.size == 1 do throwErrorAt node (outsidePrototype .otherPointwise)
     let binder := arg[0]!.getId
     unless binder == prefixGroups[0]!.names[0]!.getId do
       fail node "pointwise choice argument differs from the prefix binder"
@@ -913,7 +953,7 @@ private partial def readMove (source : String) (facts : Facts) (node : Syntax)
     let sentence := if kind == ``formulaRemark then (mkNode ``Arta.claimMove #[node[2]]).raw else node[2]
     let move := if Arta.isGeneralSentence sentence then (Arta.generalParts sentence).move else sentence
     if !move.isOfKind ``Arta.claimMove && Arta.isRemarkable sentence then
-      throwErrorAt node (outsidePrototype "remarks" "a non-claim Remark")
+      throwErrorAt node (outsidePrototype .otherRemark)
     unless move.isOfKind ``Arta.claimMove && !rest.isEmpty do
       fail node "a remark states a claim and leaves the goal open"
     let .have _ reason label formula j tail ← readBlock source facts (sentence :: rest)
@@ -924,7 +964,7 @@ private partial def readMove (source : String) (facts : Facts) (node : Syntax)
     unless rest.isEmpty do fail node "an explicit ending has following sentences"
     if kind == ``Arta.completesSentence then
       requireConsumed node [] [0, 1, 2, 3]
-      checkBareCompletion node "the sentence `This completes the proof`"
+      checkBareCompletion node .completingSentence
       return .show r .currentGoal (.term "this")
     requireConsumed node [4, 5] [0, 1, 2, 3]
     let cited ← if node[4].getNumArgs == 0 then pure #[] else do
@@ -944,9 +984,9 @@ private partial def readMove (source : String) (facts : Facts) (node : Syntax)
   else if kind == ``Arta.takeSentence then
     requirePlainReason node r
     unless (Arta.takenWitnesses node).size == 1 do
-      throwErrorAt node (outsidePrototype "witnesses" "multiple witnesses in one Take")
+      throwErrorAt node (outsidePrototype .severalTaken)
     if (optional node[3]).isSome then
-      throwErrorAt node (outsidePrototype "witness justifications" "Take with a justification")
+      throwErrorAt node (outsidePrototype .justifiedTake)
     requireConsumed node [1] [0]
     let term := node[1]
     let witness ← if namesWitness term then do
@@ -956,7 +996,7 @@ private partial def readMove (source : String) (facts : Facts) (node : Syntax)
         if Arta.isHoleWitness term then fail term "Take names its witness"
         pure (Written.text (← sourceText source term))
     return .take witness (← readBlock source facts rest)
-  else fail node "unsupported sentence form"
+  else throwErrorAt node (← outsideSentence node)
 
 private partial def resolveSuppositionContinuation (source : String) (context : Context)
     (goal : Expr) (index : Nat) : ReadM Proof := do
@@ -1043,7 +1083,7 @@ private partial def resolveContextualInduction (source : String) (context : Cont
     let outer ← match plan with
       | some p => pure (ticket.facts.push (p.equationName, Syntax.missing))
       | none => pure (consumeTargets ticket.facts #[targetName])
-    let facts ← armFacts outer node #[targetName, `ih] #[`ih]
+    let facts ← armFacts outer node #[targetName] #[targetName, `ih] #[`ih]
     let body ← readInductionArm source outer facts ticket.following branch inside hooks
     let result := if generalized.isEmpty then
         Proof.cases #[targetName] ``Nat.strongRecOn #[] none #[(`ind, #[targetName, `ih], body)]
@@ -1052,7 +1092,7 @@ private partial def resolveContextualInduction (source : String) (context : Cont
     return plan.map (·.wrap result) |>.getD result
   let writtenTargets := (#[node[4]] ++ Arta.furtherTargetsOf node).map bare
   unless writtenTargets.all Syntax.isIdent do
-    throwError "pilot contextual reader: structural induction targets must be variables"
+    throwErrorAt node[4] (outsidePrototype .inductionTarget)
   let values ← writtenTargets.mapM fun target => do
     let some declaration := context.telescope.findFromUserName? target.getId
       | throwError "unknown Cases target {target.getId}"
@@ -1067,7 +1107,7 @@ private partial def resolveContextualInduction (source : String) (context : Cont
     for item in plan.arms do
       let arm := item.arm
       let outer := consumeTargets ticket.facts plan.targets
-      let facts ← armFacts outer item.source arm.binders arm.hypotheses
+      let facts ← armFacts outer item.source plan.targets arm.binders arm.hypotheses
       let body ← readInductionArm source outer facts arm.sentences item.context context hooks
       arms := arms.push (arm.caseName, arm.binders, body)
     modify fun current => { current with partAliases := state.partAliases, inductionHypotheses := state.inductionHypotheses }
@@ -1084,7 +1124,7 @@ private partial def resolveContextualInduction (source : String) (context : Cont
   for (arm, minor) in plan.arms.zipIdx do
     let branch ← inductionCaseContext context descriptor.declaration #[plan.target] plan.generalized #[] minor arm.binders goal
     let outer := consumeTargets ticket.facts #[plan.target]
-    let facts ← armFacts outer node arm.binders arm.hypotheses
+    let facts ← armFacts outer node #[plan.target] arm.binders arm.hypotheses
     let body ← readInductionArm source outer facts arm.sentences branch context hooks
     arms := arms.push (arm.caseName, arm.binders, body)
   modify fun current => { current with partAliases := state.partAliases, inductionHypotheses := state.inductionHypotheses }
@@ -1137,7 +1177,7 @@ private partial def readChain (source : String) (facts : Facts) (chain : Syntax)
     requireConsumed step [0, 1, 3, 4, 6] []
     let last := index + 1 == steps.size
     if let some name := (optional step[3]).bind Arta.namingOfEnding? then
-      unless last do throwErrorAt name (outsidePrototype "chains" "naming an intermediate link of a chain")
+      unless last do throwErrorAt name (outsidePrototype .intermediateName)
       if ((optional head[2]).bind Arta.namingOfEnding?).isSome then
         fail name "the composite claim already has a name"
     checkEnding step[3]
@@ -1258,9 +1298,9 @@ private def parseTheoremBytes (source : String) (closure : Option HeadingClosure
   unless stx.isOfKind ``Arta.Theorems.resultHeading do
     throwError "pilot parser: input is not a theorem heading"
   unless stx[0].getArgs.all (·.getNumArgs == 0) do
-    throwErrorAt stx[0] (outsidePrototype "theorem headings" "a theorem heading with declaration modifiers")
+    throwErrorAt stx[0] (outsidePrototype .headingModifiers)
   unless stx[3][1].getNumArgs == 0 do
-    throwErrorAt stx[3][1] (outsidePrototype "theorem headings" "explicit universe binders on a theorem heading")
+    throwErrorAt stx[3][1] (outsidePrototype .headingUniverses)
   return stx
 
 /-- Authenticate and extract the written heading before contextual body
@@ -1366,16 +1406,12 @@ private def parseProofWithHeading (source : String) (position : Option (Interfac
   let statement := stx[5]
   let hasParts := multipart?.isSome ||
     (Arta.Preamble.conclusionBody statement[1]).isOfKind ``Arta.LabelledLists.labelledBody
-  unless multipart?.isSome || (proofSyntax[0].isOfKind ``Lean.Parser.Term.byTactic &&
-      proofSyntax[0][0].getAtomVal == "Proof" &&
-      proofSyntax[1].getArgs.all (·.getNumArgs == 0) && proofSyntax[2].getNumArgs == 0) do
-    throwError "pilot parser: unsupported proof suffix"
   -- An explicit ending on the preceding claim may consume the rest of its block.
   -- Recognize this sentence before lowering, outside quoted syntax and justifications.
   if let some ((ending, _) :: _) := proofSyntax.findStack?
       (fun node => !node.isQuot && !node.isOfKind ``Arta.justification)
       (·.isOfKind ``Arta.completesSentence) then
-    if hasParts then throwErrorAt ending (outsidePrototype "proof endings" "the sentence `This completes the proof`")
+    if hasParts then throwErrorAt ending (outsidePrototype .completingSentence)
   let initial ← getLCtx
   -- A stand-alone contextual parse also needs the heading when a witness names
   -- its binder. Release callers have already verified it in the chapter worker.
@@ -1512,6 +1548,17 @@ def parseManuscript (i : Interface) (source : String) (goal : Expr) (scope : Hea
     TermElabM ParsedProof := do
   let names ← verifiedHeadingBinders i (← parseStatement source scope.closure) (← getLCtx) goal scope
   withCurrHeartbeats <| parseProofWithHeading source (some (i, goal)) scope.closure (some names)
+
+/-- Refuse a manuscript whose first line is not the reviewed heading's: its kind, number, name and
+title say what is proved, and the statement's comparison (`verifyHeading`) sees none of them. -/
+def ParsedProof.verifyFirstLine (parsed : ParsedProof) (scope : HeadingScope) : TermElabM Unit := do
+  let some closure := scope.closure | throwError "heading: the reviewed heading is not at hand"
+  let some heading := Arta.Theorems.Heading.ofSyntax? parsed.syntaxTree
+    | throwError "heading: the manuscript has no heading"
+  let reviewed ← closure.firstLine
+  unless heading.firstLine == reviewed do
+    throwErrorAt heading.word "the heading reads `{heading.firstLine}`, and the reviewed theorem's \
+      reads `{reviewed}`"
 
 /-- Bind the oracle's checks to the written Let/Choose at its original byte
 position. Generated collection and property strings are never inputs here. -/

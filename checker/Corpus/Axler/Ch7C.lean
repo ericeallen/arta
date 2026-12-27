@@ -12,8 +12,8 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 Throughout, let F be ℝ or ℂ
--- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
--- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
+-- LADR 1.1, p. 2: "we think of 𝐑 as a subset of 𝐂";
+-- with 1.6, p. 4: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
 Throughout, we think of ℝ as a subfield of F
 Throughout, let V be an inner product space over F
 
@@ -36,7 +36,7 @@ Proof
   Let k ∈ Fin n
   We claim that (∀ j, ℳ(T, e) j k • e j = (if j = k then ℳ(T, e) k k else 0) • e j)
     Let j ∈ Fin n
-    We consider the cases of j = k
+    We consider the cases j = k and j ≠ k
     Case j = k
       Then ℳ(T, e) j k • e j = ℳ(T, e) k k • e j
         := by rw [this]
@@ -101,7 +101,7 @@ Proof
       ‹IsOrthonormalBasis Set.univ e›.2 this
   We claim that (∀ j k : Fin n, star (A k j) = A j k)
     Let j, k ∈ Fin n
-    We consider the cases of j = k
+    We consider the cases j = k and j ≠ k
     Case j = k
       Then star (A k j) = A j k using conjugate_real
         := by rw [this]; simp only [A, ite_eq_left rfl, conjugate_real]
@@ -425,7 +425,7 @@ Proof
         a ⋅ c k - (c k ⋅ d k) ⋅ d k from by ring, this]; ring
   We claim that (∀ k, c k ⋅ d k = Real.sqrt a ⋅ c k)
     Let k ∈ Fin n
-    We consider the cases of c k = 0
+    We consider the cases c k = 0 and c k ≠ 0
     Case c k = 0
       Then c k ⋅ d k = Real.sqrt a ⋅ c k
         := by rw [this]; ring
@@ -538,10 +538,11 @@ Definition 7.40 sqrtOp (positive square root)
       R is positive ∧ R is a square root of T) ∧
     (¬ ((V is finite-dimensional) ∧ T is positive) → R = 0)
 Proof of existence and uniqueness
-  We consider the cases of (V is finite-dimensional) ∧ T is positive
+  We consider the cases (V is finite-dimensional) ∧ T is positive
+      and ¬ ((V is finite-dimensional) ∧ T is positive)
   Case (V is finite-dimensional) ∧ T is positive
     We claim that (∃! R : LinearMap V V, R is positive ∧ R is a square root of T)
-      We consider the cases of V = {0}
+      We consider the cases V = {0} and V ≠ {0}
       Case V = {0}
         We claim that (∀ S R : LinearMap V V, S = R)
           Let S, R ∈ LinearMap V V

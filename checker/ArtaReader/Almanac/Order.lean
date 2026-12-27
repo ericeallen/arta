@@ -23,6 +23,8 @@ notation:50 a:51 " ≮ " b:51 => ¬ (a < b)
 binder_predicate x " ≮ " y:term => `($x ≮ $y)
 notation:50 a:51 " ≯ " b:51 => ¬ (a > b)
 binder_predicate x " ≯ " y:term => `($x ≯ $y)
+-- These too are read before their variable is bound: the latest macro is tried first.
+attribute [macro Lean.«termSatisfies_binder_pred%__»] Bounds.readPredicateBefore
 
 attribute [local phrase "α is preordered"] Preorder
 

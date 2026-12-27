@@ -15,16 +15,30 @@ require "leanprover-community" / "mathlib" @ git "v4.36.0"
 require artaSemantics from "correspondence"
 
 @[default_target]
+lean_lib ArtaRender where
+  roots := #[`ArtaRender.Document]
+
+lean_lib ArtaEngineDigest where
+  srcDir := "../engine"
+  roots := #[`ArtaEngine.Modules.Digest]
+
+@[default_target]
 lean_lib ArtaReader where
   precompileModules := true
 
 lean_lib ArtaCliLib where
-  roots := #[`ArtaCli]
+  roots := #[`ArtaCli, `ArtaCli.RenderDocument]
+
+-- What Lean's library cannot do: give a report standard output to itself.
+target reportChannel (pkg : NPackage __name__) : System.FilePath := do
+  buildLeanO (pkg.buildDir / "report_channel.o") (← inputTextFile <| pkg.dir / "report_channel.c")
+    (traceArgs := #["-O3", "-DNDEBUG"])
 
 @[default_target]
 lean_exe «arta-lean» where
   root := `ArtaMain
   supportInterpreter := true
+  moreLinkObjs := #[reportChannel]
 
 -- The indexed reader selects its heading inputs separately in release-corpus.tsv.
 def bookOptions : Array LeanOption :=

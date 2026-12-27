@@ -32,12 +32,12 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
--- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂".
+-- LADR 1.1, p. 2: "we think of 𝐑 as a subset of 𝐂".
 Throughout, we think of ℝ as a subfield of ℂ
 
 Throughout, let F be ℝ or ℂ
 
--- LADR 2.11, lines 1952 and 1955: "degree −∞" and "−∞ < 𝑚".
+-- LADR 2.11, p. 31: "degree −∞" and "−∞ < 𝑚".
 Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}
 
 Definition 4.1 complex_parts (real part and imaginary part)
@@ -447,7 +447,7 @@ Proof
     Suppose 0 < k
     Let r ∈ polynomials (F := F)
     Suppose r has degree k
-    We consider the cases of k = 1
+    We consider the cases k = 1 and k ≠ 1
     Case k = 1
       We have r has degree 1
         := by rw [← ‹k = 1›]; exact ‹HasDegree r k›
@@ -747,7 +747,7 @@ Proof
     We claim that ∀ i : Fin (n + 1), i ≠ k → c i ⋅ A i k = 0
       Let i ∈ Fin (n + 1)
       Suppose i ≠ k
-      We consider the cases of i.val < k.val
+      We consider the cases i.val < k.val and ¬ i.val < k.val
       Case i.val < k.val
         We have A i k = 0
           := (‹∀ i, A i i ≠ 0 ∧ (∀ j, i.val < j.val → A i j = 0) ∧
@@ -897,7 +897,7 @@ Proof
     := polynomial_degree_exists ‹s ∈ polynomials› ‹s ≠ 0›
   By 2.11, degree s = m
     := by rw [← (degree_spec s).2.1 m]; exact this
-  We consider the cases of degree p < degree s
+  We consider the cases degree p < degree s and ¬ degree p < degree s
   Case degree p < degree s
     By polynomial_zero, (0 : F → F) ∈ polynomials
       := polynomial_zero
@@ -1261,7 +1261,7 @@ Proof
     := ‹‖ζ‖ ≤ R ∧ ∀ z : ℂ, ‖z‖ ≤ R → ‖p ζ‖ ≤ ‖p z‖›.2 0 this
   We claim that ∀ z : ℂ, ‖p ζ‖ ≤ ‖p z‖
     Let z ∈ ℂ
-    We consider the cases of ‖z‖ ≤ R
+    We consider the cases ‖z‖ ≤ R and ¬ ‖z‖ ≤ R
     Case ‖z‖ ≤ R
       Then ‖p ζ‖ ≤ ‖p z‖
         := ‹‖ζ‖ ≤ R ∧ ∀ z : ℂ, ‖z‖ ≤ R → ‖p ζ‖ ≤ ‖p z‖›.2 z this
@@ -1362,7 +1362,7 @@ Proof
         ‹a 0 ⋅ (t ⋅ β) ^ (0 : Fin (m + 1)).val = 1›, this]; ring
     We claim that ∀ i : Fin (m + 1), ‖u i‖ ≤ t ^ (k.val + 1) ⋅ ‖b i‖
       Let i ∈ Fin (m + 1)
-      We consider the cases of k.val < i.val
+      We consider the cases k.val < i.val and ¬ k.val < i.val
       Case k.val < i.val
         We have u i = a i ⋅ (t ⋅ β) ^ i.val
           := ite_eq_left this
@@ -1687,7 +1687,7 @@ Proof
   We use strong induction on m
   Let p ∈ polynomials (F := ℂ)
   Suppose p has degree m
-  We consider the cases of m = 0
+  We consider the cases m = 0 and m ≠ 0
   Case m = 0
     We have p has degree 0
       := by rw [← this]; exact ‹HasDegree p m›
@@ -2065,7 +2065,7 @@ Proof
   We use strong induction on n
   Let p ∈ polynomials (F := ℝ)
   Suppose p has degree n
-  We consider the cases of n = 0
+  We consider the cases n = 0 and n ≠ 0
   Case n = 0
     We have p has degree 0
       := by rw [← this]; exact ‹HasDegree p n›
@@ -2107,7 +2107,7 @@ Proof
       := extension.2.1
     By positive_degree_nonconstant, ¬ (∃ d : ℂ, ∀ z : ℂ, P z = d)
       := positive_degree_nonconstant ‹HasDegree P n› ‹0 < n›
-    We consider the cases of ∃ α : ℂ, P α = 0 ∧ α.im ≠ 0
+    We consider the cases ∃ α : ℂ, P α = 0 ∧ α.im ≠ 0 and ¬ ∃ α : ℂ, P α = 0 ∧ α.im ≠ 0
     Case ∃ α : ℂ, P α = 0 ∧ α.im ≠ 0
       Choose α ∈ ℂ such that P α = 0 ∧ α.im ≠ 0, and call this nonreal_root
         := this

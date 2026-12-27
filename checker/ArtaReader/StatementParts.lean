@@ -11,9 +11,20 @@ namespace LabelledLists
 def itemLabelWords (label : Syntax) : List String :=
   label[1].getArgs.toList.map fun w => if w.isIdent then w.getId.toString else w.getAtomVal
 
+/-- The `(label, formula)` pair of a `statementItem` node (`(a) p`). -/
+def statementItemParts? (item : Syntax) : Option (Syntax × Syntax) :=
+  if item.isOfKind `Arta.LabelledLists.statementItem && item.getNumArgs ≥ 2 then
+    some (item[0], item[1])
+  else none
+
+/-- The left-side formula of an `iffLeft` node (`P iff`). -/
+def iffLeftFormula? (stx : Syntax) : Option Syntax :=
+  if stx.isOfKind `Arta.LabelledLists.iffLeft && stx.getNumArgs ≥ 1 then some stx[0] else none
+
 /-- The items of a statement's list, each its label and its formula. -/
 def itemsOf (body : Syntax) : Array (Syntax × Syntax) :=
-  body[1][0].getSepArgs.map fun item => (item[0], item[1])
+  body[1][0].getSepArgs.map fun item =>
+    (statementItemParts? item).getD (item[0], item[1])
 
 /-- Where a labelled conclusion's list stands. -/
 def siteOf (body : Syntax) : Numbering.ListSite :=
@@ -38,27 +49,32 @@ structure Obligation where
   parts : Array Part
   introduce : Expr
 
-/-- A descriptor list uses the ordinary comma/and separators, outside parentheses. -/
-def splitDescriptors (text : String) : Array String := Id.run do
-  let mut result := #[]
-  let mut start := 0
+/-- The items of the descriptor list `text`, each as the part of `text` it is. A list uses the
+ordinary comma/and separators, outside parentheses. -/
+def descriptorItems (text : String) : Array Substring.Raw := Id.run do
+  let separator := " and "
+  let mut items : Array Substring.Raw := #[]
   let mut depth := 0
-  let chars := text.toList.toArray
-  let mut i := 0
-  while i < chars.size do
-    let c := chars[i]!
+  let mut start : String.Pos.Raw := 0
+  let mut pos := start
+  while pos < text.rawEndPos do
+    let c := String.Pos.Raw.get text pos
     if c == '(' || c == '[' || c == '{' then depth := depth + 1
     if c == ')' || c == ']' || c == '}' then depth := depth - 1
-    let andHere := (String.ofList (chars.extract i (i + 5)).toList) == " and "
+    let andHere := String.Pos.Raw.substrEq text pos separator 0 separator.utf8ByteSize
     if depth == 0 && (c == ',' || andHere) then
-      let item := (String.ofList (chars.extract start i).toList).trimAscii.toString
-      if !item.isEmpty then result := result.push item
-      i := i + (if andHere then 5 else 1)
-      start := i
-    else i := i + 1
-  let last := (String.ofList (chars.extract start chars.size).toList).trimAscii.toString
-  if !last.isEmpty then result := result.push (if last.startsWith "and " then last.drop 4 |>.toString else last)
-  return result
+      items := items.push { str := text, startPos := start, stopPos := pos }
+      start := if andHere then ⟨pos.byteIdx + separator.utf8ByteSize⟩
+        else String.Pos.Raw.next text pos
+      pos := start
+    else pos := String.Pos.Raw.next text pos
+  let last := ({ str := text, startPos := start, stopPos := text.rawEndPos } : Substring.Raw).trim
+  items := items.push (if last.toString.startsWith "and " then last.drop 4 else last)
+  return (items.map (·.trim)).filter (!·.isEmpty)
+
+/-- The items of a descriptor list, as text. -/
+def splitDescriptors (text : String) : Array String :=
+  (descriptorItems text).map (·.toString)
 
 def descriptors (heading : Syntax) : Array String := splitDescriptors heading[2].getAtomVal
 

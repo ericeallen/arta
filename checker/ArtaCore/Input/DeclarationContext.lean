@@ -132,19 +132,24 @@ private def spawnReader (mod : Name) (cmd : String) (args : Array String)
   modify fun state => { state with children := state.children.push owned }
   return owned
 
-private def send (owned : OwnedReader) (message : Json) : HeadingReaderM Json :=
+/-- What `owned` answers to `message`. If it gives no answer it is closed, and the error says how it ended:
+for a process that a signal ended, `wait` gives 128 and the signal's number. -/
+private def send (owned : OwnedReader) (message : Json) : HeadingReaderM HeadingReply :=
   owned.process.atomically do
-    let some worker ← get
-      | throwThe IO.Error <| .userError "the declaring module's heading reader has been closed"
-    worker.stdin.putStrLn message.compress
-    worker.stdin.flush
-    let line ← worker.stdout.getLine
-    if line.isEmpty then
-      let code ← worker.wait
-      set (none : Option ReaderProcess)
-      throwThe IO.Error <| .userError s!"the declaring module's heading reader exited with code {code}"
-    let response : HeadingReply ← IO.ofExcept (Json.parse line >>= fromJson?)
-    response.result
+    let some reader ← get
+      | throwThe IO.Error <| .userError s!"the heading reader of {owned.mod} has been closed"
+    let line ← try
+        reader.stdin.putStrLn message.compress
+        reader.stdin.flush
+        reader.stdout.getLine
+      catch _ : IO.Error => pure ""  -- A reader that has ended does not take the message.
+    unless line.isEmpty do return ← IO.ofExcept (Json.parse line >>= fromJson?)
+    set (none : Option ReaderProcess)
+    -- One that lives on without its streams must not be waited for.
+    try reader.kill catch _ : IO.Error => pure ()
+    let status ← reader.wait
+    let how := if status > 128 then s!"was ended by signal {status - 128}" else s!"ended with exit status {status}"
+    throwThe IO.Error <| .userError s!"the heading reader of {owned.mod} {how} before it answered"
 
 private def startModule (mod : Name) (data : ModuleReadingInput) (paths : SearchPath) (hash : Lake.Hash) :
     Std.AtomicT ReaderRegistry HeadingReaderM ReadModule := do
@@ -162,7 +167,10 @@ private def startModule (mod : Name) (data : ModuleReadingInput) (paths : Search
     let owned ← spawnReader mod lib.toString (shared ++ plugins ++ #["--run", script.toString])
       (some releaseCheckout)
       #[("LEAN_PATH", some paths.toString), ("LEAN_SRC_PATH", none), ("GIT_DIR", none), ("GIT_WORK_TREE", none)]
-    let origins ← IO.ofExcept (fromJson? (← send owned (toJson data)))
+    -- No text has been sent yet: what the reader refuses here is a fault of the module as it was built.
+    let origins ← match ← send owned (toJson data) with
+      | .refused reason => throwThe IO.Error <| .userError reason
+      | reply => IO.ofExcept (fromJson? (← reply.result))
     return { hash, olean := data.olean, registrations := data.registrations, origins, owned }
 
 private initialize moduleReaders : EnvExtension (Option (Std.Mutex ReaderRegistry)) ←
@@ -216,42 +224,54 @@ structure HeadingClosure where
   target : Name
   private reader : OwnedReader
 
-private def HeadingClosure.request (c : HeadingClosure) (q : HeadingQuery) : MetaM Json :=
-  HeadingReaderM.runMeta <| send c.reader (toJson ({target := c.target, query := q} : HeadingRequest))
+/-- The reader's answer to `q`, as `read` takes it. An answer that `read` does not take is a fault. -/
+private def HeadingClosure.request {α : Type} (c : HeadingClosure) (q : HeadingQuery)
+    (read : Json → Except String α) : MetaM α :=
+  HeadingReaderM.runMeta do
+    let reply ← send c.reader (toJson ({target := c.target, query := q} : HeadingRequest))
+    IO.ofExcept (read (← reply.result))
 
-def HeadingClosure.declares (c : HeadingClosure) (n : Name) : MetaM Bool := do
-  IO.ofExcept (fromJson? (← c.request (.name (.declaration n))))
+def HeadingClosure.declares (c : HeadingClosure) (n : Name) : MetaM Bool :=
+  c.request (.name (.declaration n)) fromJson?
 
-def HeadingClosure.nameOfType (c : HeadingClosure) (spelling expected : Name) : MetaM Bool := do
-  IO.ofExcept (fromJson? (← c.request (.name (.nameOfType spelling expected))))
+def HeadingClosure.nameOfType (c : HeadingClosure) (spelling expected : Name) : MetaM Bool :=
+  c.request (.name (.nameOfType spelling expected)) fromJson?
 
 /-- Read the constant and the inserted constant arguments of a single identifier. -/
-def HeadingClosure.nameApplication (c : HeadingClosure) (spelling : Name) : MetaM (Name × Array Name) := do
-  IO.ofExcept (fromJson? (← c.request (.name (.nameApplication spelling))))
+def HeadingClosure.nameApplication (c : HeadingClosure) (spelling : Name) : MetaM (Name × Array Name) :=
+  c.request (.name (.nameApplication spelling)) fromJson?
 
-def HeadingClosure.sectionVariableCount (c : HeadingClosure) : MetaM Nat := do
-  IO.ofExcept (fromJson? (← c.request (.name .sectionVariableCount)))
+def HeadingClosure.sectionVariableCount (c : HeadingClosure) : MetaM Nat :=
+  c.request (.name .sectionVariableCount) fromJson?
 
-def HeadingClosure.boolOption (c : HeadingClosure) (name : Name) : MetaM Bool := do
-  IO.ofExcept (fromJson? (← c.request (.name (.boolOption name))))
+def HeadingClosure.boolOption (c : HeadingClosure) (name : Name) : MetaM Bool :=
+  c.request (.name (.boolOption name)) fromJson?
 
-def HeadingClosure.termKinds (c : HeadingClosure) (source : String) : MetaM (Array Name) := do
-  IO.ofExcept (fromJson? (← c.request (.name (.termKinds source))))
+def HeadingClosure.termKinds (c : HeadingClosure) (source : String) : MetaM (Array Name) :=
+  c.request (.name (.termKinds source)) fromJson?
 
-def HeadingClosure.standing (c : HeadingClosure) : MetaM (Array StandingName) := do
-  IO.ofExcept (fromJson? (← c.request .standing))
+/-- The first line of the heading the theorem was reviewed under. -/
+def HeadingClosure.firstLine (c : HeadingClosure) : MetaM String :=
+  c.request .firstLine fromJson?
 
-def HeadingClosure.parsePrefix (c : HeadingClosure) (source : String) : MetaM (Syntax × String.Pos.Raw) := do
-  let (tree, pos) : Json × Nat ← IO.ofExcept (fromJson? (← c.request (.parsePrefix source)))
-  return (← IO.ofExcept (headingSyntaxFromJson source tree), ⟨pos⟩)
+def HeadingClosure.standing (c : HeadingClosure) : MetaM (Array StandingName) :=
+  c.request .standing fromJson?
+
+def HeadingClosure.parsePrefix (c : HeadingClosure) (source : String) : MetaM (Syntax × String.Pos.Raw) :=
+  c.request (.parsePrefix source) fun answer => do
+    let (tree, pos) : Json × Nat ← fromJson? answer
+    return (← headingSyntaxFromJson source tree, ⟨pos⟩)
+
+def HeadingClosure.convertPeriods (c : HeadingClosure) (source : String) : MetaM HeadingConversion :=
+  c.request (.convertPeriods source) fromJson?
 
 def HeadingClosure.readStatement (c : HeadingClosure) (source : String) (count : Nat) (i : Interface) :
-    MetaM HeadingBinders := do
-  IO.ofExcept (fromJson? (← c.request (.verify source false count (.ofInterface i))))
+    MetaM HeadingBinders :=
+  c.request (.verify source false count (.ofInterface i)) fromJson?
 
 def HeadingClosure.parts (c : HeadingClosure) (source : String) (descriptors : Array String)
-    (count : Nat) (i : Interface) : MetaM PartPlan := do
-  IO.ofExcept (fromJson? (← c.request (.parts source descriptors count (.ofInterface i))))
+    (count : Nat) (i : Interface) : MetaM PartPlan :=
+  c.request (.parts source descriptors count (.ofInterface i)) fromJson?
 
 /-- Identify the actual declaring command in the verified native replay. A
 library's stored declaration ranges play no part in the lookup. -/
@@ -259,15 +279,19 @@ def theoremClosure (target : Name) : MetaM HeadingClosure := do
   let env ← getEnv
   let some idx := env.getModuleIdxFor? target | throwError "outside this release's checked corpus: {target} has no declaring module"
   let mod := env.header.moduleNames[idx.toNat]!
-  let some cache := moduleReaders.getState env | throwError "heading closure: module cache is unavailable"
-  let reader ← HeadingReaderM.runMeta <| cache.atomically (readModule mod {})
   let loaded ← getConstInfo target
-  let compiled ← readModuleDataParts #[reader.olean]
-  unless compiled.any (fun (part, _) => part.constants.any fun decl =>
-      decl.name == target && decl.levelParams == loaded.levelParams && decl.type.equal loaded.type) do
-    throwError "heading closure: the loaded declaration {target} differs from its verified compiled module"
+  let reader ← HeadingReaderM.runMeta do
+    let some cache := moduleReaders.getState env
+      | throwThe IO.Error <| .userError "heading closure: module cache is unavailable"
+    let reader ← cache.atomically (readModule mod {})
+    let compiled ← readModuleDataParts #[reader.olean]
+    unless compiled.any (fun (part, _) => part.constants.any fun decl =>
+        decl.name == target && decl.levelParams == loaded.levelParams && decl.type.equal loaded.type) do
+      throwThe IO.Error <| .userError
+        s!"heading closure: the loaded declaration {target} differs from its verified compiled module"
+    return reader
   let closure : HeadingClosure := ⟨target, reader.owned⟩
-  discard <| closure.request .declaration
+  closure.request .declaration fun _ => return ()
   return closure
 
 /-- Pending reader handle during bounded shutdown.

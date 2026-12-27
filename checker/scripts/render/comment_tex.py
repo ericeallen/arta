@@ -28,7 +28,7 @@ _COMMANDS: Final = frozenset("""
     forall exists nexists neg lnot land wedge lor vee top bot emptyset varnothing
     in notin ni owns subset subseteq supset supseteq subsetneq supsetneq
     nsubseteq nsupseteq cap cup setminus smallsetminus complement
-    le leq ge geq neq ne equiv sim simeq approx asymp cong propto
+    lt gt le leq ge geq neq ne equiv sim simeq approx asymp cong propto
     ll gg prec preceq succ succeq parallel nparallel perp mid nmid models vdash
     dashv Vdash Vvdash colon coloneqq doteq triangleq trianglelefteq trianglerighteq
     to mapsto gets rightarrow leftarrow leftrightarrow Rightarrow Leftarrow
@@ -55,7 +55,7 @@ _COMMANDS: Final = frozenset("""
     dotsi dotso surd angle measuredangle sphericalangle triangle square Box
     quad qquad enspace thinspace medspace thickspace negthinspace
     displaystyle textstyle scriptstyle scriptscriptstyle limits nolimits
-    phantom hphantom vphantom smash
+    phantom hphantom vphantom smash hline
 """.split())
 _SYMBOLS: Final = frozenset(" ,;:!\\{}|_%#$&")
 _ENVIRONMENTS: Final = frozenset({

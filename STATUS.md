@@ -26,4 +26,4 @@ The catalog includes 401 named cases and controls. The standalone suite has 105 
 
 Arta Lean checks author files and the text of every published proof, running the Lean code it checks. Checking a mathematical export alone leaves the written sentences and their citations unchecked.
 
-The Host laws are assumptions about Lean. As published they contradict one another, and the repair is planned for v0.4.3. No verdict rests on them: a kernel checks every accepted proof.
+The Host laws are assumptions about Lean. An example meets them all. Whether Lean does is open. No verdict rests on them: a kernel checks every accepted proof.

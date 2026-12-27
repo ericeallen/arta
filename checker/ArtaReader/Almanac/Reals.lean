@@ -837,7 +837,7 @@ Theorem product_zero
   Let a, b ∈ ℝ
   Then a ⋅ b = 0 ↔ a = 0 ∨ b = 0
 Proof
-  We consider the cases of a = 0
+  We consider the cases a = 0 and a ≠ 0
   Case a = 0
     Because a = 0, a ⋅ b = 0 ↔ a = 0 ∨ b = 0
       := by simp only [‹a = 0›, MulZeroClass.zero_mul, true_or, iff_self]
@@ -935,12 +935,12 @@ Theorem quotient_product
   Let a, b, c, d ∈ ℝ
   Then, under total real division, (a ⋅ b) / (c ⋅ d) = (a / c) ⋅ (b / d)
 Proof
-  We consider the cases of c = 0
+  We consider the cases c = 0 and c ≠ 0
   Case c = 0
     Because c = 0, (a ⋅ b) / (c ⋅ d) = (a / c) ⋅ (b / d)
       := by simp only [‹c = 0›, MulZeroClass.zero_mul, div_zero]
   Case c ≠ 0
-    We consider the cases of d = 0
+    We consider the cases d = 0 and d ≠ 0
     Case d = 0
       Because d = 0, (a ⋅ b) / (c ⋅ d) = (a / c) ⋅ (b / d)
         := by simp only [‹d = 0›, MulZeroClass.mul_zero, div_zero]
@@ -1176,7 +1176,7 @@ Theorem rational_cast_integer_power
   Suppose q ≠ 0
   Then ((q ^ n : ℚ)) = (q : ℝ) ^ n
 Proof
-  We consider the cases of 0 ≤ n
+  We consider the cases 0 ≤ n and ¬ 0 ≤ n
   Case 0 ≤ n
     Choose k ∈ ℕ such that n = (k : ℤ)
       := Int.eq_ofNat_of_zero_le ‹0 ≤ n›
@@ -1246,12 +1246,12 @@ Theorem real_trichotomy
   Let x, y ∈ ℝ
   Then x < y ∨ x = y ∨ y < x
 Proof
-  We consider the cases of x < y
+  We consider the cases x < y and ¬ x < y
   Case x < y
     Then x < y ∨ x = y ∨ y < x
       := Or.inl this
   Case ¬ x < y
-    We consider the cases of x = y
+    We consider the cases x = y and x ≠ y
     Case x = y
       Then x < y ∨ x = y ∨ y < x
         := Or.inr (Or.inl this)

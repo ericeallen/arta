@@ -6,10 +6,11 @@ requires unchanged bytes, heading and body controls, the kernel, the core, and
 all surface premises. Each target uses its reviewed manifest entry. -/
 namespace ArtaCore.Examples
 open Lean Meta Elab Term Command
-open ArtaCore ArtaCore.Input
+open ArtaCore ArtaCore.Input ArtaCore.Input.Parser
 
 private structure Retry where
   target : Name
+  /-- For each Proof node, the first line of its source entry, counted from the theorem's heading. -/
   origins : Array Nat
   before : String
   after : String
@@ -26,19 +27,18 @@ private def retry (name : String) : Option Retry :=
   | "norm_basic" => some {
       required := true
       target := ``Corpus.Axler.norm_basic
-      origins := #[483, 484, 486, 488, 490, 492, 496,
-        497, 497, 497, 497, 497, 497, 505, 508, 510, 512]
+      origins := normBasicOrigins
       before := "Then ‖a • v‖ = ‖a‖ ⋅ ‖v‖, as desired"
       after := "Then ‖a • v‖ = 2 ⋅ ‖a‖ ⋅ ‖v‖, as desired" }
   | "orthogonality_zero" => some {
       required := true
       target := ``Corpus.Axler.orthogonality_zero
-      origins := #[540, 541, 542, 545, 546]
+      origins := orthogonalityZeroOrigins
       before := "By inner_definite, v is orthogonal to v ↔ v = 0, as desired"
       after := "By inner_definite, v is orthogonal to v ↔ v ≠ 0, as desired" }
   | "orthogonal_decomposition" => some {
       target := ``Corpus.Axler.orthogonal_decomposition
-      origins := #[575, 577, 579, 581, 583, 583, 583, 583, 583, 589]
+      origins := #[8, 10, 12, 14, 16, 16, 16, 16, 16, 22]
       before := "Thus u = c • v + w ∧ w is orthogonal to v, as desired"
       after := "Thus u ≠ c • v + w ∧ w is orthogonal to v, as desired" }
   | "cauchy_schwarz" => some {
@@ -60,16 +60,19 @@ private def retry (name : String) : Option Retry :=
   | "orthonormal_length_dim" => some {
       required := true
       target := ``Corpus.Axler.orthonormal_length_dim
-      origins := #[186, 188, 191]
+      origins := orthonormalLengthDimOrigins
       before := "Then IsOrthonormalBasis V e, as desired"
       after := "Then ¬ IsOrthonormalBasis V e, as desired" }
   | "orthonormal_expansion" => some {
       target := ``Corpus.Axler.orthonormal_expansion
-      origins := #[201, 202, 204, 206, 207, 208, 212, 213, 214, 216,
-        218, 219, 221, 227, 228, 229, 231, 233, 235]
+      origins := #[8, 9, 11, 13, 14, 15, 19, 20, 21, 23,
+        25, 26, 28, 34, 35, 36, 38, 40, 42]
       before := "Hence ⟪u, v⟫ = ∑ k, ⟪u, e k⟫ ⋅ star ⟪v, e k⟫, as desired"
       after := "Hence ⟪u, v⟫ ≠ ∑ k, ⟪u, e k⟫ ⋅ star ⟪v, e k⟫, as desired" }
   | _ => none
+
+/-- The namespace of the book that the published proofs come from. -/
+def publishedNamespace : Name := `Corpus.Axler
 
 /-- Unsupported candidates may be set aside; published examples and fuzzer
 failures must abort the pipeline. -/
@@ -84,17 +87,18 @@ def captureRetryFailure (required : Bool) (action : TermElabM Unit) : TermElabM 
 elab "#retry_6ab " name:str : command => liftTermElabM do
   let name := name.getString
   let some attempt := retry name | throwError "no alternative proof for {name}"
-  withTheReader Core.Context (fun ctx => { ctx with currNamespace := `Corpus.Axler }) do
+  withTheReader Core.Context (fun ctx => { ctx with currNamespace := publishedNamespace }) do
     let failure ← captureRetryFailure attempt.required do
-      runOne name attempt.target attempt.origins attempt.before attempt.after
+      discard <| runOne name attempt.target attempt.origins attempt.before attempt.after
         "Show states a different goal" attempt.keepGoalBinders (includeStudy := !attempt.required)
     if let some failure := failure then
       logInfo m!"SET ASIDE {name}: {failure}"
     else logInfo m!"ADMITTED {name}: kernel, independent core, surface premises and both mutations"
 
-private def checkReleaseExample (key : String) (input : ReleaseInput) : TermElabM Unit := do
+/-- Check one indexed proof, and give the parse that was accepted. A refused proof throws. -/
+private def checkReleaseExample (key : String) (input : ReleaseInput) : TermElabM ParsedProof := do
   let currNamespace := match input with
-    | .published => `Corpus.Axler
+    | .published => publishedNamespace
     | .manuscript target _ => target.getPrefix
   withTheReader Core.Context (fun ctx => { ctx with currNamespace }) do
     match key with
@@ -110,22 +114,23 @@ private def checkReleaseExample (key : String) (input : ReleaseInput) : TermElab
         let openDecls := OpenDecl.explicit `im ``RCLike.im ::
           OpenDecl.explicit `re ``RCLike.re :: (← getOpenDecls)
         withTheReader Core.Context (fun ctx => { ctx with openDecls }) do
-          runOne key attempt.target attempt.origins attempt.before attempt.after
+          let accepted ← runOne key attempt.target attempt.origins attempt.before attempt.after
             (keepGoalBinders := attempt.keepGoalBinders) (input := input)
           if input.isPublished then
             logInfo m!"ADMITTED {key}: kernel, independent core, surface premises and both mutations"
+          return accepted
       else
         if input.isPublished then
           IO.FS.createDirAll ".cache/prototype/parser"
         checkParserExample key input
 
 /-- Check one published proof with its heading and body controls, export and record fuzzer. -/
-def checkPublishedExample (key : String) : TermElabM Unit :=
+def checkPublishedExample (key : String) : TermElabM ParsedProof :=
   checkReleaseExample key .published
 
 /-- The same frozen interfaces and proof checks as the published drivers. The caller
 supplies the name already selected by the release theorem index. -/
 def checkReleasedManuscript (key : String) (target declaringModule : Name) : TermElabM Unit :=
-  checkReleaseExample key (.manuscript target declaringModule)
+  discard <| checkReleaseExample key (.manuscript target declaringModule)
 
 end ArtaCore.Examples

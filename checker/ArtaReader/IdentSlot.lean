@@ -154,8 +154,8 @@ def readerFn : ParserFn := fun c s =>
   | some r =>
     -- A word formula read, or one that failed past the identifier: as the longest match made it.
     if !r.hasError || r.pos > s.pos then r else
-    (fixedNameFn? c s <|> wordLabelFn? c s).getD (s.mkError "a ArtaReader reading of a name")
-  | none => (fixedNameFn? c s <|> wordLabelFn? c s).getD (s.mkError "a ArtaReader reading of a name")
+    (fixedNameFn? c s <|> wordLabelFn? c s).getD (s.mkError "an ArtaReader reading of a name")
+  | none => (fixedNameFn? c s <|> wordLabelFn? c s).getD (s.mkError "an ArtaReader reading of a name")
 
 /-- The identifier slot's reader (`readerFn`), filed under `ident`. -/
 def reader : Parser where

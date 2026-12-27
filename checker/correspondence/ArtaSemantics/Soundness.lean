@@ -1837,8 +1837,10 @@ theorem propositionCasesRow_sound {goalHolds : List Bool} {named : List Nat} :
   split_row h
   rename_i assigned
   cases h
-  exact (both_sound (omittedCheck_sound _ _) (disjunctItems_sound assigned)).mono
-    fun ⟨omitted, items⟩ => .propositionCases omitted items
+  exact (both_sound convClaimWithin_sound
+      (both_sound (omittedCheck_sound _ _) (disjunctItems_sound assigned))).mono
+    fun ⟨negates, omitted, items⟩ =>
+      .propositionCases ‹Split.proposition? _ = _› negates omitted items
 
 /-- A source-provided unmarked pre-case context is never accepted without its unfolding check. -/
 theorem unfoldingBeforeViewRow_sound {actual : Context} :
@@ -1847,8 +1849,8 @@ theorem unfoldingBeforeViewRow_sound {actual : Context} :
   unfold unfoldingBeforeViewRow at h
   split_row h
   cases h
-  exact (both_sound convClaim_sound unfoldsBeforeViewCheck_sound).mono fun ⟨conv, unfolds⟩ =>
-    .unfoldingBeforeView conv unfolds
+  exact (both_sound require_sound (both_sound convClaim_sound unfoldsBeforeViewCheck_sound)).mono
+    fun ⟨follows, conv, unfolds⟩ => .unfoldingBeforeView follows conv unfolds
 
 /-- The listed-disjunction view retains introduction evidence and checks every actual case. -/
 theorem disjunctionViewedRow_sound {named : List Nat} {variants : List CaseVariant} :
@@ -1886,7 +1888,8 @@ theorem disjunctionOfViewedRow_sound {named : List Nat} {variants : List CaseVar
   simpa only [List.append_nil] using
     (Matches.disjunctionOfViewed unfolding notEm given items views)
 
-/-- Viewed proposition cases retain omitted-case evidence and every actual proof and source body. -/
+/-- Viewed proposition cases retain the comparison of the two formulas, omitted-case evidence and
+every actual proof and source body. -/
 theorem propositionCasesViewedRow_sound {goalHolds : List Bool} {named : List Nat}
     {variants : List CaseVariant} :
     RowSound J sig aux R Γ G text proof
@@ -1895,12 +1898,14 @@ theorem propositionCasesViewedRow_sound {goalHolds : List Bool} {named : List Na
   unfold propositionCasesViewedRow at h
   split_row h
   cases h
-  refine (both_sound (disjunctionView_sound ‹_›) (both_sound (omittedCheck_sound _ _)
-    (both_sound (disjunctItems_sound ‹_›) (caseContinuations_sound ‹_›)))).mono ?_
-  rintro ⟨⟨front, unfolding, source, _⟩, omitted, items, views⟩
+  refine (both_sound (disjunctionView_sound ‹_›) (both_sound convClaimWithin_sound
+    (both_sound (omittedCheck_sound _ _)
+      (both_sound (disjunctItems_sound ‹_›) (caseContinuations_sound ‹_›))))).mono ?_
+  rintro ⟨⟨front, unfolding, source, _⟩, negates, omitted, items, views⟩
   cases source
   simpa only [List.append_nil] using
-    (Matches.propositionCasesViewed unfolding omitted items views)
+    (Matches.propositionCasesViewed ‹Split.proposition? _ = _› negates unfolding omitted items
+      views)
 
 /-- The check of `Matches.unfoldingCases` is sound for it. -/
 theorem unfoldingCasesRow_sound :
@@ -1909,8 +1914,8 @@ theorem unfoldingCasesRow_sound :
   unfold unfoldingCasesRow at h
   split_row h
   cases h
-  exact (both_sound convClaim_sound unfoldsBeforeCheck_sound).mono fun ⟨conv, before⟩ =>
-    .unfoldingCases conv before
+  exact (both_sound require_sound (both_sound convClaim_sound unfoldsBeforeCheck_sound)).mono
+    fun ⟨follows, conv, before⟩ => .unfoldingCases follows conv before
 
 /-- A labeled conjunction keeps both actual proofs and every source sentence. -/
 theorem partTailRow_sound {split : Nat} :

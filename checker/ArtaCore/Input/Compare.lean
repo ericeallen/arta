@@ -34,13 +34,20 @@ private def reasonJson (reason : Reason) : Json :=
 
 private def exprJson (term : Expr) : Json := .str (reprStr term)
 
+private def statedCasesJson : StatedCases → Json
+  | .excludedMiddle first second =>
+    node "excludedMiddle" [("first", .str first), ("second", .str second)]
+  | .justified first second => node "justified" [("first", .str first), ("second", .str second)]
+
 private def writtenJson : Written → Json
   | .factType fact => node "factType" [("fact", nameJson fact)]
   | .pointwiseRange collection range => node "pointwiseRange" [("collection", toJson collection), ("range", .str range)]
   | .pointwiseProperty _ index fact property => node "pointwiseProperty" [("index", nameJson index), ("fact", nameJson fact), ("source", .str property)]
   | .authoredClaim value | .bareEnding _ value => writtenJson value
   | .typedDefinition type value => node "typedDefinition" [("type", .str type), ("value", .str value)]
-  | .caseSubject subject arm => node "caseSubject" [("subject", .str subject), ("arm", .str arm)]
+  | .statedCases cases => node "statedCases" [("cases", statedCasesJson cases)]
+  | .refusedSubject subject message =>
+    node "refusedSubject" [("subject", .str subject), ("message", .str message)]
   | .text source => node "text" [("source", .str source)]
   | .supplied term => node "supplied" [("term", exprJson term)]
   | .binderMembership binder collection => node "binderMembership" [("binder", nameJson binder), ("collection", .str collection)]

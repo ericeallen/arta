@@ -1,3 +1,4 @@
+import ArtaCore.Input.HeadingFormulas
 import ArtaCore.Input.InductionContext
 
 /-! A surface context walk, without proof production. The core later rereads
@@ -38,9 +39,12 @@ structure SuppositionTicket where
   marked : Bool
   /-- `Suppose not`: the supposition is the goal's negation, which is not written. -/
   negatedGoal : Bool
-  /-- `Now suppose p` or `Similarly, suppose p`: where the goal exposes no premise `p`, a case
- , which the pilot does not read, so only reading (1) applies. -/
-  caseVerb : Bool := false
+  /-- The refusal where the goal exposes no premise `p`, if only reading (1) applies: `Now suppose p`
+  and `Similarly, suppose p` are then a case, which the pilot does not read. -/
+  otherwise? : Option MessageData := none
+  /-- The variables of the `Let` whose condition this is, to which only reading (1) applies too. No binder in it
+  takes their names. -/
+  taken : Array Name := #[]
   deriving Inhabited
 
 private def variableTicketName : Name := `ArtaCore.Input.Parser.variableTicket
@@ -96,6 +100,10 @@ structure LoweringHooks (σ : Type) where
   variableName : Name → StateT σ TermElabM Name
   isIffSplit : Name → StateT σ TermElabM Bool
 
+/-- `context`, to read a condition on the variables `taken` that its sentence has just bound. -/
+private def besideVariables (context : Context) (taken : Array Name) : Context :=
+  {context with interface := withProseReading context.interface (taken := taken)}
+
 /-- S4's fixed order: (1) the goal exposes `Πy:φ′. G′` with `φ ≡ φ′`; (2) otherwise
 `φ ≡ ¬G`; (3) otherwise refuse, naming both readings. Returns the reading, the
 continuation's context and goal, and the supposition's formula. -/
@@ -104,19 +112,27 @@ def readSupposition (context : Context) (goal : Expr) (ticket : SuppositionTicke
   let negation := mkApp (mkConst ``Not) goal
   let (stated, written) ← if ticket.negatedGoal then
       pure (negation, Written.goalBinderDomain)
-    else pure (← context.readWrittenUsing .provisional ticket.formula (some (.sort .zero)), ticket.formula)
+    else
+      let reader := besideVariables context ticket.taken
+      pure (← reader.readWrittenUsing .provisional ticket.formula (some (.sort .zero)), ticket.formula)
   unless ← FormulaReading.provisional.isProp context.interface context.signature context.telescope stated do
     throwError "pilot contextual reader: Suppose states no proposition"
   let addHypothesis (type : Expr) (info : BinderInfo) : CheckM (Context × Expr) := do
     let (telescope, value) ← addVariable context.telescope ticket.label type
     return ({ context with telescope := telescope.setBinderInfo value.fvarId! info }, value)
-  if let .forallE _ domain body info := (← context.whnfUsing .provisional goal) then
+  let exposed ← context.whnfUsing .provisional goal
+  if let .forallE _ domain body info := exposed then
     if ← matchesReading context stated domain then
       let (continued, hypothesis) ← addHypothesis domain info
       let origin ← context.goalSource.afterBinder goal hypothesis
       return (.hypothesis, {continued with goalSource := origin}, body.instantiate1 hypothesis, written)
-  if ticket.caseVerb then
-    throwError (outsidePrototype "case assumptions" "supposing a case without a matching goal premise")
+  if let some refusal := ticket.otherwise? then throwError refusal
+  if let (.text condition, false) := (ticket.formula, ticket.taken.isEmpty) then
+    if let .forallE _ domain _ _ := exposed then
+      if ← FormulaReading.provisional.isProp context.interface context.signature context.telescope domain then
+        let next ← withReadingContext context.interface context.telescope <| ppExpr domain
+        throwError "the goal's next premise is `{next}`, not `{condition}`"
+    throwError "the goal has no premise `{condition}` after the variables of this `Let`"
   if ← matchesReading context stated negation then
     let (continued, _) ← addHypothesis negation .default
     return (.contradiction, {continued with goalSource := .inherited none}, mkConst ``False, written)
@@ -199,13 +215,70 @@ private def contextualDefine (context : Context) (name : Name) (term : Written) 
 
 private def contextualObtain (context : Context) (name : Name) (type : Written)
     (label : Name) (formula : Written) : TermElabM (Context × Expr × GoalSource) := (do
-  let choice ← context.readChoiceUsing .provisional name type formula
+  -- A choice for each index binds the index in the same sentence.
+  let bound := match formula with | .pointwiseProperty _ index .. => #[index, name] | _ => #[name]
+  let choice ← (besideVariables context bound).readChoiceUsing .provisional name type formula
   let ⟨withVariable, value, formula, _⟩ := choice
   let predicate := withVariable.mkLambda #[value] formula false
   let obligation ← withReadingContext context.interface context.telescope do instantiateMVars (← mkAppM ``Exists #[predicate])
   let (telescope, _) ← addVariable withVariable label formula
   return ({ context with telescope }, obligation, choice.goalSource obligation)
   : CheckM (Context × Expr × GoalSource)).run' {}
+
+/-- The two arms of a split on propositions, `bodies` in the order the text writes them, by the
+disjunct each takes: `reversed` if the first heading states the second formula. -/
+def casesInOrder (bodies : Array (Array Name × Proof)) (reversed : Bool) :
+    Array (Name × Array Name × Proof) :=
+  #[`inl, `inr].zipWith (fun name (labels, body) => (name, labels, body))
+    (if reversed then bodies.reverse else bodies)
+
+/-- The proposition that the formula `text` states in `context`. -/
+def readFormula (context : Context) (text : String) : TermElabM Expr :=
+  (context.readWrittenUsing .provisional (.text text) (some (.sort .zero))).run' {}
+
+/-- Why `the cases of e` is refused, `message` if `e` is a proposition, read before any coercion is
+applied to it. -/
+private def refuseCasesOf {α : Type} (context : Context) (source message : String) : TermElabM α := do
+  let subject ← (context.readWrittenUsing .provisional (.text source)).run' {}
+  if ← (FormulaReading.provisional.isProp context.interface context.signature context.telescope
+      subject).run' {} then throwError message
+  if subject.isFVar then
+    let type := (context.telescope.get! subject.fvarId!).type
+    let head := (← (context.whnfUsing .provisional type).run' {}).getAppFn
+    if let .const name _ := head then
+      if context.interface.ambient.find? name matches some (.inductInfo _) then
+        throwError (outsidePrototype .constructorCases)
+  throwError "cases: S16 requires a proposition"
+
+/-- Match the two headings of a split on propositions one to one with the two formulas it states,
+all four read in the context and compared as a reader of the page compares them
+(`Arta.sameFormula`). Returns whether the headings are in the reverse order. Of
+`the cases p and ¬ p`, with no reason, the second formula must also be the negation of the
+first (`Arta.isNegationOf`), as the book reader has it. -/
+private def matchHeadings (context : Context) (stated : StatedCases) (first second : String) :
+    TermElabM Bool := do
+  let read := readFormula context
+  -- Each comparison is asked by itself: the universe levels that one chooses bind no other.
+  let inContext (test : MetaM Bool) : TermElabM Bool := withoutModifyingState <|
+    (withReadingContext context.interface context.telescope test).run' {}
+  let (p, q) ← match stated with
+    | .excludedMiddle p q | .justified p q => pure (← read p, ← read q)
+  let (a, b) := (← read first, ← read second)
+  let same (heading formula : Expr) := inContext (Arta.sameFormula heading formula)
+  let reversed ← if (← same a p) && (← same b q) then pure false
+    else if (← same a q) && (← same b p) then pure true
+    else
+      for (heading, text) in [(a, first), (b, second)] do
+        unless (← same heading p) || (← same heading q) do
+          throwError "cases: case heading differs from the listed proposition: `{text}`"
+      throwError "cases: repeated case heading: `{second}` is the case `{first}` again"
+  if let .excludedMiddle p' q' := stated then
+    unless ← inContext (Arta.isNegationOf q p) do
+      let instead := if ← inContext (Arta.isNegationOf p q) then
+          s!"write `the cases {q'} and {p'}`, with the negation second"
+        else s!"`{q'}` is not the negation of `{p'}`. Write the negation"
+      throwError "cases: missing justification: {instead}, or give a reason on the next line"
+  return reversed
 
 mutual
 /-- The callback is the only owner of private syntax tickets. This traversal
@@ -229,18 +302,15 @@ partial def lowerContextualProof {σ : Type}
             .doubleNegatedGoal
             (.term doubleNegationResult.toString) (.suppose label written rest)
   if let .cases targets eliminator params side arms := proof then
-    if let some (Written.caseSubject source arm) := (params[0]? : Option Written) then
-      let subject ← (context.readWrittenUsing .provisional (.text source)).run' {}
-      unless ← (FormulaReading.provisional.isProp context.interface context.signature context.telescope subject).run' {} do
-        if subject.isFVar then
-          let type := (context.telescope.get! subject.fvarId!).type
-          let head := (← (context.whnfUsing .provisional type).run' {}).getAppFn
-          if let .const name _ := head then
-            if context.interface.ambient.find? name matches some (.inductInfo _) then
-              throwError (outsidePrototype "case analysis" "constructor cases on a data variable")
-        throwError "cases: S16 requires a proposition"
+    if let #[.refusedSubject source message] := params then
+      return ← refuseCasesOf context source message
+    if let #[.statedCases stated, .text first, .text second] := params then
+      -- Each heading states its formula, so the formulas are done with once they are matched.
+      let reversed ← matchHeadings context stated first second
+      let headings := if reversed then #[second, first] else #[first, second]
       return ← lowerContextualProof resolve context goal
-        (.cases targets eliminator (params.set! 0 (.text arm)) side arms)
+        (.cases targets eliminator (headings.map .text) side
+          (casesInOrder (arms.map (·.2)) reversed))
   match proof with
   | .have remark reason name formula justification rest =>
     let stated := match formula with | .authoredClaim value => value | f => f
@@ -323,7 +393,7 @@ partial def lowerContextualProof {σ : Type}
   | .cases targets eliminator parameters side arms | .casesFor targets _ eliminator parameters side arms =>
     let generalized := match proof with | .casesFor _ names .. => names | _ => #[]
     let some declaration := context.interface.eliminatorRules.find? (·.name == eliminator)
-      | throwError "pilot contextual reader: existing Cases principle is not declared"
+      | throwError (outsidePrinciple eliminator)
     let mut lowered := #[]
     for (caseName, _) in declaration.cases do
       let matching := arms.filter (·.1 == caseName)
@@ -336,7 +406,7 @@ partial def lowerContextualProof {σ : Type}
     -- Existing source disjunction side slots are ordinary terms. Induction's
     -- own side premises are resolved with the imported principle, below.
     if side.any (fun (_, justification) => match justification with | .block _ => true | _ => false) then
-      throwError "pilot contextual reader: contextual induction inside a Cases side block is unsupported"
+      throwError (outsidePrototype .inductionInReason)
     return match proof with
       | .cases .. => .cases targets eliminator parameters side lowered
       | _ => .casesFor targets generalized eliminator parameters side lowered

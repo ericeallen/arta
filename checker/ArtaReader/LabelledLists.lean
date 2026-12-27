@@ -69,9 +69,25 @@ syntax labelledList := sepBy1(labelledItem, "; ", labelledSep)
 def itemLabelName (label : Syntax) : Name :=
   Numbering.labelName (itemLabelWords label)
 
+/-- The `(label, itemText)` pair of a `labelledItem` node (`(base) ...`). -/
+def labelledItemParts? (item : Syntax) : Option (Syntax × Syntax) :=
+  if item.isOfKind ``labelledItem && item.getNumArgs ≥ 2 then some (item[0], item[1]) else none
+
+/-- The labelled items of a `labelledList`, each paired with its optional trailing separator. -/
+def labelledItemsWithSep (list : Syntax) : Array (Syntax × Option Syntax) := Id.run do
+  if list.getNumArgs == 0 then return #[]
+  let args := list[0].getArgs
+  let mut out : Array (Syntax × Option Syntax) := #[]
+  let mut idx := 0
+  while idx < args.size do
+    let sep? := if idx + 1 < args.size then some args[idx + 1]! else none
+    out := out.push (args[idx]!, sep?)
+    idx := idx + 2
+  return out
+
 /-- The labelled items of a labelled list. -/
 def labelledItems (list : Syntax) : Array Syntax :=
-  list[0].getSepArgs
+  (labelledItemsWithSep list).map (·.1)
 
 /-! ## A statement's labelled list -/
 
@@ -236,7 +252,7 @@ conjunction. -/
   let conjunction ← items.pop.foldrM (init := last) fun p rest => `($p ∧ $rest)
   let prop ← match siteOf stx with
     | .equivalent => `(Arta.Equivalent [$items,*])
-    | .iffRight => `($(⟨stx[0][0][0]⟩) ↔ $conjunction)
+    | .iffRight => `($(⟨(iffLeftFormula? stx[0][0]).getD stx[0][0][0]⟩) ↔ $conjunction)
     | .conjunction => pure conjunction
   Elab.Term.withMacroExpansion stx prop <| Elab.Term.elabTerm prop expected?
 

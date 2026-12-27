@@ -221,7 +221,7 @@ Theorem rational_product_zero
   Let a, b ∈ ℚ
   Then a ⋅ b = 0 ↔ a = 0 ∨ b = 0
 Proof
-  We consider the cases of a = 0
+  We consider the cases a = 0 and a ≠ 0
   Case a = 0
     Because a = 0, a ⋅ b = 0 ↔ a = 0 ∨ b = 0
       := by simp only [‹a = 0›, MulZeroClass.zero_mul, true_or, iff_self]

@@ -108,7 +108,7 @@ Definition 8.51 trace (trace of an operator)
       (v is a basis of V) → t = matrixTrace ℳ(T, v)) ∧
     (¬ (V is finite-dimensional) → t = 0)
 Proof of existence and uniqueness
-  We consider the cases of V is finite-dimensional
+  We consider the cases V is finite-dimensional and ¬ (V is finite-dimensional)
   Case V is finite-dimensional
     Choose n ∈ ℕ such that ∃ v : Fin n → V, v is a basis of V using 2.31
       := exists_basis ‹IsFiniteDimensional V›
@@ -124,7 +124,7 @@ Proof of existence and uniqueness
           ‹IsBasis w Set.univ› ‹IsBasis v Set.univ›
       Substituting n for m
         := this
-      We consider the cases of V = {0}
+      We consider the cases V = {0} and V ≠ {0}
       Case V = {0}
         By matrixTrace_zero_space, matrixTrace ℳ(T, v) = 0
           := matrixTrace_zero_space T ‹IsBasis v Set.univ› ‹V = {0}›

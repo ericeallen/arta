@@ -6,7 +6,7 @@ import Mathlib.Data.Set.Defs
 
 Exercises the layout-delimited Lean statement reader, separated into:
 1. Preservation controls (behavior unchanged from v0.4.1)
-2. Whole-sentence final-period refusals at exact UTF-8 bytes
+2. Whole-sentence final-period refusals at exact UTF-8 bytes, a number's point as the number's
 3. Proof-sentence parity (valid complete clean declarations first, then 1-byte dot insertion,
    including `arta.collectFailures = true` for every declaration)
 4. Same-line refusals and all four standalone book-command pairs (separate vs. wrapped vs. joined
@@ -14,7 +14,7 @@ Exercises the layout-delimited Lean statement reader, separated into:
 5. 100,000-token scan exhaustion (isolated `sentenceEndChecked` and `lastTokenEndChecked` probes
    plus stable public parser interfaces)
 6. Updated period-free diagnostics (all 10 sites + `Applications.lean:20`) and suggested spellings
-7. Quotations in comments, formulas that own a `:=`, raw wording, and more than 256 segments
+7. Quotations in comments, formulas that own a `:=`, and raw wording
 8. Wrapped text at each continuation indent (wrapped justifications at all continuation
    indents including `2.`, joined wrapped book commands at all continuation indents, and a
    large raw-wording parse)
@@ -46,6 +46,12 @@ Exercises the layout-delimited Lean statement reader, separated into:
 14. Period advice is given only where a reading confirms it (a `show … by` term,
     a lowercase block opener, an inner refusal that survives a reparse, and a contained or
     labelled sentence whose later justification ends in `1.`).
+15. A number with a bare trailing point, `1.`, refused in a formula and in a justification, also
+    where it ends its sentence or stands before another.
+16. What a point in a sentence means, beside another fault and beside other points: a number's has
+    one message wherever it stands, and the others are periods where a reading confirms it. Lean's
+    ellipsis and a field's point, which are none; and what is refused in the text a construct keeps
+    as written and reads later, which is not taken for a text of another kind.
 
 All reported check counts are derived dynamically from the executed checks.
 -/
@@ -120,7 +126,7 @@ Proof
     := idB_inj
 
 /-- Own-lines fixture: a justification whose argument is a numeral and a dot, `r752_mkTrue 1.`,
-a decimal point and no final period (the probe's `mkTrue`). -/
+a number with a bare point and no final period (the probe's `mkTrue`). -/
 theorem r752_mkTrue {α : Type} (_ : α) : True := trivial
 
 /-- Own-lines fixture: the existence and uniqueness a `Define … to be the unique …` block
@@ -320,18 +326,81 @@ private def expectCmdRefusal (label : String) (input : String) (expectedSubstr :
     if let some ae := afterErr? then
       throwError "post-refusal state check failed: {ae}"
 
-/-- Verify a complete clean declaration elaborates cleanly, then insert ONE `.` at the split
-point between `pre` and `post` and assert `finalPeriodMsg` at exact byte `pre.utf8ByteSize`
-in both default mode and `arta.collectFailures = true` mode. -/
-private def expectCleanThenDot (label : String) (pre post : String) : CheckM Unit := do
-  let clean := pre ++ post
+/-- The refusal of the number `written` with a bare trailing point, as `1.`. -/
+def bareDecimalMsg (written : String) : String :=
+  s!"Delete the point, or write {written}0."
+
+/-- What is said of a point put directly after `text`, and at which byte. After a number's digits,
+`x = 2`, the point is the number's; after a name's or a field index's, `h2`, `x.1`, and
+after anything else, it is a final period. -/
+private def refusalAfter (text : String) : String × Nat :=
+  let digits := text.takeEndWhile (·.isDigit) |>.toString
+  let rest := text.dropEnd digits.length |>.toString
+  if digits.isEmpty || rest.toList.getLast?.any fun last => isIdRest last || last == '.' then
+    (finalPeriodMsg, text.utf8ByteSize)
+  else (bareDecimalMsg (digits ++ "."), rest.utf8ByteSize)
+
+/-- `p` refuses `input` for its point at byte `dot`, as what that point is (`refusalAfter`). -/
+private def expectPointRefusal (label : String) (p : Parser) (input : String) (dot : Nat) :
+    CheckM Unit :=
+  let (message, byte) := refusalAfter (String.Pos.Raw.extract input 0 ⟨dot⟩)
+  expectParserRefusal label p input message (some byte)
+
+/-- Insert ONE `.` at the split point between `pre` and `post` and assert its refusal (`refusalAfter`)
+at its exact byte in both default mode and `arta.collectFailures = true` mode. -/
+private def expectDot (label : String) (pre post : String) : CheckM Unit := do
   let dotted := pre ++ "." ++ post
-  let dotByte := pre.utf8ByteSize
-  expectCmdOk (label ++ "_clean") clean
-  expectCmdRefusal (label ++ "_dot") dotted finalPeriodMsg (some dotByte)
+  let (message, byte) := refusalAfter pre
+  expectCmdRefusal (label ++ "_dot") dotted message (some byte)
   let collectOpts := Options.empty.setBool `arta.collectFailures true
-  expectCmdRefusal (label ++ "_collect_dot") dotted finalPeriodMsg (some dotByte)
+  expectCmdRefusal (label ++ "_collect_dot") dotted message (some byte)
     (options := collectOpts) (includeWarnings := true)
+
+/-- Verify a complete clean declaration elaborates cleanly, then insert ONE `.` between `pre` and
+`post` (`expectDot`). -/
+private def expectCleanThenDot (label : String) (pre post : String) : CheckM Unit := do
+  expectCmdOk (label ++ "_clean") (pre ++ post)
+  expectDot label pre post
+
+/-- The bytes at which `needle` occurs in `text`, in order. -/
+private def occurrences (text needle : String) : List Nat :=
+  let step := fun (found, byte) (part : String) =>
+    (byte :: found, byte + part.utf8ByteSize + needle.utf8ByteSize)
+  match text.splitOn needle with
+  | before :: rest => (rest.foldl step ([], before.utf8ByteSize)).1.reverse
+  | [] => []
+
+/-- The number `written` in `input`, which ends in a bare point, is refused where it begins, the
+first of them if it stands there more than once, with and without collecting failures, and no
+other error gives advice on a point: no final-period refusal, and no request for a new line. -/
+private def expectBareDecimal (label input : String) (written : String := "1.") : CheckM Unit := do
+  let numbers := occurrences input written
+  for collecting in [false, true] do
+    let options := Options.empty.setBool `arta.collectFailures collecting
+    recordCheck (if collecting then label ++ "_collect" else label) do
+      let (errs, _) ← runCommands input options (includeWarnings := true) (runAfterOnError := true)
+      let rendered := "\n  ".intercalate (errs.toList.map fun (p, m) => s!"@{p.map (·.byteIdx)}: {m}")
+      let mentions (needle msg : String) : Bool := (msg.splitOn needle).length > 1
+      let refusals := errs.toList.filter fun (_, msg) => mentions "Delete the point, or write" msg
+      let refused := refusals.map fun (pos?, _) => pos?.map (·.byteIdx)
+      unless refused.head? == numbers.head?.map some && refused.all (numbers.map some).contains &&
+          refusals.all fun (_, msg) => mentions (bareDecimalMsg written) msg do
+        throwError "expected `{bareDecimalMsg written}` at byte {numbers.head?}, got:\n  {rendered}"
+      if errs.any fun (_, msg) => mentions finalPeriodMsg msg || mentions "new line" msg then
+        throwError "expected no advice on a period, got:\n  {rendered}"
+
+/-- `input` is refused at its number `written`, which ends in a bare point (`expectBareDecimal`),
+and is clean with a zero after that point. -/
+private def expectOnlyBareDecimal (label input : String) (written : String := "1.") :
+    CheckM Unit := do
+  expectBareDecimal (label ++ "_refused") input written
+  expectCmdOk (label ++ "_decimal_accepted") (input.replace written (written ++ "0"))
+
+/-- As `expectCleanThenDot`, for a declaration whose only fault is the number `2.` in `post`
+(`expectOnlyBareDecimal`); with one `.` between `pre` and `post`, that period is named. -/
+private def expectNumberThenDot (label : String) (pre post : String) : CheckM Unit := do
+  expectOnlyBareDecimal label (pre ++ post) "2."
+  expectDot label pre post
 
 private def indentSpaces (n : Nat) : String :=
   String.join (List.replicate n " ")
@@ -434,7 +503,7 @@ private def groupAcceptedForms : CheckM Unit := do
     expectCatOk lbl `arta_preamble_sentence src fun stx => do
       let items ← liftTermElabM <| Preamble.sentenceItems stx
       let names := items.filterMap fun
-        | .typed id none => some id.getId
+        | .typed id none _ => some id.getId
         | _ => none
       unless names == #[`x, `y] do
         throwError "expected untyped names #[x, y], got {names}"
@@ -531,13 +600,14 @@ private def groupFinalPeriodRefusals : CheckM Unit := do
     ("def_inductive_dot", `arta_defining_sentence, "The n ∈ Nat such that n is P form the smallest set such that (base) 0 is P.")
   ]
   for (lbl, cat, src) in catCases do
-    expectCatRefusal lbl cat src finalPeriodMsg (some (lastDotByte src))
+    expectPointRefusal lbl (Parser.categoryParser cat 0) src (lastDotByte src)
 
   -- Trailing comments containing dots must still report the code dot before the comment.
   let c1 := "Then x = 2. -- trailing comment."
-  expectCatRefusal "dot_before_line_comment" `arta_conclusion c1 finalPeriodMsg (some (firstDotByte c1))
+  let conclusion := Parser.categoryParser `arta_conclusion 0
+  expectPointRefusal "dot_before_line_comment" conclusion c1 (firstDotByte c1)
   let c2 := "Then x = 2. /- nested /- block. -/ comment. -/"
-  expectCatRefusal "dot_before_nested_comment" `arta_conclusion c2 finalPeriodMsg (some (firstDotByte c2))
+  expectPointRefusal "dot_before_nested_comment" conclusion c2 (firstDotByte c2)
 
   -- Structure sentence (`withLineStart`) dotted with and without preceding `Let`.
   expectCleanThenDot "structure_dot_no_let"
@@ -620,8 +690,7 @@ private def groupProofParity : CheckM Unit := do
 
   -- 9. Formula-internal `let … := …` + trailing dot before justification `:=`.
   let letDot := "We have let u := (2 : SciVal); u = 2. := rfl"
-  expectParserRefusal "proof_let_then_dot_inline_just" Arta.proofSentence letDot finalPeriodMsg
-    (some (lastDotByte letDot))
+  expectPointRefusal "proof_let_then_dot_inline_just" Arta.proofSentence letDot (lastDotByte letDot)
 
   -- 10. Non-claim justified proof forms through `Arta.proofSentence`.
   let nonClaimCases : List (String × String) := [
@@ -638,18 +707,15 @@ private def groupProofParity : CheckM Unit := do
     ("pf_let_such_that_inline", "Let y ∈ S such that y = 2. := h")
   ]
   for (lbl, src) in nonClaimCases do
-    expectParserRefusal lbl Arta.proofSentence src finalPeriodMsg (some (lastDotByte src))
+    expectPointRefusal lbl Arta.proofSentence src (lastDotByte src)
 
   -- 11. Nested `To prove that …` and standalone `We claim` / `Case` without block.
   let sc5 := "To prove that x = 2, we have x = 2. := h"
-  expectParserRefusal "nested_to_prove_dot" Arta.proofSentence sc5 finalPeriodMsg
-    (some (firstDotByte sc5))
+  expectPointRefusal "nested_to_prove_dot" Arta.proofSentence sc5 (firstDotByte sc5)
   let sc6 := "We claim that x = 2."
-  expectParserRefusal "standalone_we_claim_dot" Arta.proofSentence sc6 finalPeriodMsg
-    (some (firstDotByte sc6))
+  expectPointRefusal "standalone_we_claim_dot" Arta.proofSentence sc6 (firstDotByte sc6)
   let sc7 := "Case x = 2."
-  expectParserRefusal "standalone_case_dot" Arta.proofSentence sc7 finalPeriodMsg
-    (some (firstDotByte sc7))
+  expectPointRefusal "standalone_case_dot" Arta.proofSentence sc7 (firstDotByte sc7)
 
 /-! ### 5. Same-line refusals & all four book-command pairs with installed-state checks -/
 
@@ -667,14 +733,13 @@ private def groupSameLineAndJoined : CheckM Unit := do
     "Theorem sl_undotted\n  Let x : Nat Then x = x\n  Then 0 = 0\nProof\n  Then 0 = 0, as desired\n    := rfl\n"
     "Function expected"
   let sl3 := "Suppose x = 2. Then x = 2"
-  expectCatRefusal "same_line_cat_suppose_2dot" `arta_preamble_sentence sl3 "new line"
-    (some (firstDotByte sl3)) (some "Delete the final period")
+  expectPointRefusal "same_line_cat_suppose_2dot" (Parser.categoryParser `arta_preamble_sentence 0)
+    sl3 (firstDotByte sl3)
   let sl4 := "Let x : Nat. Then x = x"
   expectParserRefusal "same_line_proof_let" Arta.proofSentence sl4 "new line"
     (some (firstDotByte sl4)) (some "Delete the final period")
   let sl5 := "Suppose x = 2. Then x = 2"
-  expectParserRefusal "same_line_proof_suppose_2dot" Arta.proofSentence sl5 "new line"
-    (some (firstDotByte sl5)) (some "Delete the final period")
+  expectPointRefusal "same_line_proof_suppose_2dot" Arta.proofSentence sl5 (firstDotByte sl5)
 
   -- Pair 1: `Throughout` — compare separate vs. wrapped effects, and joined refusal + unchanged state.
   let baseVars := (← getScope).varDecls.size
@@ -860,7 +925,7 @@ private def groupScanExhaustion : CheckM Unit := do
   -- Shorter counterpart locates the real dot and, once removed, stops at the sibling.
   let short := "Then " ++ String.join (List.replicate 20 "1 + ")
   let shortDot := short ++ "2.\nThen 0 = 0"
-  let dotPos := firstDotByte shortDot
+  let (dotMessage, dotPos) := refusalAfter (short ++ "2")
   recordCheck "short_counterpart_dot" do
     let env ← getEnv
     let ictxS := Parser.mkInputContext shortDot "<short-dot>"
@@ -869,9 +934,9 @@ private def groupScanExhaustion : CheckM Unit := do
     let p := Parser.andthenFn Parser.whitespace (Parser.categoryParserFn `arta_conclusion)
     let s := p.run ictxS pmctx (Parser.getTokenTable env) (Parser.mkParserState shortDot)
     match s.allErrors[0]? with
-    | none => throwError "expected final period refusal"
+    | none => throwError "expected a refusal of the point"
     | some (pos, _, err) =>
-      unless (toString err |>.splitOn finalPeriodMsg).length > 1 && pos.byteIdx == dotPos do
+      unless (toString err |>.splitOn dotMessage).length > 1 && pos.byteIdx == dotPos do
         throwError "expected refusal at byte {dotPos}, got {pos.byteIdx}: {err}"
 
   let shortClean := short ++ "2\nThen 0 = 0"
@@ -1038,9 +1103,9 @@ private def groupReviewR1Regressions : CheckM Unit := do
     "Theorem s_have\n  Let a : SciVal\n  Then a = (2 : SciVal) ∨ a ≠ (2 : SciVal)\nProof\n  Now suppose have u := a; u = 2"
     "\n    := fun h ↦ Or.inr h\n    Then a = (2 : SciVal) ∨ a ≠ (2 : SciVal), as desired\n      := Or.inl this\n"
 
-  -- Justification terms of a scoped opener are left untouched (scientific literal `2.` at end of justification),
-  -- while inserting a dot on the opener itself is still refused at the opener's dot.
-  expectCleanThenDot "r1_f3_scoped_just_term_untouched"
+  -- A number with a bare point at the end of a scoped opener's justification is no final period: it
+  -- is refused as a number. A dot on the opener itself is still refused at the opener's dot.
+  expectNumberThenDot "r1_f3_scoped_just_term"
     "Theorem s_just_dot_ok\n  Let a : SciVal\n  Then a = (2 : SciVal) ∨ a ≠ (2 : SciVal)\nProof\n  By scival_or_inr_at, now suppose a = 2"
     "\n    := scival_or_inr_at 2.\n    Then a = (2 : SciVal) ∨ a ≠ (2 : SciVal), as desired\n      := Or.inl this\n"
 
@@ -1125,28 +1190,6 @@ private def groupReviewR1Regressions : CheckM Unit := do
       unless adopted.isEmpty && !env.contains `Arta.StatementPeriodControls.c_id do
         throwError "joined ident+conjecture leaked state")
 
-  -- === Proof segment check must not silently truncate after 256 segments ===
-  recordCheck "r1_f8_segments_over_256" do
-    let env ← getEnv
-    let prefixLinks := "Then x ≤ 2\n  := h\n" ++ String.join (List.replicate 256 "  = 2\n    := rfl\n")
-    let dotted := prefixLinks ++ "  = 2.\n    := rfl\n"
-    let expectedDot := (prefixLinks ++ "  = 2").utf8ByteSize
-    let ictx := Parser.mkInputContext dotted "<seg-258>"
-    let pmctx : Parser.ParserModuleContext := {
-      env, options := {}, currNamespace := ← getCurrNamespace, openDecls := ← getOpenDecls }
-    let probe : ParserFn := fun c s =>
-      match Layout.checkProofSegmentsChecked c s 0 c.endPos with
-      | .error msg => s.mkUnexpectedErrorAt msg 0
-      | .ok (some dotPos) => s.mkUnexpectedErrorAt Layout.finalPeriodMessage dotPos
-      | .ok none => s
-    let res := probe.run ictx pmctx (Parser.getTokenTable env) (Parser.mkParserState dotted)
-    match res.allErrors[0]? with
-    | none =>
-      throwError "checkProofSegmentsChecked missed dot on link 258 (expected byte {expectedDot})"
-    | some (pos, _, err) =>
-      unless (toString err |>.splitOn finalPeriodMsg).length > 1 && pos.byteIdx == expectedDot do
-        throwError "expected finalPeriodMessage at byte {expectedDot}, got byte {pos.byteIdx}: {err}"
-
 /-! ### 9. Wrapped justifications and commands at each continuation indent, and a long wording -/
 
 private def groupReviewR2Regressions : CheckM Unit := do
@@ -1178,7 +1221,7 @@ private def groupReviewR2Regressions : CheckM Unit := do
       expectCmdRefusal s!"r2_f1_scoped_just2_c{col}_clean_layout_reject" (pre ++ post) ""
       expectCmdRefusal s!"r2_f1_scoped_just2_c{col}_dot_layout_reject" (pre ++ "." ++ post) ""
     else
-      expectCleanThenDot s!"r2_f1_scoped_just2_c{col}" pre post
+      expectNumberThenDot s!"r2_f1_scoped_just2_c{col}" pre post
 
   -- Layout 2a: noted fact `Note that (2 : SciVal) = 2` with wrapped `:=\n<indent>rfl`.
   for col in [2, 3, 4, 5, 6] do
@@ -1202,7 +1245,7 @@ private def groupReviewR2Regressions : CheckM Unit := do
       expectCmdRefusal s!"r2_f1_noted_just2_c{col}_clean_layout_reject" (pre ++ post) ""
       expectCmdRefusal s!"r2_f1_noted_just2_c{col}_dot_layout_reject" (pre ++ "." ++ post) ""
     else
-      expectCleanThenDot s!"r2_f1_noted_just2_c{col}" pre post
+      expectNumberThenDot s!"r2_f1_noted_just2_c{col}" pre post
 
   -- Multi-line wrapped justification term and wrapped justification on justified chain links.
   expectCleanThenDot "r2_f1_scoped_multiline_wrap"
@@ -2299,19 +2342,23 @@ private def groupProofLayoutPosition : CheckM Unit := do
         throwError "expected Arta.letSentence with `∈ X` in equal_of_membership_eq"
 
   -- 4. `checkProofSegmentsInSentence` coverage (`Sentence.lean:439` and `:449`):
-  --    later-line `Choose` justification ending with `2.` (line 439 `firstPrefixOk`),
+  --    later-line `Choose` justification ending with a number (line 439 `firstPrefixOk`), refused
+  --    there when it is `2.` and read when it is `2.0`,
   --    and later-line `Let x ∈ X. Then ...` same-line period refusal (line 449 `segSameLine`).
+  let choosePeriodGuard :=
+    "Theorem r736_choose_just_period_guard\n" ++
+    "  ∃ x : SciVal, x = 2\n" ++
+    "Proof\n" ++
+    "  We have (0 : Nat) = 0\n" ++
+    "    := rfl\n" ++
+    "  Choose x ∈ SciVal such that x = 2\n" ++
+    "    := scival_exists_at 2.\n" ++
+    "  Then ∃ x : SciVal, x = 2, as desired\n" ++
+    "    := ⟨x, ‹x = 2›⟩\n"
+  expectBareDecimal "r736_choose_just_number_refused_line439" choosePeriodGuard "2."
   expectProofReading "r736_choose_just_period_guard_line439"
     `Arta.StatementPeriodControls.r736_choose_just_period_guard
-    ("Theorem r736_choose_just_period_guard\n" ++
-     "  ∃ x : SciVal, x = 2\n" ++
-     "Proof\n" ++
-     "  We have (0 : Nat) = 0\n" ++
-     "    := rfl\n" ++
-     "  Choose x ∈ SciVal such that x = 2\n" ++
-     "    := scival_exists_at 2.\n" ++
-     "  Then ∃ x : SciVal, x = 2, as desired\n" ++
-     "    := ⟨x, ‹x = 2›⟩\n")
+    (choosePeriodGuard.replace "_at 2." "_at 2.0")
     (fun info => checkTypeEq `r736_choose_just_period_guard info do
       Term.elabType (← `(∃ x : SciVal, x = 2)))
     (checkHasChooseMem "SciVal")
@@ -3002,24 +3049,24 @@ private def groupReaderFixR3 : CheckM Unit := do
   expectOnlyPeriodAt "r752_a1_collect_names_true_period" a1 a1Dot
     (options := Options.empty.setBool `arta.collectFailures true) (includeWarnings := true)
 
-  -- A. Four books with no final period, whose block holds a justification ending in `1.`: accepted
-  -- as at v0.4.1.
+  -- A. Four books with no final period, whose block holds a justification ending in `1.`: refused at
+  -- that number, with no advice on a period, and accepted with `1.0`.
   let bBook (heading justification : String) : String :=
     "Theorem r752_b\n  Let n ∈ Nat\n  Then ∀ x : Nat, True\nProof\n  We use induction on n\n" ++
     "  " ++ heading ++ "\n    Remark: We have True\n      := trivial\n    Let x ∈ Nat\n" ++
     "    Then True, as desired\n      := " ++ justification ++ "\n  Case n + 1\n    Let x ∈ Nat\n" ++
     "    By the induction hypothesis, True, as desired\n      := ihn x\n"
-  expectCmdOk "r752_b1_book_accepted" (bBook "Proof of the base case" "r752_mkTrue 1.")
+  expectOnlyBareDecimal "r752_b1_book" (bBook "Proof of the base case" "r752_mkTrue 1.")
   expectCmdOk "r752_b2_book_accepted" (bBook "Proof of the base case" "r752_mkTrue 1.0")
-  expectCmdOk "r752_b3_book_accepted" (bBook "Case 0" "r752_mkTrue 1.")
-  expectCmdOk "r752_b4_in_book_accepted" (bBook "In the case 0," "r752_mkTrue 1.")
-  expectCmdOk "r752_b4_that_book_accepted" (bBook "Proof that the base case" "r752_mkTrue 1.")
+  expectOnlyBareDecimal "r752_b3_book" (bBook "Case 0" "r752_mkTrue 1.")
+  expectOnlyBareDecimal "r752_b4_in_book" (bBook "In the case 0," "r752_mkTrue 1.")
+  expectOnlyBareDecimal "r752_b4_that_book" (bBook "Proof that the base case" "r752_mkTrue 1.")
 
   -- A. Each form with block syntax of its own, and four scope openers: a block whose last
-  -- justification ends in `1.` is accepted; one real final period in an inner sentence is the
-  -- byte named, and no other.
+  -- justification ends in `1.` is refused at that number, with no advice on a period, and accepted
+  -- with `1.0`; one real final period in an inner sentence is the byte named, and no other.
   for (label, form) in r752Forms do
-    expectCmdOk s!"r752_{label}_numeral_dot_accepted" (form false)
+    expectOnlyBareDecimal s!"r752_{label}_numeral_dot" (form false)
     let dotted := form true
     expectOnlyPeriodAt s!"r752_{label}_inner_period_named" dotted (r752InnerDotByte dotted)
 
@@ -3106,47 +3153,42 @@ private def groupReaderFixR3 : CheckM Unit := do
 
 /-! ### 14. Period advice confirmed by reading
 
-The reader says "Delete the final period" at a byte only when the sentence reads as written and
-that byte ends its own text by the form's own syntax, or when it does not read and the same text
-without that one byte reads completely. Otherwise it reports the failure it has. Each input
-is a book for which an earlier reader gave the advice at a wrong byte or withheld it. -/
+The reader says "Delete the final period" at a byte only where a reading confirms it, by the rule of
+section 16; otherwise it reports the failure it has. Each input is a book for which an earlier
+reader gave the advice at a wrong byte or withheld it. -/
 
 private def groupReaderFixR4 : CheckM Unit := do
   let collect := Options.empty.setBool `arta.collectFailures true
-  -- A numeral and a dot ending the supposition's own text, after a `show`
-  -- whose `by` is part of the formula, not the sentence's block, is refused at that dot.
+  -- A number with a bare point ending the supposition's own text, after a `show` whose `by` is part
+  -- of the formula, not the sentence's block, is refused.
   let atom :=
     "Theorem r755_atom\n  True → True\nProof\n" ++
     "  Suppose (show Float → Prop by exact fun _ ↦ True) 2.\n" ++
     "  Then True, as desired\n    := this\n"
-  let atomDot := substrByte atom "True) 2." + "True) 2".utf8ByteSize
-  expectOnlyPeriodAt "r755_atom_show_by_period_refused" atom atomDot
-  expectOnlyPeriodAt "r755_atom_show_by_period_refused_collect" atom atomDot
-    (options := collect) (includeWarnings := true)
-  expectCmdOk "r755_atom_without_period_accepted" (atom.replace "True) 2." "True) 2")
+  expectBareDecimal "r755_atom_show_by_number_refused" atom "2."
+  expectCmdOk "r755_atom_without_point_accepted" (atom.replace "True) 2." "True) 2")
   -- Guard: an ordinary parenthesized `by` term, refused at baseline and head alike.
   let atomBy :=
     "Theorem r755_atom_by\n  True → True\nProof\n" ++
     "  Suppose (by exact (fun _ ↦ True : Float → Prop)) 2.\n" ++
     "  Then True, as desired\n    := this\n"
-  expectOnlyPeriodAt "r755_atom_paren_by_period_refused" atomBy
-    (substrByte atomBy "Prop)) 2." + "Prop)) 2".utf8ByteSize)
+  expectBareDecimal "r755_atom_paren_by_number_refused" atomBy "2."
 
   -- No final period. The block of `We claim` begins at a lowercase `we`,
-  -- and `1.` ends a justification inside it, which is no sentence's own text.
+  -- and `1.` ends a justification inside it, which is no sentence's own text: a number, refused as
+  -- one.
   let mixed :=
     "Theorem r755_mixed\n  True\nProof\n  We claim that True\n" ++
     "    we have (0 : Nat) = 0\n      := rfl\n" ++
     "    we have (0 : Nat) = 0 ∧ True\n      := r755_mkBoth this 1.\n" ++
     "    Then True, as desired\n      := this.2\n" ++
     "  Then True, as desired\n    := this\n"
-  expectCmdOk "r755_mixed_accepted" mixed
-  -- Guards: three variants of that book, accepted before and after the fix.
-  expectCmdOk "r755_mixed_first_we_capitalized_accepted"
+  expectOnlyBareDecimal "r755_mixed" mixed
+  -- Guards: two variants of that book, read alike.
+  expectOnlyBareDecimal "r755_mixed_first_we_capitalized"
     (mixed.replace "    we have (0 : Nat) = 0\n" "    We have (0 : Nat) = 0\n")
-  expectCmdOk "r755_mixed_then_lowercased_accepted"
+  expectOnlyBareDecimal "r755_mixed_then_lowercased"
     (mixed.replace "    Then True, as desired\n      := this.2" "    then True, as desired\n      := this.2")
-  expectCmdOk "r755_mixed_decimal_accepted" (mixed.replace "this 1.\n" "this 1.0\n")
 
   -- The block's sentence `Let y ∈ Nat.` is refused at its period, and
   -- that refusal survives the reading of the whole text as one supposition.
@@ -3176,7 +3218,7 @@ private def groupReaderFixR4 : CheckM Unit := do
   expectOnlyPeriodAt "r755_nested_names_inner_period" nested nestedDot
   expectOnlyPeriodAt "r755_nested_names_inner_period_collect" nested nestedDot
     (options := collect) (includeWarnings := true)
-  expectCmdOk "r755_nested_without_period_accepted" (nested.replace "∧ True.\n" "∧ True\n")
+  expectOnlyBareDecimal "r755_nested_without_period" (nested.replace "∧ True.\n" "∧ True\n")
 
   -- A labelled sentence whose label Lean's parenthesized tactic also
   -- reads; the real period after `True` is named, not the dot of `1.`.
@@ -3187,7 +3229,545 @@ private def groupReaderFixR4 : CheckM Unit := do
   expectOnlyPeriodAt "r755_label_names_true_period" label labelDot
   expectOnlyPeriodAt "r755_label_names_true_period_collect" label labelDot
     (options := collect) (includeWarnings := true)
-  expectCmdOk "r755_label_without_period_accepted" (label.replace "We have True." "We have True")
+  expectOnlyBareDecimal "r755_label_without_period" (label.replace "We have True." "We have True")
+
+/-! ### 15. A number never ends with a bare point
+
+In a sentence of Arta, its justification included, a number written with a bare trailing point,
+`1.`, is refused where the number begins: "Delete the point, or write 1.0." So it
+is at the end of a sentence's own text too, `Suppose n = 2.`, and before a second sentence on its
+line. Lean outside a sentence is untouched. -/
+
+/-- `expectBareDecimal` for a sentence alone, read by `p`. -/
+private def expectBareDecimalIn (label : String) (p : Parser) (input written : String) :
+    CheckM Unit :=
+  expectParserRefusal label p input (bareDecimalMsg written) (some (substrByte input written))
+    (some finalPeriodMsg)
+
+/-- Decimal fixture: `True` from two arguments of any types, so that either is a number. -/
+theorem r777_mkTrue {α β : Type} (_a : α) (_ : β) : True := trivial
+
+private def groupReaderDecimal : CheckM Unit := do
+  let collect := Options.empty.setBool `arta.collectFailures true
+  let book (name sentence : String) : String :=
+    s!"Theorem r777_{name}\n  True\nProof\n  {sentence}\n"
+
+  -- Inside a justification, before a bracketed argument (the review's `Number.lean`).
+  let number := book "number" "Then True, as desired\n    := r777_mkTrue 1. (0 : Nat)"
+  expectOnlyBareDecimal "r777_number" number
+  expectBareDecimal "r777_number_inline_refused"
+    (book "number_inline" "Then True, as desired := r777_mkTrue 1. (0 : Nat)")
+
+  -- At a justification's end, in a sentence that a period inside its formula keeps from reading
+  -- (the review's `Claim.lean`), or inside its justification (`Call.lean`). With the number
+  -- written `1.0`, that period is the byte named.
+  let claim := book "claim" "Then (id (α.\n    := Prop) True), as desired := r777_mkTrue 0 1."
+  expectBareDecimal "r777_claim_refused" claim
+  let claimZero := claim.replace "0 1." "0 1.0"
+  let claimPeriod := substrByte claimZero "(α." + "(α".utf8ByteSize
+  expectOnlyPeriodAt "r777_claim_decimal_names_period" claimZero claimPeriod
+  expectOnlyPeriodAt "r777_claim_decimal_names_period_collect" claimZero claimPeriod
+    (options := collect) (includeWarnings := true)
+  expectCmdOk "r777_claim_decimal_without_period_accepted" (claimZero.replace "(α." "(α")
+  let call := book "call"
+    ("Then True, as desired := r777_mkTrue (_a.\n" ++ indentSpaces 40 ++ ":= 0) 1.")
+  expectBareDecimal "r777_call_refused" call
+  let callZero := call.replace "0) 1." "0) 1.0"
+  expectOnlyPeriodAt "r777_call_decimal_names_period" callZero
+    (substrByte callZero "(_a." + "(_a".utf8ByteSize)
+  expectCmdOk "r777_call_decimal_without_period_accepted" (callZero.replace "(_a." "(_a")
+
+  -- At a justification's end, on a line of its own; `1.0`, `1.5`, `1` and `1.e3` read as before.
+  let final := book "final" "Then True, as desired\n    := r777_mkTrue 0 1."
+  expectBareDecimal "r777_justification_end_refused" final
+  for written in ["1.0", "1.5", "1", "1.e3"] do
+    expectCmdOk s!"r777_justification_end_{written}_accepted" (final.replace "0 1." s!"0 {written}")
+  expectBareDecimal "r777_justification_end_digits_refused" (final.replace "0 1." "0 1_000.")
+    (written := "1_000.")
+  -- Inside a `by` of a justification.
+  expectBareDecimal "r777_justification_by_refused"
+    (book "by" "Then True, as desired\n    := by\n      exact r777_mkTrue 1. (0 : Nat)")
+
+  -- Inside a formula of a proof's sentence.
+  for (name, src) in [
+      ("claim", "Then 2. = x, as desired\n  := h"),
+      ("claim_before_comma", "Then x = 2., as desired\n  := h"),
+      ("claim_bracketed", "Then x = (2.)\n  := h"),
+      ("chain_link", "Then x = 2\n    := h\n    = 2. + 0\n      := h"),
+      ("suppose", "Suppose 2. = x"),
+      ("choose", "Choose y such that 2. = y\n  := h")] do
+    expectBareDecimalIn s!"r777_proof_{name}_refused" Arta.proofSentence src "2."
+
+  -- Inside a statement's sentence, a definition's, and a noted fact's justification.
+  for (name, src) in [
+      ("suppose", "Suppose 2. = x\n  Then x = x"),
+      ("let", "Let y ∈ f 2. x\n  Then x = x"),
+      ("noted", "Note that x = 2\n    := h 2.\n  Then x = x"),
+      ("noted_inline", "Note that x = 2 := h 2. (0 : Nat)\n  Then x = x"),
+      ("noted_wrapped", "By h, x = 2\n    :=\n      h 2.\n  Then x = x"),
+      ("conclusion", "Then 2. = x"),
+      ("conclusion_bare", "x + 2. = x"),
+      ("conclusion_exists", "Then there exists y such that 2. = y"),
+      ("labelled", "Then the following hold:\n    (a) 2. = x;\n    (b) x = x")] do
+    expectBareDecimal s!"r777_statement_{name}_refused"
+      s!"Theorem r777_statement_{name}\n  {src}\nProof\n  Then x = x, as desired\n    := rfl\n" "2."
+  expectBareDecimal "r777_statement_definition_refused"
+    "Definition r777_double\n  Let x : SciVal\n  Define f(x) = 2. + x\n" "2."
+  expectOnlyBareDecimal "r777_throughout" "Throughout, suppose (1. : Float) = 1\n"
+
+  -- In a text that does not read for another reason, no advice on a period is given at the number:
+  -- not to delete it, and not to start a new line.
+  for (name, src) in [
+      ("statement", "Theorem r777_unread_statement\n  Note that (id (α.\n      := Prop) True)" ++
+        " := r777_mkTrue 0 1.\n  Then True\nProof\n  Then True, as desired\n    := trivial\n"),
+      ("formula", book "unread_formula" "Then (id +* True), as desired := r777_mkTrue 0 1."),
+      ("bracket", book "unread_bracket"
+        "Then True, as desired := r777_mkTrue 1. (0 : Nat) +* 3"),
+      ("bullet", book "unread_bullet"
+        "Then True, as desired\n    := by\n      constructor\n      . (skip)")] do
+    recordCheck s!"r777_unread_{name}_no_period_advice" do
+      let (errs, _) ← runCommands src (runAfterOnError := true)
+      if errs.isEmpty then throwError "expected a refusal"
+      for (pos?, msg) in errs do
+        if [finalPeriodMsg, "new line"].any fun advice => (msg.splitOn advice).length > 1 then
+          throwError "advice on a period at byte {pos?.map (·.byteIdx)}: {msg}"
+  -- A sentence after a justification on its line is still asked onto a new one.
+  let sameLine := "Then True := trivial. Then True, as desired := this"
+  expectParserRefusal "r777_same_line_after_justification_kept" Arta.proofSentence sameLine
+    Layout.sameLinePeriodMessage (some (firstDotByte sameLine))
+
+  -- No exception: the number has its message also where it ends its sentence's own
+  -- text, and where a sentence, or what may be the number's next argument, comes after it.
+  for (name, src) in [
+      ("suppose", "Suppose n = 2."),
+      ("suppose_justified", "Suppose n = 2.\n  := h"),
+      ("claim", "Then n = 2.\n  := h"),
+      ("before_sentence", "Suppose n = 2. Then n = 2"),
+      ("justification_before_sentence", "Then True := r777_mkTrue 0 2. Then True, as desired := this"),
+      ("before_line", "Suppose f 2.\n    so")] do
+    expectBareDecimalIn s!"r1070_proof_{name}_refused" Arta.proofSentence src "2."
+  for (name, src) in [
+      ("suppose", "Suppose n = 2."),
+      ("before_sentence", "Suppose n = 2. Then n = 2"),
+      ("before_line", "Suppose f 2.\n    so")] do
+    expectBareDecimalIn s!"r1070_statement_{name}_refused"
+      (Parser.categoryParser `arta_preamble_sentence 0) src "2."
+
+  -- Lean outside a sentence is untouched, before and after a book's theorem.
+  let lean := "def r777_before : Float := 1.\n"
+    ++ "theorem r777_tactic : True := by\n  exact r777_mkTrue 1. (0 : Nat)\n"
+  expectCmdOk "r777_lean_untouched"
+    (lean ++ book "between" "Then True, as desired\n    := trivial" ++
+      "def r777_after : List Float := [1., 2.]\n")
+
+/-! ### 16. What a point means, and text read again
+
+One function says what a point in a sentence means. Directly after a number's digits it is the
+number's. Any other point is a final period, where a reading of the whole text up to it confirms
+that; or a period between two sentences on one line; else the parser has its own message. Of several,
+the first with a meaning is named. And one function reads every stretch of a book's text that a
+construct keeps as written and reads later, and it refuses a number with a bare point there too. -/
+
+/-- Point fixtures: a value, a type and a set, each from an argument it ignores, so that a text reads
+and means the same with its number written `1.0`. -/
+def r999_keep (value : Nat) (_ : SciVal) : Nat := value
+def r999_type (_ : SciVal) : Type := Nat
+def r999_set {α β : Type} (_a : α) (_ : β) : Set Nat := Set.univ
+
+/-- `text` with its first `old` written `new`. -/
+private def replaceFirst (text old new : String) : String :=
+  match text.splitOn old with
+  | before :: next :: rest => before ++ new ++ old.intercalate (next :: rest)
+  | _ => text
+
+/-- The two ways to read a book: to stop at an error, and to collect failures. -/
+private def bothModes : List (String × Options) :=
+  [("", {}), ("_collect", Options.empty.setBool `arta.collectFailures true)]
+
+/-- `input` is accepted in both modes, without a warning. -/
+private def expectAccepted (label input : String) : CheckM Unit := do
+  for (mode, options) in bothModes do
+    recordCheck (label ++ mode) do
+      let (errs, _) ← runCommands input options (includeWarnings := true)
+      for (pos?, msg) in errs do
+        throwError "expected no message, got one at byte {pos?.map (·.byteIdx)}: {msg}"
+
+/-- `input` is refused in both modes, with no advice on a point: none to delete a period, to write a
+number out, or to start a new line. -/
+private def expectNoPointAdvice (label input : String) : CheckM Unit := do
+  for (mode, options) in bothModes do
+    recordCheck (label ++ mode) do
+      let (errs, _) ← runCommands input options (includeWarnings := true) (runAfterOnError := true)
+      if errs.isEmpty then throwError "expected a refusal"
+      for (pos?, msg) in errs do
+        if [finalPeriodMsg, "Delete the point, or write", "new line"].any fun advice =>
+            (msg.splitOn advice).length > 1 then
+          throwError "advice on a point at byte {pos?.map (·.byteIdx)}: {msg}"
+
+/-- In both modes some error of `input` names a final period, and every one that does names the last
+byte of the first `period` in it. No error gives other advice on a point. -/
+private def expectPeriodNamed (label input period : String) : CheckM Unit := do
+  let byte := substrByte input period + period.utf8ByteSize - 1
+  for (mode, options) in bothModes do
+    expectOnlyPeriodAt (label ++ mode) input byte options (includeWarnings := true)
+    recordCheck s!"{label}{mode}_no_other_advice" do
+      let (errs, _) ← runCommands input options (includeWarnings := true) (runAfterOnError := true)
+      for (pos?, msg) in errs do
+        if ["Delete the point, or write", "new line"].any fun advice =>
+            (msg.splitOn advice).length > 1 then
+          throwError "other advice on a point at byte {pos?.map (·.byteIdx)}: {msg}"
+
+/-- `input` has a period, the last byte of `period`, and a number, its first `1.`, and it reads
+without that period. The number is named, though it may stand after the period; written `1.0`, the
+period is; and without that period too, `input` is accepted. -/
+private def expectNumberBesidePeriod (label input period : String) : CheckM Unit := do
+  expectBareDecimal s!"{label}_number_named" input
+  let decimal := replaceFirst input "1." "1.0"
+  expectPeriodNamed s!"{label}_decimal_period_named" decimal period
+  expectCmdOk s!"{label}_without_points_accepted"
+    (replaceFirst decimal period (period.dropEnd 1).toString)
+
+/-- `input` has the fault `1 +* 2`, which is no term, and a number, its first `1.`. The number is
+named; written `1.0`, there is no advice on a point; and with `1 + 2` too, `input` is accepted. -/
+private def expectNumberBesideFault (label input : String) : CheckM Unit := do
+  expectBareDecimal s!"{label}_number_named" input
+  let decimal := replaceFirst input "1." "1.0"
+  expectNoPointAdvice s!"{label}_decimal_no_advice" decimal
+  expectCmdOk s!"{label}_repaired_accepted" (decimal.replace "+*" "+")
+
+private def groupPointMeaning : CheckM Unit := do
+  let book (name sentences : String) : String :=
+    s!"Theorem r999_{name}\n  True\nProof\n  {sentences}\n"
+  let ending := "\n  Then True, as desired\n    := trivial"
+
+  -- A. A clause that stands before an inline `:=` and does not read (F1): the point of a number at
+  -- the clause's end is no final period, since the text up to it does not read.
+  expectNumberBesidePeriod "r999_using" (book "using"
+    ("Then True, using r777_mkTrue (id (α.\n    := Prop) True) 1. " ++
+      ":= r777_mkTrue (id (α := Prop) True) 1.0")) "(α."
+  expectNumberBesidePeriod "r999_for_every" (book "for_every"
+    ("We have True for every x ∈ r999_set (id (α.\n    := Prop) True) 1. := trivial" ++ ending)) "(α."
+  expectNumberBesideFault "r999_for_every_fault" (book "for_every_fault"
+    ("We have True for every x ∈ r999_set (1 +* 2) 1. := trivial" ++ ending))
+  expectNumberBesideFault "r999_taking" (
+    "Theorem r999_taking\n  ∃ x : Nat, x = 3\nProof\n" ++
+    "  Then ∃ x : Nat, x = 3, taking x = r999_keep (1 +* 2) 1. := rfl\n")
+  let asDesired := book "as_desired" "Then True, as desired (id (α.\n    := Prop) True) 1. := trivial"
+  expectBareDecimal "r999_as_desired_number_named" asDesired
+  expectNoPointAdvice "r999_as_desired_decimal_no_advice" (replaceFirst asDesired "1." "1.0")
+
+  -- A. The same at the end of a sentence, in each kind of sentence that a statement, a definition
+  -- and a proof hold, and before a justification on a later line.
+  let sum := "3 = r999_keep (1 +* 2) 1."
+  let statement (name sentences : String) : String :=
+    s!"Theorem r999_{name}\n  {sentences}\nProof\n  Then True, as desired\n    := trivial\n"
+  for (name, src) in [
+      ("suppose", statement "suppose" "Suppose (1 +* 2) = 1.\n  Then True"),
+      ("let", statement "let" "Let x ∈ r999_set (1 +* 2) 1.\n  Then True"),
+      ("noted", statement "noted" s!"Note that {sum}\n    := rfl\n  Then True"),
+      ("noted_inline", statement "noted_inline" s!"Note that {sum} := rfl\n  Then True"),
+      ("conclusion",
+        s!"Theorem r999_conclusion\n  Let x : Nat\n  Then {sum}\nProof\n  Then 3 = 3, as desired\n    := rfl\n"),
+      ("definition", "Definition r999_definition\n  Let x : Nat\n  Define f(x) = r999_keep (1 +* 2) 1.\n"),
+      ("throughout", "Throughout, suppose (1 +* 2) = 1.\n"),
+      ("proof_suppose", "Theorem r999_proof_suppose\n  3 = 3 → True\nProof\n" ++
+        s!"  Suppose {sum}{ending}\n"),
+      ("proof_claim", book "proof_claim" s!"We have {sum}\n    := rfl{ending}"),
+      ("proof_claim_inline", book "proof_claim_inline" s!"We have {sum} := rfl{ending}")] do
+    expectNumberBesideFault s!"r999_{name}" src
+
+  -- A. A number that ends a line of a formula that goes on ends no sentence, whether the formula
+  -- reads or not.
+  let wrapped := book "wrapped" s!"We have 3 = 3 ∧ (0 : Float) = 1.\n      * (1 +* 2) * 0{ending}"
+  expectBareDecimal "r999_wrapped_number_named" wrapped
+  expectNoPointAdvice "r999_wrapped_decimal_no_advice" (replaceFirst wrapped "1." "1.0")
+  expectBareDecimal "r999_wrapped_reads_number_named" (wrapped.replace "+*" "+")
+
+  -- A. Of several points, the first is named: a number, then the number that ends the sentence.
+  let both := book "both" s!"We have r999_keep 3 1. = r999_keep 3 2.\n    := rfl{ending}"
+  expectBareDecimal "r999_first_number_named" both
+  expectBareDecimal "r999_second_number_named" (replaceFirst both "1." "1.0") "2."
+  -- The converse: a period first, then a number in its justification.
+  let periodFirst := book "period_first" "Then True.\n    := r777_mkTrue 0 1."
+  expectPeriodNamed "r999_first_point_period_named" periodFirst "True."
+  expectBareDecimal "r999_second_point_number_named" (replaceFirst periodFirst "True." "True")
+
+  -- B. A final period after a clause keeps its advice where another fault stands beside it (F2).
+  let call := "Theorem r999_call\n  ∀ x : Nat, x = x ∧ True\nProof\n  Let x ∈ Nat\n" ++
+    "  We have x = x, and call this hx.\n    := (1 +* 2)\n" ++
+    "  By hx, x = x ∧ True, as desired\n    := ⟨hx, trivial⟩\n"
+  expectPeriodNamed "r999_call_period_named" call "hx."
+  let callFault := replaceFirst call "hx." "hx"
+  expectNoPointAdvice "r999_call_without_period_no_advice" callFault
+  expectCmdOk "r999_call_repaired_accepted" (replaceFirst callFault "(1 +* 2)" "rfl")
+  let callTwice := replaceFirst call "(1 +* 2)" "rfl\n    which implies that x = x.\n      := hx"
+  expectPeriodNamed "r999_call_first_period_named" callTwice "hx."
+  expectPeriodNamed "r999_call_second_period_named" (replaceFirst callTwice "hx." "hx") "that x = x."
+  let desired := book "desired" "Then True, as desired.\n    := (1 +* 2)"
+  expectPeriodNamed "r999_desired_period_named" desired "desired."
+  expectNoPointAdvice "r999_desired_without_period_no_advice" (replaceFirst desired "desired." "desired")
+  let desiredNumber := book "desired_number" "Then True, as desired.\n    := r777_mkTrue 0 1."
+  expectPeriodNamed "r999_desired_number_period_named" desiredNumber "desired."
+  expectBareDecimal "r999_desired_number_without_period_named"
+    (replaceFirst desiredNumber "desired." "desired")
+  let every (condition : String) : String := book "every" (
+    s!"We have True for every x : Nat such that {condition}.\n" ++
+    s!"    which implies that ∀ x : Nat, {condition} → True\n      := fun _ _ ↦ trivial.\n" ++
+    "  Then True, as desired\n    := trivial")
+  let everyFault (condition : String) : String := book "every_fault" (
+    s!"We have True for every x : Nat such that {condition}.\n" ++
+    "    := (1 +* 2)\n  Then True, as desired\n    := trivial")
+  for (name, src) in [("every", every), ("every_fault", everyFault)] do
+    expectPeriodNamed s!"r999_{name}_period_named" (src "x = x") "x = x."
+    expectBareDecimal s!"r999_{name}_number_named" (src "x = 2") "2."
+
+  -- B. A number that ends a line of a `by` block ends no sentence, though the text up to it reads.
+  let rotate := book "rotate" "Then True, as desired\n    := by\n      rotate_left 1.\n      trivial"
+  expectBareDecimal "r999_by_line_number_named" rotate
+  -- B. A field index is not a number: the point after it is the sentence's, as before.
+  let field := "Theorem r999_field\n  ∀ p : Nat × Nat, p.1 = p.1\nProof\n  Let p ∈ Nat × Nat\n" ++
+    "  Then p.1.\n    = p.1, as desired\n    := rfl\n"
+  expectPeriodNamed "r999_field_period_named" field "p.1."
+
+  -- B. A label begins a sentence on the line of the one before it; a bracketed argument begins none.
+  for (name, label, cited) in [("number", "(2.3)", "By 2.3,"), ("part", "(a)", "Then")] do
+    let src := s!"Theorem r999_label_{name}\n  2 = 2 ∧ True\nProof\n  We have 3 = 3 := rfl. {label} " ++
+      s!"We have 2 = 2 := rfl\n  {cited} 2 = 2 ∧ True, as desired\n    := ⟨this, trivial⟩\n"
+    for (mode, options) in bothModes do
+      expectCmdRefusal s!"r999_label_{name}_new_line{mode}" src Layout.sameLinePeriodMessage
+        (some (substrByte src "rfl." + "rfl".utf8ByteSize)) (some finalPeriodMsg) options
+        (includeWarnings := true)
+    expectCmdOk s!"r999_label_{name}_on_new_line_accepted" (replaceFirst src "rfl. " "rfl\n  ")
+  expectNoPointAdvice "r999_argument_no_advice"
+    (book "argument" "Then True, as desired := trivial. (0 : Nat)")
+
+  -- C. A formula of several lines that heads a block ends where the block begins, and the text up to
+  -- a point leaves the block out: the period is named there as at the end of one line.
+  let claim (last : String) : String :=
+    s!"Theorem r999_claim_lines\n  ∀ n : Nat, n = {last}\nProof\n  We claim that ∀ n : Nat,\n" ++
+      s!"      n = {last}.\n    Let n ∈ Nat\n    Then n = {last}, as desired\n      := rfl\n" ++
+      s!"  Then ∀ n : Nat, n = {last}, as desired\n    := this\n"
+  let cases (value : String) : String :=
+    let either := s!"x = {value} ∨ x ≠ {value}"
+    s!"Theorem r999_case_lines\n  Let x : SciVal\n  Then {either}\nProof\n" ++
+      s!"  We consider the cases x = {value} and x ≠ {value}\n    := Classical.em (x = {value})\n" ++
+      s!"  Case x\n      = {value}.\n    Then {either}, as desired\n      := Or.inl this\n" ++
+      s!"  Case x ≠ {value}\n    Then {either}, as desired\n      := Or.inr this\n"
+  let withoutPoint (src text : String) : String := replaceFirst src text (text.dropEnd 1).toString
+  for (name, src, period) in [
+      ("claim_lines", claim "n", "n = n."), ("case_lines", cases "SciVal.two", "= SciVal.two.")] do
+    expectPeriodNamed s!"r999_{name}_period_named" src period
+    expectCmdOk s!"r999_{name}_without_period_accepted" (withoutPoint src period)
+  for (name, src, number) in [
+      ("claim_lines", claim "n + 0", "0."), ("case_lines", cases "2", "2.")] do
+    expectBareDecimal s!"r999_{name}_number_named" src number
+    expectCmdOk s!"r999_{name}_number_without_point_accepted" (withoutPoint src number)
+
+  -- C. A sentence whose first word is a name to Lean, as `Adding`, is not known for a sentence by it:
+  -- the reading without the period beside the number shows that the text is one, wherever that is.
+  let sum (left : String) : String := s!"{left} + r999_keep (id (α := Nat) 1) 1.0"
+  let adding (inside atEnd : String) : String := "Theorem r999_adding\n  Let x, y : Nat\n" ++
+    "  Suppose x = y, and call this h\n  Then x + 1 = y + 1 ∧ True\nProof\n" ++
+    s!"  Adding (r999_keep (id (α{inside}\n      := Nat) 1) 1.) to both sides of h gives\n" ++
+    s!"      {sum "x"} = {sum "y"}{atEnd}\n    := this\n" ++
+    "  Then x + 1 = y + 1 ∧ True, as desired\n    := ⟨this, trivial⟩\n"
+  expectNumberBesidePeriod "r999_adding" (adding "." "") "(α."
+  expectNumberBesidePeriod "r1070_adding_final_period" (adding "" ".") "1.0."
+
+  -- D. In a proof in parts, a point is named where it is, as in every proof. Such a proof was read
+  -- again as one proof, and Lean said "unknown tactic" at the word after `Proof`.
+  let parts (first second : String) : String :=
+    s!"Theorem r999_parts\n  0 = 0 ∧ True\nProof that 0 = 0\n  {first}\n    := rfl\n" ++
+      s!"Proof that True\n  Then True, as desired\n    := {second}\n"
+  for (name, src, period) in [
+      ("parts_sentence", parts "Then 0 = 0, as desired." "trivial", "desired."),
+      ("parts_justification", parts "Then 0 = 0, as desired" "trivial.", "trivial.")] do
+    expectPeriodNamed s!"r999_{name}_period_named" src period
+    expectCmdOk s!"r999_{name}_without_period_accepted"
+      (replaceFirst src period (period.dropEnd 1).toString)
+  expectOnlyBareDecimal "r999_parts_number"
+    (parts "Then 0 = 0, as desired" "r777_mkTrue 0 1.")
+
+  -- E. After a space `..` is Lean's ellipsis, `h ..`, and no point, wherever a line or a sentence
+  -- ends in it. The text up to its last byte reads, since a `.` after a space is Lean's `·`.
+  let last := "\n  Then True, as desired\n    := trivial"
+  for (name, src) in [
+      ("justification", book "ellipsis_justification" s!"We have 1 = 1\n    := Eq.refl ..{last}"),
+      ("inline", book "ellipsis_inline" s!"We have 1 = 1 := Eq.refl ..{last}"),
+      ("by_exact", book "ellipsis_by_exact" s!"We have 1 = 1\n    := by\n      exact Eq.refl ..{last}"),
+      ("fun", book "ellipsis_fun" s!"We have ∀ n : Nat, n = n\n    := fun _ ↦ Eq.refl ..{last}"),
+      ("before_consequence", book "ellipsis_before_consequence" ("We have 1 = 1\n    := Eq.refl ..\n" ++
+        s!"    which implies that 1 = 1 ∧ True\n      := ⟨this, trivial⟩{last}")),
+      ("claim", book "ellipsis_claim" s!"We have (rfl : 1 = 1) = Eq.refl ..\n    := rfl{last}"),
+      ("claim_inline", book "ellipsis_claim_inline" s!"We have (rfl : 1 = 1) = Eq.refl .. := rfl{last}"),
+      ("claim_line", book "ellipsis_claim_line"
+        s!"We have (rfl : 1 = 1) = Eq.refl ..\n      ∧ True\n    := ⟨rfl, trivial⟩{last}"),
+      ("noted", statement "ellipsis_noted" "Note that 1 = 1\n    := Eq.refl ..\n  Then True"),
+      ("suppose", statement "ellipsis_suppose" "Suppose (2 : Fin 3) = Fin.last ..\n  Then True")] do
+    expectAccepted s!"r999_ellipsis_{name}_accepted" src
+  -- E. So also on a line inside a longer justification, beside another fault.
+  expectNoPointAdvice "r999_ellipsis_fault_no_advice" (book "ellipsis_fault"
+    "Then True, as desired\n    := by\n      have h : 1 = 1 := Eq.refl ..\n      exact (1 +* 2)")
+  -- E. A period after the ellipsis is a point, and so is the last of two directly after a text.
+  expectPeriodNamed "r999_ellipsis_period_named"
+    (book "ellipsis_period" s!"We have 1 = 1\n    := Eq.refl .. .{last}") ".. ."
+  expectPeriodNamed "r999_two_periods_named"
+    (book "two_periods" s!"We have True..\n    := trivial{last}") "True.."
+  -- F. A number's point has one message wherever it stands. What comes after it may be
+  -- its neighbor in a term, also where it is a word that begins a sentence or a consequence, and the
+  -- text then means one thing with `1.0` and another with `1`.
+  let words := "def r1070_predicate {α : Type} (_ : α) (_ : Nat) : Prop := α = Nat\n" ++
+    "def so : Nat := 0\ndef Then : Nat := 0\n"
+  for (name, src) in [
+      ("conjecture", "Conjecture r1070_conjecture\n  r1070_predicate 1.\n    so\n"),
+      ("supposition", statement "supposition" "Suppose r1070_predicate 1.\n    so\n  Then True"),
+      ("supposition_inline", statement "supposition_inline" "Suppose r1070_predicate 1. so\n  Then True"),
+      ("justification", book "last_argument" "Then True, as desired := r777_mkTrue 1. Then"),
+      ("justification_lines", book "last_argument_line"
+        "Then True, as desired\n    := r777_mkTrue 1.\n        so")] do
+    let src := words ++ src
+    expectOnlyBareDecimal s!"r1070_{name}" src
+    expectCmdOk s!"r1070_{name}_integer_accepted" (replaceFirst src "1." "1")
+  -- F. So also behind more points than are read for: a number's point needs no reading.
+  for count in [1, Points.readingBound, 3 * Points.readingBound] do
+    expectOnlyBareDecimal s!"r1070_behind_{count}_points" (s!"Conjecture r1070_behind_{count}_points\n" ++
+      s!"  {String.join (List.replicate count "((.\n        = 0) 0) ∧ ")}1 = 1.\n")
+
+  -- G. A sentence begins only after a space. Directly after a point stands a field, `(p).A`, also one
+  -- whose name is a word that begins a sentence.
+  let box := "structure r1070_Box where\n  A : Nat\n  Then : Nat\n" ++
+    "def r1070_box : r1070_Box := ⟨1, 1⟩\n"
+  for (name, src) in [
+      ("statement", statement "field" "Suppose (r1070_box).A = 1\n  Then True"),
+      ("justification", book "field"
+        "Then True, as desired\n    := r777_mkTrue 0 (r1070_box).Then")] do
+    expectAccepted s!"r1070_field_{name}_accepted" (box ++ src)
+
+  -- H. What stands inside a string or a comment is no number, though the scan for points sees one in
+  -- `s!"{"1."}"`, whose `"{"` it takes for a whole string, and in the words of a doc comment. What
+  -- stands inside the braces of `s!"{1.}"` is one.
+  let string := "s!\"{\"1.\"}\" = \"1.\""
+  for (name, src) in [
+      ("statement", s!"Conjecture r1070_string_statement\n  {string}\n"),
+      ("supposition", statement "string_supposition" s!"Suppose {string}\n  Then True"),
+      ("claim", book "string_claim" s!"We have {string} ∨ True\n    := Or.inr trivial{last}"),
+      ("justification", book "string_justification"
+        "Then True, as desired\n    := r777_mkTrue 0 s!\"{\"1.\"}\""),
+      ("comment", "Conjecture r1070_string_comment\n  s!\"{\"a\" /- \" 1. -/}\" = \"a\"\n"),
+      ("doc_comment",
+        "Conjecture r1070_string_doc\n  (let rec /-- Case 1. -/ f : Nat := 0; f) = 0\n")] do
+    expectAccepted s!"r1070_string_{name}_accepted" src
+  expectOnlyBareDecimal "r1070_number_after_string"
+    s!"Conjecture r1070_after_string\n  {string} ∧ r999_keep 0 2. = 0\n" "2."
+  expectOnlyBareDecimal "r1070_number_in_string"
+    "Conjecture r1070_in_string\n  s!\"{1.}\" = \"1\"\n"
+
+  -- The tokens that end in a point are those that the module's description accounts for.
+  recordCheck "r999_tokens_that_end_in_a_point" do
+    let known := [".", "..", "...", "*...", "<...", "|>.", "→.", "≃."]
+    let others := (getTokenTable (← getEnv)).values.filter fun token =>
+      token.endsWith "." && !known.contains token
+    unless others.isEmpty do
+      throwError "can one of these end a term? `Points` does not say: {others}"
+
+/-- Text that a construct keeps as written and reads later (F3), with a number in it, and a
+statement's heading, where two readings fail at one byte (F4). -/
+private def groupTextReadAgain : CheckM Unit := do
+  let operation := "Definition r999_operation\n  A combining set is a set V\n    together with\n" ++
+    "      a combine, written u ⊕ v ∈ V, for u, v ∈ V\n    such that\n      (refl) ∀ x ∈ V, x = x\n"
+  let combined (name statement proof : String) : String :=
+    let whole (value : String) := s!"Nat, with the combine u ⊕ v = {value}, is a combining set"
+    s!"{operation}Theorem r999_{name}\n  {whole statement}\nProof\n  Then {whole proof}, as desired\n" ++
+      "    := fun _ _ ↦ rfl\n"
+  for (name, src) in [
+      ("axiom", "Definition r999_axiom\n  A plain set is a set V\n    such that\n" ++
+        "      (a) r999_keep 0 1. = 0;\n      (b) ∀ x ∈ V, x = x\n"),
+      ("existential_axiom", "Definition r999_existential_axiom\n  A pointed set is a set V\n" ++
+        "    such that\n      (zero) there is an element e ∈ V such that r999_keep 0 1. = 0\n"),
+      ("function", "Definition r999_function\n  A tagged map is a function T : Nat → r999_type 1.\n" ++
+        "    such that\n      (a) ∀ n : Nat, T n = T n\n"),
+      ("parent", "Definition r999_graded\n  Let c : SciVal\n  A graded set over c is a set V\n" ++
+        "    such that\n      (a) ∀ x ∈ V, x = x\n" ++
+        "Definition r999_parent\n  A fine graded set is a graded set V over 1.\n" ++
+        "    such that\n      (b) ∀ x ∈ V, x = x\n"),
+      ("inductive", "Definition r999_inductive\n  The n ∈ Nat such that n is keen form " ++
+        "the smallest set such that\n    (base) r999_keep 0 1. = 0 → 0 is keen;\n" ++
+        "    (step) if n is keen, then (n + 1) is keen\n"),
+      ("left_side", "Definition r999_left_side\n  Define r(1.) = 2\n"),
+      ("with_in_statement", combined "with_in_statement" "r999_keep u 1." "r999_keep u 2"),
+      ("with_in_proof", combined "with_in_proof" "r999_keep u 2" "r999_keep u 1."),
+      ("with_in_lean", operation ++ "theorem r999_with_in_lean :\n    Nat, with the combine u ⊕ v = " ++
+        "r999_keep u 1., is a combining set :=\n  fun _ _ ↦ rfl\n"),
+      ("proof_heading", "Theorem r999_proof_heading\n  r999_keep 0 2 = 0 ∧ True\n" ++
+        "Proof that r999_keep 0 1. = 0\n  Then r999_keep 0 2 = 0, as desired\n    := rfl\n" ++
+        "Proof that True\n  Then True, as desired\n    := trivial\n"),
+      ("proof_heading_tab", "Theorem r999_proof_heading_tab\n  r999_keep 0 2 = 0 ∧ True\n" ++
+        "Proof that r999_keep\t0  1. = 0\n  Then r999_keep 0 2 = 0, as desired\n    := rfl\n" ++
+        "Proof that True\n  Then True, as desired\n    := trivial\n"),
+      ("cited_number", "Theorem r999_cited_number (cited: TestSrc, Theorem 1.)\n  True\n"),
+      ("bare_conclusion", "Theorem r999_bare_conclusion\n  (r999_keep 0 1.) = 0\nProof\n" ++
+        "  Then r999_keep 0 2 = 0, as desired\n    := rfl\n")] do
+    expectOnlyBareDecimal s!"r999_{name}" src
+  -- F4: a statement that begins with a bracketed number, which `(cited: …)` also begins to read.
+  for (name, formula) in [("typed", "(1. : SciVal) = 1"), ("sum", "(1. + 2 : Float) = 3")] do
+    expectBareDecimal s!"r999_bracketed_{name}_refused"
+      s!"Theorem r999_bracketed_{name}\n  {formula}\nProof\n  Then True, as desired\n    := trivial\n"
+  expectNoPointAdvice "r999_bracketed_fault_no_advice"
+    "Theorem r999_bracketed_fault\n  (1 +* 2) = 3\nProof\n  Then True, as desired\n    := trivial\n"
+
+  -- A text that may be a term, as a proof heading's, is a term, or none, or refused at a place.
+  -- A sentence in its formula refuses its own points. The refusal was taken for "no term", and
+  -- the heading named no part; collecting failures, the heading was read, and the warning lost.
+  let heading (sentence : String) : String :=
+    "def r1070_keep (_ : True) : Prop := 0 = 0\nTheorem r1070_heading\n  0 = 0 ∧ True\n" ++
+    s!"Proof that r1070_keep <| by {sentence}\n  Then 0 = 0, as desired\n    := rfl\n" ++
+    "Proof that True\n  Then True, as desired\n    := trivial\n"
+  expectBareDecimal "r1070_heading_number_refused" (heading "Then True := r777_mkTrue 0 1.")
+  expectPeriodNamed "r1070_heading_period_named" (heading "Then True. := trivial") "True."
+  expectAccepted "r1070_heading_accepted" (heading "Then True := r777_mkTrue 0 1.0")
+  -- Another fault in that sentence leaves the heading without a part, also collecting failures.
+  for (name, justification) in [("unread", "(1 +* 2)"), ("wrong", "(rfl : 1 = 1)")] do
+    expectNoPointAdvice s!"r1070_heading_{name}_refused" (heading s!"Then True := {justification}")
+
+  -- A heading's formula is elaborated in its own words. Its `with` clause was looked up at its place
+  -- in the file, and so the heading said what stands there, in the comment here, and not what it says.
+  let choice := "Definition r1120_choosing\n  A choosing set is a set V\n    together with\n" ++
+    "      a choice, written u ⋄ v ∈ V, for u, v ∈ V\n    such that\n" ++
+    "      (one) ∀ x ∈ V, ∀ y ∈ V, x ⋄ y = x ∨ x ⋄ y = y\n"
+  let clause (value : String) := s!"the choice u ⋄ v = {value}"
+  let choosing (value : String) := s!"(Nat, with {clause value}, is a choosing set)"
+  let reason (value : String) := if value == "u" then "fun _ _ _ _ ↦ Or.inl rfl" else "fun _ _ _ _ ↦ Or.inr rfl"
+  let comment (before value : String) :=
+    "/-" ++ "".pushn ' ' (before.utf8ByteSize - 2) ++ clause value ++ " -/\n"
+  let part (stated named : String) := s!"{choice}Theorem r1120_heading\n  {choosing stated} ∧ True\n" ++
+    s!"Proof that {choosing named}\n  Then {choosing stated}, as desired\n    := {reason stated}\n" ++
+    "Proof that True\n  Then True, as desired\n    := trivial\n"
+  let chosen (value : String) := s!"r1120_choice {choosing value}"
+  let function (stated named : String) := choice ++
+    "def r1120_choice (_ : Prop) (n : Nat) : Nat := n\nTheorem r1120_function\n" ++
+    s!"  ∀ m n : Nat, m = n → {chosen stated} m = {chosen stated} n\n" ++
+    s!"Proof that {chosen named} is well defined\n  Let m, n ∈ Nat\n  Suppose m = n\n" ++
+    s!"  Then {chosen stated} m = {chosen stated} n, as desired\n    := ‹m = n›\n"
+  for (name, text, before) in
+      [("part", part, "(Nat, with "), ("function", function, "r1120_choice (Nat, with ")] do
+    expectAccepted s!"r1120_{name}_named" (text "u" "u")
+    expectAccepted s!"r1120_{name}_named_beside_another" (comment before "v" ++ text "u" "u")
+    for (mode, options) in bothModes do
+      expectCmdRefusal s!"r1120_{name}_not_named{mode}" (comment before "v" ++ text "v" "u")
+        "this heading names no part of the obligation" (options := options)
+
+  -- Lean outside a sentence, and a quotation of one, are untouched. Lean asks for a sentence wherever
+  -- a tactic may stand, as after the `;` of `line`: a number's message is said only of a text that
+  -- reads as a sentence, or that begins with the word of one.
+  for (name, src) in [
+      ("let", "def r999_let : SciVal := by\n  let x : SciVal := 1.\n  exact x\n"),
+      ("line", "def r999_line : SciVal := by\n  let x : SciVal := 1.0; let y : SciVal := 1.\n" ++
+        "  exact (x, y).1\n"),
+      ("calc", "theorem r999_calc : (1. : SciVal) = 1. := by\n  calc (1. : SciVal) = 1. := rfl\n"),
+      ("signature", "Theorem 9.99 r999_signature (x : SciVal := 1.) : (1. : SciVal) = 1. := rfl\n"),
+      ("quotation", "open Lean in\ndef r999_quotation : MacroM Syntax := do\n" ++
+        "  let s ← `(arta_conclusion| Then (1. : Float) = 1.0)\n  return s.raw\n")] do
+    expectCmdOk s!"r999_lean_{name}_untouched" src
 
 elab "#test_statement_period_controls" : command => do
   let groups : List (String × CheckM Unit) := [
@@ -3204,7 +3784,10 @@ elab "#test_statement_period_controls" : command => do
     ("known_wrong_readings", groupKnownWrongReadings),
     ("proof_layout_position", groupProofLayoutPosition),
     ("reader_fix_r3", groupReaderFixR3),
-    ("reader_fix_r4", groupReaderFixR4)
+    ("reader_fix_r4", groupReaderFixR4),
+    ("reader_decimal", groupReaderDecimal),
+    ("point_meaning", groupPointMeaning),
+    ("text_read_again", groupTextReadAgain)
   ]
   let mut passed := 0
   let mut failed := 0

@@ -2,7 +2,7 @@
  "schema": "arta-case/1",
  "id": "zero_smul-statement",
  "edition": {
-  "definitionCommit": "70caea691",
+  "definitionCommit": "0f7c0f972",
   "languageEdition": "arta-lean-4.36-layout"
  },
  "clause": "7.2 headings and statements; 5.2 Rd-written",
@@ -14,7 +14,6 @@
   "ArtaReader.Almanac.RingIdentities"
  ],
  "standingScope": "Corpus/Axler/Ch1B.lean",
- "interface": "62527025669c16265cf08698a38c99ed9d32c36c6bff40af5984bd1c72b7ae4d",
  "text": "manuscripts/zero_smul/proof.arta.lean",
  "textSha256": "0d28f0c406e5417e5adfdc8c666c4780fb3b685bf8ab06db4bf6e699cbe1a364",
  "proofRegion": null,

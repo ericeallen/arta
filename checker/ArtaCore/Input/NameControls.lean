@@ -58,6 +58,15 @@ elab "#name_controls" : command => liftTermElabM do
   withLocalDeclD `k (Lean.mkConst ``Nat) fun _ => do
     refuses "a case field repeats an unconsumed variable" "earlier binder `k`"
       (parse (induction "k + 1" "    Then k + 1 = k + 1 := Eq.refl (k + 1)\n"))
+  -- An induction on n goes on with n beside aₙ, as before it, and no other sentence binds n there.
+  let beside (sentences : String) :=
+    s!"Theorem beside\n  Then ∀ n : ℕ, n = n\nProof\n  Let n ∈ ℕ\n  Let aₙ = 0\n{sentences}"
+  let cases (field : String) := s!"  Case 0\n    Then 0 = 0 := Eq.refl 0\n  Case {field} + 1\n    Then {field} + 1 = {field} + 1 := congrArg Nat.succ ih\n"
+  accepts "`Case n + 1` of an induction on n beside aₙ" (parse (beside ("  We use induction on n\n" ++ cases "n")))
+  accepts "control: `Case k + 1` there" (parse (beside ("  We use induction on n\n" ++ cases "k")))
+  accepts "strong induction on n beside aₙ" (parse (beside "  We use strong induction on n\n  Then n = n := Eq.refl n\n"))
+  refuses "`Case n + 1` of an induction on m beside aₙ" "aₙ already has a meaning here, and n does not change it"
+    (parse ("Theorem beside\n  Then ∀ n : ℕ, n = n\nProof\n  Let m ∈ ℕ\n  Let aₙ = 0\n  We use induction on m\n" ++ cases "n"))
   refuses "`Case hypothesis + 1`" "reserved name" (parse (induction "hypothesis + 1"
     "    Then hypothesis + 1 = hypothesis + 1 := Eq.refl (hypothesis + 1)\n"))
   refuses "`, and call this ihk` inside `Case k + 1`" "reserved name" (parse (induction "k + 1"
@@ -79,6 +88,15 @@ elab "#name_controls" : command => liftTermElabM do
       "We have 0 = 0, and call this the zero hypothesis := Eq.refl 0"))
   refuses "an induction expression names an earlier definition" "earlier binder `m`" (parseZero
     (adjacent "Let m = 0" "We use strong induction on m = 1"))
+  refuses "a definition of the subscript of a name in scope" "aₙ already has a meaning here, and n does not change it" (parseZero
+    (adjacent "Let aₙ = 0" "Let n = 0"))
+  accepts "control: the subscript first, then the name" (parseZero (adjacent "Let n = 0" "Let aₙ = 0"))
+  -- An unnamed value passes over a letter that a name in scope has below the line, as over one in scope.
+  let unnamed (first last : String) := parseZero
+    s!"Theorem unnamed\n  Then 0 = 0\nProof\n  Let {first} = 0\n  We use strong induction on 0 + 0\n  Let {last} = 0\n  Then 0 = 0 := Eq.refl 0\n"
+  accepts "an unnamed value beside aₙ" (unnamed "aₙ" "c")
+  for (first, value) in [("aₙ", "m"), ("n", "m"), ("b", "n")] do
+    refuses s!"the value beside {first} is {value}" s!"the earlier binder `{value}` is still in scope" (unnamed first value)
   let strong (target body : String) := s!"Theorem strong_names\n  Then 0 = 0\nProof\n  We use strong induction on {target}\n{body}\n"
   let byRefl := "  Then 0 = 0 := Eq.refl 0"
   for target in ["this = 0", "hypothesis = 0"] do

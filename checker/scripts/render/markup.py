@@ -7,9 +7,9 @@ Temml as MathML, which needs no script or font, and the LaTeX document by TeX it
 
 
 Both formats retain the source's prose, proof lines, and indentation. HTML folds each
-justification under the line it justifies and each declaration's Lean under a disclosure;
-print omits justifications by default and can include them beneath their lines. Neither format
-rewrites the source's prose.
+justification under the line it justifies, the proof of each claim under the claim, and each
+declaration's Lean under a disclosure; print shows the proof of every claim, omits justifications
+by default and can include them beneath their lines. Neither format rewrites the source's prose.
 """
 
 from __future__ import annotations
@@ -18,10 +18,13 @@ import html
 import re
 import unicodedata
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
-from render.mathml import Request, temml_css, to_mathml
+from render.fallbacks import FallbackLedger, FallbackToken, verify_fallback_token
+from render.mathml import Converted, Request, temml_css, to_mathml
+from render.provenance import Head, Line
 from render.source_math import (
     BREAK,
     BREAK_BETWEEN,
@@ -62,15 +65,19 @@ def verbatim_names(tex: str) -> str:
 class Typeset:
     """The formulas a page asked for, in order: each one's LaTeX, whether it is displayed, and
     the source it was read from; and `unread`, the page's list of formulas not typeset, which a
-    formula the typesetter refuses joins, so that its source is never shown silently."""
+    formula the typesetter refuses joins, so that its source is never shown silently.
+    `lines` and `ledger` carry the structured `(line, source, stage, reason)` FallbackLedger."""
     requests: tuple[Request, ...]
     sources: tuple[str, ...]
     unread: list[str] = field(default_factory=list)
+    lines: tuple[int, ...] = ()
+    ledger: FallbackLedger | None = None
 
 
 @dataclass(frozen=True)
 class ProofRow:
-    """A written line, optionally split at its source-aligned relation."""
+    """A written line, optionally split at its source-aligned relation. A calculation stands at its
+    first row's `indent`."""
     line: int
     indent: int
     left: str
@@ -93,13 +100,15 @@ class Markup(ABC):
     def code(self, plain: str) -> str:
         """Lean source, shown as it is written."""
 
-    def fallback(self, plain: str) -> str:
-        """Unsupported notation, kept complete rather than partially typeset."""
+    def fallback(self, plain: str, token: FallbackToken) -> str:
+        """Unsupported notation, kept complete rather than partially typeset.
+        Requires a `FallbackToken` minted by `FallbackLedger.record()`."""
+        verify_fallback_token(token)
         return self.code(plain)
 
     @abstractmethod
-    def emphasis(self, text: str) -> str:
-        """Docstring markdown's `**bold**` and `*italic*` in escaped text."""
+    def emphasis(self, *, strong: bool) -> tuple[str, str]:
+        """What opens and what closes an emphasis in prose, or a strong one."""
 
     @abstractmethod
     def heading(self, level: int, text: str) -> str: ...
@@ -130,6 +139,10 @@ class Markup(ABC):
         """Lean setup from `line` on, collapsed in the interactive preview and omitted from print."""
 
     @abstractmethod
+    def command(self, plain_source: str, line: int) -> str:
+        """An unfamiliar top-level command, shown as code where it stands."""
+
+    @abstractmethod
     def opt_out(self, plain_source: str, line: int, tag: str) -> str:
         """An option or waiver that changes one of the reader's checks, shown where it is as
         unchecked text, in the interactive preview and in print alike."""
@@ -139,15 +152,24 @@ class Markup(ABC):
         """A declaration's written binders and its typeset conclusion."""
 
     @abstractmethod
+    def quoted(self, plain: str) -> str:
+        """Beneath a statement that has no proof here, whose it is."""
+
+    @abstractmethod
+    def page_head(self, head: Head) -> str:
+        """What the page says of its own check, before all else on it."""
+
+    @abstractmethod
     def quotation(self, text: str) -> str:
         """A Markdown block quotation, retained at its position in the source prose."""
 
     @abstractmethod
     def result(self, anchor: str, lead: str, name: str, title: str, statement: str, doc: str | None,
-               proof: str | None, line: int, plain_source: str, *, proof_headed: bool = False) -> str:
-        """A result headed as its source is: `lead`, its kind and number (`Theorem 6.26`), then
-        its Lean name in monospace, then `title` (`(Bessel’s inequality)`), each in that order and
-        absent when empty."""
+               proof: str | None, line: int, plain_source: str, *, proof_headed: bool = False,
+               heading_source: str = "") -> str:
+        """A result headed by `lead`, its kind and number (`Theorem 6.26`), then its Lean name in
+        monospace, then `title` (`(Bessel’s inequality)`), each absent when empty. On the page,
+        `heading_source`, the heading as written, sits behind the justifications' toggle."""
 
     @abstractmethod
     def comment(self, text: str, quoted: bool, *, inline: bool = False) -> str:
@@ -166,13 +188,23 @@ class Markup(ABC):
         """Written between two pieces a page must not divide. Only print has pages."""
         return ""
 
-    def between_rows(self, row: int, rows: int) -> str:
-        """Written after row number ROW (from 0) of one sentence's ROWS, but the last: what
-        `keeps_rows_together` allows a page to do there."""
-        return ""
+    @abstractmethod
+    def proof_row(self, row: ProofRow) -> str:
+        """A written line at its own column, its justification under it."""
+
+    def claim(self, row: ProofRow, proof: str, sentences: int) -> str:
+        """A claim's ROW and the PROOF of it that stands under it, SENTENCES long. A page can close it."""
+        return self.proof_row(row) + "\n" + proof
 
     @abstractmethod
-    def proof_rows(self, rows: list[ProofRow], aligned: bool) -> str: ...
+    def calculation_row(self, row: ProofRow) -> str:
+        """A step of a calculation, divided at its relation, its justification under it. The
+        justification's column counts from the calculation's."""
+
+    @abstractmethod
+    def calculation(self, rows: list[str], left: str, indent: int) -> str:
+        """The ROWS that `calculation_row` wrote, their relations under one another. LEFT is the first
+        step's left side, the only one with something in it; INDENT is the calculation's column."""
 
     @abstractmethod
     def sentence(self, line: int, body: str, plain_note: str | None,
@@ -182,6 +214,10 @@ class Markup(ABC):
     def other(self, plain_keyword: str, plain_name: str, doc: str | None,
               plain_source: str) -> str:
         """A declaration that is not a result: a definition, an instance."""
+
+    @abstractmethod
+    def table(self, head: list[list[str]], body: list[list[str]]) -> str:
+        """A Markdown table from comment prose: its head rows, then its body rows."""
 
     @abstractmethod
     def alternatives(self, wide: str, narrow: str) -> str:
@@ -292,13 +328,23 @@ def _html_math_chunks(tex: str) -> tuple[str, ...]:
     close_piece(tail)
     chunks = [chunk for run in runs for chunk in _fitted_arguments(run)]
     # An empty final atom preserves the space after a binary operator or relation that would
-    # otherwise become the end of a formula.
-    return (*(chunk + " {}" for chunk in chunks[:-1]), chunks[-1])
+    # otherwise become the end of a formula. An empty group would be a space to MathML, which
+    # gives a sum followed only by spaces no space of its own.
+    return (*(chunk + r" \mathinner{}" for chunk in chunks[:-1]), chunks[-1])
+
+
 
 
 class HtmlMarkup(Markup):
-    """A page with no script that loads nothing: its toggles are checkboxes and CSS, and its
-    formulas MathML, so it reads in a sandboxed frame, a VS Code webview, or a phone."""
+    """A page with no script that loads nothing: it opens and closes by checkboxes, disclosures and CSS,
+    and its formulas are MathML, so it reads in a sandboxed frame, a VS Code webview, or a phone."""
+
+    def table(self, head: list[list[str]], body: list[list[str]]) -> str:
+        def row(cells: list[str], tag: str) -> str:
+            return "<tr>" + "\n".join(f"<{tag}>{cell}</{tag}>" for cell in cells) + "</tr>"
+        thead = "<thead>" + "\n".join(row(r, "th") for r in head) + "</thead>\n" if head else ""
+        return (f'<table class="prose-table">{thead}<tbody>' + "\n".join(row(r, "td") for r in body)
+                + "</tbody></table>")
 
     def escape(self, plain: str) -> str:
         return html.escape(plain)
@@ -306,13 +352,16 @@ class HtmlMarkup(Markup):
     def code(self, plain: str) -> str:
         return f'<code class="lean">{html.escape(plain)}</code>'
 
-    def fallback(self, plain: str) -> str:
+    def _fallback_html(self, plain: str, token: FallbackToken) -> str:
+        verify_fallback_token(token)
         return ('<span class="lean-fallback" title="Notation shown as written; '
                 'not yet supported by the typesetter">' + html.escape(plain) + '</span>')
 
-    def emphasis(self, text: str) -> str:
-        text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
-        return re.sub(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])", r"<em>\1</em>", text)
+    def fallback(self, plain: str, token: FallbackToken) -> str:
+        return self._fallback_html(plain, token)
+
+    def emphasis(self, *, strong: bool) -> tuple[str, str]:
+        return ("<strong>", "</strong>") if strong else ("<em>", "</em>")
 
     def heading(self, level: int, text: str) -> str:
         return f"<h{level}>{text}</h{level}>"
@@ -341,6 +390,9 @@ class HtmlMarkup(Markup):
         return (f'<details class="src setup"><summary>Lean setup ({lines})</summary>'
                 f'<pre>{html.escape(plain_source)}</pre></details>')
 
+    def command(self, plain_source: str, line: int) -> str:
+        return f'<div class="command" id="L{line}"><pre>{self.code(plain_source)}</pre></div>'
+
     def opt_out(self, plain_source: str, line: int, tag: str) -> str:
         return (f'<div class="unchecked" id="L{line}"><span class="unchecked-tag">'
                 f'{html.escape(tag)}, line {line}</span> {self.code(plain_source)}</div>')
@@ -348,21 +400,40 @@ class HtmlMarkup(Markup):
     def statement(self, lead: str, body: str) -> str:
         return f'<div class="stmt">{lead} {body}</div>'
 
+    def quoted(self, plain: str) -> str:
+        return f'<p class="quoted">{html.escape(plain)}</p>'
+
+    def page_head(self, head: Head) -> str:
+        meaning = "".join(f"<p><b>{html.escape(heading)}</b> {self.line(text)}</p>\n"
+                          for heading, text in head.explained)
+        return (f'<aside class="check {head.tone}" role="note">\n<p class="said">{self.line(head.line)}</p>\n'
+                + (f'<details class="meaning"><summary>What does that mean?</summary>\n{meaning}</details>\n' if meaning
+                   else "")
+                + f'<p class="record">{html.escape(head.record)}</p>\n</aside>')
+
+    def line(self, line: Line) -> str:
+        return "".join(html.escape(piece) if isinstance(piece, str) else
+                       f'<a href="{html.escape(piece.href)}">{html.escape(piece.text)}</a>' for piece in line)
+
     def quotation(self, text: str) -> str:
         return f"<blockquote>{text}</blockquote>"
 
     def result(self, anchor: str, lead: str, name: str, title: str, statement: str, doc: str | None,
-               proof: str | None, line: int, plain_source: str, *, proof_headed: bool = False) -> str:
+               proof: str | None, line: int, plain_source: str, *, proof_headed: bool = False,
+               heading_source: str = "") -> str:
         shown_name = f'<span class="lean-name">{html.escape(name)}</span>' if name else ""
         heading = " ".join(part for part in (lead, shown_name, title) if part)
+        source = f" {heading_source}" if heading_source else ""
         parts = [f'<section class="result" id="{html.escape(anchor)}">',
-                 f'<h2><span class="title">{heading}</span></h2>']
+                 f'<h2><span class="title">{heading}</span>{source}</h2>']
         if doc:
-            parts.append(f'<div class="doc">{self.comment(doc, False)}</div>')
+            parts.append(f'<div class="doc">{doc}</div>')
         parts.append(statement)
         if proof is not None:
-            parts.append('<div class="proof">' if proof_headed else
-                         '<div class="proof"><p class="proof-head">Proof</p>')
+            if proof_headed:
+                parts.append('<div class="proof">')
+            else:
+                parts.append('<div class="proof"><p class="proof-head">Proof</p>')
             parts.append(proof if proof_headed else self.indented(proof, BLOCK_STEP))
             parts.append('<p class="qed">∎</p></div>')
         parts.append(f'<details class="src"><summary>Lean source (line {line})</summary>'
@@ -384,20 +455,24 @@ class HtmlMarkup(Markup):
     def proof_heading(self, body: str) -> str:
         return f'<p class="proof-head">{body}</p>'
 
-    def proof_rows(self, rows: list[ProofRow], aligned: bool) -> str:
-        written: list[str] = []
-        for row in rows:
-            body = self.sentence(row.line, row.body, row.note, row.justification, None)
-            if aligned:
-                margin = f' style="margin-left: {row.cell_indent}ch"' if row.cell_indent else ""
-                written.append(f'<div class="calc-row"><div class="calc-left"><span class="calc-lhs">{row.left}</span></div>'
-                               f'<div class="calc-right"{margin}>{body}</div></div>')
-            else:
-                written.append(f'<div class="proof-line" style="margin-left: {row.indent}ch">'
-                               f'{body}</div>')
-        if aligned:
-            return '<div class="calculation">' + "".join(written) + '</div>'
-        return "\n".join(written)
+    def proof_row(self, row: ProofRow) -> str:
+        body = self.sentence(row.line, row.body, row.note, row.justification, None)
+        return f'<div class="proof-line" style="margin-left: {row.indent}ch">{body}</div>'
+
+    def claim(self, row: ProofRow, proof: str, sentences: int) -> str:
+        count = f'<span class="count">{sentences} sentence{"" if sentences == 1 else "s"}</span>'
+        body = self.sentence(row.line, f"{row.body} {count}", row.note, row.justification, None)
+        return (f'<details class="claim" style="margin-left: {row.indent}ch; --column: {row.indent}ch">'
+                f'<summary class="proof-line">{body}</summary>\n<div class="steps">\n{proof}\n</div></details>')
+
+    def calculation_row(self, row: ProofRow) -> str:
+        body = self.sentence(row.line, row.body, row.note, row.justification, None)
+        margin = f' style="margin-left: {row.cell_indent}ch"' if row.cell_indent else ""
+        return (f'<div class="calc-row"><div class="calc-left"><span class="calc-lhs">{row.left}</span></div>'
+                f'<div class="calc-right"{margin}>{body}</div></div>')
+
+    def calculation(self, rows: list[str], left: str, indent: int) -> str:
+        return f'<div class="calculation" style="margin-left: {indent}ch">' + "".join(rows) + '</div>'
 
     def sentence(self, line: int, body: str, plain_note: str | None,
                  plain_justification: str | None, block: str | None) -> str:
@@ -428,18 +503,20 @@ class HtmlMarkup(Markup):
     def alternatives(self, wide: str, narrow: str) -> str:
         return f'<span class="wide">{wide}</span><span class="narrow">{narrow}</span>'
 
-    def document(self, plain_title: str, body: str, standalone: bool) -> str:
+    def document(self, plain_title: str, body: str, standalone: bool, *,
+                 extra_css: str = "", nav_html: str = "") -> str:
         if not standalone:
             return body
-        return _PAGE.format(title=html.escape(plain_title), css=_CSS + temml_css(), body=body)
+        return _PAGE.format(title=html.escape(plain_title), css=_CSS + extra_css + temml_css(),
+                            nav=nav_html + "\n" if nav_html else "", body=body)
 
-    def resolve(self, text: str, typeset: Typeset) -> str:
-        # Keep comment positions inside formulas (including exponents), without treating
-        # their words as mathematical notation. TeX and Temml share the marker macro.
+    @staticmethod
+    def prepare_requests(requests_in: tuple[Request, ...]) -> tuple[list[Request], list[tuple[int, int]]]:
+        """Expand formula TeX into breakable Temml requests with comment macro and verbatim names."""
         macro = r"\def\artacomment#1{\fcolorbox{gray}{##f2f2f2}{\text{#1}}}"
         requests: list[Request] = []
         ranges: list[tuple[int, int]] = []
-        for request in typeset.requests:
+        for request in requests_in:
             chunks = _html_math_chunks(request.tex)
             first = len(requests)
             for chunk in chunks:
@@ -449,26 +526,55 @@ class HtmlMarkup(Markup):
                 requests.append(Request(joined_names(verbatim_names(marked)),
                                         request.display and len(chunks) == 1))
             ranges.append((first, len(requests)))
+        return requests, ranges
+
+    def format_converted_slot(
+        self,
+        source: str,
+        display: bool,
+        results: list[Converted],
+        *,
+        line: int,
+        ledger: FallbackLedger,
+        unread: list[str] | None = None,
+    ) -> str:
+        """Render one formula slot from its Temml `Converted` chunks, recording any error in `ledger`."""
+        fragments: list[str] = []
+        multi = len(results) > 1
+        for result in results:
+            if result.mathml is None:
+                reason = result.error or "Temml conversion failed"
+                token = ledger.record(line, source, "mathml", reason)
+                if unread is not None:
+                    unread.append(source)
+                return self._fallback_html(source, token)
+            mathml = re.sub(r'<mrow mathbackground="#f2f2f2" style="[^"]*">',
+                            '<mrow class="comment comment-math">', result.mathml)
+            fragments.append(f'<span class="math-chunk">{mathml}</span>' if multi else mathml)
+        kind = "md" if display else "m"
+        if len(fragments) > 1:
+            kind += " math-wrap"
+        return (f'<span class="{kind}" title="{html.escape(source)}">'
+                + "<wbr/>".join(fragments) + "</span>")
+
+    def resolve(self, text: str, typeset: Typeset) -> str:
+        requests, ranges = self.prepare_requests(typeset.requests)
         converted = to_mathml(requests)
+        ledger = typeset.ledger if typeset.ledger is not None else FallbackLedger()
 
         def substitute(match: re.Match[str]) -> str:
             index = int(match.group(1))
             first, stop = ranges[index]
             source = typeset.sources[index]
-            fragments: list[str] = []
-            for result in converted[first:stop]:
-                if result.mathml is None:
-                    typeset.unread.append(source)
-                    return self.fallback(source)
-                mathml = re.sub(r'<mrow mathbackground="#f2f2f2" style="[^"]*">',
-                                '<mrow class="comment comment-math">', result.mathml)
-                fragments.append(f'<span class="math-chunk">{mathml}</span>'
-                                 if stop - first > 1 else mathml)
-            kind = "md" if typeset.requests[index].display else "m"
-            if len(fragments) > 1:
-                kind += " math-wrap"
-            return (f'<span class="{kind}" title="{html.escape(source)}">'
-                    + "<wbr/>".join(fragments) + "</span>")
+            line = typeset.lines[index] if index < len(typeset.lines) else 1
+            return self.format_converted_slot(
+                source,
+                typeset.requests[index].display,
+                converted[first:stop],
+                line=line,
+                ledger=ledger,
+                unread=typeset.unread,
+            )
         return PLACEHOLDER.sub(substitute, text)
 
 
@@ -551,15 +657,10 @@ _DOCUMENTED_RESULT_SPACE: Final = r"\Needspace{8\baselineskip}"
 # nothing, and the page breaks at the last legal place.
 NO_PAGE_BREAK: Final = 10000
 KEEP_WITH_NEXT: Final = "\n\\nopagebreak[4]\n"
-# How many source rows of one sentence a page may not divide. A page holds about 36 rows, so this
-# leaves at worst a third of a page empty at a foot; of the 47,064 sentences in the release texts,
-# 13 are longer. Such a sentence, a long list of hypotheses, may break between its rows, but not
-# next to its first or last row: holding one whole could leave most of a page empty.
-MOST_ROWS_KEPT_TOGETHER: Final = 12
-# Where a page may divide such a sentence. Its penalty, 1, is the mark `\\artalongsentencebreak`
-# looks for in `\\outputpenalty`, so the PDF can say which pages a long sentence divides.
+_UNDER_ITS_ROW: Final = "\n\\nopagebreak[4]"  # opens a justification, which a page keeps with its row
+# Where a page may divide a long sentence, a list of many hypotheses. The PDF finds this penalty in
+# `\\outputpenalty`, and so can say which pages a long sentence divides.
 LONG_SENTENCE_BREAK_PENALTY: Final = 1
-LONG_SENTENCE_BREAK: Final = "\n\\artalongsentencebreak\n"
 DIVIDED_PAGES_KEY: Final = "ArtaLongSentenceDividesPage"
 
 
@@ -571,9 +672,10 @@ def _is_short_note(text: str) -> bool:
     return len(text) <= MOST_NOTE_CHARACTERS_KEPT_TOGETHER
 
 
-def keeps_rows_together(row: int, rows: int) -> bool:
-    """Whether a page may not break between row number ROW (from 0) and the next, of ROWS."""
-    return rows <= MOST_ROWS_KEPT_TOGETHER or row == 0 or row == rows - 2
+def leaves_a_row_alone(row: int, rows: int) -> bool:
+    """Whether a page that ended between row number ROW (from 0) and the next, of ROWS, would leave
+    the first alone at its foot or the last alone at the top of the next page."""
+    return row == 0 or row == rows - 2
 
 
 class LatexMarkup(Markup):
@@ -582,6 +684,14 @@ class LatexMarkup(Markup):
 
     def __init__(self, show_justifications: bool = False) -> None:
         self.show_justifications = show_justifications
+
+    def table(self, head: list[list[str]], body: list[list[str]]) -> str:
+        columns = max((len(r) for r in [*head, *body]), default=1)
+        rows = [" & ".join(r) + r" \\" for r in head]
+        if head:
+            rows.append(r"\hline")
+        rows.extend(" & ".join(r) + r" \\" for r in body)
+        return ("\\begin{tabular}{" + "l" * columns + "}\n" + "\n".join(rows) + "\n\\end{tabular}\\par")
 
     def escape(self, plain: str) -> str:
         out: list[str] = []
@@ -614,9 +724,8 @@ class LatexMarkup(Markup):
                 pieces.append(r"\penalty9000{}")
         return r"\texttt{" + "".join(pieces) + "}"
 
-    def emphasis(self, text: str) -> str:
-        text = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", text)
-        return re.sub(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])", r"\\emph{\1}", text)
+    def emphasis(self, *, strong: bool) -> tuple[str, str]:
+        return (r"\textbf{" if strong else r"\emph{", "}")
 
     def heading(self, level: int, text: str) -> str:
         command = {2: "section*", 3: "subsection*"}.get(level, "subsubsection*")
@@ -652,6 +761,25 @@ class LatexMarkup(Markup):
     def setup(self, plain_source: str, line: int) -> str:
         return ""
 
+    def command(self, plain_source: str, line: int) -> str:
+        lines: list[str] = []
+        for source in plain_source.split("\n"):
+            indent = len(source) - len(source.lstrip(" "))
+            if not source.strip():
+                lines.append(r"\vspace{\baselineskip}")
+                continue
+            parts = re.split(r"( {2,})", source[indent:])
+            code = "".join(r"\hspace{" + str(len(part)) + r"\fontdimen2\font}\allowbreak{}"
+                           if part.startswith("  ") else self.code(part)
+                           for part in parts)
+            row = r"\begingroup\artahang\noindent{}" + code + r"\par\endgroup"
+            if indent:
+                row = (r"\begin{artascope}{" + str(indent) + r"\fontdimen2\font}"
+                       + row + r"\end{artascope}")
+            lines.append(row)
+        return ("\\begingroup\\footnotesize\\ttfamily\\setlength{\\parskip}{0pt}\n"
+                + "\n".join(lines) + "\n\\endgroup\n")
+
     def opt_out(self, plain_source: str, line: int, tag: str) -> str:
         # A setup run can contain blank lines. TeX's inline \texttt command
         # cannot contain paragraphs, so close it at each paragraph boundary.
@@ -662,19 +790,34 @@ class LatexMarkup(Markup):
     def statement(self, lead: str, body: str) -> str:
         return f"{lead} {body}"
 
+    def quoted(self, plain: str) -> str:
+        return (f"\\par\\nopagebreak[4]\\smallskip\\noindent"
+                f"{{\\normalfont\\sffamily\\footnotesize\\raggedright {self.escape(plain)}\\par}}")
+
+    def page_head(self, head: Head) -> str:
+        # Paper has nothing to open: it shows the line and the record behind it. A draft stands in a frame.
+        said = "".join(self.escape(piece if isinstance(piece, str) else piece.text) for piece in head.line)
+        record = f"{{\\scriptsize {self.escape(head.record)}\\par}}"
+        if head.tone == "draft":
+            return f"\\begin{{unchecked}}{{}}\n\\textbf{{{said}}}\\par{record}\n\\end{{unchecked}}"
+        return f"{{\\normalfont\\sffamily\\footnotesize\\raggedright {said}\\par{record}}}\\medskip"
+
     def quotation(self, text: str) -> str:
         return "\\begin{quote}\n" + text + "\n\\end{quote}"
 
     def result(self, anchor: str, lead: str, name: str, title: str, statement: str, doc: str | None,
-               proof: str | None, line: int, plain_source: str, *, proof_headed: bool = False) -> str:
+               proof: str | None, line: int, plain_source: str, *, proof_headed: bool = False,
+               heading_source: str = "") -> str:
         parts = [_DOCUMENTED_RESULT_SPACE] if doc else []
         heading = " ".join(part for part in (
             f"\\textbf{{{lead}}}", self.code(name) if name else "",
             f"\\textbf{{{title}}}" if title else "") if part)
-        parts.append(f"\\result{{{heading}}}")
+        header_line = f"\\result{{{heading}}}"
         if doc:
-            parts.append(self.comment(doc, False)
-                         + (KEEP_WITH_NEXT if _is_short_note(doc) else ""))
+            parts.append(header_line)
+            parts.append(doc + (KEEP_WITH_NEXT if _is_short_note(doc) else ""))
+        else:
+            parts.append(header_line)
         parts.append(self.indented(statement, BLOCK_STEP))
         if proof is not None:
             environment = "proofparts" if proof_headed else "proof"
@@ -703,9 +846,6 @@ class LatexMarkup(Markup):
     def keep_with_next(self) -> str:
         return KEEP_WITH_NEXT
 
-    def between_rows(self, row: int, rows: int) -> str:
-        return KEEP_WITH_NEXT if keeps_rows_together(row, rows) else LONG_SENTENCE_BREAK
-
     def justification(self, plain: str | None, columns: int = 2) -> str:
         """Lean beneath its sentence, with physical rows and source indentation retained.
 
@@ -732,62 +872,58 @@ class LatexMarkup(Markup):
                 line = (r"\begin{artascope}{" + str(indent) + r"\fontdimen2\font}"
                         + line + r"\end{artascope}")
             lines.append(self.indented(line, columns))
-        # Neither its first line nor its last stands alone at a foot or a top.
-        joined = "".join(line + ("" if index == len(lines) - 1 else KEEP_WITH_NEXT
-                                 if index in (0, len(lines) - 2) else "\n")
-                         for index, line in enumerate(lines))
-        return ("\n\\nopagebreak[4]\\begingroup\\footnotesize\\ttfamily"
-                "\\setlength{\\parskip}{0pt}\n" + joined + "\n\\endgroup\n")
+        return (_UNDER_ITS_ROW + "\\begingroup\\footnotesize\\ttfamily"
+                "\\setlength{\\parskip}{0pt}\n" + self.divisible(lines) + "\n\\endgroup\n")
 
-    def proof_rows(self, rows: list[ProofRow], aligned: bool) -> str:
-        def note(row: ProofRow) -> str:
-            return self.comment(self.escape(row.note), False) if row.note else ""
-
-        if aligned:
-            lines: list[str] = []
-            for row in rows:
-                # The relation follows the last line of a wrapped left side.
-                # A bottom-baseline box on the left and a top-baseline paragraph
-                # on the right preserve that order even when both sides wrap.
-                margin = rf"\hspace*{{{row.cell_indent * .5}em}}" if row.cell_indent else ""
-                lines.append(r"\parbox[b]{\artaleftwidth}{\artacell{}" + row.left
-                             + "} & " + r"\artacell{}" + margin + row.body)
-                justification = self.justification(
-                    row.justification, row.indent + row.justification_indent)
-                if justification:
-                    lines.append(r"\multicolumn{2}{@{}p{\linewidth}@{}}{" + justification + "}")
-                if row.note:
-                    lines.append(r"\multicolumn{2}{@{}p{\linewidth}@{}}{" + note(row) + "}")
-            return (r"\par\begingroup\settowidth{\artaleftwidth}{" + rows[0].left + "}\n"
-                    r"\ifdim\artaleftwidth>.45\linewidth\artaleftwidth=.45\linewidth\fi" "\n"
-                    r"\noindent\begin{tabular}{@{}l@{\hspace{.3em}}"
-                    r"p{\dimexpr\linewidth-\artaleftwidth-.3em\relax}@{}}" "\n"
-                    + " \\tabularnewline\n".join(lines) + "\n\\end{tabular}\\par\\endgroup")
-
-        def written(row: ProofRow) -> str:
-            line = (r"\noindent{}" + row.body + r"\par"
-                    + self.justification(row.justification, row.justification_indent) + note(row))
-            line = "\\begingroup\\artahang\n" + line + "\n\\endgroup"
-            # A margin must reduce the available width too, so a trailing comment
-            # wraps inside its proof's column rather than running past the page.
-            return self.indented(line, row.indent) if row.indent else line
-
-        return "".join(written(row) + ("" if index == len(rows) - 1 else
-                                       self.between_rows(index, len(rows)))
+    def divisible(self, rows: list[str]) -> str:
+        """ROWS one under another. A page may end between any two of them, but for the first two
+        and the last two."""
+        return "".join(row + ("" if index == len(rows) - 1 else
+                              KEEP_WITH_NEXT if leaves_a_row_alone(index, len(rows)) else "\n")
                        for index, row in enumerate(rows))
+
+    def proof_row(self, row: ProofRow) -> str:
+        line = (r"\noindent{}" + row.body + r"\par"
+                + (self.comment(self.escape(row.note), False) if row.note else "")
+                + self.justification(row.justification, row.justification_indent))
+        line = "\\begingroup\\artahang\n" + line + "\n\\endgroup"
+        # A margin must reduce the available width too, so a trailing comment
+        # wraps inside its proof's column rather than running past the page.
+        return self.indented(line, row.indent) if row.indent else line
+
+    def calculation_row(self, row: ProofRow) -> str:
+        margin = rf"\hspace*{{{row.cell_indent * .5}em}}" if row.cell_indent else ""
+        return (rf"\artastep{{{row.left}}}{{{margin}{row.body}}}"
+                + (self.comment(self.escape(row.note), False) if row.note else "")
+                + self.justification(row.justification, row.justification_indent))
+
+    def calculation(self, rows: list[str], left: str, indent: int) -> str:
+        # Each step is a line of its own and not a row of one table, inside which TeX could end no page.
+        steps = (r"\par\begingroup\settowidth{\artaleftwidth}{" + left + "}\n"
+                 r"\ifdim\artaleftwidth>.45\linewidth\artaleftwidth=.45\linewidth\fi" "\n"
+                 + self.divisible(rows) + r"\par\endgroup")
+        return self.indented(steps, indent) if indent else steps
 
     def sentence(self, line: int, body: str, plain_note: str | None,
                  plain_justification: str | None, block: str | None) -> str:
-        body += self.justification(plain_justification)
         if plain_note:
-            body += "\n" + self.comment(self.escape(plain_note), False)
+            note_out = self.comment(self.escape(plain_note), False)
+            sep = "" if body.endswith("\n") else "\n"
+            body += sep + note_out
+        just_out = self.justification(plain_justification)
+        if just_out:
+            sep = "" if (not body or body.endswith("\n") or just_out.startswith("\n")) else "\n"
+            body += sep + just_out
         if block:
-            return f"{body}\n\\begin{{steps}}\n{block}\n\\end{{steps}}\n"
+            sep = "" if body.endswith("\n") else "\n"
+            return f"{body}{sep}\\begin{{steps}}\n{block}\n\\end{{steps}}\n"
         return body
 
     def other(self, plain_keyword: str, plain_name: str, doc: str | None,
               plain_source: str) -> str:
-        return self.prose_section(doc) if doc else ""
+        # Print heads a definition with its keyword and name; its body follows as code.
+        heading = r"\noindent\textbf{" + self.escape(plain_keyword) + "} " + self.code(plain_name) + r"\par"
+        return (self.prose_section(doc) if doc else "") + heading + "\n" + plain_source
 
     def alternatives(self, wide: str, narrow: str) -> str:
         return wide  # a printed column is the page's wide one
@@ -861,6 +997,11 @@ _LATEX: Final = r"""% Written by scripts/arta_render.py --latex; typeset with lu
 \setmainfont{STIXTwoText}[Extension=.otf, UprightFont=*-Regular, ItalicFont=*-Italic,
   BoldFont=*-Bold, BoldItalicFont=*-BoldItalic, Ligatures=TeXOff]
 \setmathfont{STIXTwoMath-Regular.otf}
+% Words that a comment's TeX may use (comment_tex.py) and that no package here defines.
+\providecommand{\lt}{<}
+\providecommand{\gt}{>}
+\providecommand{\coloneqq}{\coloneq}
+\providecommand{\square}{\mdlgwhtsquare}
 \setmonofont{DejaVuSansMono.ttf}[Scale=MatchLowercase]
 \setsansfont{DejaVuSans.ttf}[Scale=MatchLowercase, BoldFont=DejaVuSans-Bold.ttf,
   ItalicFont=DejaVuSans-Oblique.ttf, BoldItalicFont=DejaVuSans-BoldOblique.ttf, Ligatures=TeXOff]
@@ -945,14 +1086,21 @@ _LATEX: Final = r"""% Written by scripts/arta_render.py --latex; typeset with lu
 \newlength{\artaleftwidth}
 % A calculation keeps its relation column while both cells wrap within the text column.
 \newcommand{\artacell}{\raggedright\parshape 0\hangindent=1em\hangafter=1\relax}
+% One step of a calculation: what stands left of its relation, then the relation and what follows.
+% The relation follows the last line of a wrapped left side: a box on its bottom baseline at the
+% left and one on its top baseline at the right keep that order even when both wrap. An empty left
+% side keeps its width. The steps after the first stand as close as lines of one paragraph.
+\newcommand{\artastep}[2]{\noindent\strut
+  \makebox[\artaleftwidth][l]{\parbox[b]{\artaleftwidth}{\artacell{}#1}}\hspace{.3em}%
+  \parbox[t]{\dimexpr\linewidth-\artaleftwidth-.3em\relax}{\artacell{}#2\strut}\par
+  \parskip=0pt\lineskip=0pt\lineskiplimit=0pt\relax}
 \newenvironment{steps}{\begin{artascope}{1.5em}}{\end{artascope}}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{4pt}
 \setlength{\emergencystretch}{2em}
 % No paragraph leaves one line alone at the foot or the top of a page.
-% A long sentence's permitted break (markup.LONG_SENTENCE_BREAK), and the pages it divides, listed
-% in the PDF's metadata: an open line at such a page's foot is the rule's, not a fault.
-\newcommand{\artalongsentencebreak}{\penalty 1\relax}
+% The pages that a long sentence divides (markup.LONG_SENTENCE_BREAK_PENALTY), listed in the PDF's
+% metadata: an open line at such a page's foot is the rule's, not a fault.
 \gdef\artadividedpages{}
 \AddToHook{shipout/before}{\ifnum\outputpenalty=1
   \xdef\artadividedpages{\artadividedpages\space\number\value{page}}\fi}
@@ -994,14 +1142,17 @@ _PAGE: Final = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<meta name="generator" content="arta-render">
 <title>{title}</title>
 <style>{css}</style>
 </head>
 <body>
+<input type="checkbox" id="t-args" class="toggle">
 <input type="checkbox" id="t-just" class="toggle">
 <header>
 <h1>{title}</h1>
 <nav>
+{nav}<label for="t-args">Arguments</label>
 <label for="t-just">Justifications</label>
 </nav>
 </header>
@@ -1013,53 +1164,178 @@ _PAGE: Final = """<!DOCTYPE html>
 """
 
 
+_SITE_EXTRA_CSS: Final = """
+.book-nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem;
+  font: 14px/1.4 var(--sans); }
+.book-nav a { color: var(--accent); text-decoration: none; border: 1px solid var(--rule);
+  border-radius: 999px; padding: .15rem .7rem; }
+.book-nav a:hover { background: var(--soft); border-color: var(--accent); }
+.book-nav-footer { display: flex; justify-content: space-between; align-items: baseline;
+  margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--rule);
+  font: 14px/1.4 var(--sans); }
+.book-nav-footer a { color: var(--accent); text-decoration: none; }
+.book-nav-footer a:hover { text-decoration: underline; }
+/* What the page says of its own check. The mark stands only where something was checked. */
+.check { margin: .8rem 0 1.4rem; color: var(--muted); font: .8em/1.5 var(--sans); }
+.check p { margin: .4rem 0; }
+.check a { color: var(--accent); text-decoration: none; }
+.check a:hover { text-decoration: underline; }
+.check > .said { color: var(--ink); }
+.check.checked > .said::before { content: "✓ "; content: "✓ " / ""; color: var(--accent); font-weight: 700; }
+.check.partly { padding-left: .8rem; border-left: 3px solid var(--tag); }
+.check.draft { padding: .4rem .85rem; border-left: 4px solid var(--unchecked-rule); background: var(--unchecked-bg); }
+.check.draft > .said { font-weight: 600; }
+.meaning > summary { cursor: pointer; color: var(--accent); }
+.record { font-size: .87em; overflow-wrap: anywhere; }
+.meaning:not([open]) + .record { display: none; }
+.cite-link { color: var(--blue); text-decoration: none; text-underline-offset: 2px; }
+.cite-link:hover { text-decoration: underline solid; }
+.cite-ext { color: var(--blue); cursor: help; }
+.cite-local { font-style: inherit; }
+.index-table { width: 100%; border-collapse: collapse; margin: .8rem 0 1.6rem;
+  font: 15px/1.45 var(--sans); }
+.index-table th, .index-table td { text-align: left; padding: .4rem .6rem;
+  border-bottom: 1px solid var(--rule); vertical-align: top; }
+.index-table th { font-weight: 600; color: var(--muted); }
+.index-table a { color: var(--accent); text-decoration: none; }
+.index-table a:hover { text-decoration: underline; }
+@page { margin: 0.75in; }
+@media print {
+  :root { --paper: white; --ink: #000; --muted: #333; --rule: #bbb; --soft: #f5f5f5;
+    --tag: #333; --tag-bg: #eee; --code: #f5f5f5; --unchecked-bg: #f0f0f0; --unchecked-rule: #555;
+    --row: 16pt; }
+  body { font-size: 11pt; background: white; color: #000; }
+  header { position: static; border-bottom: 1px solid #999; padding: 0 0 .4rem; margin-bottom: .8rem; }
+  header nav, .book-nav, .book-nav-footer, .jl, .jt, .toggle, details.src:not([open]) {
+    display: none !important; }
+  main { max-width: none; margin: 0; padding: 0; }
+  .s { padding-right: 0; }
+  .proof > :nth-last-child(2) .s { padding-right: 1.8rem; } /* the end mark's room */
+  a, .cite-link, .cite-ext { color: inherit; text-decoration: none; }
+  .check.draft, .unchecked { print-color-adjust: exact; -webkit-print-color-adjust: exact;
+    break-inside: avoid; page-break-inside: avoid; }
+  .check.draft { border: 1.5pt solid #333; border-left-width: 4pt; }
+  .meaning:not([open]) { display: none; }
+  .meaning:not([open]) + .record { display: block; }
+  .result > h2 .title { font-weight: 700; } /* a printer leaves out the band behind it */
+  h1, h2, h3, h4, .proof-head, main > .comment { break-after: avoid; page-break-after: avoid; }
+  .stmt, .standing, blockquote { break-inside: avoid; page-break-inside: avoid; }
+}
+"""
+
+
+def site_css() -> str:
+    """Additional CSS for `arta-lean render` / shared `site.render()` pages and `@media print`."""
+    return _SITE_EXTRA_CSS
+
+
 _CSS: Final = """
 /* Secondary text is the ink around it, thinned: it stays readable on whatever that ink is read on
    (WCAG AA), so nothing here is a gray of its own. */
 :root { color-scheme: light dark; --muted: color-mix(in srgb, currentColor 72%, transparent);
   --ink: #1d232b; --rule: #dde1e6; --paper: #fbfbf9; --accent: #2c5aa0;
-  --soft: #eef2f8; --tag: #8a5a00; --tag-bg: #f6ecd8; --code: #f1f3f5;
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Source Serif 4", Georgia, serif;
+  --blue: #3770b0; --band: #cfe0f3; --panel: #ebf2fa;
+  --soft: #eef2f8; --pale: color-mix(in srgb, var(--soft) 50%, var(--paper)); --tag: #8a5a00; --tag-bg: #f6ecd8;
+  --code: #f1f3f5;
+  --row: 27px; /* from one line of text to the next */
+  --column: 0ch; /* where the claim stands whose proof this is */
+  --serif: "Not Equal", "STIX Two Text", "Iowan Old Style", "Palatino Linotype", Palatino, "Source Serif 4",
+    Georgia, serif;
   --mono: "SF Mono", Menlo, "JetBrains Mono", Consolas, monospace;
   --unchecked-bg: #f2f2f2; --unchecked-rule: #808080; --sans: system-ui, sans-serif; }
 @media screen and (prefers-color-scheme: dark) { :root { --ink: #e4e7eb; --rule: #2d343d;
   --paper: #15191e; --accent: #8fb0ec; --soft: #1e2632; --tag: #e0b04a; --tag-bg: #2c2412;
+  --blue: #86b4ea; --band: #2b3f58; --panel: #1d2733;
   --code: #1d2228; --unchecked-bg: #242a31; --unchecked-rule: #9aa3ae; } }
+/* STIX Two Text has no ≠: a browser would draw it as = with a stroke beside it. The math font on the
+   reader's machine has one. */
+@font-face { font-family: "Not Equal"; src: local("STIX Two Math"), local("STIXTwoMath-Regular");
+  unicode-range: U+2260; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.6 var(--serif);
+body { margin: 0; background: var(--paper); color: var(--ink); font: 19px/var(--row) var(--serif);
   -webkit-text-size-adjust: 100%; }
 header { position: sticky; top: 0; z-index: 2; color: var(--ink); background: var(--paper);
   border-bottom: 1px solid var(--rule); padding: .5rem 1rem; display: flex; flex-wrap: wrap;
   align-items: baseline; gap: .25rem 1rem; }
 header h1 { font-size: 1rem; font-weight: 600; margin: 0; flex: 1 1 auto; }
-nav { display: flex; gap: .5rem; font: 14px/1.4 system-ui, sans-serif; }
+nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; font: 14px/1.4 system-ui, sans-serif; }
 nav label { border: 1px solid var(--rule); border-radius: 999px; padding: .15rem .7rem;
   cursor: pointer; user-select: none; color: var(--muted); }
 /* Clipping keeps the native checkboxes in the Tab order; display:none would disable keyboard
    access. Their associated visible labels carry the focus ring. */
 .toggle, .jt { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-#t-just:focus-visible ~ header label[for="t-just"], .jt:focus-visible + .jl {
-  outline: 2px solid var(--accent); outline-offset: 2px; }
-#t-just:checked ~ header label[for="t-just"] {
+#t-args:focus-visible ~ header label[for="t-args"], #t-just:focus-visible ~ header label[for="t-just"],
+.jt:focus-visible + .jl { outline: 2px solid var(--accent); outline-offset: 2px; }
+#t-args:checked ~ header label[for="t-args"], #t-just:checked ~ header label[for="t-just"] {
   background: var(--soft); color: var(--accent); border-color: var(--accent); }
 main { max-width: 44rem; margin: 0 auto; padding: 1rem 1.1rem 4rem; }
 h2 { font-size: 1.15rem; margin: 2.2rem 0 .6rem; display: flex; flex-wrap: wrap;
   align-items: baseline; gap: .2rem .8rem; }
-h2 .title { font-weight: 700; }
+/* The bar, which is higher where it is narrow, covers no place that a link leads to, and the place is marked. */
+html { scroll-padding-top: 5rem; }
+@media (max-width: 640px) { html { scroll-padding-top: 9rem; } }
+.result:target > h2, :is(.other, .standing, .command, .unchecked, .s):target {
+  background: var(--tag-bg); box-shadow: -.35rem 0 0 var(--accent); }
+/* A result stands in a box: its heading in the band, its documentation and statement in the panel. */
+.result > h2 { margin: 1.6rem 0 0; padding: 6px 15px 5px; background: var(--band);
+  border-radius: 9px 9px 0 0; font-size: 1em; line-height: 1.3; }
+.result > h2 .title { font-weight: 500; }
+.result > .doc { display: flow-root; padding: 3px 15px 0; background: var(--panel); }
 .lean-name { font: .9em var(--mono); overflow-wrap: anywhere; }
-.stmt { margin: .6rem 0 1rem 2ch; }
+/* A heading's number and title show; the heading as written, with its Lean name and any
+   citation, shows with the justifications. */
+.heading-source { display: none; font-weight: normal; }
+#t-just:checked ~ main .heading-source { display: inline; }
+.prose-table { border-collapse: collapse; margin: .5rem 0; }
+.prose-table th, .prose-table td { border: 1px solid var(--rule, #bbb); padding: .2rem .5rem; text-align: left; }
+.stmt { padding: 8px 15px 11px; background: var(--panel); border-radius: 0 0 9px 9px; }
 .stmt math { font-style: normal; }
 .stmt p { margin: 0; padding-left: 1.25em; text-indent: -1.25em; }
 .stmt ul, .standing ul { list-style: none; padding-left: 0; }
-.standing { border-left: 2px solid var(--accent); padding: .3rem .8rem; margin: 1rem 0; }
-.standing p { margin: .2rem 0; }
-.proof-head { margin: .8rem 0 .3rem; font-weight: 700; }
-.s { position: relative; margin: .35rem 0; padding-right: 1.8rem;
-  padding-left: 1.25em; text-indent: -1.25em; }
+/* A statement that is only quoted says so where its proof would stand. */
+.stmt > .quoted { margin-top: 8px; padding-left: .8em; border-left: 3px double var(--muted); color: var(--muted);
+  font: .8em/1.5 var(--sans); text-indent: 0; }
+.standing p { margin: 0; }
+/* A proof stands at the margin, under its box: its steps are written two columns in, and what has no
+   column of its own, its heading or a comment, starts where they do. */
+.proof { margin-left: -2ch; }
+:is(.proof, .steps) > :not([style*="margin-left"]) { margin-left: calc(var(--column) + 2ch); }
+.proof-head { margin: 10px 0 0; font: .82em/var(--row) var(--sans); color: var(--blue); }
+/* A little air where the proof of a case opens and closes; in print around a claim's too. */
+.proof > [style*="margin-left: 4ch"] + [style*="margin-left: 2ch"],
+.proof > [style*="margin-left: 2ch"]:has(+ [style*="margin-left: 4ch"]) { margin-top: 7px; }
+/* The proof of a claim stays closed until a click, or until a link or a search leads into it, and one button
+   opens all. Its steps stand at the columns of their source, as every row does. */
+.claim > summary { position: relative; display: block; cursor: pointer; }
+.claim > summary::-webkit-details-marker { display: none; }
+.claim > summary::before { content: ""; position: absolute; left: -.6em; top: calc(var(--row) / 2 - .25em);
+  border: .25em solid transparent; border-left: .35em solid var(--blue); }
+.claim > summary > .s { padding-right: 0; } /* no justification, so no mark for one */
+.steps { margin-left: calc(-1 * var(--column)); }
+.count { margin-left: .4em; color: var(--muted); font: .72em var(--sans); white-space: nowrap; user-select: none; }
+#t-args:checked ~ main .claim::details-content { content-visibility: visible; }
+@media screen {
+  :is(.claim[open], #t-args:checked ~ main .claim) { background: var(--pale);
+    box-shadow: -.9em 0 var(--pale), .4em 0 var(--pale); }
+  :is(.claim[open], #t-args:checked ~ main .claim) > summary { background: var(--soft);
+    box-shadow: -.9em 0 var(--soft), .4em 0 var(--soft); }
+  :is(.claim[open], #t-args:checked ~ main .claim) > summary::before { left: -.7em; margin-top: .1em;
+    border: .25em solid transparent; border-top: .35em solid var(--blue); }
+  .steps { padding-bottom: .3em; }
+  .proof > .claim > .steps { --row: 25px; font-size: .9em; line-height: var(--row); }
+}
+body:not(:has(.claim)) :is(#t-args, label[for="t-args"]) { display: none; }
+@supports not selector(::details-content) { :is(#t-args, label[for="t-args"]) { display: none; } }
+/* Paper shows every proof, and where a browser cannot open them it says how much stays closed. */
+@supports selector(::details-content) { @media print { .count, .claim > summary::before { display: none; } } }
+@media print { .claim::details-content { content-visibility: visible; }
+  .proof > .claim[style*="margin-left: 2ch"], .proof > .claim + [style*="margin-left: 2ch"] { margin-top: 7px; } }
+/* What continues a sentence hangs twice as deep as a step of a claim's own proof. */
+.s { position: relative; padding-right: 1.8rem; padding-left: 2.6em; text-indent: -2.6em; }
 .blk { margin-top: .2rem; margin-bottom: .5rem; }
 .calculation { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr);
-  max-width: 100%; margin: .35rem 0; align-items: baseline; column-gap: .3em;
+  max-width: 100%; align-items: baseline; column-gap: .3em;
   container-type: inline-size; }
 .calc-row { display: contents; }
 .calc-right { min-width: 0; }
@@ -1069,14 +1345,20 @@ h2 .title { font-weight: 700; }
    across the calculation's whole width, so a left side that wraps only in its column rose over
    the line above. Its width is therefore its column's own, fit-content(45%), stated against the
    calculation (`cqw`), and it breaks into the same lines in both layouts. */
-.calc-lhs { display: inline-block; max-width: 45cqw; min-width: min-content;
-  padding-left: 1.25em; text-indent: -1.25em; }
-.calc-right .s { margin: 0; }
+.calc-lhs { display: inline-block; max-width: 45cqw; min-width: min-content; }
 .proof-line .txt { white-space: pre-wrap; }
-.qed { text-align: right; margin: .2rem 0 0; }
+/* The end mark stands on the proof's last line when that is a sentence, which leaves it room, and no
+   justification is open. On a phone it has a line of its own. */
+.qed { text-align: right; margin: 0; color: var(--blue); }
+@media (min-width: 640px) { :is(.proof-line, .calculation) + .qed { margin-top: calc(-1 * var(--row)); }
+  #t-just:checked ~ main .qed, .proof:has(.s .jt:checked) > .qed { margin-top: 0; } }
+/* No mark at rest: it comes when its sentence is pointed at or focused, and stays, faint, where
+   nothing can point. */
 .jl { position: absolute; right: 0; top: .05rem; width: 1.4rem; text-align: center;
-  color: var(--muted); cursor: pointer; font: 13px/1.6 var(--mono); border-radius: 4px;
-  user-select: none; text-indent: 0; }
+  color: var(--blue); cursor: pointer; font: 13px/1.6 var(--mono); border-radius: 4px;
+  user-select: none; text-indent: 0; opacity: 0; }
+.s:hover > .jl, .jt:focus-visible + .jl, .jt:checked + .jl { opacity: 1; }
+@media (hover: none) { .jl { opacity: .45; } }
 .jl:hover, .jt:checked + .jl { color: var(--accent); background: var(--soft); }
 .just { display: none; margin: .3rem 0 .5rem; padding: .5rem .7rem; background: var(--code);
   border-radius: 6px; font: 12.5px/1.45 var(--mono); white-space: pre-wrap; overflow-x: auto;
@@ -1087,15 +1369,20 @@ h2 .title { font-weight: 700; }
   font-family: var(--sans); font-style: normal; border-left: 3px solid var(--unchecked-rule);
   background: var(--unchecked-bg); overflow-wrap: anywhere; text-indent: 0; }
 .unchecked-tag { display: block; font: 700 .65rem/1.4 var(--sans); letter-spacing: .04em; }
-/* The author's comments: quiet, and in grayscale still not the mathematics. */
-.comment { margin: .3rem 0; padding-left: .6em; border-left: 1px solid var(--muted);
-  color: var(--muted); font: .82em/1.45 var(--sans); overflow-wrap: anywhere; text-indent: 0; }
-.comment p { margin: .2rem 0; }
+/* The author's comments: quiet, and in grayscale still not the mathematics. One between results
+   stands over the result it introduces, one beside the standing conventions reads on with them. */
+.comment { margin: .3rem 0; color: var(--muted); font: italic 1em/var(--row) var(--serif);
+  overflow-wrap: anywhere; text-indent: 0; }
+.comment p { margin: 0; }
+main > .comment { margin: 1.9rem 0 .5rem; }
+main > .comment + .comment { margin-top: -.5rem; }
+main > .comment + .result > h2 { margin-top: 0; }
+main > .standing + .comment, main > .comment:has(+ .standing) { margin: 0; }
 .comment > .unchecked-tag { display: inline; }
 .comment-inline { display: inline-block; max-width: 100%; margin: .1rem 0; vertical-align: baseline;
   white-space: normal; }
-.comment-math { margin: 0; padding: 0 .3em; font-family: var(--sans); }
-.prose p, .doc p { margin: .6rem 0; }
+.comment-math { margin: 0; padding: 0 .3em; }
+.prose p { margin: .6rem 0; }
 .prose h2, .prose h3, .prose h4, .prose h5 { display: block; margin: 2.2rem 0 .5rem; line-height: 1.25; }
 .prose h2 { font-size: 1.6rem; }
 .prose h3 { font-size: 1.45rem; }
@@ -1115,6 +1402,10 @@ code.lean { font: .82em var(--mono); color: var(--ink); background: var(--code);
   padding: 0 .25rem; white-space: pre-wrap; }
 .lean-fallback { font: .9em var(--mono); white-space: pre-wrap;
   overflow-wrap: anywhere; }
+/* The program's own rows, the setup and each result's source, show with the justifications. A
+   declaration written in Lean keeps its row: its name stands nowhere else on the page. */
+.setup, .result > details.src { display: none; }
+#t-just:checked ~ main :is(.setup, .result > details.src) { display: block; }
 details.src { margin: 1rem 0 0; font: 13px system-ui, sans-serif; color: var(--muted); }
 details.src summary { cursor: pointer; }
 details.src pre { font: 12px/1.45 var(--mono); background: var(--code); padding: .6rem .8rem;
@@ -1122,5 +1413,4 @@ details.src pre { font: 12px/1.45 var(--mono); background: var(--code); padding:
 section.other { margin: 1rem 0; }
 @media print { :root { --paper: white; }
   .unchecked { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
-math { font-size: 1.05em; }
 """

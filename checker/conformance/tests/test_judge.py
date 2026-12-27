@@ -248,16 +248,16 @@ class Judge(unittest.TestCase):
             frozenset({"after_unclosed_list", "after_unclosed_bq", "outer", "active_after_all"}),
         )
 
-    def test_defined_footnotes_matches_all_94_shipped_labels(self) -> None:
+    def test_defined_footnotes_matches_all_97_shipped_labels(self) -> None:
         definition = ROOT.parent.parent / "docs/definition"
         expected: dict[str, frozenset[str]] = {
             "1-introduction.md": frozenset({"preview"}),
             "2-concrete-syntax.md": frozenset({
-                "bare", "characters", "layout", "numerals", "period", "spelling",
+                "bare", "characters", "layout", "numerals", "period", "spacing", "spelling",
                 "suchthat-column", "tabs",
             }),
-            "3-abstract-syntax.md": frozenset({"fresh-names"}),
-            "4-formulas.md": frozenset({"admissible", "ambiguity"}),
+            "3-abstract-syntax.md": frozenset({"fact-names"}),
+            "4-formulas.md": frozenset({"admissible", "ambiguity", "proof-arguments"}),
             "5-sentences.md": frozenset({
                 "choose-obligation", "closer-credit", "local-credit", "rule-constants",
             }),
@@ -267,29 +267,30 @@ class Judge(unittest.TestCase):
                 "desired-result", "each-choice-binder", "equation", "formula", "further-forms",
                 "groups", "induction", "leads", "let-forms", "names", "naming-binders",
                 "negation", "no-hypothesis", "operations", "parts", "reason-words", "reasons",
-                "renaming", "simp", "split-parts", "strong", "suchthat", "suppositions",
-                "symmetry", "tactics", "take", "terms", "typed", "undefined-forms",
-                "unused-claims", "word-claims",
+                "simp", "split-parts", "strong", "suppositions", "symmetry", "tactics", "take",
+                "terms", "typed", "undefined-forms", "unused-claims", "word-claims",
             }),
             "7-books-and-modules.md": frozenset({
                 "applications", "book", "cited-parts", "clauses", "definitions", "directives",
-                "headings", "holes", "imports", "items", "kinds", "numbers", "order", "preamble",
-                "prose-false", "scope", "scope-cache", "scope-irreducible", "scope-names",
+                "external-chunks", "headings", "holes", "imports", "items", "kinds", "numbers",
+                "order", "preamble", "prose-false", "scope", "scope-irreducible", "scope-names",
                 "scopes", "standing",
             }),
-            "8-checking.md": frozenset({"arta-lean", "kernel", "preview", "qualified"}),
+            "8-checking.md": frozenset({
+                "arta-lean", "kernel", "occurrence", "preview", "qualified", "statement-page",
+            }),
             "9-soundness.md": frozenset(),
             "A-full-grammar.md": frozenset({
                 "capitals", "ellipsis", "endings", "meanings", "reserved", "symbols",
             }),
             "B-vocabulary-and-notation.md": frozenset({"consequence", "nouns", "rows", "trans"}),
             "C-host-assumptions.md": frozenset(),
-            "D-auxiliary-definitions.md": frozenset(),
+            "D-auxiliary-definitions.md": frozenset({"closers"}),
             "E-planned-language.md": frozenset(),
         }
         shipped_chapters = {path.name for path in definition.glob("*.md")}
         self.assertEqual(shipped_chapters, set(expected))
-        self.assertEqual(sum(len(labels) for labels in expected.values()), 94)
+        self.assertEqual(sum(len(labels) for labels in expected.values()), 97)
         for chapter, labels in expected.items():
             with self.subTest(chapter=chapter):
                 text = (definition / chapter).read_text(encoding="utf-8")

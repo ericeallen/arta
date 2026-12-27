@@ -1,4 +1,5 @@
 import ArtaReader.Modes
+import ArtaReader.SkippedKernel
 
 /-!
 # A module's phase, checked
@@ -49,7 +50,7 @@ again. -/
 def refuseTheoremInDefinitions : CommandElab := fun stx => do
   quietTacticLintersWhileAdmitted
   unless ← reportTheoremsInDefinitions #[stx] do throwUnsupportedSyntax
-  elabDeclaration stx
+  elabUnlessSkipped elabDeclaration stx
 
 open Elab Command in
 /-- A `mutual` block's theorems, as `refuseTheoremInDefinitions` refuses a theorem's. -/
@@ -57,7 +58,7 @@ open Elab Command in
 def refuseMutualTheoremInDefinitions : CommandElab := fun stx => do
   quietTacticLintersWhileAdmitted
   unless ← reportTheoremsInDefinitions stx[1].getArgs do throwUnsupportedSyntax
-  elabMutual stx
+  elabUnlessSkipped elabMutual stx
 
 /-- While obligations are admitted, in phase `statements` or with `arta.admitObligations`
 (`admitsObligations`), no admitted obligation uses a hypothesis, so Lean's unused-variables

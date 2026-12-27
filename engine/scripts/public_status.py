@@ -529,8 +529,8 @@ def status(run: Measurement, inventory: dict[str, Coverage], summary: str, featu
     lines.extend(("", "## Known limits", "",
                   f"{lean_checks} Checking a mathematical export "
                   "alone leaves the written sentences and their citations unchecked.", "",
-                  "The Host laws are assumptions about Lean. As published they contradict one another, and the repair "
-                  "is planned for v0.4.3. No verdict rests on them: a kernel checks every accepted proof.", ""))
+                  "The Host laws are assumptions about Lean. An example meets them all. Whether Lean does is open. "
+                  "No verdict rests on them: a kernel checks every accepted proof.", ""))
     return "\n".join(lines)
 
 

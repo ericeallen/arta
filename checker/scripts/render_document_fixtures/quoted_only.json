@@ -1,0 +1,886 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 17,
+    "start": 0
+   },
+   "text": "import ArtaReader"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 19,
+    "start": 17
+   },
+   "text": "\n\n"
+  },
+  {
+   "inline": [
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 22,
+      "start": 19
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 99,
+      "start": 22
+     }
+    },
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 101,
+      "start": 99
+     }
+    }
+   ],
+   "kind": "moduleDoc",
+   "span": {
+    "end": 101,
+    "start": 19
+   },
+   "text": "/-! A definition and two theorems, both quoted: nothing on this page is proved. -/"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 103,
+    "start": 101
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 5,
+   "span": {
+    "end": 123,
+    "start": 103
+   },
+   "text": "namespace QuotedOnly"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 125,
+    "start": 123
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 7,
+   "span": {
+    "end": 134,
+    "start": 125
+   },
+   "text": "arta_book"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 136,
+    "start": 134
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "QuotedOnly-Pairs",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "definition",
+    "fullName": "QuotedOnly.Pairs",
+    "line": 9,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "QuotedOnly.Pairs",
+     "Pairs"
+    ],
+    "shortName": "Pairs",
+    "title": "pairs of numbers"
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 171,
+        "start": 136
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Definition",
+     "span": {
+      "end": 171,
+      "start": 136
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 174,
+      "start": 171
+     }
+    },
+    {
+     "clauseKind": "definitionBody",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 181,
+        "start": 174
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "pattern",
+       "span": {
+        "end": 186,
+        "start": 181
+       },
+       "tree": {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "Pairs",
+        "quoted": false,
+        "span": {
+         "end": 186,
+         "start": 181
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 189,
+        "start": 186
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 201,
+        "start": 189
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "openDelim",
+          "span": {
+           "end": 190,
+           "start": 189
+          }
+         },
+         {
+          "children": [
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "Nat",
+            "quoted": false,
+            "span": {
+             "end": 193,
+             "start": 190
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 194,
+             "start": 193
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": 35,
+            "role": "infixOp",
+            "span": {
+             "end": 196,
+             "start": 194
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 197,
+             "start": 196
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "Nat",
+            "quoted": false,
+            "span": {
+             "end": 200,
+             "start": 197
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "infix",
+          "op": "×",
+          "prec": 35,
+          "span": {
+           "end": 200,
+           "start": 190
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "closeDelim",
+          "span": {
+           "end": 201,
+           "start": 200
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "paren",
+        "op": null,
+        "prec": null,
+        "span": {
+         "end": 201,
+         "start": 189
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 201,
+      "start": 174
+     }
+    }
+   ],
+   "span": {
+    "end": 201,
+    "start": 136
+   },
+   "text": "Definition Pairs (pairs of numbers)\n  Define Pairs = (Nat × Nat)"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 203,
+    "start": 201
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "QuotedOnly-recalled",
+    "citedPremise": {
+     "item": "Line 5",
+     "source": "BookX"
+    },
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "QuotedOnly.recalled",
+    "line": 12,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "QuotedOnly.recalled",
+     "recalled"
+    ],
+    "shortName": "recalled",
+    "title": "The first theorem"
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 239,
+        "start": 203
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 239,
+      "start": 203
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 240,
+      "start": 239
+     }
+    },
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 262,
+        "start": 240
+       }
+      }
+     ],
+     "kind": "headingCitation",
+     "span": {
+      "end": 262,
+      "start": 240
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 265,
+      "start": 262
+     }
+    },
+    {
+     "clauseKind": "preamble",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 269,
+        "start": 265
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "binder",
+       "span": {
+        "end": 278,
+        "start": 269
+       },
+       "tree": {
+        "children": [
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 270,
+           "start": 269
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 271,
+           "start": 270
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 274,
+           "start": 271
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 275,
+           "start": 274
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "Nat",
+          "quoted": false,
+          "span": {
+           "end": 278,
+           "start": 275
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "∈",
+        "prec": 50,
+        "span": {
+         "end": 278,
+         "start": 269
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 278,
+      "start": 265
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 281,
+      "start": 278
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 286,
+        "start": 281
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 291,
+        "start": 286
+       },
+       "tree": {
+        "children": [
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 287,
+           "start": 286
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 288,
+           "start": 287
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 289,
+           "start": 288
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 290,
+           "start": 289
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 291,
+           "start": 290
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 291,
+         "start": 286
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 291,
+      "start": 281
+     }
+    }
+   ],
+   "span": {
+    "end": 291,
+    "start": 203
+   },
+   "text": "Theorem recalled (The first theorem) (cited: BookX, Line 5)\n  Let n ∈ Nat\n  Then n = n"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 293,
+    "start": 291
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "QuotedOnly-recalled_too",
+    "citedPremise": {
+     "item": "Line 9",
+     "source": "BookY"
+    },
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "QuotedOnly.recalled_too",
+    "line": 16,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "QuotedOnly.recalled_too",
+     "recalled_too"
+    ],
+    "shortName": "recalled_too",
+    "title": "The second theorem"
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 334,
+        "start": 293
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 334,
+      "start": 293
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 335,
+      "start": 334
+     }
+    },
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 357,
+        "start": 335
+       }
+      }
+     ],
+     "kind": "headingCitation",
+     "span": {
+      "end": 357,
+      "start": 335
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 360,
+      "start": 357
+     }
+    },
+    {
+     "clauseKind": "preamble",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 364,
+        "start": 360
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "binder",
+       "span": {
+        "end": 373,
+        "start": 364
+       },
+       "tree": {
+        "children": [
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 365,
+           "start": 364
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 366,
+           "start": 365
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 369,
+           "start": 366
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 370,
+           "start": 369
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "Nat",
+          "quoted": false,
+          "span": {
+           "end": 373,
+           "start": 370
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "∈",
+        "prec": 50,
+        "span": {
+         "end": 373,
+         "start": 364
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 373,
+      "start": 360
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 376,
+      "start": 373
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 381,
+        "start": 376
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 390,
+        "start": 381
+       },
+       "tree": {
+        "children": [
+         {
+          "children": [
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "n",
+            "quoted": false,
+            "span": {
+             "end": 382,
+             "start": 381
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 383,
+             "start": 382
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": 65,
+            "role": "infixOp",
+            "span": {
+             "end": 384,
+             "start": 383
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 385,
+             "start": 384
+            }
+           },
+           {
+            "kind": "num",
+            "span": {
+             "end": 386,
+             "start": 385
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "infix",
+          "op": "+",
+          "prec": 65,
+          "span": {
+           "end": 386,
+           "start": 381
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 387,
+           "start": 386
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 388,
+           "start": 387
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 389,
+           "start": 388
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 390,
+           "start": 389
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 390,
+         "start": 381
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 390,
+      "start": 376
+     }
+    }
+   ],
+   "span": {
+    "end": 390,
+    "start": 293
+   },
+   "text": "Theorem recalled_too (The second theorem) (cited: BookY, Line 9)\n  Let n ∈ Nat\n  Then n + 0 = n"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 392,
+    "start": 390
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 20,
+   "span": {
+    "end": 406,
+    "start": 392
+   },
+   "text": "end QuotedOnly"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 407,
+    "start": 406
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "QuotedOnly",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 407,
+ "sourceLabel": "quoted_only.lean",
+ "sourceSha256": "b0fa6f277ac20bd7b83a16735a618aea68bb2ea6672f6efd7e35c3be0b04f08a"
+}

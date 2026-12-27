@@ -141,7 +141,7 @@ Proof
         := by simp only [← gateRepair.2.2.1]; exact gateRepair.2.2.2
       By gateRepair, values and gateWitness_unique, j = w i, and call this chosenGate
         := gateWitness_unique (T := T) (label := A.label) (F := F) (q := q) (x := x) (i := i) (j := j) gateRepair.1 gateRepair.2.1 values.1
-      We consider the cases of i ∈ SC
+      We consider the cases i ∈ SC and i ∉ SC
       Case i ∈ SC
         By values, F (gateIndex q) (flip (recursiveChild x j (A.label i j)) {a}) ≠
             F (gateIndex q) (recursiveChild x j (A.label i j))

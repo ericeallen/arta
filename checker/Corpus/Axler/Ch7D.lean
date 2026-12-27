@@ -13,8 +13,8 @@ namespace Corpus.Axler
 arta_book source Axler2024
 
 Throughout, let F be ℝ or ℂ
--- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
--- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
+-- LADR 1.1, p. 2: "we think of 𝐑 as a subset of 𝐂";
+-- with 1.6, p. 4: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
 Throughout, we think of ℝ as a subfield of F
 Throughout, let V be an inner product space over F
 Throughout, let W be an inner product space over F
@@ -310,7 +310,7 @@ Proof
     We claim that ∀ i : Fin n, e j i ⋅ star (e k i) =
         if i = j then star (e k j) else 0
       Let i ∈ Fin n
-      We consider the cases of i = j
+      We consider the cases i = j and i ≠ j
       Case i = j
         By the definitions of e, col and identity_matrix, e j i ⋅ star (e k i) = star (e k j)
           := by simp only [e_def, col, identity_matrix, ‹i = j›, ite_true]; ring
@@ -322,7 +322,7 @@ Proof
       := by
         rw [← Arta.Almanac.FiniteSums.sum_single j (star (e k j))]
         exact Arta.Almanac.FiniteSums.sum_equal (S := Finset.univ) (fun i _ ↦ this i)
-    We consider the cases of j = k
+    We consider the cases j = k and j ≠ k
     Case j = k
       Then InnerProductSpace.inner_product (self := euclideanInnerSpace n) (e j) (e k) = 1 using conjugate_one
         := by
@@ -369,7 +369,7 @@ Proof
   We have InnerProductSpace.inner_product (self := euclideanInnerSpace n) (d j) (d k) = star (InnerProductSpace.inner_product (self := euclideanInnerSpace n) (e j) (e k))
       using conjugate_sum
     := by rw [this]; exact (conjugate_sum (fun i ↦ e j i ⋅ star (e k i))).symm
-  We consider the cases of j = k
+  We consider the cases j = k and j ≠ k
   Case j = k
     Then InnerProductSpace.inner_product (self := euclideanInnerSpace n) (d j) (d k) = 1
         using conjugate_one
@@ -638,7 +638,7 @@ Proof
   We have ⟪a j • e j, a k • e k⟫ = a j ⋅ star (a k) ⋅ ⟪e j, e k⟫
       using inner_scale_left and inner_scale_right
     := by rw [inner_scale_left, inner_scale_right]; ring
-  We consider the cases of j = k
+  We consider the cases j = k and j ≠ k
   Case j = k
     We have ‖a k‖ = 1
       := ‹∀ k, ‖a k‖ = 1› k
@@ -1093,7 +1093,7 @@ Theorem orthonormal_combination_coefficient
 Proof
   We claim that ∀ k, a k ⋅ ⟪e k, e j⟫ = if k = j then a j else 0
     Let k ∈ Fin n
-    We consider the cases of k = j
+    We consider the cases k = j and k ≠ j
     Case k = j
       Then a k ⋅ ⟪e k, e j⟫ = a j
         := by rw [this, ‹IsOrthonormal e› j j, ite_eq_left rfl]; ring
@@ -1119,7 +1119,7 @@ Proof
     := ‹v ∈ span (upTo e k)›
   We claim that ∀ i, a i ⋅ ⟪upTo e k i, e j⟫ = 0
     Let i ∈ Fin n
-    We consider the cases of i ≤ k
+    We consider the cases i ≤ k and ¬ i ≤ k
     Case i ≤ k
       We have i ≠ j
         := by omega
@@ -1641,7 +1641,7 @@ Proof of the converse
       rfl T).1.mpr this
   We claim that ∀ v : V, im ⟪T v, v⟫ = 0 ∧ 0 ≤ re ⟪T v, v⟫
     Let v ∈ V
-    We consider the cases of v = 0
+    We consider the cases v = 0 and v ≠ 0
     Case v = 0
       Then im ⟪T v, v⟫ = 0 ∧ 0 ≤ re ⟪T v, v⟫
           using 6.6, imaginary_part_zero and real_part_zero
@@ -1962,7 +1962,7 @@ Proof
         im (InnerProductSpace.inner_product (self := euclideanInnerSpace n) (T v) v) = 0 ∧
           0 ≤ re (InnerProductSpace.inner_product (self := euclideanInnerSpace n) (T v) v))
       Let v ∈ Fin n → F
-      We consider the cases of v = 0
+      We consider the cases v = 0 and v ≠ 0
       Case v = 0
         We have InnerProductSpace.inner_product (self := euclideanInnerSpace n) (T v) v = 0 using 6.6
           := by rw [this, inner_basic.2.2.1]

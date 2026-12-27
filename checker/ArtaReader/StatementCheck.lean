@@ -27,7 +27,8 @@ that reading, in two parts:
 
 What is shared with the elaborator is the grammar: the node kinds of `ArtaReader.Preamble`'s syntax
 and the positions of their children, and the meaning of the words in formulas, which every reader
-of a formula shares. Lean's own `satisfies_binder_pred%` reads a binder predicate.
+of a formula shares. `satisfies_binder_pred%` reads a binder predicate, before its variable is bound
+(`ArtaReader.Bounds`).
 -/
 
 namespace Arta.StatementCheck
@@ -55,8 +56,8 @@ def bindingParts (names : Array Ident) (stated? : Option Syntax) : Array Part :=
 /-- The parts of a `Let`'s items (`Preamble.Item`), as the validator reads them. -/
 def itemParts (items : Array Preamble.Item) : Array Part :=
   items.map fun
-    | .typed x type? => .variable x (type?.map (·.raw))
-    | .predicate x pred => .predicate x pred
+    | .typed x type? _ => .variable x (type?.map (·.raw))
+    | .predicate x pred _ => .predicate x pred
     | .supposed p name? => .hypothesis p (name?.map (·.getId))
     | .noted fact => .noted fact
 
@@ -70,7 +71,7 @@ def partsOf (body : Syntax) : TermElabM (Array Part) :=
       let binders := sentence[1]
       let groups ← (Binders.groupsOf binders).flatMapM fun g => do
         match g.domain with
-        | .noun .. => return itemParts (← Preamble.groupItems g)
+        | .noun .. => return itemParts (← Preamble.groupItems binders g)
         | _ =>
           let (names, stated?) := Preamble.bindingParts g.ref
           return bindingParts names stated?
@@ -92,8 +93,8 @@ def rangeType? (pred : Syntax) : TermElabM (Option Expr) := do
   let relation := pred[0].getAtomVal.trimAscii.toString
   unless relation == "∈" || relation == "⊆" do return none
   let saved ← saveState
-  let type? ← try
-      let t ← instantiateMVars (← withSynthesize (withoutErrToSorry (elabTerm pred[1] none)))
+  let type? ← Unanswered.trial? do
+      let t ← instantiateMVars (← withSynthesize (elabTerm pred[1] none))
       let type ← whnfR (← inferType t)
       if type.isSort then pure (some t)
       else
@@ -103,12 +104,11 @@ def rangeType? (pred : Syntax) : TermElabM (Option Expr) := do
           let membership := mkApp2 (← mkConstWithFreshMVarLevels ``Membership) element type
           return (← synthInstance? membership).isSome
         pure (if collection then none else some carrier)
-    catch _ => pure none
-  match type? with
+  match type?.join with
   | none => saved.restore (restoreInfo := true); return none
   | some t =>
     if relation == "∈" then return some t
-    return some (← instantiateMVars (← withSynthesize (elabType (← `($(mkIdent `Set) $(⟨pred[1]⟩))))))
+    return some (← instantiateMVars (← withSynthesize (elabType (← `($(mkCIdent `Set) $(⟨pred[1]⟩))))))
 
 /-- `p` elaborated as a proposition here. -/
 def elabProp (p : Syntax) : TermElabM Expr := do
@@ -367,7 +367,7 @@ def check (body : Syntax) (type : Expr) (sections : Array Expr) (uids : Array Na
     return #[problem]
   let (stated, count) ← try statementType body
     catch e =>
-      ResourceLimit.rethrow e
+      Unanswered.rethrow e
       return #[(body, m!"the validator could not read the statement: {e.toMessageData}")]
   -- The theorem's leading parameters beyond the statement's are the section variables it
   -- includes, by name, in the section's order: anonymous instance variables, `[Field F]

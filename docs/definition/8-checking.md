@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 *Normative. This chapter is not yet mechanized: the metatheory has no model of a check, and the
 chapter is written by hand. It was checked against the public check, `arta check`, of the engine at
-private commit e739a5fbb, and the footnotes record most of the differences found so far.*
+private commit e739a5fbb, and the footnotes record nearly all the differences found so far.*
 
 A check decides one theorem. `arta check` reads the theorem's statement and a proof. It checks the
 proof against this Definition, has the kernel replay the term the proof assembles, and reports
@@ -108,7 +108,7 @@ verdict's status. The record states:
 
 1. the verdict, as its label (`verdict`) and status (`exitCode`), and for a check that stopped, the
    stage (`stage`), the cause (`cause`), and the place in an input at which the stage observed the
-   defect, when it observed one (`occurrence`);
+   defect, when it observed one (`occurrence`);[^occurrence]
 2. the theorem (`target`), the tier requested and the tier achieved (`requestedTier`,
    `achievedTier`), whether its book is a statement book (`statementBook`), and what the acceptance
    assumes (`holes`, `conjectures`, `assumedImports`);
@@ -136,13 +136,12 @@ check are trusted, each for something different.
    reader's reading of the statement. H6 promises that the reading is well typed, not that it is the
    one the author meant. A misreading yields a challenge that the kernel checks faithfully and that
    is the wrong theorem.
-3. *The checker of Chapter 5*, for the text. By Theorem T1⁺ a derivation's term has its goal as its
-   type, so the kernel's acceptance does not depend on the checker. For Lean that is not proved yet
-   ([Chapter 9, §9.4](9-soundness.md#94-what-the-theorems-rest-on)), but the kernel checks the term
-   in any case. What depends on the checker is the claim that the text is a proof: that each
-   sentence's position has its stated type, meets its reason and confines its closers, as Theorem T2
-   says. A checker that accepted text with no derivation would still pass the kernel whenever its
-   term was well typed, and the check would then call a text a proof that this Definition refuses.
+3. *The checker of Chapter 5*, for the text. Under the hypotheses of Chapter 9, Theorem T1⁺ gives
+   the assembled term its goal as its type in the verifier. The kernel checks the term independently
+   and can refuse it (§9.4). The checker is trusted to establish that the text has a derivation.
+   Theorem T2 then locates each typed subterm, accounts for reasons and bounds the uses of closers.
+   A faulty checker could supply a term the kernel accepts for a text with no derivation.
+   The check would then call a text a proof that this Definition refuses.
 4. *The translation of Chapter 6*, for what each sentence says. The checker derives the core proof
    that the translation gives. A wrong translation proves, sentence by sentence, something other
    than what the text says, though its term may still prove the theorem.
@@ -158,7 +157,7 @@ A check decides that a proof proves the challenge. It does not decide the follow
 1. *Statement fidelity*: whether the statement says what its source says. No rule can decide it. The
    statement page shows the statement, its reading and what it assumes, so that a person can. When a
    page's heading differs from the heading its source prints, as registered with the check, the page
-   says that the heading is reworded and prints the source's form beside it.
+   says that the heading is reworded and prints the source's form beside it.[^statement-page]
 2. *The meant reading*: whether the reader's reading is the one the author meant. Chapter 4 states
    what H6 leaves open.
 3. *The theorem's assumptions*: an acceptance relative to holes, or of a statement book, does not
@@ -173,22 +172,36 @@ A check decides that a proof proves the challenge. It does not decide the follow
 [^arta-lean]: Known nonconformance: Arta Lean calls the last two verdicts `defective` and
     `unsupported`, and has a fourth, `inconclusive`, with status 3, for a limit that it reaches or a
     fault of its own. It calls a book that rests on cited results plainly `accepted`, and lists
-    them. It writes a record only with `--json`, and has no `--require-unconditional`. Some texts
-    whose form it does not support are `defective`, such as `Take x = t` in a book and `Clearly` in
-    a manuscript. So is a statement that may hold only by a junk value, even a true one, such as
-    `n - m = n - m + 0` over ℕ, where a difference stops at 0.
+    them. It writes a record only with `--json`, and has no `--require-unconditional`. A book whose
+    form it does not support, such as `Take x = t`, is `defective`. So is a statement that may hold
+    only by a junk value, even a true one, such as `n - m = n - m + 0` over ℕ, where a difference
+    stops at 0. Two parts of a statement that supply each other's condition are an exception
+    ([known issues](../../checker/README.md#known-issues)): for x ≤ 2 it accepts
+    `x - 1 = 0 ∨ x - 2 = 0`.
 
 [^qualified]: Known nonconformance under [Chapter 8, §8.1](#81-verdicts). The engine at e739a5fbb checks only the
     theorems registered with its installation, all from Axler's book. No registered page has an
     import, a hole or a conjecture. The engine refuses a page that adds one. Chapter 7 permits all
     three, so a conforming check that cannot handle the addition gives no verdict. The engine
-    completes every check by replay, and its only acceptance is `accepted`.
+    completes every check by replay, and its only acceptance is `accepted`. The engine at 4b03e0464
+    also refuses in some other cases that call for no verdict: a formula with ∃!, `if` or
+    `there exists`; a page of more than 65,536 bytes; an export whose format is not 3.1.0; an export
+    that one of its checkers declines; and an export that a full disk cut short.
 
 [^preview]: Known nonconformance: the engine at e739a5fbb refuses `--proof` at the stage arguments,
     with the cause "proof text is not supported in this preview; use --export", and it checks only
     the theorems registered with its installation: it refuses any other theorem at the stage target,
-    as unregistered. For a registered theorem it takes the challenge from the registration, and it
-    refuses a statement whose reading differs from the registered one.
+    as unregistered. If the engine at 4b03e0464 cannot read that theorem's page, it gives no verdict
+    instead. It also refuses a registered theorem under another number or title. For a registered
+    theorem it takes the challenge from the registration, and it refuses a statement whose reading
+    differs from the registered one. The engine at 4b03e0464 accepts an export only if the export
+    holds every declaration of the registered challenge and of the kernel's foundation, used by the
+    proof or not, each with the same record, and adds none under a reserved name, such as one that
+    begins with `Corpus.Axler`. No export made from the published corpus passes, because the
+    registration rests on an earlier version of Mathlib.
+
+[^occurrence]: Known nonconformance: `occurrence` is always `null` in the records of the engine at
+    4b03e0464. Where the reader knows the byte, `cause` gives it.
 
 [^kernel]: At e739a5fbb the kernel is the installed `arta-kernel`. Con-agua checks every declaration
     of the export, and a verified checker, con-ron or, in the alternative profile, con-leche, checks
@@ -197,3 +210,8 @@ A check decides that a proof proves the challenge. It does not decide the follow
     that the assembled theorem reaches every sentence's justification. A disagreement between the
     checkers refuses. The foundation is 45 roots of the pinned Lean distribution, among them the
     three permitted axioms `propext`, `Classical.choice` and `Quot.sound`.
+
+[^statement-page]: Known nonconformance: the page of the engine at 4b03e0464 shows no reading of the
+    statement. Where the heading differs from the printed one, the page says that the kernel
+    compared the two; the engine's reader compared them. The page prints the label of a part as the
+    author wrote it, and nothing compares that label with the source's.

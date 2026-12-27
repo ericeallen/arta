@@ -31,9 +31,12 @@ elab "#extension_failure_controls" : command => liftTermElabM do
     captureRetryFailure false (fuzzRecords "failure-control" context proof truth truth native)
 
 #extension_failure_controls
+
 /-- Pin the verdicts of the new mutation families through the public fuzzer.
 The two occurrences of id share a vector, and a fresh let wraps a legal leaf
-in a term whose type is unchanged and whose artifact identity differs. -/
+in a term whose type is unchanged and whose artifact identity differs. A record
+that no judgment uses is refused by the artifact checker alone, so the fuzzer
+notices a checker that overlooks one. -/
 elab "#record_mutation_families" : command => liftTermElabM do
   let env ← getEnv
   let sig ← Lean.ofExcept <| closure env {``Eq, ``Eq.refl, ``id, ``Nat.zero}
@@ -54,9 +57,21 @@ elab "#record_mutation_families" : command => liftTermElabM do
     (e.getObjValAs? String "mutant").toOption.any (·.startsWith description) &&
       (e.getObjValAs? String "verdict").toOption.any (·.startsWith verdict)
   for (description, verdict) in [("coordinated ", "record refused"),
-      ("leaf[0] <- fresh let", "artifact identity refused"), ("additional fresh leaf", "record refused")] do
+      ("leaf[0] <- fresh let", "artifact identity refused"), ("additional fresh leaf", "record refused"),
+      ("additional constant instance", "record refused"), ("additional reading", "record refused")] do
     unless has description verdict do logError m!"missing mutation family or verdict: {description} / {verdict}"
-  logInfo "FUZZER_FAMILIES: coordinated vectors, fresh same-typed term and unused leaf checked"
+  logInfo "FUZZER_FAMILIES: coordinated vectors, fresh same-typed term and unused records checked"
+  let overlooking : List (String × RecordFuzzer.ArtifactChecker) := [
+    ("fresh leaf", fun c =>
+      checkArtifact {c with leaves := c.leaves.extract 0 frozen.leaves.size}),
+    ("constant instance", fun c => checkArtifact {c with
+      constantInstances := c.constantInstances.extract 0 frozen.constantInstances.size}),
+    ("reading", fun c => checkArtifact {c with
+      readingInstances := c.readingInstances.extract 0 frozen.readingInstances.size})]
+  for (record, check) in overlooking do
+    requireFatal s!"overlooked-{record}"
+      s!"record fuzzer: the checker accepted a record that nothing uses: {name}: additional {record}" <|
+      captureRetryFailure false (fuzzRecords name frozen proof goal goal value (check := check))
 
 #record_mutation_families
 

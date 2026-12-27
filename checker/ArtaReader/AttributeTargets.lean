@@ -20,7 +20,7 @@ def commandWords : List String :=
 
 /-- Why `attribute` may not take `word`, the word it read from a heading, as a name. -/
 def headingReadAsName (word : String) : MessageData :=
-  m!"`{word}` begins a ArtaReader heading, but `attribute` reads every name after it as one more to \
+  m!"`{word}` begins an ArtaReader heading, but `attribute` reads every name after it as one more to \
     mark, up to a Lean keyword, and `{word}` is not reserved. Nothing is marked and this heading \
     is not read, which any error just after this one follows from. Write the `attribute` line \
     where a Lean command follows it, such as `section`, `open` or `end`, or give the heading after \

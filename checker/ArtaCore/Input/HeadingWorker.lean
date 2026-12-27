@@ -1,4 +1,5 @@
 import ArtaCore.Input.NativeHeading
+import ArtaReader.Cache
 
 /-! One native frontend per compiled chapter. The pipe carries the original
 source, verified import data, and narrowly typed questions about a theorem. -/
@@ -29,6 +30,8 @@ private def serveModule (input output : IO.FS.Stream)
     (prepare : ModuleReadingInput → IO HeadingReadings) : HeadingReaderM Unit := do
   let request : ModuleReadingInput ← IO.ofExcept (Json.parse (← input.getLine) >>= fromJson?)
   let original := Lean.Parser.mkInputContext request.source request.fileName
+  -- As in every check, the replay neither reads the project's cache nor writes it.
+  Arta.cacheDisabled.set true
   let replay ← ModuleReplay.reproduce original request.setup request.olean
   let readers ← replay.withToolchainModules request.setup (NameSet.ofList request.readers.toList)
   let origins ← replay.verifiedExports request.setup.name request.registrations

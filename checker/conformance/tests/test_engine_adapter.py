@@ -24,6 +24,7 @@ from conformance.periods import ENGINE_PAGE
 from conformance.record import (
     App, Implicit, Instance, Local, Outcome, Span, SpanSource, parse_record, read_engine_native,
 )
+from ArtaCore.processes import GRACE_VARIABLE  # conformance.periods puts checker/ on the path
 
 CONFORMANCE = Path(__file__).resolve().parents[1]
 
@@ -100,11 +101,10 @@ class EngineAdapterTests(unittest.TestCase):
             )
         ]
         self.pin_file.write_text(json.dumps({
-            "schema": "arta-pin/1", "side": "engine", "sourceCommit": engine_revision,
+            "schema": "arta-pin/2", "side": "engine", "sourceCommit": engine_revision,
             "edition": self.case["edition"], "recordSchema": "arta-reading/1",
-            "leanToolchain": "test", "lakeManifestSha256": "0" * 64,
-            "bookDataSha256": digest(self.book), "signatureSha256": "0" * 64,
-            "host": "test", "platform": "test", "checkerDirectory": None,
+            "leanToolchain": "test", "lakeManifestSha256": None,
+            "bookDataSha256": digest(self.book), "signatureSha256": None, "checkerDirectory": None,
             "executables": executables, "adapterFiles": adapter_files,
         }))
         self.argv = ["--case", str(self.case_file), "--run", "0", "--pin", str(self.pin_file),
@@ -375,10 +375,8 @@ sys.exit(2)
         # The child inherits the mask, so even a deadline before Python starts reaches sigwait.
         mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
         try:
-            with (patch.object(adapter, "RUN_SECONDS", 0),
-                  patch.object(adapter, "STOP_SECONDS", 5),
-                  self.assertRaises(subprocess.TimeoutExpired) as deadline):
-                adapter.run_engine([sys.executable, "-I", "-c", stub, record], self.work)
+            with self.assertRaises(subprocess.TimeoutExpired) as deadline:
+                adapter.run_engine([sys.executable, "-I", "-c", stub, record], self.work, timeout=0)
         finally:
             signal.pthread_sigmask(signal.SIG_SETMASK, mask)
         self.assertEqual(deadline.exception.timeout, 0)
@@ -400,10 +398,8 @@ time.sleep(30)
 """
         run_dir = self.work / "killpg"
         run_dir.mkdir()
-        with (patch.object(adapter, "RUN_SECONDS", 1),
-              patch.object(adapter, "STOP_SECONDS", 0.2),
-              self.assertRaises(subprocess.TimeoutExpired)):
-            adapter.run_engine([sys.executable, "-I", "-c", stub, str(info_file)], run_dir)
+        with patch.dict(os.environ, {GRACE_VARIABLE: "11"}), self.assertRaises(subprocess.TimeoutExpired):
+            adapter.run_engine([sys.executable, "-I", "-c", stub, str(info_file)], run_dir, timeout=1)
         info = json.loads(info_file.read_text())
         self.assertEqual(info["parent"], info["sid"])
         deadline = time.monotonic() + 2.0

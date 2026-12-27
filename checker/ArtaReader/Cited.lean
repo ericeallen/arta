@@ -97,8 +97,9 @@ def classOf (source : Name) (item : String) : Name :=
 inductive Entry where
   /-- The class `cls` states the result cited at `citation`. -/
   | cited (cls : Name) (citation : Citation)
-  /-- The instance `inst`, declared by an adaptor line, proves the cited result `cls`. -/
-  | discharged (cls : Name) (inst : Name)
+  /-- The instance `inst`, declared by an adaptor line, proves the cited result `cls` by the theorem
+  `proof`. -/
+  | discharged (cls : Name) (inst : Name) (proof : Name)
   /-- The definition `name` is a conjecture. -/
   | conjecture (name : Name)
   /-- The book module `module` transcribes the work whose source key is `source`, so that a
@@ -111,8 +112,8 @@ structure State where
   citations : NameMap Citation := {}
   /-- The instances that discharge each cited result, in the order they were declared. -/
   discharges : NameMap (Array Name) := {}
-  /-- Each discharging instance, with the result it discharges. -/
-  dischargers : NameMap Name := {}
+  /-- Each discharging instance, with the result it discharges and the theorem that proves it. -/
+  dischargers : NameMap (Name × Name) := {}
   conjectures : NameSet := {}
   /-- Each book module that declares its source key, with the key. -/
   sources : NameMap Name := {}
@@ -121,10 +122,10 @@ structure State where
 /-- `state` with `entry` recorded. -/
 def State.record (state : State) : Entry → State
   | .cited cls citation => { state with citations := state.citations.insert cls citation }
-  | .discharged cls inst =>
+  | .discharged cls inst proof =>
     { state with
       discharges := state.discharges.insert cls ((state.discharges.getD cls #[]).push inst)
-      dischargers := state.dischargers.insert inst cls }
+      dischargers := state.dischargers.insert inst (cls, proof) }
   | .conjecture name => { state with conjectures := state.conjectures.insert name }
   | .source module source => { state with sources := state.sources.insert module source }
 
@@ -147,8 +148,9 @@ def isCitedClass (env : Environment) (cls : Name) : Bool :=
 def dischargesOf (env : Environment) (cls : Name) : Array Name :=
   (extension.getState env).discharges.getD cls #[]
 
-/-- The cited result the instance `inst` discharges, if it is a discharge. -/
-def discharged? (env : Environment) (inst : Name) : Option Name :=
+/-- The cited result the instance `inst` discharges, with the theorem that proves it, if it is a
+discharge. -/
+def discharged? (env : Environment) (inst : Name) : Option (Name × Name) :=
   (extension.getState env).dischargers.find? inst
 
 /-- Whether the definition `name` is a conjecture. -/
@@ -169,6 +171,8 @@ structure Standing where
   cited : Array Name := #[]
   /-- The conjectures it supposes, in the order of its parameters. -/
   conjectures : Array Name := #[]
+  /-- The other conjectures that a formula it supposes speaks of, as `RH ∧ p` and `¬ RH` do. -/
+  conjecturesWithin : Array Name := #[]
   deriving Inhabited, BEq, Repr
 
 /-- The class or definition a parameter's type applies, if any. -/
@@ -195,12 +199,14 @@ def citedClass? (type : Expr) : MetaM (Option Name) := do
   let some head := headOf (← premiseType type) | return none
   return if isCitedClass (← getEnv) head then some head else none
 
-/-- Cited classes reachable from a parameter type. Inspect all expression positions (including
+/-- What is `sought`, a cited class or a conjecture, among the constants reachable from a parameter type.
+Inspect all expression positions (including
 connectives, functions and equalities), definition and opaque values, and constructor field
-types and result indices, including structure and class parents. Stop at cited classes: their
-own statements are not additional premises. The visited set bounds recursive definitions and recursive fields;
+types and result indices, including structure and class parents. Stop at what is sought: its
+own statement is no additional premise. The visited set bounds recursive definitions and recursive fields;
 no theorem proofs are unfolded. This conservative graph is local to this traversal. -/
-private def reachableFrom (env : Environment) (roots : List Name) : Array Name := Id.run do
+private def reachableFrom (env : Environment) (sought : Name → Bool) (roots : List Name) :
+    Array Name := Id.run do
   let mut pending := roots
   let mut seen : NameSet := {}
   let mut found := #[]
@@ -209,7 +215,7 @@ private def reachableFrom (env : Environment) (roots : List Name) : Array Name :
     pending := rest
     if seen.contains name then continue
     seen := seen.insert name
-    if isCitedClass env name then
+    if sought name then
       found := found.push name
       continue
     let some info := env.find? name | continue
@@ -349,7 +355,7 @@ private def reachableUsing (potential : PotentialClasses) : Reachability := fun 
 /-- Reachability in the current environment, without sharing results between queries. -/
 def currentReachability : Reachability := fun disclosed type => do
   let env ← getEnv
-  reachableUsing (fun roots => pure (reachableFrom env roots)) disclosed type
+  reachableUsing (fun roots => pure (reachableFrom env (isCitedClass env) roots)) disclosed type
 
 /-- Share only the pure conservative graph during one computation in a fixed environment.
 Its complete input is the ordered constant list, including local types and let values.
@@ -359,7 +365,7 @@ def withReachabilityCache {α : Type} (k : Reachability → MetaM α) : MetaM α
   let cache ← IO.mkRef ({} : Std.HashMap (List Name) (Array Name))
   k (reachableUsing fun roots => do
     if let some found := (← cache.get).get? roots then return found
-    let found := reachableFrom env roots
+    let found := reachableFrom env (isCitedClass env) roots
     cache.modify (·.insert roots found)
     return found)
 
@@ -499,12 +505,13 @@ initialize citedVariables : SimpleScopedEnvExtension Name NameSet ←
 def isCitedVariable (env : Environment) (uid : Name) : Bool :=
   (citedVariables.getState env).contains uid
 
-/-- What the statement `type` rests on: every cited class reachable from each premise's type, and
-each conjecture written at a premise's head. The premises are the parameters, then those that
-reducing the conclusion reveals (`conclusionPremises`), which stops at a negation: concluding
+/-- What the statement `type` rests on: every cited class reachable from each premise's type, each
+conjecture that is a premise, and each that a premise speaks of. The premises are the parameters, then
+those that reducing the conclusion reveals (`conclusionPremises`), which stops at a negation: concluding
 `¬ RH` does not suppose `RH`. -/
 def standingOf (type : Expr) (reachable : Reachability := currentReachability) : MetaM Standing := do
   let env ← getEnv
+  let anyConjecture := !(extension.getState env).conjectures.isEmpty
   forallTelescope type fun xs conclusion => conclusionPremises conclusion fun hidden => do
     let mut standing : Standing := {}
     for x in xs ++ hidden do
@@ -512,17 +519,21 @@ def standingOf (type : Expr) (reachable : Reachability := currentReachability) :
       for cls in ← premiseClasses type reachable do
         unless standing.cited.contains cls do
           standing := { standing with cited := standing.cited.push cls }
-      if let some head := headOf type then
-        if isConjecture env head && !standing.conjectures.contains head then
-          standing := { standing with conjectures := standing.conjectures.push head }
-    return standing
+      unless anyConjecture do continue
+      let found := reachableFrom env (isConjecture env) type.getUsedConstants.toList
+      if (headOf type).any found.contains then
+        standing := { standing with conjectures := withClasses standing.conjectures found }
+      else standing := { standing with conjecturesWithin := withClasses standing.conjecturesWithin found }
+    return { standing with
+      conjecturesWithin := standing.conjecturesWithin.filter (!standing.conjectures.contains ·) }
 
 /-- The standing of the declaration `name`. -/
 def standingOfDeclaration (name : Name) : MetaM Standing := do
   standingOf (← getConstInfo name).type
 
-/-- The discharges the declaration `name` uses, each with the cited result it proves, looking
-inside the auxiliary declarations Lean makes for it but not into other results. -/
+/-- The cited results whose discharges the declaration `name` uses, each with the theorem that
+proves it, looking inside the auxiliary declarations Lean makes for it but not into other
+results. -/
 partial def dischargesUsed (env : Environment) (name : Name) : Array (Name × Name) :=
   let rec visit (pending : List Name) (seen : NameSet) (found : Array (Name × Name)) :
       Array (Name × Name) :=
@@ -532,7 +543,8 @@ partial def dischargesUsed (env : Environment) (name : Name) : Array (Name × Na
       if seen.contains n then visit rest seen found else
       let seen := seen.insert n
       match discharged? env n with
-      | some cls => visit rest seen (if found.any (·.2 == n) then found else found.push (cls, n))
+      | some discharge =>
+        visit rest seen (if found.contains discharge then found else found.push discharge)
       | none =>
         let inner := if n == name || n.isInternalDetail then
             match env.find? n with

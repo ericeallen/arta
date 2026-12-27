@@ -1,6 +1,6 @@
 # Scope of the mechanized metatheory
 
-Theorems T1⁺ and T2 are stated for hosts that meet [the host assumptions](generated/host.md), and those of *The Definition of Arta* for hosts that meet its Appendix C. In both, the clauses on equation marks contradict one another, so no host meets them, and until they are repaired in v0.4.3 the two theorems say nothing about Lean. No verdict rests on them: Lean's kernel checks every accepted theorem.
+From v0.1.0 through v0.4.2, typing could add a mark to a definition that telescope formation required to be unmarked, so no host could satisfy `Setup` and the host conclusions of T1⁺ and T2 were vacuous. With mark erasure limited to assumptions, the [example](ArtaHostTest/Witness.lean) applies both theorems in a host that types every scoped term at every scoped type, leaving open whether Lean satisfies the contract. No verdict rests on the theorems: Lean's kernel checks every accepted theorem.
 
 T1⁺ and T2 concern derivations over an abstract host. In `Language`, the library registers single-constructor types and eliminators one universe instance at a time. `Setup` leaves checks on equation lists and core membership to the library. `WellFormed` permits arbitrary equation marks on assumptions, so the checker must validate those marks in the starting telescope. [Host and setup](generated/host.md) · [Inference rules](generated/rules.md)
 
@@ -8,7 +8,7 @@ T1⁺ and T2 concern derivations over an abstract host. In `Language`, the libra
 
 Free variables and constants have numeric names. Beneath a host binder, a de Bruijn index counts intervening binders. This gives alpha-equivalent terms the same representation. The printer opens schematic bodies at a fresh display name and gives the binders of closed builtin types fresh names. Host terms themselves erase argument visibility. J-App gets the explicit positions from the particular head, so two heads with the same host type may have different written arguments. [Term](Arta/Term.lean) · [Language and reading](Arta/Syntax.lean)
 
-The host treats typing and equality as invariant under erasure of equation marks. Scoping also requires a typed term and its type to have no dangling indices. H6 types each successful read. Validity (X1) then gives a well-formed telescope and a sort for any expected type. When FullHost identifies a non-instance proof argument in a stated reading, the argument must be a local fact of exactly the required formula. Resolving instance-implicit arguments from the offered instances remains a condition on the reader. [Host assumptions](generated/host.md)
+The host treats typing and equality as invariant under erasure of equation marks on assumptions. Scoping also requires a typed term and its type to have no dangling indices. H6 types each successful read. Validity (X1) then gives a well-formed telescope and a sort for any expected type. When FullHost identifies a non-instance proof argument in a stated reading, the argument must be a local fact of exactly the required formula. Resolving instance-implicit arguments from the offered instances remains a condition on the reader. [Host assumptions](generated/host.md)
 
 A written input carries a string, with its raw or stated parse-tree check supplied by the language or host. A supplied term instead carries a typing premise. The surface elaborator chooses the application form when a closer argument is present and expands proofs by contradiction into core constructs. The core checks the form it receives. [Abstract syntax](generated/syntax.md)
 
@@ -35,6 +35,8 @@ Appendix A of *The Core Semantics of Arta* states X2(c). The Lean field `X2_spin
 Checking the host assumptions against Lean4Lean’s declarative formalization exposed a defect in universe scope. A constant could receive the right number of universe levels even when a level mentioned an undeclared parameter. The repaired host checks each supplied level in the item's universe context, both at lookup and when unfolding a transparent constant. [Universe-scope regressions](Arta/FidelityRegression.lean)
 
 Unique typing for Lean remains open. It would imply H4b, which lets a definitionally equal term inherit the type of its equal. Telescope strengthening (X3) also remains open. In Section 2.5 of Lean4Lean, unique typing is Conjecture 7 and strengthening is Conjecture 10, with the typed form in Corollary 11(2). [Carneiro, *Lean4Lean*](https://doi.org/10.4230/LIPIcs.TYPES.2025.2)
+
+The equality judgment hides its common type. Conversion (H4a) and transitivity (H4_trans) in this form, and beta reduction from a typed application (H4_beta), remain conditional.
 
 X4 requires a closed subsequence of a well-formed signature to be well formed. This remains open for Lean even when opaque entries have bodyless interfaces. The proposition clause of X2(a), application generation X2(c) and substitution into a let type X5 also remain assumptions. [Status for Lean](generated/host.md#status-for-lean)
 

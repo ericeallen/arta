@@ -5,20 +5,18 @@ SPDX-FileCopyrightText: 2026 Eric Allen
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-*Normative. The theorems of this chapter are stated and proved in the private metatheory at
-commit 3736ceef6, in `Soundness.lean` and `Metatheory.lean`. The printer at that commit has
-no theorem output, so each statement here is transcribed by hand as a rule in the notation of
+*Normative. The theorem statements come from `Soundness.lean` and `Metatheory.lean` in the private
+metatheory at commit 3736ceef6, with the corrected Marks hypotheses of Appendix C. The printer
+at that commit has no theorem output, so each statement here is transcribed by hand as a rule in the notation of
 Chapter 5. The statement of the named Lean theorem governs. The comments are written by hand.*
 
 Chapters 5 and 6 say when a proof is accepted. This chapter states what an acceptance guarantees,
-and what the guarantee rests on. Two theorems are proved in Lean. T1⁺ says that the term a
-derivation assembles has the derivation's goal as its type in the verifier, so a proof that the
-rules accept does not fail in the kernel. T2, the outline theorem, says more: at every position of
-an accepted proof, the subterm there proves the goal there, in the context there; every reason is
-met; every continuation uses what it must; and every closer stays within its bounds.
-Both rest on the host contract of Appendix C and on no axiom of their own. As published, clauses of
-that contract contradict one another, so until they are repaired neither theorem says anything
-about Lean ([Chapter 9, §9.4](#94-what-the-theorems-rest-on)).
+and what the guarantee rests on. Two theorems are proved in Lean. Under the hypotheses below,
+T1⁺ gives the assembled term the derivation's goal as its type in the verifier. T2, the outline
+theorem, locates at each position a subterm proving that position's goal in its context. Every
+reason is met, every continuation uses what it must and every closer stays within its bounds.
+Section 9.3 distinguishes the checker's typing from the verifier's. The kernel makes a separate
+check (§9.4).
 
 ## 9.1 Hypotheses
 
@@ -175,34 +173,56 @@ call.
 
 **Positions, not sentences.** T2 speaks of the positions of a core derivation. A surface sentence
 becomes one or more core positions through its translation (Chapter 6), such as a chain's links or
-a kept fact, and T2 holds at each of them. Since every surface proof is a core proof by
-translation, T1⁺ and T2 apply to surface proofs without further proof. The private mechanization of
+a kept fact, and T2 holds at each of them. Given a translation and a derivation of its core
+proof, T1⁺ and the verifier form of T2 apply under the same hypotheses. The private mechanization of
 Chapter 6 at commit ceb2e8af3, later than this edition's pin, states that corollary as
 Translates.sound.
 
 ## 9.4 What the theorems rest on
 
-**Hypotheses, not axioms.** The host contract enters every theorem as hypotheses: the clauses of
-Judgments and Host, Sound and Setup. The metatheory declares no axiom and contains no sorry, and its
-build treats every warning as an error, so its proofs use at most Lean's own axioms.
-At private commit 3736ceef6, `Audit.lean` prints the axioms on which the proofs of T1⁺ and of
-the theorem named T2 depend. The dependencies of `verifiedOutline` are outside that audit's
-coverage.
+**Hypotheses.** T1⁺ and verifiedOutline assume Judgments, Host, Sound and Setup. The checker
+form of T2 has the separate hypotheses of §9.3. The metatheory declares no axiom and contains
+no sorry. Its build treats every warning as an error. In the private metatheory, `Audit.lean`
+prints the axiom dependencies of T1⁺ and the theorem named T2. The example in
+`ArtaHostTest/Witness.lean` also prints those of `verifiedOutline`.
 
-**What remains open for Lean.** The theorems hold of every host that meets Appendix C. As
-published, the clauses of Appendix C on equation marks contradict one another, so no host meets
-them, and until they are repaired the theorems say nothing about Lean. Whether Lean meets the other
-clauses is a separate question, which Appendix C answers clause by clause under "Status for Lean".
-Three of those clauses are open as well:
+**A host exists.** The metatheory builds a host that checks scope. In a good signature and
+context it assigns every well-scoped term every well-scoped type and equates any two well-scoped
+terms. The source checker uses the same typing and equality. To prove False → False, the example
+supposes h : False and derives k : False by h with Have in remark mode. Cases applies the
+registered eliminator for P → P with P set to False. It has no targets and one arm, which
+shows False by k. The build applies T1⁺, T2 and verifiedOutline to this derivation. This proves
+that their hypotheses can hold together.
+
+This checker gives every scoped term the type Prop as well, so it credits no use and classifies
+no type as data. Have in argument or restating mode, Choose, Let, a hole and Cases with targets
+have no derivation here. No reason that names a fact or says “hence” is met.
+
+**A second checker.** The verifier stays the same. In `ArtaHostTest/SmallerChecker.lean` the
+checker gives a variable only its recorded type or False, an application only False, and a sort
+only the next sort. Now Have can introduce k in argument mode because the arm uses k. A second
+proof opens a product with Let and uses its induction hypothesis in Cases. The build applies T1⁺
+and verifiedOutline to both proofs. The checker form of T2 is illustrated only by the first
+checker. The verifier can even assign False itself the type False. These examples give no
+evidence that Lean satisfies the contract.
+
+**The kernel's check.** Show can justify a claim φ by e and convert φ to the goal G. Its term is
+e alone. The verifier can compose conversions by H4_trans. The kernel can accept e at φ and
+accept a variable of type φ at G, yet refuse e at G when it compares the types directly.
+Chapter 8 therefore requires the kernel to check the assembled term.
+
+**What remains open for Lean.** Among the assumptions discussed in Appendix C are the following.
 
 1. **Unique typing**, which would give H4b, is Conjecture 7 of Carneiro's *Lean4Lean* (TYPES 2025).
 2. **Telescope strengthening**, X3, is its Conjecture 10, with the typed form in Corollary 11(2).
 3. **X4** is open for closed subsignatures that contain opaque entries without bodies.
 
-Besides these, the Prop clause of X2(a), application generation X2(c) and substitution into a let
-type X5 remain assumptions, and H6 is a contract on the reader, not on Lean (Chapter 4). X4 is used
-twice, by the closer case of T1⁺ and by clause (c) of T2, so both rest on it for a proof that calls
-a closer.
+Conversion (H4a), transitivity with the common type left implicit (H4_trans) and beta reduction
+of a typed application (H4_beta) also require justification. The Prop clause of X2(a), application
+generation X2(c) and substitution into a let type X5 remain assumptions. H6 is a contract on the
+reader (Chapter 4). For a proof that calls a closer, X4 supplies the well-formed restricted
+signature in the closer case of T1⁺ and in clause (c) of verifiedOutline. The checker form of
+T2 uses scoping directly.
 
 **What the theorems do not say.** They are theorems about the rules of this Definition and about a
 host that meets Appendix C. They do not say that the engine implements the rules, that Lean's

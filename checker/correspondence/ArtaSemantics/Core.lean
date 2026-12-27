@@ -95,7 +95,8 @@ inductive Reason where
   deriving BEq, ReflBEq, LawfulBEq, Repr, Inhabited
 
 /-- The domain a binding writes for its names: none; a type shared by all of them, `x, y : τ`;
-a type for each, `(x : α) (y : β)`; or a declared noun domain with its written parameters. -/
+a type for each, `(x : α) (y : β)`, which may name those before it, the last the bound variable 0;
+or a declared noun domain with its written parameters. -/
 inductive BinderTypes where
   | none
   | shared (τ : Term)
@@ -117,15 +118,18 @@ one binder for it (`x ∈ S`, `x > 0 ∧ p x`, with `x` the bound variable 0), f
 introduces its names one by one with a hypothesis each, `Let x, y ∈ S`; and a statement of all
 the names together, under one binder for each in order, the last the bound variable 0, for
 what a claim holds under, whose proof has one hypothesis after all its variables: `If x ∈ S ∧
-y > x, then q`, and `If u, w ∈ U, then q`, elaborated as `u ∈ U ∧ w ∈ U` (ArtaReader's
-`rangingAsTerm`). For one name the two are the same.
+y > x, then q`, and `If u, w ∈ U, then q`, read as `u ∈ U ∧ w ∈ U` (ArtaReader's `Binding.read`).
+For one name the two are the same. A claim that lists its names in groups, or with a condition,
+`q for every x ∈ S and n : ℕ such that p`, has the type of each and no bound, and its property is
+all that it supposes, `x ∈ S ∧ p`.
 
 What a claim holds under may state a further property after its bound, `q` in `If x ∈ T ∧ q`,
 as the source writes it, a statement of all the names together: the claim then
 holds under the bound's property and the further one, `x ∈ S ∧ q` for a set `S`, and under `q`
-alone for a type `T`, over which `x` ranges, as ArtaReader supposes them (`rangesOverType?`). A `Let` with a written binder
-and `be such that q` also records `q` here, supposing it after all its names have been introduced;
-the bound's hypothesis and this supposition are separate. `Choose` has no further property. -/
+alone for a type `T`, over which `x` ranges, as ArtaReader supposes them (`Binding.read`). A `Let`
+with a written binder and `be such that q` also records `q` here, supposing it after all its names
+have been introduced; the bound's hypothesis and this supposition are separate. `Choose` has no
+further property. -/
 structure Binders where
   names : List Lean.Name
   types : BinderTypes := .none
@@ -318,8 +322,7 @@ inductive Supposition where
 inductive Split where
   | induction (on : Term) (principle : Principle) (generalized : Binders)
   /-- `We consider the cases of x`: the cases of `of` by its type's eliminator, or the principle
-  cited: a value's, a hypothesis of an inductive relation (inversion), a proof of a disjunction,
-  a proposition's. -/
+  cited: a value's, a hypothesis of an inductive relation (inversion), a proof of a disjunction. -/
   | cases (of : Term) (principle? : Option Cited)
   /-- `We prove the following simultaneously, by induction on h: (a) φ (b) ψ`: induction on the
   value named `h`, of one of mutually inductive types or of a nested inductive type, by its type's
@@ -336,6 +339,11 @@ inductive Split where
   disjunct of the disjunction the obligation proves, the last the rest of it, so that `We
   consider the cases p and q ∨ r` lists two. -/
   | listed (cases : List Term) (ob : Obligation)
+  /-- `We consider the cases p and ¬ p`, with no reason: a proposition's cases by the excluded
+  middle, both formulas as the text writes them, the second the negation of the first
+  (`Matches.propositionCases`), as `n = 0 and n ≠ 0`. With a reason the text lists the cases of a
+  disjunction it proves, `listed`, whatever its formulas are. -/
+  | excludedMiddle (p negation : Term)
   /-- `We use induction on k, proving P for k = a, …, b`: the variable `k`, the statement `P` at
   `k`, under one binder for `k`, the start `a`, and the last value `b`. Its cases follow it, each a
   `motiveCase`. -/

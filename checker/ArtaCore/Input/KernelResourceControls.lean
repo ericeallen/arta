@@ -14,11 +14,12 @@ run_cmd liftTermElabM do
   let .error .deterministicTimeout := env.addDeclCore 1 0 decl none
     | throwError "the control did not exhaust the kernel's heartbeat budget"
   for (error, limit) in [(Kernel.Exception.deterministicTimeout, "heartbeats"),
-                         (Kernel.Exception.deepRecursion, "recursionDepth")] do
+                         (Kernel.Exception.deepRecursion, "recursionDepth"),
+                         (Kernel.Exception.excessiveMemory, "memory")] do
     let record ← tryCatchRuntimeEx (Arta.throwKernelError error "kernel refused") fun e =>
       Json.mkObj <$> ArtaCore.Input.manuscriptFailure "" "kernel" e
     unless record.getObjValAs? String "failedStage" == .ok "kernel" &&
-        record.getObjValAs? String "resourceLimit" == .ok limit do
+        record.getObjValAs? String "unanswered" == .ok limit do
       throwError "expected {limit} during kernel checking: {record.compress}"
 
 run_cmd liftTermElabM do

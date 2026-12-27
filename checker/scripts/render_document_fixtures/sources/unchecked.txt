@@ -1,0 +1,11 @@
+formula_kinds
+pilot_constructs
+findings_proofs
+findings_standing
+group_row
+findings_commands
+lookalikes
+big_operators
+range_read_by_mathlib
+words_in_formulas
+remark_in_a_draft

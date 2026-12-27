@@ -14,7 +14,7 @@ would be shared by proofs elaborated at once, which would overwrite each other's
 
 namespace Arta
 
-open Lean
+open Lean Meta
 
 /-- A value local to the proof being elaborated (see the module's documentation). -/
 structure ProofLocal (σ : Type) where
@@ -39,5 +39,12 @@ def ProofLocal.set (r : ProofLocal σ) (value : σ) : m Unit :=
 /-- Change the value for the proof being elaborated. -/
 def ProofLocal.modify (r : ProofLocal σ) (f : σ → σ) : m Unit :=
   modifyEnv (r.ext.modifyState · f)
+
+/-- The goal that the proof's first sentence met (`Scopes.trackSentence`). -/
+initialize firstGoal : ProofLocal (Option MVarId) ← ProofLocal.register none
+
+/-- The goal with which the proof being elaborated began, if a sentence of it has been met. Another proof's is gone. -/
+def firstGoal? : MetaM (Option MetavarDecl) :=
+  return (← firstGoal.get).bind (← getMCtx).findDecl?
 
 end Arta

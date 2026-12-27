@@ -1235,6 +1235,7 @@ Throughout, let V be a vector space over F
 Throughout, suppose V is finite-dimensional
 Throughout, suppose V ≠ {0}
 
+-- The middle of this proof is not the book's, which expands a power by the binomial theorem (p. 302).
 Theorem 8.11 generalized_eigenvector_unique (generalized eigenvector corresponds to a unique eigenvalue)
   Let v ∈ V
   Let T be a linear map from V to V
@@ -1386,7 +1387,7 @@ Proof
         VectorSpace.additive_identity] at this; exact this.symm.trans ‹(∑ i, a i • w i) = 0 ∧ ¬ (∀ i, a i = 0)›.1
     By removed, ∀ i : Fin n, a (p.succAbove i) = 0
       := removed p (deleted_coefficients p) this
-    We consider the cases of t = p
+    We consider the cases t = p and t ≠ p
     Case t = p
       Then a t = 0, a contradiction
         := by

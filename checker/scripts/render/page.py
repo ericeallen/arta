@@ -1,1233 +1,841 @@
-"""A ArtaReader file as HTML or LaTeX that reads as a mathematics text.
+"""One page from the checker's render document, as HTML or LaTeX.
 
-The source supplies every word: its documentation, declaration binders and statement, and
-proof sentences remain in order. Formulas are typeset; theorem binders are never paraphrased
-into invented prose. Each justification and each result's raw Lean can be opened on demand.
-The page has no script and loads nothing: its toggles are checkboxes and
-CSS, and its formulas MathML, so it reads in a sandboxed frame, a VS Code webview, or a phone.
+`build_page` walks `document.Document` element by element and closes every unit of it through
+`ElementEmitter`: each is emitted visibly, treated as layout, or omitted for a stated reason, and
+every container is checked to hold what its children emitted. Formulas are typeset from the
+checker's trees (`source_math.formula_tex`) and left as placeholders for `Markup.resolve`, which
+typesets them all at once. Nothing here reads a `.lean` file or parses Lean: where the document
+gives source text (a definition's body, a raw proof, a command), the page shows it as code.
+
+Comment prose has Markdown's block structure, read from the comment's own text: paragraphs,
+list items (a line that wraps in the source stays in its item), tables, headings and block
+quotations. A formula, citation or code span inside it is never split by that structure.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Final
 
-from lean_headers import BOOK_NUMBER
-from render.comment_tex import validate_comment_math
-from render.identifiers import GREEK_NAMES
-from render.lean_terms import (
-    added_infix,
-    Infix,
-    Name,
-    ParseError,
-    Quant,
-    Term,
-    parse_declaration_binders,
-    parse_quantifier_header,
-    parse_term,
-    tokenize,
-)
-from render.markup import (BLOCK_STEP, MOST_ROWS_KEPT_TOGETHER, HtmlMarkup, LatexMarkup, Markup,
-                           ProofRow, Typeset, _math_scripts)
-from render.mathml import Request
-from render.notation import (
-    AND,
-    BINDER,
-    IFF,
-    IMPLIES,
-    OR,
-    QUANTIFIER_SYMBOLS,
-    RELATION,
-    RELATIONS,
-    Table,
-    Typesetter,
-)
-from render.proof_text import (
-    PART_LABEL,
-    WAIVER,
-    Adaptor,
+from render import links
+from render.comment_tex import CommentMathError, validate_comment_math
+from render.document import (
+    AttributesPart,
+    BodyPart,
+    ByteSpan,
+    CitationInline,
+    CodeInline,
+    CommandCodeElement,
+    CommandPrefixInline,
+    CommandPrefixPart,
+    CommentDelimInline,
+    CommentElement,
+    CommentInline,
+    CommentPart,
+    CommentTexInline,
+    ConventionElement,
+    DischargeElement,
+    DocCommentPart,
     Document,
-    OptOut,
-    Other,
-    ProofItem,
-    ProofLine,
-    Prose,
-    Quote,
-    Result,
-    Sentence,
-    Setup,
-    Standing,
-    closes_argument,
-    text_option_settings,
-    is_empty_case_analysis,
-    opens_argument,
-    setup_runs,
-    split_opt_outs,
-    statement_sentences,
+    Element,
+    ElementEmitter,
+    EmittedFragment,
+    FormulaInline,
+    FormulaNode,
+    HeaderItemElement,
+    HeadingCitationPart,
+    HeadingPart,
+    Inline,
+    ModuleDocElement,
+    OptOutElement,
+    OptOutNote,
+    OtherDeclElement,
+    OtherPart,
+    ProofHeaderPart,
+    ProofStepPart,
+    ProofSuffixPart,
+    ProseInline,
+    RawProofPart,
+    RefusedSentencePart,
+    ResolvedTarget,
+    ResultElement,
+    ResultPart,
+    SetupElement,
+    StandingElement,
+    StatementClausePart,
+    UnitId,
+    WhitespaceElement,
+    WhitespaceInline,
+    WhitespacePart,
+    disclosures_of,
 )
-from render.sentences import Binding, Formula, Segment, Words, segments
-from render.source_math import CHAIN_LINK, LOGICAL_OPERATORS, SourceContext, script_spans, source_tex
-from render.options import OptionKey, OptionReader
-from render.surface import Surface
+from render.markup import LatexMarkup, Markup, ProofRow, Typeset
+from render.mathml import Request
+from render.notation import Table
+from render.provenance import CheckClaim, Conjecture, Contents, Link, Quoted, head_of, quoted_from
+from render.source_math import divide, divisions, formula_tex
 from render.table_check import table_replacements
-from render.token_check import DroppedToken, SourceReplacement
 
-_BIG: Final = (r"\sum", r"\prod", r"\int", r"\frac", r"\begin{cases}", r"\bigcup", r"\bigcap")
-DISPLAY_LENGTH: Final = 34
-CHAIN_RELATIONS: Final = {**RELATIONS, "→": r"\to", "↔": r"\iff",
-                         "⇒": r"\Rightarrow", "⇔": r"\Leftrightarrow"}
-# Operators and relations that are never prefix or postfix: with an operand only on one side, a
-# formula still sets them infix. `+` and `-` are excluded, being also signs.
-_INFIX_ONLY: Final = frozenset("∧∨⋅*×∘∪∩=≠<>≤≥∈∉⊆⊂⊇⊃→↔⇒⇔∣≡↦⊈⊄⊉⊅≰≱≮≯≢∤")
+Cite = Callable[[str, tuple[links.ResolvedTarget, ...]], str]
+_TARGET_KINDS: Final[Mapping[str, links.TargetKind]] = {
+    "decl": "decl", "localDisplay": "local_display", "localHyp": "local_hyp"}
 
 
-def infix_edges(source: str) -> tuple[bool, bool]:
-    """Whether a formula begins, and whether it ends, with an infix-only operator that has an
-    operand on its other side: the prose beside it is then that operator's missing operand."""
-    stripped = source.strip()
-    operators = (*_INFIX_ONLY, *added_infix())
-    return (any(stripped.startswith(op) and stripped[len(op):].strip() for op in operators),
-            any(stripped.endswith(op) and stripped[:-len(op)].strip() for op in operators))
+def link_targets(targets: Sequence[ResolvedTarget]) -> tuple[links.ResolvedTarget, ...]:
+    """The document's citation targets in `links`' vocabulary."""
+    return tuple(links.ResolvedTarget(_TARGET_KINDS[t.kind], t.name, t.module) for t in targets)
 
 
-LINE_OPERATORS: Final = {**CHAIN_RELATIONS, **LOGICAL_OPERATORS,
-                        "+": "+", "-": "-", "*": r"\cdot", "⋅": r"\cdot"}
+@dataclass(frozen=True)
+class PageOptions:
+    """What a page shows: the notation `table`, the declarations `only` selects (empty: all),
+    and whether print shows justifications (the HTML page always has them behind a toggle)."""
+    table: Table
+    only: frozenset[str] = frozenset()
+    show_justifications: bool = False
+
+
+@dataclass(frozen=True)
+class PageBody:
+    """A page's body with each formula a placeholder, the formulas' requests in order, the reasons against those that
+    no typesetter may read, and the emitter that must see the final page (`ElementEmitter.finalize`) before it is resolved."""
+    body: str
+    requests: tuple[Request, ...]
+    sources: tuple[str, ...]
+    lines: tuple[int, ...]
+    refused: Mapping[int, str]
+    emitter: ElementEmitter
+
+
+def selectors(document: Document) -> frozenset[str]:
+    """The names and references `--only` may select in `document`."""
+    found: set[str] = set()
+    for element in document.elements:
+        if isinstance(element, ResultElement):
+            found.update(element.metadata.selectors)
+        elif isinstance(element, OtherDeclElement) and element.name:
+            found.add(element.name)
+    return frozenset(found)
+
+
+def _selected(element: Element, only: frozenset[str]) -> bool:
+    """Whether `--only` shows ELEMENT: what it names and what bears on that, the sentences that hold throughout,
+    which are a part of every statement after them, and the changes to the check's settings."""
+    if not only:
+        return True
+    if isinstance(element, ResultElement):
+        return bool(only & set(element.metadata.selectors))
+    if isinstance(element, OtherDeclElement):
+        return element.name in only
+    return isinstance(element, (StandingElement, ConventionElement, OptOutElement)) or bool(disclosures_of(element))
+
+
+def _proof_start(parts: Sequence[ResultPart]) -> int:
+    """Where a result's proof begins, or past its parts if it has none: at its header or, unheaded, at raw proof
+    text after the last clause; raw text before a clause belongs to the statement."""
+    last_clause = max((k for k, part in enumerate(parts) if isinstance(part, StatementClausePart)), default=-1)
+    return next((k for k, part in enumerate(parts) if isinstance(part, ProofHeaderPart)
+                 or isinstance(part, RawProofPart) and k > last_clause), len(parts))
+
+
+def contents_of(document: Document, only: frozenset[str] = frozenset()) -> Contents:
+    """What the page of `document` shows under `--only`, so far as it speaks of its own check."""
+    shown = [element for element in document.elements if _selected(element, only)]
+    results = [element for element in shown if isinstance(element, ResultElement)]
+    quoted: list[Quoted] = []
+    conjectures: list[Conjecture] = []
+    for meta in (result.metadata for result in results):
+        label, href = meta.ref or meta.title or meta.short_name, f"#{meta.anchor}"
+        if meta.cited_premise is not None:
+            quoted.append(Quoted(label, meta.decl_kind, meta.cited_premise.source, meta.cited_premise.item, href))
+        elif meta.decl_kind == "conjecture":
+            conjectures.append(Conjecture(label, meta.full_name, href))
+    lines = dict.fromkeys(note.line for element in shown for note in disclosures_of(element))
+    return Contents(
+        proofs=sum(_proof_start(result.parts) < len(result.parts) for result in results), quoted=tuple(quoted),
+        conjectures=tuple(conjectures), definitions=sum(r.metadata.decl_kind == "definition" for r in results),
+        code=any(isinstance(element, (OtherDeclElement, DischargeElement, CommandCodeElement)) for element in shown),
+        opt_outs=tuple(Link(f"line {line}", f"#L{line}") for line in lines),
+        hidden=frozenset(_declared(element) for element in document.elements if not _selected(element, only)) - {""})
+
+
+def _declared(element: Element) -> str:
+    """The Lean name that an element declares, or nothing."""
+    if isinstance(element, ResultElement):
+        return element.metadata.full_name
+    return element.name if isinstance(element, OtherDeclElement) else ""
+
+
+# ---------------------------------------------------------------------------------------------
+# Markdown blocks in comment prose.
+
+_LIST_ITEM: Final = re.compile(r"[ \t]*(?:[-*+]|\d{1,3}[.)])[ \t]+")
+_HEADING: Final = re.compile(r"[ \t]*(#{1,6})[ \t]+")
+_QUOTE: Final = re.compile(r"[ \t]*>[ \t]?")
+_TABLE_ROW: Final = re.compile(r"[ \t]*\|")
+_TABLE_RULE: Final = re.compile(r"[ \t]*\|?(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*(?::?-+:?[ \t]*)?")
+_ATOM: Final = "\x02"
 
 
 @dataclass
-class Formulas:
-    """The page's formulas, typeset together at the end: each is a placeholder until then.
-    `read` reads a formula's text as a term: from Lean's parse when the page is published
-    (`lean_syntax.LeanFormulas`), by the text reader in the live preview."""
-    typesetter: Typesetter
-    read: Callable[[str], Term] = parse_term
-    split: Callable[[str, int], list[Segment]] = lambda text, line: segments(text)
-    markup: Markup = field(default_factory=HtmlMarkup)
-    requests: list[Request] = field(default_factory=list)
-    sources: list[str] = field(default_factory=list)
-    unparsed: list[str] = field(default_factory=list)
-    context: SourceContext | None = None
-    source_line: int = 1
-    surface: Surface = field(default_factory=Surface)
-    matched_selectors: frozenset[str] = frozenset()
-    available_selectors: frozenset[str] = frozenset()
-    option_disclosures: dict[str, tuple[OptionKey, ...]] = field(default_factory=dict)
-    read_options: OptionReader = text_option_settings
+class _Text:
+    """A comment's text with each formula, citation or code span one atom character, and for each
+    character the index of the leaf it came from (-1 for a comment delimiter, shown as nothing)."""
+    chars: list[str] = field(default_factory=list)
+    owner: list[int] = field(default_factory=list)
 
-    def replacements(self, source: str) -> tuple[SourceReplacement, ...]:
-        """The table's explicit rules, and each slash Lean's parse says is not division."""
-        table = table_replacements(source, self.typesetter.table)
-        covered = [(r.start, r.end) for r in table]
-        return table + tuple(r for r in self.surface.written_slashes(source)
-                             if not any(a <= r.start < b for a, b in covered))
-
-    def tex(self, tex: str, source: str, display: bool, *, written: bool = True,
-            pad: tuple[bool, bool] = (False, False)) -> str:
-        if written:
-            try:
-                comments = self.context.comment_fragment(source) if self.context else None
-                tex = source_tex(source, comments=comments,
-                                 replacements=self.replacements(source))
-            except DroppedToken as error:
-                error.line = self.source_line
-                raise
-            except ParseError:
-                self.unparsed.append(source)
-                return self.markup.fallback(source)
-        tex = ("{}" if pad[0] else "") + tex + ("{}" if pad[1] else "")
-        self.requests.append(Request(tex, display))
-        self.sources.append(source)
-        return f"\x00{len(self.requests) - 1}\x00"
-
-    def lean(self, source: str, display: bool | None = None,
-             pad: tuple[bool, bool] = (False, False)) -> str:
-        """A formula in Lean's notation, typeset; its complete source if it cannot be read.
-        Besides a term, a slot may hold names, `x, y`, names and what bounds them, `U, W ∈ S`,
-        and a chain's later link, `= c`, which begins with its relation."""
-        mixed = self.surface.formula(source)
-        if mixed is not None and not re.search(r"\bby\b|‹", source):
-            return self.surface_parts(mixed, display=display, pad=pad)
-        if self.context and self.context.recognizes(source):
-            return self.tex("", source, display=False, pad=pad)
-        try:
-            return self.term(self.read(source), source, display, pad=pad)
-        except ParseError:
-            pass
-        tex = self.slot_tex(source)
-        if tex is None:
-            self.unparsed.append(source)
-            return self.markup.fallback(source)
-        return self.tex(tex, source, should_display(tex) if display is None else display, pad=pad)
-
-    def surface_parts(self, parts: tuple[Formula | Words, ...],
-                      display: bool | None = None, pad: tuple[bool, bool] = (False, False)) -> str:
-        """Classified source slots may be partial formulas (a binder before `such that`).
-        Token typography preserves those slots without inventing a lowered Lean term.
-        Long formulas and their operator continuations display by default. Unfinished
-        binders stay beside their bodies; an explicit choice preserves the caller's row
-        layout.
-        """
-        out: list[str] = []
-        joined_right = False
-        for index, part in enumerate(parts):
-            if isinstance(part, Words):
-                out.append(self.markup.escape(part.text.lstrip() if joined_right else part.text))
-                joined_right = False
-                continue
-            text = part.source
-            stripped = text.strip()
-            leading = text[:len(text) - len(text.lstrip())]
-            trailing = text[len(text.rstrip()):]
-            if not stripped:
-                out.append(self.markup.escape(text))
-                continue
-            try:
-                comments = self.context.comment_fragment(stripped) if self.context else None
-                tex = source_tex(stripped, comments=comments,
-                                 replacements=self.replacements(stripped))
-                show_display = display
-                if show_display is None:
-                    show_display = should_display(tex)
-                    if show_display:
-                        try:
-                            self.read(stripped)
-                        except ParseError:
-                            show_display = self.slot_tex(stripped) is not None
-                # A slot that prose interrupts, `{p : F → F | p` and `∧ degree p ≤ m}` around
-                # `is a polynomial`, keeps its operator infix: an empty operand on the prose
-                # side, else TeX and MathML set a leading or trailing ∧ with no space.
-                # The operator's own space then stands for the word space beside it. An operator
-                # named alone, `grouping as ⋅ does`, has neither operand.
-                left, right = infix_edges(stripped)
-                if left and (index > 0 or pad[0]):
-                    tex = "{}" + tex
-                    leading = ""
-                    if out:
-                        out[-1] = out[-1].rstrip()
-                if right and (index + 1 < len(parts) or pad[1]):
-                    tex = tex + "{}"
-                    trailing = ""
-                    joined_right = True
-                rendered = self.tex(tex, stripped, show_display, written=False)
-            except DroppedToken as error:
-                error.line = self.source_line
-                raise
-            except ParseError:
-                self.unparsed.append(stripped)
-                rendered = self.markup.fallback(stripped)
-            out.append(self.markup.escape(leading) + rendered + self.markup.escape(trailing))
-        return "".join(out)
-
-    def slot_tex(self, source: str) -> str | None:
-        tex, read = self.typesetter.tex, self.read
-        try:
-            # A statement-local let can put its value on the following physical row.
-            # Its typed header is a binder, not an incomplete ordinary term.
-            if local := re.fullmatch(r"let\s+(.+?)\s*:=", source, re.DOTALL):
-                groups = parse_declaration_binders("(" + local[1] + ")")
-                if len(groups) == 1 and (bound := groups[0].type) is not None:
-                    names_tex = r"\ ".join(tex(Name(name)) for name in groups[0].names)
-                    return r"\mathrm{let}\ " + names_tex + " : " + tex(bound) + r"\mathrel{:=}"
-            # A typed local or the first physical row of a multiline definition.
-            unfinished = source.endswith(" =")
-            binding = source[:-2] if unfinished else source
-            if " : " in binding:
-                try:
-                    groups = parse_declaration_binders("(" + binding + ")")
-                except ParseError:
-                    groups = ()
-                if len(groups) == 1:
-                    group = groups[0]
-                    if group.type is not None:
-                        names_tex = r"\ ".join(tex(Name(name)) for name in group.names)
-                        return names_tex + " : " + tex(group.type) + (" =" if unfinished else "")
-            if link := CHAIN_LINK.match(source):
-                return f"{CHAIN_RELATIONS[link.group(1)]} {tex(read(link.group(2)))}"
-            continued = re.match(r"^(.+)\s+([=≠<>≤≥∈∉⊆⊂∣≡→↔⇒⇔∧∨+*\-])$", source, re.DOTALL)
-            if continued:
-                return f"{tex(read(continued.group(1)))} {LINE_OPERATORS[continued.group(2)]}"
-            # A list's row that the next row continues, `both_sound, require_sound,`.
-            if list_row := re.fullmatch(r"([^\s,]+(?:,\s*[^\s,]+)*),", source):
-                return ", ".join(tex(read(n.strip())) for n in list_row[1].split(",")) + ","
-            names = re.match(r"^([^\s,]+(?:,\s*[^\s,]+)+)(?:\s+(∈|∉|:|<|>|≤|≥|≠|⊆)\s+(.*))?$", source, re.DOTALL)
-            if names:
-                listed = ", ".join(tex(read(n.strip())) for n in names.group(1).split(","))
-                if names.group(2) is None:
-                    return listed
-                rel = r"\in" if names.group(2) == ":" else RELATIONS[names.group(2)]
-                return f"{listed} {rel} {tex(read(names.group(3)))}"
-        except ParseError:
-            return None
-        return None
-
-    def term(self, term: Term, source: str, display: bool | None = None,
-             pad: tuple[bool, bool] = (False, False)) -> str:
-        return self.tex("", source, display=False, pad=pad)
-
-    def paper(self, span: str, *, allow_paper: bool = True) -> str:
-        """Backquoted mathematics uses the same notation as statements and proof formulas.
-
-        Only comments admit fortick's explicit TeX/paper convention. Source titles and
-        convention strings use checked Lean typography, or literal code if unsupported.
-        """
-        if span.strip() == "^":
-            # An exponent operator quoted without operands is a character, not a TeX script.
-            return self.markup.code(span)
-        if re.search(r"\.(?:lean|py|toml|json|html|tex|md)(?:$|:)", span) or \
-                re.fullmatch(r"(?:~/|/)?(?:[\w.-]+/)+", span):
-            # A trailing slash explicitly marks a directory, not a division formula.
-            return self.markup.code(span)
-        if allow_paper and _names_code(span):
-            return self.markup.code(span)
-        if not allow_paper:
-            try:
-                self.read(span)
-            except ParseError:
-                if self.slot_tex(span) is None:
-                    # A quoted operator has no operands, but still has its checked
-                    # written glyph. Other incomplete syntax remains literal code.
-                    try:
-                        tokens = tokenize(span)
-                    except ParseError:
-                        return self.markup.code(span)
-                    if not (len(tokens) == 2 and tokens[0].kind == "sym"
-                            and tokens[0].text in LINE_OPERATORS.keys() | {"&&", "||", "¬"}):
-                        return self.markup.code(span)
-            return self.tex("", span, display=False)
-        if re.search(r"\\[A-Za-z]+|\bmod\b|…", span):
-            return self.tex(_paper_tex(span, latex=isinstance(self.markup, LatexMarkup)),
-                            span, display=False, written=False)
-        pieces = segments(span)
-        if any(isinstance(piece, Words) for piece in pieces):
-            return "".join(segment_markup(piece, self, inline=True) for piece in pieces)
-        try:
-            return self.term(self.read(span), span, display=False)
-        except ParseError:
-            if (tex := self.slot_tex(span)) is not None:
-                return self.tex(tex, span, display=False)
-            if not re.search(r"[A-Za-z]{3,}|[A-Za-z]\.[A-Za-z]", span):
-                # Not TeX, so TeX's specials are characters: a docstring's `&&`, Lean's Boolean
-                # conjunction, once stopped LuaLaTeX.
-                return self.tex(_paper_tex(re.sub(r"([&%#$])", r"\\\1", span),
-                                           latex=isinstance(self.markup, LatexMarkup)), span,
-                                display=False, written=False)
-            return self.markup.fallback(span)
-
-    def binders(self, source: str) -> str:
-        """Typeset declaration syntax without paraphrasing or dropping instance assumptions."""
-        try:
-            groups = parse_declaration_binders(source)
-        except ParseError:
-            if self.context and self.context.recognizes(source):
-                return self.tex("", source, False)
-            self.unparsed.append(source)
-            return self.markup.fallback(source)
-        return " ".join(self.tex("", source[g.start:g.end], False) for g in groups)
-
-    def line(self, source: str) -> str:
-        """Typeset a written declaration row, retaining open delimiters and continuation marks.
-
-        Only unmatched brackets are separated from their terms. Balanced expressions still
-        go through the ordinary reader, so an unsupported proof argument is never shortened.
-        """
-        if self.context and self.context.recognizes(source):
-            return self.tex("", source, display=False)
-        tex = self.fragment_tex(source)
-        if tex is None:
-            self.unparsed.append(source)
-            return self.markup.fallback(source)
-        return self.tex(tex, source, display=False)
-
-    def fragment_tex(self, source: str) -> str | None:
-        try:
-            self.read(source)
-            return ""
-        except ParseError:
-            pass
-        if (tex := self.slot_tex(source)) is not None:
-            return tex
-        try:
-            kind, binders = parse_quantifier_header(source)
-            return QUANTIFIER_SYMBOLS[kind] + " " + r",\ ".join(
-                self.typesetter.binder(b) for b in binders) + ","
-        except ParseError:
-            pass
-        # A sentence/list separator at a row's end is retained after its complete term.
-        if source.endswith(","):
-            tex = self.fragment_tex(source[:-1].rstrip())
-            return None if tex is None else tex + ","
-        for op, symbol in LINE_OPERATORS.items():
-            if source.startswith(op + " "):
-                tex = self.fragment_tex(source[len(op):].lstrip())
-                return None if tex is None else symbol + " " + tex
-        pairs = {"(": ")", "[": "]", "{": "}", "⟨": "⟩", "⦃": "⦄"}
-        try:
-            tokens = tokenize(source)
-        except ParseError:
-            return None
-        stack: list[int] = []
-        unmatched: list[int] = []
-        for index, token in enumerate(tokens):
-            if token.text in pairs:
-                stack.append(index)
-            elif token.text in pairs.values():
-                if stack and pairs[tokens[stack[-1]].text] == token.text:
-                    stack.pop()
-                else:
-                    unmatched.append(index)
-        unmatched = sorted(unmatched + stack)
-        if not unmatched:
-            return None
-        brackets = {"{": r"\{", "}": r"\}", "⟨": r"\langle", "⟩": r"\rangle",
-                    "⦃": r"\{\!\{", "⦄": r"\}\!\}"}
-        pieces: list[str] = []
-        start = 0
-        for index in unmatched:
-            token = tokens[index]
-            if part := source[start:token.start].strip():
-                tex = self.fragment_tex(part)
-                if tex is None:
-                    return None
-                pieces.append(tex)
-            pieces.append(brackets.get(token.text, token.text))
-            start = token.start + len(token.text)
-        if part := source[start:].strip():
-            tex = self.fragment_tex(part)
-            if tex is None:
-                return None
-            pieces.append(tex)
-        return " ".join(pieces)
-
-    def resolve(self, page: str) -> str:
-        return self.markup.resolve(page, Typeset(tuple(self.requests), tuple(self.sources),
-                                                 self.unparsed))
-
-
-def visible_length(tex: str) -> int:
-    """About how many symbols `tex` sets: its characters less commands, braces, and scripts'
-    marks, a command counting as one."""
-    tex = re.sub(r"\\(implies|iff|mapsto|Longrightarrow)\b", "xxxx", tex)
-    # A relation is set with thick space on each side: count it as two symbols.
-    tex = re.sub(r"\\mathrel\{\\(?:land|lor)\}|\\(neq|in|notin|le|ge|mid|nmid|subseteq|subset|equiv|to)\b|[=<>]",
-                 "xx", tex)
-    return len(re.sub(r"\\[A-Za-z]+", "x", re.sub(r"\\(left|right|mathrm|mathit|mathcal|mathbb|"
-                                                  r"operatorname|text|,|;|!| )", "", tex)).replace(
-        "{", "").replace("}", "").replace("_", "").replace("^", "").replace(" ", ""))
-
-
-NARROW: Final = 28  # about what a phone's column holds, in symbols
-WIDE: Final = 58  # about what the page's column holds
-_CHAINS: Final[dict[str, tuple[str, int]]] = {
-    "→": (r"\implies", IMPLIES), "∧": (r"\land", AND), "∨": (r"\lor", OR), "↔": (r"\iff", IFF)}
-
-
-def broken_lines(typesetter: Typesetter, term: Term, depth: int = 0) -> list[tuple[int, str]]:
-    """A long formula as lines for a narrow screen, each with its indentation: a quantifier's
-    binders, then its body indented; a chain of implications or conjunctions, one part a line,
-    each after the first led by its connective; an equation, its right side on the next line."""
-    rendered = typesetter.render(term)
-    if visible_length(rendered.tex) <= NARROW:
-        return [(depth, rendered.tex)]
-    if isinstance(term, Quant) and term.kind in QUANTIFIER_SYMBOLS:
-        symbol = QUANTIFIER_SYMBOLS[term.kind]
-        binders = r",\ ".join(typesetter.binder(b) for b in term.binders)
-        return [(depth, f"{symbol} {binders},")] + broken_lines(typesetter, term.body, depth + 1)
-    if isinstance(term, Infix) and term.op in _CHAINS:
-        connective, prec = _CHAINS[term.op]
-        parts: list[Term] = []
-        rest: Term = term
-        while isinstance(rest, Infix) and rest.op == term.op:
-            parts.append(rest.lhs)
-            rest = rest.rhs
-        parts.append(rest)
-        found: list[tuple[int, str]] = []
-        for index, part in enumerate(parts):
-            last = index == len(parts) - 1
-            inner = typesetter.render(part)
-            if inner.prec < prec + 1 and not (last and inner.prec == BINDER):
-                part_lines = [(depth, typesetter.at(part, prec + 1))]
-            else:
-                part_lines = broken_lines(typesetter, part, depth)
-            if index > 0:
-                first_depth, first_tex = part_lines[0]
-                part_lines[0] = (first_depth, f"{connective} {first_tex}")
-            found += part_lines
-        return found
-    if isinstance(term, Infix) and term.op in RELATIONS:
-        lhs = typesetter.at(term.lhs, RELATION + 1)
-        rhs_lines = broken_lines(typesetter, term.rhs, depth + 1)
-        rhs_depth, rhs_tex = rhs_lines[0]
-        return [(depth, lhs), (rhs_depth, f"{RELATIONS[term.op]} {rhs_tex}")] + rhs_lines[1:]
-    return [(depth, rendered.tex)]
-
-
-def aligned(lines: list[tuple[int, str]]) -> str:
-    # \iff/\implies insert leading glue, and TeX spaces relation and binary atoms
-    # differently after an alignment tab. Start each connective as one ordinary atom
-    # with explicit trailing space, so its visible left edge shares the same column.
-    connectives = {"iff": "Longleftrightarrow", "implies": "Longrightarrow",
-                   "land": "land", "lor": "lor"}
-
-    def ordinary(match: re.Match[str]) -> str:
-        return "\\mathord{\\" + connectives[match[1]] + r"}\;"
-
-    rows = [("\\quad " * depth) + re.sub(r"^\\(iff|implies|land|lor)\b", ordinary, tex)
-            for depth, tex in lines]
-    return r"\begin{aligned} " + r" \\ ".join("& " + row for row in rows) + r" \end{aligned}"
-
-
-def should_display(tex: str) -> bool:
-    """A formula is displayed, on a line of its own, when it is long or has a big operator."""
-    return visible_length(tex) > DISPLAY_LENGTH or any(b in tex for b in _BIG if b != r"\frac")
-
-
-# A control word directly before a non-ASCII character. TeX ends a control word at the first
-# character that is not a letter, and LuaLaTeX's letters include combining marks and code points
-# newer than Python's Unicode database. A space, which TeX skips, ends it there whatever the
-# character: `\alpha²` stays `\alpha` squared, and `\inͯ` can never read as one undefined name.
-# It starts only after an even run of backslashes: in `\\café`, `\\` is TeX's row break.
-_CONTROL_WORD_BEFORE_NON_ASCII: Final = re.compile(
-    r"(?<!\\)((?:\\\\)*\\[A-Za-z]+)(?=[^\x00-\x7f])")
-
-
-def _paper_tex(span: str, *, latex: bool) -> str:
-    tex = re.sub(r"\(mod ([^()]*(?:\([^()]*\)[^()]*)*)\)", r"\\pmod{\1}", span)
-    tex = re.sub(r"\bmod\b", r"\\bmod", tex)
-    tex = tex.replace("√", r"\surd ").replace("…", r"\dots ")
-    if latex:
-        tex = _CONTROL_WORD_BEFORE_NON_ASCII.sub(r"\1 ", tex)
-        validate_comment_math(tex)
-        # The print backend positions scripts too; check the exact tokens it emits.
-        validate_comment_math(_math_scripts(tex))
-    return tex
-
-
-# ---------------------------------------------------------------------------------------------
-# Prose.
-
-
-def _names_code(span: str) -> bool:
-    """Whether a comment's backquoted span names code, not mathematics: one qualified or snake_case
-    name (`ArtaReader.Counterparts`, `norm_one`), a tool's command (`arta citations Corpus.Axler`),
-    or one name that spells a Greek letter (the tactic `omega`), since a comment that means the
-    letter writes `ω`. `Nat.succ n` is an application, and remains a formula."""
-    if re.match(r"(?:arta|lake|python3?|git) \S", span):
-        return True
-    if not re.fullmatch(r"[^\W\d][\w.']*", span):
-        return False
-    return bool(re.search(r"[._]", span)) or span in GREEK_NAMES
-
-
-def prose_markup(text: str, formulas: Formulas, *, allow_paper: bool = True) -> str:
-    """Docstring markdown: paragraphs, headings, lists, `**bold**`, `*italic*`, and backquoted
-    spans typeset as formulas."""
-    blocks = re.split(r"\n\s*\n", text.strip())
-    out: list[str] = []
-    for block in blocks:
-        lines = block.strip().split("\n")
-        heading = re.match(r"^(#{1,4})\s+(.*)", lines[0])
-        if heading:
-            level = min(len(heading.group(1)) + 1, 5)
-            out.append(formulas.markup.heading(
-                level, inline_markup(heading.group(2), formulas, allow_paper=allow_paper)))
-            # A heading's words may run straight on to its paragraph, with no blank line between.
-            lines = lines[1:]
-        if not lines:
-            continue
-        if all(re.match(r"^\s*>", line) for line in lines):
-            quoted = "\n".join(re.sub(r"^\s*> ?", "", line) for line in lines)
-            out.append(quotation_markup(quoted, formulas, allow_paper=allow_paper))
-        elif all(re.match(r"^\s*[-*]\s", line) for line in lines):
-            items = [inline_markup(re.sub(r'^\s*[-*]\s', '', line), formulas,
-                                   allow_paper=allow_paper) for line in lines]
-            out.append(formulas.markup.bullets(items))
-        else:
-            out.append(formulas.markup.paragraph(
-                inline_markup(' '.join(line.strip() for line in lines), formulas,
-                              allow_paper=allow_paper)))
-    return formulas.markup.prose(out)
-
-
-def quotation_markup(text: str, formulas: Formulas, *, allow_paper: bool = True) -> str:
-    """Keep a quotation's written lines, aligning only chains aligned in its source."""
-    lines = tuple(ProofLine(line.lstrip(" "), len(line) - len(line.lstrip(" ")), 0)
-                  for line in text.split("\n"))
-    blocks: list[str] = []
-    start = 0
-    while start < len(lines):
-        end = start + 1
-        if end < len(lines):
-            column = lines[end].column
-            while end < len(lines) and lines[end].column == column \
-                    and lines[end].text[:1] in CHAIN_RELATIONS:
-                end += 1
-        if aligned_relation_column(lines[start:end]) is None:
-            end = start + 1
-        blocks.append(proof_lines_markup(lines[start:end], formulas,
-                                          lambda source, _row, _offset: inline_markup(
-                                              source, formulas, allow_paper=allow_paper)))
-        start = end
-    return formulas.markup.quotation(formulas.markup.block(blocks))
-
-
-def inline_markup(text: str, formulas: Formulas, *, allow_paper: bool = False) -> str:
-    parts = re.split(r"(`[^`]+`)", text)
-    out: list[str] = []
-    for part in parts:
-        if part.startswith("`") and part.endswith("`") and len(part) > 1:
-            out.append(formulas.paper(part[1:-1], allow_paper=allow_paper))
-        else:
-            out.append(formulas.markup.emphasis(formulas.markup.escape(part)))
-    return "".join(out)
-
-
-# ---------------------------------------------------------------------------------------------
-# Results.
-
-
-def statement_markup(result: Result, formulas: Formulas) -> str:
-    """Typeset the written conclusion, retaining every binder without guessing its role."""
-    if result.arta:
-        items = statement_sentences(result.source, result.statement, result.line)
-        if not items:
-            return formulas.markup.statement("", "")
-        rendered: list[str] = []
-        for item in items:
-            if isinstance(item, Quote):
-                rendered.append(formulas.markup.comment(
-                    inline_markup(item.text, formulas, allow_paper=True), item.quoted))
-            elif isinstance(item, Sentence):
-                rendered.append(sentence_markup(item, formulas))
-            else:
-                rendered.append(form_markup(item.source, replace(formulas, source_line=item.line)))
-        return formulas.markup.statement("", formulas.markup.block(rendered))
-    formulas = replace(formulas, context=SourceContext.of(
-        result.declaration, (result.statement,), binders=result.binders))
-    if "\n" in result.declaration:
-        # The statement is the header's suffix. Keep its original rows, including the
-        # colon's position, instead of reflowing a flattened string into a giant display.
-        statement_start = result.declaration.rfind(result.statement)
-        rows: list[ProofRow] = []
-        offset = 0
-        for line in result.declaration.splitlines():
-            split = max(0, min(len(line), statement_start - offset))
-            before, after = line[:split].strip(), line[split:].strip()
-            parts: list[str] = []
-            colon = before.endswith(":")
-            binders = before[:-1].rstrip() if colon else before
-            if binders:
-                parts.append(formulas.binders(binders))
-            if colon:
-                parts.append(":")
-            if after:
-                mixed = formulas.surface.formula(after)
-                parts.append(formulas.surface_parts(mixed, display=False)
-                             if mixed and any(isinstance(part, Words) for part in mixed)
-                             else formulas.line(after))
-            if parts:
-                rows.append(ProofRow(0, len(line) - len(line.lstrip()), "", " ".join(parts), None, None))
-            offset += len(line) + 1
-        return formulas.markup.statement("", formulas.markup.proof_rows(rows, False))
-    binders = formulas.binders(result.binders) + " :" if result.binders else ""
-    return formulas.markup.statement(binders, formulas.lean(result.statement))
+    def add(self, text: str, leaf: int) -> None:
+        self.chars.extend(text)
+        self.owner.extend([leaf] * len(text))
 
 
 @dataclass(frozen=True)
-class Heading:
-    """A result's heading in its source's order around its Lean name: `lead` (kind and number,
-    `Theorem 6.26`) before the name, `title` (`(Bessel’s inequality)`, or empty) after it."""
-    lead: str
-    title: str
+class _Block:
+    kind: str                    # "p", "li", "h1".."h6", "quote", "table"
+    lines: tuple[tuple[tuple[int, int], ...], ...]   # per line, its content ranges in _Text
+
+    @property
+    def stretches(self) -> list[tuple[int, int]]:
+        """What an emphasis may not leave: each cell of a table, any other block as a whole."""
+        ranges = [cell for line in self.lines for cell in line]
+        return ranges if self.kind == "table" else [(ranges[0][0], ranges[-1][1])]
 
 
-# A docstring title's opening kind and number, `Lemma 1.2`, which go before the name.
-_TITLE_LEAD: Final = re.compile(
-    rf"^((?:Theorem|Lemma|Proposition|Corollary|Example)\b(?:\s+{BOOK_NUMBER}(?=[\s.]|$))?)\.?\s*",
-    re.IGNORECASE)
+def _blocks(text: _Text) -> list[_Block]:
+    """Markdown's blocks over `text`'s lines; each line's markers are left out of its ranges."""
+    joined = "".join(text.chars)
+    starts = [0] + [i + 1 for i, c in enumerate(joined) if c == "\n"]
+    lines = [(a, (starts[k + 1] - 1) if k + 1 < len(starts) else len(joined)) for k, a in enumerate(starts)]
+    blocks: list[_Block] = []
+    current: tuple[str, list[tuple[tuple[int, int], ...]]] | None = None
 
+    def close() -> None:
+        nonlocal current
+        if current is not None:
+            blocks.append(_Block(current[0], tuple(current[1])))
+            current = None
 
-def _heading(result: Result) -> tuple[Heading, str | None]:
-    """The result's heading, from its ArtaReader heading line or its docstring's bold opening, and
-    the rest of the docstring."""
-    keyword = result.keyword.capitalize()
-    lead = keyword + (" " + result.ref if result.ref else "")
-    if result.arta:
-        return Heading(lead, result.title), result.doc
-    if result.doc:
-        match = re.match(r"^\*\*(.+?)\*\*\s*", result.doc, re.DOTALL)
-        if match:
-            title = match.group(1).rstrip(".")
-            if result.ref and not re.match(
-                    r"^(?:(?:Theorem|Lemma|Proposition|Corollary|Example)\s+)?" +
-                    re.escape(result.ref) + r"(?:\b|\s|$)", title, re.IGNORECASE):
-                title = f"{result.ref} {title}"
-            if not re.match(r"^(Theorem|Lemma|Proposition|Corollary|Example)\b", title, re.IGNORECASE):
-                title = f"{keyword} {title}"
-            opening = _TITLE_LEAD.match(title)
-            assert opening is not None  # the title opens with a kind, added above if missing
-            return (Heading(opening.group(1), title[opening.end():]),
-                    result.doc[match.end():].strip() or None)
-    return Heading(lead, ""), result.doc
+    def trimmed(a: int, b: int) -> tuple[int, int]:
+        while a < b and joined[a].isspace():
+            a += 1
+        while b > a and joined[b - 1].isspace():
+            b -= 1
+        return a, b
 
-
-def result_markup(result: Result, formulas: Formulas) -> str:
-    heading, rest = _heading(result)
-    preamble = prose_markup(rest, formulas) if rest else ""
-    if result.setup:
-        preamble += setup_markup(result.setup, formulas)
-    statement = convention_markup(result.setup, formulas) + statement_markup(result, formulas)
-    allow_paper = not result.arta
-    return formulas.markup.result(
-        result.name or str(result.line), inline_markup(heading.lead, formulas, allow_paper=allow_paper),
-        result.name,
-        inline_markup(heading.title, formulas, allow_paper=allow_paper) if heading.title else "",
-        statement, preamble or None,
-        block_markup(result.proof, formulas) if result.proof is not None else None,
-        result.line, result.source, proof_headed=bool(result.proof and
-            isinstance(result.proof[0], Sentence) and result.proof[0].heading))
-
-
-def block_markup(items: tuple[ProofItem, ...], formulas: Formulas) -> str:
-    sentences = [index for index, item in enumerate(items) if isinstance(item, Sentence)]
-    first_sentence = sentences[0] if sentences else -1
-    next_text = {index: following.text for index, next_index in zip(sentences, sentences[1:])
-                 if isinstance(following := items[next_index], Sentence)}
-    empty_analyses = {index for index in sentences if isinstance(item := items[index], Sentence)
-                      and not item.block and is_empty_case_analysis(item.text, next_text.get(index))}
-    # An opening and its first sibling need two following rows between them. A
-    # multirow first sibling already keeps those rows; a one-row sibling needs
-    # the next one. A Case or a sentence with a block keeps its own body.
-    argument_starts = {index for index in sentences
-                       if isinstance(item := items[index], Sentence)
-                       and not item.block and opens_argument(item.text) and index not in empty_analyses}
-    first_followers = {following for index, following in zip(sentences, sentences[1:])
-                       if index in argument_starts}
-    closings = {index for index in sentences if isinstance(item := items[index], Sentence)
-                and not item.block and (index == sentences[-1] or closes_argument(item.text)
-                                        or index in empty_analyses)}
-    before_closings = {index for index, following in zip(sentences, sentences[1:])
-                       if following in closings}
-    parts = [
-        formulas.markup.comment(inline_markup(item.text, formulas, allow_paper=True), item.quoted)
-        if isinstance(item, Quote) else sentence_markup(
-            item, formulas, keep_opening=index + 1 < len(items) and (
-                index == first_sentence or index in first_followers
-                or bool(PART_LABEL.match(item.text))))
-        for index, item in enumerate(items)]
-    kept = formulas.markup.keep_with_next()
-    return formulas.markup.block([
-        # A closing sentence stays with its predecessor even when it has written
-        # continuations, or closes one obligation before a sibling argument.
-        part + kept if index + 1 < len(items) and not part.endswith(kept) and (
-            isinstance(items[index], Quote)
-            or index in argument_starts or index in before_closings) else part
-        for index, part in enumerate(parts)])
-
-
-def segment_markup(segment: Segment, formulas: Formulas, *, inline: bool = False,
-                   pad: tuple[bool, bool] = (False, False)) -> str:
-    if isinstance(segment, Words):
-        return formulas.markup.escape(segment.text)
-    if isinstance(segment, Formula):
-        if segment.surface:
-            return formulas.surface_parts((segment,), display=False if inline else None, pad=pad)
-        return formulas.lean(segment.source, display=False if inline else None, pad=pad)
-    return binding_markup(segment, formulas, inline=inline)
-
-
-def segments_markup(segments: list[Segment], formulas: Formulas) -> str:
-    """A row's words and formulas, inline. A formula that prose interrupts, `q is monic` then
-    `∧ q`, keeps its operator infix, the operator's space standing for the word space beside it
-    (as `Formulas.surface_parts` does within one formula)."""
-    pads = [(False, False)] * len(segments)
-    texts = [s.text if isinstance(s, Words) else "" for s in segments]
-    for i, segment in enumerate(segments):
-        if not isinstance(segment, Formula):
+    for a, b in lines:
+        line = joined[a:b]
+        if not line.strip():
+            close()
             continue
-        left, right = infix_edges(segment.source)
-        left = left and i > 0 and isinstance(segments[i - 1], Words)
-        right = right and i + 1 < len(segments) and isinstance(segments[i + 1], Words)
-        pads[i] = (left, right)
-        if left:
-            texts[i - 1] = texts[i - 1].rstrip()
-        if right:
-            texts[i + 1] = texts[i + 1].lstrip()
-    return "".join(formulas.markup.escape(texts[i]) if isinstance(s, Words)
-                   else segment_markup(s, formulas, inline=True, pad=pads[i])
-                   for i, s in enumerate(segments))
-
-
-def _binding_source(binding: Binding) -> str:
-    return binding.names + (f" {binding.relation} {binding.type}" if binding.type else "") \
-        + (f" = {binding.value}" if binding.value else "")
-
-
-def binding_markup(binding: Binding, formulas: Formulas, *, inline: bool = False) -> str:
-    """Keep a written binding's order; traditional notation is an explicit table choice."""
-    source = _binding_source(binding)
-    if formulas.context is None:
-        parts = tuple(part for part in (binding.type, binding.value) if part is not None)
-        formulas = replace(formulas, context=SourceContext.of(source, parts))
-    return formulas.tex("", source, display=False)
-
-
-@dataclass(frozen=True)
-class _WrittenSegment:
-    start: int
-    end: int
-    segment: Segment
-
-
-def _written_segments(source: str, parts: list[Segment]) -> tuple[_WrittenSegment, ...] | None:
-    """Locate a complete sentence's classified slots without guessing across missing text.
-
-    Readers may normalize whitespace. Every other written character must be accounted for
-    in order before their classifications can be projected onto the original physical rows.
-    """
-    found: list[_WrittenSegment] = []
-    cursor = 0
-    for part in parts:
-        if isinstance(part, Words):
-            text = part.text
-        elif isinstance(part, Formula):
-            text = part.source
-        else:
-            text = _binding_source(part)
-        pattern = r"\s+".join(re.escape(word) for word in text.split())
-        if not pattern:
-            continue
-        start = cursor + len(source[cursor:]) - len(source[cursor:].lstrip())
-        match = re.compile(pattern).match(source, start)
-        if match is None:
-            return None
-        if match.start() > cursor:
-            found.append(_WrittenSegment(cursor, match.start(), Words(source[cursor:match.start()])))
-        found.append(_WrittenSegment(match.start(), match.end(), part))
-        cursor = match.end()
-    if source[cursor:].strip():
-        return None
-    if cursor < len(source):
-        found.append(_WrittenSegment(cursor, len(source), Words(source[cursor:])))
-    return tuple(found)
-
-
-def _row_starts(source: str, layout: tuple[ProofLine, ...]) -> tuple[int, ...] | None:
-    starts: list[int] = []
-    cursor = 0
-    for row in layout:
-        start = source.find(row.text, cursor)
-        if start < 0 or source[cursor:start].strip():
-            return None
-        starts.append(start)
-        cursor = start + len(row.text)
-    return tuple(starts) if not source[cursor:].strip() else None
-
-
-def proof_part_words(text: str, formulas: Formulas) -> str:
-    """Declared names stay prose; explicit part formulas keep mathematical typography."""
-    if re.fullmatch(r"[A-Za-z ,()-]+", text):
-        return formulas.markup.escape(text)
-    return formulas.lean(text, display=False)
-
-
-def sentence_markup(sentence: Sentence, formulas: Formulas, *,
-                    keep_opening: bool = False) -> str:
-    formulas = replace(formulas, source_line=sentence.line)
-    if sentence.heading:
-        text = sentence.text
-        prefix = next((p for p in ("Proof of ", "Proof that ") if text.startswith(p)), "")
-        heading_body = (formulas.markup.escape(prefix) + proof_part_words(text[len(prefix):], formulas)) if prefix else formulas.markup.escape(text)
-        note = formulas.markup.comment(inline_markup(sentence.note, formulas, allow_paper=True),
-                                       sentence.note.startswith('"')) if sentence.note else ""
-        return (formulas.markup.proof_heading(heading_body) + note
-                + formulas.markup.indented(block_markup(sentence.block, formulas), BLOCK_STEP))
-    layout = sentence.layout or (ProofLine(sentence.text, 0, sentence.line,
-                                          sentence.note, sentence.justification),)
-    # The text reader needs the physical-line boundary of Claims.consequence;
-    # Lean's token-based lookup still recognizes this as the complete sentence.
-    parts = formulas.split("\n".join(row.text for row in layout), sentence.line)
-    layout = joined_script_rows(layout, parts)
-    complete: list[str] = []
-    for segment in parts:
-        if isinstance(segment, Formula):
-            complete.append(segment.source)
-        elif isinstance(segment, Binding):
-            complete.extend(part for part in (segment.type, segment.value) if part is not None)
-    context = SourceContext.of(sentence.text, tuple(complete), layout="\n".join(
-        " " * row.column + row.text for row in layout))
-    bindings = tuple(_binding_source(part) for part in parts if isinstance(part, Binding))
-    if bindings:
-        # A continued binding's first row includes its names and relation, before its
-        # type/value slot. Recognize that whole math range across physical rows.
-        binding_ranges = SourceContext.of(sentence.text, bindings).formulas
-        context = replace(context, formulas=context.formulas + binding_ranges)
-    formulas = replace(formulas, context=context)
-    column = layout[0].column
-    written = _written_segments(sentence.text, parts) if len(layout) > 1 else None
-    if written is not None and formulas.context is not None:
-        written_ranges: list[tuple[int, int]] = []
-        for part in written:
-            if not isinstance(part.segment, Binding):
+        if (m := _TABLE_ROW.match(line)) is not None:
+            if _TABLE_RULE.fullmatch(line):
+                if current is None or current[0] != "table":
+                    close()
+                    current = ("table", [])
+                current[1].append(())   # the rule between head and body
                 continue
-            binding = part.segment
-            try:
-                for field_source in (binding.names, binding.type, binding.value):
-                    if field_source is not None:
-                        parse_term(field_source)
-            except ParseError:
-                continue
-            written_ranges.append((part.start, part.end))
-        formulas = replace(formulas, context=replace(
-            formulas.context, formulas=formulas.context.formulas + tuple(written_ranges)))
-    starts = _row_starts(sentence.text, layout) if written is not None else None
-
-    def body(text: str, row: int, offset: int) -> str:
-        if written is not None and starts is not None:
-            start = starts[row] + offset
-            end = start + len(text)
-            pieces: list[Segment] = []
-            for part in written:
-                left, right = max(start, part.start), min(end, part.end)
-                if left >= right:
-                    continue
-                fragment = sentence.text[left:right]
-                # A partial binding is still its exact written math; its complete type
-                # and value already supplied the annotation context above.
-                piece: Segment = Words(fragment) if isinstance(part.segment, Words) else Formula(
-                    fragment, surface=isinstance(part.segment, Formula) and part.segment.surface)
-                pieces.append(piece)
-            return segments_markup(pieces, formulas)
-        return segments_markup(formulas.split(text, layout[row].line), formulas)
-
-    result = proof_lines_markup(layout, formulas, body)
-    if sentence.block:
-        child_columns = [item.layout[0].column for item in sentence.block
-                         if isinstance(item, Sentence) and item.layout]
-        indentation = max(0, min(child_columns) - column) if child_columns else 2
-        result += formulas.markup.keep_with_next() + formulas.markup.indented(
-            block_markup(sentence.block, formulas), indentation)
-    elif keep_opening and len(layout) == 1:
-        # An opening stays with two body rows. Multirow sentences already keep their first
-        # two together; a single row needs the next sentence, including when a fraction or
-        # power has merged its physical source lines into one mathematical row. A part label
-        # shares its first body row, so it too needs one more at the same source margin.
-        result += formulas.markup.keep_with_next()
-    return result
-
-
-def joined_script_rows(layout: tuple[ProofLine, ...], parts: list[Segment]) -> tuple[ProofLine, ...]:
-    """A fraction or power spans its complete operands even across physical source rows.
-
-    The merged mathematical row retains its first column and the final row's justification.
-    A source row with its own note or justification remains an independent attachment.
-    """
-    if len(layout) < 2:
-        return layout
-    # Each row at its written column: a `let`'s value ends by layout (`let_body_starts`).
-    written_rows = [" " * row.column + row.text for row in layout]
-    source = "\n".join(written_rows)
-    written = _written_segments(source, parts)
-    if written is None:
-        return layout
-    ranges: list[tuple[int, int]] = []
-    for part in written:
-        if isinstance(part.segment, Words):
+            cells: list[tuple[int, int]] = []
+            cell_start = a + m.end()
+            for i in range(a + m.end(), b):
+                if joined[i] == "|":
+                    cells.append(trimmed(cell_start, i))
+                    cell_start = i + 1
+            if joined[cell_start:b].strip():
+                cells.append(trimmed(cell_start, b))
+            if current is None or current[0] != "table":
+                close()
+                current = ("table", [])
+            current[1].append(tuple(cells))
             continue
-        try:
-            ranges.extend((part.start + a, part.start + b) for a, b in script_spans(
-                source[part.start:part.end], column=part.start - (source.rfind("\n", 0, part.start) + 1)))
-        except ParseError:
+        if (m := _HEADING.match(line)) is not None:
+            close()
+            blocks.append(_Block(f"h{len(m.group(1))}", ((trimmed(a + m.end(), b),),)))
             continue
-    rows: list[ProofLine] = []
-    cursor = 0
-    for row, text in zip(layout, written_rows):
-        if rows and any(a < cursor - 1 < b for a, b in ranges) \
-                and rows[-1].note is None and rows[-1].justification is None:
-            previous = rows.pop()
-            rows.append(replace(previous, text=previous.text + " " + row.text,
-                                note=row.note, justification=row.justification,
-                                justification_indent=row.column - previous.column + row.justification_indent))
-        else:
-            rows.append(row)
-        cursor += len(text) + 1
-    return tuple(rows)
-
-
-def proof_lines_markup(layout: tuple[ProofLine, ...], formulas: Formulas,
-                       body: Callable[[str, int, int], str]) -> str:
-    column = layout[0].column
-    chain = aligned_chain(layout)
-    if chain is None:
-        return formulas.markup.proof_rows([
-            ProofRow(written.line, written.column - column, "", body(written.text, index, 0),
-                     written.note, written.justification, written.justification_indent)
-            for index, written in enumerate(layout)], False)
-    first, relation_column = chain
-    # The rows before the one the relations line up under, `By 3.1,`, are ordinary rows.
-    rows = [ProofRow(written.line, written.column - column, "", body(written.text, index, 0),
-                     written.note, written.justification, written.justification_indent)
-            for index, written in enumerate(layout[:first])]
-    calculation: list[ProofRow] = []
-    for index, written in enumerate(layout[first:], first):
-        left = ""
-        text = written.text
-        offset = 0
-        if index == first:
-            offset = relation_column - written.column
-            left = body(text[:offset].rstrip(), index, 0)
-            text = text[offset:]
-        # A row right of the relations continues the one before it, inside its cell.
-        calculation.append(ProofRow(written.line, written.column - column, left,
-                                    body(text, index, offset), written.note,
-                                    written.justification, written.justification_indent,
-                                    max(0, written.column - relation_column)))
-    calculated = formulas.markup.proof_rows(calculation, True)
-    return formulas.markup.block([
-        formulas.markup.proof_rows(rows, False) + formulas.markup.keep_with_next(),
-        calculated]) if rows else calculated
-
-
-def aligned_chain(lines: tuple[ProofLine, ...]) -> tuple[int, int] | None:
-    """Align only relations that the author aligned at the same source column: the row whose
-    relation the later rows' relations sit under, and that column. Rows further right continue
-    the relation's side, as `= a +` then `b`, so a chain's rows need not all begin with one."""
-    for first in range(len(lines) - 1):
-        later = lines[first + 1:]
-        column = min(line.column for line in later)
-        offset = column - lines[first].column
-        if offset <= 0 or lines[first].text[offset:offset + 1] not in CHAIN_RELATIONS:
+        if (m := _LIST_ITEM.match(line)) is not None:
+            close()
+            current = ("li", [(trimmed(a + m.end(), b),)])
             continue
-        if all(line.text[:1] in CHAIN_RELATIONS for line in later if line.column == column):
-            return first, column
-    return None
-
-
-def aligned_relation_column(lines: tuple[ProofLine, ...]) -> int | None:
-    """The column a sentence's relations line up at, when its first row holds the first of them."""
-    chain = aligned_chain(lines)
-    return chain[1] if chain is not None and chain[0] == 0 else None
-
-
-# A junk-value convention a declaration cites by attribute, where no clause of its statement fits.
-_CONVENTION_ATTRIBUTE: Final = re.compile(r'\bjunk_convention\s+"([^"]+)"')
-
-
-def setup_markup(setup: Setup, formulas: Formulas) -> str:
-    """A declaration's attributes: folded away, unless they waive a check, which is shown."""
-    if WAIVER.search(setup.source):
-        return formulas.markup.opt_out(setup.source, setup.line, "waiver")
-    # Recover only the missed commands, with their own rows and strictness tags.
-    # A setup run may also contain imports and scopes that stay folded away.
-    if formulas.read_options(setup.source, setup.line):
-        return "\n".join(option_markup(item, formulas) if isinstance(item, OptOut)
-                         else formulas.markup.setup(item.source, item.line)
-                         for item in split_opt_outs(setup.source, setup.line, formulas.read_options))
-    return formulas.markup.setup(setup.source, setup.line)
-
-
-def option_markup(option: OptOut, formulas: Formulas) -> str:
-    """Record commands only when emitting their visible option disclosure."""
-    rendered = formulas.markup.opt_out(option.source, option.line, option.tag)
-    if rendered:
-        formulas.option_disclosures[rendered] = tuple(setting.key for setting in formulas.read_options(option.source, option.line))
-    return rendered
-
-
-def convention_markup(setup: Setup | None, formulas: Formulas) -> str:
-    """The conventions a result cites by attribute (`@[junk_convention "…"]`), where no clause of
-    its statement fits: part of what it says, so shown with its statement, as its words, `Under
-    total polynomial degree`, in the checked style, as a statement's clause is."""
-    names = _CONVENTION_ATTRIBUTE.findall(setup.source) if setup else []
-    if not names:
-        return ""
-    return formulas.markup.paragraph(inline_markup("Under " + " and ".join(names), formulas))
-
-
-def other_markup(item: Other, formulas: Formulas) -> str:
-    preamble = prose_markup(item.doc, formulas) if item.doc else ""
-    if item.setup:
-        preamble += setup_markup(item.setup, formulas)
-    return formulas.markup.other(item.keyword, item.name,
-                                preamble or None, item.source)
-
-
-def form_rows(source: str, parts: tuple[Formula | Words, ...]) -> tuple[str, ...]:
-    """Keep physical rows except where a break would detach a mathematical script."""
-    protected: list[tuple[int, int]] = []
-    cursor = 0
-    for part in parts:
-        text = part.text if isinstance(part, Words) else part.source
-        if isinstance(part, Formula):
-            try:
-                column = cursor - (source.rfind("\n", 0, cursor) + 1)
-                protected.extend((cursor + a, cursor + b)
-                                 for a, b in script_spans(text, column=column))
-            except ParseError:
-                pass  # Unsupported syntax keeps the existing rows and their visible fallback.
-        cursor += len(text)
-    rows: list[str] = []
-    cursor = 0
-    for newline in re.finditer("\n", source):
-        if any(a < newline.start() < b for a, b in protected):
+        if (m := _QUOTE.match(line)) is not None:
+            if current is None or current[0] != "quote":
+                close()
+                current = ("quote", [])
+            current[1].append((trimmed(a + m.end(), b),))
             continue
-        rows.append(source[cursor:newline.start()])
-        cursor = newline.end()
-    if cursor < len(source):
-        rows.append(source[cursor:])
-    return tuple(rows)
+        if current is None or current[0] in ("table", "quote"):
+            close()
+            current = ("p", [])
+        current[1].append((trimmed(a, b),))   # a list item's wrapped line stays in its item
+    close()
+    return blocks
 
 
-def form_markup(source: str, formulas: Formulas) -> str:
-    """Keep source rows and their columns, scripts whole, and labelled clauses as a list."""
-    parts = formulas.surface.form(source, read=formulas.read, line=formulas.source_line)
-    # Recognize complete formulas before splitting their physical source rows.
-    formulas = replace(formulas, context=SourceContext.of(
-        source, tuple(part.source for part in parts if isinstance(part, Formula))))
-    words: list[tuple[int, int]] = []
-    cursor = 0
-    for part in parts:
-        text = part.text if isinstance(part, Words) else part.source
-        if isinstance(part, Words):
-            words.append((cursor, cursor + len(text)))
-        cursor += len(text)
-    rows: list[str] = []
-    clauses: list[list[ProofRow]] = []
-    cursor = 0
-    margin = len(source) - len(source.lstrip())
-    labels = {start for start, _ in formulas.surface.labels(source)}
-    for row in form_rows(source, parts):
-        fragments: list[Formula | Words] = []
-        start = cursor
-        for left, right in words:
-            left, right = max(left, cursor), min(right, cursor + len(row))
-            if left >= right:
-                continue
-            if left > start:
-                fragments.append(Formula(source[start:left]))
-            fragments.append(Words(source[left:right]))
-            start = right
-        if start < cursor + len(row):
-            fragments.append(Formula(source[start:cursor + len(row)]))
-        body = formulas.surface_parts(tuple(fragments), display=False).strip()
-        if not body and not row.strip():
-            cursor += len(row) + 1
-            continue
-        column = len(row) - len(row.lstrip())
-        first = cursor + column
-        written = ProofRow(0, max(0, column - margin), "", body, None, None)
-        if first in labels:
-            clauses.append([written])
-        elif clauses:
-            clauses[-1].append(written)
-        else:
-            rows.append(formulas.markup.proof_rows([written], False))
-        cursor += len(row) + 1
-    written_rows = len(rows) + sum(map(len, clauses))
-    rows = [row + formulas.markup.between_rows(index, written_rows) if index + 1 < len(rows)
-            else row for index, row in enumerate(rows)]
-    if clauses:
-        if rows:
-            rows[-1] += formulas.markup.keep_with_next()  # the line that introduces the list
-        rows.append(formulas.markup.labelled_items([
-            formulas.markup.paragraph(clause[0].body)
-            + (formulas.markup.keep_with_next() if len(clause) > 1 else "")
-            + formulas.markup.proof_rows([
-                replace(row, indent=row.indent - clause[0].indent) for row in clause[1:]], False)
-            for clause in clauses], keep_together=written_rows <= MOST_ROWS_KEPT_TOGETHER))
-    return formulas.markup.block(rows)
+# An asterisk with a blank beside it, or with a letter on each side, is a sign of its own: `2 * 3`.
+_STRONG: Final = re.compile(r"\*\*(.+?)\*\*", re.S)
+_EMPHASIS: Final = re.compile(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])", re.S)
+
+
+def _emphases(text: str) -> list[tuple[int, int, bool]]:
+    """Where Markdown's `*emphasis*` and `**strong emphasis**` stand in `text`, which may run over several
+    lines and hold formulas: the start and the stop of each, its asterisks left out, and whether it is strong."""
+    return [*((m.start(1), m.end(1), True) for m in _STRONG.finditer(text)),
+            *((m.start(1), m.end(1), False)
+              for m in _EMPHASIS.finditer(_STRONG.sub("\x00\x00\\1\x00\x00", text)))]
 
 
 # ---------------------------------------------------------------------------------------------
 # The page.
 
 
-def sections_with_text(document: Document, read_options: OptionReader = text_option_settings) -> bool:
-    """Whether the page has text or visible options beyond its folded Lean setup."""
-    return any(not isinstance(item, Setup) or read_options(item.source, item.line)
-               for item in document.items)
+_CODE_SPAN: Final = re.compile(r"(`+)(.*?)\1", re.S)
 
 
-def document_selectors(document: Document) -> frozenset[str]:
-    """The written declaration names and references accepted by a result selection."""
-    return frozenset(selector for item in document.items
-                     if isinstance(item, (Result, Other))
-                     for selector in (item.name, item.ref if isinstance(item, Result) else None)
-                     if selector)
+def _code_span_text(written: str) -> str:
+    """A Markdown code span's text without its backtick delimiters, and without the one space
+    CommonMark strips inside each when both are there; other code as written."""
+    match = _CODE_SPAN.fullmatch(written)
+    if match is None:
+        return written
+    text = match.group(2)
+    if len(text) > 2 and text[0] == " " and text[-1] == " " and text.strip():
+        return text[1:-1]
+    return text
 
 
-def render_page(document: Document, table: Table, title: str,
-                only: frozenset[str] = frozenset(), standalone: bool = True,
-                read: Callable[[str], Term] = parse_term,
-                split: Callable[[str, int], list[Segment]] | None = None, *,
-                show_justifications: bool = False, surface: Surface | None = None,
-                read_options: OptionReader = text_option_settings) -> tuple[str, Formulas]:
-    """The page for `document`, or for the results named in `only`, its formulas read by `read`;
-    and its formulas, whose `unparsed` and typesetter's `unknown` say what the reader and the
-    table did not cover. Its `matched_selectors` and `available_selectors` report the selection."""
-    return _render(document, table, title, only, standalone, read, split, HtmlMarkup(),
-                   surface, read_options)
+# What a claim opens with, after the label of the part that it proves: `We claim that p`, `(b) We claim p`,
+# `(closed under addition) We claim p`.
+_CLAIM: Final = re.compile(r"(?:\([^()]+\)\s+)?[Ww]e\s+claim\b")
 
 
-def render_latex(document: Document, table: Table, title: str,
-                 only: frozenset[str] = frozenset(), standalone: bool = True,
-                 read: Callable[[str], Term] = parse_term,
-                 split: Callable[[str, int], list[Segment]] | None = None, *,
-                 show_justifications: bool = False, surface: Surface | None = None,
-                 read_options: OptionReader = text_option_settings) -> tuple[str, Formulas]:
-    """The same proof as `render_page`, typeset through LaTeX for print."""
-    return _render(document, table, title, only, standalone, read, split, LatexMarkup(show_justifications=show_justifications),
-                   surface, read_options)
+def _sentences(parts: Sequence[ResultPart]) -> int:
+    """How many sentences PARTS hold, at every depth. A calculation is one."""
+    return sum((not part.aligned) + _sentences(part.children) for part in parts if isinstance(part, ProofStepPart))
 
 
-def _render(document: Document, table: Table, title: str, only: frozenset[str], standalone: bool,
-            read: Callable[[str], Term], split: Callable[[str, int], list[Segment]] | None,
-            markup: Markup, surface: Surface | None, read_options: OptionReader) -> tuple[str, Formulas]:
-    typesetter = Typesetter(table)
-    formulas = Formulas(typesetter, read, markup=markup) if split is None \
-        else Formulas(typesetter, read, split, markup=markup)
-    formulas.read_options = read_options
-    formulas.available_selectors = document_selectors(document)
-    formulas.matched_selectors = only & formulas.available_selectors
-    if surface is not None:
-        formulas.surface = surface
-        original_split = formulas.split
+def _all_read(parts: Sequence[ResultPart]) -> bool:
+    """Whether the checker read every sentence among PARTS, at every depth."""
+    return all(isinstance(part, (CommentPart, WhitespacePart)) or
+               isinstance(part, ProofStepPart) and _all_read(part.children) for part in parts)
 
-        def split_surface(text: str, line: int) -> list[Segment]:
-            return [part for segment in original_split(text, line) for part in (
-                surface.formula(segment.source) or (segment,)
-                if isinstance(segment, Formula) else (segment,))]
 
-        formulas.split = split_surface
-    sections: list[str] = []
-    for item in setup_runs(document.items):
-        formulas = replace(formulas, source_line=getattr(item, "line", 1))
-        if only and not (isinstance(item, OptOut)
-                         or isinstance(item, Setup) and read_options(item.source, item.line)
-                         or isinstance(item, (Result, Other)) and (item.name in only or
-                                                                  getattr(item, "ref", None) in only)):
-            continue
-        if isinstance(item, Prose):
-            prose = prose_markup(item.text, formulas, allow_paper=item.from_comment)
-            sections.append(markup.comment(prose, False) if item.quiet
-                            else markup.prose_section(prose))
-        elif isinstance(item, Setup):
-            sections.append(setup_markup(item, formulas))
-        elif isinstance(item, OptOut):
-            sections.append(option_markup(item, formulas))
-        elif isinstance(item, Result):
-            sections.append(result_markup(item, formulas))
-        elif isinstance(item, Standing):
-            sections.append(markup.standing(form_markup(item.source, formulas), item.line))
-        elif isinstance(item, Adaptor):
-            sections.append(markup.paragraph(markup.escape(item.source)))
+def _calculation(parts: Sequence[ResultPart], first: int) -> list[tuple[int, ProofStepPart]]:
+    """The step `parts[first]` and the aligned steps right after it, with their indices; none for
+    another part. A step with a proof of its own stands alone."""
+    steps: list[tuple[int, ProofStepPart]] = []
+    for k in range(first, len(parts)):
+        part = parts[k]
+        if isinstance(part, ProofStepPart) and not part.children and (part.aligned or not steps):
+            steps.append((k, part))
+        elif not steps or not isinstance(part, WhitespacePart):
+            break
+    return steps
+
+
+class _Page:
+    """One page under construction; its formula requests and emitter belong to it alone."""
+
+    def __init__(self, document: Document, markup: Markup, options: PageOptions, cite: Cite) -> None:
+        self.doc = document
+        self.markup = markup
+        self.options = options
+        self.cite = cite
+        self.latex = isinstance(markup, LatexMarkup)
+        self.emitter = ElementEmitter.of_document(document, latex=self.latex)
+        self.requests: list[Request] = []
+        self.sources: list[str] = []
+        self.lines: list[int] = []
+        self.refused: dict[int, str] = {}
+
+    def text(self, span: ByteSpan) -> str:
+        return self.doc.slice(span)
+
+    def line(self, span: ByteSpan) -> int:
+        return self.doc.line_of(span.start)
+
+    def formula(self, tex: str, source: str, display: bool, line: int) -> str:
+        self.requests.append(Request(tex, display))
+        self.sources.append(source)
+        self.lines.append(line)
+        return f"\x00{len(self.requests) - 1}\x00"
+
+    def typeset(self, inline: FormulaInline, tree: FormulaNode, *, quoted: bool = False) -> str:
+        """The placeholder of `tree`, all of `inline`'s formula or a part of it."""
+        replacements = table_replacements(tree, self.doc.raw, self.options.table, solidus=quoted)
+        try:
+            tex = formula_tex(tree, self.doc.raw, replacements, solidus=quoted)
+        except ValueError as error:
+            raise ValueError(f"{self.doc.source_label}:{self.line(inline.span)}: {error}") from error
+        return self.formula(tex, self.text(tree.span), bool(inline.display), self.line(inline.span))
+
+    def comment_formula(self, inline: CommentTexInline, written: str) -> str:
+        """The placeholder of TeX that an author wrote in a comment. TeX that `comment_tex.py` refuses goes to no
+        typesetter; the run names it with its reason, and makes no page."""
+        tex = inline.tex
+        try:
+            validate_comment_math(tex)
+        except CommentMathError as error:
+            self.refused[len(self.requests)] = str(error)
+            tex = ""
+        return self.formula(tex, written, False, self.line(inline.span))
+
+    # Inline content.
+
+    def leaf(self, uid: UnitId, inline: Inline, *, quoted: bool = False) -> tuple[str, EmittedFragment | None]:
+        """One inline unit closed, and what it contributes to its container; `quoted`: inside a
+        comment, whose formulas are running text."""
+        written = self.text(inline.span)
+        if isinstance(inline, (WhitespaceInline, CommentDelimInline)):
+            self.emitter.layout(uid, "whitespace" if isinstance(inline, WhitespaceInline) else "comment delimiter")
+            return (" " if isinstance(inline, WhitespaceInline) else ""), None
+        if isinstance(inline, ProseInline):
+            fragment = self.markup.escape(written)
+        elif isinstance(inline, FormulaInline):
+            fragment = self.typeset(inline, inline.tree, quoted=quoted)
+        elif isinstance(inline, CitationInline):
+            fragment = self.cite(written, link_targets(inline.targets))
+        elif isinstance(inline, CommentTexInline):
+            fragment = self.comment_formula(inline, written)
+        elif isinstance(inline, CodeInline):
+            fragment = self.markup.code(_code_span_text(written))
+        elif isinstance(inline, CommandPrefixInline):
+            fragment = self.markup.code(written)
         else:
-            sections.append(other_markup(item, formulas))
-    if not only and not sections_with_text(document, read_options):
-        # A file of imports alone, such as one that gathers a chapter's support: say so, since a
-        # reader who opens its page would otherwise find nothing.
-        sections.append(markup.paragraph(markup.escape(
-            "This file only imports other files; it states nothing of its own.")))
-    body = "\n".join(sections)
-    return formulas.resolve(markup.document(title, body, standalone)), formulas
+            assert isinstance(inline, CommentInline)
+            inner, children = self.inlines(uid, inline.inline, quoted=True)
+            if self.emitter.unit(uid).may_layout:
+                self.emitter.layout(uid, "an empty comment")
+                return "", None
+            emitted = self.emitter.wrap(uid, self.markup.comment(inner, False, inline=True), children)
+            return emitted.fragment, emitted
+        emitted = self.emitter.emit(uid, fragment)
+        return emitted.fragment, emitted
+
+    def inlines(self, path: UnitId, inlines: Sequence[Inline], *,
+                quoted: bool = False) -> tuple[str, list[EmittedFragment]]:
+        pieces: list[str] = []
+        children: list[EmittedFragment] = []
+        for index, inline in enumerate(inlines):
+            piece, emitted = self.leaf((*path, index), inline, quoted=quoted)
+            pieces.append(piece)
+            if emitted is not None:
+                children.append(emitted)
+        return "".join(pieces).strip(), children
+
+    def prose(self, path: UnitId, inlines: Sequence[Inline]) -> tuple[str, list[EmittedFragment]]:
+        """Comment prose with its Markdown blocks; every leaf closed once."""
+        text = _Text()
+        leaves: list[tuple[UnitId, Inline]] = []
+        atoms: dict[int, tuple[str, EmittedFragment | None]] = {}
+
+        def collect(prefix: UnitId, items: Sequence[Inline]) -> None:
+            for index, inline in enumerate(items):
+                uid = (*prefix, index)
+                if isinstance(inline, (ProseInline, WhitespaceInline)):
+                    leaves.append((uid, inline))
+                    text.add(self.text(inline.span), len(leaves) - 1)
+                elif isinstance(inline, CommentDelimInline):
+                    self.emitter.layout(uid, "comment delimiter")
+                    text.add(" " * len(self.text(inline.span)), -1)
+                else:
+                    leaves.append((uid, inline))
+                    atoms[len(leaves) - 1] = self.leaf(uid, inline, quoted=True)
+                    text.add(_ATOM, len(leaves) - 1)
+
+        collect(path, inlines)
+        blocks = _blocks(text)
+        written = "".join(text.chars)
+        marks: dict[int, str] = {}   # what stands on the page for each asterisk of an emphasis
+        for a, b in (stretch for block in blocks for stretch in block.stretches):
+            for start, stop, strong in _emphases(written[a:b]):
+                opening, closing = self.markup.emphasis(strong=strong)
+                marks |= {a + start - 1: "", a + stop + 1: ""} if strong else {}
+                marks |= {a + start - (2 if strong else 1): opening, a + stop: closing}
+        pieces: dict[int, list[str]] = {}
+
+        def render(a: int, b: int) -> str:
+            out: list[str] = []
+            run: list[str] = []
+            run_owner = -2
+
+            def flush() -> None:
+                if run:
+                    piece = "".join(run)
+                    out.append(self.markup.escape(piece))
+                    if run_owner >= 0 and isinstance(leaves[run_owner][1], ProseInline):
+                        pieces.setdefault(run_owner, []).append(piece)
+                    run.clear()
+
+            for i in range(a, b):
+                owner = text.owner[i]
+                if i in marks:
+                    flush()
+                    out.append(marks[i])
+                    continue
+                if text.chars[i] == _ATOM and owner in atoms:
+                    flush()
+                    out.append(f"\x01{owner}\x01")
+                    run_owner = -2
+                    continue
+                if owner != run_owner:
+                    flush()
+                    run_owner = owner
+                run.append(text.chars[i])
+            flush()
+            pieces.setdefault(run_owner, []).append(" ")   # the leaf may go on in the next line
+            return " ".join("".join(out).split())
+
+        written_blocks: list[str] = []
+        for block in blocks:
+            if block.kind == "table":
+                rows = [[render(a, b) for a, b in cells] for cells in block.lines if cells]
+                rule = next((k for k, cells in enumerate(block.lines) if not cells), None)
+                written_blocks.append(self.markup.table(rows[:rule] if rule else [], rows[rule or 0:] if rule else rows))
+                continue
+            content = " ".join(render(a, b) for line in block.lines for a, b in line).strip()
+            if not content:
+                continue
+            if block.kind == "li":
+                if written_blocks and written_blocks[-1].startswith("\x03"):
+                    written_blocks[-1] += "\x04" + content
+                else:
+                    written_blocks.append("\x03" + content)
+            elif block.kind.startswith("h"):
+                written_blocks.append(self.markup.heading(min(6, int(block.kind[1]) + 2), content))
+            elif block.kind == "quote":
+                written_blocks.append(self.markup.quotation(self.markup.paragraph(content)))
+            else:
+                written_blocks.append(self.markup.paragraph(content))
+        listed = [self.markup.bullets(block[1:].split("\x04")) if block.startswith("\x03") else block
+                  for block in written_blocks]
+        body = re.sub("\x01([0-9]+)\x01", lambda m: atoms[int(m.group(1))][0], self.markup.prose(listed))
+        children: list[EmittedFragment] = []
+        for index, (uid, inline) in enumerate(leaves):
+            if index in atoms:
+                emitted = atoms[index][1]
+                if emitted is not None:
+                    children.append(emitted)
+            elif isinstance(inline, WhitespaceInline):
+                self.emitter.layout(uid, "whitespace")
+            else:
+                shown = " ".join("".join(pieces.get(index, [])).split())
+                if shown:
+                    children.append(self.emitter.emit(uid, self.markup.escape(shown)))
+                else:
+                    self.emitter.marks(uid, self.text(inline.span))
+        return body, children
+
+    # Elements.
+
+    def disclosures(self, index: int, notes: Sequence[OptOutNote]) -> tuple[str, list[EmittedFragment]]:
+        out: list[str] = []
+        children: list[EmittedFragment] = []
+        for n, note in enumerate(notes):
+            emitted = self.emitter.emit((index, -1 - n), self.markup.opt_out(self.text(note.span), note.line, note.tag))
+            out.append(emitted.fragment)
+            children.append(emitted)
+        return "\n".join(out), children
+
+    def element(self, index: int, element: Element) -> str:
+        uid: UnitId = (index,)
+        if not _selected(element, self.options.only):
+            self.emitter.omit(uid, "not selected")
+            return ""
+        if isinstance(element, (WhitespaceElement, HeaderItemElement)):
+            self.emitter.layout(uid, "whitespace" if isinstance(element, WhitespaceElement) else "file header")
+            return ""
+        notes_html, notes = self.disclosures(index, disclosures_of(element))
+        if isinstance(element, CommentElement):
+            if self.emitter.unit(uid).may_layout:
+                self.emitter.layout(uid, "license header" if element.is_license_header else "empty comment")
+                for k, inline in enumerate(element.inline):
+                    self.close_quietly((index, 0, k), inline)
+                return ""
+            body, children = self.prose((index, 0), element.inline)
+            return self.emitter.wrap(uid, self.markup.comment(body, False), children).fragment
+        if isinstance(element, ModuleDocElement):
+            body, children = self.prose((index, 0), element.inline)
+            return self.emitter.wrap(uid, self.markup.prose_section(body), children).fragment
+        if isinstance(element, SetupElement):
+            if self.latex:  # print omits setup, and shows what it discloses
+                if not notes:
+                    self.emitter.layout(uid, "setup, omitted from print")
+                    return ""
+                return self.emitter.wrap(uid, notes_html, notes).fragment
+            shown = self.markup.setup(element.text.strip("\n"), element.line) + notes_html
+            return self.emitter.wrap(uid, shown, notes).fragment
+        if isinstance(element, OptOutElement):
+            note = element.note
+            return self.emitter.emit(uid, self.markup.opt_out(element.text.strip(), note.line, note.tag)).fragment
+        if isinstance(element, CommandCodeElement):
+            shown = self.markup.command(element.text.strip("\n"), element.line) + notes_html
+            return self.emitter.wrap(uid, shown, notes).fragment
+        if isinstance(element, (StandingElement, ConventionElement)):
+            body, children = self.inlines((index, 0), element.inline)
+            shown = self.markup.standing(self.markup.paragraph(body), element.line) + notes_html
+            return self.emitter.wrap(uid, shown, [*children, *notes]).fragment
+        if isinstance(element, DischargeElement):
+            body, children = self.inlines((index, 0), element.inline)
+            prover = self.cite(element.proved_by_full_name,
+                               (links.ResolvedTarget("decl", element.proved_by_full_name, element.proved_by_module),))
+            label = self.markup.escape(f"{element.premise.source}: {element.premise.item} → ")
+            shown = self.markup.standing(self.markup.paragraph(f"{body} ({label}{prover})"), element.line)
+            return self.emitter.wrap(uid, shown + notes_html, [*children, *notes]).fragment
+        if isinstance(element, ResultElement):
+            return self.result(index, element, notes_html, notes)
+        assert isinstance(element, OtherDeclElement)
+        return self.other(index, element, notes_html, notes)
+
+    def close_quietly(self, uid: UnitId, inline: Inline) -> None:
+        self.emitter.layout(uid, "inside a license header or an empty comment")
+        if isinstance(inline, CommentInline):
+            for k, child in enumerate(inline.inline):
+                self.close_quietly((*uid, k), child)
+
+    def comment_part(self, uid: UnitId, part: DocCommentPart | CommentPart) -> EmittedFragment | None:
+        if self.emitter.unit(uid).may_layout:
+            self.emitter.layout(uid, "an empty comment")
+            for k, inline in enumerate(part.inline):
+                self.close_quietly((*uid, k), inline)
+            return None
+        body, children = self.prose(uid, part.inline)
+        return self.emitter.wrap(uid, self.markup.comment(body, False), children)
+
+    def justification(self, uid: UnitId, part: StatementClausePart | ProofStepPart,
+                      children: list[EmittedFragment]) -> str | None:
+        if part.justification is None:
+            return None
+        just_uid = (*uid, len(part.inline))
+        written = self.text(part.justification.span)
+        if self.latex and not self.options.show_justifications:
+            self.emitter.omit(just_uid, "justifications hidden")
+            return None
+        children.append(self.emitter.emit(just_uid, self.markup.escape(written)))
+        return written
+
+    def row(self, uid: UnitId, part: StatementClausePart | ProofStepPart, indent: int) -> EmittedFragment:
+        body, children = self.inlines(uid, part.inline)
+        justification = self.justification(uid, part, children)
+        row = ProofRow(self.line(part.span), max(0, indent), "", body, None, justification)
+        proof = part.children if isinstance(part, ProofStepPart) else ()
+        steps = self.proof_parts((*uid, len(part.inline) + 1), proof)
+        under = "\n".join(step.fragment for step in steps)
+        said = "".join(self.text(inline.span) for inline in part.inline if isinstance(inline, ProseInline))
+        # A claim with nothing under it has nothing to open, and in a draft a reader must see at once what was not read.
+        if (sentences := _sentences(proof)) and _all_read(proof) and _CLAIM.match(said):
+            written = self.markup.claim(row, under, sentences)
+        else:
+            written = self.markup.proof_row(row) + ("\n" + under if steps else "")
+        return self.emitter.wrap(uid, written, [*children, *steps])
+
+    def proof_parts(self, path: UnitId, parts: Sequence[ResultPart], first: int = 0) -> list[EmittedFragment]:
+        """A proof's parts from `first` on, each closed; those that show something, in order. The
+        steps of a calculation that stand in one group are one fragment."""
+        closed: list[EmittedFragment | None] = []
+        calculated: set[int] = set()
+        for k in range(first, len(parts)):
+            if k in calculated:
+                continue
+            steps = _calculation(parts, k)
+            if len(steps) > 1:
+                closed += self.calculation([((*path, i), step) for i, step in steps])
+                calculated.update(i for i, _ in steps)
+            else:
+                closed.append(self.part((*path, k), parts[k], in_proof=True))
+        return [emitted for emitted in closed if emitted is not None]
+
+    def calculation(self, steps: Sequence[tuple[UnitId, ProofStepPart]]) -> list[EmittedFragment]:
+        """The steps of a calculation, each closed by a row of its own, in one group with their relations
+        under one another: the first step is divided before the relation that the others continue. If that
+        relation begins its own source line, as under a long left side, or the page cannot divide there,
+        there is no group and the rows are the source's lines at their own columns."""
+        (_, first), *aligned = steps
+        column = min(step.indent for _, step in aligned)
+        relation = self.dividing_relation(first, column)
+        in_line = relation is not None and bool(self.doc.line_before(relation).strip())
+        left_side = ""
+        rows: list[EmittedFragment] = []
+        for uid, step in steps:
+            line, indent, left, above = self.line(step.span), step.indent, "", ""
+            if step is first and relation is not None:
+                left, body, children = self.divided(uid, step.inline, relation)
+                left_side = left
+                if left and not in_line:
+                    above = self.markup.proof_row(ProofRow(line, indent, "", left, None, None)) \
+                        + self.markup.keep_with_next() + "\n"
+                    line, indent, left = self.doc.line_of(relation), column, ""
+            else:
+                body, children = self.inlines(uid, step.inline)
+            justification = self.justification(uid, step, children)
+            margin = first.indent if in_line else indent
+            row = ProofRow(line, indent, left, body, None, justification,
+                           step.justification.indent - margin if step.justification else 0,
+                           0 if step is first else indent - column)
+            written = self.markup.calculation_row(row) if in_line else self.markup.proof_row(row)
+            rows.append(self.emitter.wrap(uid, above + written, children))
+        if not in_line:
+            return rows
+        group = self.markup.calculation([row.fragment for row in rows], left_side, first.indent)
+        return [self.emitter.joined(group, rows)]
+
+    def dividing_relation(self, first: ProofStepPart, column: int) -> int | None:
+        """Where the relation that `first`'s links continue begins, if a formula may be divided before it
+        and the links stand under it, at `column`."""
+        relation = first.relation
+        divisible = [sign.span for inline in first.inline if isinstance(inline, FormulaInline)
+                     for sign in divisions(inline.tree)]
+        if relation is None or relation not in divisible or len(self.doc.line_before(relation.start)) != column:
+            return None
+        return relation.start
+
+    def divided(self, path: UnitId, inlines: Sequence[Inline], at: int) -> tuple[str, str, list[EmittedFragment]]:
+        """`inlines`, closed, as what stands before byte `at`, where a relation begins, and the rest."""
+        before: list[str] = []
+        after: list[str] = []
+        children: list[EmittedFragment] = []
+        for index, inline in enumerate(inlines):
+            uid = (*path, index)
+            if isinstance(inline, FormulaInline) and inline.span.start < at < inline.span.stop:
+                left, right = self.emitter.emit_pieces(
+                    uid, [self.typeset(inline, half) for half in divide(inline.tree, at)])
+                before.append(left.fragment)
+                after.append(right.fragment)
+                children += [left, right]
+                continue
+            piece, emitted = self.leaf(uid, inline)
+            (before if inline.span.start < at else after).append(piece)
+            if emitted is not None:
+                children.append(emitted)
+        return "".join(before).strip(), "".join(after).strip(), children
+
+    def part(self, uid: UnitId, part: ResultPart, *, in_proof: bool) -> EmittedFragment | None:
+        """One statement or proof part closed; None for layout."""
+        if isinstance(part, (WhitespacePart, AttributesPart, CommandPrefixPart)):
+            self.emitter.layout(uid, type(part).__name__)
+            return None
+        if isinstance(part, (DocCommentPart, CommentPart)):
+            return self.comment_part(uid, part)
+        if isinstance(part, StatementClausePart):
+            return self.row(uid, part, part.indent if in_proof else part.indent - 2)
+        if isinstance(part, RefusedSentencePart):
+            tag = f"not read as a sentence ({part.reason})"
+            return self.emitter.emit(uid, self.markup.opt_out(self.text(part.span), self.line(part.span), tag))
+        if in_proof and isinstance(part, ProofStepPart):
+            return self.row(uid, part, part.indent)
+        if in_proof and isinstance(part, ProofHeaderPart):
+            body, inner = self.inlines(uid, part.inline)
+            return self.emitter.wrap(uid, self.markup.proof_heading(body), inner)
+        if isinstance(part, RawProofPart) or in_proof and isinstance(part, ProofSuffixPart):
+            return self.emitter.emit(uid, self.markup.command(self.text(part.span).strip(), self.line(part.span)))
+        raise ValueError(f"{self.doc.source_label}:{self.line(part.span)}: {type(part).__name__} "
+                         f"{'in a proof' if in_proof else 'before a proof'}")
+
+    def result(self, index: int, element: ResultElement, notes_html: str, notes: list[EmittedFragment]) -> str:
+        meta = element.metadata
+        parts = element.parts
+        proof_start = _proof_start(parts)
+        heading = ""
+        lead = ""
+        docs: list[EmittedFragment] = []
+        statement: list[EmittedFragment] = []
+        headings: list[EmittedFragment] = []
+        # The citation after a heading is the rest of the heading as written.
+        tail = [self.emitter.wrap((index, 0, k), *self.inlines((index, 0, k), part.inline))
+                for k, part in enumerate(parts) if isinstance(part, HeadingCitationPart)]
+        for k, part in enumerate(parts[:proof_start]):
+            uid = (index, 0, k)
+            if isinstance(part, HeadingCitationPart):
+                continue
+            if isinstance(part, HeadingPart):
+                body, inner = self.inlines(uid, part.inline)
+                lead = part.lead
+                written = " ".join([body, *(f.fragment for f in tail)])
+                # The page shows the number and title; the heading as written, with the Lean name and
+                # any citation, sits behind the justifications' toggle. Print shows it as written.
+                emitted = self.emitter.wrap(uid, written if self.latex else
+                                            f'<span class="heading-source">{written}</span>', [*inner, *tail])
+                heading = emitted.fragment
+                headings.append(emitted)
+                continue
+            emitted_part = self.part(uid, part, in_proof=False)
+            if emitted_part is not None:
+                (docs if isinstance(part, DocCommentPart) else statement).append(emitted_part)
+        proof = self.proof_parts((index, 0), parts, proof_start)
+        proof_html = "\n".join(f.fragment for f in proof) if proof_start < len(parts) else None
+        stated = [f.fragment for f in statement]
+        if meta.cited_premise is not None:
+            stated.append(self.markup.quoted(quoted_from(meta.cited_premise.source, meta.cited_premise.item)))
+        statement_html = self.markup.statement("", "\n".join(stated))
+        doc_html = "\n".join(f.fragment for f in docs) or None
+        if self.latex:
+            shown = self.markup.result(meta.anchor, heading, "", "", statement_html, doc_html, proof_html,
+                                       meta.line, element.text, proof_headed=True)
+        else:
+            number = " ".join(p for p in (lead, meta.ref or "") if p)
+            title = f"({meta.title})" if meta.title else ""
+            # A heading with neither number nor title keeps its name, or it would say only "Theorem".
+            name = "" if meta.ref or meta.title else meta.short_name
+            shown = self.markup.result(meta.anchor, self.markup.escape(number), name, self.markup.escape(title),
+                                       statement_html, doc_html, proof_html, meta.line, element.text,
+                                       proof_headed=True, heading_source=heading)
+        return self.emitter.wrap((index,), notes_html + shown,
+                                 [*notes, *headings, *docs, *statement, *proof]).fragment
+
+    def other(self, index: int, element: OtherDeclElement, notes_html: str, notes: list[EmittedFragment]) -> str:
+        doc_html: list[str] = []
+        children: list[EmittedFragment] = []
+        body_children: list[EmittedFragment] = []
+        for k, part in enumerate(element.parts):
+            uid = (index, 0, k)
+            if isinstance(part, (WhitespacePart, AttributesPart, CommandPrefixPart)):
+                self.emitter.layout(uid, type(part).__name__)
+            elif isinstance(part, (DocCommentPart, CommentPart)):
+                maybe = self.comment_part(uid, part)
+                if maybe is not None:
+                    doc_html.append(maybe.fragment)
+                    children.append(maybe)
+            else:
+                assert isinstance(part, BodyPart)
+                written = self.text(part.span)
+                body_children.append(self.emitter.emit(uid, self.markup.command(written, self.line(part.span))
+                                                       if self.latex else self.markup.escape(written)))
+        # The page folds the declaration's whole source under its name; print sets its body as code.
+        source = "\n".join(f.fragment for f in body_children) if self.latex else element.text.strip("\n")
+        shown = self.markup.other(element.keyword, element.name, "\n".join(doc_html) or None, source)
+        if element.anchor:
+            shown = shown.replace('<section class="other">',
+                                  f'<section class="other" id="{element.anchor}">', 1)
+        return self.emitter.wrap((index,), notes_html + shown, [*notes, *children, *body_children]).fragment
+
+
+def build_page(document: Document, markup: Markup, options: PageOptions, cite: Cite | None = None) -> PageBody:
+    """The page's body for `document`: every element in order, each formula a placeholder."""
+    page = _Page(document, markup, options, cite or (lambda written, _targets: markup.escape(written)))
+    sections = [page.element(index, element) for index, element in enumerate(document.elements)]
+    body = "\n".join(section for section in sections if section)
+    return PageBody(body, tuple(page.requests), tuple(page.sources), tuple(page.lines), page.refused, page.emitter)
+
+
+def page_head(document: Document, markup: Markup, only: frozenset[str], claim: CheckClaim | None) -> str:
+    """What the page says of its own check, on the strength of CLAIM; nothing without one."""
+    return "" if claim is None else markup.page_head(head_of(
+        claim, contents_of(document, only), source_label=document.source_label, source_sha256=document.source_sha256))
+
+
+def cannot_be_set(document: Document, line: int, source: str, reason: str) -> str:
+    """What an error says of the formula SOURCE of DOCUMENT."""
+    place = document.source_label if document.module == "_stdin" else document.module
+    return f"{place}, line {line}: {source}: {reason}"
+
+
+def render_standalone(document: Document, markup: Markup, options: PageOptions, title: str,
+                      claim: CheckClaim | None = None) -> str:
+    """A whole page for one document: every unit accounted for in the page as written, then its formulas typeset."""
+    built = build_page(document, markup, options)
+    if built.refused:
+        raise ValueError("\n".join(cannot_be_set(document, built.lines[slot], built.sources[slot], reason)
+                                   for slot, reason in built.refused.items()))
+    head = page_head(document, markup, options.only, claim)
+    page = markup.document(title, f"{head}\n{built.body}" if head else built.body, True)
+    built.emitter.finalize(page)
+    return markup.resolve(page, Typeset(built.requests, built.sources, [], built.lines))

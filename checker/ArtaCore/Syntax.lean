@@ -2,6 +2,10 @@ import ArtaCore.Host
 namespace ArtaCore
 open Lean
 
+/-- What marks a refusal of a form that this release does not read. Such a text has no verdict: nobody has
+found a defect in it. -/
+def unsupportedTag : Name := `arta.unsupported
+
 inductive Scope (α : Type) where
   | all
   | only (names : Array α)
@@ -33,6 +37,15 @@ def DisplayedFormula.spelling : DisplayedFormula → String
   | .line text => text
   | .relate left symbol right => s!"({left.spelling}) {symbol} ({right.spelling})"
 
+/-- The cases a split on propositions states (S16), kept as written until the headings of its two
+arms are read beside them in the context. -/
+inductive StatedCases where
+  /-- `the cases p and ¬ p`, with no reason: the second must be the negation of the first. -/
+  | excludedMiddle (first second : String)
+  /-- `the cases p and q := j`. -/
+  | justified (first second : String)
+  deriving Inhabited
+
 /-- Supplied expressions use the leaf convention: abstract over the whole telescope. -/
 inductive Written where
   | text (source : String)
@@ -42,8 +55,12 @@ inductive Written where
   | bareEnding (ref : Syntax) (formula : Written)
   /-- Both parts of an explicitly typed local definition are written. -/
   | typedDefinition (type value : String)
-  /-- The source of S16, before applying any coercion to its subject. -/
-  | caseSubject (subject arm : String)
+  /-- The first parameter of a split on propositions, before the headings of its arms, which
+  replace it once the context shows which formula each states. -/
+  | statedCases (cases : StatedCases)
+  /-- The subject of `the cases of e`, which a manuscript refuses, and what to write where it is a
+  proposition. -/
+  | refusedSubject (subject message : String)
   /-- The type of the earlier local fact a pointwise choice cites. -/
   | factType (fact : Name)
   /-- Read the witness range under the index, before introducing the function. -/

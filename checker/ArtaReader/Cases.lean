@@ -1,4 +1,5 @@
 import Lean
+import ArtaReader.Budget
 import ArtaReader.Rules
 import ArtaReader.Hygiene
 
@@ -54,6 +55,8 @@ structure Alt where
   /-- The names of the inducted value's type's indices, where they are variables, as `j` and `k`
   of `e : Tm B D j k`: an implicit field standing for an index is named after it. -/
   indexNames : Array Name := #[]
+  /-- The variables that the induction or the cases are of: a pattern may go on with their names. -/
+  targetNames : Array Name := #[]
   /-- Whether the case is an inversion's. Its binders are the rule's fields, each the value the
   case knows it as, or a placeholder for a field the derivation's statement fixed; a pattern
   may name none of them. -/
@@ -363,6 +366,17 @@ def namesRule (head rule : Name) : Bool :=
     let rs := rule.components
     hs.length ≤ rs.length && rs.drop (rs.length - hs.length) == hs
 
+/-- The rule's name in `pattern` and the names after it, if `pattern` names the rule `rule` by its words: `app g a`, or
+`@app j k g a`, which names the implicit fields too. With no field after it, `@zero` is a value and no rule's name. A
+case may pass over a field, `_`: an index's, which has its name, or in an inversion one the rule's conclusion fixes. -/
+def ruleHead? (pattern : Syntax) (rule : Name) : Option (Syntax × Array Syntax) := do
+  let (head, fields) := if pattern.isOfKind ``Lean.Parser.Term.app then
+      (if pattern[0].isOfKind ``Lean.Parser.Term.explicit then pattern[0][1] else pattern[0], pattern[1].getArgs)
+    else (pattern, #[])
+  guard <| head.isIdent && fields.all (fun x => x.isIdent || x.isOfKind ``Lean.Parser.Term.hole) &&
+    namesRule head.getId rule
+  return (head, fields)
+
 /-- The names of `type`'s indices that are variables, in order, `.anonymous` for the others:
 `j`, `k` for `Tm B D j k`. -/
 def indexNamesOf (type : Expr) : MetaM (Array Name) := do
@@ -421,14 +435,7 @@ def patternNames? (pattern : Syntax) (alt : Alt) (alone := false) :
       else if alt.isHypothesis[i]?.getD false then
         names := names.set! i `ih
     return names
-  -- `Case app g a`: the rule's name applied to its fields' names; `Case @app j k g a` names the
-  -- implicit fields too.
-  let (head, rest) := if pattern.getKind == ``Lean.Parser.Term.app then
-      (if explicitHead then pattern[0][1] else pattern[0], pattern[1].getArgs) else (pattern, #[])
-  -- A case may pass over a field, `_`: an index's, which has its name, or in an inversion one
-  -- the rule's conclusion fixes.
-  let isName (x : Syntax) := x.isIdent || x.getKind == ``Lean.Parser.Term.hole
-  if head.isIdent && rest.all isName && namesRule head.getId alt.name then
+  if let some (_, rest) := ruleHead? pattern alt.name then
     -- An inversion's case may name its rule alone, its values named by its premises, if at all;
     -- so may an induction's that states its hypothesis fields (`alone`, `fieldPremiseNames`).
     if (alt.isInversion || alone) && rest.isEmpty then return some (named #[])
@@ -439,7 +446,7 @@ def patternNames? (pattern : Syntax) (alt : Alt) (alone := false) :
   -- `Case m + 1`: the value, its new names bound to the fields they match. A pattern that does
   -- not elaborate as a value of the type names no rule.
   let saved ← saveState
-  let elaborated? ← try some <$> elabPattern pattern (← inferType alt.value) catch _ => pure none
+  let elaborated? ← Unanswered.trial? do elabPattern pattern (← inferType alt.value)
   let some (xs, abstracted) := elaborated?
     | saved.restore
       return none
@@ -601,18 +608,17 @@ def computationPatternNames? (patterns : Array Syntax) (alt : Alt) :
       the case gives {patterns.size} pattern(s)"
   let saved ← saveState
   let types ← alt.values.mapM fun v => inferType v
-  let elaborated? ← try
-      -- Each pattern variable renamed to a name no constant or variable has, bound afresh.
-      let names ← patternVariables patterns
-      let fresh ← names.mapM fun n => mkFreshUserName n
-      let renamed := patterns.map
-        (renamePatternIdents fun n => (names.idxOf? n).map (fresh[·]!))
-      some <$> withLocalPatterns (fresh.toList.zip names.toList) #[] fun xs => do
-        let ps ← (renamed.zip types).mapM fun (p, t) => Term.elabTerm p (some t)
-        Term.synthesizeSyntheticMVarsNoPostponing
-        return (names, ← ps.mapM fun p => do instantiateMVars (← mkLambdaFVars xs
-          (← instantiateMVars p)))
-    catch _ => pure none
+  let elaborated? ← Unanswered.trial? do
+    -- Each pattern variable renamed to a name no constant or variable has, bound afresh.
+    let names ← patternVariables patterns
+    let fresh ← names.mapM fun n => mkFreshUserName n
+    let renamed := patterns.map
+      (renamePatternIdents fun n => (names.idxOf? n).map (fresh[·]!))
+    withLocalPatterns (fresh.toList.zip names.toList) #[] fun xs => do
+      let ps ← (renamed.zip types).mapM fun (p, t) => Term.elabTerm p (some t)
+      Term.synthesizeSyntheticMVarsNoPostponing
+      return (names, ← ps.mapM fun p => do instantiateMVars (← mkLambdaFVars xs
+        (← instantiateMVars p)))
   let some (names, abstracted) := elaborated?
     | saved.restore
       return none
@@ -962,14 +968,14 @@ def premiseNames (statedItems : Array Syntax) (known : Array Expr)
   -- A new name a constant also has, as Mathlib's `hidden`, is bound before the others.
   let overConstants ← newNamesOverConstants statedItems
   -- The premises elaborated together, so that a name new in one is the same in the others.
-  let (names, abstracted) ← withOptions (fun o => (o.setBool `autoImplicit true).setBool
+  let (names, abstracted) ← Unanswered.thrown <| withOptions (fun o => (o.setBool `autoImplicit true).setBool
       `relaxedAutoImplicit true) do
     withLocalDeclsD (overConstants.map fun n => (n, fun _ => mkFreshTypeMVar)) fun bound =>
     Term.withAutoBoundImplicit do
       -- Matching restores its speculative state. Never recover a malformed premise as a
       -- synthetic sorry: restoring that state would erase its original diagnostic, while
       -- Lean suppresses a later error mentioning the synthetic sorry as a duplicate.
-      let ps ← statedItems.mapM fun item => Term.withoutErrToSorry (Term.elabType item)
+      let ps ← statedItems.mapM fun item => Term.elabType item
       -- What the premises leave open, as a family's implicit parameters and its instances when a
       -- premise is about values the case introduces, waits for the match with the case's
       -- hypotheses, which determines it.

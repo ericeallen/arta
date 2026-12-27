@@ -37,12 +37,18 @@ private def localDefinitionIdent (env : Environment) (left : Syntax) : Except St
     return ← .error "a local definition names one object; write a name on the left"
   return mkIdentFrom left state.stxStack.back.getId
 
+/-- The `Arta.Preamble.binding` node (`y : T` or `y ∈ S`) of a `definePropertiesSentence` or
+`definePropertiesBlock`. -/
+def propertyDefinitionBinding? (stx : Syntax) : Option Syntax :=
+  if stx.getNumArgs ≥ 3 && stx[2].getNumArgs ≥ 5 then some stx[2][4] else none
+
 /-- The local name, the bound witness, its type, and its defining predicate. Syntax is
 checked by the elaborator; the validator and certificate read the same source fields. -/
 def propertyDefinitionParts (env : Environment) (stx : Syntax) : Ident × Ident × Syntax × Syntax := Id.run do
   let left := stx[1]
   let x := (localDefinitionIdent env left).toOption.getD (mkIdentFrom left .anonymous)
-  let (names, stated?) := Preamble.bindingParts stx[2][4]
+  let binding := (propertyDefinitionBinding? stx).getD stx[2][4]
+  let (names, stated?) := Preamble.bindingParts binding
   let stated := stated?.getD .missing
   let type := if stated.getKind == ``Preamble.typeBinding then stated[1]
     else (Preamble.boundedBy? stated[0]).map (·.2.raw) |>.getD .missing

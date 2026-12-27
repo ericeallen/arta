@@ -71,7 +71,7 @@ Proof of existence and uniqueness
   By 1.27, there is a unique u ∈ V such that v + u = 0, as desired
     := additive_inverse_unique v
 
-Definition sub (w − v)
+Definition 1.28(b) sub (w − v)
   Let v, w ∈ V
   Define w - v = w + -v
 
@@ -112,7 +112,7 @@ Proof
   Hence 0 = 0 • v, as desired
     := by rw [inverse_equation, VectorSpace.associativity, inverse_equation, VectorSpace.additive_identity] at this; exact this
 
-Theorem smul_zero
+Theorem 1.31 smul_zero (a number times the vector 0)
   For all a ∈ F, a • (0 : V) = 0
 Proof
   Let a ∈ F

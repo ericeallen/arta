@@ -1,6 +1,7 @@
 """Repository-only text period remover (left out of v0.4.2's CLI: it can alter a number).
 
-This is the repository's own tool, not a command for external authors. Its output is
+This is the repository's own tool, not a command for external authors, who have
+`arta-lean convert-periods` (`scripts/period_conversion.py`), which reads the book with Lean. Its output is
 trusted only where `migrate_repo_periods.py` has compared every removal with v0.4.1's
 reading. Three books are known in which it removes a decimal point without a flag, because
 it reads text and does not parse Lean.
@@ -33,7 +34,7 @@ from scripts.render import source_comments
 
 
 USAGE_LINE = (
-    "arta-lean convert-periods "
+    "python3 -m scripts.convert_periods "
     "[--mode auto | --mode book | --mode manuscript | --mode engine] "
     "[--apply] SRC OUT"
 )
@@ -1704,7 +1705,7 @@ def _parse_args(argv: Sequence[str]) -> tuple[bool, str, bool, str, str]:
     if help_requested:
         return True, mode or "auto", apply, "", ""
     if len(operands) != 2:
-        raise ValueError("wrong number of operands for arta-lean convert-periods")
+        raise ValueError("wrong number of operands")
     return False, mode or "auto", apply, operands[0], operands[1]
 
 
@@ -1714,7 +1715,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         help_requested, mode, apply, src_str, dst_str = _parse_args(args)
     except ValueError as exc:
         print(f"usage: {USAGE_LINE}", file=sys.stderr)
-        print(f"arta-lean convert-periods: {exc}", file=sys.stderr)
+        print(f"scripts.convert_periods: {exc}", file=sys.stderr)
         return EXIT_USAGE
 
     if help_requested:
@@ -1724,7 +1725,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         summary = convert_path(Path(src_str), Path(dst_str), mode=mode, apply=apply)
     except (ConflictError, publish.PublishError, OSError) as exc:
-        print(f"arta-lean convert-periods: {exc}", file=sys.stderr)
+        print(f"scripts.convert_periods: {exc}", file=sys.stderr)
         return EXIT_IO_OR_CONFLICT
 
     for flag in summary.flags:

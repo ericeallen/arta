@@ -5,6 +5,22 @@ typing, equality and reading contracts of the metatheory. FullHost adds further
 equality and reading clauses, declaration blocks and realizations. -/
 namespace Arta
 open Term Telescope
+
+/-- Erase the equation mark of an assumption, and leave a definition as it is. -/
+def Entry.unmark (e : Entry) : Entry :=
+  match e.value with
+  | none => { e with equationFor := none }
+  | some _ => e
+
+@[simp] theorem Entry.unmark_assumption : Entry.unmark ⟨x, A, none, m⟩ = ⟨x, A, none, none⟩ := rfl
+@[simp] theorem Entry.unmark_definition : Entry.unmark ⟨x, A, some a, m⟩ = ⟨x, A, some a, m⟩ := rfl
+theorem Entry.unmark_of_none {d : Entry} (h : d.value = none) :
+    d.unmark = ⟨d.name, d.type, none, none⟩ := by
+  rcases d with ⟨x, A, value, mark⟩
+  dsimp at h
+  subst value
+  rfl
+
 /-- A dependency closure includes entire declaration units. -/
 inductive Closure (Sg : Signature) (seeds : Name → Prop) : Name → Prop where
   /-- Every seed belongs to its closure. -/
@@ -175,13 +191,11 @@ structure Host where
   /-- H4. Σ; U; Γ ⊢ a ≡ b is the host equality judgment. -/
   equal : Signature → Nat → Telescope → Term → Term → Prop
 
-  /-- Marks. Erasing equation marks preserves host typing. -/
-  marks_type : Γ.map (fun e => { e with equationFor := none }) =
-      Γ'.map (fun e => { e with equationFor := none }) →
+  /-- Marks. Erasing equation marks on assumptions preserves host typing. -/
+  marks_type : Γ.map Entry.unmark = Γ'.map Entry.unmark →
     (typing Sg U Γ a A ↔ typing Sg U Γ' a A)
-  /-- Marks. Erasing equation marks preserves host equality. -/
-  marks_equal : Γ.map (fun e => { e with equationFor := none }) =
-      Γ'.map (fun e => { e with equationFor := none }) →
+  /-- Marks. Erasing equation marks on assumptions preserves host equality. -/
+  marks_equal : Γ.map Entry.unmark = Γ'.map Entry.unmark →
     (equal Sg U Γ a b ↔ equal Sg U Γ' a b)
   /-- P0. A declared constant has its instantiated type in a well-formed telescope. -/
   P0_const : SigWellFormed typing Sg → WellFormed typing Sg U Γ → Declared Sg U c us A →

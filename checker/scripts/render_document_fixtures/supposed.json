@@ -1,0 +1,665 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 17,
+    "start": 0
+   },
+   "text": "import ArtaReader"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 19,
+    "start": 17
+   },
+   "text": "\n\n"
+  },
+  {
+   "inline": [
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 22,
+      "start": 19
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 92,
+      "start": 22
+     }
+    },
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 94,
+      "start": 92
+     }
+    }
+   ],
+   "kind": "moduleDoc",
+   "span": {
+    "end": 94,
+    "start": 19
+   },
+   "text": "/-! A conjecture, stated without a proof, and a result that supposes it. -/"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 96,
+    "start": 94
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 5,
+   "span": {
+    "end": 114,
+    "start": 96
+   },
+   "text": "namespace Supposed"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 116,
+    "start": 114
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 7,
+   "span": {
+    "end": 125,
+    "start": 116
+   },
+   "text": "arta_book"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 127,
+    "start": 125
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "Supposed-Guess",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "conjecture",
+    "fullName": "Supposed.Guess",
+    "line": 9,
+    "module": "_stdin",
+    "ref": "4.1",
+    "selectors": [
+     "Supposed.Guess",
+     "Guess",
+     "4.1"
+    ],
+    "shortName": "Guess",
+    "title": "all numbers are zero"
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 170,
+        "start": 127
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Conjecture",
+     "span": {
+      "end": 170,
+      "start": 127
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 173,
+      "start": 170
+     }
+    },
+    {
+     "clauseKind": "preamble",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 177,
+        "start": 173
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "binder",
+       "span": {
+        "end": 186,
+        "start": 177
+       },
+       "tree": {
+        "children": [
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 178,
+           "start": 177
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 179,
+           "start": 178
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 182,
+           "start": 179
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 183,
+           "start": 182
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "Nat",
+          "quoted": false,
+          "span": {
+           "end": 186,
+           "start": 183
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "∈",
+        "prec": 50,
+        "span": {
+         "end": 186,
+         "start": 177
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 186,
+      "start": 173
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 189,
+      "start": 186
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 194,
+        "start": 189
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 199,
+        "start": 194
+       },
+       "tree": {
+        "children": [
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 195,
+           "start": 194
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 196,
+           "start": 195
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 197,
+           "start": 196
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 198,
+           "start": 197
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 199,
+           "start": 198
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 199,
+         "start": 194
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 199,
+      "start": 189
+     }
+    }
+   ],
+   "span": {
+    "end": 199,
+    "start": 127
+   },
+   "text": "Conjecture 4.1 Guess (all numbers are zero)\n  Let n ∈ Nat\n  Then n = 0"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 201,
+    "start": 199
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "Supposed-under_the_guess",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "Supposed.under_the_guess",
+    "line": 13,
+    "module": "_stdin",
+    "ref": "4.2",
+    "selectors": [
+     "Supposed.under_the_guess",
+     "under_the_guess",
+     "4.2"
+    ],
+    "shortName": "under_the_guess",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 228,
+        "start": 201
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 228,
+      "start": 201
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 231,
+      "start": 228
+     }
+    },
+    {
+     "clauseKind": "preamble",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 239,
+        "start": 231
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 244,
+        "start": 239
+       },
+       "tree": {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "Guess",
+        "quoted": false,
+        "span": {
+         "end": 244,
+         "start": 239
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 244,
+      "start": 231
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 247,
+      "start": 244
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 252,
+        "start": 247
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 257,
+        "start": 252
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 253,
+           "start": 252
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 254,
+           "start": 253
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 255,
+           "start": 254
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 256,
+           "start": 255
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 257,
+           "start": 256
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 257,
+         "start": 252
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 257,
+      "start": 247
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 258,
+      "start": 257
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 263,
+        "start": 258
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 263,
+      "start": 258
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 266,
+      "start": 263
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 271,
+        "start": 266
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 276,
+        "start": 271
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 272,
+           "start": 271
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 273,
+           "start": 272
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 274,
+           "start": 273
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 275,
+           "start": 274
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 276,
+           "start": 275
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 276,
+         "start": 271
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 293,
+        "start": 276
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 309,
+       "start": 293
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 309,
+      "start": 266
+     }
+    }
+   ],
+   "span": {
+    "end": 309,
+    "start": 201
+   },
+   "text": "Theorem 4.2 under_the_guess\n  Suppose Guess\n  Then 1 = 0\nProof\n  Then 1 = 0, as desired\n    := ‹Guess› 1"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 311,
+    "start": 309
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 20,
+   "span": {
+    "end": 323,
+    "start": 311
+   },
+   "text": "end Supposed"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 324,
+    "start": 323
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "Supposed",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 324,
+ "sourceLabel": "supposed.lean",
+ "sourceSha256": "964e10ab1731d2494dd71680ef8dbcc1840a0305a30fe49e53fa5cae0578d889"
+}

@@ -1,4 +1,5 @@
 import Lean
+import ArtaReader.Budget
 import ArtaReader.Prerequisites
 
 /-!
@@ -75,12 +76,13 @@ def typeIn (types : List Name) (e : Expr) : MetaM Bool := do
   let ty ← typeOf e
   return types.any ty.isConstOf
 
-/-- Whether the class `cls` has an instance at `α`; false if `cls` is not in the environment. -/
+/-- Whether the class `cls` has an instance at `α`; false if `cls` is not in the environment. Where the search
+stops at a limit there is no answer, and it passes over no instance for its size. -/
 def hasInstance (cls : Name) (α : Expr) : MetaM Bool := do
   unless (← getEnv).contains cls do return false
   try
-    return (← synthInstance? (← mkAppM cls #[α])).isSome
-  catch _ => return false
+    return (← synthInstance? (← mkAppM cls #[α]) anyInstanceSize.least).isSome
+  catch error => Unanswered.rethrow error; return false
 
 /-- Whether `e`'s type has a zero, so that `x / 0` and `x⁻¹` at `0` mean something to it. -/
 def hasZero (e : Expr) : MetaM Bool := do
@@ -319,7 +321,21 @@ initialize conventionExt : SimplePersistentEnvExtension Convention (Std.HashMap 
 anywhere else is never honoured, whatever wrote it. -/
 def conventions (env : Environment) : Std.HashMap String Convention :=
   (conventionExt.getState env).filter fun _ c =>
-    (Prerequisites.libraries.getState env).get? c.module == some .chunk
+    Prerequisites.verifiedLibraryKindOf env c.module == some .chunk
+
+initialize Prerequisites.registerProvenanceCheck `ArtaReader.JunkValues fun env _ => Id.run do
+  let mut errors : Array Prerequisites.ProvenanceError := #[]
+  for (m, idx) in env.header.moduleNames.zipIdx do
+    for c in conventionExt.getModuleEntries env (show ModuleIdx from idx) do
+      if c.module != m then
+        errors := errors.push {
+          module := m
+          origin := .forgedModuleIdentity c.module none
+          message := s!"module `{Prerequisites.moduleText m}` registers junk convention \
+            \"{c.name}\" claiming owning module `{Prerequisites.moduleText c.module}` \
+            (renamed or symlinked `.olean`)"
+        }
+  return errors
 
 /-- The convention registered as `name`, if one is. -/
 def findConvention? (env : Environment) (name : String) : Option Convention :=
@@ -348,6 +364,10 @@ statement cites one in its words instead, `Then, under total real division, q.`,
 attribute; the attribute is written by hand only where no clause fits, as on a definition. -/
 syntax (name := junkConventionAttr) "junk_convention " str : attr
 
+/-- The convention name written in a `@[junk_convention "..."]` attribute node. -/
+def junkConventionAttrName? (stx : Syntax) : Option String :=
+  if stx.isOfKind ``junkConventionAttr && stx.getNumArgs ≥ 2 then stx[1].isStrLit? else none
+
 /-- What to say of a convention name that is not registered. -/
 def unknownConvention (env : Environment) (name : String) : MessageData :=
   let known := conventionNames env
@@ -361,7 +381,7 @@ initialize registerBuiltinAttribute {
     unless kind == .global do
       throwError "a cited convention is part of the declaration's statement: cite it without \
         `scoped` or `local`"
-    let some name := stx[1].isStrLit? | throwError "write `@[junk_convention \"name\"]`"
+    let some name := junkConventionAttrName? stx | throwError "write `@[junk_convention \"name\"]`"
     let env ← getEnv
     unless (findConvention? env name).isSome do throwError (unknownConvention env name)
     if (citedConventions env decl).contains name then

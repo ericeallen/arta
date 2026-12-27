@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 work=$(mktemp -d "${TMPDIR:-/tmp}/arta-manuscript-test.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
 proof=manuscripts/worked-6.28.arta.lean
 checker=("$@" ./arta-check)
 expect_refusal() {

@@ -108,7 +108,7 @@ elab "#induction_controls" : command => liftTermElabM do
     verify (generalizedSource.replace "for every m" "for every absent")
       "∀ n m : Nat, n = n"
   logInfo "INDUCTION_CONTROL_REFUSED: unknown generalized variable"
-  refuses "annotated generalization" do
+  refuses "is written with a condition or a relation" do
     let _ ← Parser.parseProof (generalizedSource.replace "for every m" "for every m : ℤ")
     pure ()
   logInfo "INDUCTION_CONTROL_REFUSED: syntax-only fallback requires contextual reading for annotations"

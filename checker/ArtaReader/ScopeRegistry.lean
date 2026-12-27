@@ -8,8 +8,8 @@ list or a chunk's registration, so that adding to them is a reviewed change:
 
 - **ArtaReader's core** (§4.3): Lean's logic, `grind`'s logic normalizations, ArtaReader's rules, and the
   decision of `=` and `≤` on literals of ℕ, ℤ, `Fin` and `Bool` and of the connectives (decision 3).
-  It is a pinned list (`coreLogicModules`, `artaCoreModules`, `coreConstants`), and a test pins it
-  (`arta scope --core`). Lean's own mathematics is not in it (decision 1): the theories of ℕ, ℤ,
+  It is a fixed list (`coreLogicModules`, `artaCoreModules`, `coreConstants`), which
+  `arta-lean dev scope --core` prints. Lean's own mathematics is not in it (decision 1): the theories of ℕ, ℤ,
   lists and arrays, and the solvers of `omega` and `grind`, come from the Almanac's
   theory chunks.
 - **Theories** (§4.1). A theory chunk declares the theory it provides, the procedures that decide
@@ -35,7 +35,7 @@ list or a chunk's registration, so that adding to them is a reviewed change:
   modules, optionally only on given types; a pattern may name only classes that carry their own
   axioms, never a proof-free class such as `Inhabited`, nor `Decidable`.
 
-Only chunks register theories and plumbing (§4.4), and a book's check honours only the chunks it
+Only chunks register theories and plumbing (§4.4), and a book's check reads only the chunks it
 imports.
 -/
 
@@ -66,8 +66,8 @@ def coreLogicModules : List Name := [
 
 /-- ArtaReader's own modules whose declarations proofs use: its rules, the operations its sentences
 apply, and the standing table's structure instances. A module of ArtaReader not listed here holds
-only notions, or nothing a proof uses; a test pins this list against what ArtaReader declares
-(`arta scope --core`). -/
+only notions, or nothing a proof uses. `arta-lean dev scope --core` prints each with the proofs that
+it declares. -/
 def artaCoreModules : List Name := [
   `ArtaReader.Rules, `ArtaReader.Library.Operations, `ArtaReader.Library.Premises,
   `ArtaReader.StandingTable, `ArtaReader.Structures]
@@ -147,14 +147,63 @@ initialize plumbingExtension : SimplePersistentEnvExtension Plumbing (Array Plum
     addImportedFn := fun modules => modules.foldl (· ++ ·) #[]
   }
 
+/-- Per-module provenance verification for `theoryExtension` and `plumbingExtension`:
+each imported module's entries must name that exact module as `chunk`, theories may come only
+from verified shipped Almanac chunks, and plumbing may come only from verified chunks. -/
+def verifyScopeRegistryProvenance (env : Environment)
+    (verifiedLibraries : NameMap LibraryKind) : Array ProvenanceError := Id.run do
+  let mut errors : Array ProvenanceError := #[]
+  for (m, idx) in env.header.moduleNames.zipIdx do
+    let modIdx : ModuleIdx := idx
+    let modKind? := verifiedLibraries.get? m
+    for theory in theoryExtension.getModuleEntries env modIdx do
+      if theory.chunk != m then
+        errors := errors.push {
+          module := m
+          origin := .forgedModuleIdentity theory.chunk none
+          message := s!"module `{moduleText m}` registers theory \"{theory.description}\" claiming \
+            owning chunk `{moduleText theory.chunk}` (renamed or symlinked `.olean`)"
+        }
+      else if modKind? != some .chunk || !mayBeShippedChunk m then
+        errors := errors.push {
+          module := m
+          origin := .forgedAlmanac none
+          message := s!"module `{moduleText m}` registers theory \"{theory.description}\" without \
+            being a verified shipped Almanac chunk"
+        }
+    for entry in plumbingExtension.getModuleEntries env modIdx do
+      if entry.chunk != m then
+        errors := errors.push {
+          module := m
+          origin := .forgedModuleIdentity entry.chunk none
+          message := s!"module `{moduleText m}` registers plumbing \"{entry.description}\" \
+            claiming owning chunk `{moduleText entry.chunk}` (renamed or symlinked `.olean`)"
+        }
+      else if !(modKind?.any (·.isChunk)) then
+        errors := errors.push {
+          module := m
+          origin := .forgedAlmanac none
+          message := s!"module `{moduleText m}` registers plumbing \"{entry.description}\" without \
+            being a verified chunk"
+        }
+  return errors
+
+initialize registerProvenanceCheck `ArtaReader.ScopeRegistry verifyScopeRegistryProvenance
+
 /-! ## Registering -/
 
-/-- Refuse a registration of `what` unless this module is a chunk (§4.4). -/
-def requireChunk (what : String) : CommandElabM Unit := do
+/-- Refuse a registration of `what` unless this module is a shipped Almanac chunk (`arta_chunk`). -/
+def requireShippedChunk (what : String) : CommandElabM Unit := do
   unless libraryKindOf (← getEnv) == some .chunk do
-    throwError "only a chunk of the Almanac declares {what}: say `arta_chunk` first. \
-      A book's check honours only what the chunks it imports declare, so that a book cannot \
-      widen its own scope"
+    throwError "only a shipped chunk of the Almanac declares {what}, not a book and not a chunk of \
+      your own, so that neither widens its own scope. Leave this out"
+
+/-- Refuse a registration of `what` unless this module is a chunk (`arta_chunk` or
+`arta_chunk external`). -/
+def requireAnyChunk (what : String) : CommandElabM Unit := do
+  unless (libraryKindOf (← getEnv)).any (·.isChunk) do
+    throwError "only a chunk declares {what}, so that a book cannot widen its own scope. Put it in \
+      a file of its own that begins with `arta_chunk external`, and import that file"
 
 /-- The module named `name`, or below it, among the imported modules, if there is one. -/
 def requireModule (stx : Syntax) : CommandElabM Name := do
@@ -180,7 +229,7 @@ syntax (name := artaTheory) "arta_theory " str
 @[command_elab artaTheory] def elabArtaTheory : CommandElab
   | `(arta_theory $description:str $[procedures $procedures,*]? $[modules $modules,*]?
       $[lemmas $lemmas,*]?) => do
-    requireChunk "a theory"
+    requireShippedChunk "a theory"
     let modules ← (modules.map (·.getElems) |>.getD #[]).mapM requireModule
     let constants ← (lemmas.map (·.getElems) |>.getD #[]).mapM requireConstant
     let procedures := (procedures.map (·.getElems) |>.getD #[]).map (·.getId)
@@ -226,21 +275,34 @@ def patternRefusal (cls : Name) : MetaM (Option String) := do
       whose proofs a definition hides; register its instances by name"
   return none
 
-/-- The classes declared in the modules `modules` (each with the modules below it), which a
-pattern names, with those it may not name and why. -/
-def patternClasses (modules : Array Name) : MetaM (Array Name × Array (Name × String)) := do
-  let env ← getEnv
+/-- The classes declared in those of the modules `loaded` of `env`, by index, that lie under the
+modules `modules` (each with the modules below it), which a pattern names, with those it may not
+name and why; `isClass` says which declarations are classes. A built book's check reads its own
+load's modules and classes (`Prerequisites.scopeIn`).
+
+The outer loop counts positions, since a loop over the array `loaded` itself takes twice the
+heartbeats where Lean interprets this function. It runs over every loaded module, for every pattern,
+at every justification, and there the author's limit pays for it. -/
+def patternClassesIn (env : Environment) (loaded : Array Nat) (isClass : Name → Bool)
+    (modules : Array Name) : MetaM (Array Name × Array (Name × String)) := do
   let mut admitted := #[]
   let mut refused := #[]
-  for index in [0:env.header.moduleNames.size] do
+  for position in [0:loaded.size] do
+    let index := loaded[position]!
     let module := env.header.moduleNames[index]!
     unless modules.any (·.isPrefixOf module) do continue
     for name in env.header.moduleData[index]!.constNames do
-      unless isClass env name do continue
+      unless isClass name do continue
       match ← patternRefusal name with
       | some why => refused := refused.push (name, why)
       | none => admitted := admitted.push name
   return (admitted, refused)
+
+/-- The classes declared in the modules `modules` (each with the modules below it), which a
+pattern names, with those it may not name and why. -/
+def patternClasses (modules : Array Name) : MetaM (Array Name × Array (Name × String)) := do
+  let env ← getEnv
+  patternClassesIn env (Array.range env.header.moduleNames.size) (isClass env) modules
 
 /-- `arta_plumbing "description" c₁, c₂, …`: this chunk registers the constants named as
 plumbing, each by name. -/
@@ -254,15 +316,16 @@ syntax (name := artaPlumbingSources) "arta_plumbing " str ppSpace &"sources" ppS
   ident,+ : command
 
 /-- `arta_plumbing "description" classes in M₁, M₂, … (on T₁, T₂, …)?`: this chunk registers
-the classes the modules declare, with their instances (on the types given, if any) and their
-eliminators. Each class must carry its own proofs (`patternRefusal`); modules that declare none
-are an error. -/
+the classes the modules declare, with their eliminators and with those of their instances (on the
+types given, if any) that are data. An instance of a class in `Prop` is itself a proof, and this
+form does not admit it: register it by name, `arta_plumbing "description" c`. Each class must carry
+its own proofs (`patternRefusal`); modules that declare none are an error. -/
 syntax (name := artaPlumbingClasses) "arta_plumbing " str ppSpace &"classes" " in "
   ident,+ (ppSpace &"on" ppSpace ident,+)? : command
 
 @[command_elab artaPlumbingNames] def elabArtaPlumbingNames : CommandElab
   | `(arta_plumbing $description:str $constants,*) => do
-    requireChunk "plumbing"
+    requireAnyChunk "plumbing"
     let constants ← constants.getElems.mapM requireConstant
     let entry : Plumbing := {
       description := description.getString, chunk := (← getEnv).mainModule,
@@ -272,7 +335,7 @@ syntax (name := artaPlumbingClasses) "arta_plumbing " str ppSpace &"classes" " i
 
 @[command_elab artaPlumbingSources] def elabArtaPlumbingSources : CommandElab
   | `(arta_plumbing $description:str sources $constants,*) => do
-    requireChunk "plumbing"
+    requireAnyChunk "plumbing"
     let constants ← constants.getElems.mapM requireConstant
     let entry : Plumbing := {
       description := description.getString, chunk := (← getEnv).mainModule,
@@ -282,7 +345,7 @@ syntax (name := artaPlumbingClasses) "arta_plumbing " str ppSpace &"classes" " i
 
 @[command_elab artaPlumbingClasses] def elabArtaPlumbingClasses : CommandElab
   | `(arta_plumbing $description:str classes in $modules,* $[on $types,*]?) => do
-    requireChunk "plumbing"
+    requireAnyChunk "plumbing"
     let modules ← modules.getElems.mapM requireModule
     let types ← (types.map (·.getElems) |>.getD #[]).mapM requireConstant
     let (admitted, refused) ← liftTermElabM (patternClasses modules)

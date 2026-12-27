@@ -1,4 +1,5 @@
 import Lean.Elab.Extra
+import ArtaReader.Budget
 import ArtaReader.Binders
 import ArtaReader.ApplicationRegistry
 
@@ -33,6 +34,13 @@ namespace Arta
 
 open Lean Elab Term Meta
 
+/-- `ensureHasType`, for a reading that another one stands in for where it fails. Lean says of a coercion whose search
+stopped only that the types differ, so the coercion is asked for first, and the error of the search is thrown. -/
+private def coercedTo (expected? : Option Expr) (e : Expr) : TermElabM Expr := do
+  if let some expected := expected? then
+    unless ← isDefEq (← inferType e) expected do discard <| withoutModifyingState <| coerce? e expected
+  ensureHasType expected? e
+
 /-- When a named type or sort-coercible value is required as a set of its carrier's
 elements, use its whole carrier. A set keeps its ordinary ambient meaning unless
 the expected element type specifically requires its subtype. Lean's
@@ -46,13 +54,9 @@ their exact terms. The failed attempt's state is restored before trying the one 
   let ordinaryType ← inferType ordinary
   if ← isDefEq ordinaryType expected then return ordinary
   let saved ← saveState
-  let coerced? ← try
-      some <$> (withoutErrToSorry <| withSynthesize <|
-        ensureHasType (some expected) ordinary)
-    catch _ =>
-      saved.restore (restoreInfo := true)
-      pure none
-  if let some coerced := coerced? then return coerced
+  if let some coerced ← Unanswered.trial? (withSynthesize <| coercedTo expected ordinary) then
+    return coerced
+  saved.restore (restoreInfo := true)
   try
     let named ← Lean.Elab.Term.elabIdent stx none
     let namedCarrier ← match ← Binders.typeCarrier? named with
@@ -79,20 +83,16 @@ covers `Let x ∈ V` and its independent validation without a binder-specific ru
       stx[1][0].getKind != `ident then
     return ← Lean.Elab.Term.elabApp stx expected?
   let saved ← saveState
-  let ordinary? ← try
-      some <$> (withoutErrToSorry <| withSynthesize <|
-        Lean.Elab.Term.elabApp stx expected?)
-    catch _ =>
-      saved.restore (restoreInfo := true)
-      pure none
-  if let some ordinary := ordinary? then return ordinary
+  if let some ordinary ← Unanswered.trial? (withSynthesize <| Lean.Elab.Term.elabApp stx expected?) then
+    return ordinary
+  saved.restore (restoreInfo := true)
   let converted? ← try
       let named ← Lean.Elab.Term.elabIdent stx[1][0] none
       unless (← Binders.typeCarrier? named).isSome do throwUnsupportedSyntax
       let element : TSyntax `term := ⟨stx[1][1]⟩
       let carrier : TSyntax `term := ⟨stx[1][0]⟩
-      let rewritten ← `($(mkIdent ``Membership.mem)
-        ($(mkIdent `Set.univ) : $(mkIdent `Set) $carrier) $element)
+      let rewritten ← `($(mkCIdent ``Membership.mem)
+        ($(mkCIdent `Set.univ) : $(mkCIdent `Set) $carrier) $element)
       some <$> withMacroExpansion stx rewritten (elabTerm rewritten expected?)
     catch _ => pure none
   if let some converted := converted? then return converted
@@ -120,24 +120,25 @@ private def relationCarrier? (stx : Syntax) : TermElabM (Option Expr) := do
       let type ← whnf (← inferType named)
       if type == mkSort .zero || type.hasExprMVar then return none
       Binders.typeCarrier? named
-  catch ex =>
+  catch error =>
     saved.restore (restoreInfo := true)
-    if ex.isInterrupt then throw ex
+    Unanswered.rethrow error
     return none
 
 /-- A speculative reading succeeds only without logged errors as well as exceptions.
-Instance synthesis can record an error and still return an expression. -/
+Instance synthesis can record an error and still return an expression. One that says why there is
+no answer is thrown on, logged or not (`Unanswered.thrown`). -/
 private def relationAttempt? {α : Type} (action : TermElabM α) : TermElabM (Option α) := do
   let saved ← saveState
   Core.resetMessageLog
   try
-    let result ← withoutErrToSorry action
+    let result ← Unanswered.thrown action
     if ← MonadLog.hasErrors then saved.restore (restoreInfo := true); return none
     Core.setMessageLog (saved.meta.core.messages ++ (← Core.getMessageLog))
     return some result
-  catch ex =>
+  catch error =>
     saved.restore (restoreInfo := true)
-    if ex.isInterrupt then throw ex
+    Unanswered.rethrow error
     return none
 
 /-- A collection names its whole carrier only when the other operand already
@@ -207,8 +208,8 @@ private def elabCarrierSetRelation (stx lhs rhs : Syntax) (relation : Name)
   initial.restore (restoreInfo := true)
   let name : Term := ⟨name⟩
   let otherTerm : Term := ⟨other⟩
-  let whole ← `(($(mkIdent `Set.univ) : $(mkIdent `Set) $name))
-  let otherSet ← `(($otherTerm : $(mkIdent `Set) $name))
+  let whole ← `(($(mkCIdent `Set.univ) : $(mkCIdent `Set) $name))
+  let otherSet ← `(($otherTerm : $(mkCIdent `Set) $name))
   let rewritten := if reversed then replace otherSet whole else replace whole otherSet
   let candidate? ← relationAttempt? do
     let value ← withSynthesize <|
@@ -227,7 +228,7 @@ private def elabCarrierSetRelation (stx lhs rhs : Syntax) (relation : Name)
     let named ← elabIdent (relationName? name.raw).get! none
     let some carrier ← relationSort? named | throwUnsupportedSyntax
     let setType ← mkAppM `Set #[carrier]
-    let coerced ← withSynthesize <| ensureHasType (some setType) named
+    let coerced ← withSynthesize <| coercedTo setType named
     let univ ← mkAppOptM `Set.univ #[some carrier]
     return !(← isDefEq (← instantiateMVars coerced) univ)
   initial.restore (restoreInfo := true)
@@ -319,7 +320,7 @@ Ordinary applications win; a collection needs a determined expected carrier. -/
   let convertedState ← saveState
   initial.restore (restoreInfo := true)
   if let some ordinary ← relationAttempt? (withSynthesize do
-      instantiateMVars (← ensureHasType (some expected) (← Lean.Elab.Term.elabApp stx expected?))) then
+      instantiateMVars (← coercedTo expected (← Lean.Elab.Term.elabApp stx expected?))) then
     return ordinary
   convertedState.restore (restoreInfo := true)
   return converted
@@ -391,7 +392,7 @@ private def elaborateApplicationAttempt (source : Syntax)
   Core.resetMessageLog
   -- The surrounding formula may still determine an ordinary application's scalar type.
   -- Resolve ready obligations without defaulting a polymorphic numeral to Nat here.
-  let value ← withoutErrToSorry <| withSynthesizeLight elaborate
+  let value ← Unanswered.thrown <| withSynthesizeLight elaborate
   let messages ← Core.getMessageLog
   if messages.hasErrors then
     if let some error := messages.toList.find? (·.severity == .error) then
@@ -411,8 +412,9 @@ private def elaborateApplicationFromArgument (operation : Name) (head argument :
   let #[headParameter, argumentParameter] := explicit
     | throwError "an application convention needs exactly two explicit arguments"
   for (parameter, term) in [(argumentParameter, argument), (headParameter, head)] do
-    let value ← elabTermEnsuringType term (← inferType parameter)
-    unless ← isDefEq parameter value do
+    let type ← inferType parameter
+    let value ← elabTerm term type
+    unless ← isDefEq parameter (← withRef term <| coercedTo type value) do
       throwErrorAt term "could not determine the application argument"
   let applied := mkAppN fn parameters
   synthesizeAppInstMVars ((parameters.zip binderInfos).filterMap fun (parameter, info) =>
@@ -447,7 +449,7 @@ private def argumentNeedsCoercion (head argument : Term) : TermElabM Bool := do
   if isExplicitCoercion argument then return false
   let saved ← saveState
   try
-    withoutErrToSorry <| withSynthesizeLight do
+    let needed? ← Unanswered.trial? <| withSynthesizeLight do
       let fn ← elabTerm head none
       let type ← whnf (← inferType fn)
       let type ← if type.isForall then pure type else
@@ -455,17 +457,15 @@ private def argumentNeedsCoercion (head argument : Term) : TermElabM Bool := do
         | some coerced => whnf (← inferType coerced)
         | none => return false
       let .forallE _ domain _ .default := type | return false
-      Core.resetMessageLog
+      let before := (← Core.getMessageLog).toList.length
       let value ← elabTerm argument none
       finishPostponed
-      if (← Core.getMessageLog).hasErrors then return false
+      if ((← Core.getMessageLog).toList.drop before).any (·.severity == .error) then return false
       let argumentType ← instantiateMVars (← inferType value)
       if ← isDefEq argumentType domain then return false
       withLocalDeclD `argument argumentType fun read =>
         return !(← coerce? read domain) matches .none
-  catch ex =>
-    if ex.isInterrupt then throw ex
-    return false
+    return needed?.getD false
   finally
     saved.restore (restoreInfo := true)
 
@@ -475,12 +475,15 @@ adopted conventions that both elaborate are refused, whatever their adoption ord
 private def readParenthesizedApplication (source : Syntax) (head : Term) (argument : Term)
     (ordinary : Term) (alternatives : Array Name) (expected? : Option Expr) : TermElabM Expr := do
   let saved ← saveState
+  let elaborate (application : Term) : TermElabM Expr := withMacroExpansion source application do
+    let value ← elabTerm application expected?
+    withRef application <| coercedTo expected? value
   let ordinaryReading ← try
-      let value ← elaborateApplicationAttempt source <|
-        withMacroExpansion source ordinary <| elabTermEnsuringType ordinary expected?
+      let value ← elaborateApplicationAttempt source (elaborate ordinary)
       pure (Except.ok (value, ← saveState))
     catch ordinaryError =>
-      if ordinaryError.isInterrupt then throw ordinaryError
+      saved.restore (restoreInfo := true)
+      Unanswered.rethrow ordinaryError
       pure (Except.error ordinaryError)
   saved.restore (restoreInfo := true)
   if let .ok (value, reached) := ordinaryReading then
@@ -498,7 +501,7 @@ private def readParenthesizedApplication (source : Syntax) (head : Term) (argume
   for operation in alternatives do
     let applied ← `($(mkCIdent operation) $head $argument)
     let attempts : List (TermElabM Expr) := [
-      complete <| withMacroExpansion source applied <| elabTermEnsuringType applied expected?,
+      complete (elaborate applied),
       complete <| elaborateApplicationFromArgument operation head argument expected?]
     for attempt in attempts do
       try
@@ -506,9 +509,9 @@ private def readParenthesizedApplication (source : Syntax) (head : Term) (argume
         readings := readings.push (operation, value, ← saveState)
         saved.restore (restoreInfo := true)
         break
-      catch ex =>
-        if ex.isInterrupt then throw ex
+      catch error =>
         saved.restore (restoreInfo := true)
+        Unanswered.rethrow error
   match readings, ordinaryReading with
   | #[], .error ordinaryError => throw ordinaryError
   | #[], .ok (value, reached) =>

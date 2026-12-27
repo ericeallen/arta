@@ -3,31 +3,50 @@
 set -euo pipefail
 # Lean can otherwise report a panic and still exit successfully.
 export LEAN_ABORT_ON_PANIC=1
+# Lake runs Git in every package, and a Git hook's variables would lead it into the author's repository.
+unset "${!GIT_@}"
 cd "$(dirname "$0")"
-lake build --wfail ArtaCore ArtaHeadingFixtures +ArtaCore.Input.CorpusFixtureControls +ArtaCore.ControlFuzzer +Corpus.Axler.Counterparts \
-  arta-lean +Corpus.Axler.Ch7A +Corpus.Axler.Ch1B +Corpus.Axler.Ch1C +Corpus.Axler.Ch2A
+lake build --wfail ArtaRender ArtaReader Corpus.Axler.Chapters1To6 ArtaCore ArtaHeadingFixtures +ArtaCore.Input.CorpusFixtureControls +ArtaCore.ControlFuzzer +Corpus.Axler.Counterparts \
+  arta-lean +Corpus.Axler.Ch7A +Corpus.Axler.Ch1B +Corpus.Axler.Ch1C +Corpus.Axler.Ch2A \
+  +ArtaReader.Almanac.PrimeWeights +ArtaReader.Almanac.ElementaryFunctions +ArtaReader.Almanac.Calculation \
+  +ArtaReader.Almanac.IdentificationLaws +ArtaReader.Almanac.Polynomial \
+  +ArtaReader.Certify.Emission
+python3 -m unittest -v Corpus.test_ch5e
 python3 -m unittest -v Corpus.test_ch7b
 python3 -m unittest -v scripts.test_riemann_gaps
+python3 -m unittest -v scripts.test_transcribing_plumbing
+python3 -m unittest -v scripts.test_external_chunks
 python3 -m unittest -v scripts.test_checked_file_name
+python3 -m unittest -v scripts.test_stale_imports
 python3 -m unittest -v scripts.test_kernel_check
+python3 -m unittest -v scripts.test_setup
+python3 -m unittest -v scripts.test_rule_books
+python3 -m unittest -v scripts.test_whole_file
+python3 -m unittest -v scripts.test_one_verdict
+python3 -m unittest -v scripts.test_modes
+python3 -m unittest -v scripts.test_scope_alone
+python3 -m unittest -v scripts.test_scope_verdict
 python3 -m unittest -v scripts.test_justification_guard
-python3 -m unittest ArtaCore.Examples.test_check_release ArtaCore.Input.test_check_corpus scripts.test_period_tools scripts.test_render_periods scripts.test_no_statement_periods
+python3 -m unittest -v scripts.test_period_conversion
+python3 -m unittest -v scripts.test_render_document_writer
+python3 -m unittest ArtaCore.Examples.test_check_release ArtaCore.Input.test_check_corpus scripts.test_processes scripts.test_installed scripts.test_gates scripts.test_period_tools scripts.test_no_statement_periods scripts.test_text_readings scripts.test_caught_errors
 flags=(-DautoImplicit=false -DwarningAsError=true -DmaxHeartbeats=1000000)
 # A compile error in the standalone heading reader closes its pipe before it reads the setup.
 lake env lean -DwarningAsError=true ArtaCore/Input/CheckHeadingBuild.lean
-lake env lean "${flags[@]}" ArtaReader/Certify/ResourceControls.lean
-lake env lean "${flags[@]}" ArtaReader/Certify/KernelCheckControls.lean
-lake env lean "${flags[@]}" ArtaReader/StatementPeriodControls.lean
-lake env lean "${flags[@]}" ArtaReader/PeriodRuleControls.lean
-lake env lean "${flags[@]}" ArtaCore/Input/KernelResourceControls.lean
-for source in ArtaCore/{RecordFuzzerTests,HostTests,RawTests,RuleTests,SurfaceTests,ArtifactBoundaryTests,QuotedReadingTests,ConformanceTests,CompletenessTests,ExtraUniverseTests,UniverseConstraintTests,CasesUniverseRecordTests,ConstantInstanceUsageTests,RecordedUniverseTests,ReadingSealTests,ReadingRecordTests,NativeReadingTests,InterfacePremiseTests,PremiseShapeControls,UniverseSolverTests,CompletenessSweep,PhaseSeparationTests,InstanceReadingControls}.lean \
-    ArtaCore/Input/{CloserControls,GeneralControls,LocationTests,ParserControls,PrintedFormsControls,SentenceBoundaryControls,HeadingReadingControls,ClauseReadingControls,ElaborationScreenControls,HeadingOwnershipControls,RegistrationControls,CitationLinterControls,StandingReadingControls,VisibleTruthControls,DeclarationContextControls,HeadingClosureControls,HeadingLocalScopeControls,HeadingTextControls,WrittenUniverseControls,ReadingPremiseControls,CaptureControls,PartReadingControls,NameControls,SurfaceConformanceControls,ArgumentEndControls,ContextualInductionControls,GenericInductionControls,FrozenControls,ContradictionControls,ExtensionControls,PhraseControls,InductionControls,CopyControls,PartsControls,RecordNumberingControls}.lean; do
-  echo "Checking $source" >&2
-  ARTA_RECORD_FUZZ=readings lake env lean "${flags[@]}" "$source"
+# Without a row, `grep` fails and ends the script.
+controls=$(grep $'\tcheck-controls\t' controls.tsv)
+while IFS=$'\t' read -r source _ fuzz; do
+  if [ "$fuzz" != - ]; then
+    echo "Checking $source" >&2
+    ARTA_RECORD_FUZZ=$fuzz lake env lean "${flags[@]}" "$source" </dev/null
+  fi
+done <<<"$controls"
+# These chunks state what Lean's operations give outside their domains. The junk-value check has to answer for all of it.
+for chunk in ElementaryFunctions IdentificationLaws Polynomial; do
+  ./arta-lean dev junk "ArtaReader.Almanac.$chunk"
 done
 lake env lean "${flags[@]}" --run ArtaCore/Input/ModuleExportsControls.lean .lake/build/lib/lean/ArtaReader/Claims.olean
 lake env bash ArtaCore/Input/check-forge.sh
 lake env bash ArtaCore/Input/check-heading-input.sh
-ARTA_RECORD_FUZZ=1 lake env lean "${flags[@]}" ArtaCore/Examples/ExtensionFailureControls.lean
 bash ArtaCore/Examples/check-manuscript.sh
 ./arta-check

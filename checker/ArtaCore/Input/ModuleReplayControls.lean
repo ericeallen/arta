@@ -87,4 +87,5 @@ def main (args : List String) : IO Unit := do
   match ← (checkIndex args).toBaseIO with
   | .ok () => pure ()
   | .error (.io error) => throw error
-  | .error (.limited limit) => throw <| IO.userError limit.message
+  | .error (.refused reason) => throw <| IO.userError reason
+  | .error (.stopped stop) => throw <| IO.userError stop.message

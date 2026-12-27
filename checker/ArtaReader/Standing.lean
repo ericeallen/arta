@@ -1,5 +1,6 @@
 import ArtaReader.StandingTable
 import ArtaReader.IdentSlot
+import ArtaReader.ReadBack
 import ArtaReader.Theorems
 import ArtaReader.Phrases
 import ArtaReader.Plumbing
@@ -30,20 +31,18 @@ A text fixes variables and assumptions for a stretch of text:
   variable the supposition mentions, as Lean includes an instance; an unnamed one is inaccessible,
   for automation. A definition takes only what its body uses, by Lean's own rule.
 
-**Replacing a variable.** A later `Throughout` about a variable of the same name replaces it
-from there on: the old variable is removed from the current scope, together with the suppositions
-about it. Every other variable stays in the scope as it was, the same variable with the same
-unique id, so that what refers to it, as a fixed name, still does. A variable whose type mentions
-a replaced one must be restated in the same `Throughout`. No section is opened or closed, so a
-text's own `namespace … end` is untouched; a `Throughout` inside one lasts to its `end`, as
-`variable` does.
+**One name, one meaning.** A `Throughout` lasts to the `end` of the section or namespace it is
+written in, as `variable` does, and until then nothing binds one of its names again, a variable's or
+a fact's (`Names.meaning?`): what was said of the first would go without a word. That holds in a proof
+too whose statement does not use the name, and whose Lean context therefore lacks it (`introducedIn`).
+A text that wants the letter for something else ends the section.
 
 **Fixed names (P2).** After a definition made under standing variables, `suppressFixed` lets the
 text write it without them inside the file, `U ℓ` for `Useq ε L ℓ`; outside, it takes them. A
 fixed name is read in Lean's identifier slot by ArtaReader's one reader there (`IdentSlot.reader`),
 not by a token, so it never becomes a keyword; it applies the standing variables by their unique ids, as hygiene makes
-`local notation` do. Binding a name that stands for a standing definition is refused, wherever it
-is bound (`fixedShadowingLinter`).
+`local notation` do. A name that stands for a standing definition has a meaning, so it is not bound
+again (`Names.meaning?`).
 
 **Adaptors.** Where a `Throughout` makes a variable a structure, the Almanac's
 adaptors registered for that structure (`@[standing_adaptor]`) become local instances, their
@@ -70,34 +69,21 @@ open Term in
 /-- A fixed name means its constant applied to the section variables it was fixed with, by their
 unique ids (`argumentIdent`). Read as a pattern, which would bind it, it is refused: it stands for
 the standing definition. Where a local of the same name is bound, the binding is refused
-(`fixedShadowingLinter`), and the name means the local, so that the refusal is reported once.
-Where a later `Throughout` replaced one of its variables, it means what the name would mean
-without it, or else is an error saying so. -/
+(`Names.meaning?`), and the name means the local, so that the refusal is reported once. -/
 @[term_elab Arta.IdentSlot.fixedName] def elabFixedName : TermElab := fun stx expected? => do
   let id := stx[0]
   let name := id.getId
-  let current ← getCurrNamespace
   let some fixed := (fixedIn (← getEnv)).find? name |
     elabTerm (mkIdentFrom id name) expected?
-  if (← read).inPattern then throwErrorAt id (fixed.shadowMessage current)
+  if (← read).inPattern then
+    throwErrorAt id (← Names.refusal name (.standing fixed))
   if ((← getLCtx).findFromUserName? name).isSome then
     return ← elabTerm (mkIdentFrom id name) expected?
-  let ctx ← read
-  let args : Array Term ←
-    if fixed.arguments.all (ctx.sectionFVars.contains ·.uid) then
-      pure (fixed.arguments.map (argumentIdent id))
-    else if ctx.sectionFVars.isEmpty then
-      -- The section's own variables being elaborated, as a later `variable`'s type: they are
-      -- locals under their own names.
-      pure (fixed.arguments.map fun arg => ⟨mkIdentFrom id arg.userName⟩)
-    else
-      let replaced := fixed.arguments.filter (!ctx.sectionFVars.contains ·.uid)
-      if (← resolveId? (mkIdentFrom id name)).isSome then
-        return ← elabTerm (mkIdentFrom id name) expected?
-      let names := ", ".intercalate (replaced.toList.map (·.userName.eraseMacroScopes.toString))
-      throwErrorAt id m!"{name} stood for the standing definition {fixed.meaning current}, but a \
-        later Throughout replaced {names}: write {fixed.constant.replacePrefix current .anonymous} \
-        with the arguments meant"
+  -- While the section's own variables are read, as a later `variable`'s type is, they are locals
+  -- under their own names.
+  let inSection := !(← read).sectionFVars.isEmpty
+  let args : Array Term := fixed.arguments.map fun arg =>
+    if inSection then argumentIdent id arg else ⟨mkIdentFrom id arg.userName⟩
   let term ← `(@$(mkCIdentFrom id fixed.constant (canonical := false)) $args*)
   withMacroExpansion stx term do
     let value ← elabTerm term none
@@ -151,35 +137,6 @@ def suppressFixed (decl : Name) (fixed : Name) : CommandElabM Unit := do
       {arguments.map (·.userName)}"
   modifyEnv (fixedExtension.addLocalEntry · { name := fixed, constant := decl, arguments })
 
-/-- The fixed names in force here that still apply the current scope's variables. -/
-def currentFixed : CommandElabM (Array Fixed) := do
-  let uids := (← getScope).varUIds
-  return (fixedIn (← getEnv)).toArray.filterMap fun (_, fixed) =>
-    if fixed.current uids then some fixed else none
-
-/-- Refuse every binder in the command that names a fixed name in force, wherever it is: a statement's `Let`, a proof's, `∀`, `variable`. (`fun U => …`
-reads its binder as a term, the fixed name, which Lean refuses as a pattern before this runs.)
-Like the clash guard, it cannot be switched off. -/
-def fixedShadowingLinter : Linter where
-  run _ := do
-    let fixed ← currentFixed
-    if fixed.isEmpty then return
-    let current ← getCurrNamespace
-    let mut reported : Std.HashSet String.Pos.Raw := {}
-    for tree in (← getInfoTrees) do
-      for ti in ProofArguments.termInfos tree do
-        unless ti.isBinder do continue
-        let .fvar fv := ti.expr | continue
-        let some decl := ti.lctx.find? fv | continue
-        let some found := fixed.find? (·.name == decl.userName) | continue
-        let some pos := ti.stx.getPos? (canonicalOnly := true) | continue
-        if reported.contains pos then continue
-        reported := reported.insert pos
-        logErrorAt ti.stx (found.shadowMessage current)
-  name := `arta.fixedShadowing
-
-initialize addLinter fixedShadowingLinter
-
 /-! ## The grammar of `Throughout` -/
 
 /-- The word that begins a standing assumption, not reserved. -/
@@ -200,7 +157,7 @@ syntax standingSuppose := (&"suppose" <|> &"Suppose") (&"that")? Preamble.suppos
 
 /-- `Throughout, let … , and suppose …`: standing variables and suppositions, to the end of the
 file or of the section or namespace it is written in; a theorem takes a supposition when it uses
-all its variables, and a later `Throughout` about a variable replaces it. -/
+all its variables. -/
 syntax (name := throughout) throughoutBoundary(throughoutWord ", "
   ((sepBy1(standingLet, ", ", standingLetSep) (Preamble.listSep standingSuppose)?) <|>
     standingSuppose)) :
@@ -221,7 +178,7 @@ partial def nodesOf (kind : SyntaxNodeKind) (stx : Syntax) : Array Syntax :=
   if stx.isOfKind kind then #[stx] ++ inner else inner
 
 /-- The prose spelling of a phrase-named standing fact follows the unique section
-variable Lean introduced for it, including when a later Throughout replaces it. -/
+variable Lean introduced for it. -/
 structure StandingPhrase where
   uid : Name
   binder : Name
@@ -250,74 +207,6 @@ private def standingItems (stx : Syntax) : MetaM (Array Preamble.Item × NameMap
 
 /-- The items of a standing assumption, in the order of the text. -/
 def itemsOf (stx : Syntax) : MetaM (Array Preamble.Item) := Prod.fst <$> standingItems stx
-
-/-- The names `items` declare: their variables', and their named suppositions'. -/
-def declaredNames (items : Array Preamble.Item) : Array Name :=
-  items.filterMap fun
-    | .typed x _ => some x.getId
-    | .predicate x _ => some x.getId
-    | .supposed _ name? => name?.map (·.getId)
-    | .noted fact => fact.name?.map (·.getId)
-
-/-! ## Replacing a variable -/
-
-/-- `binder` with only the names `keep` of its own, or none if it keeps none. -/
-def keepNames (binder : TSyntax ``Lean.Parser.Term.bracketedBinder) (ids : Array Name)
-    (keep : Array Bool) : Option (TSyntax ``Lean.Parser.Term.bracketedBinder) :=
-  if keep.all id then some binder
-  else if keep.all (!·) then none
-  else
-    -- Only `(x y : τ)`, `{x y : τ}` and `⦃x y : τ⦄` bind several names, as their second child.
-    let inner := binder.raw[0]
-    let names := (inner[1].getArgs.zip keep).filterMap fun (n, k) => if k then some n else none
-    let _ := ids
-    some ⟨binder.raw.setArg 0 (inner.setArg 1 (mkNullNode names))⟩
-
-/-- Replace the section variables named `names`, variables or named suppositions: remove
-them from the current scope, with every supposition, a variable whose type is a proposition or a
-class, that mentions one. A variable whose type mentions one is an error, unless `names` restates
-it. The other variables stay as they were, with their unique ids. -/
-def replaceVariables (names : Array Name) (ref : Syntax) : CommandElabM Unit := do
-  let variables ← sectionVariables
-  unless variables.any (names.contains ·.1) do return
-  let scope ← getScope
-  -- For each variable: whether it is a supposition, and the earlier variables its type mentions.
-  let facts ← runTermElabM fun _ => do
-    let ctx ← read
-    variables.mapM fun (_, uid) => do
-      let some x := ctx.sectionFVars.find? uid | return (false, #[])
-      let type ← instantiateMVars (← Meta.inferType x)
-      let supposition := (← Meta.isProp type) || (← Meta.isClass? type).isSome
-      let mentioned := variables.filterMap fun (_, uid') => do
-        let y ← ctx.sectionFVars.find? uid'
-        if uid' != uid && type.containsFVar y.fvarId! then some uid' else none
-      return (supposition, mentioned)
-  let mut removed : Array Name := #[]
-  for (id, uid) in variables, (supposition, mentioned) in facts do
-    if names.contains id then removed := removed.push uid
-    else if let some replaced := mentioned.find? removed.contains then
-      if supposition then removed := removed.push uid
-      else
-        let shown := (variables.find? (·.2 == replaced)).map (·.1) |>.getD replaced
-        throwErrorAt ref m!"the type of the standing variable {id} mentions {shown}, which this \
-          Throughout replaces: restate {id} in it too"
-  -- The binders, each keeping the names not removed.
-  let mut decls := #[]
-  let mut index := 0
-  for binder in scope.varDecls do
-    let ids ← getBracketedBinderIds binder
-    let keep := ids.mapIdx fun i _ => !removed.contains scope.varUIds[index + i]!
-    index := index + ids.size
-    if let some kept := keepNames binder ids keep then decls := decls.push kept
-  let removedIds := variables.filterMap fun (id, uid) =>
-    if removed.contains uid then some id else none
-  modifyScope fun s => { s with
-    varDecls := decls
-    varUIds := s.varUIds.filter (!removed.contains ·)
-    includedVars := s.includedVars.filter (!removed.contains ·)
-    omittedVars := s.omittedVars.filter (!removed.contains ·) }
-  modifyEnv (Theorems.conditionalBinders.modifyState · fun binders =>
-    binders.filter (!removedIds.contains ·.binder))
 
 /-! ## Declaring a standing assumption -/
 
@@ -380,20 +269,22 @@ def installAdaptors (structure_ : Name) : CommandElabM Unit := do
     unless ← liftTermElabM (Meta.isInstance adaptor) do
       liftTermElabM <| registerStructureInstance adaptor .local
 
+/-- Whether the standing name `n` was declared in a section, whose `end` ends it, and not in a
+namespace or at the top of the file. -/
+def endsWithSection (n : Name) : CommandElabM Bool := do
+  let some (_, uid) := (← sectionVariables).findRev? (·.1 == n) | return false
+  let scopes := (← get).scopes
+  let within := scopes.takeWhile (·.varUIds.contains uid)
+  return match within.getLast?, scopes.drop within.length with
+    | some own, outer :: _ => own.currNamespace == outer.currNamespace
+    | _, _ => false
+
 /-- Elaborate `Throughout, …` (see the module's description). -/
 @[command_elab throughout] def elabThroughout : CommandElab := fun stx => do
   let (items, phrases) ← liftTermElabM <| standingItems stx
-  let names := declaredNames items
-  -- A name that stands for a standing definition is never bound.
-  let current ← getCurrNamespace
-  for fixed in ← currentFixed do
-    for item in items do
-      let bound? : Option Syntax := match item with
-        | .typed x _ | .predicate x _ => if x.getId == fixed.name then some x else none
-        | .supposed _ (some h) => if h.getId == fixed.name then some h else none
-        | .supposed _ none | .noted _ => none
-      if let some ref := bound? then throwErrorAt ref (fixed.shadowMessage current)
-  replaceVariables names stx
+  let ending ← (items.filterMap (·.name?.map (·.getId))).filterM endsWithSection
+  runTermElabM fun _ => do
+    Preamble.refuseBoundAgain (← Names.scopeHere) items (.throughout ending)
   let params ← runTermElabM fun _ => standingParameters items
   -- Unnamed suppositions get distinct inaccessible names, instances too: a statement's check
   -- (`StatementCheck`) finds the section variables a theorem includes by their names.
@@ -428,18 +319,20 @@ def installAdaptors (structure_ : Name) : CommandElabM Unit := do
       { binder := p.name.getId, dependencies := deps, mode := .includeIfDependenciesUsed }
     Theorems.addConditionalBinder binder
   let added := variables.filter fun (_, uid) => !before.contains uid
-  -- What a `Throughout` declares is text the reader sees, so a theorem may take it as a premise.
-  for (binder, uid) in added do
-    modifyEnv (standingVariables.addLocalEntry · uid)
-    if let some words := phrases.find? binder then
-      modifyEnv (standingPhrases.addLocalEntry · {uid, binder, words})
-  -- The adaptors of each structure a class supposition here makes a variable.
-  let classes ← runTermElabM fun _ => do
+  let (introduced, classes) ← runTermElabM fun _ => do
     let ctx ← read
-    added.filterMapM fun (_, uid) => do
-      let some x := ctx.sectionFVars.find? uid | return none
-      let type ← Meta.whnfR (← instantiateMVars (← Meta.inferType x))
-      return type.getAppFn.constName?
+    let found := added.filterMap fun (name, uid) => (ctx.sectionFVars.find? uid).map (name, uid, ·)
+    let introduced ← found.mapM fun (name, uid, x) => do
+      let declared ← x.fvarId!.getDecl
+      return { uid, name, words? := ← Names.statedAs? declared, isFact := ← Names.isFact declared : Introduced }
+    let classes ← found.filterMapM fun (_, _, x) => do
+      return (← Meta.whnfR (← instantiateMVars (← Meta.inferType x))).getAppFn.constName?
+    return (introduced, classes)
+  for new in introduced do
+    modifyEnv (introducedExtension.addLocalEntry · new)
+    if let some words := phrases.find? new.name then
+      modifyEnv (standingPhrases.addLocalEntry · { uid := new.uid, binder := new.name, words })
+  -- The adaptors of each structure a class supposition here makes a variable.
   for c in classes.toList.eraseDups do installAdaptors c
 
 /-! ## Parameters a structure determines
@@ -507,13 +400,14 @@ def withDeterminedParameters (parameters : Array Preamble.Parameter) :
           let after := (xs.zipIdx.filter fun (x, _) =>
             result.containsFVar x.fvarId! || x == source).map (·.2)
           let position := (after.foldl (fun m i => max m (i + 1)) 0)
-          return (position, ← PrettyPrinter.delab result)
+          return (position, ← try .ok <$> syntaxOf result catch error => pure (.error error))
     catch _ => pure #[]
   saved.restore (restoreInfo := true)
   let mut out := parameters
   -- From the last position back, so that earlier positions stay valid.
   for (position, type) in (added.qsort (·.1 > ·.1)) do
     let name : Ident := mkIdent (← withFreshMacroScope (MonadQuotation.addMacroScope `h))
+    let type ← MonadExcept.ofExcept type
     out := out.insertIdx! position { name := name, type := type, isVariable := false, kind := .inst }
   return out
 

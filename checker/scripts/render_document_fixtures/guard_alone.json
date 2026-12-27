@@ -1,0 +1,99 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 17,
+    "start": 0
+   },
+   "text": "import ArtaReader"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 19,
+    "start": 17
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 3,
+   "span": {
+    "end": 38,
+    "start": 19
+   },
+   "text": "namespace FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 40,
+    "start": 38
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 5,
+   "span": {
+    "end": 49,
+    "start": 40
+   },
+   "text": "arta_book"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 51,
+    "start": 49
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "commandCode",
+   "line": 7,
+   "span": {
+    "end": 128,
+    "start": 51
+   },
+   "text": "#guard_msgs in\nTheorem demo\n  0 = 0\nProof\n  Then 0 = 0, as desired\n    := rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 130,
+    "start": 128
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 14,
+   "span": {
+    "end": 143,
+    "start": 130
+   },
+   "text": "end FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 144,
+    "start": 143
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "FirstBook",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 144,
+ "sourceLabel": "guard_alone.lean",
+ "sourceSha256": "e7fd8baa7ae9094ef3cdbc9d34d2c8db1eb41a36003ad0adcc1309037dde734d"
+}

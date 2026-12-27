@@ -4,10 +4,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 from pathlib import Path
-import subprocess
 import sys
 
 from ArtaCore.Input.check_corpus import checked_imports, manifest_entries, module_path, tracked_text
+from ArtaCore.processes import output
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "ArtaCore/Input/release-corpus.tsv"
@@ -44,7 +44,7 @@ def main() -> None:
     parser.add_argument("--check", action="store_true", help="compare with the committed and installed inventory")
     args = parser.parse_args()
     template = tracked_text(ROOT, MANIFEST)
-    sysroot = Path(subprocess.check_output(["lean", "--print-prefix"], cwd=ROOT, timeout=30, text=True).strip())
+    sysroot = Path(output(["lean", "--print-prefix"], cwd=ROOT).strip())
     result = manifest(ROOT, sysroot.resolve(), template)
     if args.check:
         if result != template or result.encode() != (ROOT / MANIFEST).read_bytes():

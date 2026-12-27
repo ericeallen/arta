@@ -36,8 +36,9 @@ register_option arta.formula.proofs : Bool := {
 }
 
 /-- Whether formulas are checked here. -/
-def enabled {m : Type → Type} [Monad m] [MonadOptions m] : m Bool :=
-  return arta.formula.proofs.get (← getOptions)
+def enabled {m : Type → Type} [Monad m] [MonadOptions m] [MonadRef m] [MonadLiftT BaseIO m] :
+    m Bool := do
+  checkOption arta.formula.proofs (← getOptions) (← getRef)
 
 /-- The message of each refusal: what the formula contains and what to write instead. -/
 def advice : MessageData :=

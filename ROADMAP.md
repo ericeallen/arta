@@ -14,16 +14,18 @@ today.
 | v0.3.1 | 2026-12-14 | Kernel input cleanup and the Definition | yes |
 | v0.4.0 | 2026-12-15 | The Arta Lean MVP: your own theorems | yes |
 | v0.4.1 | 2026-12-18 | Clearer documentation | yes |
-| v0.4.2 | — | Statements without final periods, and an engine fix | yes |
+| v0.4.2 | 2026-12-23 | Statements without final periods, and an engine fix | yes |
 | v0.4.3 | — | Rendering your book, and skills for agents | no |
-| v0.4.4 | — | Importing Lean results into Arta Lean | no |
+| v0.4.4 | — | Logic in words, and no case left out | no |
 | v0.5.0 | — | Arta Lean in sync with the Definition | no |
 | v0.5.1 | — | Arta Lean checks a book's own chunks | no |
+| v0.5.2 | — | Importing Lean results into Arta Lean | no |
 | v0.6.0 | — | The engine reads written proofs | no |
 | v0.7.0 | — | Books as data | no |
 
 The Shipped column is generated from the repository's tags. The date of a shipped release is the day it was tagged. A
-dash means that this page has no date for the release.
+dash means that this page has no date for the release. The newest release has a dash too, since this page is made before
+the tag: its day is added with the next release.
 
 ## How the dates are kept
 
@@ -113,7 +115,7 @@ checks does not change.
 In Arta Lean, statement sentences lose their final period, matching *The Definition of Arta*. `arta-lean check` refuses
 a statement sentence that still ends with one, and names its line. To update a book written for v0.4.0 or v0.4.1, delete
 only the periods that end statement sentences. Keep decimal points, write a decimal such as `1.` as `1.0`, and check
-again until the file passes ([the checker's guide](checker/README.md#updating-a-v040-or-v041-book)). The engine still
+again until the file passes ([the checker's guide](checker/README.md#updating-a-book-from-v040-v041-or-v042)). The engine still
 requires the period on a statement page, and its 11 statement pages keep theirs.
 
 The engine pack is rebuilt, including the fix for an install path that contains an equals sign. Arta Lean bounds the
@@ -124,31 +126,44 @@ stands inside arithmetic, or stands in or beside a written type, until v0.5.0. A
 kernel itself, so a file can no longer pass with the kernel switched off.
 
 *The Definition of Arta* has footnotes at rules from which Arta Lean differs, among them most of the differences that
-audits on December 22, 2026 found. v0.4.3 records the rest.
+audits on December 22, 2026 found.
 
 ## v0.4.3: rendering your book, and skills for agents
 
-A documented `arta-lean render` turns a checked book of your own into HTML pages. A new command removes from an earlier
-book exactly the statement periods that Arta Lean refuses.
+`arta-lean render` turns a checked book of your own into web pages, or a chapter into a PDF. `arta-lean convert-periods`
+removes from an earlier book exactly the statement periods that Arta Lean refuses.
+
+`arta-lean check` checks each command that it reads, names it in the verdict or refuses the file. It gives no verdict on
+a file if a module that it imports from its own project has changed since it was built. It refuses a sentence that gives
+a name or a sign a second meaning, except for two cases with signs that the guide names, and most refusals say what to
+write instead. The guide lists
+[what it refuses that v0.4.2 accepts](checker/README.md#updating-a-book-from-v040-v041-or-v042).
 
 A book outside Arta's repository can bring chunks of its own; Arta Lean refuses it unless the reader names them, and
 every verdict lists them and says what was not checked about them. A book can also register a proposition-valued instance
 of the library it transcribes.
 
-The release also repairs the [Host laws](#what-no-release-claims) and the
-[known issues](checker/README.md#known-issues) that name it.
+The release also repairs the [Host laws](#what-no-release-claims) and several known issues of v0.4.2. The guide says
+[which faults remain](checker/README.md#known-issues).
 
-The plugin adds its third skill, `arta-style`, for choosing among accepted spellings and making a proof read like its
-source, alongside `arta-lean` and `arta-transcription` updated for v0.4.2's language (a book in its own Lake project,
-and definitions and worded predicates). The skills' vocabulary, error catalog, starters, command help and
-indexed-manuscript form and closer summaries are generated from the built checker and checked against drift, and every
-fenced example in the skills is checked against the checker.
+The skills can be [installed as a plugin](README.md#install-the-skills). It has a third skill, `arta-style`, for choosing
+among accepted spellings and making a proof read like its source, beside `arta-lean` and `arta-transcription`, which
+now cover a book in its own Lake project, definitions, and predicates in words. Arta Lean itself checks every fenced
+example in the skills. Scripts generate reference pages from the built checker, with the vocabulary, the refusals, the
+starters and the forms of a manuscript. The skills do not hold these pages yet.
 
-## v0.4.4: importing Lean results
+## v0.4.4: logic in words, and no case left out
 
-`arta-lean import` brings a new Lean development into Arta as a book that states its main theorems. Each statement is
-checked to have exactly its source theorem's type, and each proof is cited from the compiled development until it is
-written in Arta.
+The pages that `arta-lean render` makes print logic in words: “and”, “or”, “if … then”, “if and only if”, and “it is not
+the case that” where no slashed sign such as ≠ or ∉ says it. This changes how a page prints a text, not what the text
+states or what is checked.
+
+A proof no longer needs a `Take` that adds nothing. `φ k, as desired` closes `∃ k, φ k` where the claim itself writes
+that ∃ and a sentence has introduced k. A book's notation table takes two more forms of key: a constant function, as in
+`fun _ ↦ #1`, and a tuple, as in `![#1, #2]`.
+
+A check refuses a text that leaves out a case, a [known issue](checker/README.md#what-a-passing-check-does-not-tell-you)
+of v0.4.3.
 
 ## v0.5.0: Arta Lean in sync with the Definition
 
@@ -162,6 +177,12 @@ closed. Arta Lean is still for files you trust: it is not yet safe to run on str
 ## v0.5.1: Arta Lean checks a book's own chunks
 
 Arta Lean itself checks what v0.4.3 asks the reader to inspect in a book's own chunks.
+
+## v0.5.2: importing Lean results
+
+`arta-lean import` brings a new Lean development into Arta as a book that states its main theorems. Each statement is
+checked to have exactly its source theorem's type, and each proof is cited from the compiled development until it is
+written in Arta.
 
 ## v0.6.0: the engine reads written proofs
 
@@ -207,6 +228,6 @@ The measured evaluation of the skills, on tasks run with and without them, follo
 
 ## What no release claims
 
-The engine's rules assume a set of laws about Lean, the Host laws. As published, these laws contradict one another; the
-repair is planned for v0.4.3. No verdict rests on them, because a kernel checks every accepted proof, and no release
-claims that Lean has been proved to satisfy them.
+The engine's rules assume a set of laws about Lean, the Host laws. As published through v0.4.2, these laws contradicted
+one another. v0.4.3 repairs them and gives an example that meets them all. No verdict rests on them, because a kernel
+checks every accepted proof, and no release claims that Lean has been proved to satisfy them.

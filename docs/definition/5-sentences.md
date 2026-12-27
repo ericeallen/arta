@@ -9,17 +9,16 @@ SPDX-License-Identifier: CC-BY-4.0
 private metatheory at commit 3736ceef6. Its `rules.md` prints the constructors of `Derivation`
 in `Rules.lean` and `Reading` in `Syntax.lean`. Its `definitions.md` gives `HaveMode.Met`,
 `Restated`, `UsesHypothesis` and `armContext`. [Appendix D](D-auxiliary-definitions.md) uses the
-earlier private commit 59b079d45. The hand-written comments after Figures 5.5 and 5.7 explain
+earlier private commit 59b079d45 except where it reprints the correction to equation marks.
+The hand-written comments after Figures 5.5 and 5.7 explain
 these four definitions. The comments and the rule statements add nothing to the rules.*
 
 This chapter defines when a core proof proves a goal, and which host term it assembles. The core
 has ten sentence forms (Chapter 3), and every sentence a book writes reaches this chapter through
 a derived form of Chapter 6. A proof is accepted when its proof judgment has a derivation. The
-term the derivation assembles is the proof's meaning, and Chapter 9 proves that the verifier
-assigns it the goal as its type, though not yet for Lean
-([Chapter 9, §9.4](9-soundness.md#94-what-the-theorems-rest-on)). Formulas enter through one
-auxiliary judgment, reading, whose rules are in Figure 5.1 and whose meaning is the reader contract
-of Chapter 4.
+term the derivation assembles is the proof's meaning. Under the hypotheses of Chapter 9, Theorem
+T1⁺ gives it the goal as its type in the verifier. Formulas enter through one auxiliary judgment,
+reading, whose rules are in Figure 5.1 and whose meaning is the reader contract of Chapter 4.
 
 ## 5.1 Judgments
 
@@ -454,8 +453,9 @@ its term keeps the goal's own binder annotation A₁; the goal's typing makes th
 **Definitions are transparent, and named.** LetDef reads its definiens with no expected type and
 accepts any type the checker gives it. The continuation sees x as a definition, so conversion may
 unfold it, and sees the equation h : x = d with a mark that records whose equation it is. A
-reason that cites x as a definition can be met through that mark (Credit.DefinitionMet). The host
-ignores marks (Appendix C, Marks), so they cost nothing in the verifier.
+reason that cites x as a definition can be met through that mark (Credit.DefinitionMet). The
+mark belongs to the fact h. The definition x := d carries no mark. Erasing the mark on h leaves
+typing and equality unchanged in the verifier (Appendix C, Marks).
 
 ## 5.7 Splits and cases
 

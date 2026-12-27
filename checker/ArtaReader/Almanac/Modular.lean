@@ -13,6 +13,8 @@ notation:50 a " ≢ " b " [MOD " n "]" => ¬ (a ≡ b [MOD n])
 binder_predicate x " ≢ " y:term " [MOD " n:term "]" => `($x ≢ $y [MOD $n])
 notation:50 a " ≢ " b " [ZMOD " n "]" => ¬ (a ≡ b [ZMOD n])
 binder_predicate x " ≢ " y:term " [ZMOD " n:term "]" => `($x ≢ $y [ZMOD $n])
+-- These too are read before their variable is bound: the latest macro is tried first.
+attribute [macro Lean.«termSatisfies_binder_pred%__»] Bounds.readPredicateBefore
 
 -- ZMod's cardinal-order imports can select another route to LT (Set X).
 -- Admit this datum by name, without permitting extraction of its stored proofs.

@@ -72,9 +72,11 @@ inductive BinderDomain where
   | type (τ : Syntax)
   /-- A bound written for it, `x ∈ S`, `n > 0`: its type is what the bound's side ranges over. -/
   | bound (relation side : Syntax)
-  /-- Nothing written: the type Lean infers for it from the binding form `form` it occurs in, as
-  ArtaReader's elaborator elaborates `If x ∈ S ∧ p x` or `Choose x such that p x` (`rangingAsTerm`,
-  `textLinks`). -/
+  /-- What the claim's binding `form` says, a range or an `If`'s (`Arta.bindingOf`): the type at
+  which ArtaReader binds it (`Arta.Binding.read`). -/
+  | binding (form : Syntax)
+  /-- Nothing written: the type Lean infers for it from the formula `form` it occurs in, as
+  ArtaReader's elaborator elaborates `Choose x such that p x` (`textLinks`). -/
   | inferred (form : Syntax)
   /-- Nothing written: the type of the goal's "for every" it introduces, `Let x be such that p`. -/
   | goal
@@ -85,6 +87,11 @@ inductive BinderDomain where
   | eachIndex (source : Syntax)
   /-- The function type reconstructed from a pointwise definition. -/
   | eachDefinition (source : Syntax)
+
+/-- Whether it is what the claim's binding `form` says. -/
+def BinderDomain.isBinding (form : Syntax) : BinderDomain → Bool
+  | .binding other => other == form
+  | _ => false
 
 /-- A binder of the sentence's own that a formula is under: its name and what it ranges over. -/
 structure BinderSpec where
@@ -188,7 +195,7 @@ for a disjunction's case, its premise (`Split.case`). -/
 inductive CasePattern where
   | constructor (name : Name) (fields : List Name)
   | premise (p : ArtaSemantics.Term)
-  deriving Inhabited
+  deriving BEq, Inhabited
 
 /-- What the source leaves implicit and the core records, asked of the slot `implicit`: each the
 tokenizer's hole of the same name (`Arta.Certify.Hole`). -/
@@ -203,13 +210,18 @@ inductive ImplicitSlot where
   | equivalence (labels : List Char) (ref : Syntax)
   /-- A case's pattern, `stx` as the source writes it. -/
   | pattern (stx : Syntax)
-  /-- The names `If p` binds, those of `p` not yet in scope. -/
-  | binderNames (property : Syntax)
+  /-- The names the claim's binding `form` binds (`Arta.Binding.read`), as those of `If p` are the
+  names of `p` not yet in scope. -/
+  | binderNames (form : Syntax)
+  /-- The type at which it binds each of them, under one binder for each before it. -/
+  | binderTypes (form : Syntax)
+  /-- What it supposes of them, if anything, as one statement of them all, under one binder for
+  each, in order, and then `after` more: `u ∈ U ∧ w ∈ U` for `If u, w ∈ U`. -/
+  | hypothesis (form : Syntax) (after : Nat)
   /-- The property a bound implies, `x ∈ S` from `∈ S`, if the binding states it: of the first
   of `names` alone, under one binder for it, as a binding that introduces each name with a
-  hypothesis of its own reads it; or, `together`, of all of them, under one binder each, as what a
-  claim holds under, `If u, w ∈ U`, reads it, `u ∈ U ∧ w ∈ U` (`Binders`). -/
-  | property (names : List Name) (together : Bool) (relation side : Syntax)
+  hypothesis of its own reads it (`Binders`). -/
+  | property (names : List Name) (relation side : Syntax)
   /-- The set of a bound `∈ S` as a type, if the binding introduces its names at it. -/
   | asType (side : Syntax)
   /-- What the noun phrase of the group `group` says of the first of `names`, under one binder for
@@ -251,11 +263,49 @@ def ImplicitSlot.Value : ImplicitSlot → Type
   | .generalizedType _ | .witnessType .. => ArtaSemantics.Term
   | .pattern _ => CasePattern
   | .binderNames _ => List Name
-  | .property .. | .generalizedProperty _ => Option ArtaSemantics.Term
+  | .binderTypes _ => BinderTypes
+  | .hypothesis .. | .property .. | .generalizedProperty _ => Option ArtaSemantics.Term
   | .asType _ | .choiceType _ | .nounProperty .. | .nounType _ => Option ArtaSemantics.Term
   | .cited _ | .operation _ => Name
   | .goal _ | .negatedGoal _ | .condition .. | .equivalence .. | .sizeOf _ | .eachPointwise _ | .eachDefinitionType _ | .namedPremise _ | .uniqueType _ | .uniquePredicate _ =>
     ArtaSemantics.Term
+
+instance : (s : ImplicitSlot) → BEq s.Value
+  | .pattern _ => inferInstanceAs (BEq CasePattern)
+  | .binderNames _ => inferInstanceAs (BEq (List Name))
+  | .binderTypes _ => inferInstanceAs (BEq BinderTypes)
+  | .hypothesis .. | .property .. | .generalizedProperty _ | .asType _ | .choiceType _
+  | .nounProperty .. | .nounType _ => inferInstanceAs (BEq (Option ArtaSemantics.Term))
+  | .cited _ | .operation _ => inferInstanceAs (BEq Name)
+  | .goal _ | .negatedGoal _ | .condition .. | .equivalence .. | .sizeOf _ | .eachPointwise _
+  | .eachDefinitionType _ | .namedPremise _ | .uniqueType _ | .uniquePredicate _
+  | .generalizedType _ | .witnessType .. => inferInstanceAs (BEq ArtaSemantics.Term)
+
+/-- An implicit item's value with `f` of each of its terms in the term's place, in order. -/
+def ImplicitSlot.mapTermsM {m : Type → Type} [Monad m]
+    (f : ArtaSemantics.Term → m ArtaSemantics.Term) : (s : ImplicitSlot) → s.Value → m s.Value
+  | .pattern _, (.premise p : CasePattern) => return CasePattern.premise (← f p)
+  | .pattern _, (.constructor c fields : CasePattern) => return CasePattern.constructor c fields
+  | .binderNames _, (names : List Name) => return names
+  | .binderTypes _, (types : BinderTypes) => match types with
+    | .none => return BinderTypes.none
+    | .shared τ => return BinderTypes.shared (← f τ)
+    | .each τs => return BinderTypes.each (← τs.mapM f)
+    | .noun c plural holes => return BinderTypes.noun c plural (← holes.mapM f)
+  | .hypothesis .., (p? : Option ArtaSemantics.Term)
+  | .property .., (p? : Option ArtaSemantics.Term)
+  | .generalizedProperty _, (p? : Option ArtaSemantics.Term)
+  | .asType _, (p? : Option ArtaSemantics.Term) | .choiceType _, (p? : Option ArtaSemantics.Term)
+  | .nounProperty .., (p? : Option ArtaSemantics.Term)
+  | .nounType _, (p? : Option ArtaSemantics.Term) => p?.mapM f
+  | .cited _, (n : Name) | .operation _, (n : Name) => return n
+  | .goal _, (t : ArtaSemantics.Term) | .negatedGoal _, (t : ArtaSemantics.Term)
+  | .condition .., (t : ArtaSemantics.Term) | .equivalence .., (t : ArtaSemantics.Term)
+  | .sizeOf _, (t : ArtaSemantics.Term) | .eachPointwise _, (t : ArtaSemantics.Term)
+  | .eachDefinitionType _, (t : ArtaSemantics.Term) | .namedPremise _, (t : ArtaSemantics.Term)
+  | .uniqueType _, (t : ArtaSemantics.Term) | .uniquePredicate _, (t : ArtaSemantics.Term)
+  | .generalizedType _, (t : ArtaSemantics.Term)
+  | .witnessType .., (t : ArtaSemantics.Term) => f t
 
 /-- The translator's callbacks, which the walk implements in its local context: one for each
 formula the source writes, one for each item it leaves implicit. -/
@@ -288,11 +338,13 @@ structure State where
 
 variable {m : Type → Type} [Monad m] [MonadExceptOf Refusal m] [Lean.MonadEnv m]
 
-/-- What the translator reads under: its slots, and the binders of the sentence it is in that a
-formula it asks for is under. -/
+/-- What the translator reads under: its slots, the binders of the sentence it is in that a
+formula it asks for is under, and an optional hook that intercepts nested proof blocks without
+descending into them (`SentenceParts`). -/
 structure TransScope (m : Type → Type) where
   slots : Slots m
   under : List BinderSpec := []
+  onBlock? : Option (Syntax → m Unit) := none
 
 /-- The translator, given its slots, with the displays numbered so far. -/
 abbrev TransM (m : Type → Type) := ReaderT (TransScope m) (StateT State m)
@@ -385,6 +437,11 @@ def typeOf (stx : Syntax) : TransM m ArtaSemantics.Term := formula .type stx .so
 /-- An item the source leaves implicit, as its slot gives it. -/
 def implicit (s : ImplicitSlot) : TransM m s.Value := do
   (← read).slots.implicit s
+
+/-- What ArtaReader reads, or, where it misreads the text, its refusal. -/
+def asRead {α : Type} : Except Arta.Misread α → TransM m α
+  | .ok a => pure a
+  | .error (ref, why) => unread ref why
 
 /-- Read `k` under the binders `bs` of the sentence besides those in scope. -/
 def withUnder {α : Type} (bs : List BinderSpec) (k : TransM m α) : TransM m α :=
@@ -546,16 +603,18 @@ def obligationOf (citationGroup justificationGroup : Syntax) : TransM m Obligati
 
 /-! ## Binders -/
 
-/-- The binding of `names` with a bound, `∈ S`, `> 0`: the bound, the property it implies, and,
-for `∈`, its set as a type, each as the slot gives it. The property is of each name alone, or,
-`together`, of all of them, as what a claim holds under (`ImplicitSlot.property`). -/
+/-- The set of a bound `∈ S` as a type, as the slot gives it; none for any other relation. -/
+def setAsType (relation side : Syntax) : TransM m (Option ArtaSemantics.Term) :=
+  if firstAtomText relation == "∈" then implicit (.asType side) else pure none
+
+/-- The binding of `names` with a bound, `∈ S`, `> 0`: the bound, the property it implies of each
+name alone, and, for `∈`, its set as a type, each as the slot gives it. -/
 def boundBinders (names : List Name) (relation side : Syntax) (types : BinderTypes := .none)
-    (together := false) (sideExpected : Expected := .none) : TransM m Binders := do
+    (sideExpected : Expected := .none) : TransM m Binders := do
   let r ← relationOf relation
   let s ← value side sideExpected
-  let property? ← implicit (.property names together relation side)
-  let asType? ← if firstAtomText relation == "∈" then implicit (.asType side) else pure none
-  return { names, types, bound? := some (r, s), property?, asType? }
+  let property? ← implicit (.property names relation side)
+  return { names, types, bound? := some (r, s), property?, asType? := ← setAsType relation side }
 
 /-- The names of a list. -/
 def namesOf (l : SourceList) : TransM m (List Name) :=
@@ -581,23 +640,6 @@ def forallBinders (head inner : Syntax) : TransM m (Binders × List BinderSpec) 
   let name ← nameOf head[1][0]
   return (← boundBinders [name] pred[0] pred[1], [{ name, domain := .bound pred[0] pred[1] }])
 
-/-- The binders of `If x ∈ X` (`isIfBound`): the bound `∈ X` of the names it binds, which the source
-leaves implicit (`binderNames`), `x` unless `x` is in scope, as `If u, w ∈ U` is a bound
-(`boundBinders`). Its property and its set as a type are implicit: `x ∈ S` for a set, and nothing
-for a type, over which `If k ∈ Fin n` ranges `k` with no hypothesis (`Arta.rangesOverType?`). With
-`x` in scope it binds nothing, and its property is `p`, a supposition of `x`. With them, the binders
-the claim's statements are under, each at the type its bound gives it. -/
-def ifBound (p : Syntax) : TransM m (Binders × List BinderSpec) := do
-  let names ← implicit (.binderNames p)
-  if names.isEmpty then
-    let r ← relationOf p[1]
-    let s ← value p[2]
-    let property ← statement p
-    return ({ names, bound? := some (r, s), property? := some property,
-              asType? := ← implicit (.asType p[2]) }, [])
-  return (← boundBinders names p[1] p[2] (together := true),
-    names.map fun name => { name, domain := .bound p[1] p[2] })
-
 /-- `e`, a statement of a name under one binder for it, under `k` more binders after that one: its
 loose bound variables raised by `k`, from `depth` binders within it. -/
 def raiseLoose (k : Nat) : Nat → ArtaSemantics.Term → ArtaSemantics.Term
@@ -610,65 +652,51 @@ def raiseLoose (k : Nat) : Nat → ArtaSemantics.Term → ArtaSemantics.Term
   | depth, .proj s i e => .proj s i (raiseLoose k depth e)
   | _, e => e
 
-/-- The binders of `If x ∈ X ∧ q` (`isIfBoundFurther`): the names `p` binds, which the source leaves
-implicit (`binderNames`), `x` first; the bound `∈ X` of `x`; and the further property `q` after it,
-as written, under the names, `x` at the type its bound gives it and any other at the type Lean
-infers from `p`. The bound's property and its set as a type are implicit, as for
-`If x ∈ X` (`ifBound`): for a type, none and the type, over which ArtaReader ranges `x` alone,
-supposing `q`; for a set, `x ∈ S`, of `x` alone, put under the names after it, which with `q` is
-what ArtaReader supposes. With `x` in scope, ArtaReader supposes `p` of the other names, which the core's
-bound cannot record: a gap. With them, the binders the claim's statements are under. -/
-def ifBoundFurther (p : Syntax) : TransM m (Binders × List BinderSpec) := do
-  let b := p[0]
-  let x := identName b[0]
-  if (← implicit (.binderNames b)).isEmpty then
-    gap b "`If x ∈ X ∧ q` with `x` in scope: the core's bound binds a name of its own"
-  let names : List Name ← implicit (.binderNames p)
-  if names.contains x && names.head? != some x then
-    unread b s!"`If x ∈ X ∧ q` binds {names} with `{x}` not first"
-  let r ← relationOf b[1]
-  let s ← value b[2]
-  let under := names.map fun name =>
-    { name, domain := if name == x then .bound b[1] b[2] else .inferred p : BinderSpec }
-  let further ← withUnder under (statement p[2])
-  let property? ← implicit (.property [x] false b[1] b[2])
-  let asType? ← if firstAtomText b[1] == "∈" then implicit (.asType b[2]) else pure none
-  return ({ names, bound? := some (r, s), further? := some further,
-            property? := property?.map (raiseLoose (names.length - 1) 0), asType? }, under)
-
-/-- The binders of `If p`: the names `p` binds, which the source leaves implicit, with `p` their
-property, under them, each at the type Lean infers from `p`; or, for `If u, w ∈ V` (`ranging`), the
-names and their bound; or, for `If x ∈ X`, its bound (`ifBound`); or, for `If x ∈ X ∧ q`, its
-bound and the further property after it (`ifBoundFurther`). With them, the binders the claim's
-statements are under. -/
-def ifBinders (p : Syntax) : TransM m (Binders × List BinderSpec) := do
-  if p.getKind == `Arta.ranging then
-    let names ← namesOf (groupedList p[0] p[1].getArgs)
-    return (← boundBinders names p[2] p[3] (together := true),
-      names.map fun name => { name, domain := .bound p[2] p[3] })
-  if isIfBound p then return ← ifBound p
-  if isIfBoundFurther p then return ← ifBoundFurther p
-  let names ← implicit (.binderNames p)
-  let under := names.map fun name => { name, domain := .inferred p }
-  let property ← withUnder under <| formula .statement p .prop
-    (sourceBinders? := if names.isEmpty then none else some (.hypothesis p))
-  return ({ names, property? := some property }, under)
-
-/-- What a claim holds under, `q for every v ∈ V` (`forEvery`), and the binder its statements are
-under. -/
-def forEveryBinders (stx : Syntax) : TransM m (Binders × List BinderSpec) := do
-  let f := Arta.rangeWords stx[0]
-  -- A binding of the binder grammar, as the hypothesis `If B, then q` reads it.
-  if Arta.isBindersRange f then
-    match Arta.bindersHypothesis f[2] with
-    | .ok (hypothesis, _) => return ← ifBinders hypothesis
-    | .error (ref, _) => unread ref "a range `for every` does not read: a noun phrase, or several \
-        names of a type or a set with more"
-  let bound₀ := f[2]
-  unless bound₀.isIdent do
-    gap bound₀ "a claim for every element binds a name, not a term"
-  return (← boundBinders [identName bound₀] f[3] f[4],
-    [{ name := identName bound₀, domain := .bound f[3] f[4] }])
+/-- What a claim holds under, the binding `b`, in the shape in which the core records it
+(`bindingShape`), and the binders that the claim's statements are under. ArtaReader's own reading of
+the binding (`Arta.Binding.read`) gives what the source leaves implicit: the names, where the text
+alone does not decide them, the type of each, and what the binding supposes of them.
+* A bound, `x, y ∈ S`, implies its property and its set as a type: `x ∈ S ∧ y ∈ S` for a set, and
+  nothing for a type, over which `k ∈ Fin n` ranges `k` with no hypothesis.
+* `If x ∈ X ∧ q` states `q` besides, of all the names. The bound's own property is of `x` alone, put
+  under the names after it, and with `q` it is what ArtaReader supposes.
+* Any other formula is the property.
+* Any other list states each name's type, and its property is all that ArtaReader supposes: the
+  bounds, and the condition that the source writes after them. -/
+def bindingBinders (b : Arta.Binding) : TransM m (Binders × List BinderSpec) := do
+  let under (names : List Name) : List BinderSpec :=
+    names.map fun name => { name, domain := .binding b.ref }
+  match bindingShape b with
+  | .bound g relation side =>
+    let names ← if b.form == .formula then implicit (.binderNames b.ref)
+      else g.names.toList.mapM (nameOf ·.raw)
+    let bound := (← relationOf relation, ← value side)
+    return ({ names, bound? := some bound, property? := ← implicit (.hypothesis b.ref 0),
+              asType? := ← setAsType relation side }, under names)
+  | .boundFurther x relation side further =>
+    let names : List Name ← implicit (.binderNames b.ref)
+    if names.contains (identName x) && names.head? != some (identName x) then
+      unread x s!"`If x ∈ X ∧ q` binds {names} with `{identName x}` not first"
+    let bound := (← relationOf relation, ← value side)
+    let further ← withUnder (under names) (statement further)
+    let property? ← implicit (.hypothesis b.ref[0] (names.length - 1))
+    return ({ names, bound? := some bound, further? := some further, property?,
+              asType? := ← setAsType relation side }, under names)
+  | .formula p =>
+    let names ← implicit (.binderNames p)
+    let property ← withUnder (under names) <| formula .statement p .prop
+      (sourceBinders? := if names.isEmpty then none else some (.hypothesis p))
+    return ({ names, property? := some property }, under names)
+  | .list _ condition? =>
+    let names ← implicit (.binderNames b.ref)
+    let types ← implicit (.binderTypes b.ref)
+    let property? ← match condition? with
+      | some p => do
+        let whole := some (.hypothesis b.ref)
+        let said ← withUnder (under names) (formula .statement p .prop (sourceBinders? := whole))
+        pure (some said)
+      | none => implicit (.hypothesis b.ref 0)
+    return ({ names, types, property? }, under names)
 
 /-- The witnesses a choice names, with the property it states (`witnessNames`): their names and
 bound, or their type, one group of the binder grammar (`Arta.Binders.groups`), or their types,
@@ -802,9 +830,9 @@ structure Opening where
   binders : Binders
   /-- The binders the consequences' statements are under. -/
   specs : List BinderSpec
-  /-- The bounds as the source writes them, if it writes bounds (`WrittenBound`), which a
-  consequence's own range may say again (`restates`). -/
-  written : List WrittenBound
+  /-- The binding they record, which a consequence's own range may say again
+  (`Arta.bindingUnder`). -/
+  binding : Arta.Binding
 
 mutual
 
@@ -828,18 +856,17 @@ partial def chainOf (stx : Syntax) (holdsUnder : List BinderSpec := [])
   let head := stx[0]
   let steps := stx[1].getArgs.map fun s =>
     if s.getKind == `Arta.chainStep || s.getKind == `Arta.iffStep then s else s[0]!
-  -- What the claim holds under, `… for every n`, which every link's statement is under.
-  let mut unders : Array (Binders × List BinderSpec) := #[]
-  unless absent head[1] do unders := unders.push (← forEveryBinders head[1])
-  for step in steps do
-    unless absent step[2] do unders := unders.push (← forEveryBinders step[2])
-  let (under, specs) ← match unders with
-    | #[] => pure ({ names := [] }, [])
-    | #[u] => pure u
-    | _ => gap stx "a chain whose links each range: the core's claim holds under one binding"
+  -- What the claim holds under, its range `… for every n`, which every link's statement is under.
+  -- ArtaReader refuses a second range, and one under a binding that it does not say again.
+  discard <| asRead (Arta.bindingUnder (opening?.map (.ofClaim ·.binding none)) stx)
+  let own? ← (Arta.rangesOf stx)[0]?.mapM fun range => do
+    let binding ← asRead (Arta.bindingOf range)
+    let (binders, specs) ← bindingBinders binding
+    pure { binders, specs, binding : Opening }
+  let under := (own?.map (·.binders)).getD { names := [] }
+  let specs := (own?.map (·.specs)).getD []
   let (links, ending?) ← withUnder (holdsUnder ++ specs) (linksOf stx head steps)
-  let opening? := opening? <|> if !rangeOpens || under == { names := [] } then none else
-    some { binders := under, specs, written := rangeBoundsOf stx }
+  let opening? := opening? <|> if rangeOpens then own? else none
   return (.mk under links ending? [], ← consequencesOf stx[2].getArgs.toList opening?)
 
 /-- A claim's links, each with its obligation, and how it ends. -/
@@ -882,24 +909,19 @@ partial def linksOf (stx head : Syntax) (steps : Array Syntax) :
 /-- Consequences, `which implies that r`, each a claim, its reasons none of its own, under
 `opening?`, its statements under those binders; or else under its own range, if it has one. As
 ArtaReader reads it (`Arta.consequenceChain`), each is a claim whose consequences are those after
-it, so that they hold under its range too. A consequence whose own range says again what its claim
-holds under, as written (`restates`), is read under that range, which is the claim's: ArtaReader reads
-it under the claim's (`Validate.walkClaim`). -/
+it, so that they hold under its range too. A consequence whose own range says its claim's again
+(`Arta.bindingUnder`) is read under it, as the source writes it there. -/
 partial def consequencesOf (cs : List Syntax) (opening? : Option Opening) :
     TransM m (List Consequence) := do
   let some c := cs.head? | return []
   let chainStx := mkNode `Arta.claimChain #[c[3], c[4], mkNullNode cs.tail.toArray]
   match opening? with
   | some o =>
-    let own := rangeBoundsOf (Arta.regroupChainShape (← Lean.getEnv) chainStx)
-    if !own.isEmpty then
-      unless restates own o.written do
-        gap c "a consequence with a range of its own, other than what its claim holds under: the \
-          core's claim holds under one binding"
-      let (chain, rest) ← chainOf chainStx (opening? := opening?)
-      return .mk [] chain :: rest
-    let (.mk _ links ending? nested, rest) ← chainOf chainStx o.specs opening?
-    return .mk [] (.mk o.binders links ending? nested) :: rest
+    if (Arta.rangesOf chainStx).isEmpty then
+      let (.mk _ links ending? nested, rest) ← chainOf chainStx o.specs opening?
+      return .mk [] (.mk o.binders links ending? nested) :: rest
+    let (chain, rest) ← chainOf chainStx (opening? := opening?)
+    return .mk [] chain :: rest
   | none =>
     let (chain, rest) ← chainOf chainStx
     return .mk [] chain :: rest
@@ -1082,8 +1104,12 @@ def sentencesOf (read : Syntax → TransM m Translated) (ss : Array Syntax) : Tr
     gap (ss.back?.getD .missing) "a label frames the sentence after it, and no sentence follows it"
   return out.toList
 
-/-- The block of sentences a form opens. -/
-def blockOf (read : Syntax → TransM m Translated) (stx : Syntax) : TransM m Text :=
+/-- The block of sentences a form opens. When `TransScope.onBlock?` is set, records the block
+without descending so a syntactic extractor can walk child sentences independently. -/
+def blockOf (read : Syntax → TransM m Translated) (stx : Syntax) : TransM m Text := do
+  if let some onBlock := (← ReaderT.read).onBlock? then
+    onBlock stx
+    return []
   sentencesOf read (blockSentences stx)
 
 /-- A frame on what it takes: the frame first, then the sentence's own. -/
@@ -1321,14 +1347,23 @@ def sizeInductionClause : Clause m := fun _ stx => do
     (← generalizedOf stx[10])))
 
 /-- `We consider the cases of x using P`. -/
-def casesClause : Clause m := fun _ stx => do
+def casesOf (stx : Syntax) : TransM m Split := do
   let principle? ← if absent stx[6] then pure none else pure (some (← citedOf stx[6][1]))
-  return moved {} (.split (.cases (← value stx[5]) principle?))
+  return .cases (← value stx[5]) principle?
 
-/-- `We consider the cases p, q, and r := j`: the cases listed, in order. -/
-def enumeratedCasesClause : Clause m := fun _ stx => do
+/-- `We consider the cases p, q, and r := j`: the cases listed, in order; or, with no reason, `the
+cases p and ¬ p`, the excluded middle's. -/
+def casesListed (stx : Syntax) : TransM m Split := do
+  if let some (p, q) := Arta.unjustifiedPair? stx then
+    return .excludedMiddle (← statement p) (← statement q)
   let cases ← (groupedList stx[4] stx[5].getArgs).items.toList.mapM statement
-  return moved {} (.split (.listed cases (← obligationOf stx[6] stx[7])))
+  return .listed cases (← obligationOf stx[6] stx[7])
+
+/-- `casesOf` as a sentence. -/
+def casesClause : Clause m := fun _ stx => return moved {} (.split (← casesOf stx))
+
+/-- `casesListed` as a sentence. -/
+def enumeratedCasesClause : Clause m := fun _ stx => return moved {} (.split (← casesListed stx))
 
 /-- `We consider how h was derived`: the cases of `h`. -/
 def inversionClause : Clause m := fun _ stx => do
@@ -1354,8 +1389,8 @@ def simultaneousClause : Clause m := fun _ stx => do
 def computationClause : Clause m := fun _ stx => do
   return moved {} (.split (.computed (← value stx[3])))
 
-/-- `Unfolding f and g in h and the goal, we consider the cases of e using P`: the unfolding its
-reason. -/
+/-- `Unfolding f and g in h and the goal, we consider the cases of e using P`, or `the cases p and
+¬ p`: the unfolding its reason. -/
 def unfoldingCasesClause : Clause m := fun _ stx => do
   let names ← (groupedList stx[1] stx[2].getArgs).items.toList.mapM fun n =>
     implicit (.cited n[0])
@@ -1366,8 +1401,9 @@ def unfoldingCasesClause : Clause m := fun _ stx => do
       if p.getKind == groupKind then return none
       if p.isIdent then return some (← implicit (.cited p))
       gap p "an unfolding is made in a hypothesis named, or the goal"))
-  let principle? ← if absent stx[11] then pure none else pure (some (← citedOf stx[11][1]))
-  let cases := Split.cases (← value stx[10]) principle?
+  let analysis := Arta.unfoldedCases stx
+  let cases ← if analysis.isOfKind ``Arta.enumeratedCases then casesListed analysis
+    else casesOf analysis
   return moved { reasons := [.unfolding names places?] } (.split cases)
 
 /-- `Case (h) p, where (hx) q and r`, then its block: the pattern as the slot resolves it. -/
@@ -1589,25 +1625,15 @@ def contradictsClause : Clause m := fun _ stx => do
 def isContradictionClause : Clause m := fun _ _ => do
   return moved {} (.close (.contradiction [] (.mk [] .inspection)) none)
 
-/-- `If p, then q`, `If u, w ∈ V, then q`: the claim under the binders. -/
+/-- `If p, then q`, `If u, w ∈ V, then q`, `If x : τ such that p, then q`: the claim under the
+binding, and its consequences under it as well. -/
 def ifClause : Clause m := fun _ stx => do
-  let start : Start := {}
-  let (xs, specs) ← ifBinders stx[1]
-  -- The claim's consequences hold under `p` as well.
-  let (.mk under links ending? nested, cs) ←
-    chainOf stx[4] specs (some { binders := xs, specs, written := ifBoundsOf stx[1] })
+  let binding ← asRead (Arta.ifBindingOf stx)
+  let (binders, specs) ← bindingBinders binding
+  let (.mk under links ending? nested, cs) ← chainOf stx[4] specs (some { binders, specs, binding })
   unless under == { names := [] } do
-    gap stx[4] "`If p, then` a claim that ranges itself: the core's claim holds under one binding"
-  return moved start (.claim (.mk xs links ending? nested)) cs
-
-/-- `If B, then q` (`Arta.ifBinding`): the claim under the binding, read as the hypothesis `If p,
-then q` writes for it (`Arta.bindersHypothesis`), each symbol it adds reading the words it stands
-for: `x, y : τ` as `x, y ∈ τ`, which ranges them over the type, `such that p` and `and` as `∧`. -/
-def ifBindersClause : Clause m := fun read stx => do
-  match Arta.bindersHypothesis stx[1] with
-  | .ok (hypothesis, _) => ifClause read (stx.setArg 1 hypothesis)
-  | .error (ref, _) => unread ref "a binding `If` does not read: a noun phrase, or several names \
-      of a type or a set with more"
+    gap stx[4] "`If p, then` a claim under `∀`: the core's claim holds under one binding"
+  return moved {} (.claim (.mk binders links ending? nested)) cs
 
 /-- `Similarly, q`, `Likewise with g for f, q`, `As in (A), q`, `By symmetry, q`, `By the argument
 for 6.3, q`: the replay, the substitution stated, the claim, its ending. -/
@@ -1816,7 +1842,7 @@ def formClauses : List (Name × Clause m) := [
   (``Arta.contradictsSentence, contradictsClause),
   (``Arta.isContradiction, isContradictionClause),
   (``Arta.ifSentence, ifClause),
-  (``Arta.ifBinding, ifBindersClause),
+  (``Arta.ifBinding, ifClause),
   (``Arta.similarlySentence, similarlyClause),
   (``Arta.operationSentence, operationClause),
   (``Arta.definePropertiesSentence, definePropertiesClause),

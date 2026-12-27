@@ -128,5 +128,5 @@ the export it is given. The reader parses the page itself, so nothing in the pag
 read the export as data; and the replay admits no axiom beyond the foundation's `propext`, `Classical.choice` and
 `Quot.sound`, and refuses `sorryAx`.
 
-The rules assume a set of laws about Lean, the Host laws. As published, these laws contradict one another; the repair is
-planned for v0.4.3. No verdict of `arta check` rests on them, because its kernels check every accepted proof.
+The rules assume a set of laws about Lean, the Host laws. An example meets them all; whether Lean does is open. No
+verdict of `arta check` rests on them, because its kernels check every accepted proof.

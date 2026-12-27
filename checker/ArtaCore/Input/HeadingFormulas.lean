@@ -3,6 +3,7 @@ import ArtaCore.Input.HeadingSyntax
 import ArtaCore.Input.SentenceRules
 import ArtaReader.Theorems
 import ArtaReader.Hygiene
+import ArtaReader.ReservedNames
 
 namespace ArtaCore.Input.Parser
 open Lean Meta Elab Term
@@ -165,14 +166,24 @@ private def wrapperExpectsProp (tree node : Syntax)
     if wrapsValue wrapper node && (← (readings wrapper).anyM (·.expectsType)) then return true
   return false
 
-/-- V8 and V9 at the native reading of written text. An original node and its own
-TermInfo must agree: macro output can borrow an invocation's source range. -/
-private def checkStatedText (syntaxTree : Syntax) (formulaRoot : Bool) (hypotheses : Array Syntax)
-    (trees : PersistentArray InfoTree) (native : Expr) (elaborate : TermElabM Expr) : TermElabM Unit := do
+/-- V8 and V9 at the native reading of written text, and the names that its binders take
+(`Arta.misleadingBinders`). Where `syntaxTree` joins the sentences of a heading or of a `Throughout`
+in one formula, `sentences?` is their text, since a binder may take a name that an earlier sentence
+bound. Where it is a condition in a proof's sentence, `taken` are the names that the sentence has bound
+before it. An original node and its own TermInfo must agree: macro output can borrow an invocation's
+source range. -/
+private def checkStatedText (sentences? : Option Syntax) (taken : Array Name) (syntaxTree : Syntax)
+    (formulaRoot : Bool) (hypotheses : Array Syntax) (trees : PersistentArray InfoTree) (native : Expr)
+    (elaborate : TermElabM Expr) : TermElabM Unit := do
   -- The reading is still inside its enclosing command. Supply that context
   -- explicitly before asking the info-tree visitor for the native elaborations.
   let root ← CommandContextInfo.save
-  let readings := Arta.Spelling.occurrenceReadings (trees.map fun t => .context (.commandCtx root) t)
+  let trees := trees.map fun t => .context (.commandCtx root) t
+  let env ← getEnv
+  for (binder, said) in ← Arta.misleadingBinders env #[sentences?.getD syntaxTree] #[]
+      (← Arta.Names.namesInForce) trees taken do
+    throwErrorAt binder said
+  let readings := Arta.Spelling.occurrenceReadings trees
   let atNode (node : Syntax) : Array Arta.Spelling.Elaborated :=
     match node.getPos?, node.getTailPos? with
     | some start, some stop => (readings.getD (start, stop) #[]).filter fun t => Syntax.structRangeEq node t.info.stx
@@ -207,8 +218,11 @@ private def checkStatedText (syntaxTree : Syntax) (formulaRoot : Bool) (hypothes
         throwErrorAt node "`{name}` applied to its operands is refused: ArtaReader text writes the operator `{entry.symbol}`"
 
 /-- Install the spelling check only on the prose reader. Raw justification terms
-and the core calculus have their own grammars. -/
-def withProseReading (i : Interface) : Interface := {i with checkStatedText}
+and the core calculus have their own grammars. A formula that joins several sentences comes with their
+text, and a condition with the names `taken` that its sentence has bound (`checkStatedText`). -/
+def withProseReading (i : Interface) (sentences? : Option Syntax := none) (taken : Array Name := #[]) :
+    Interface :=
+  {i with checkStatedText := checkStatedText sentences? taken}
 
 /-- The formulas a binding group writes: its type, the side of its binder predicate (the whole
 predicate where it has no single side, `Arta.Binders.predParts`), or the holes of its noun
@@ -295,8 +309,13 @@ def ScreenedHeading.parameters (heading : ScreenedHeading) : TermElabM (Array Ar
 
 /-- A lowered noun phrase contains the reader's capture-free reference to the
 registered constant. Check its exact target in the signature. The text's own
-names, including the holes of the noun phrase, still resolve in the preceding telescope. -/
+names, including the holes of the noun phrase, still resolve in the preceding telescope.
+Where a noun supposes nothing, its class only leads the reader to the type (`Arta.Preamble.elabNounType`). The
+statement has the type and not the class, so the signature need not have the class either; `readStatedSyntax`
+refuses a type that the signature lacks. -/
 def checkHeadingParameterNames (i : Interface) (ctx : Telescope) (type : Syntax) : ReadM Unit := do
+  let type ← (Arta.Bounds.asWritten type).replaceM fun node =>
+    return if node.isOfKind `Arta.Preamble.nounType then some .missing else none
   let mut generated : NameSet := {}
   for node in type.topDown do
     if let .ident info _ name [.decl target []] := node then
@@ -337,15 +356,13 @@ where
     | n :: ns, available, assigned =>
       available.any fun m => matchesRenaming ns (available.erase m) ((n, .param m) :: assigned)
 
-/-- Check a sentence binder and its domain in the telescope visible at its position. -/
-def checkParameterName (i : Interface) (earlier : Telescope) (names : NameSet)
-    (p : Arta.Preamble.Parameter) : CheckM NameSet := do
+/-- Check a sentence binder and its domain in the telescope visible at its position. That its name has
+no meaning there yet was decided with the heading's parameters (`Arta.Preamble.refuseBoundAgain`). -/
+def checkParameter (i : Interface) (earlier : Telescope) (p : Arta.Preamble.Parameter) : CheckM Unit := do
   let name := p.name.getId
-  let names ← if name.hasMacroScopes then pure names else do
+  unless name.hasMacroScopes do
     withLCtx earlier #[] <| Arta.Hygiene.checkChosenName p.name name
-    enterSentenceBinder names p.name name
   checkReadingPhase <| checkHeadingParameterNames i earlier p.type
-  return names
 
 /-- A statement without the binder annotations of its first `count` binders, the theorem's own
 parameters: whether a parameter is passed explicitly, implicitly or by instance is decided by
@@ -391,14 +408,14 @@ def checkHeadingTelescope (i : Interface) (statement : Syntax) (ctx : Telescope)
     let expected := ctx.mkForall stated goal false
     return ← (do
       let mut earlier := outer
-      let mut names := telescopeNames outer
       for p in parameters, x in stated do
         let name := p.name.getId
-        names ← checkParameterName i earlier names p
+        checkParameter i earlier p
         let d := ctx.get! x.fvarId!
         earlier := earlier.mkLocalDecl d.fvarId name d.type d.binderInfo
       checkReadingPhase <| checkHeadingFormulaNames i earlier (Arta.Preamble.conclusionBody heading.statement[1])
-      let actual ← readStatedSyntax i i.signature outer formula (some (.sort .zero)) (headingParameters := parameters.size)
+      let actual ← readStatedSyntax (withProseReading i heading.statement) i.signature outer formula
+        (some (.sort .zero)) (headingParameters := parameters.size)
         (hypotheses := (parameters.filter (!·.isVariable)).map (·.type.raw))
       let written := withoutParameterInfo parameters.size (← instantiateMVars actual)
       unless sameHeadingType outer written

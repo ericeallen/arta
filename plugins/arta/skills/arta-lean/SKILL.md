@@ -8,7 +8,8 @@ description: Writes, checks and fixes proofs in Arta Lean, the Lean-embedded tra
 Arta is a proof language in which the proof is the prose: each sentence states one step, and each
 claim carries a Lean justification after `:=` on its own line. Arta Lean checks that Lean accepts
 the proof and that the words are true of it: "Hence" uses a fact just established, "By 1.27" uses
-1.27, ", as desired" closes the goal.
+1.27, ", as desired" closes the goal. Once a proof is accepted, the `arta-style` skill says how to make
+it read like a book.
 
 <!-- BEGIN ARTA TRACKS -->
 Arta has two tracks. Arta Lean checks by running your file's Lean, so it is for authors you trust. The Arta engine
@@ -25,8 +26,9 @@ For the single-file examples below, run commands from the release's `checker/` d
 `./arta-lean …`, after the build that its README describes. `./arta-lean doctor` says whether the
 build is ready. A book of several files
 is a Lake project of its own that requires `arta` (the README's section "A larger book" gives its
-`lakefile.toml`). Build it there with `lake build`, then check each file from there with
-`/path/to/arta/checker/arta-lean check MyBook/Chapter2.lean`.
+`lakefile.toml`). Build it there with `lake build`, then check each file with
+`/path/to/arta/checker/arta-lean check MyBook/Chapter2.lean`. After you edit a file that others
+import, run `lake build` again before you check those.
 
 ## Choose the kind of file first
 
@@ -56,19 +58,37 @@ indexed theorem.
    earlier one.
 5. Stop only at `accepted`, with the scope the task needs (`book` for an author file,
    `selected theorem only` for a manuscript), a summary that says `standard axioms only` for an
-   author file, and no opt-outs. `passes with opt-outs` or `scope unchecked` is not done.
+   author file, and no opt-outs. `passes with opt-outs` or `scope unchecked` is not done, and
+   `book (external chunks)` is done only for a user who consented to those chunks
+   ([below](#a-chunk-of-the-projects-own)).
 
 `inconclusive` (exit 3) means the check could not complete. Report the reason and leave the
 proof undecided. In both author files and indexed manuscripts, reaching Lean's heartbeat limit
 gives scope `no verdict`, a failed `heartbeat-limit` stage and reason code `heartbeat-limit`.
 The reason's `span` gives the source location when available. If a justification reaches the
-limit, split the step into smaller sentences and keep the statement intact. Recursion depth
-and time limits use `recursion-depth-limit` and `timeout`. An unavailable checker can give
+limit, split the step into smaller sentences and keep the statement intact. The other limits have
+the codes `recursion-depth-limit`, `timeout`, `memory-limit` and `certificate-search-limit`. The
+last is that of the search for a proof's certificate, and its message says how to make the search
+shorter. `stale-imports` means that a file it imports has changed since it was built, or was never
+built: run the command that the message gives, and check again. An unavailable checker can give
 `check-unavailable`.
+
+## Making pages
+
+`./arta-lean render FILE` checks an author file as `check` does, and writes a web page of it, `FILE.html`, in the current
+directory. For the file that imports a book's chapters it writes the directory `FILE-html`, whose front page is
+`index.html`. It needs Node.js.
+
+- Exit 0 means that the pages are written, and the one line on stdout names them. A refused chapter gives the reasons
+  and the exit status of `check`, and then nothing is written. Progress goes to stderr. A long chapter takes
+  minutes, and a book takes as long as its chapters together.
+- `render` never replaces a file or a directory. Give another name with `-o`. Do not delete the old one unless you made
+  it.
+- `--draft` makes the pages without a check, and they say so. Never report such a page as checked.
 
 ## An author file
 
-```lean
+```arta-lean quote starters/First.lean:1-14
 import ArtaReader
 
 namespace FirstBook
@@ -79,14 +99,23 @@ Theorem reflexive
   Let n ∈ Nat
   Then n = n
 Proof
-  Then n = n, as desired
+  Then n = n
     := rfl
 
 end FirstBook
 ```
 
 - A book imports `ArtaReader`, its Almanac chunks (`ArtaReader.Almanac.…`) and other books. It
-  never imports Mathlib directly, and each declaration may use only what its imports provide.
+  never imports Mathlib directly, and each declaration may use only what its imports provide. The
+  check misses some proofs that a library's data holds, as when the library marks the data's type
+  irreducible. So if a step uses such data, cite the result that it takes from it.
+- `import ArtaReader` alone brings Lean's logic and `Nat`. A chunk brings the rest: `LeanLibrary.Nat`
+  brings `ℕ` and Lean's results on it, `Naturals` brings `ℕ` and `ℤ`, `Reals` brings `ℚ` and `ℝ` too, and
+  `Complex` brings `ℂ` (each under `ArtaReader.Almanac`). If a chunk's phrase or sign is refused although the
+  book imports `ArtaReader.Almanac.X`, add `open scoped Arta.Almanac.X`. For `Throughout, let F be ℝ or ℂ` X is
+  `RealOrComplex`.
+- A heading's number has one point, as `1.2` or `1.10`, and may name a part, as `1.2(a)`. `1` and `1.1.1` are
+  refused. The Lean name after the number is required, and the title in parentheses is optional.
 - A result the book cites without proving it has its citation in its heading and no proof:
   `Theorem identity (cited: Basics, Theorem 1)`. A book that transcribes a source names it:
   `arta_book source Axler2024`. Never prove a cited result, and never add an `axiom`: only Lean's
@@ -102,13 +131,25 @@ end FirstBook
 - What a closing tactic needs:
   - `simp`, `simp_all`, `assumption` and `decide` are not procedures and need no chunk.
   - `omega`, `linarith`, `nlinarith`, `positivity`, `ring` and `norm_num` are registered
-    procedures. Each needs the Almanac chunk that declares it, and the refusal names the chunk:
-    `by omega` needs `import ArtaReader.Almanac.IntegerArithmetic`.
+    procedures. Import `Calculation`, which brings all six, with `LeanLibrary.Nat` and `Reals` (each
+    under `ArtaReader.Almanac`). If the declaring chunk is missing, only the refusal of `omega` names it,
+    and for the others Lean says `unknown tactic`.
+  - On `ℕ` and `ℤ`, `positivity` is refused for some claims, such as `0 ≤ n ^ 2 + 1`. Write `Nat.zero_le _`
+    on `ℕ` and `by nlinarith` on `ℤ`.
   - `gcongr` and `field_simp` are procedures too, but no shipped chunk declares them, so a book
     refuses them; only a `--not-a-book` draft accepts them. Cite the results the step uses
     instead.
 - `cases`, `induction`, `by_cases`, `have`, `calc`, `intro`, `constructor` and `refine` are
-  refused: write the step as a sentence.
+  refused: write the step as a sentence. A split on a claim names both of its cases, as
+  `We consider the cases n = 0 and n ≠ 0`, followed by `Case n = 0` and `Case n ≠ 0`. It needs no
+  reason, because the second case is the first one's negation. Any other list of cases ends with
+  `:=` and a proof that one of them holds.
+- Lean gives every operation a value for every argument, as `x / 0 = 0`. The check refuses a statement or a
+  definition with an operation whose argument may lie outside its domain. State the condition, as in
+  `Suppose x ≠ 0`, or prove it earlier in a theorem marked `@[junk_condition]`, which the check finds by
+  itself. If the source uses the value on purpose, the statement names the convention, as in
+  `Then, under total real division, x / 0 = 0`. A sentence of a proof cannot name one. `@[junk_ok "why"]` above
+  a heading waives the check, and the verdict lists the waiver. Ask the user before you waive it.
 - Author files also accept `Because p, q` and `Since p, q`, `, which implies that q`, `Take`
   with several witnesses and a justification, `We consider the cases of n` with `Case 0` and
   `Case m + 1`, `Similarly, q`, and `Without loss of generality` (which needs a Mathlib tactic, so
@@ -137,6 +178,34 @@ end FirstBook
 - `--prose-strict` makes the five prose findings errors: a visible `False`, a closing with no
   reason, a proof name in the text, a raw predicate where a phrase applies, and a
   `By definition` that hides a hypothesis. Use it before calling a file finished.
+
+## A chunk of the project's own
+
+If a book needs a result that no Almanac chunk has, its project can hold an *external chunk*: a Lean
+module that imports `ArtaReader.Libraries` and the Mathlib modules it needs, says
+`arta_chunk external` in its namespace, such as `MyBook.Chunks.Parity`, and proves the result as a
+Lean `theorem`. The book imports the module and cites the theorem. Ask the user before you write one:
+every verdict on the book then covers less.
+
+- **Consent.** The check refuses the book for each external chunk that it imports, directly or through
+  another module, used or not (code `external-chunk`). `--trust-chunks PFX[,PFX…]` consents to the
+  chunks whose names begin with a PFX, in whole words. `check`, `explain`, `render` and `dev scope` take it.
+  The consent is the user's to give: pass it only for chunks that they have inspected, with their
+  imports.
+- **What the record says.** `scope` is `book` if there is no external chunk, `book (external chunks)`
+  if there is one, and `external chunk, scope unchecked` for a chunk checked by itself.
+  `externalChunks` lists those that the file imports, and is `null` if the check ended before it could
+  list them. An accepted book with any also has `externalChunkWarning`, which says what was not
+  checked. Give the user that list and that warning with the verdict.
+- **What is not checked.** The book is accepted on the author's word for those chunks. The check does
+  not see what a chunk or its imports take from outside the book's scope, what the chunk's Lean setup
+  does, or who gave automation such as `simp` its rules. It still finds a `sorry` or an axiom behind
+  whatever the book uses. A later release will check the chunks themselves.
+- **By itself.** `arta-lean check MyBook/Chunks/Parity.lean` needs no consent. A library in the
+  project's lakefile must contain the file. If none does, the check refuses the chunk and says so.
+- **Refused with any consent.** A chunk that claims to be the Almanac's and is not the installed one
+  (`forged-chunk`), and a chunk under the root of a library that the book transcribes
+  (`overlapping-chunk`).
 
 ## An indexed manuscript
 
@@ -169,8 +238,12 @@ scope, never the theorem itself.
 4. `Hence`, `Thus`, `Therefore` and `So` must use a fact established since the latest `Let`.
 5. Every name a sentence gives a fact (`and call this h`) is cited by a later sentence, not only
    used inside a justification.
-6. Never give a sentence a name that is already in scope. An indexed manuscript refuses it. An author
-   file often does not, and then a later sentence can speak of the wrong object.
+6. No sentence binds a name in scope again, in a statement or in a proof. The variables of a
+   `Throughout` and the names that the file's definitions define are in scope too. A quantifier, a sum or a
+   function inside a formula may bind such a name. To say more about a variable, write `Let x ∈ ℝ be such that x > 0`,
+   not `Let x ∈ ℝ, x > 0`. A bound is read before its variable is bound, so S in `Let x ∈ S` cannot
+   speak of x. And `aₙ` is one name that n does not change: for a sequence, write `a : ℕ → ℝ` and
+   `a n`.
 7. `By X, q` requires `X` to occur in the term that justifies `q`.
 8. `, as desired` closes the current goal; a claim that does not state the goal cannot carry it.
 9. In an indexed manuscript, formulas in sentences never mention `this`, `‹…›`, fact names,
@@ -178,15 +251,26 @@ scope, never the theorem itself.
 10. `Take x = a` is for indexed manuscripts only, and needs a visible `∃ x` in the goal as written.
     In an author file, write `Take a`.
 11. No sentence ends with a period, in a statement or in a proof. The check refuses one with
-    “Delete the final period. A sentence ends by layout.” Statements written for v0.4.0 and v0.4.1
-    ended with one. Delete only the periods that end statement sentences: keep decimal points, and
-    write a decimal such as `1.` as `1.0`. One run need not report them all, so check again until
-    the file is accepted. The Arta engine still requires the period on a statement page.
+    “Delete the final period. A sentence ends by layout.”, or, after a number, with “Delete the
+    point, or write 2.0.” Statements written for v0.4.0 and v0.4.1 ended with one.
+    To take these out, run `./arta-lean convert-periods --apply OLD NEW`: OLD is the book's one file
+    or the directory of all its Lean files, and NEW a new directory. This runs the book's code. By
+    hand, delete only the periods that end sentences: keep decimal points, and write a decimal such
+    as `1.` as `1.0`. One check need not report them all, so check again until the file is accepted.
+    The Arta engine still requires the period on a statement page.
+12. What already has a meaning gets no second one: no command may give a sign another meaning at a
+    type where it has one, no formula may use a sign in another meaning than its first there, no
+    text may name a function or a number S if it also writes a notation such as `S(3)`, and a book's
+    Lean setup may hold only the commands, attributes and options that the check lists. Define `+`
+    for a type of your own, never for ℕ or an abbreviation of ℕ, and give a cast only from or to a
+    type of your own. Set no option that changes how Lean reads a formula, such as `autoImplicit`.
+    In a book, write no `notation`, `macro`, `simp` attribute or `local instance`: name what a step
+    uses in its justification, as `by simp [foo]` does. In a draft the check refuses only what gives
+    a second meaning or changes how formulas are read.
 
-`./arta-lean explain FILE` summarizes the rules for an author file before checking it, and
-`./arta-lean explain FILE --theorem T` those for an indexed manuscript: without `--theorem`, the
-file is read as an author file. `./arta-lean vocabulary` lists every sentence form and reserved
-word.
+`./arta-lean vocabulary` prints every sentence form with a description, the reserved words and the
+refused spellings. It is long, so search its output for the word you need. Its descriptions come from the
+reader's source code and use some names from there.
 
 ## What not to do
 
@@ -194,4 +278,6 @@ word.
   an author file pass. Report a statement you believe false.
 - Never report a pass from the text output or from memory. Read the JSON record and the exit status
   of the last check of the final file.
+- Never write `arta_chunk external` to get around a book's scope, and never report a chunk's own pass
+  as a pass of the book.
 - Never check a file whose Lean code you would not build: Arta Lean runs it.

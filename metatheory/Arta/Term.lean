@@ -189,7 +189,7 @@ def subst (x : Name) (a : Term) (Γ : Telescope) : Telescope := Γ.map fun e =>
 def mentions (e : Entry) (x : Name) := e.type.occurs x ∨ ∃ a, e.value = some a ∧ a.occurs x
 /-- An entry mentions c when c occurs in its type or definiens. -/
 def mentionsConst (e : Entry) (c : Name) := e.type.constant c ∨ ∃ a, e.value = some a ∧ a.constant c
-/-- Marks survive subsequences and substitution and do not participate in typing. -/
+/-- Marks survive subsequences and substitution. On assumptions they do not affect typing or equality. -/
 def equation (Γ : Telescope) (x h : Name) := ∃ e ∈ Γ, e.name = h ∧ e.equationFor = some x
 end Telescope
 /-- A signature declaration records a constant, its universe arity, type, optional body and

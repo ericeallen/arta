@@ -19,7 +19,6 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 import re
-import subprocess
 import sys
 import unittest
 
@@ -27,6 +26,7 @@ CHECKER = Path(__file__).resolve().parents[1]
 if str(CHECKER) not in sys.path:
     sys.path.insert(0, str(CHECKER))
 
+from ArtaCore.processes import run
 from scripts import convert_periods, migrate_repo_periods  # noqa: E402
 from scripts.period_rewriter import ConflictError  # noqa: E402
 
@@ -43,6 +43,8 @@ UNREAD_BLOCKS: dict[tuple[str, str, str], int] = {
      "heading wrapped by preceding 'in' modifier", "block"): 3,
     ("checker/ArtaReader/Certify/ResourceControls.lean",
      "heading wrapped by preceding macro command", "block"): 2,
+    ("checker/ArtaReader/Certify/SharedTermControls.lean",
+     "heading wrapped by preceding macro command", "block"): 9,
     ("checker/Corpus/Axler/Ch4.lean", "heading wrapped by preceding 'in' modifier", "block"): 5,
     ("checker/Corpus/OpenAIMath/F132Support/Labeling.lean",
      "heading wrapped by preceding 'in' modifier", "block"): 1,
@@ -52,8 +54,8 @@ UNREAD_BLOCKS: dict[tuple[str, str, str], int] = {
 
 
 def tracked_files(directory: str, repo_root: Path = REPO_ROOT) -> tuple[str, ...]:
-    tracked = subprocess.run(
-        ["git", "ls-files", "-z", directory], cwd=repo_root, check=True, capture_output=True, timeout=60
+    tracked = run(
+        ["git", "ls-files", "-z", directory], cwd=repo_root, check=True, capture_output=True
     ).stdout.decode().split("\0")
     return tuple(filter(None, tracked))
 
@@ -99,10 +101,10 @@ class NoStatementPeriods(unittest.TestCase):
     def test_a_restored_period_is_found_at_its_line(self) -> None:
         path = "checker/starters/First.lean"
         source = (REPO_ROOT / path).read_bytes()
-        heading = b"  Then n = n\n"
+        heading = b"  Then n = n\nProof\n"
         self.assertEqual(source.count(heading), 1)
         self.assertEqual(statement_periods(source, path)[0], ())
-        dotted = source.replace(heading, b"  Then n = n.\n")
+        dotted = source.replace(heading, b"  Then n = n.\nProof\n")
         line = source[: source.index(heading)].count(b"\n") + 1
         self.assertEqual(statement_periods(dotted, path)[0], (line,))
 

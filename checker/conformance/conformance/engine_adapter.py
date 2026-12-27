@@ -7,7 +7,6 @@ from dataclasses import dataclass
 import hashlib
 import os
 from pathlib import Path
-import signal
 import subprocess
 import sys
 import tempfile
@@ -19,16 +18,15 @@ from conformance.cases import (
 from conformance.codec import BOOL, JSON_OBJECT, SHA256, STRING, FormatError, Refusal, fields_of, parse_json
 from conformance import engine_observation
 from conformance.engine_observation import AuthoredCopy, Observation, read_observation
-from conformance.periods import PROOF_START, case_texts
+from conformance.periods import PROOF_START, case_texts  # puts checker/ on the path
 from conformance.record import (
     SCHEMA, Diagnostic, EngineNative, Input, InputRole, InvocationKind, ObserverEvidence,
     Outcome, Record, Side, SpanSource, parse_record, read_engine_native, render_record,
 )
+from ArtaCore import processes
 
 CHECKER: Final = Path(__file__).resolve().parents[2]
 BOOK_ASSET: Final = Path(__file__).with_name("engine-v030-book.json")
-RUN_SECONDS: Final = 300
-STOP_SECONDS: Final = 15
 BOOK: Final = "Corpus.Axler"
 
 
@@ -115,33 +113,15 @@ def _guard_staged(operands: tuple[Operand, ...]) -> None:
             raise Refusal(str(operand.path), f"staged {operand.role.value} changed during the paired run")
 
 
-def run_engine(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[bytes]:
-    """Capture raw outputs even when a deadline interrupts the native kernel supervisor."""
+def run_engine(argv: list[str], cwd: Path,
+               *, timeout: float = processes.HANG_SECONDS) -> subprocess.CompletedProcess[bytes]:
+    """Capture raw outputs even when a deadline interrupts the engine, which passes SIGTERM on to its kernel."""
     stdout, stderr = cwd / "stdout.json", cwd / "stderr.txt"
     with stdout.open("xb") as out, stderr.open("xb") as err:
-        # Popen's context manager waits without a deadline on exit.
-        process = subprocess.Popen(
+        done = processes.run(
             argv, cwd=cwd, env={"PATH": "/usr/bin:/bin", "LEAN_ABORT_ON_PANIC": "1", "LEAN_NUM_THREADS": "2"},
-            start_new_session=True, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
-        )
-        try:
-            exit_code = process.wait(timeout=RUN_SECONDS)
-        except (subprocess.TimeoutExpired, KeyboardInterrupt):
-            # The native driver forwards SIGTERM to its separately supervised kernel.
-            try:
-                process.send_signal(signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            try:
-                process.wait(timeout=STOP_SECONDS)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.wait(timeout=STOP_SECONDS)
-            raise
-    return subprocess.CompletedProcess(argv, exit_code, stdout.read_bytes(), stderr.read_bytes())
+            stdout=out, stderr=err, timeout=timeout)
+    return subprocess.CompletedProcess(argv, done.returncode, stdout.read_bytes(), stderr.read_bytes())
 
 
 def _native(result: subprocess.CompletedProcess[bytes], path: str) -> EngineNative:

@@ -73,7 +73,7 @@ Proof
           ‹∀ j, k.val < j.val → a j = 0›
       Hence 0 = ∑ j, b j ⋅ z ^ j.val
         := by rw [← this, ‹∀ z : F, (∑ j, a j ⋅ z ^ j.val) = 0› z]
-    We consider the cases of k.val = 0
+    We consider the cases k.val = 0 and ¬ k.val = 0
     Case k.val = 0
       We have 0 = ∑ j, b j ⋅ 1 ^ j.val
         := ‹∀ z : F, (0 : F) = ∑ j, b j ⋅ z ^ j.val› 1

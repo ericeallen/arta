@@ -544,7 +544,7 @@ Definition 8.26 characteristicPolynomial (characteristic polynomial)
       ∀ z : ℂ, p z = ∏ k, (z - μ k) ^ eigenvalueMultiplicity T (μ k)) ∧
     (¬ (W is finite-dimensional) → p = fun _ ↦ 0)
 Proof of existence and uniqueness
-  We consider the cases of W is finite-dimensional
+  We consider the cases W is finite-dimensional and ¬ (W is finite-dimensional)
   Case W is finite-dimensional
     By finite_eigenvalue_list, choose m ∈ ℕ such that ∃ μ : Fin m → ℂ, μ lists the distinct eigenvalues of T
       := finite_eigenvalue_list ‹IsFiniteDimensional W› T
@@ -1210,14 +1210,14 @@ Proof
   By 8.18, choose r ∈ ℕ such that P r
     := (nilpotent_conditions ‹IsFiniteDimensional (Set.univ : Set (U k))›
       ‹(Set.univ : Set (U k)) ≠ {0}› S).2.1.mp this
-  Choose w ∈ Fin r → U k such that w is a basis of (U k) ∧ ∀ i j, j ≤ i → ℳ(S, w) i j = 0
+  Choose b ∈ Fin r → U k such that b is a basis of (U k) ∧ ∀ i j, j ≤ i → ℳ(S, b) i j = 0
     := this
   By dim_eq_length and PowerSubspaces.subspace_type_dimension, r = dim (U k)
-    := by rw [← PowerSubspaces.subspace_type_dimension (U := U k) ‹Subspace (U k)› ‹IsFiniteDimensional (U k)›]; exact (dim_eq_length ‹IsBasis w (U k) ∧ ∀ i j, j ≤ i → ℳ(S, w) i j = 0›.1).symm
+    := by rw [← PowerSubspaces.subspace_type_dimension (U := U k) ‹Subspace (U k)› ‹IsFiniteDimensional (U k)›]; exact (dim_eq_length ‹IsBasis b (U k) ∧ ∀ i j, j ≤ i → ℳ(S, b) i j = 0›.1).symm
   Then r = d k
     := by rw [‹∀ k, d k = eigenvalueMultiplicity T (μ k)› k]; exact this
   Then P (d k), as desired
-    := by rw [← this]; exact ⟨w, ‹IsBasis w (U k) ∧ ∀ i j, j ≤ i → ℳ(S, w) i j = 0›⟩
+    := by rw [← this]; exact ⟨b, ‹IsBasis b (U k) ∧ ∀ i j, j ≤ i → ℳ(S, b) i j = 0›⟩
 
 Theorem generalized_eigenspace_triangular_blocks
   Let T be a linear map from W to W
@@ -1283,7 +1283,7 @@ Proof
     Define delta = fun i : Fin (d k) ↦ if i = j then μ k else 0
     We claim that ∀ i, (if i = j then μ k else 0) • b i = if i = j then μ k • b j else 0
       Let i ∈ Fin (d k)
-      We consider the cases of i = j
+      We consider the cases i = j and i ≠ j
       Case i = j
         Then μ k • b i = μ k • b j, as desired
           := by rw [this]

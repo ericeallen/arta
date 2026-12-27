@@ -9,8 +9,10 @@ and for each side the invocation and, on the engine, the page form. It never
 names an executable; the pin does.
 
 A pin fixes one side's installation: source commit, Definition edition, record
-schema, toolchain and dependency manifest, and each executable with its digest.
-The runner checks every digest before it runs anything.
+schema, toolchain, book data and each executable with its digest, and for Arta Lean
+its dependency manifest and signatures too. The runner compares every field with the
+installation: with the files before it runs anything, and with what the engine reports
+of itself, its toolchain and its book data, in each run.
 
 Expected readings are written from the Definition, independently of any reader,
 in the record's own shape (`record.STATEMENT`, `record.SENTENCE`). A term in an
@@ -28,14 +30,16 @@ from typing import Final
 
 from conformance.codec import (
     BOOL, IDENT, JSON, NAME, RELATIVE_PATH, SHA256, STRING, Codec, FormatError, Refusal,
-    enum_of, erase, list_of, optional, parse_json, pattern, struct, tagged)
+    enum_of, erase, fields_of, list_of, optional, parse_json, pattern, struct, tagged)
 from conformance.record import (
     ARTA_LEAN_STAGES, DIAGNOSTIC, ENGINE_STAGES, INVOCATION, PROOF_PATTERN, SPAN, STAGE,
     STATEMENT_PATTERN, Diagnostic, Invocation, Mode, Outcome, PatternLeaf, Sentence, Side, Span,
     Stage, Statement, check_invocation)
 
 CASE_SCHEMA: Final = "arta-case/1"
-PIN_SCHEMA: Final = "arta-pin/1"
+CASE_LIST: Final = "index.json"           # beside the cases: the folders that hold them
+CASE_LIST_SCHEMA: Final = "arta-cases/1"
+PIN_SCHEMA: Final = "arta-pin/2"
 
 
 class PageForm(Enum):
@@ -92,13 +96,12 @@ class Case:
     theorem: str
     imports: tuple[str, ...]
     standing_scope: str
-    interface: str | None       # the registered interface digest, for an indexed theorem
     text: str                   # the authored UTF-8 text, relative to the checker directory;
                                 # periods.py has the engine's page of a case for both sides
     text_sha256: str            # the bytes the case was written for; the runner checks them
     proof_region: Span | None
     counterexample: str | None  # the recorded counterexample the case starts from
-    shared_context: bool        # the runs share the authored statement, theorem, and interface
+    shared_context: bool        # the runs share the authored statement and theorem
     runs: tuple[Run, ...]
     expected: Expected
 
@@ -131,12 +134,10 @@ class Pin:
     edition: Edition
     record_schema: str
     lean_toolchain: str
-    lake_manifest_sha256: str
-    book_data_sha256: str
-    signature_sha256: str
-    host: str
-    platform: str
-    checker_directory: str | None  # absolute checker directory on the Arta Lean side only
+    lake_manifest_sha256: str | None  # lake-manifest.json, on the Arta Lean side only
+    book_data_sha256: str             # frozen-corpus-manifest.json, or the engine's book manifest
+    signature_sha256: str | None      # release-theorems.tsv, on the Arta Lean side only
+    checker_directory: str | None     # absolute checker directory on the Arta Lean side only
     executables: tuple[Executable, ...]
     adapter_files: tuple[PinnedFile, ...]
 
@@ -189,7 +190,7 @@ EXPECTED: Final[Codec[Expected]] = Codec(_parse_expected, _render_expected)
 CASE: Final[Codec[Case]] = struct(
     Case, schema=erase(STRING), id=erase(IDENT), edition=erase(EDITION), clause=erase(NAME),
     book=erase(NAME), theorem=erase(NAME), imports=erase(list_of(NAME)),
-    standing_scope=erase(STRING), interface=erase(optional(SHA256)), text=erase(RELATIVE_PATH),
+    standing_scope=erase(STRING), text=erase(RELATIVE_PATH),
     text_sha256=erase(SHA256), proof_region=erase(optional(SPAN)),
     counterexample=erase(optional(STRING)), shared_context=erase(BOOL),
     runs=erase(list_of(RUN)), expected=erase(EXPECTED))
@@ -201,8 +202,8 @@ PINNED_FILE: Final[Codec[PinnedFile]] = struct(
 PIN: Final[Codec[Pin]] = struct(
     Pin, schema=erase(STRING), side=erase(enum_of(Side)), source_commit=erase(COMMIT),
     edition=erase(EDITION), record_schema=erase(NAME), lean_toolchain=erase(NAME),
-    lake_manifest_sha256=erase(SHA256), book_data_sha256=erase(SHA256),
-    signature_sha256=erase(SHA256), host=erase(NAME), platform=erase(NAME),
+    lake_manifest_sha256=erase(optional(SHA256)), book_data_sha256=erase(SHA256),
+    signature_sha256=erase(optional(SHA256)),
     checker_directory=erase(optional(ABSOLUTE_PATH)), executables=erase(list_of(EXECUTABLE)),
     adapter_files=erase(list_of(PINNED_FILE)))
 
@@ -221,8 +222,6 @@ def _check_case(case: Case) -> None:
         mode = run.invocation.mode
         if (run.page_form is None) != (run.side is not Side.ENGINE):
             raise Refusal(f"{here}.pageForm", "an engine run, and only it, names its page form")
-        if mode is Mode.M and case.interface is None:
-            raise Refusal("$.interface", "an indexed run checks against a registered interface")
         if run.outcome in (Outcome.DEFECTIVE, Outcome.UNSUPPORTED) and not run.diagnostics:
             raise Refusal(f"{here}.diagnostics", "a negative run names its diagnostic")
         names = ARTA_LEAN_STAGES[mode.value] if mode in (Mode.M, Mode.F) else ENGINE_STAGES
@@ -239,8 +238,12 @@ def _check_case(case: Case) -> None:
 def _check_pin(pin: Pin) -> None:
     if pin.schema != PIN_SCHEMA:
         raise Refusal("$.schema", f"expected {PIN_SCHEMA!r}, found {pin.schema!r}")
-    if (pin.checker_directory is not None) != (pin.side is Side.ARTA_LEAN):
-        raise Refusal("$.checkerDirectory", "an Arta Lean pin, and only it, names its checker directory")
+    for key, value, what in (
+            ("lakeManifestSha256", pin.lake_manifest_sha256, "dependency manifest"),
+            ("signatureSha256", pin.signature_sha256, "signatures"),
+            ("checkerDirectory", pin.checker_directory, "checker directory")):
+        if (value is not None) != (pin.side is Side.ARTA_LEAN):
+            raise Refusal(f"$.{key}", f"an Arta Lean pin, and only it, names its {what}")
     roles = [executable.role for executable in pin.executables]
     if len(set(roles)) != len(roles):
         raise Refusal("$.executables", "each executable role appears once")
@@ -267,6 +270,20 @@ def parse_case(raw: bytes) -> Case | FormatError:
         case = CASE.parse(parse_json(raw), "$")
         _check_case(case)
         return case
+    except Refusal as refusal:
+        return refusal.error
+
+
+def parse_case_list(raw: bytes) -> tuple[str, ...] | FormatError:
+    """The folders that hold a case each, sorted."""
+    try:
+        document = fields_of(parse_json(raw), "$", ("schema", "cases"))
+        if document["schema"] != CASE_LIST_SCHEMA:
+            raise Refusal("$.schema", f"expected {CASE_LIST_SCHEMA!r}, found {document['schema']!r}")
+        names = list_of(IDENT).parse(document["cases"], "$.cases")
+        if not names or len(set(names)) != len(names):
+            raise Refusal("$.cases", "expected at least one case, and each of them once")
+        return tuple(sorted(names))
     except Refusal as refusal:
         return refusal.error
 

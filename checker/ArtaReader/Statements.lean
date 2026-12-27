@@ -36,6 +36,24 @@ register_option arta.junkWitnessHeartbeats : Nat := {
     budget but not lower it below this default"
 }
 
+/-- The term that `text` writes, a row of one of the reader's own tables. Each name in it is the constant
+that the library has under it (`mkCIdent`), whatever the book or a variable in scope is called, except a
+name that the text binds and one for which `isPlace` holds. Where the library has no such constant here,
+there is no term, so that nothing else with the name is taken for it. -/
+def libraryTerm? (text : String) (isPlace : Name → Bool := fun _ => false) :
+    CoreM (Option Syntax) := do
+  let env ← getEnv
+  let .ok stx := Parser.runParserCategory env `term text | return none
+  let mut bound : Array Name := #[]
+  for part in stx.topDown do
+    if part.isOfKind ``Lean.binderIdent then bound := bound.push part[0].getId
+  let named := (Names.identsIn stx).map (·.getId) |>.filter fun name =>
+    !isPlace name && !bound.contains name
+  unless named.all (Prerequisites.isLibraryConstant env) do return none
+  return some <| ← stx.replaceM fun part => pure <|
+    if part.isIdent && named.contains part.getId then some (mkCIdentFrom part part.getId).raw
+    else none
+
 /-- Witnesses a reader would call degenerate, in the order tried: Lean's junk values and the
 empty and full structures. Not 1, a common witness a small statement means. -/
 def degenerateWitnesses : List String := ["0", "∅", "Set.univ", "⊥", "⊤", "[]"]
@@ -54,11 +72,17 @@ initialize degenerateWitnessReason : ParametricAttribute String ←
       | _ => throwError "write `@[degenerate_witness \"why the witness is meant\"]`"
   }
 
+/-- Whether inspection closes `claim`, for a check that finds nothing where it runs out
+(`junkWitnessBudgets`). -/
+def inspectionFinds (claim : Expr) : TacticM Bool :=
+  tryCatchRuntimeEx (closesByInspection claim) fun _ => pure false
+
 /-- The degenerate witnesses, one for each of the first `depth` existentials the main goal leads
 with once its binders are introduced, with which inspection closes what remains, if there are
-any. `chosen` are those given so far. The state is restored. -/
-partial def degenerateClosure (depth : Nat := 2) (chosen : Array String := #[]) :
-    TacticM (Option (Array String)) := do
+any. `chosen` are those given so far. The state is restored. Where Lean stops at a limit before it has a
+witness, another can still show the fault, so the search goes on, and `stopped` keeps the first such error. -/
+partial def degenerateClosure (stopped : IO.Ref (Option Exception)) (depth : Nat := 2)
+    (chosen : Array String := #[]) : TacticM (Option (Array String)) := do
   let saved ← saveState
   try
     evalTactic (← `(tactic| intros))
@@ -69,12 +93,11 @@ partial def degenerateClosure (depth : Nat := 2) (chosen : Array String := #[]) 
       let rest? := target.app2? ``Exists
       if rest?.isNone || depth == 0 then
         if chosen.isEmpty then return none
-        return if ← closesByInspection (← getMainTarget) then some chosen else none
+        return if ← inspectionFinds (← getMainTarget) then some chosen else none
       let some (α, p) := rest? | return none
       for source in degenerateWitnesses do
         let attempt ← saveState
-        let some stx := Parser.runParserCategory (← getEnv) `term source |>.toOption
-          | continue
+        let some stx ← libraryTerm? source | continue
         let given ← try
             let w ← Term.withoutErrToSorry <| Term.elabTermEnsuringType stx α
             Term.synthesizeSyntheticMVarsNoPostponing
@@ -85,9 +108,11 @@ partial def degenerateClosure (depth : Nat := 2) (chosen : Array String := #[]) 
                 | pure false
               replaceMainGoal [rest]
               pure true
-          catch _ => pure false
+          catch error =>
+            if (Unanswered.ofMessage? error.toMessageData).isSome then stopped.modify (·.or (some error))
+            pure false
         if given then
-          if let some found ← degenerateClosure (depth - 1) (chosen.push source) then
+          if let some found ← degenerateClosure stopped (depth - 1) (chosen.push source) then
             return some found
         attempt.restore
       return none
@@ -99,33 +124,40 @@ def leadsWithExists (type : Expr) : MetaM Bool :=
     return (← whnfR conclusion).isAppOfArity ``Exists 2
 
 /-- The budgets the degenerate-witness check runs on: its own, and those of the inspections it
-asks (`closesByInspection`) and of the instance searches and evaluations they make. A check that
+asks (`inspectionFinds`) and of the instance searches and evaluations they make. A check that
 runs out finds nothing, so it runs with each at least its default (`withBudgetFloors`): a file
-that lowered one would switch the check off. -/
+that lowered one would switch the check off. A search passes over no instance for its size. -/
 def junkWitnessBudgets : List BudgetFloor :=
   -- `arta.evidentHeartbeats 0` shares what is left among the attempts, less than each's own.
-  [⟨arta.junkWitnessHeartbeats, true⟩, ⟨arta.evidentHeartbeats, false⟩,
-   ⟨arta.decideHeartbeats, true⟩, ⟨synthInstance.maxHeartbeats, true⟩]
+  [{ option := arta.junkWitnessHeartbeats, zeroIsUnlimited := true },
+   { option := arta.evidentHeartbeats, zeroIsUnlimited := false },
+   { option := arta.decideHeartbeats, zeroIsUnlimited := true },
+   { option := synthInstance.maxHeartbeats, zeroIsUnlimited := true },
+   anyInstanceSize]
 
 /-- The degenerate witnesses with which the statement `type` holds, though inspection does not
 close it outright, if there are any (`degenerateClosure`). The check has a budget of its own,
 `arta.junkWitnessHeartbeats`, counted from its start, not the command's: one that runs out,
 which Lean reports as a runtime exception, finds nothing. So it runs on a floor the file cannot
 lower: its budgets at least their defaults (`junkWitnessBudgets`), and its own budget in place
-of the command's, never the smaller of the two. -/
+of the command's, never the smaller of the two. A witness that Lean could not try is another matter:
+unless a second one shows the fault, there is no answer, and its error goes on. -/
 def junkWitnesses? (type : Expr) : TermElabM (Option (Array String)) := do
   unless ← leadsWithExists type do return none
   withBudgetFloors junkWitnessBudgets do
     let budget := arta.junkWitnessHeartbeats.get (← getOptions) * 1000
     let goal ← mkFreshExprMVar type
     let found ← IO.mkRef none
+    let stopped ← IO.mkRef none
     tryCatchRuntimeEx
       (withTheReader Core.Context ({ · with maxHeartbeats := budget }) <| withCurrHeartbeats do
         discard <| Tactic.run goal.mvarId! do
-          let outright ← closesByInspection type
-          unless outright do found.set (← degenerateClosure))
+          let outright ← inspectionFinds type
+          unless outright do found.set (← degenerateClosure stopped))
       fun _ => pure ()
-    found.get
+    if let some witnesses ← found.get then return some witnesses
+    if let some error ← stopped.get then throw error
+    return none
 
 /-- Why `arta-lean check` refuses the theorem `name` of statement `type`, if it does: its statement
 holds with a degenerate witness, and the theorem does not say the witness is meant. -/
@@ -157,12 +189,16 @@ statement and every formula of the proof. A fact is
 tried only on a condition of its relation that it matches at reducible transparency, instances
 included, so that a walk citing many results stays cheap; or derivable
 from those by a
-derivation lemma (`Junk.derivationLemmas`, `@[junk_condition]`) or a closing tactic
+derivation lemma (`Junk.derivationLemmas`, `@[junk_condition]`), matched at that transparency too
+unless it gives the domain of an application convention, or by a closing tactic
 (`Junk.closingTactics`), each within the budget `arta.junkValueHeartbeats`. A theorem's later premises count for an earlier one,
 since the theorem assumes them together, and so does a conjunct for its sibling; a binder's own
 type never counts for itself. An occurrence whose condition is not available is a finding: an
 error of `arta-lean check`, unless it is acknowledged, inside `junk_ok "why" e` or in a declaration
 marked `@[junk_ok "why"]`, which `arta-lean check` lists after its verdict for the fidelity read.
+Where nothing closes a condition and a closer ran out of its budget, there is no telling whether it is
+available (`Answer`): that is a finding too, but one without an answer, which leaves the check without a
+verdict wherever an answer could refuse the text (`Junk.Mode.effectOf`).
 
 A finding names the operation, the side it occurs on, and the condition missing. A hypothesis or a
 definition is a place a degenerate witness can satisfy; a conclusion is one that may hold only by
@@ -175,7 +211,8 @@ universe u
 register_option arta.junkValueHeartbeats : Nat := {
   defValue := 5000
   descr := "heartbeat budget, in thousands, for each closer that tries a side condition of a \
-    junk-value operation; one that runs out has not closed it"
+    junk-value operation; if one runs out and none closes the condition, the check has no verdict; \
+    0: whatever the walk has left"
 }
 
 register_option arta.junkValueWalkHeartbeats : Nat := {
@@ -234,8 +271,11 @@ structure Finding where
   /-- The reason given, if the junk value is acknowledged. -/
   acknowledged : Option String
   /-- Why the check could not finish reading the declaration, if it could not. -/
-  unfinished : Option String := none
-  resourceLimit : Option ResourceLimit := none
+  unfinished : Option (Unanswered × String) := none
+  /-- What the check cannot tell, why, and what Lean said there, if there is such a thing: whether the conditions
+  `missing` are available, or whether the conventions `cited` cover a junk value here. None where the text
+  acknowledges the junk value and cites no convention that could cover it: such a text passes with either answer. -/
+  undecided : Option (Unanswered × String) := none
   /-- The conventions the declaration cites that cover the junk value, if they do: the operation is
   theirs, on their type, and its side condition holds in every case but their degenerate ones. -/
   conventions : Array String := #[]
@@ -256,15 +296,28 @@ def Finding.place (f : Finding) : String :=
   | .definition => s!"the definition of {decl}, which a degenerate witness can satisfy"
   | .conclusion => s!"a conclusion of {decl}, which may hold only by its junk value"
 
+/-- Why the finding is no answer, if it is none: the check could not finish reading the declaration, or could not tell
+whether the conditions are available, or whether the conventions cited cover a junk value. -/
+def Finding.unanswered? (f : Finding) : Option Unanswered :=
+  (f.unfinished <|> f.undecided).map (·.1)
+
+/-- What the finding says of its conditions, with `remark` on them: that they are not available, or what the check
+cannot tell. -/
+private def Finding.condition (f : Finding) (remark : String := "") : String :=
+  match f.undecided with
+  | none => s!"`{f.missing}`, which is not in scope{remark}"
+  | some (_, what) => s!"`{f.missing}`{remark}, and the check cannot tell {what.dropEndWhile (· == '.')}"
+
 private def Finding.messageText (f : Finding) : String :=
-  if let some why := f.unfinished then
+  if let some (_, why) := f.unfinished then
     s!"the junk-value check could not finish reading {privateToUserName f.decl}: {why}"
   else if let some name := f.unusedConvention then
     s!"the junk-value check finds no junk value in {privateToUserName f.decl} that the convention \
       \"{name}\" it cites covers: remove `under {name}`"
   else if f.requiredDomain then
-    s!"application domain: `{f.occurrence}` in {privateToUserName f.decl} needs \
-      `{f.missing}`, which is not in scope"
+    s!"application domain: `{f.occurrence}` in {privateToUserName f.decl} needs {f.condition}"
+  else if f.undecided.isSome && !f.cited.isEmpty then
+    s!"junk value: {f.label} `{f.occurrence}` in {f.place}: it needs {f.condition s!" ({f.junk})"}"
   else if !f.conventions.isEmpty then
     s!"junk value under {" and ".intercalate f.conventions.toList}: {f.label} `{f.occurrence}` in \
       {privateToUserName f.decl} without `{f.missing}`"
@@ -275,16 +328,14 @@ private def Finding.messageText (f : Finding) : String :=
   | none =>
     let cited := if f.cited.isEmpty then "" else
       s!", and the conventions it cites, {" and ".intercalate f.cited.toList}, do not cover it"
-    s!"junk value: {f.label} `{f.occurrence}` in {f.place}: it needs `{f.missing}`, which is not \
-      in scope ({f.junk}){cited}. State the condition, or acknowledge the junk value: \
-      `junk_ok \"why\"`"
+    let needs := f.condition s!" ({f.junk})"
+    s!"junk value: {f.label} `{f.occurrence}` in {f.place}: it needs {needs}{cited}. State the condition, or \
+      acknowledge the junk value: `junk_ok \"why\"`"
 
-/-- The finding as a diagnostic, with the limit preserved when the check could not finish. -/
+/-- The finding as a diagnostic, which says whether it is an answer. -/
 def Finding.messageData (f : Finding) : MessageData :=
   let message := toMessageData f.messageText
-  match f.resourceLimit with
-  | some limit => limit.tagMessage message
-  | none => message
+  f.unanswered?.elim message (·.tagMessage message)
 
 /-- What a finding is: a junk value a convention the declaration cites covers, one the text
 acknowledges, one it does neither for, a cited convention that covers none, or a declaration the
@@ -326,12 +377,31 @@ def Mode.fails (mode : Mode) : Finding.Kind → Bool
   | .unacknowledged => mode == .fail
   | .unusedConvention | .unread | .requiredDomain => true
 
-/-- A closer: whether it closes a goal soundly (`closesSoundly`), the state restored when it does
-not; the head of the goals it can close, if it closes only those, as a derivation lemma closes
+/-- What a finding does to the check that reads it. -/
+inductive Effect where
+  /-- An observed defect: the text is refused. -/
+  | refuses
+  /-- The check has no verdict. -/
+  | stops (why : Unanswered)
+  /-- The text passes, and the check reports the finding. -/
+  | passes
+
+/-- What the finding `f` does to a check in mode `mode`. One without an answer has shown no defect. The check has no
+verdict then if the finding would fail it, or if the declaration cites a convention, in either mode: one that covers no
+junk value is refused (`readFindings`), and the check cannot tell which conventions cover one. Without this, a text
+could lower a limit and have a convention accepted that covers nothing. -/
+def Mode.effectOf (mode : Mode) (f : Finding) : Effect :=
+  match f.unanswered? with
+  | some why => if mode.fails f.kind || !f.cited.isEmpty then .stops why else .passes
+  | none => if mode.fails f.kind then .refuses else .passes
+
+/-- A closer: whether it closes a goal soundly (`closesSoundly`), the state restored unless it
+does; the head of the goals it can close, if it closes only those, as a derivation lemma closes
 only goals of its conclusion's form; and its name in the cost report. -/
 structure Closer where
   head? : Option Name
-  closes : MVarId → TacticM Bool
+  /-- The first argument says whether the goal is the domain of an application convention (`closesByLemma`). -/
+  closes : Bool → MVarId → TacticM Answer
   label : String
   /-- A derivation with one proof premise can be tried first when that predicate
   is already stated. This is only an ordering hint; its checked proof still has
@@ -346,8 +416,8 @@ initialize closerCosts : IO.Ref (Std.HashMap String (Nat × Nat × Nat)) ← IO.
 
 /-- The walk's place: the declaration, the side it is reading, the acknowledgment in force, the
 conventions the declaration cites, how side conditions are closed, with the closers tried only
-once a convention's case is excluded, what it has found, and which conditions it has decided, with
-the facts in scope when it did. -/
+once a convention's case is excluded, what it has found, and which conditions it has decided, each as
+a domain or as a side condition, with the facts in scope when it did. -/
 structure Walk where
   decl : Name
   side : Side
@@ -355,10 +425,9 @@ structure Walk where
   conventions : Array Convention := #[]
   closers : Array Closer
   conventionClosers : Array Closer := #[]
-  budget : Nat
   found : IO.Ref (Array Finding)
   seen : IO.Ref (Std.HashSet String)
-  decided : IO.Ref (Std.HashMap (Expr × Array Expr) Bool)
+  decided : IO.Ref (Std.HashMap (Bool × Expr × Array Expr) Answer)
   /-- A native or replay check reads only mandatory application domains. -/
   requiredOnly : Bool := false
 
@@ -368,15 +437,9 @@ def shortText (text : String) (limit : Nat := 160) : String :=
     |>.filter (!·.isEmpty))
   if line.length ≤ limit then line else (line.take limit).toString ++ " …"
 
-/-- `k` within Lean's default budget, two hundred thousand thousand heartbeats, counted from its
-start, and never more than the walk has left (`withinBudget`): a step of the walk outside the
-closers, which have budgets of their own. -/
-def bounded {α : Type} (k : TermElabM α) : TermElabM α :=
-  withinBudget (200000 * 1000) k
-
-/-- `e` as Lean prints it here, on one line. -/
+/-- `e` as Lean prints it here, on one line, within Lean's default budget: only a message's words rest on it. -/
 def showExpr (e : Expr) : TermElabM String :=
-  tryCatchRuntimeEx (bounded do return shortText (toString (← ppExpr e)))
+  tryCatchRuntimeEx (withinBudget (200000 * 1000) do return shortText (toString (← ppExpr e)))
     fun _ => pure "(a term the check could not print)"
 
 /-- A template's placeholder: `xk`, the `k`th explicit argument, or `tk`, its type. -/
@@ -387,10 +450,10 @@ def placeholder? : Name → Option (Bool × Nat)
   | _ => none
 
 /-- The proposition `template` states of the explicit arguments `xs` (`Junk.Operation`), if it can
-be stated here. -/
+be stated here, with the library's notions (`libraryTerm?`). -/
 def stateCondition (template : String) (xs : Array Expr) : TermElabM (Option Expr) := do
-  let .ok stx := Parser.runParserCategory (← getEnv) `term template | return none
-  tryCatchRuntimeEx (bounded do
+  let some stx ← libraryTerm? template (placeholder? · |>.isSome) | return none
+  try
     let stx ← stx.replaceM fun s => do
       if s.isIdent then
         if let some (type, k) := placeholder? s.getId then
@@ -402,14 +465,14 @@ def stateCondition (template : String) (xs : Array Expr) : TermElabM (Option Exp
       Term.synthesizeSyntheticMVarsNoPostponing
       instantiateMVars p
     if p.hasExprMVar || p.hasSorry then return none
-    return some p)
-    fun _ => return none
+    return some p
+  catch error => Unanswered.rethrow error; return none
 
 /-- A registered domain uses its exact predicate constant, never a name re-resolved in the
 reader's current namespace. The printed condition remains diagnostic text only. -/
 def stateDomain (domain : ApplicationDomains.Domain) (fn : Expr) (args xs : Array Expr) :
-    TermElabM (Option Expr) :=
-  tryCatchRuntimeEx (bounded do
+    TermElabM (Option Expr) := do
+  try
     let .const _ levels := fn | return none
     let condition := domain.condition.instantiateLevelParams domain.levelParams levels
     lambdaTelescope condition fun parameters body => do
@@ -421,24 +484,26 @@ def stateDomain (domain : ApplicationDomains.Domain) (fn : Expr) (args xs : Arra
       let p ← instantiateMVars (body.replaceFVars parameters replacements)
       if p.hasExprMVar || p.hasSorry || p.hasAnyFVar (fun id =>
           parameters.any (·.isFVarOf id)) then return none
-      return some p)
-    fun _ => return none
+      return some p
+  catch error => Unanswered.rethrow error; return none
 
-/-- Whether `run` closes `goal` soundly: no goal left, no `sorry`, no error logged. The state is
-restored when not. -/
-def closesSoundlyBy (goal : MVarId) (run : TacticM Unit) : TacticM Bool := do
+/-- Whether `run` closes `goal` soundly: no goal left, no `sorry`, no error logged. A run that fails
+does not, and one that stops at a limit, or at a fault of its own, might have (`Unanswered`), whether it throws that
+or only logs it. The state is restored unless it does. -/
+def closesSoundlyBy (goal : MVarId) (run : TacticM Unit) : TacticM Answer := do
   let saved ← saveState
-  let attempt : TacticM Bool := withEnableInfoTree false do
-    let remaining ← Term.withoutErrToSorry <| Tactic.run goal <| withoutRecover run
-    unless remaining.isEmpty do return false
+  let attempt : TermElabM Answer := withEnableInfoTree false <| Unanswered.thrown do
+    let remaining ← Tactic.run goal <| withoutRecover run
+    unless remaining.isEmpty do return .no
     let proof ← instantiateMVars (mkMVar goal)
-    return !proof.hasSorry && !proof.hasExprMVar && !(← Core.getMessageLog).hasErrors
-  let closed ← tryCatchRuntimeEx attempt fun _ => pure false
-  unless closed do saved.restore
+    return .ofBool (!proof.hasSorry && !proof.hasExprMVar && !(← Core.getMessageLog).hasErrors)
+  let closed ← tryCatchRuntimeEx attempt fun error =>
+    return if (Unanswered.ofMessage? error.toMessageData).isSome then .stopped error else .no
+  unless closed.isYes do saved.restore
   return closed
 
 /-- Whether `tactic` closes `goal` soundly (`closesSoundlyBy`). -/
-def closesSoundly (goal : MVarId) (tactic : Syntax) : TacticM Bool :=
+def closesSoundly (goal : MVarId) (tactic : Syntax) : TacticM Answer :=
   closesSoundlyBy goal (evalTactic tactic)
 
 /-- The facts in scope, the propositions among the local declarations. -/
@@ -470,8 +535,8 @@ def withEachFact {α : Type} (ps : List Expr) (k : TermElabM α) : TermElabM α 
 /-- The properties a structure-typed term `x` carries, its fields that are propositions, as
 `blk.two_le_Z : 2 ≤ blk.Z` for a block, `n.property : 0 < ↑n` for `n : ℕ+`, `i.isLt` for
 `i : Fin n`: at most `limit`, and none for an instance. -/
-def fieldFacts (x : Expr) (limit : Nat := 16) : TermElabM (List Expr) :=
-  tryCatchRuntimeEx (bounded do
+def fieldFacts (x : Expr) (limit : Nat := 16) : TermElabM (List Expr) := do
+  try
     let t ← whnfD (← instantiateMVars (← inferType x))
     let .const name _ := t.getAppFn | return []
     let env ← getEnv
@@ -483,9 +548,9 @@ def fieldFacts (x : Expr) (limit : Nat := 16) : TermElabM (List Expr) :=
       try
         let fact ← inferType (← mkAppM proj #[x])
         if ← isProp fact then facts := facts ++ [fact]
-      catch _ => pure ()
-    return facts)
-    fun _ => pure []
+      catch error => Unanswered.rethrow error
+    return facts
+  catch error => Unanswered.rethrow error; return []
 
 /-- `k` with the proposition fields of structure-valued local applications written in `p`.
 Only one local-application level: a curried `f a b` counts, but `f (g a)` does not. The
@@ -507,14 +572,16 @@ def withAppliedFieldFacts {α : Type} (p : Expr) (k : TermElabM α) : TermElabM 
 /-- Whether the side condition `p` is available here: some closer proves it, each within a budget
 of its own, so that one that fails expensively, as a search for an order on a field that has none,
 does not starve those after it. A closer for goals of another form is not tried. Decided once for
-each condition and facts in scope. The state is restored. -/
-def available (w : Walk) (p : Expr) : TermElabM Bool := do
+each condition and facts in scope, and apart for a condition that is the `required` domain of an
+application convention, whose lemmas may unfold definitions (`closesByLemma`). The state is restored. -/
+def available (w : Walk) (p : Expr) (required : Bool) : TermElabM Answer := do
   -- The first closer is `assumption`. An identical stated hypothesis needs no
   -- metavariable, extra field facts, or classification of the whole context for
   -- the cache key. In particular, repeated polynomial applications keep using
   -- the same stated polynomial hypothesis without rebuilding that key.
-  if (← getLCtx).any (fun d => !d.isImplementationDetail && d.type == p) then return true
-  let key := (p, ← factsInScope)
+  if (← getLCtx).any (fun d => !d.isImplementationDetail && d.type == p) then return .yes
+  let facts ← factsInScope
+  let key := (required, p, facts)
   if let some known := (← w.decided.get)[key]? then return known
   -- The additional facts depend only on `p` and its locals, so the original cache key suffices.
   let result ← withoutModifyingState <| withAppliedFieldFacts p do
@@ -522,31 +589,29 @@ def available (w : Walk) (p : Expr) : TermElabM Bool := do
     let head? := p.getAppFn.constName?
     let casts ← (← castCandidates p).mapM fun h => do
       let tactic ← `(tactic| exact_mod_cast $(← exprToSyntax h))
-      return { head? := none, closes := (closesSoundly · tactic), label := "exact_mod_cast h" : Closer }
+      return { head? := none, closes := fun _ => (closesSoundly · tactic), label := "exact_mod_cast h" : Closer }
     let (stated, others) := (w.closers.extract 1 w.closers.size).partition fun closer =>
       closer.head? == head? && closer.premiseHead?.any fun head =>
-        key.2.any (·.getAppFn.isConstOf head)
+        facts.any (·.getAppFn.isConstOf head)
     let closers := w.closers.extract 0 1 ++ stated ++ casts ++ others
     let coercions := coeExt.getState (← getEnv)
     let hasCast := (p.find? fun e => match e with
       | .const n _ => coercions.contains n
       | _ => false).isSome
-    let closed ← IO.mkRef false
+    let closed ← IO.mkRef Answer.no
     discard <| Tactic.run goal.mvarId! do
-      for closer in closers do
-        if closer.head?.isSome && closer.head? != head? then continue
-        if closer.forCasts && !hasCast then continue
+      let goal ← getMainGoal
+      closed.set <| ← anyYes closers fun closer => do
+        if closer.head?.isSome && closer.head? != head? then return .no
+        if closer.forCasts && !hasCast then return .no
         let start ← IO.monoMsNow
-        let closes ← tryCatchRuntimeEx
-          (withinBudget w.budget (closer.closes (← getMainGoal)))
-          fun _ => pure false
+        let closes ← askWithin arta.junkValueHeartbeats do
+          try closer.closes required goal catch error => Unanswered.rethrow error; return .no
         let spent := (← IO.monoMsNow) - start
         closerCosts.modify fun costs =>
           let (n, k, ms) := costs.getD closer.label (0, 0, 0)
-          costs.insert closer.label (n + 1, if closes then k + 1 else k, ms + spent)
-        if closes then
-          closed.set true
-          return
+          costs.insert closer.label (n + 1, if closes.isYes then k + 1 else k, ms + spent)
+        return closes
     closed.get
   w.decided.modify (·.insert key result)
   return result
@@ -630,7 +695,7 @@ def citedFacts (name : Name) (limit : Nat := 16) : MetaM (Array CitedFact) := do
 
 /-- `p` with its casts normalized as `norm_cast` normalizes them, or `p` if it cannot be. -/
 def castNormalized (p : Expr) : MetaM Expr := do
-  try return (← NormCast.derive p).expr catch _ => return p
+  try return (← NormCast.derive p).expr catch error => Unanswered.rethrow error; return p
 
 /-- The facts the results a proof cites state (`citedFacts`), by the head of the relation each
 states, those of no constant head under `none`; and what one walk has decided of them, each once:
@@ -645,7 +710,7 @@ structure CitedFacts where
 
 /-- The facts the results `cited` state, indexed for one walk. -/
 def CitedFacts.ofResults (cited : Array Name) : MetaM CitedFacts := do
-  let facts ← cited.flatMapM fun c => try citedFacts c catch _ => pure #[]
+  let facts ← cited.flatMapM fun c => try citedFacts c catch error => Unanswered.rethrow error; pure #[]
   let byHead := facts.size.fold (init := {}) fun i _ (index : Std.HashMap (Option Name) (Array Nat)) =>
     index.alter facts[i].head? fun is => some ((is.getD #[]).push i)
   return { facts, byHead, matched := ← IO.mkRef {}, normalizedFacts := ← IO.mkRef {},
@@ -692,30 +757,33 @@ goal's, those whose statement matches it (`CitedFacts.matches`), by `exact`; or,
 coercion, by `exact_mod_cast`, which closes `0 < ((radical xs).1 : ℝ)` from `0 < (radical xs).1`.
 Each fact a cheap test refuses is not elaborated, and one tried is its own attempt, so that one
 `exact_mod_cast` recovering with `sorry` does not stop the rest. -/
-def CitedFacts.closes (c : CitedFacts) (cast : Bool) (goal : MVarId) : TacticM Bool := do
-  if c.facts.isEmpty then return false
+def CitedFacts.closes (c : CitedFacts) (cast : Bool) (goal : MVarId) : TacticM Answer := do
+  if c.facts.isEmpty then return .no
   let p ← instantiateMVars (← goal.getType)
   let target ← if cast then c.normalizedGoal p else pure p
   let heads := [← relationHead? p, ← relationHead? target, none].eraseDups
   let candidates := heads.toArray.flatMap (c.byHead.getD · #[]) |>.qsort (· < ·)
-  for i in candidates do
+  anyYes candidates fun i => do
     -- Through no coercion, `exact_mod_cast` is `exact`, tried already.
-    if cast && target == p && (← c.normalizedFact i) == c.facts[i]!.statement then continue
-    unless ← c.matches i cast target do continue
+    if cast && target == p && (← c.normalizedFact i) == c.facts[i]!.statement then return .no
+    unless ← c.matches i cast target do return .no
     let term := c.facts[i]!.term
     let tactic ← if cast then `(tactic| exact_mod_cast $term) else `(tactic| exact $term)
-    if ← closesSoundly goal tactic then return true
-  return false
+    closesSoundly goal tactic
 
 /-- Whether `apply` closes `goal` soundly once `premise` closes each goal it leaves, as
-`apply l <;> premise` would. The state is restored when not. -/
-def closesByLemma (apply : Syntax) (premise : MVarId → TacticM Bool) (goal : MVarId) :
-    TacticM Bool :=
+`apply l <;> premise` would. The state is restored unless it does. Unless `unfolding`, the lemma has to
+match the goal as the text has it, with only reducible definitions and instances unfolded: to see that a
+lemma for `0 < (q : ℝ)` does not give `0 < (0 : ℝ)`, Lean would otherwise unfold the reals, and would stop
+at the limit there. It is `unfolding` for the domain of an application convention: a book states its domains
+over types of its own, whose lemmas meet a text about ℂ only behind the definition of its field. -/
+def closesByLemma (unfolding : Bool) (apply : Syntax) (premise : MVarId → TacticM Answer) (goal : MVarId) :
+    TacticM Answer :=
   closesSoundlyBy goal do
-    evalTactic apply
-    for g in ← getGoals do
-      unless ← g.isAssigned do
-        unless ← premise g do throwError "a premise of the lemma is not closed"
+    if unfolding then evalTactic apply else withReducibleAndInstances (evalTactic apply)
+    let closed ← allYes (← getGoals).toArray fun g => do
+      if ← g.isAssigned then return .yes else premise g
+    unless ← closed.get do throwError "a premise of the lemma is not closed"
     setGoals []
 
 /-- The closers, parsed in the environment: the facts in scope, the cheap closing tactics, the facts
@@ -730,27 +798,22 @@ def closers (cited : Array Name := #[]) : MetaM (Array Closer) := do
   let tactics (sources : Array String) : Array Closer :=
     sources.filterMap fun source =>
       (parse source).map fun tactic =>
-        { head? := none, closes := (closesSoundly · tactic), label := shortText source 40 }
+        { head? := none, closes := fun _ => (closesSoundly · tactic), label := shortText source 40 }
   let facts ← CitedFacts.ofResults cited
   let citedClosers : Array Closer := #[
-    { head? := none, closes := facts.closes false, label := "a cited result" },
-    { head? := none, closes := facts.closes true, forCasts := true,
+    { head? := none, closes := fun _ => facts.closes false, label := "a cited result" },
+    { head? := none, closes := fun _ => facts.closes true, forCasts := true,
       label := "a cited result, with casts" }]
   -- Parsed here, not quoted, so that `Fact.out` is the environment's, not a hygienic name.
-  let premises : Array (TSyntax `tactic) :=
-    (#["assumption", "infer_instance", "exact Fact.out"].filterMap parse).map (⟨·⟩)
-  let premises ← premises.mapM fun t => `(tacticSeq| $t:tactic)
-  let premiseTactic ← `(tactic| first $[| $premises]*)
-  let premise (g : MVarId) : TacticM Bool := do
-    if ← closesSoundly g premiseTactic then return true
-    if ← facts.closes false g then return true
-    facts.closes true g
+  let premises : Array (MVarId → TacticM Answer) :=
+    (#["assumption", "infer_instance", "exact Fact.out"].filterMap parse).map (fun tactic => (closesSoundly · tactic))
+      ++ #[facts.closes false, facts.closes true]
+  let premise (g : MVarId) : TacticM Answer := anyYes premises (· g)
   let lemmas := (derivationLemmas.toArray ++ taggedConditionLemmas env).filter env.contains
   let lemmaClosers ← lemmas.filterMapM fun l => do
     let some apply := parse s!"apply {l}" | return none
-    let (head?, premiseHead?) ← try lemmaHeads l catch _ => pure (none, none)
-    return some { head?, premiseHead?,
-                  closes := closesByLemma apply premise, label := s!"apply {l}" }
+    let (head?, premiseHead?) ← try lemmaHeads l catch error => Unanswered.rethrow error; pure (none, none)
+    return some { head?, premiseHead?, closes := (closesByLemma · apply premise), label := s!"apply {l}" }
   let (cheap, costly) := closingTactics.toArray.partition (cheapClosingTactics.contains ·)
   let casts := (tactics castClosingTactics.toArray).map ({ · with forCasts := true })
   return tactics #["assumption"] ++ tactics cheap ++ citedClosers ++ lemmaClosers ++
@@ -780,33 +843,35 @@ def Convention.isFor (c : Convention) (op : Operation) (xs : Array Expr) : MetaM
 conventions `cs` are excluded, each case's complement (`complement`) a fact in scope, with the
 closers for those facts (`Walk.conventionClosers`) tried after the others. -/
 def availableExcluding (w : Walk) (op : Operation) (xs : Array Expr) (cs : Array Convention) :
-    TermElabM Bool := do
+    TermElabM Answer := do
   let mut facts := #[]
   for c in cs do
-    let some p ← stateCondition c.case xs | return false
+    let some p ← stateCondition c.case xs | return .no
     facts := facts.push (← complement p)
   let w := { w with closers := w.closers ++ w.conventionClosers }
   facts.toList.foldr (fun p k => withLocalDeclD `junk_fact p fun _ => k) do
-    for alternative in op.conditions do
-      let mut holds := true
-      for template in alternative do
-        let some p ← stateCondition template xs | holds := false; break
-        unless ← available w p do holds := false; break
-      if holds then return true
-    return false
+    anyYes op.conditions.toArray fun alternative => allYes alternative.toArray fun template => do
+      let some p ← stateCondition template xs | return .no
+      available w p (required := false)
 
 /-- The conventions the walk's declaration cites that cover an occurrence of `op` at `xs` whose
 side conditions are not available: those of the operation, on its type (`Convention.isFor`), once
 their cases are excluded (`availableExcluding`); of them, those it needs, each one whose case the
-others do not exclude. None if they do not cover it. -/
-def coveringConventions (w : Walk) (op : Operation) (xs : Array Expr) : TermElabM (Array String) := do
+others do not exclude. And whether they cover it: there are none if they do not, or if there is
+no telling whether they do or which it needs. -/
+def coveringConventions (w : Walk) (op : Operation) (xs : Array Expr) : TermElabM (Array String × Answer) := do
   let relevant ← w.conventions.filterM (·.isFor op xs)
-  if relevant.isEmpty then return #[]
-  unless ← availableExcluding w op xs relevant do return #[]
-  if relevant.size == 1 then return relevant.map (·.name)
-  let needed ← relevant.filterM fun c => do
-    return !(← availableExcluding w op xs (relevant.filter (·.name != c.name)))
-  return (if needed.isEmpty then relevant else needed).map (·.name)
+  if relevant.isEmpty then return (#[], .no)
+  let covered ← availableExcluding w op xs relevant
+  unless covered.isYes do return (#[], covered)
+  if relevant.size == 1 then return (relevant.map (·.name), covered)
+  let mut needed := #[]
+  for c in relevant do
+    match ← availableExcluding w op xs (relevant.filter (·.name != c.name)) with
+    | .yes => pure ()
+    | .no => needed := needed.push c
+    | .stopped error => return (#[], .stopped error)
+  return ((if needed.isEmpty then relevant else needed).map (·.name), covered)
 
 /-- The closers tried only once a convention's degenerate case is excluded, for a fact its
 complement gives with one in scope: `0 < x` from `0 ≤ x` and `x ≠ 0`, when a convention for a zero
@@ -815,34 +880,56 @@ def conventionClosers : MetaM (Array Closer) := do
   let env ← getEnv
   return #["exact LE.le.lt_of_ne' ‹_› ‹_›", "exact LE.le.lt_of_ne ‹_› ‹_›"].filterMap fun source =>
     (Parser.runParserCategory env `tactic source).toOption.map fun tactic =>
-      { head? := some ``LT.lt, closes := (closesSoundly · tactic), label := source }
+      { head? := some ``LT.lt, closes := fun _ => (closesSoundly · tactic), label := source }
 
-/-- Record an occurrence of `op`, `e`, whose explicit arguments are `xs`, if none of its side
-conditions is available. -/
+/-- Record an occurrence of `op`, `e`, whose explicit arguments are `xs`, unless one alternative of its side
+conditions is available. An alternative that no closer refutes, but at which one stopped, leaves the
+occurrence undecided: it may have no junk value. A convention that would cover one does not settle that, since a
+convention that covers nothing is refused. The text's acknowledgment does, where no convention would cover it. -/
 def checkApplied (w : Walk) (op : Operation) (e : Expr) (xs : Array Expr)
     (required : Bool := false)
     (state : String → Array Expr → TermElabM (Option Expr) := stateCondition) :
     TermElabM Unit := do
-  unless ← (try op.applies xs catch _ => pure false) do return
+  unless ← (try op.applies xs catch error => Unanswered.rethrow error; pure false) do return
   let mut missing? : Option (Array String) := none
+  let mut undecided? : Option (Array String × Exception) := none
   for alternative in op.conditions do
     let mut missing := #[]
+    let mut stopped := #[]
     for template in alternative do
       match ← state template xs with
       | none => missing := missing.push s!"{template} (which the check could not state here)"
-      | some p => unless ← available w p do missing := missing.push (← showExpr p)
-    if missing.isEmpty then return
-    if missing?.isNone then missing? := some missing
-  let missing := " and ".intercalate (missing?.getD #[]).toList
-  let conventions ← if required then pure #[] else coveringConventions w op xs
+      | some p => match ← available w p required with
+        | .yes => pure ()
+        | .no => missing := missing.push (← showExpr p)
+        | .stopped error => stopped := stopped.push (← showExpr p, error)
+    if !missing.isEmpty then
+      if missing?.isNone then missing? := some missing
+    else
+      let some (_, error) := stopped[0]? | return
+      if undecided?.isNone then undecided? := some (stopped.map (·.1), error)
+  let missing := " and ".intercalate ((undecided?.map (·.1) <|> missing?).getD #[]).toList
+  let (conventions, covered) ← if required then pure (#[], .no) else coveringConventions w op xs
+  let acknowledged := if required then none else w.acknowledged
+  let cited := w.conventions.map (·.name)
+  let stopped? := match covered, undecided? with
+    | .stopped error, _ | .yes, some (_, error) =>
+      some (s!"whether the conventions it cites, {" and ".intercalate cited.toList}, cover a junk value here", error)
+    | .no, some (_, error) => if acknowledged.isSome then none else some ("whether that is in scope", error)
+    | _, none => none
+  let mut undecided := none
+  if let some (what, error) := stopped? then
+    let said := shortText (← (← addMessageContext error.toMessageData).toString) 240
+    undecided := some (.ofException error, s!"{what}: {said}")
   let occurrence ← showExpr e
-  let key := s!"{op.label}|{repr w.side}|{occurrence}|{missing}|{conventions}"
+  -- One without an answer is another finding than one with: here the check may have stopped, and elsewhere not. So is
+  -- one that the text acknowledges: it says nothing about the same occurrence elsewhere.
+  let key := toString (repr (op.label, w.side, occurrence, missing, conventions, undecided.isSome, acknowledged))
   if (← w.seen.get).contains key then return
   w.seen.modify (·.insert key)
   let finding : Finding := {
-    decl := w.decl, label := op.label, junk := op.junk, side := w.side, occurrence, missing,
-    acknowledged := if required then none else w.acknowledged,
-    conventions, cited := w.conventions.map (·.name), requiredDomain := required }
+    decl := w.decl, label := op.label, junk := op.junk, side := w.side, occurrence, missing, acknowledged,
+    undecided, conventions, cited, requiredDomain := required }
   w.found.modify (·.push finding)
 
 /-- Check an occurrence of `op`, `e`, with explicit arguments `xs`; one with fewer than the
@@ -890,8 +977,8 @@ def withConjunctsOf {α : Type} (xs : Array Expr) (k : TermElabM α) : TermElabM
 
 /-- What a range's membership `x ∈ s` says of `x`, by the membership lemmas
 (`Junk.membershipLemmas`): `1 ≤ i` and `i ≤ n` for `i ∈ Finset.Icc 1 n`. -/
-def unfoldMembership (fact : Expr) : TermElabM (List Expr) :=
-  tryCatchRuntimeEx (bounded do
+def unfoldMembership (fact : Expr) : TermElabM (List Expr) := do
+  try
     let env ← getEnv
     let mut lemmas : SimpTheorems := {}
     for name in membershipLemmas do
@@ -899,8 +986,8 @@ def unfoldMembership (fact : Expr) : TermElabM (List Expr) :=
     let ctx ← Simp.mkContext {} (simpTheorems := #[lemmas])
       (congrTheorems := ← getSimpCongrTheorems)
     let (result, _) ← simp fact ctx
-    return if result.expr == fact then [] else conjuncts result.expr)
-    fun _ => pure []
+    return if result.expr == fact then [] else conjuncts result.expr
+  catch error => Unanswered.rethrow error; return []
 
 /-- The negation of `p`. -/
 def negation (p : Expr) : Expr := mkApp (mkConst ``Not) p
@@ -1314,9 +1401,10 @@ def isRead (env : Environment) (name : Name) : Bool :=
 The walk has a budget of its own, `arta.junkValueWalkHeartbeats`, counted from its start: it
 reads a declaration already elaborated, whose own budget its elaboration has spent, and some
 walks need more than Lean's default for a declaration. Within it each closer has a budget of its
-own (`arta.junkValueHeartbeats`), as does each other step that elaborates (`bounded`), never
-more than the walk has left (`withinBudget`). A walk that fails, running out included, is
+own (`arta.junkValueHeartbeats`), never more than the walk has left (`askWithin`). A walk that
+fails, running out included, is
 reported as a finding of its own, so that a declaration never passes for want of a reading.
+Its searches pass over no instance for its size: Lean does not say that it did.
 The analysis returns diagnostic data only: discard its speculative proofs and metavariables so
 that its simplifier's auxiliary lemmas never become declarations of the book being read. -/
 private def readFindings (name : Name) (cited : Array Name) (requiredOnly : Bool)
@@ -1324,8 +1412,7 @@ private def readFindings (name : Name) (cited : Array Name) (requiredOnly : Bool
   let env ← getEnv
   let found ← IO.mkRef #[]
   let seen ← IO.mkRef ({} : Std.HashSet String)
-  let decided ← IO.mkRef ({} : Std.HashMap (Expr × Array Expr) Bool)
-  let budget := arta.junkValueHeartbeats.get (← getOptions) * 1000
+  let decided ← IO.mkRef ({} : Std.HashMap (Bool × Expr × Array Expr) Answer)
   let walkBudget := arta.junkValueWalkHeartbeats.get (← getOptions)
   let conventions := if requiredOnly then #[] else
     (citedConventions env name).filterMap (findConvention? env)
@@ -1333,14 +1420,14 @@ private def readFindings (name : Name) (cited : Array Name) (requiredOnly : Bool
   Core.setMessageLog {}
   try
     tryCatchRuntimeEx (withTheReader Core.Context ({ · with maxHeartbeats := walkBudget * 1000 }) <|
-        withCurrHeartbeats do
+        withOptions (floorBudgets [anyInstanceSize]) <| withCurrHeartbeats do
       -- Preparing the cited facts can elaborate too. It belongs to this walk's budget,
       -- not to the caller's, which validation or a preceding declaration may have spent.
       let closers ← closers cited
       let conventionClosers ← if conventions.isEmpty then pure #[] else Junk.conventionClosers
       let w : Walk := {
         decl := name, side := .conclusion, acknowledged := junkOkReason.getParam? env name,
-        conventions, closers, conventionClosers, budget, found, seen, decided, requiredOnly }
+        conventions, closers, conventionClosers, found, seen, decided, requiredOnly }
       read w)
       fun e => do
         let why ← (try e.toMessageData.toString catch _ => pure "an exception")
@@ -1349,13 +1436,14 @@ private def readFindings (name : Name) (cited : Array Name) (requiredOnly : Bool
         let finding : Finding := {
           decl := name, label := "the junk-value check", junk := "", side := .definition,
           occurrence := toString name, missing := "", acknowledged := none,
-          unfinished := some (shortText why), resourceLimit := ResourceLimit.ofException? e }
+          unfinished := some (.ofException e, shortText why) }
         found.modify (·.push finding)
   finally
     Core.setMessageLog log
-  -- A cited convention covers some junk value of the declaration, or its citation is refused.
+  -- A cited convention covers some junk value of the declaration, or its citation is refused. Where a finding has no
+  -- answer there is no telling, and the finding stops the check (`Mode.effectOf`).
   let all ← found.get
-  if all.any (·.kind == .unread) then return all
+  if all.any (·.unanswered?.isSome) then return all
   let used := all.flatMap (·.conventions)
   let unused := conventions.filter (!used.contains ·.name) |>.map fun c => {
     decl := name, label := "the convention clause", junk := "", side := .conclusion,
@@ -1460,15 +1548,17 @@ def junkValueFindings (names : Array Name) : TermElabM (Array Junk.Finding) := d
 
 open Lean Elab Command in
 /-- Elaborate `cmd`, then run the junk-value check on the declarations it adds, reporting each
-finding as an error and each acknowledged one, or one under a cited convention, as information. -/
+finding as an error and each acknowledged one, or one under a cited convention, as information, if the check
+has an answer. -/
 def elabJunkChecked (cmd : Syntax) : CommandElabM Unit := do
   let before : Std.HashSet Name := .ofList ((← getEnv).constants.map₂.toList.map (·.1))
   elabCommand cmd
   let added := (← getEnv).constants.map₂.toList.map (·.1) |>.filter (!before.contains ·)
   let added := added.toArray.qsort (·.toString < ·.toString)
   for f in ← liftTermElabM (junkValueFindings added) do
-    if f.kind == .convention || f.kind == .acknowledged then logInfoAt cmd f.messageData
-    else logErrorAt cmd f.messageData
+    match Junk.Mode.fail.effectOf f with
+    | .passes => logInfoAt cmd f.messageData
+    | .refuses | .stops _ => logErrorAt cmd f.messageData
 
 open Lean Elab Command in
 /-- `junk_checked cmd`: elaborate `cmd`, then run the junk-value check on the declarations it adds,
@@ -1536,7 +1626,7 @@ def isDefiningEquation (c : Convention) (type : Expr) : TermElabM Bool :=
       if info.binderInfo.isExplicit then some a else none
     registry.anyM fun op => do
       unless op.head == head && op.label == c.operation && xs.size ≥ op.arity do return false
-      unless ← (try op.applies xs catch _ => pure false) do return false
+      unless ← (try op.applies xs catch error => Unanswered.rethrow error; pure false) do return false
       unless ← c.isFor op xs do return false
       caseHolds c xs
 

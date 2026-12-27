@@ -1,0 +1,1254 @@
+[
+  {
+    "code": "frontend",
+    "cause": "The justification proves something else than the sentence says.",
+    "fix": "Give a term whose type is the claim. If the claim is wrong, change the sentence.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": ":= rfl",
+      "new": ":= True.intro",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 12,
+            "message": "Type mismatch\n  True.intro\nhas type\n  True\nbut is expected to have type\n  n = n"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The result is cited for another object than the one in the sentence.",
+    "fix": "Give the result the sentence's own objects, here `identity n`.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "identity n",
+      "new": "identity 0",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 17,
+            "message": "Type mismatch\n  identity 0\nhas type\n  0 = 0\nbut is expected to have type\n  n = n"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "`By` names a result that the file does not have. It is misspelled, or it stands further down, or no import provides it.",
+    "fix": "Use the name in the result's heading, and import the module that has the result.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "  Then n = n\n    := rfl\n",
+      "new": "  By missing, n = n\n    := rfl\n",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 11,
+            "message": "no result or hypothesis is named `missing`"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The heading says that another work proves the result, and a proof follows.",
+    "fix": "Delete the proof if the book takes the result from that work. Delete `(cited: …)` if the book proves it.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "Theorem reflexive",
+      "new": "Theorem reflexive (cited: Basics, Theorem 1)",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 10,
+            "message": "a cited result has no proof: to prove it here, remove its citation, `(cited: …)`"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The key of a source is a name, and `42` is a number.",
+    "fix": "Write a name such as `Axler2024`. Citations then use it, as in `(cited: Axler2024, Theorem 4.8)`.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "source Examples",
+      "new": "source 42",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 6,
+            "message": "unexpected token; expected identifier"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "`transcribing` names the library whose results the book restates. That library is never Mathlib.",
+    "fix": "Name the library that the book restates, or leave `transcribing` out.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "Init.Data.List",
+      "new": "Mathlib",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 6,
+            "message": "a book does not transcribe Mathlib: `transcribing Mathlib` would admit Mathlib's results in the book's proofs. Cite the Almanac's chunks, or state what the proof needs as a cited result"
+          },
+          {
+            "code": "book-required",
+            "line": 1,
+            "message": "this file is missing a book declaration: declare `arta_book` in its namespace, or check it with `--not-a-book`, which labels the draft scope unchecked"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "A book imports `ArtaReader`, its Almanac chunks and other books, and nothing else.",
+    "fix": "Import the chunk that has what the book uses. To try an idea, leave out `arta_book` and check the draft with `--not-a-book`.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "import ArtaReader\n",
+      "new": "import ArtaReader\nimport Mathlib.Data.Nat.Notation\n",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 6,
+            "message": "this book imports `Mathlib.Data.Nat.Notation`, which is neither an ArtaReader book nor a chunk, ArtaReader, Lean's core nor a library this book transcribes: Mathlib and other libraries reach a book through the Almanac's chunks, which say what they provide. Import the chunk that adapts what it uses, or make `Mathlib.Data.Nat.Notation` a book"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "This `Case` is not one of the cases that are still open. Here `Case 0` stands twice.",
+    "fix": "Write the cases that the message lists, each of them once.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "Case m + 1",
+      "new": "Case 0",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 27,
+            "message": "this case names none of the rules open here: succ (n✝ + 1)"
+          },
+          {
+            "code": "validation",
+            "line": 27,
+            "message": "the proof does not correspond to its text: this case names none of the induction's rules"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "`Let` introduces names, and `0` is not a name.",
+    "fix": "Write only new names before `∈` or `be`.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "a, b, c ∈",
+      "new": "a, b, 0 ∈",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 51,
+            "message": "unexpected token; expected identifier"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "`Similarly` repeats the proof before it for other objects, and this claim is about the same one.",
+    "fix": "State the claim about the other object, or delete the sentence.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "Similarly, b = b",
+      "new": "Similarly, a = a",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 38,
+            "message": "this replay changes nothing: every variable of `We claim that a = a` keeps its value, so that the sentence would repeat the block's conclusion"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "`Take` gives more witnesses than the goal has `∃`.",
+    "fix": "Give one witness for each `∃`, in their order.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "Take 1, 1",
+      "new": "Take 1, 1, 1",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 45,
+            "message": "`Take` supplies 3 witnesses, but after 2 of them the goal is\n  1 = 1\nwhich is not an existential, so it takes no witness."
+          },
+          {
+            "code": "validation",
+            "line": 45,
+            "message": "the proof does not correspond to its text: `Take` supplies 3 witnesses, but the proof applies `Rule.take` for 2"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The justification of `Take` proves the condition on the witness, here `1 > 0`. `Nat.zero_le 1` proves `0 ≤ 1`, which is weaker.",
+    "fix": "Prove that condition.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "Nat.one_pos",
+      "new": "Nat.zero_le 1",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 46,
+            "message": "Type mismatch\n  Nat.zero_le 1\nhas type\n  0 ≤ 1\nbut is expected to have type\n  1 > 0"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The witness does not satisfy its condition: `0 > 0` is false.",
+    "fix": "Take a witness that satisfies the condition.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "Take 1, 1",
+      "new": "Take 0, 0",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 46,
+            "message": "Type mismatch\n  Nat.one_pos\nhas type\n  0 < 1\nbut is expected to have type\n  0 > 0"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The fact after `Because` is not the one that the justification uses, which is `a = b`.",
+    "fix": "Name the fact that the justification uses.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "Because a = b",
+      "new": "Because a = c",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 55,
+            "message": "Because gives\n  a = c\nas the reason for the claim, but the justification does not use it"
+          },
+          {
+            "code": "validation",
+            "line": 50,
+            "message": "the certified check refused Forms.exchange at derivation: no derivation within the bounds; at depth 0, the rest does not use what a claim adds"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The fact after `Since` is not the one that the justification uses, which is `b = c`.",
+    "fix": "Name the fact that the justification uses.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "Since b = c",
+      "new": "Since a = c",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 57,
+            "message": "Since gives\n  a = c\nas the reason for the claim, but the justification does not use it"
+          },
+          {
+            "code": "validation",
+            "line": 50,
+            "message": "the certified check refused Forms.exchange at derivation: no derivation within the bounds; at depth 1, the rest does not use what a claim adds"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The justification of `which implies that q` does not prove `q`.",
+    "fix": "Prove `q` from the claim before it, which is `this`.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "congrArg Nat.succ this",
+      "new": "this",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 68,
+            "message": "Type mismatch\n  this\nhas type\n  b = a\nbut is expected to have type\n  b + 1 = a + 1"
+          },
+          {
+            "code": "validation",
+            "line": 67,
+            "message": "the proof does not correspond to its text: the text states a claim here, but the proof applies no claim rule:\n  sorry this"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The justification of `Without loss of generality, suppose p` proves the goal where `p` fails. There `this` says that `p` is false.",
+    "fix": "Prove the goal from `this`.",
+    "example": {
+      "base": "fixtures/Wlog.lean",
+      "old": "Nat.eq_zero_of_not_pos this",
+      "new": "this",
+      "flags": [
+        "--not-a-book"
+      ],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 11,
+            "message": "Application type mismatch: The argument\n  this\nhas type\n  ¬n > 0\nbut is expected to have type\n  n = 0\nin the application\n  Or.inl this"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The term that a tactic uses does not prove what the tactic needs. Here it is the number `n`.",
+    "fix": "Give `exact` a proof of the goal that the message shows.",
+    "example": {
+      "base": "fixtures/Wlog.lean",
+      "old": "by exact this",
+      "new": "by exact n",
+      "flags": [
+        "--not-a-book"
+      ],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 13,
+            "message": "Type mismatch\n  n\nhas type\n  Nat\nof sort `Type` but is expected to have type\n  0 < n\nof sort `Prop`"
+          },
+          {
+            "code": "validation",
+            "line": 10,
+            "message": "the proof does not correspond to its text: the proof does not use the supposition made without loss of generality"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "A `by` block closes a side condition, and it uses a result that the text does not state.",
+    "fix": "State the result as a sentence of its own, and name it in the block.",
+    "example": {
+      "base": "fixtures/Wlog.lean",
+      "old": "by exact this",
+      "new": "by exact Nat.zero_le n",
+      "flags": [
+        "--not-a-book"
+      ],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 13,
+            "message": "this `by` block closes a side condition, so it may use only stated facts and values, but it cites `Nat.zero_le n`; state that fact as a sentence of the text and name it here"
+          },
+          {
+            "code": "validation",
+            "line": 10,
+            "message": "the proof does not correspond to its text: the text assumes without loss of generality, but the proof has no branch marked `Rule.withoutLoss`"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The justification is not indented more deeply than its sentence.",
+    "fix": "Indent the line that begins with `:=`, by two more spaces for example.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "  Then n = n\n    := rfl\n",
+      "new": "  Then n = n\n  := rfl\n",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 12,
+            "message": "justification is not indented more deeply than its sentence"
+          },
+          {
+            "code": "frontend",
+            "line": 10,
+            "message": "unsolved goals\nn : Nat\n⊢ n = n"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "`Hence` says that the claim follows from the facts established so far, and there is none.",
+    "fix": "Begin the sentence with `Then`. Keep `Hence` for a step whose justification uses an earlier fact.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "  Then n = n\n    := rfl\n",
+      "new": "  Hence n = n\n    := rfl\n",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 11,
+            "message": "this sentence presents its claim as a consequence of what precedes it, but its justification uses none of the facts of the argument so far. If the claim does not follow from them, begin the sentence with Also, Note, or Then."
+          },
+          {
+            "code": "validation",
+            "line": 7,
+            "message": "the certified check refused FirstBook.reflexive at derivation: no derivation within the bounds; at depth 1, no witnesses of a claim's reasons (ArtaSemantics.Word.consequence) are accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The justification proves its own inner steps, which the text does not state.",
+    "fix": "State each inner step as a sentence with its own justification, and cite it.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": ":= rfl",
+      "new": ":= Nat.le_antisymm (Nat.le_refl n) (Nat.le_refl n)",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 12,
+            "message": "this justification's term is not a citation (`Nat.le_antisymm (Nat.le_refl n) (Nat.le_…`): a justification may apply a result to stated facts and values, assemble stated facts with `⟨…⟩`, pass a result's arguments with `fun`, or be `by` with citations and one closing procedure; state the inner step as a sentence of the text and cite it by name"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The sentence cites `reflexive`, and its justification does not use it.",
+    "fix": "Use the cited result in the justification, or cite the one that the justification uses.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "end FirstBook",
+      "new": "Theorem again\n  Let n ∈ Nat\n  Then n = n\nProof\n  By reflexive, n = n\n    := rfl\n\nend FirstBook",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 18,
+            "message": "the justification does not use reflexive, which the sentence cites"
+          },
+          {
+            "code": "validation",
+            "line": 14,
+            "message": "the certified check refused FirstBook.again at derivation: no derivation within the bounds; at depth 1, a claim's proof does not use what it cites: FirstBook.reflexive"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The first sentence states what the theorem says, so the proof is complete there, and another sentence follows.",
+    "fix": "End the proof with the sentence that states the goal.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "  Then n = n\n    := rfl\n",
+      "new": "  Then n = n\n    := rfl\n  Then n = n\n    := rfl\n",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 13,
+            "message": "the proof is complete before this sentence: `Then n = n` (line 11) closed its last goal,\n  n = n\nas a claim does that states the goal, or an equation of it the other way round"
+          },
+          {
+            "code": "validation",
+            "line": 13,
+            "message": "the proof does not correspond to its text: the proof ends before this sentence"
+          },
+          {
+            "code": "validation",
+            "line": 7,
+            "message": "the certified check refused FirstBook.reflexive at slots: `n = n`: the walk read no sentence that contains it"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "frontend",
+    "cause": "The proof uses a result of Lean's library that no import of the book provides.",
+    "fix": "Import the Almanac chunk that has the result, prove it in the book, or cite it with `(cited: …)`.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "  Then n = n\nProof\n  Then n = n\n    := rfl\n",
+      "new": "  Then n ≤ n + 1\nProof\n  By Nat.le_add_right, n ≤ n + 1\n    := Nat.le_add_right n 1\n",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "frontend",
+            "line": 12,
+            "message": "the justification uses `Nat.le_add_right`, a proof from Lean's library (`Init.Data.Nat.Basic`), which the chunk `ArtaReader.Almanac.LeanLibrary.Nat` provides and this book does not import: import ArtaReader.Almanac.LeanLibrary.Nat, or cite a result of a book or chunk this book imports"
+          },
+          {
+            "code": "scope",
+            "line": 7,
+            "message": "`FirstBook.reflexive` uses `Nat.le_add_right`, a proof from Lean's library (`Init.Data.Nat.Basic`), which the chunk `ArtaReader.Almanac.LeanLibrary.Nat` provides and this book does not import: import ArtaReader.Almanac.LeanLibrary.Nat, or cite a result of a book or chunk this book imports"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "layout",
+    "cause": "The justification begins on the line of its sentence.",
+    "fix": "Begin a line with `:=`, indented more deeply than the sentence.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "  Then n = n\n    :=",
+      "new": "  Then n = n :=",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "layout",
+            "line": 11,
+            "message": "`:=` does not begin its own line"
+          },
+          {
+            "code": "layout",
+            "line": 11,
+            "message": "justification is not indented more deeply than its sentence"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "obligation",
+    "cause": "The claim has no justification.",
+    "fix": "Write one below the sentence, on a line that begins with `:=`.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "  Then n = n\n    := rfl\n",
+      "new": "  Then n = n\n",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "obligation",
+            "line": 11,
+            "message": "sentence has no justification"
+          },
+          {
+            "code": "validation",
+            "line": 7,
+            "message": "the certified check refused FirstBook.reflexive at core: source/print disagreement at line 11: expected ., printed [draft]"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "alignment",
+    "cause": "The second `=` of the chain does not stand under the first.",
+    "fix": "Put every relation of a chain in one column, as in a displayed equation.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "  Then n = n\n    := rfl\n",
+      "new": "  Then n = n + 0\n             := rfl\n           = n\n             := rfl\n",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "alignment",
+            "line": 13,
+            "message": "this link's relation is not aligned with the relation in the chain's first line"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "validation",
+    "cause": "The first sentence of the proof states a claim that nothing after it uses.",
+    "fix": "Delete the sentence, or use its claim.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "  Then n = n\n    := rfl\n",
+      "new": "  Then n + 0 = n\n    := rfl\n  Then n = n\n    := rfl\n",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "validation",
+            "line": 11,
+            "message": "the proof does not correspond to its text: this claim is not used by the rest of the proof"
+          },
+          {
+            "code": "validation",
+            "line": 7,
+            "message": "the certified check refused FirstBook.reflexive at claims: claim 1: (conv): no presentation transparency makes the conversion hold; no alternative derivation within the remaining bounds"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "validation",
+    "cause": "`n - (n + 1)` is not a natural number, since `n < n + 1`, and Lean gives it the value `0`.",
+    "fix": "Suppose what the operation needs, here that the second number is at most the first.",
+    "example": {
+      "base": "fixtures/Draft.lean",
+      "old": "  Then n = n\nProof\n  Then n = n, as desired\n    := rfl",
+      "new": "  Then n - (n + 1) = 0\nProof\n  Then n - (n + 1) = 0, as desired\n    := by omega",
+      "flags": [
+        "--not-a-book"
+      ],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "validation",
+            "line": 6,
+            "message": "junk value: truncated subtraction `n - (n + 1)` in a conclusion of FirstBook.reflexive, which may hold only by its junk value: it needs `n + 1 ≤ n`, which is not in scope (a - b = 0 when a < b). State the condition, or acknowledge the junk value: `junk_ok \"why\"`"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "spelling",
+    "cause": "The text writes a symbol in Lean's other spelling.",
+    "fix": "Write the symbol that the message gives.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "Then a = a ∧ b = b\n",
+      "new": "Then a = a /\\ b = b\n",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "spelling",
+            "line": 33,
+            "message": "`/\\` is refused: Arta text writes each symbol one way, the way the page shows it. Write ∧ (VS Code: \\and)"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "setup",
+    "cause": "A book holds definitions, theorems and their proofs, and the Lean commands that set them up. `#eval` runs code.",
+    "fix": "Delete the command, or try it in a draft.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "arta_book\n",
+      "new": "arta_book\n\n#eval 1\n",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "setup",
+            "line": 7,
+            "message": "a book may not write `#eval`. Delete the line, or try it in a draft"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "prose",
+    "cause": "The statement gives a supposition a Lean name, which no reader of the page needs.",
+    "fix": "Suppose the fact without a name, and cite it as `‹n = n›`.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "  Then n = n\nProof\n  Then n = n\n    := rfl\n",
+      "new": "  Suppose n = n, and call this h\n  Then n = n\nProof\n  By h, n = n\n    := h\n",
+      "flags": [
+        "--prose-strict"
+      ],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "prose",
+            "line": 9,
+            "message": "prose: label in a theorem statement; omit the proof name and restate the hypothesis where it is used (column 16)"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "kernel",
+    "cause": "The file's own code adds a theorem to Lean without asking the kernel. The check asks it, and the proof is wrong.",
+    "fix": "Add the declaration with `Lean.addDecl`, which asks the kernel, or state the theorem and prove it.",
+    "example": {
+      "base": "fixtures/Draft.lean",
+      "old": "Theorem reflexive",
+      "new": "run_cmd\n  let claim : Lean.Declaration := .thmDecl { name := `extra, levelParams := [], type := .const `False [], value := .const `True.intro [] }\n  let .ok env := (← Lean.getEnv).addDeclCore 0 0 claim none (doCheck := false) | throwError \"not added\"\n  Lean.setEnv env\n\nTheorem reflexive",
+      "flags": [
+        "--not-a-book"
+      ],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "kernel",
+            "line": 6,
+            "message": "Lean's kernel refuses `extra`, which was added without asking it: (kernel) declaration type mismatch, 'extra' has type\n  True\nbut it is expected to have type\n  False"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "scope",
+    "cause": "A definition uses a result of Lean's library that no import of the book provides. The build says so as `frontend`. Here the file has switched that off, and the check still says it.",
+    "fix": "Import the Almanac chunk that has the result, prove it in the book, or cite it with `(cited: …)`.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "Theorem reflexive",
+      "new": "set_option arta.declarations \"off\" in\ndef one : {n : Nat // 0 < n} := ⟨1, Nat.one_pos⟩\n\nTheorem reflexive",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "scope",
+            "line": 8,
+            "message": "`FirstBook.one` uses `Nat.one_pos`, a proof from Lean's library (`Init.Data.Nat.Basic`), which the chunk `ArtaReader.Almanac.LeanLibrary.Nat` provides and this book does not import: import ArtaReader.Almanac.LeanLibrary.Nat, or cite a result of a book or chunk this book imports"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "order",
+    "cause": "Theorem 1.1 uses `Nat.succ_pos`, which the book declares to be the library's version of its own result 1.2.",
+    "fix": "Prove the theorem from earlier results, or move the later result up if the source does not need it there.",
+    "example": {
+      "base": "fixtures/Forms.lean",
+      "old": "Theorem zero_or_positive",
+      "new": "arta_counterparts 1.2 Nat.succ_pos\n\nTheorem 1.1 zero_or_positive",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "order",
+            "line": 21,
+            "message": "1.1 `Forms.zero_or_positive` reaches `Nat.succ_pos`, the library's version of 1.2: a proof may use the library's version of a result only after the book proves or states it"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "axioms",
+    "cause": "The file declares an axiom.",
+    "fix": "Delete it. For a result of another work, write a heading with `(cited: …)` and no proof.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "Theorem reflexive",
+      "new": "axiom extra : False\n\nTheorem reflexive",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "axioms",
+            "line": 7,
+            "message": "FirstBook.extra depends on nonstandard axioms #[FirstBook.extra]"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "admission",
+    "cause": "The proof holds `sorry`.",
+    "fix": "Finish the proof.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": ":= rfl",
+      "new": ":= sorry",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "admission",
+            "line": 7,
+            "message": "FirstBook.reflexive: the actual source proof contains an admission; finish the proof"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "forged-chunk",
+    "cause": "A module that the file imports passes for a part of the checker or of the Almanac. It has the name of one and is not the installed one, or its built file was renamed, or its own code registers it as a chunk where it may not be one. It takes a second file, so no edit of one file shows it.",
+    "fix": "Take the module that the message names out of the project or off Lean's path, and build the project again.",
+    "example": null
+  },
+  {
+    "code": "unresolved-transcription",
+    "cause": "The file's own code says that a result transcribes another, and no import has that one. The attribute `@[transcribes …]` refuses such a name itself, as `frontend`.",
+    "fix": "Write `@[transcribes …]` on the result in place of the code, and import the module that has the other one.",
+    "example": {
+      "base": "fixtures/Draft.lean",
+      "old": "    := rfl",
+      "new": "    := rfl\n\nrun_cmd Lean.modifyEnv (Arta.Transcription.extension.addEntry · (`Nat.missing, `FirstBook.reflexive))",
+      "flags": [
+        "--not-a-book"
+      ],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "unresolved-transcription",
+            "line": 6,
+            "message": "this book's transcription `FirstBook.reflexive` names `Nat.missing`, which cannot be resolved in the loaded modules: rebuild the book"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "overlapping-chunk",
+    "cause": "The book transcribes a library and imports an external chunk whose name begins as the library's does. The chunk could pass for a part of the library. It takes a second file, so no edit of one file shows it.",
+    "fix": "Give the chunk a name outside the library's, as the message says.",
+    "example": null
+  },
+  {
+    "code": "external-chunk",
+    "cause": "The book imports a chunk that is not of the Almanac, from its own project for example, and nobody has said that they trust it. It takes a second file, so no edit of one file shows it.",
+    "fix": "Read the chunk and what it imports. If you trust them, check with `--trust-chunks` and the chunk's name, or the beginning of it.",
+    "example": null
+  },
+  {
+    "code": "empty",
+    "cause": "The file holds nothing but its import and an empty namespace.",
+    "fix": "Write a theorem or a definition.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "arta_book\n\nTheorem reflexive\n  Let n ∈ Nat\n  Then n = n\nProof\n  Then n = n\n    := rfl\n\n",
+      "new": "",
+      "flags": [
+        "--not-a-book"
+      ],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "empty",
+            "line": null,
+            "message": "no declarations to check"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "book-required",
+    "cause": "The file does not say that it is a book.",
+    "fix": "Write `arta_book` below `namespace`. Check a draft with `--not-a-book`.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "arta_book\n\n",
+      "new": "",
+      "flags": [],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "book-required",
+            "line": 1,
+            "message": "this file is missing a book declaration: declare `arta_book` in its namespace, or check it with `--not-a-book`, which labels the draft scope unchecked"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "ambiguous-module",
+    "cause": "The path of the file gives its module the name of a module that it imports, or that an import loads. No edit of a file causes it.",
+    "fix": "Rename the file, or build the import again without the module of that name.",
+    "example": null
+  },
+  {
+    "code": "misspelled-import",
+    "cause": "An import writes the name of a module otherwise than the disk writes the name of its file, as `Shop.Leaf` for `Shop/leaf.lean`. A disk that ignores letter case finds the file, and another does not. No edit of one file causes it on every disk.",
+    "fix": "Write the import as the message does.",
+    "example": null
+  },
+  {
+    "code": "unknown-theorem",
+    "cause": "The name given to `--theorem` is the manuscript's own, and no indexed theorem has it.",
+    "fix": "Give a name that `arta-lean theorems` lists, and keep that theorem's heading.",
+    "example": {
+      "base": "manuscripts/scalar_neg_smul/proof.arta.lean",
+      "old": "Theorem scalar_neg_smul",
+      "new": "Theorem my_theorem",
+      "flags": [
+        "--theorem",
+        "my_theorem"
+      ],
+      "recorded": {
+        "status": "unsupported",
+        "reasons": [
+          {
+            "code": "unknown-theorem",
+            "line": null,
+            "message": "outside this release's checked corpus: my_theorem. This release checks new proofs of its indexed theorems, which `arta-lean theorems` lists."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "indexed-grammar",
+    "cause": "An indexed manuscript has no sentence with `Because`.",
+    "fix": "Write `By`, `Hence` or `We have`. The reference on forms lists what an indexed manuscript reads.",
+    "example": {
+      "base": "manuscripts/scalar_neg_smul/proof.arta.lean",
+      "old": "  We have -a = (-1) ⋅ a\n",
+      "new": "  Because a = a, -a = (-1) ⋅ a\n",
+      "flags": [
+        "--theorem",
+        "Corpus.Axler.scalar_neg_smul"
+      ],
+      "recorded": {
+        "status": "unsupported",
+        "reasons": [
+          {
+            "code": "indexed-grammar",
+            "line": 5,
+            "message": "outside the indexed grammar: a sentence introduced by Because or Since (reasons)"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "manuscript-parse",
+    "cause": "The heading is not that of the theorem.",
+    "fix": "Write the heading again with `arta-lean new FILE --theorem T`, and leave it as it is.",
+    "example": {
+      "base": "manuscripts/scalar_neg_smul/proof.arta.lean",
+      "old": "  Then (-a) • x = -(a • x)\nProof",
+      "new": "  Then (-a) • x = a • x\nProof",
+      "flags": [
+        "--theorem",
+        "Corpus.Axler.scalar_neg_smul"
+      ],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "manuscript-parse",
+            "line": 2,
+            "message": "parsed heading differs from the frozen theorem type: ∀ (a : F.carrier) (x : V),\n  -a • x = a • x versus ∀ (a : F.carrier) (x : V), -a • x = -(a • x)"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "manuscript-heading",
+    "cause": "The check compares the heading with the theorem once more after it has read the whole proof. A heading that differs is found earlier, as `manuscript-parse`. No edit of a file causes it.",
+    "fix": "Check again. If the reason stays, report it: the checker is at fault.",
+    "example": null
+  },
+  {
+    "code": "manuscript-interface",
+    "cause": "The checker's own list of the results that the proof may use is not complete. No edit of a file causes it.",
+    "fix": "Build the checker again with `lake build`. If the reason stays, report it.",
+    "example": null
+  },
+  {
+    "code": "manuscript-produce",
+    "cause": "The justification does not prove the claim.",
+    "fix": "Give a term or a closer that proves it from the facts before it.",
+    "example": {
+      "base": "manuscripts/scalar_neg_smul/proof.arta.lean",
+      "old": ":= ring",
+      "new": ":= VectorSpace.scalar_associativity (-1) a x",
+      "flags": [
+        "--theorem",
+        "Corpus.Axler.scalar_neg_smul"
+      ],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "manuscript-produce",
+            "line": null,
+            "message": "read at [0], `VectorSpace.scalar_associativity (-1) a x`: Type mismatch\n  Corpus.Axler.VectorSpace.scalar_associativity (-1) a x\nhas type\n  Eq.{u_1 + 1} ((-1 ⋅ a) • x) (-1 • a • x)\nbut is expected to have type\n  Eq.{1} (-a) (-1 ⋅ a)"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "manuscript-produce",
+    "cause": "The first sentence of the proof states a claim that nothing after it uses.",
+    "fix": "Delete the sentence, or use its claim in a later justification.",
+    "example": {
+      "base": "manuscripts/scalar_neg_smul/proof.arta.lean",
+      "old": "Proof\n",
+      "new": "Proof\n  We have a = a\n    := ring\n",
+      "flags": [
+        "--theorem",
+        "Corpus.Axler.scalar_neg_smul"
+      ],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "manuscript-produce",
+            "line": null,
+            "message": "Have: the label of a claim marked arg is unused"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "manuscript-kernel",
+    "cause": "Lean's kernel refuses a proof that Lean's elaborator accepted. No edit of a file causes it.",
+    "fix": "Report it: the checker is at fault.",
+    "example": null
+  },
+  {
+    "code": "manuscript-independent-core-check",
+    "cause": "The proof uses the theorem that it proves.",
+    "fix": "Prove the theorem from the results that `arta-lean explain FILE --theorem T` lists.",
+    "example": {
+      "base": "manuscripts/scalar_neg_smul/proof.arta.lean",
+      "old": "  We have -a = (-1) ⋅ a\n    := ring\n  Hence (-a) • x = ((-1) ⋅ a) • x\n    := congrArg (fun b : F ↦ b • x) this\n  We have ((-1) ⋅ a) • x = (-1) • (a • x)\n    := VectorSpace.scalar_associativity (-1) a x\n  By 1.32, (-a) • x = -(a • x), as desired\n    := rw [‹(-a) • x = ((-1 : F) ⋅ a) • x›, this, neg_one_smul (F := F) (a • x)]\n",
+      "new": "  Then (-a) • x = -(a • x), as desired\n    := scalar_neg_smul a x\n",
+      "flags": [
+        "--theorem",
+        "Corpus.Axler.scalar_neg_smul"
+      ],
+      "recorded": {
+        "status": "defective",
+        "reasons": [
+          {
+            "code": "manuscript-independent-core-check",
+            "line": null,
+            "message": "read at [0], `scalar_neg_smul a x`: raw: identifier outside current signature: scalar_neg_smul"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "manuscript-surface-check",
+    "cause": "The proof that the check accepted differs from the sentences as they are written. No edit of a file causes it.",
+    "fix": "Report it: the checker is at fault.",
+    "example": null
+  },
+  {
+    "code": "heartbeat-limit",
+    "cause": "A step takes Lean more work than the limit allows. Here the file sets the limit to 1.",
+    "fix": "Split the step into smaller sentences, and leave the statement as it is.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "Theorem reflexive",
+      "new": "set_option maxHeartbeats 1 in\nTheorem reflexive",
+      "flags": [],
+      "recorded": {
+        "status": "inconclusive",
+        "reasons": [
+          {
+            "code": "heartbeat-limit",
+            "line": 9,
+            "message": "(deterministic) timeout at `isDefEq`, maximum number of heartbeats (1) has been reached\n\nNote: Use `set_option maxHeartbeats <num>` to set the limit.\n\nHint: Additional diagnostic information may be available using the `set_option diagnostics true` command."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "recursion-depth-limit",
+    "cause": "A step nests more deeply than the limit allows. Here the file sets the limit to 20.",
+    "fix": "Split the step into smaller sentences, or give the term in smaller parts.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "Theorem reflexive",
+      "new": "set_option maxRecDepth 20 in\nTheorem reflexive",
+      "flags": [],
+      "recorded": {
+        "status": "inconclusive",
+        "reasons": [
+          {
+            "code": "recursion-depth-limit",
+            "line": 12,
+            "message": "maximum recursion depth has been reached\nuse `set_option maxRecDepth <num>` to increase limit\nuse `set_option diagnostics true` to get diagnostic information"
+          },
+          {
+            "code": "frontend",
+            "line": 7,
+            "message": "a text may not set `maxRecDepth` below 512: where a sign has two readings and Lean stops at this limit before it has tried the first, it takes the second. Raise the limit, or leave it as it is"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "timeout",
+    "cause": "The operating system ended a wait of the check. No edit of a file causes it.",
+    "fix": "Check again when the machine has less to do.",
+    "example": null
+  },
+  {
+    "code": "memory-limit",
+    "cause": "Lean's kernel needed more memory than it may take. Only a very large proof comes to that, so no small edit of a file causes it.",
+    "fix": "Split the proof into lemmas.",
+    "example": null
+  },
+  {
+    "code": "certificate-search-limit",
+    "cause": "The certificate needs a derivation of each sentence, and the search for one stopped at a limit. Here the text has 262 variables, and each is one more way to read the reason of the last sentence.",
+    "fix": "Name each variable that a reason leaves without a name, or split the proof into lemmas.",
+    "example": {
+      "base": "starters/First.lean",
+      "old": "  Let n ∈ Nat\n  Then n = n\nProof\n  Then n = n\n    := rfl",
+      "new": "  Let a, b ∈ Nat\n  Suppose a = b\n  Let n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11, n12, n13, n14, n15, n16, n17, n18, n19, n20, n21, n22, n23, n24, n25, n26, n27, n28, n29, n30, n31, n32, n33, n34, n35, n36, n37, n38, n39, n40, n41, n42, n43, n44, n45, n46, n47, n48, n49, n50, n51, n52, n53, n54, n55, n56, n57, n58, n59, n60, n61, n62, n63, n64, n65, n66, n67, n68, n69, n70, n71, n72, n73, n74, n75, n76, n77, n78, n79, n80, n81, n82, n83, n84, n85, n86, n87, n88, n89, n90, n91, n92, n93, n94, n95, n96, n97, n98, n99, n100, n101, n102, n103, n104, n105, n106, n107, n108, n109, n110, n111, n112, n113, n114, n115, n116, n117, n118, n119, n120, n121, n122, n123, n124, n125, n126, n127, n128, n129, n130, n131, n132, n133, n134, n135, n136, n137, n138, n139, n140, n141, n142, n143, n144, n145, n146, n147, n148, n149, n150, n151, n152, n153, n154, n155, n156, n157, n158, n159, n160, n161, n162, n163, n164, n165, n166, n167, n168, n169, n170, n171, n172, n173, n174, n175, n176, n177, n178, n179, n180, n181, n182, n183, n184, n185, n186, n187, n188, n189, n190, n191, n192, n193, n194, n195, n196, n197, n198, n199, n200, n201, n202, n203, n204, n205, n206, n207, n208, n209, n210, n211, n212, n213, n214, n215, n216, n217, n218, n219, n220, n221, n222, n223, n224, n225, n226, n227, n228, n229, n230, n231, n232, n233, n234, n235, n236, n237, n238, n239, n240, n241, n242, n243, n244, n245, n246, n247, n248, n249, n250, n251, n252, n253, n254, n255, n256, n257, n258, n259, n260 ∈ Nat\n  Then a = b\nProof\n  By hypothesis, a = b\n    := ‹a = b›",
+      "flags": [],
+      "recorded": {
+        "status": "inconclusive",
+        "reasons": [
+          {
+            "code": "certificate-search-limit",
+            "line": 7,
+            "message": "the certified check has no answer for FirstBook.reflexive: the search for its certificate stopped at the limit of 256 ways to read the reasons of one sentence. State a fact that many sentences rest on once, with `Note`, name each variable that a reason leaves without a name, or split the proof into lemmas"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "code": "stale-imports",
+    "cause": "Something that the file imports has changed since it was built, or was never built. Or the file's project does not have the checker or the packages that it needs. No edit of the file itself causes it.",
+    "fix": "Run the command that the message gives, and check again. After an edit of a file that others import, that is `lake build`.",
+    "example": null
+  },
+  {
+    "code": "check-unavailable",
+    "cause": "The check could not run to its end. The file or an import cannot be read, the checker is not built, or a part of it failed. No edit of a file is meant to cause it.",
+    "fix": "Repair what the message names. `arta-lean doctor` says whether the build is ready. If it is, report the message: the checker is at fault.",
+    "example": null
+  }
+]

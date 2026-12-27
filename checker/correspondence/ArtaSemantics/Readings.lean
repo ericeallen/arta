@@ -1901,7 +1901,7 @@ theorem Matches.placed {J : Judgments} {sig : Signature} {aux : Auxiliaries} {R 
     · simp only [Step.append, empty, List.append_nil, List.mem_singleton] at mem
       subst mem
       exact .of rfl rfl (by simp [Sentence.slots, Move.slots, Obligation.slots?])
-  | disjunctionOf _ _ items | propositionCases _ items =>
+  | disjunctionOf _ _ items | propositionCases _ _ _ items =>
     obtain ⟨empty, each⟩ := items.placed [_]
     refine ⟨fun c mem => ?_, fun o mem => ?_⟩
     · simp only [Step.append, List.nil_append] at mem
@@ -1915,13 +1915,13 @@ theorem Matches.placed {J : Judgments} {sig : Signature} {aux : Auxiliaries} {R 
     · simp only [Step.append, empty, List.append_nil, List.mem_singleton] at mem
       subst mem
       exact .of rfl rfl (by simp [Sentence.slots, Move.slots, Obligation.slots?])
-  | disjunctionOfViewed _ _ _ items views | propositionCasesViewed _ _ items views =>
+  | disjunctionOfViewed _ _ _ items views | propositionCasesViewed _ _ _ _ items views =>
     obtain ⟨empty, each⟩ := items.placed [_]
     refine ⟨fun c mem => ?_, fun o mem => ?_⟩
     · simp only [Step.append, List.nil_append] at mem
       exact views.placed each c mem
     · simp [Step.append, empty] at mem
-  | unfoldingCases _ | unfoldingBeforeView _ =>
+  | unfoldingCases _ _ | unfoldingBeforeView _ _ =>
     refine ⟨fun c mem => ?_, fun o mem => by simp at mem⟩
     simp at mem
     subst mem

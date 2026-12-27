@@ -1,4 +1,5 @@
 import ArtaReader.Structure
+import ArtaReader.ReadText
 
 /-! A proof heading selects declared introduction premises or statement labels. The same
 selection is used by ordinary aims; a whole proof additionally checks the partition. -/
@@ -156,27 +157,32 @@ def inductionPartMessage (descriptor : String) : MessageData :=
 
 /-- A heading names a declared premise; an explicit formula may name its exact proposition. -/
 def select (heading : Syntax) (parts : Array Part) : TermElabM (Array Nat) := do
-  let normalize (text : String) :=
-    " ".intercalate ((text.replace "\t" " ").splitOn " " |>.filter (!·.isEmpty))
-  let written := normalize heading[2].getAtomVal
-  let names := if parts.any (·.names.contains written) then #[written]
-    else (descriptors heading).map normalize
-  names.mapM fun descriptor => do
-    if let some i := parts.findIdx? (·.names.contains descriptor) then return i
+  let text := heading[2].getAtomVal
+  let wordsOf (item : Substring.Raw) := ReadText.wordsOf item heading[2].getPos?
+  let named? (words : Array ReadText.Word) : Option Nat :=
+    parts.findIdx? (·.names.contains (ReadText.joined words))
+  let whole := wordsOf text.toRawSubstring
+  let items := if (named? whole).isSome then #[whole] else (descriptorItems text).map wordsOf
+  items.mapM fun words => do
+    if let some i := named? words then return i
+    let descriptor := ReadText.joined words
     if descriptor.endsWith " is well defined" then
-      let functionText := descriptor.dropEnd " is well defined".length |>.toString
-      if let .ok functionSyntax := Parser.runParserCategory (← getEnv) `term functionText then
-        let function ← Term.withSynthesize (Term.elabTerm functionSyntax none)
+      if let some functionText ← (← ReadText.term (words.extract 0 (words.size - 3))).thrown then
+        let function ← Term.withSynthesize (Term.elabTerm functionText none)
         if let some i := parts.findIdx? (fun part => part.names.contains "well defined" &&
             (part.proposition.find? (· == function)).isSome) then return i
+    -- Read before anything is caught: what Arta refuses in the heading is refused here.
+    let formula? ← (← ReadText.term words).thrown
     let saved ← saveState
-    let found ← try
-      let .ok formula :=  Parser.runParserCategory (← getEnv) `term descriptor
-        | throwError "not a formula"
-      let stated ← instantiateMVars (← Term.withSynthesize (Term.withoutErrToSorry (Term.elabType formula)))
+    -- A trial, whose messages are lost: a sentence in the formula that fails must fail it.
+    let found ← try withOptions withoutCollecting <| withSaveInfoContext do
+      let some formula := formula? | throwError "not a formula"
+      let stated ← instantiateMVars
+        (← Term.withSynthesize (Term.withoutErrToSorry (Term.elabType formula)))
       parts.findIdxM? fun part => withoutModifyingState (isDefEq part.proposition stated)
       catch _ => pure none
-    saved.restore (restoreInfo := true)
+    -- What was recorded of a formula that names a part stays, for the checks of the text's names.
+    saved.restore (restoreInfo := found.isNone)
     let some i := found
       | if namesInductionPart descriptor then throwErrorAt heading (inductionPartMessage descriptor)
         throwErrorAt heading "this heading names no part of the obligation: `{descriptor}`"

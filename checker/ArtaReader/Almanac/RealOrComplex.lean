@@ -1494,7 +1494,7 @@ Proof
         := by simp only [Nat.cast_add, Nat.cast_one, f.map_add, f.map_one]
       The desired result follows from this and the induction hypothesis
         := by rw [this, ‹f (n : F) = (n : ℂ)›, Nat.cast_add, Nat.cast_one]
-  We consider the cases of 0 ≤ a
+  We consider the cases 0 ≤ a and ¬ 0 ≤ a
   Case 0 ≤ a
     Choose k ∈ ℕ such that a = (k : ℤ)
       := Int.eq_ofNat_of_zero_le ‹0 ≤ a›
@@ -1514,7 +1514,6 @@ Proof
       := by rw [this, naturalValues, ‹a = -((k + 1 : ℕ) : ℤ)›, Int.cast_neg, Int.cast_natCast, zero_sub]
 
 Theorem scalar_embedding_sum
-  Let I be a set
   Suppose Fintype I
   Let f : F →+* ℂ and a : I → F
   Then f (∑ i, a i) = ∑ i, f (a i)
@@ -1529,7 +1528,6 @@ Proof
       ‹∀ x y : F, f (x + y) = f x + f y›
 
 Theorem scalar_embedding_product
-  Let I be a set
   Suppose Fintype I
   Let f : F →+* ℂ and a : I → F
   Then f (∏ i, a i) = ∏ i, f (a i)

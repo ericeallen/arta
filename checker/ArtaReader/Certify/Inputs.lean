@@ -277,20 +277,26 @@ structure ClaimFailure where
   position : Nat
   claim : TrustedClaim
   why : String
+  /-- The claims after it that are refused too. -/
+  later : List TrustedClaim
 
 /-- The existing concise diagnostic, without rendering potentially enormous model terms. -/
 def ClaimFailure.message (failure : ClaimFailure) : String :=
   s!"claim {failure.position + 1}: ({kind failure.claim}): {failure.why}"
 
-/-- Discharge the actual checker output, stopping at the first refused claim. The typed failure
-supports bounded candidate refinement without guessing identity from a diagnostic string. -/
+/-- Discharge the actual checker output, and report every claim that is refused, the first with the
+reason. Each claim is discharged by itself, so one refused here is refused in every other candidate
+too, and refinement can leave all of them out at once. The typed failure supports it without guessing
+identity from a diagnostic string. Once a claim is refused, a later discharge that cannot complete
+ends the pass, which has its answer already. -/
 def dischargeClaimsDetailed (inputs : Discharge.Inputs) (claims : List TrustedClaim)
     (name : Name := .anonymous) : MetaM (Except ClaimFailure Unit) := do
+  let mut refused? : Option ClaimFailure := none
   for h : i in [:claims.length] do
     let claim := claims[i]
     trace[arta.certify.claims] "claim {i + 1}: {repr claim}"
     Progress.report name s!"claim {i + 1}/{claims.length} ({kind claim}): begin"
-    let verdict ← withCurrHeartbeats do
+    let discharged : MetaM (Except String Unit) := withCurrHeartbeats do
       Progress.report name s!"claim {i + 1}/{claims.length} ({kind claim}): assertion"
       let verdict ← match ← assertion inputs claim with
         | .error why => pure (.error why)
@@ -299,9 +305,19 @@ def dischargeClaimsDetailed (inputs : Discharge.Inputs) (claims : List TrustedCl
           Discharge.discharge inputs asserted
       Progress.report name s!"claim {i + 1}/{claims.length} ({kind claim}): finished"
       return verdict
-    if let .error why := verdict then
-      return .error { position := i, claim, why }
-  return .ok ()
+    match refused? with
+    | none =>
+      if let .error why := ← discharged then
+        refused? := some { position := i, claim, why, later := [] }
+    | some first =>
+      let verdict? ← tryCatchRuntimeEx (some <$> discharged) fun error =>
+        if error.isInterrupt then throw error else return none
+      let some verdict := verdict? | break
+      if verdict matches .error _ then
+        refused? := some { first with later := first.later ++ [claim] }
+  return match refused? with
+    | none => .ok ()
+    | some first => .error first
 
 /-- String-reporting compatibility wrapper; runtime failures still propagate unchanged. -/
 def dischargeClaims (inputs : Discharge.Inputs) (claims : List TrustedClaim) :

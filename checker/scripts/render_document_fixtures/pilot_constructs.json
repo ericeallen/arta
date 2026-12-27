@@ -1,0 +1,983 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 24,
+    "start": 0
+   },
+   "text": "import Corpus.Axler.Ch5A"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 26,
+    "start": 24
+   },
+   "text": "\n\n"
+  },
+  {
+   "inline": [
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 29,
+      "start": 26
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 133,
+      "start": 29
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "notationSpan",
+     "span": {
+      "end": 144,
+      "start": 133
+     },
+     "tree": {
+      "children": [
+       {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "x",
+        "quoted": false,
+        "span": {
+         "end": 135,
+         "start": 134
+        }
+       },
+       {
+        "kind": "whitespace",
+        "span": {
+         "end": 136,
+         "start": 135
+        }
+       },
+       {
+        "kind": "symbol",
+        "prec": 50,
+        "role": "infixRel",
+        "span": {
+         "end": 139,
+         "start": 136
+        }
+       },
+       {
+        "kind": "whitespace",
+        "span": {
+         "end": 140,
+         "start": 139
+        }
+       },
+       {
+        "kind": "symbol",
+        "prec": null,
+        "role": "other",
+        "span": {
+         "end": 143,
+         "start": 140
+        }
+       }
+      ],
+      "kind": "node",
+      "nodeKind": "infix",
+      "op": "∈",
+      "prec": 50,
+      "span": {
+       "end": 143,
+       "start": 134
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 214,
+      "start": 144
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "notationSpan",
+     "span": {
+      "end": 223,
+      "start": 214
+     },
+     "tree": {
+      "children": [
+       {
+        "kind": "num",
+        "span": {
+         "end": 217,
+         "start": 215
+        }
+       },
+       {
+        "kind": "whitespace",
+        "span": {
+         "end": 218,
+         "start": 217
+        }
+       },
+       {
+        "kind": "symbol",
+        "prec": 65,
+        "role": "infixOp",
+        "span": {
+         "end": 219,
+         "start": 218
+        }
+       },
+       {
+        "kind": "whitespace",
+        "span": {
+         "end": 220,
+         "start": 219
+        }
+       },
+       {
+        "kind": "num",
+        "span": {
+         "end": 222,
+         "start": 220
+        }
+       }
+      ],
+      "kind": "node",
+      "nodeKind": "infix",
+      "op": "+",
+      "prec": 65,
+      "span": {
+       "end": 222,
+       "start": 215
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 301,
+      "start": 223
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "notationSpan",
+     "span": {
+      "end": 308,
+      "start": 301
+     },
+     "tree": {
+      "children": [
+       {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "n",
+        "quoted": false,
+        "span": {
+         "end": 303,
+         "start": 302
+        }
+       },
+       {
+        "kind": "whitespace",
+        "span": {
+         "end": 304,
+         "start": 303
+        }
+       },
+       {
+        "kind": "symbol",
+        "prec": 65,
+        "role": "infixOp",
+        "span": {
+         "end": 305,
+         "start": 304
+        }
+       },
+       {
+        "kind": "whitespace",
+        "span": {
+         "end": 306,
+         "start": 305
+        }
+       },
+       {
+        "kind": "num",
+        "span": {
+         "end": 307,
+         "start": 306
+        }
+       }
+      ],
+      "kind": "node",
+      "nodeKind": "infix",
+      "op": "+",
+      "prec": 65,
+      "span": {
+       "end": 307,
+       "start": 302
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 355,
+      "start": 308
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "notationSpan",
+     "span": {
+      "end": 358,
+      "start": 355
+     },
+     "tree": {
+      "inTactic": false,
+      "kind": "ident",
+      "name": "N",
+      "quoted": false,
+      "span": {
+       "end": 357,
+       "start": 356
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 363,
+      "start": 358
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "notationSpan",
+     "span": {
+      "end": 373,
+      "start": 363
+     },
+     "tree": {
+      "children": [
+       {
+        "kind": "symbol",
+        "prec": null,
+        "role": "other",
+        "span": {
+         "end": 367,
+         "start": 364
+        }
+       },
+       {
+        "kind": "symbol",
+        "prec": 70,
+        "role": "infixOp",
+        "span": {
+         "end": 368,
+         "start": 367
+        }
+       },
+       {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "Nℤ",
+        "quoted": false,
+        "span": {
+         "end": 372,
+         "start": 368
+        }
+       }
+      ],
+      "kind": "node",
+      "nodeKind": "div",
+      "op": "/",
+      "prec": 70,
+      "span": {
+       "end": 372,
+       "start": 364
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 414,
+      "start": 373
+     }
+    },
+    {
+     "kind": "code",
+     "span": {
+      "end": 428,
+      "start": 414
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 430,
+      "start": 428
+     }
+    },
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 432,
+      "start": 430
+     }
+    }
+   ],
+   "kind": "moduleDoc",
+   "span": {
+    "end": 432,
+    "start": 26
+   },
+   "text": "/-!\n# Constructs for the page's test\n\n**What this is.** A comment with a table, a list item that wraps and `x ∈ ℕ`.\n\n| Step | Lean lines |\n|------|-----------:|\n| 1 | one term |\n| 2 | `20 + 13` |\n\n* Step 1. A list item that wraps\n  onto a second line in the source, with `n + 1`.\n* Step 2. A short item.\n\nThe integers modulo `N` are `ℤ/Nℤ`, and a span the checker leaves as code: `1 − p⁻ˢ`.\n-/"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 434,
+    "start": 432
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 20,
+   "span": {
+    "end": 459,
+    "start": 434
+   },
+   "text": "namespace PilotConstructs"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 461,
+    "start": 459
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 22,
+   "span": {
+    "end": 506,
+    "start": 461
+   },
+   "text": "open Arta.Almanac.RealOrComplex hiding RCLike"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 507,
+    "start": 506
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 23,
+   "span": {
+    "end": 578,
+    "start": 507
+   },
+   "text": "open Arta.Almanac.Field Arta.Almanac.FiniteSums Arta.Almanac.FiniteSets"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 580,
+    "start": 578
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 25,
+   "span": {
+    "end": 606,
+    "start": 580
+   },
+   "text": "arta_book source Axler2024"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 608,
+    "start": 606
+   },
+   "text": "\n\n"
+  },
+  {
+   "commentKind": "line",
+   "inline": [
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 610,
+      "start": 608
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 654,
+      "start": 610
+     }
+    }
+   ],
+   "isLicenseHeader": false,
+   "kind": "comment",
+   "span": {
+    "end": 654,
+    "start": 608
+   },
+   "text": "-- Proved in the source; cited here by number."
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 655,
+    "start": 654
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "PilotConstructs-floorPower",
+    "citedPremise": {
+     "item": "Theorem 2.10",
+     "source": "Axler2024"
+    },
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "PilotConstructs.floorPower",
+    "line": 28,
+    "module": "_stdin",
+    "ref": "2.10",
+    "selectors": [
+     "PilotConstructs.floorPower",
+     "floorPower",
+     "2.10"
+    ],
+    "shortName": "floorPower",
+    "title": "A power of the integer part"
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 708,
+        "start": 655
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 708,
+      "start": 655
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 709,
+      "start": 708
+     }
+    },
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 741,
+        "start": 709
+       }
+      }
+     ],
+     "kind": "headingCitation",
+     "span": {
+      "end": 741,
+      "start": 709
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 744,
+      "start": 741
+     }
+    },
+    {
+     "clauseKind": "preamble",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 748,
+        "start": 744
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "binder",
+       "span": {
+        "end": 757,
+        "start": 748
+       },
+       "tree": {
+        "children": [
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "y",
+          "quoted": false,
+          "span": {
+           "end": 749,
+           "start": 748
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 750,
+           "start": 749
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 753,
+           "start": 750
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 754,
+           "start": 753
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "other",
+          "span": {
+           "end": 757,
+           "start": 754
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "∈",
+        "prec": 50,
+        "span": {
+         "end": 757,
+         "start": 748
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 762,
+        "start": 757
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "binder",
+       "span": {
+        "end": 771,
+        "start": 762
+       },
+       "tree": {
+        "children": [
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "t",
+          "quoted": false,
+          "span": {
+           "end": 763,
+           "start": 762
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 764,
+           "start": 763
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 767,
+           "start": 764
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 768,
+           "start": 767
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": null,
+          "role": "other",
+          "span": {
+           "end": 771,
+           "start": 768
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "∈",
+        "prec": 50,
+        "span": {
+         "end": 771,
+         "start": 762
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 771,
+      "start": 744
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 774,
+      "start": 771
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 779,
+        "start": 774
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 809,
+        "start": 779
+       },
+       "tree": {
+        "children": [
+         {
+          "children": [
+           {
+            "children": [
+             {
+              "kind": "symbol",
+              "prec": null,
+              "role": "openDelim",
+              "span": {
+               "end": 782,
+               "start": 779
+              }
+             },
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "y",
+              "quoted": false,
+              "span": {
+               "end": 783,
+               "start": 782
+              }
+             },
+             {
+              "kind": "symbol",
+              "prec": null,
+              "role": "other",
+              "span": {
+               "end": 789,
+               "start": 783
+              }
+             }
+            ],
+            "kind": "node",
+            "nodeKind": "group",
+            "op": null,
+            "prec": null,
+            "span": {
+             "end": 789,
+             "start": 779
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 790,
+             "start": 789
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": 80,
+            "role": "infixOp",
+            "span": {
+             "end": 791,
+             "start": 790
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 792,
+             "start": 791
+            }
+           },
+           {
+            "inTactic": false,
+            "kind": "ident",
+            "name": "t",
+            "quoted": false,
+            "span": {
+             "end": 793,
+             "start": 792
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "pow",
+          "op": "^",
+          "prec": 80,
+          "span": {
+           "end": 793,
+           "start": 779
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 794,
+           "start": 793
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 797,
+           "start": 794
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 798,
+           "start": 797
+          }
+         },
+         {
+          "children": [
+           {
+            "kind": "num",
+            "span": {
+             "end": 799,
+             "start": 798
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 800,
+             "start": 799
+            }
+           },
+           {
+            "kind": "symbol",
+            "prec": 70,
+            "role": "infixOp",
+            "span": {
+             "end": 803,
+             "start": 800
+            }
+           },
+           {
+            "kind": "whitespace",
+            "span": {
+             "end": 804,
+             "start": 803
+            }
+           },
+           {
+            "children": [
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "y",
+              "quoted": false,
+              "span": {
+               "end": 805,
+               "start": 804
+              }
+             },
+             {
+              "kind": "whitespace",
+              "span": {
+               "end": 806,
+               "start": 805
+              }
+             },
+             {
+              "kind": "symbol",
+              "prec": 80,
+              "role": "infixOp",
+              "span": {
+               "end": 807,
+               "start": 806
+              }
+             },
+             {
+              "kind": "whitespace",
+              "span": {
+               "end": 808,
+               "start": 807
+              }
+             },
+             {
+              "inTactic": false,
+              "kind": "ident",
+              "name": "t",
+              "quoted": false,
+              "span": {
+               "end": 809,
+               "start": 808
+              }
+             }
+            ],
+            "kind": "node",
+            "nodeKind": "pow",
+            "op": "^",
+            "prec": 80,
+            "span": {
+             "end": 809,
+             "start": 804
+            }
+           }
+          ],
+          "kind": "node",
+          "nodeKind": "infix",
+          "op": "⋅",
+          "prec": 70,
+          "span": {
+           "end": 809,
+           "start": 798
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "≤",
+        "prec": 50,
+        "span": {
+         "end": 809,
+         "start": 779
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 809,
+      "start": 774
+     }
+    }
+   ],
+   "span": {
+    "end": 809,
+    "start": 655
+   },
+   "text": "Theorem 2.10 floorPower (A power of the integer part) (cited: Axler2024, Theorem 2.10)\n  Let y ∈ ℝ and t ∈ ℕ\n  Then ⌊y⌋₊ ^ t ≤ 2 ⋅ y ^ t"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 811,
+    "start": 809
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 32,
+   "span": {
+    "end": 830,
+    "start": 811
+   },
+   "text": "end PilotConstructs"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 831,
+    "start": 830
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "PilotConstructs",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 831,
+ "sourceLabel": "pilot_constructs.lean",
+ "sourceSha256": "6d651ade91133bbb9de5e9910fa0d1d3c5df47583b7f45c0e645883f3cefb4fd"
+}

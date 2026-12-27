@@ -54,19 +54,6 @@ open Lean Meta Elab Command
 book's alike, so a short name could name either. -/
 def nameOf (name : Name) : MessageData := m!"`{MessageData.ofName (privateToUserName name)}`"
 
-/-- The book's results that transcribe each library result. -/
-abbrev Transcriptions := NameMap (List Name)
-
-private def record (map : Transcriptions) (entry : Name × Name) : Transcriptions :=
-  map.insert entry.1 (entry.2 :: map.getD entry.1 [])
-
-initialize extension : SimplePersistentEnvExtension (Name × Name) Transcriptions ←
-  registerSimplePersistentEnvExtension {
-    addEntryFn := record
-    addImportedFn := fun modules =>
-      modules.foldl (init := {}) fun map entries => entries.foldl record map
-  }
-
 /-- A book's result whose statement states the library's at an instance of its universe
 parameters, other than a renaming of the library's: each parameter with its level there. -/
 structure Instantiation where
@@ -195,9 +182,11 @@ partial def libraryResultsUsed (library : Name) (proof : Expr) : MetaM NameSet :
       let some info := env.find? name | return ← visit rest seen found
       let module := scope.moduleOf name
       let inFile := (env.getModuleIdxFor? name).isNone
-      let inLibrary := !inFile && library.isPrefixOf module
+      let modKind? := Prerequisites.verifiedLibraryKindOf env module
+      let isExternalChunk := modKind? == some .externalChunk
+      let inLibrary := !inFile && !isExternalChunk && library.isPrefixOf module
       if inLibrary && (← isResult name) then return ← visit rest seen (found.insert name)
-      let inBook := (Prerequisites.libraries.getState env).get? module == some .book
+      let inBook := modKind? == some .book
       if inFile || inLibrary || inBook then
         let inner := (info.value? (allowOpaque := true)).map (·.getUsedConstants.toList) |>.getD []
         let fields := match info with
@@ -298,8 +287,10 @@ def refuseStatement {α : Type} (decl : Name) (book : TheoremVal) (results : Arr
 
 /-- Check that the book's result `decl` transcribes the library results `results`, as the
 module docstring states: one result, or the theorems of a `mutual` block, each once, in any order,
-the parts in the order listed. -/
-def checkTranscription (decl : Name) (results : Array Name) : MetaM Unit := do
+the parts in the order listed. Returns `true` when the tag succeeds, and `false` when an
+overlapping external chunk is detected (logging the overlap error while retaining the attempted
+tagged root so `ArtaCli.check` preserves the structured `overlapping-chunk` diagnostic). -/
+def checkTranscription (decl : Name) (results : Array Name) : MetaM Bool := do
   -- A private result of the book is the book's under its name without the prefix.
   unless Prerequisites.inBookNamespace (← getEnv) (privateToUserName decl) do
     throwError "a transcription is a book's result: declare {nameOf decl} in the \
@@ -325,8 +316,26 @@ def checkTranscription (decl : Name) (results : Array Name) : MetaM Unit := do
   if specializes (← getConstInfo first).levelParams levels then
     modifyEnv (instantiations.addEntry ·
       { decl, result := first, levels := info.levelParams.zip levels })
+  let env ← getEnv
+  let tagPairs := results.map (·, decl)
+  let resolved := Prerequisites.tagOverlapRoots env tagPairs none
+  unless resolved.unresolved.isEmpty do
+    let unresolvedNames := MessageData.joinSep
+      (resolved.unresolved.toList.map fun (t, _) => nameOf t) ", "
+    throwError "cannot resolve transcribed target {unresolvedNames} in the loaded modules: \
+      rebuild the book"
+  let (verifiedLibs, _) := Prerequisites.verifiedImportedLibraries env
+  let overlaps := Prerequisites.overlappingExternalChunks verifiedLibs env.mainModule resolved.roots
+  if !overlaps.isEmpty then
+    modifyEnv (failedOverlapTagPairs.modifyState · (· ++ tagPairs))
+    for ov in overlaps do
+      let root := Prerequisites.moduleText ov.libraryRoot
+      logError m!"this book transcribes {nameOf first} (library root `{root}`), which overlaps \
+        external chunk `{Prerequisites.moduleText ov.chunk}`: move the chunk outside `{root}.*`"
+    return false
+  let libRoot ← libraryOf first
   let place ← placeOf first
-  let used ← libraryResultsUsed (← libraryOf first) info.value
+  let used ← libraryResultsUsed libRoot info.value
   let later ← used.toArray.filterM fun name => return !(← place.precedes name)
   unless later.isEmpty do
     let laterNames := MessageData.joinSep ((later.qsort Name.lt).toList.map fun name =>
@@ -335,6 +344,7 @@ def checkTranscription (decl : Name) (results : Array Name) : MetaM Unit := do
     throwError "the proof of {nameOf decl} uses {laterNames}, which the library does not \
       prove before {before}: a transcription may assume only the results before the one it \
       transcribes"
+  return true
 
 /-- `@[transcribes R]`: this result of the book transcribes the library's result `R`.
 `@[transcribes R₁ R₂ …]`: it transcribes the theorems of a library `mutual` block, each once, as
@@ -351,10 +361,11 @@ initialize registerBuiltinAttribute {
     let `(attr| transcribes $names*) := stx
       | throwError "expected `transcribes` and the theorems it transcribes"
     let results ← names.mapM resolveResult
-    (checkTranscription decl results).run'
-    for result in results do
-      modifyEnv (extension.addEntry · (result, decl))
-    modifyEnv (Prerequisites.transcriptionDecls.addEntry · decl)
+    let ok ← (checkTranscription decl results).run'
+    if ok then
+      for result in results do
+        modifyEnv (extension.addEntry · (result, decl))
+      modifyEnv (Prerequisites.transcriptionDecls.addEntry · decl)
 }
 
 /-- The results of the library modules under `library`, in the library's order: module by
@@ -365,6 +376,7 @@ def resultsOf (library : Name) : CoreM (Array (Name × Array Name)) := do
   for index in [0:env.header.moduleNames.size] do
     let module := env.header.moduleNames[index]!
     unless library.isPrefixOf module do continue
+    if Prerequisites.verifiedImportedLibraryAt env index == some .externalChunk then continue
     let results ← env.header.moduleData[index]!.constNames.filterM isResult
     let placed ← results.mapM fun result => return (result, ← declaredAt result)
     let ordered := placed.qsort fun (_, a) (_, b) =>

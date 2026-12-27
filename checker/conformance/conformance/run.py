@@ -10,7 +10,6 @@ import hashlib
 import json
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -22,8 +21,8 @@ from pathlib import Path
 from typing import Final
 
 from conformance.cases import (
-    COMMIT, Case, ExecutableRole, ExpectedReading, FrozenReference, PageForm, Pin, Run,
-    parse_case, parse_pin,
+    CASE_LIST, COMMIT, Case, ExecutableRole, ExpectedReading, FrozenReference, PageForm, Pin, Run,
+    parse_case, parse_case_list, parse_pin,
 )
 from conformance.codec import (
     JSON, JSON_OBJECT, NAME, NAT, RELATIVE_PATH, FormatError, Refusal, fields_of, list_of, parse_json,
@@ -39,14 +38,15 @@ from conformance.record import (
     Native, Outcome, Record, Side, Span, check_engine_input_digests, parse_record,
     read_arta_lean_native, read_engine_native,
 )
-from scripts.frozen_corpus import DEFINITION_COMMIT  # conformance.periods puts checker/ on the path
+from ArtaCore import processes  # conformance.periods puts checker/ on the path
+from ArtaCore.Input.check_corpus import git_environment
+from scripts.frozen_corpus import DEFINITION_COMMIT, INDEX, OUTPUT
 
 CONFORMANCE: Final = Path(__file__).resolve().parents[1]
 CHECKER: Final = CONFORMANCE.parent
 DEFINITION: Final = CHECKER.parent / "docs/definition"
 ARTIFACT_CHECK: Final = Path(__file__).with_name("CheckArtifacts.lean")
-RUN_SECONDS = 900
-GIT_SECONDS: Final = 30
+RUN_SECONDS = processes.HANG_SECONDS + 60  # an adapter's own limit ends first, and names the command that hangs
 
 
 @dataclass(frozen=True)
@@ -67,33 +67,12 @@ class Pair:
     renamed_constants: Mapping[str, str]
 
 
-def _command(argv: Sequence[str], cwd: Path,
-             *, timeout: int | None = None) -> subprocess.CompletedProcess[bytes]:
-    env = dict(os.environ)
+def _command(argv: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[bytes]:
+    env = git_environment()
     for key in ("ELAN_TOOLCHAIN", "LEAN_SYSROOT", "LEAN_PATH", "LEAN_SRC_PATH"):
         env.pop(key, None)
     env.update(LEAN_NUM_THREADS="2", ARTA_LEAN_CALLER=str(cwd))
-    command = list(argv)
-    bound = RUN_SECONDS if timeout is None else timeout
-    with subprocess.Popen(command, cwd=cwd, env=env, start_new_session=True, stdin=subprocess.DEVNULL,
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
-        try:
-            stdout, stderr = process.communicate(timeout=bound)
-        except (subprocess.TimeoutExpired, KeyboardInterrupt):
-            try:
-                os.killpg(process.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            try:
-                process.communicate(timeout=15)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.communicate(timeout=5)
-            raise
-        return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+    return processes.run(argv, cwd=cwd, env=env, capture_output=True, timeout=RUN_SECONDS)
 
 
 def _require_success(result: subprocess.CompletedProcess[bytes], name: str) -> bytes:
@@ -118,8 +97,7 @@ def _inside(root: Path, relative: str) -> Path:
 
 
 def _git_bytes(cwd: Path, *args: str) -> bytes:
-    result = _command(["git", *args], cwd, timeout=GIT_SECONDS)
-    return _require_success(result, "git")
+    return _require_success(_command(["git", *args], cwd), "git")
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -146,7 +124,7 @@ class _DefinitionTree:
 
 def _git_tree_blobs(repo: Path, revision: str, tree_prefix: str) -> dict[str, str] | None:
     spec = f"{revision}:{tree_prefix}" if tree_prefix else f"{revision}^{{tree}}"
-    kind_result = _command(["git", "cat-file", "-t", spec], repo, timeout=GIT_SECONDS)
+    kind_result = _command(["git", "cat-file", "-t", spec], repo)
     if kind_result.returncode != 0 or kind_result.stdout.strip() != b"tree":
         return None
     raw = _git_bytes(repo, "ls-tree", "-z", "--full-tree", spec)
@@ -245,7 +223,8 @@ def _load_pair(path: Path, definition: Path | None = None) -> Pair:
     if document["schema"] != "arta-pair/1":
         raise Refusal("$.schema", "expected arta-pair/1")
     commit = COMMIT.parse(document["comparatorCommit"], "$.comparatorCommit")
-    _require_clean(CONFORMANCE, (".", "../scripts"))  # conformance/periods.py runs the migrator in scripts
+    # conformance/periods.py runs the migrator in scripts, and the commands start in ArtaCore/processes.py.
+    _require_clean(CONFORMANCE, (".", "../scripts", "../ArtaCore"))
     _require_revision(CONFORMANCE, _git(CONFORMANCE, "rev-parse", "HEAD"), commit)
     pins: dict[Side, Pinned] = {}
     for relative in list_of(RELATIVE_PATH).parse(document["pins"], "$.pins"):
@@ -288,8 +267,10 @@ def _verify_checker(pinned: Pinned) -> None:
                       pinned.pin.source_commit)
     if (checker / "lean-toolchain").read_text().strip() != pinned.pin.lean_toolchain:
         raise Refusal("lean-toolchain", "toolchain differs from the pin")
-    if _sha256(checker / "lake-manifest.json") != pinned.pin.lake_manifest_sha256:
-        raise Refusal("lake-manifest.json", "dependency manifest differs from the pin")
+    for file, digest in (("lake-manifest.json", pinned.pin.lake_manifest_sha256),
+                         (OUTPUT, pinned.pin.book_data_sha256), (INDEX, pinned.pin.signature_sha256)):
+        if _sha256(checker / file) != digest:
+            raise Refusal(file, "file differs from the pin")
     _require_success(_command(["lake", "build", "--no-build"], checker),
                      "Lake build freshness")
     checked = _require_success(_command(["lake", "env", "lean", "--run", str(ARTIFACT_CHECK)],
@@ -312,6 +293,11 @@ def _check_engine_run(native: EngineNative, pin: Pin, theorem: str, path: str,
         revision = reader.get("revision")
         if not isinstance(revision, str) or not revision.startswith(pin.source_commit):
             raise Refusal(f"{installation}.reader.revision", "engine source differs from the pin")
+        # The profile starts with the tag of the engine's toolchain: v4.36.0-rc1-Darwin-arm64-O2-minimal.
+        profile = reader.get("executionProfile")
+        tag = pin.lean_toolchain.rpartition(":")[2]
+        if not isinstance(profile, str) or not profile.startswith(f"{tag}-"):
+            raise Refusal(f"{installation}.reader.executionProfile", "engine toolchain differs from the pin")
     if data.get("bookManifestSha256") != pin.book_data_sha256:
         raise Refusal(f"{installation}.bookManifestSha256", "engine book data differs from the pin")
 
@@ -552,6 +538,23 @@ def _reference(case: Case, pins: Mapping[Side, Pinned]) -> Record | None:
     return record
 
 
+def listed_cases(directory: Path) -> tuple[Path, ...]:
+    """The case files that the folder's list names. Each of them is there, and the folder holds no other,
+    so a case that is lost, misplaced or not listed is a refusal and not a run with one case fewer."""
+    index = directory / CASE_LIST
+    names = parse_case_list(index.read_bytes())
+    if isinstance(names, FormatError):
+        raise Refusal(str(index), str(names))
+    case_files = tuple(directory / name / "case.json" for name in names)
+    listed = {*case_files, *(file.parent for file in case_files)}
+    present = {*directory.rglob("case.json"), *(entry for entry in directory.iterdir() if entry.is_dir())}
+    for what, paths in (("absent", set(case_files) - present), ("not listed", present - listed)):
+        if paths:
+            raise Refusal(str(index), f"{what}: " + ", ".join(
+                path.relative_to(directory).as_posix() for path in sorted(paths)))
+    return case_files
+
+
 def _run_cases(pair: Pair, directory: Path, release: Release, mode: Mode | None, work: Path) -> int:
     verified: dict[Side, Inconclusive | None] = {}
 
@@ -570,20 +573,24 @@ def _run_cases(pair: Pair, directory: Path, release: Release, mode: Mode | None,
 
     arta_lean = pair.pins.get(Side.ARTA_LEAN)
     checker = Path(arta_lean.pin.checker_directory or CHECKER) if arta_lean else CHECKER
-    seen: set[str] = set()
+    case_files = listed_cases(directory)
+    unknown = {allowance.case for allowance in pair.allowances} - {file.parent.name for file in case_files}
+    if unknown:
+        raise Refusal("$.allowances", f"no such case: {', '.join(sorted(unknown))}")
+    ran = False
     qualified = True
-    for case_file in sorted(directory.glob("*/case.json")):
+    for case_file in case_files:
         try:
             parsed = parse_case(case_file.read_bytes())
             if isinstance(parsed, FormatError):
                 raise Refusal(str(case_file), str(parsed))
+            if parsed.id != case_file.parent.name:
+                raise Refusal(str(case_file), f"expected the case of its folder, found {parsed.id}")
             selected = [(i, run) for i, run in enumerate(parsed.runs)
                         if mode is None or mode is run.invocation.mode]
             if not selected:
                 continue
-            if parsed.id in seen:
-                raise Refusal(str(case_file), f"duplicate case id {parsed.id}")
-            seen.add(parsed.id)
+            ran = True
             print(f"Checking {parsed.id}", file=sys.stderr, flush=True)
             text = _inside(checker, parsed.text).read_bytes()
             if hashlib.sha256(text).hexdigest() != parsed.text_sha256:
@@ -616,7 +623,7 @@ def _run_cases(pair: Pair, directory: Path, release: Release, mode: Mode | None,
                               "decision": Decision.INCONCLUSIVE.value, "cause": str(error)}),
                   flush=True)
             qualified = False
-    if not seen and qualified:
+    if not ran and qualified:
         raise Refusal(str(directory), "no cases match the selected mode")
     return 0 if qualified else 1
 

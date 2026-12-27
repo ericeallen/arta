@@ -125,7 +125,7 @@ Proof
   We claim that (∀ i, (if i ∈ I then ENNReal.ofReal (∏ k, R i k) else 0) =
       Function.extend q cost 0 i)
     Let i ∈ ℕ
-    We consider the cases of i ∈ I
+    We consider the cases i ∈ I and i ∉ I
     Case i ∈ I
       Choose x such that q x = i
         := ‹i ∈ I›
@@ -709,7 +709,7 @@ Proof
     := (Finset.prod_pos (fun k _ ↦ (‹∀ k, 0 < s k›) k)).le
   We claim that (∀ i, (if i ∈ I then ENNReal.ofReal (∏ k, r i k ⋅ s k) else 0) = C ⋅ cost i)
     Let i ∈ ℕ
-    We consider the cases of i ∈ I
+    We consider the cases i ∈ I and i ∉ I
     Case i ∈ I
       Then ENNReal.ofReal (∏ k, r i k ⋅ s k) = C ⋅ cost i, as desired
         := by rw [Finset.prod_mul_distrib, mul_comm, ENNReal.ofReal_mul ‹0 ≤ ∏ k, s k›];

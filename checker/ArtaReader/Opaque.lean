@@ -1,3 +1,4 @@
+import ArtaReader.Budget
 import ArtaReader.Sentence
 import ArtaReader.Prerequisites
 
@@ -13,8 +14,8 @@ and no reader of the text sees them. Such a sentence is refused, by the
 elaborator before each sentence runs (`refuseSentenceInJustification`, attached to every form in
 `ArtaReader/Completion.lean`) and by the validator from the parse tree (`ArtaReader/Validate.lean`),
 both by `sentencesInJustifications`. The text writes the split or the induction as a sentence of
-its own, `We consider the cases of p` or `We use induction on n`, each justification Lean that
-proves its own sentence's obligation.
+its own, `We consider the cases p and ¬ p` or `We use induction on n`, each justification Lean
+that proves its own sentence's obligation.
 -/
 
 namespace Arta
@@ -182,6 +183,23 @@ def table (env : Environment) : Array Entry :=
       registered.filter (Prerequisites.isTrustedSource env ·.module)
     else registered
   registered.map (·.entry) ++ defaults
+
+initialize Prerequisites.registerProvenanceCheck `ArtaReader.Opaque fun env _ => Id.run do
+  let mut errors : Array Prerequisites.ProvenanceError := #[]
+  for (m, idx) in env.header.moduleNames.zipIdx do
+    for entry in extension.ext.getModuleEntries env (show ModuleIdx from idx) do
+      let reg := match entry with
+        | .global r => r
+        | .scoped _ r => r
+      if reg.module != m then
+        errors := errors.push {
+          module := m
+          origin := .forgedModuleIdentity reg.module none
+          message := s!"module `{Prerequisites.moduleText m}` registers justification tactic \
+            `{reg.entry.kind}` claiming owning module `{Prerequisites.moduleText reg.module}` \
+            (renamed or symlinked `.olean`)"
+        }
+  return errors
 
 /-- A direct term, or a sequence of citations followed by at most one closing procedure.
 Nested `by` terms are checked separately, including those passed as citation arguments. -/
@@ -452,11 +470,9 @@ partial def isAssembly (data : Syntax → Bool) (stx : Syntax) : Bool :=
       (stx.isOfKind ``Lean.Parser.Term.app && isCitationHead data (isAssembly data) stx[0] &&
         stx[1].getArgs.all (isStatedArgument data (isAssembly data)))
 
-/-- The `by` kinds: a nested justification, checked by the rule where it stands. -/
-private def byKinds : Array Name := #[`Lean.Parser.Term.byTactic, `Lean.Parser.Term.byTactic']
-
-/-- A part of a row that splits the stated claim: an assembly, a `by` block, or a further row
-in the same position, which is checked when it is reached. -/
+/-- A part of a row that splits the stated claim: an assembly, a `by` block (`byKinds`), which is a
+nested justification, checked by the rule where it stands, or a further row in the same position,
+which is checked when it is reached. -/
 private partial def isSplittingPart (data : Syntax → Bool) (stx : Syntax) : Bool :=
   isAssembly data stx || byKinds.contains stx.getKind ||
     stx.isOfKind ``Lean.Parser.Term.anonymousCtor || stx.isOfKind ``Lean.Parser.Term.fun ||
@@ -949,12 +965,10 @@ partial def resolveHead? (head : Syntax) : TermElabM (Option Name) := do
         return some found
     return none
   if head.isOfKind ``Lean.Parser.Term.proj && head[2].isIdent then
-    let receiver? ← withoutTrace do
-      try
-        let e ← Term.withoutErrToSorry <| Term.elabTerm head[0] none
-        Term.synthesizeSyntheticMVarsNoPostponing
-        pure (some (← instantiateMVars (← Meta.inferType e)))
-      catch _ => pure none
+    let receiver? ← withoutTrace <| Unanswered.trial? do
+      let e ← Term.elabTerm head[0] none
+      Term.synthesizeSyntheticMVarsNoPostponing
+      instantiateMVars (← Meta.inferType e)
     if let some type := receiver? then
       return ← fieldConst? type [head[2].getId.eraseMacroScopes]
   return none
@@ -1094,7 +1108,7 @@ def resolve (stx : Syntax) (permissive : Bool := false) :
               match ← headType? head with
               | some type => isEliminatorType type
               | none => pure false
-          catch _ => pure false
+          catch error => Unanswered.rethrow error; pure false
         if eliminator then eliminators := eliminators.insert pos.byteIdx
     match ← try givesData? app catch _ => pure none with
     | some true =>
@@ -1115,21 +1129,13 @@ def resolve (stx : Syntax) (permissive : Bool := false) :
 
 end Justification
 
-/-- The policy mode is checked when used, so an unknown value cannot disable the check. -/
-def checkJustificationStructure {m : Type → Type} [Monad m] [MonadOptions m] [MonadError m] :
-    m Bool := do
-  match arta.justification.structural.get (← getOptions) with
-  | "error" => return true
-  | "off" => return false
-  | mode => throwError "unknown arta.justification.structural value `{mode}`; use error or off"
-
 /-- Check the new constructor bound against the actual elaboration's types. A field such as
 `.some n` may need the obligation's expected type, including inside `by exact` or an intermediate
 claim. Record that elaboration once, preserving its information trees for the reader's check;
 no speculative proof or tactic is run. The check is outside `elaborate`'s error-recovery handler. -/
 partial def withCheckedConstructorArguments (justification : Syntax) (elaborate : TacticM Expr) :
     TacticM Expr := do
-  unless ← checkJustificationStructure do return ← elaborate
+  unless ← checkIsOn arta.justification.structural do return ← elaborate
   unless Justification.hasConstructor justification do
     return ← elaborate
   withEnableInfoTree true do
@@ -1206,15 +1212,15 @@ def sentenceInJustificationMessage : String :=
   "this sentence is inside a justification, which is Lean: a reader may hide it, \
   `arta erase` drops it, and the certificate does not read it, so the text would not \
   contain this sentence. Write the case split or induction it belongs to as a sentence of the \
-  text, as `We consider the cases of p` or `We use induction on n`, and keep each justification \
-  to Lean proving its own sentence's obligation"
+  text, as `We consider the cases p and ¬ p` or `We use induction on n`, and keep each \
+  justification to Lean proving its own sentence's obligation"
 
 /-- Before each sentence: one whose justification holds a sentence of ArtaReader is refused at that
 sentence, its error final (`no_fallback`). Otherwise the sentence's own elaborators run. -/
 @[no_fallback] def refuseSentenceInJustification : Tactic := fun stx => do
   if let some inner := (sentencesInJustifications (← getEnv) stx)[0]? then
     throwErrorAt inner sentenceInJustificationMessage
-  if ← checkJustificationStructure then
+  if ← checkIsOn arta.justification.structural then
     -- The sentence's own justifications, in its local context, so that `h.elim` resolves
     -- through `h`'s type and `v k` is a value; each sentence of its blocks is read in its own.
     -- Constructor fields needing an expected type are checked at discharge, from the actual

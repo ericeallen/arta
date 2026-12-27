@@ -1,4 +1,5 @@
 import Lean
+import ArtaReader.Budget
 
 /-! Library-declared names for the premises of introduction rules. -/
 namespace Arta.PremiseNames
@@ -93,7 +94,7 @@ def remainingPremise? (entries : Array Declaration) (target : Expr) : MetaM (Opt
       for i in [:arguments.size] do
         if binders[i]! == .instImplicit && !(← arguments[i]!.mvarId!.isAssigned) then
           try arguments[i]!.mvarId!.assign (← synthInstance (← instantiateMVars (← inferType arguments[i]!)))
-          catch _ => pure ()
+          catch error => Unanswered.rethrow error
       let indices ← proofArguments arguments binders
       let some selected := indices[entry.premise]? | return none
       let others := indices.filter (· != selected)

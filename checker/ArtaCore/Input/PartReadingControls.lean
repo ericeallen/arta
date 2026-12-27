@@ -10,7 +10,11 @@ import ArtaCore.Input.ParserRun
 * `This is a contradiction` after `We have a ≠ b` with the heading's unnamed `a = b`: the
   partner is the complement the parser's matching uses (`a ≠ b` negates `a = b`), not the text
   `¬ (a ≠ b)`.
-* Controls: `Proof that (0 : ℕ) = 0`, and the contradiction written `¬ (a = b)`. -/
+* Controls: `Proof that (0 : ℕ) = 0`, and the contradiction written `¬ (a = b)`.
+* A number with a bare point in a part heading, `Proof that keep 0 1. = 0`: the heading is kept as
+  written and read later, so its number is refused there, as a sentence's is, in a message that quotes
+  the heading. So is a number in a sentence that the heading's formula holds,
+  `keepProp <| by Then True := mkTrue 0 1.`: such a heading is not one that names no part. -/
 namespace ArtaCore.Input.PartReadingControls
 open Lean Meta Elab Term Command
 
@@ -20,6 +24,13 @@ end Foo
 namespace Bar
 def op (n : Nat) : Nat := n
 end Bar
+
+/-- Point fixtures: a type whose literals are decimals, and a value from one it ignores. -/
+structure Decimal where
+instance decimalLiteral : OfScientific Decimal where ofScientific _ _ _ := {}
+def keep (value : Nat) (_ : Decimal) : Nat := value
+def keepProp (_ : True) : Prop := 0 = 0
+theorem mkTrue (_ : Nat) (_ : Decimal) : True := trivial
 
 private def compose (_ : Name) (ctx : Telescope) (facts : Array Expr) (goal : Expr) : TermElabM Expr :=
   withLCtx ctx #[] do
@@ -79,6 +90,18 @@ elab "#part_readings" : command => liftTermElabM do
     (statement ++ "Proof that op Nat.zero = Nat.zero" ++ second) goal
   checkText none "(1) control `Proof that (0 : ℕ) = 0`" interface
     (statement ++ "Proof that (0 : ℕ) = 0" ++ second) goal
+  let decimals ← interfaceFromRoots (← getEnv) ((baseRoots ++
+      [``keep, ``Decimal, ``decimalLiteral, ``OfScientific.ofScientific, ``Bool.true]).foldl (·.insert ·) {})
+    #[{name := `trans, theory := #[]}] #[]
+  let decimals := {decimals with rawKinds := interface.rawKinds.insert `scientific}
+  let refused := "Delete the point, or write 1.0. In this heading: "
+  for (number, refusal) in [("1.0", none), ("1.", some (refused ++ "keep 0 1. = 0"))] do
+    checkText refusal s!"the number {number} in a part heading" decimals
+      (statement ++ s!"Proof that keep 0 {number} = 0" ++ second) goal
+  for (number, refusal) in [("1.0", "not one a book may write"),
+      ("1.", refused ++ "keepProp <| by Then True := mkTrue 0 1.")] do
+    checkText (some refusal) s!"the number {number} in a sentence in a part heading" decimals
+      (statement ++ s!"Proof that keepProp <| by Then True := mkTrue 0 {number}" ++ second) goal
   let partEnd := "Proof of (a)\n  Then (0 : ℕ) = 0, completing the proof of "
   let otherPart := " := rfl\nProof of (b)\n  Then (1 : ℕ) = 1 := rfl\n"
   for label in ["(a)", "(b)", "(c)"] do
@@ -96,7 +119,7 @@ elab "#part_readings" : command => liftTermElabM do
   let branchRoots := (baseRoots ++ [``Classical.em, ``Or.elim, ``And.left, ``Iff, ``Iff.intro]).foldl (·.insert ·) {}
   let branches ← interfaceFromRoots (← getEnv) branchRoots #[] #[orElim]
   checkText early "before the next case" branches
-    (part s!"  We consider the cases of 0 = 0\n  Case 0 = 0\n    Then 0 = 0{complete} := this\n  Case ¬(0 = 0)\n    Then 0 = 0 := And.left (And.intro rfl this)\n") goal
+    (part s!"  We consider the cases 0 = 0 and ¬(0 = 0)\n  Case 0 = 0\n    Then 0 = 0{complete} := this\n  Case ¬(0 = 0)\n    Then 0 = 0 := And.left (And.intro rfl this)\n") goal
   let iffGoal := mkAnd (mkApp2 (mkConst ``Iff) zeroEq zeroEq) (← mkEq (mkNatLit 1) (mkNatLit 1))
   let iffSource := statement.replace "(a) (0 : ℕ) = 0" "(a) (0 : ℕ) = 0 ↔ (0 : ℕ) = 0"
   let directions := iffSource ++ s!"Proof of (a)\n  First suppose (0 : ℕ) = 0\n    Then (0 : ℕ) = 0{complete} := this\n  Conversely, suppose (0 : ℕ) = 0\n    Then (0 : ℕ) = 0 := this\n" ++ secondPart

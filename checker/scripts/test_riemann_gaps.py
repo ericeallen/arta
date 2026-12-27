@@ -1,9 +1,12 @@
-"""Regression controls for Arta v0.4.2 quotation lookup, data checks, and external book projects."""
+"""Regression controls for Arta v0.4.2 quotation lookup, data checks, and external book projects.
+
+Run from checker/ after building the checker prerequisites:
+    python3 -m unittest -v scripts.test_riemann_gaps
+"""
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -11,18 +14,21 @@ import tempfile
 from typing import Any
 import unittest
 
+from ArtaCore.Input.check_corpus import git_environment
+from ArtaCore.processes import run
+from scripts.external_manifest import make_external_manifest
+
 CHECKER = Path(__file__).resolve().parents[1]
 TOOL = CHECKER / "arta-lean"
 BOOK = {"frontend": "passed", "validation": "passed", "scope": "passed"}
 
 
 def run_check(path: Path, *flags: str, cwd: Path = CHECKER) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
+    return run(
         [str(TOOL), "check", str(path), *flags],
         cwd=cwd,
         text=True,
         capture_output=True,
-        timeout=300,
     )
 
 
@@ -131,12 +137,11 @@ example (n : Nat) (h : n = n) : n = n := ‹n = n›
 
             trace_path = Path(tmp) / "TraceFallback.lean"
             trace_path.write_text(trace_source)
-            traced = subprocess.run(
+            traced = run(
                 ["lake", "env", "lean", str(trace_path)],
                 cwd=CHECKER,
                 text=True,
                 capture_output=True,
-                timeout=300,
             )
             self.assertEqual(traced.returncode, 0, traced.stderr + traced.stdout)
             combined = traced.stdout + traced.stderr
@@ -164,12 +169,11 @@ open Lean Meta Elab Term
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "NewestFirst.lean"
             path.write_text(source)
-            proc = subprocess.run(
+            proc = run(
                 ["lake", "env", "lean", str(path)],
                 cwd=CHECKER,
                 text=True,
                 capture_output=True,
-                timeout=300,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
 
@@ -241,12 +245,11 @@ end QuotedFactTiersBook
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "StructuralBeatsAlias.lean"
             path.write_text(source)
-            proc = subprocess.run(
+            proc = run(
                 ["lake", "env", "lean", str(path)],
                 cwd=CHECKER,
                 text=True,
                 capture_output=True,
-                timeout=300,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
             combined = proc.stdout + proc.stderr
@@ -303,12 +306,11 @@ open Lean Meta Elab Term
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "IsKnownDeclTiers.lean"
             path.write_text(source)
-            proc = subprocess.run(
+            proc = run(
                 ["lake", "env", "lean", str(path)],
                 cwd=CHECKER,
                 text=True,
                 capture_output=True,
-                timeout=300,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
 
@@ -557,41 +559,8 @@ RIEMANN_CHUNKS = (
 )
 
 
-def make_external_manifest(checker: Path) -> str:
-    manifest = json.loads((checker / "lake-manifest.json").read_text())
-    packages = [
-        {
-            "type": "path",
-            "scope": "",
-            "name": "arta",
-            "manifestFile": "lake-manifest.json",
-            "inherited": False,
-            "dir": str(checker),
-            "copy": False,
-            "configFile": "lakefile.lean",
-        }
-    ]
-    for pkg in manifest["packages"]:
-        entry = dict(pkg)
-        entry["inherited"] = True
-        if entry.get("type") == "path":
-            entry["dir"] = str((checker / entry["dir"]).resolve())
-        packages.append(entry)
-    return json.dumps(
-        {
-            "version": manifest["version"],
-            "packagesDir": ".lake/packages",
-            "packages": packages,
-            "name": "sampleBook",
-            "lakeDir": ".lake",
-            "fixedToolchain": False,
-        },
-        indent=2,
-    )
-
-
 class ExternalProjectTests(unittest.TestCase):
-    """Part C (gap 1): six Riemann chunks, workspace-aware arta-lean, unbuilt chunk message."""
+    """Part C (gap 1): six Riemann chunks, workspace-aware arta-lean."""
 
     def test_six_riemann_chunks_shipped_and_not_default(self) -> None:
         almanac = CHECKER / "ArtaReader/Almanac"
@@ -671,12 +640,11 @@ Proof
 end SampleBook
 """
             )
-            build = subprocess.run(
+            build = run(
                 ["lake", "build", "SampleBook.Base", "SampleBook.Derived"],
                 cwd=project,
                 text=True,
                 capture_output=True,
-                timeout=300,
             )
             self.assertEqual(build.returncode, 0, build.stderr + build.stdout)
 
@@ -697,12 +665,11 @@ end SampleBook
 
             # Alternative from the book root documented in README.md: `lake exe arta-lean check ...`
             with self.subTest(mode="lake_exe"):
-                exe = subprocess.run(
+                exe = run(
                     ["lake", "exe", "arta-lean", "check", "SampleBook/Derived.lean", "--json"],
                     cwd=project,
                     text=True,
                     capture_output=True,
-                    timeout=300,
                 )
                 self.assertEqual(exe.returncode, 0, exe.stderr + exe.stdout)
                 exe_record = json.loads(exe.stdout)
@@ -714,7 +681,7 @@ end SampleBook
 
     def test_external_project_under_corpus_prefix(self) -> None:
         """An external book whose lean_lib shares the `Corpus` prefix with checker/
-        (such as the Riemann book's `Corpus.GRH.*`) must resolve its own `.olean`s
+        (such as a book's `Corpus.ExternalBook`) must resolve its own `.olean`s
         ahead of checker/'s `Corpus/`."""
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp).resolve() / "corpus-book"
@@ -780,12 +747,11 @@ Proof
 end Corpus.ExternalBook
 """
             )
-            build = subprocess.run(
+            build = run(
                 ["lake", "build", "Corpus.ExternalBook.Base", "Corpus.ExternalBook.Derived"],
                 cwd=project,
                 text=True,
                 capture_output=True,
-                timeout=300,
             )
             self.assertEqual(build.returncode, 0, build.stderr + build.stdout)
 
@@ -794,57 +760,6 @@ end Corpus.ExternalBook
             record = json.loads(result.stdout)
             self.assertEqual(record["status"], "accepted")
             self.assertEqual(record["stages"], BOOK)
-
-    def test_unbuilt_shipped_chunk_gives_lake_build_command(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp).resolve()
-            shadow = root / "checker"
-            (shadow / "ArtaReader/Almanac").mkdir(parents=True)
-            tool = shadow / "arta-lean"
-            tool.write_bytes(TOOL.read_bytes())
-            tool.chmod(0o755)
-            for name in (".lake", "lakefile.lean", "lean-toolchain", "lake-manifest.json",
-                         "correspondence", "scripts"):
-                (shadow / name).symlink_to((CHECKER / name).resolve())
-            (shadow / "ArtaReader/Almanac/UnbuiltFixture.lean").write_text(
-                "import ArtaReader.Libraries\nnamespace Arta.Almanac.UnbuiltFixture\narta_chunk\nend Arta.Almanac.UnbuiltFixture\n"
-            )
-            book = root / "NeedsChunk.lean"
-            book.write_text(
-                """import ArtaReader
-import ArtaReader.Almanac.UnbuiltFixture
-
-namespace NeedsChunk
-
-arta_book
-
-Theorem trivial
-  Then 0 = 0
-Proof
-  Then 0 = 0, as desired
-    := rfl
-
-end NeedsChunk
-"""
-            )
-            result = subprocess.run(
-                [str(tool), "check", str(book), "--json"],
-                cwd=root,
-                text=True,
-                capture_output=True,
-                timeout=300,
-            )
-            self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
-            record = json.loads(result.stdout)
-            self.assertEqual(record["status"], "defective")
-            self.assertEqual(record["stages"]["frontend"], "failed")
-            self.assertTrue(
-                any(
-                    "lake build ArtaReader.Almanac.UnbuiltFixture" in r["message"]
-                    for r in record["reasons"]
-                ),
-                record["reasons"],
-            )
 
 
 class JustificationGuardPolicyTests(unittest.TestCase):
@@ -939,11 +854,12 @@ class JustificationGuardPolicyTests(unittest.TestCase):
 
         cases = {c["id"]: c for c in guard.generate_cases()}
         acc_rec = {"status": "accepted", "returncode": 0, "stages": BOOK, "reasons": []}
+        not_a_citation = {"code": "frontend", "message": "this justification's term is not a citation"}
         def_rec = {
             "status": "defective",
             "returncode": 1,
             "stages": {"frontend": "failed", "validation": "unreached", "scope": "unreached"},
-            "reasons": [{"code": "frontend", "message": "this justification's term is not a citation"}],
+            "reasons": [not_a_citation],
         }
         timeout_rec = {
             "status": "inconclusive",
@@ -1015,6 +931,22 @@ class JustificationGuardPolicyTests(unittest.TestCase):
         self.assertEqual(note, "VIOLATION")
         self.assertTrue(viols)
 
+        # A refusal at a statement period beside the justification's MUST fail, also after a number,
+        # where the reader's message leaves open whether the point is a period.
+        for message in (
+            "Delete the final period. A sentence ends by layout.",
+            "Delete the point, or write 1.0.",
+        ):
+            with self.subTest(message=message):
+                period = {"code": "frontend", "message": message}
+                period_rec = {**def_rec, "reasons": [not_a_citation, period]}
+                note, viols = guard.evaluate_case(
+                    cases["ctor_and_left_quoted_app_succ"], def_rec, period_rec
+                )
+                self.assertEqual(note, "VIOLATION")
+                self.assertEqual(len(viols), 1, viols)
+                self.assertIn("the candidate refused a statement period", viols[0])
+
     def test_evaluate_case_checks_baseline_and_candidate_exit_and_status(self) -> None:
         """Baseline and candidate exit codes must match their verdicts per README."""
         from scripts import test_justification_guard as guard
@@ -1080,19 +1012,18 @@ class JustificationGuardPolicyTests(unittest.TestCase):
                 )
 
     def test_guard_refuses_to_run_without_baseline_checker(self) -> None:
-        env = {k: v for k, v in os.environ.items() if k != "ARTA_BASELINE_CHECKER"}
+        env = {k: v for k, v in git_environment().items() if k != "ARTA_BASELINE_CHECKER"}
         for cmd in (
             [sys.executable, "-m", "unittest", "-v", "scripts.test_justification_guard"],
             [sys.executable, "-m", "scripts.test_justification_guard"],
         ):
             with self.subTest(cmd=cmd):
-                proc = subprocess.run(
+                proc = run(
                     cmd,
                     cwd=CHECKER,
                     env=env,
                     text=True,
                     capture_output=True,
-                    timeout=240,
                 )
                 self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
                 combined = proc.stdout + proc.stderr
@@ -1448,6 +1379,17 @@ class JustificationGuardPolicyTests(unittest.TestCase):
                     "returncode": 3,
                     "stages": {"frontend": "passed", "validation": "failed", "scope": "unreached", "recursion-depth-limit": "failed"},
                     "reasons": [{"code": "recursion-depth-limit", "message": "maximum recursion depth has been reached"}],
+                },
+                False,
+            ),
+            (
+                "stale_imports",
+                {
+                    "status": "inconclusive",
+                    "returncode": 3,
+                    "scope": "no verdict",
+                    "stages": {"frontend": "unreached", "validation": "unreached", "scope": "unreached"},
+                    "reasons": [{"code": "stale-imports", "message": "`A` has changed since it was built."}],
                 },
                 False,
             ),
@@ -2309,12 +2251,11 @@ class ReviewRegressionCaseTests(unittest.TestCase):
             tmp_path = Path(tmp)
             alias_path = tmp_path / "Alias.lean"
             alias_path.write_text(probes[("R2-47e649c", "Alias.lean")]["source"])
-            alias_res = subprocess.run(
+            alias_res = run(
                 ["lake", "env", "lean", str(alias_path)],
                 cwd=CHECKER,
                 text=True,
                 capture_output=True,
-                timeout=300,
             )
             self.assertEqual(alias_res.returncode, 0, alias_res.stderr + alias_res.stdout)
             self.assertIn(
@@ -2324,12 +2265,11 @@ class ReviewRegressionCaseTests(unittest.TestCase):
 
             proj_path = tmp_path / "ProjectionCount.lean"
             proj_path.write_text(probes[("R2-47e649c", "ProjectionCount.lean")]["source"])
-            proj_res = subprocess.run(
+            proj_res = run(
                 ["lake", "env", "lean", str(proj_path)],
                 cwd=CHECKER,
                 text=True,
                 capture_output=True,
-                timeout=300,
             )
             self.assertEqual(proj_res.returncode, 0, proj_res.stderr + proj_res.stdout)
             self.assertIn("permissive=false calls=0  (‹True ↔ True›).mp True.intro", proj_res.stdout)
@@ -2340,12 +2280,11 @@ class ReviewRegressionCaseTests(unittest.TestCase):
 
             branches_path = tmp_path / "Branches.lean"
             branches_path.write_text(probes[("R3-8bb71fd", "Branches.lean")]["source"])
-            branches_res = subprocess.run(
+            branches_res = run(
                 ["lake", "env", "lean", str(branches_path)],
                 cwd=CHECKER,
                 text=True,
                 capture_output=True,
-                timeout=300,
             )
             self.assertEqual(branches_res.returncode, 0, branches_res.stderr + branches_res.stdout)
             branches_lines = [line.strip() for line in branches_res.stdout.splitlines() if line.strip()]
@@ -2359,8 +2298,10 @@ class ReviewRegressionCaseTests(unittest.TestCase):
             ):
                 self.assertIn(expected_line, branches_lines, branches_res.stdout)
 
-    def test_scope_cache_case_b_reducible_class_field_pins(self) -> None:
-        """Pin Case B's four standalone runs (backward.whnf.reducibleClassField leak in scopeCache)."""
+    def test_scope_cache_case_b_follows_the_option_at_the_use(self) -> None:
+        """Case B: `backward.whnf.reducibleClassField` where an instance is used decides whether it is
+        admitted, whatever an earlier lemma of the file set it to. No book may set it, so each book is
+        refused for the option too."""
         from scripts import review_regressions as reg
 
         cases = reg.SCOPE_CACHE_CASE_B_CASES
@@ -2375,49 +2316,35 @@ class ReviewRegressionCaseTests(unittest.TestCase):
                 "scope_cache_b_warm_false",
             },
         )
-        self.assertEqual(
-            set(reg.KNOWN_SCOPE_CACHE_CASE_B_PINS.keys()),
-            {"scope_cache_b_warm_true", "scope_cache_b_warm_false"},
-        )
 
-        # Confirm that fixing Case B turns both mismatched pins red on purpose.
-        fixed_warm_true = {
+        # What v0.4.2 said of the use, each time the opposite, is refused.
+        twice = [{"code": "setup", "message": f"a text {reg.CASE_B_OPTION}"}] * 2
+        for_the_option = {
             "mode": "F",
-            "scope": "book",
-            "status": "accepted",
-            "returncode": 0,
-            "stages": BOOK,
-            "qualifications": [
-                "  FieldCheck.use_pick: uses chunk theorems Arta.Almanac.FieldFixture.usePick",
-                "  FieldCheck.use_pick: rests on class field pattern (ArtaReader.Almanac.FieldFixture)",
-            ],
-            "reasons": [],
-        }
-        errs_wt = reg.check_scope_cache_case_b_verdict(by_id["scope_cache_b_warm_true"], fixed_warm_true)
-        self.assertTrue(errs_wt, "flipping scope_cache_b_warm_true to fresh accepted must fail")
-        self.assertTrue(any("KNOWN_SCOPE_CACHE_CASE_B_PIN" in e for e in errs_wt), errs_wt)
-
-        fixed_warm_false = {
-            "mode": "F",
-            "scope": "book",
+            "scope": "book (external chunks)",
             "status": "defective",
             "returncode": 1,
             "stages": {"frontend": "failed", "validation": "unreached", "scope": "unreached"},
             "qualifications": [],
+            "reasons": twice,
+        }
+        at_the_use_too = {
+            **for_the_option,
             "reasons": [
+                *twice,
                 {
                     "code": "frontend",
-                    "message": "the justification uses `FieldData.instUsesPick`, data that holds proofs from `FieldData`, which is neither a ArtaReader book nor a chunk",
-                },
-                {
-                    "code": "scope",
-                    "message": "`FieldCheck.use_pick` uses `FieldData.instUsesPick`, data that holds proofs from `FieldData`, which is neither a ArtaReader book nor a chunk",
+                    "message": "the justification uses `FieldData.instUsesPick`, data that holds proofs from `FieldData`, which is neither an ArtaReader book nor a chunk",
                 },
             ],
         }
-        errs_wf = reg.check_scope_cache_case_b_verdict(by_id["scope_cache_b_warm_false"], fixed_warm_false)
-        self.assertTrue(errs_wf, "flipping scope_cache_b_warm_false to fresh defective must fail")
-        self.assertTrue(any("KNOWN_SCOPE_CACHE_CASE_B_PIN" in e for e in errs_wf), errs_wf)
+        for case_id, right, wrong in (
+            ("scope_cache_b_warm_true", for_the_option, at_the_use_too),
+            ("scope_cache_b_warm_false", at_the_use_too, for_the_option),
+        ):
+            with self.subTest(case=case_id):
+                self.assertEqual(reg.check_scope_cache_case_b_verdict(by_id[case_id], right), [])
+                self.assertTrue(reg.check_scope_cache_case_b_verdict(by_id[case_id], wrong))
 
         rows, errors = reg.run_scope_cache_case_b(TOOL)
         self.assertEqual(len(rows), 4)
@@ -2425,15 +2352,16 @@ class ReviewRegressionCaseTests(unittest.TestCase):
         self.assertEqual(
             [(r["id"], r["status"]) for r in rows],
             [
-                ("scope_cache_b_same_true", "accepted"),
+                ("scope_cache_b_same_true", "defective"),
                 ("scope_cache_b_warm_true", "defective"),
                 ("scope_cache_b_same_false", "defective"),
-                ("scope_cache_b_warm_false", "accepted"),
+                ("scope_cache_b_warm_false", "defective"),
             ],
         )
 
-    def test_scope_cache_case_a_import_collision_pins(self) -> None:
-        """Pin Case A's two same-process _stdin orders through the RunSolo test driver."""
+    def test_scope_cache_case_a_gives_each_book_its_own_scope(self) -> None:
+        """Case A: two books of equal counts checked in one process, as `RunSolo.lean` does, are each
+        judged by their own imports, in either order."""
         from scripts import review_regressions as reg
 
         orders = reg.SCOPE_CACHE_CASE_A_ORDERS
@@ -2443,57 +2371,47 @@ class ReviewRegressionCaseTests(unittest.TestCase):
             set(by_id.keys()),
             {"scope_cache_a_yes_then_no", "scope_cache_a_no_then_yes"},
         )
-        self.assertEqual(
-            set(reg.KNOWN_SCOPE_CACHE_CASE_A_PINS.keys()),
-            {"scope_cache_a_yes_then_no", "scope_cache_a_no_then_yes"},
-        )
 
-        # Confirm that fixing Case A turns both same-process order pins red on purpose.
-        yes_accepted = {
+        # v0.4.2 gave the second book the first one's verdict. That is refused.
+        accepted: dict[str, object] = {
             "schemaVersion": 1,
             "mode": "F",
-            "scope": "book",
-            "target": "/tmp/Yes.lean",
+            "scope": "book (external chunks)",
             "status": "accepted",
             "stages": BOOK,
             "qualifications": [
-                "  BoxCheck.use_box: uses chunk theorems Arta.Almanac.BoxBase.useBox",
-                "  BoxCheck.use_box: rests on wanted box (ArtaReader.Almanac.BoxYes)",
+                "  BoxCheck.use_box: uses external chunk theorems FixtureChunks.BoxBase.useBox",
+                "  BoxCheck.use_box: rests on wanted box (FixtureChunks.BoxYes, external chunk)",
             ],
             "reasons": [],
         }
-        no_defective = {
+        refused: dict[str, object] = {
             "schemaVersion": 1,
             "mode": "F",
-            "scope": "book",
-            "target": "/tmp/No.lean",
+            "scope": "book (external chunks)",
             "status": "defective",
             "stages": {"frontend": "failed", "validation": "unreached", "scope": "unreached"},
             "qualifications": [],
             "reasons": [
                 {
                     "code": "frontend",
-                    "message": "the justification uses `BoxData.wanted`, data that holds proofs from `BoxData`, which is neither a ArtaReader book nor a chunk",
+                    "message": "the justification uses `BoxData.wanted`, data that holds proofs from `BoxData`, which is neither an ArtaReader book nor a chunk",
                 },
                 {
                     "code": "scope",
-                    "message": "`BoxCheck.use_box` uses `BoxData.wanted`, data that holds proofs from `BoxData`, which is neither a ArtaReader book nor a chunk",
+                    "message": "`BoxCheck.use_box` uses `BoxData.wanted`, data that holds proofs from `BoxData`, which is neither an ArtaReader book nor a chunk",
                 },
             ],
         }
-        errs_yn = reg.check_scope_cache_case_a_order(
-            by_id["scope_cache_a_yes_then_no"],
-            [yes_accepted, no_defective],
+        yes, no = {"target": "/tmp/Yes.lean"}, {"target": "/tmp/No.lean"}
+        order_records: tuple[tuple[str, list[object], list[object]], ...] = (
+            ("scope_cache_a_yes_then_no", [accepted | yes, refused | no], [accepted | yes, accepted | no]),
+            ("scope_cache_a_no_then_yes", [refused | no, accepted | yes], [refused | no, refused | yes]),
         )
-        self.assertTrue(errs_yn, "flipping Yes->No second book to fresh defective must fail")
-        self.assertTrue(any("KNOWN_SCOPE_CACHE_CASE_A_PIN" in e for e in errs_yn), errs_yn)
-
-        errs_ny = reg.check_scope_cache_case_a_order(
-            by_id["scope_cache_a_no_then_yes"],
-            [no_defective, yes_accepted],
-        )
-        self.assertTrue(errs_ny, "flipping No->Yes second book to fresh accepted must fail")
-        self.assertTrue(any("KNOWN_SCOPE_CACHE_CASE_A_PIN" in e for e in errs_ny), errs_ny)
+        for order_id, right, wrong in order_records:
+            with self.subTest(order=order_id):
+                self.assertEqual(reg.check_scope_cache_case_a_order(by_id[order_id], right), [])
+                self.assertTrue(reg.check_scope_cache_case_a_order(by_id[order_id], wrong))
 
         rows, errors = reg.run_scope_cache_case_a(CHECKER)
         self.assertEqual(len(rows), 2)
@@ -2501,8 +2419,8 @@ class ReviewRegressionCaseTests(unittest.TestCase):
         self.assertEqual(
             [(r["id"], r["statuses"]) for r in rows],
             [
-                ("scope_cache_a_yes_then_no", ("accepted", "accepted")),
-                ("scope_cache_a_no_then_yes", ("defective", "defective")),
+                ("scope_cache_a_yes_then_no", ("accepted", "defective")),
+                ("scope_cache_a_no_then_yes", ("defective", "accepted")),
             ],
         )
 

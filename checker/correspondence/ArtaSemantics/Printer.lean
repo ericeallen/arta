@@ -888,6 +888,7 @@ def split : Split → List Token
     .phrase .weProveTheFollowingSimultaneouslyByInductionOn :: inducted on ++ .punct .colon ::
       claims.flatMap claimOf
   | .listed ps ob => .phrase .weConsiderTheCases :: andList formula ps ++ obligation ob
+  | .excludedMiddle p q => .phrase .weConsiderTheCases :: andList formula [p, q]
   | .statedMotive k state start last =>
     [.phrase .statedInductionOn, .name k, .phrase .proving, .formula state, .phrase .for, .name k,
       .punct .equals, .formula start, .punct .comma, .punct .ellipsis, .punct .comma, .formula last]

@@ -1,0 +1,166 @@
+# Where the checker catches an error without a look at it, `catch _`, a limit of Lean's can pass for an answer.
+# Each such place has a row here, by the declaration that it is in, and `python3 -m unittest scripts.test_caught_errors`
+# compares the rows with the source: a new place fails there until it has one. The placement says what a limit does:
+#   refuses   It can only refuse a text, or stop the check. The refusal does not say yet that it was a limit.
+#   none      No verdict rests on what is caught there, or no limit reaches it.
+#   mended    It could lead to acceptance. An error that says that there is no answer is now thrown again
+#             (`Unanswered.rethrow`, `Unanswered.trial?`). ArtaReader/LimitControls.lean holds the check to that,
+#             except where the row says that no limit reaches the place today.
+# `catch _` in Lean's own monads lets a limit through that is thrown as itself. It takes one that Lean has put into an
+# error of another kind, as where a search for an instance stopped, and what the checker throws itself. "No limit
+# reaches it" says that neither can come from there. The table has nothing on controls and tests, or on `<|>`. A `catch`
+# that gives the error a name has a row only where it was found to pass over a limit, and was mended.
+# File, relative to checker/	Declaration	Places	Placement	What a limit does there
+ArtaCli.lean	ImportCycle.message	1	none	a message leaves out the path of a file
+ArtaCli.lean	authoritativeCheckerLib	1	refuses	the installation is not found, and the command ends
+ArtaCli.lean	captureCitationTargets	2	none	a citation on the printed page has no link
+ArtaCli.lean	importCycle?	1	refuses	a cycle of imports is not named, and the import that closes it fails in Lean
+ArtaCli.lean	outputWithin	1	none	a program that has ended already is not stopped
+ArtaCli/Project.lean	Source.read	1	none	no limit reaches it: Lean parses the header of a file
+ArtaCli/RenderDocument.lean	chaptersCommand	1	none	a file that cannot be read has no chapters to list
+ArtaCli/RenderDocument.lean	renderDocumentCommand	1	none	a page does not name its module
+ArtaCli/RenderDocument.lean	verifyDigestsCommand	1	refuses	a file that cannot be read counts as changed
+ArtaCli/RenderDocument.lean	writeDocumentExclusive	4	none	where a page may be written; a file that is there is never written over
+ArtaCore/Input/DeclarationContext.lean	closeReadersIO	1	none	a reader that has ended already is not stopped
+ArtaCore/Input/DeclarationContext.lean	send	1	refuses	a reader that has ended gives no answer, and the check stops
+ArtaCore/Input/DeclarationContext.lean	send	1	none	a reader that has ended already is not stopped
+ArtaCore/Input/GenericInduction.lean	freshPatternName	1	none	no limit reaches it: Lean looks up a name
+ArtaCore/Input/Heading.lean	headingTelescope	1	refuses	the heading's variables keep names that the proof cannot write
+ArtaCore/Input/NativeHeading.lean	readName	1	none	nothing asks yet whether a name has a type (`HeadingClosure.nameOfType`)
+ArtaCore/Input/NativeParts.lean	elaborated?	1	refuses	a heading's formula is not read, so it names no part
+ArtaCore/Input/NativeParts.lean	screenedFormula?	1	refuses	a heading's formula is not read, so it names no part
+ArtaCore/Input/Run.lean	recordCandidateUniverses	1	none	it only makes a record, which the check reads by itself
+ArtaReader/Assertions.lean	dependencyView	1	none	no limit reaches it: the rule of a case analysis is read from its type
+ArtaReader/Assertions.lean	knownByStructure?	2	refuses	a fact that an instance or a field gives is not known, and the text has to prove it
+ArtaReader/Assertions.lean	usesCitation	1	refuses	the proof does not count as using the result that the text cites
+ArtaReader/Assertions.lean	usesTerm	1	refuses	the proof does not count as using the term that the text cites
+ArtaReader/Bounds.lean	explainingUnbound	1	none	each error is thrown again, one about the bound's variable in other words
+ArtaReader/Cases.lean	computationPatternNames?	1	mended	a case did not count as naming a branch by its value, and another could take the branch
+ArtaReader/Cases.lean	patternNames?	1	mended	a case did not count as naming a branch by its value, and another could take the branch
+ArtaReader/Cases.lean	patternVariables	1	none	no limit reaches it: Lean looks up a name
+ArtaReader/Certify/Discharge.lean	fits	1	refuses	a proof that was found does not count as one of the claim
+ArtaReader/Certify/Discharge.lean	shown	1	none	a message prints a term another way
+ArtaReader/Certify/Extract.lean	walkBranch	2	refuses	a case's induction hypotheses are not found, and what is made without them is not the proof's
+ArtaReader/Certify/Extract.lean	walkSplit	2	refuses	a rule's cases or values are not found, and what is made without them is not the proof's
+ArtaReader/Certify/Formulas.lean	check	1	refuses	a word that labels an axiom resolves to nothing
+ArtaReader/Certify/Formulas.lean	elaborate	1	refuses	a choice's formula is read without its reason's type, and compared with the proof's
+ArtaReader/Certify/Measure.lean	measure	1	none	a report on a proof's size leaves it out
+ArtaReader/Certify/SentenceParts.lean	withClauseTerms	1	none	the printed page shows a clause without its terms
+ArtaReader/Certify/Slots.lean	boundAsType	1	mended	a bound that is a type counted as a set
+ArtaReader/Certify/Slots.lean	elaborate	1	none	no limit reaches it: nothing gives a formula the place of a multiplier now
+ArtaReader/Certify/Slots.lean	implicitFor	1	refuses	a word that labels an axiom resolves to nothing
+ArtaReader/CitedCheck.lean	nonstandardAxioms	1	mended	a cited result whose instance rests on an axiom was not reported
+ArtaReader/Claims.lean	directContradiction	1	refuses	a contradiction is not found
+ArtaReader/Claims.lean	equationsClash?	1	refuses	a contradiction is not found
+ArtaReader/Claims.lean	groupType?	1	refuses	the names of a range have no type, and the claim does not elaborate
+ArtaReader/Claims.lean	refuteByHypothesis?	1	refuses	a contradiction is not found
+ArtaReader/Definitions.lean	declareDependentOperator	1	none	only whether Lean compiles the declaration, to run it
+ArtaReader/Definitions.lean	declareInstance	1	none	only whether Lean compiles the declaration, to run it
+ArtaReader/Definitions.lean	declareOperandAdapter	1	none	only whether Lean compiles the declaration, to run it
+ArtaReader/Definitions.lean	elabRecursion	1	none	no limit reaches it: Lean looks up a name
+ArtaReader/Definitions.lean	refuseDefined	1	mended	a definition of what has a value already was not refused
+ArtaReader/Definitions.lean	refuseDefined	1	none	no limit reaches it: Lean parses the left side
+ArtaReader/Discharge.lean	citedApplications	2	none	a draft of a justification has fewer proposals
+ArtaReader/Discharge.lean	foldingClosers	1	none	a draft of a justification has fewer proposals
+ArtaReader/Discharge.lean	instantiations	1	none	a draft of a justification has fewer proposals
+ArtaReader/Discharge.lean	meets	1	none	a draft of a justification has fewer proposals
+ArtaReader/Ellipsis.lean	checkLeading	1	refuses	a term outside the list does not count as outside, and has to equal the general one
+ArtaReader/Ellipsis.lean	natural?	1	mended	an index that is a number counted as none, and the list was read another way
+ArtaReader/FunctionConstruction.lean	functionConstruction	1	refuses	a constructor is passed over; another one still has to build the type
+ArtaReader/Identifications.lean	derive?	1	refuses	a consequence of an identification is not declared
+ArtaReader/Identifications.lean	elabAdoptIdentification	1	mended	one of two theorems that show an identification was taken as the only one
+ArtaReader/JunkValues.lean	hasInstance	1	mended	an operation counted as one without a zero or an order, and its junk value was not reported
+ArtaReader/Libraries.lean	resolveOLean?	1	refuses	a compiled file is not found, and nothing says that it is the library's
+ArtaReader/Meaning.lean	SharedLetter.message	1	none	a message leaves out what a letter stands for
+ArtaReader/Names.lean	isFact	1	none	no limit reaches it: the sort of a type is found without a search for an instance
+ArtaReader/Notation.lean	argumentNeedsCoercion	1	mended	an argument that needs a coercion counted as one that needs none, and no adopted convention was tried
+ArtaReader/Notation.lean	elabMembershipOfType	1	mended	membership that Lean reads was read as membership in a type, which always holds
+ArtaReader/Notation.lean	elabMembershipOfType	1	refuses	membership in a type is not read
+ArtaReader/Notation.lean	elabTypeAsSet	1	mended	a name that is a set was read as the whole set of a type
+ArtaReader/Notation.lean	elabTypeAsSet	1	refuses	a type is not read as the set of its elements
+ArtaReader/Notation.lean	readParenthesizedApplication	2	mended	an application had an adopted convention's reading in place of Lean's, or of another convention's
+ArtaReader/Notation.lean	relationAttempt?	1	mended	a relation had another reading than the first that applies
+ArtaReader/Notation.lean	relationCarrier?	1	mended	a type beside a relation counted as no type
+ArtaReader/Opaque.lean	givesData?	2	refuses	an argument of a reason does not count as a value, and is refused as a proof inside it
+ArtaReader/Opaque.lean	headType?	1	none	no limit reaches it: Lean looks up a name
+ArtaReader/Opaque.lean	resolve	1	refuses	an argument of a reason does not count as a value, and is refused as a proof inside it
+ArtaReader/Opaque.lean	resolve	1	mended	a rule that takes a proof apart did not count as one inside a reason
+ArtaReader/Opaque.lean	resolveHead?	1	none	no limit reaches it: Lean looks up a name
+ArtaReader/Opaque.lean	resolveHead?	1	mended	a rule that takes a proof apart did not count as one inside a reason
+ArtaReader/Opaque.lean	withCheckedConstructorArguments	1	none	no limit reaches it: the sort of a type is found without a search for an instance
+ArtaReader/Operations.lean	deriveDeclared	1	mended	an operation on both sides was read of another declaration than the first that applies
+ArtaReader/Operations.lean	takingBothSides	3	refuses	a result that takes an operation of both sides is passed over
+ArtaReader/Oracle.lean	firstAttempt	1	none	the attempts are made in their usual order
+ArtaReader/Oracle.lean	focusOn	1	none	no limit reaches it: a fact that another needs stays in the context
+ArtaReader/Oracle.lean	namedAttempts	1	refuses	an attempt sees a goal with its names not replaced, and finds less
+ArtaReader/Preamble.lean	decide	1	mended	ranges that are types counted as sets
+ArtaReader/Preamble.lean	decide	1	refuses	variables keep how they are passed, and the statement is then elaborated whole
+ArtaReader/Preamble.lean	isKnown	1	none	a message proposes another way to write a variable
+ArtaReader/Preamble.lean	isType	1	mended	a range that is a type counted as a set
+ArtaReader/Preamble.lean	typeReadings	2	mended	the ranges after a sentence that stopped counted as sets
+ArtaReader/Preamble.lean	unconstrainedSubjectType?	1	mended	a phrase that supposes nothing became a premise of the statement
+ArtaReader/PremiseNames.lean	remainingPremise?	1	mended	a rule whose instance was not found counted as one that applies
+ArtaReader/Prerequisites.lean	unconfinedRefusals	1	refuses	a step that failed already is refused without the results that it would need
+ArtaReader/ProofArguments.lean	declareWrapper	1	none	only whether Lean compiles the declaration, to run it
+ArtaReader/ProofArguments.lean	evalFillProof	2	refuses	a proof that a formula needs is not found
+ArtaReader/ProofParts.lean	fromRule?	1	refuses	a rule is not applied, and the statement has no parts by it
+ArtaReader/ProofParts.lean	select	1	refuses	a heading's formula is not read, so it names no part
+ArtaReader/RealizeCases.lean	casesPrincipleFor	1	refuses	a definition has no cases, and what takes it apart is refused
+ArtaReader/RealizeCases.lean	elabRealizeCases	1	refuses	a definition has no cases, and the command is refused
+ArtaReader/RealizeCases.lean	realizeCasesOf	1	refuses	a definition has no cases, and what takes it apart is refused
+ArtaReader/Relativize.lean	axiomTypes	1	refuses	an axiom keeps a proof that is not found, and is refused
+ArtaReader/Setup.lean	reducibleRefusals	1	none	no limit reaches it: Lean looks up a name
+ArtaReader/Setup.lean	stoppedRefusal	1	none	a message says less of what a command does
+ArtaReader/SpellingData.lean	Elaborated.expectsType	1	none	no limit reaches it: the sort of a type is found without a search for an instance
+ArtaReader/SpellingData.lean	Elaborated.isProposition	1	none	no limit reaches it: the sort of a type is found without a search for an instance
+ArtaReader/Standing.lean	standingParameters	1	refuses	variables stay explicit, and what uses them does not elaborate
+ArtaReader/Standing.lean	suppressFixed	1	refuses	a declaration is refused as one of other variables
+ArtaReader/Standing.lean	withDeterminedParameters	2	refuses	a definition lacks an instance, and does not elaborate
+ArtaReader/StatementCheck.lean	determines	1	refuses	a variable of the Lean setup counts as one that the statement does not determine
+ArtaReader/StatementCheck.lean	rangeType?	1	mended	a range that is a type counted as a set, in both readings of the statement
+ArtaReader/Statements.lean	CitedFacts.ofResults	1	mended	a cited convention counted as none; no limit reaches it today
+ArtaReader/Statements.lean	castNormalized	1	mended	a condition was not put in the form that a result has; alone it only refuses
+ArtaReader/Statements.lean	checkApplied	1	mended	an operation counted as one without a junk value
+ArtaReader/Statements.lean	closers	1	mended	a closing tactic had fewer results to use; no limit reaches it today
+ArtaReader/Statements.lean	degenerateClosure	1	mended	a statement counted as one that no degenerate witness proves
+ArtaReader/Statements.lean	isDefiningEquation	1	mended	a convention counted as no defining equation; alone it only refuses
+ArtaReader/Statements.lean	readFindings	1	none	a message does not print an error
+ArtaReader/Structure.lean	backwardPremises	2	refuses	an equivalence is not applied to the goal
+ArtaReader/Structure.lean	chooseWitnesses	1	none	no limit reaches it: a fact that another needs stays in the context
+ArtaReader/Structure.lean	conditionOfFormula?	1	refuses	a supposition counts as none of the conditions
+ArtaReader/Structure.lean	dischargeIfHolds	1	refuses	a step is not proved, and another way to prove it is tried
+ArtaReader/Structure.lean	elabBackwardSuffices	1	none	a draft of a justification has fewer proposals
+ArtaReader/Structure.lean	elabComputationCase	1	mended	a case of a computation counted as another branch's
+ArtaReader/Structure.lean	elabTake	1	refuses	a unique witness is taken as a plain one, which the goal does not take
+ArtaReader/Structure.lean	elaboratesAt	1	none	a draft of a justification has fewer proposals
+ArtaReader/Structure.lean	elaboratesToType	2	mended	a range that is a type counted as a set
+ArtaReader/Structure.lean	goalStatesWholeSetMembership	1	refuses	a variable is not introduced as an element of its type
+ArtaReader/Structure.lean	induceParts	1	refuses	a judgment counts as one of no mutual induction
+ArtaReader/Structure.lean	introElement	1	refuses	a variable is not introduced
+ArtaReader/Structure.lean	introduceSuchThat	1	refuses	a supposition counts as another than the goal's
+ArtaReader/Structure.lean	introducesPremise	1	refuses	a supposition counts as another than the goal's
+ArtaReader/Structure.lean	isProposition	1	mended	a proposition in a `Let` counted as a type, and the hidden supposition was not refused
+ArtaReader/Structure.lean	isType	1	refuses	a type counts as none
+ArtaReader/Structure.lean	justificationExistential?	1	refuses	a choice's formula is read without its reason's type
+ArtaReader/Structure.lean	namesBranch	2	none	a message proposes another case
+ArtaReader/Structure.lean	patternTypes	1	mended	a case that two types have counted as one type's
+ArtaReader/Structure.lean	pointwise?	1	refuses	an equation of functions is not proved at each point
+ArtaReader/Structure.lean	quietly	1	refuses	several substitutions are not proved together, and each is tried alone
+ArtaReader/Structure.lean	reduceToClaim	1	refuses	a claim counts as none that states what the step needs
+ArtaReader/Structure.lean	refuseHoleWitness	1	refuses	a hole is refused without the witness that would fill it
+ArtaReader/Structure.lean	statesDisjunct	1	refuses	a case counts as none of the disjunction's
+ArtaReader/Structure.lean	unfoldedDefinition	1	refuses	a name counts as none of a definition
+ArtaReader/Structures.lean	WithItem.equation?	1	none	no limit reaches it: Lean parses a pattern
+ArtaReader/Structures.lean	declareInstance	2	none	whether Lean compiles the instance, to run it; and no limit reaches the reading of a pattern
+ArtaReader/Structures.lean	extendedClass	1	mended	an operation's notation counted as another class's
+ArtaReader/Structures.lean	readDatum	1	none	no limit reaches it: a pattern is read without Lean's elaborator
+ArtaReader/Structures.lean	writeOperation	1	refuses	an axiom keeps an operation as the library writes it, and is refused where it differs
+ArtaReader/Theorems.lean	refuseProofsInStatement	1	mended	a proof written in a statement was not refused
+ArtaReader/Theorems.lean	sectionVariablesUsed	1	refuses	a theorem is declared without its standing suppositions, which claims more
+ArtaReader/Theorems.lean	synthesizedWithout	1	none	a theorem keeps an instance that the others give, and says the same
+ArtaReader/Validate.lean	checkLinkSince	1	refuses	a link does not count as using its reason
+ArtaReader/Validate.lean	computationItemFor	2	mended	a case of a computation counted as another branch's
+ArtaReader/Validate.lean	splitsProposition	1	refuses	a split on a proposition is read as one on a disjunction, which the proof does not have
+ArtaReader/Validate.lean	walkDisjunction	1	refuses	a case counts as none of the disjunction's
+ArtaReader/Validate.lean	walkSimultaneousCases	1	mended	a case that two judgments have counted as one's
+ArtaReader/Words.lean	resolvedReason?	1	refuses	a reason's equations are not found, and the proof does not count as using them

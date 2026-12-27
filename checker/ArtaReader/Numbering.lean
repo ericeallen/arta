@@ -1,4 +1,4 @@
-import Lean
+import ArtaReader.DeclarationNames
 
 /-!
 # Numbered results
@@ -78,26 +78,36 @@ structure Entry where
   name : Name
   deriving Inhabited
 
-initialize extension : SimpleScopedEnvExtension Entry (Std.HashMap String Name) ←
+/-- The results in scope by their numbers: several where two chapters, or two books, give one number. -/
+initialize extension : SimpleScopedEnvExtension Entry (Std.HashMap String (Array Name)) ←
   registerSimpleScopedEnvExtension {
-    addEntry := fun numbers entry => numbers.insert entry.number entry.name
+    addEntry := fun numbers entry => numbers.alter entry.number fun names? =>
+      let names := names?.getD #[]
+      some (if names.contains entry.name then names else names.push entry.name)
     initial := {}
   }
 
+/-- The results in scope that are numbered `number`. -/
+def numbered (env : Environment) (number : String) : Array Name :=
+  (extension.getState env).getD number #[]
+
 /-- `@[ref 3.21]`: the book whose namespace this is cites the result as 3.21. -/
 syntax (name := ref) &"ref" bookNumber : attr
+
+/-- The reference number written in a `@[ref ...]` attribute node. -/
+def refAttrNumber? (stx : Syntax) : Option String :=
+  if stx.isOfKind ``ref && stx.getNumArgs ≥ 2 then numberText? stx[1] else none
 
 initialize registerBuiltinAttribute {
   name := `ref
   descr := "the reference the book whose namespace this is cites a result by"
   add := fun decl stx _ => do
-    let some number := numberText? stx[1]
+    let some number := refAttrNumber? stx
       | throwErrorAt stx "a result's reference is written as the book writes it, such as 3.21"
     if (← getCurrNamespace).isAnonymous then
       throwError "give a result its reference in the book's namespace"
-    if let some other := (extension.getState (← getEnv)).get? number then
-      unless other == decl do
-        throwError "{number} already refers to `{.ofConstName other}`"
+    if let some other := (numbered (← getEnv) number).find? (· != decl) then
+      throwError "{number} already refers to `{.ofConstName other}`"
     -- The number belongs to the book, whatever the attribute's kind.
     extension.add { number, name := decl } .scoped
 }
@@ -129,9 +139,16 @@ def addGeneratedEquations {m : Type → Type} [Monad m] [MonadEnv m] (definition
 def generatedEquations (env : Environment) (definition : Name) : Array Name :=
   ((generatedEquationsExtension.getState env).find? definition).getD #[]
 
-/-- The result a book in scope numbers `number`. -/
-def resolve? (number : String) : CoreM (Option Name) :=
-  return (extension.getState (← getEnv)).get? number
+/-- The result a book in scope numbers `number`. Where two have the number, it says neither: the
+text names the one it means. -/
+def resolve? (number : String) : CoreM (Option Name) := do
+  match numbered (← getEnv) number with
+  | #[] => return none
+  | #[name] => return some name
+  | names =>
+    throwError "{number} is the number of {names.size} results here: \
+      {MessageData.joinSep (names.toList.map fun name => m!"`{privateToUserName name}`") ", "}. Cite the one \
+      meant by its name, or open only its chapter"
 
 /-! ## Labels a statement declares (G4)
 
@@ -517,7 +534,7 @@ partial def labelCitation? (citation : Syntax) : MetaM (Option (Array Syntax)) :
       if ← namesSomething (.mkSimple w) then return some #[mkIdentFrom citation (.mkSimple w)]
     -- An application in parentheses, `(h x)`, whose head names something.
     if let some app ← wordsApplication? citation ws then return some #[app]
-    if let some proj ← axiomCited? citation ws then return some #[mkIdentFrom citation proj]
+    if let some proj ← axiomCited? citation ws then return some #[DeclarationNames.fixedTo proj citation]
     if let [w] := ws then
       if w.length == 1 && w.front.isLower then
         throwErrorAt citation m!"no part ({w}) has been proved, and the statement declares no \
@@ -525,7 +542,7 @@ partial def labelCitation? (citation : Syntax) : MetaM (Option (Array Syntax)) :
     throwErrorAt citation m!"no item of the statement and no axiom of a structure in scope is \
       labelled {labelSpelling ws}"
   | `Arta.crossCited =>
-    if let some decl ← numberedPartName? citation then return some #[mkIdentFrom citation decl]
+    if let some decl ← numberedPartName? citation then return some #[DeclarationNames.fixedTo decl citation]
     let reference := if citation[0].isIdent then citation[0].getId.toString
       else (citation[0].isLit? scientificLitKind).getD ""
     let some label := citation.getArgs.find? (·.getKind == `Arta.label) | return none
@@ -538,7 +555,7 @@ partial def labelCitation? (citation : Syntax) : MetaM (Option (Array Syntax)) :
     unless (s.indexOf? ws).isSome do
       throwErrorAt label m!"{reference} labels its items \
         {", ".intercalate (s.labels.toList.map labelSpelling)}, and none is {labelSpelling ws}"
-    return some #[mkIdentFrom citation decl]
+    return some #[DeclarationNames.fixedTo decl citation]
   | _ =>
     let some ws := citedWords? citation | return none
     -- A label the statement declares, written as its words.
@@ -549,7 +566,7 @@ partial def labelCitation? (citation : Syntax) : MetaM (Option (Array Syntax)) :
       if let [w] := ws then
         if ← namesSomething (.mkSimple w) then return none
       else return none
-    if let some proj ← axiomCited? citation ws then return some #[mkIdentFrom citation proj]
+    if let some proj ← axiomCited? citation ws then return some #[DeclarationNames.fixedTo proj citation]
     if citation.getKind == `Arta.IdentSlot.wordLabel then
       throwErrorAt citation m!"no item of the statement and no axiom of a structure in scope is \
         labelled {labelSpelling ws}"
@@ -584,8 +601,8 @@ where
     -- A display the proof has numbered, `(2.29) Then v = …`, before a result of the book.
     if ((← getLCtx).findFromUserName? (.mkSimple number)).isSome then
       return mkIdent (.mkSimple number)
-    let some name ← resolve? number
+    let some name ← withRef citation <| resolve? number
       | throwErrorAt citation "no book in scope numbers a result {number}"
-    return mkIdent name
+    return DeclarationNames.fixedTo name
 
 end Arta.Numbering

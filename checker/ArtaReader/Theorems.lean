@@ -37,7 +37,8 @@ still elaborates asynchronously.
 
 The older heading, `Theorem 5.55 name (params) : type` followed by `Proof` or `:= value`
 (`numberedTheorem`), is an ordinary Lean signature under a number, and expands to the theorem it
-declares.
+declares. Lean's grammar can take sentences such as `Let n : Nat` and `Then n = n` for binders and a
+type; a text that both forms read to the same end is the heading above.
 
 Every command that carries a ArtaReader proof is read through one lowering, `Theorems.lower`:
 the elaborator, the validator, the certifier and the reader find a theorem's name and proof
@@ -48,13 +49,17 @@ namespace Arta.Theorems
 
 open Lean Parser Elab
 
-/-- The same block parser as `by`, with its original source positions. -/
+/-- The same block parser as `by`, with its original source positions. A part's heading decides that
+the proof is in parts, so that a fault in a part is reported where it is. The proof ends with its last
+sentence: what Lean takes after a value, a `where` with helpers of its own among it, is no part of
+the text, and is refused there. -/
 def proof := leading_parser
-  (atomic (node ``Lean.Parser.Term.byTactic
+  (atomic (lookahead ProofParts.heading) >> node ``Lean.Parser.Term.byTactic
     (pushNone >> node ``Lean.Parser.Tactic.tacticSeq1Indented
-      (node nullKind ProofParts.blocks))) <|>
+      (node nullKind ProofParts.blocks)) <|>
    node ``Lean.Parser.Term.byTactic (nonReservedSymbol "Proof" >> Tactic.tacticSeqIndentGt)) >>
-  Parser.Termination.suffix >> optional Parser.Term.whereDecls
+  notFollowedBy (symbol "where" <|> symbol "termination_by" <|> symbol "decreasing_by")
+    "`where`, `termination_by` or `decreasing_by`: an Arta proof ends with its last sentence"
 
 /-- Anchor a declaration's indentation at its line's first token, including an outer wrapper,
 while preserving any narrower margin already carried on that line in `c.savedPos?` (such as a
@@ -63,8 +68,12 @@ def withLineIndent : Parser → Parser := withFn fun f c s =>
   Layout.withSavedPosFn (Layout.lineMarginPos c s.pos) f c s
 
 /-- A book's reference precedes the Lean name; all ordinary declaration modifiers and
-theorem signatures remain available. `Theorem` and `Proof` are not reserved identifiers. -/
-@[command_parser] def numberedTheorem := leading_parser
+theorem signatures remain available. `Theorem` and `Proof` are not reserved identifiers.
+
+Its priority is low, so that a text which `resultHeading` reads to the same end has that one reading. With
+two, the command would be a `choice`, whose kind no rule on a heading asks for: the rule on a formula's
+letters would pass over it, and a page would show it as code. -/
+@[command_parser low] def numberedTheorem := leading_parser
   withLineIndent (Parser.Command.declModifiers false >>
   nonReservedSymbol "Theorem" (includeIdent := true) >> Numbering.bookNumber >>
   Parser.Command.declId >> ppIndent Parser.Command.declSig >> (Parser.Command.declVal <|> proof))
@@ -83,6 +92,14 @@ declare_syntax_cat arta_definition_body (behavior := both)
 /-- A statement: its preamble, `Let` and `Suppose` sentences and noted facts, then its conclusion. -/
 syntax (name := statement) (ppLine arta_preamble_sentence)* ppLine arta_conclusion :
   arta_heading_body
+
+/-- What follows a result's heading, read for every form: no number in it ends with a bare point. -/
+@[run_parser_attribute_hooks] def headingBody : Parser :=
+  Preamble.withoutBareDecimal (categoryParser `arta_heading_body 0)
+
+/-- What follows a definition's heading, read so too. -/
+@[run_parser_attribute_hooks] def definitionBody : Parser :=
+  Preamble.withoutBareDecimal (categoryParser `arta_definition_body 0)
 
 /-- The kinds of heading. -/
 inductive HeadingKind where
@@ -170,7 +187,7 @@ justification `:= j` on the lines after it: the fact fills the proof arguments o
 after it and is no parameter.
 -/
 @[command_parser] def resultHeading := leading_parser
-  withLineIndent (resultPrefix >> categoryParser `arta_heading_body 0 >> optional proof)
+  withLineIndent (resultPrefix >> headingBody >> optional proof)
 
 /-- A definition under its heading, as a result's: `Definition`, an optional number, the Lean
 name, an optional title, then its defining sentence, and for some forms a proof. -/
@@ -178,7 +195,7 @@ name, an optional title, then its defining sentence, and for some forms a proof.
   withLineIndent (Parser.Command.declModifiers false >>
   nonReservedSymbol HeadingKind.definition.word (includeIdent := true) >>
   optional Numbering.bookNumber >> Parser.Command.declId >> optional title >>
-  categoryParser `arta_definition_body 0 >> optional proof)
+  definitionBody >> optional proof)
 
 /-- A heading's parts. -/
 structure Heading where
@@ -192,8 +209,7 @@ structure Heading where
   declId : Syntax
   title? : Option Syntax
   body : Syntax
-  /-- The `Proof` block: a `byTactic` node whose first atom is `Proof`, then the termination
-  suffix and `where` declarations. -/
+  /-- The `Proof` block, of the kind `proof`: a `byTactic` node whose first atom is `Proof`. -/
   proof? : Option Syntax
   deriving Inhabited
 
@@ -215,6 +231,118 @@ def Heading.ofSyntax? (stx : Syntax) : Option Heading := do
   let title? := stx[4].getOptional?
   let proof? := stx[6].getOptional?
   return ⟨stx, stx[0], kind, word, number?, stx[3], title?, stx[5], proof?⟩
+
+/-- A heading's first line as its text writes it: the kind, the number, the name and the title. -/
+def Heading.firstLine (h : Heading) : String :=
+  " ".intercalate <| [h.kind.word] ++ (h.number?.bind Numbering.numberText?).toList ++
+    [h.name.getId.eraseMacroScopes.toString] ++ (h.title?.map (·.getAtomVal)).toList
+
+/-- The optional `(docComment?, attributes?)` children of a `declModifiers` node. -/
+def modifierParts (modifiers : Syntax) : Option Syntax × Option Syntax :=
+  if modifiers.getNumArgs ≥ 2 then
+    (modifiers[0].getOptional?, modifiers[1].getOptional?)
+  else (none, none)
+
+/-- Each inner attribute syntax node inside a `declModifiers`'s `@[...]` block. -/
+def attributeItems (modifiers : Syntax) : Array Syntax := Id.run do
+  let (_, attrs?) := modifierParts modifiers
+  let some attrsNode := attrs? | return #[]
+  if attrsNode.getNumArgs < 2 then return #[]
+  let mut out : Array Syntax := #[]
+  for inst in attrsNode[1].getSepArgs do
+    if inst.isOfKind ``Lean.Parser.Term.attrInstance && inst.getNumArgs ≥ 2 then
+      out := out.push inst[1]
+  return out
+
+/-- Parts of a `numberedTheorem` command (`Theorem 5.55 name (params) : type ...`). -/
+structure NumberedTheoremParts where
+  modifiers : Syntax
+  word : Syntax
+  number : Syntax
+  declId : Syntax
+  name : Syntax
+  declSig : Syntax
+  value : Syntax
+  deriving Inhabited
+
+/-- Destructure a `numberedTheorem` command into its grammar parts. -/
+def numberedTheoremParts? (cmd : Syntax) : Option NumberedTheoremParts := do
+  guard (cmd.isOfKind ``numberedTheorem && cmd.getNumArgs ≥ 6)
+  let declId := cmd[3]
+  let name := if declId.getNumArgs > 0 then declId[0] else declId
+  return {
+    modifiers := cmd[0]
+    word := cmd[1]
+    number := cmd[2]
+    declId
+    name
+    declSig := cmd[4]
+    value := cmd[5]
+  }
+
+/-- The `(preambleSentences, conclusion)` children of an `Arta.Theorems.statement` node. -/
+def statementParts? (body : Syntax) : Option (Array Syntax × Syntax) :=
+  if body.isOfKind ``statement && body.getNumArgs ≥ 2 then
+    some (body[0].getArgs, body[1])
+  else none
+
+/-- Parts of a `proof` (`Arta.Theorems.proof`) or `declValSimple` (`:= ...`) node. -/
+structure ProofSyntaxParts where
+  /-- `(proofKeyword, tacticSeq)` when the proof body is a `Lean.Parser.Term.byTactic` node. -/
+  byTactic? : Option (Syntax × Syntax)
+  /-- Raw proof body (`proof[0]` or `declValSimple[1]`). -/
+  rawBody : Syntax
+  /-- The `Termination.suffix` node, which an Arta proof has not. -/
+  terminationSuffix : Syntax := mkNullNode
+  /-- The `whereDecls` node, which an Arta proof has not. -/
+  whereDecls : Syntax := mkNullNode
+  deriving Inhabited
+
+/-- Destructure an `Arta.Theorems.proof` or `Lean.Parser.Command.declValSimple` node. -/
+def proofSyntaxParts? (proof : Syntax) : Option ProofSyntaxParts :=
+  if proof.isOfKind ``proof && proof.getNumArgs ≥ 1 then
+    let body := proof[0]
+    let byTactic? :=
+      if body.isOfKind ``Lean.Parser.Term.byTactic && body.getNumArgs ≥ 2 then
+        some (body[0], body[1])
+      else none
+    some { byTactic?, rawBody := body }
+  else if proof.isOfKind ``Lean.Parser.Command.declValSimple && proof.getNumArgs ≥ 4 then
+    let body := proof[1]
+    let byTactic? :=
+      if body.isOfKind ``Lean.Parser.Term.byTactic && body.getNumArgs ≥ 2 then
+        some (body[0], body[1])
+      else none
+    some { byTactic?, rawBody := body, terminationSuffix := proof[2], whereDecls := proof[3] }
+  else none
+
+/-- Preamble variable names decided during elaboration (`Preamble.decide`), recorded in the
+command's info tree so downstream consumers use what elaboration recorded. -/
+structure RecordedPreamble where
+  body : Syntax
+  varNames : Array Name
+  deriving Inhabited, TypeName
+
+/-- Record decided preamble variable names in the current command's info tree. -/
+def recordPreamble (body : Syntax) (parameters : Array Preamble.Parameter) :
+    Command.CommandElabM Unit := do
+  let mut varNames : Array Name := #[]
+  for p in parameters do
+    if p.isVariable then
+      let nm := p.name.getId.eraseMacroScopes
+      unless varNames.contains nm do varNames := varNames.push nm
+  pushInfoLeaf (.ofCustomInfo { stx := body, value := Dynamic.mk ({ body, varNames } : RecordedPreamble) })
+
+/-- Read all `RecordedPreamble` entries recorded during command elaboration. -/
+def recordedPreambles (trees : PersistentArray InfoTree) : Array RecordedPreamble :=
+  trees.foldl (init := #[]) fun found tree =>
+    tree.foldInfo (init := found) fun _ info found =>
+      match info with
+      | .ofCustomInfo custom =>
+        match custom.value.get? RecordedPreamble with
+        | some rec_ => found.push rec_
+        | none => found
+      | _ => found
 
 /-- Whether this is a declaration whose proof belongs to its own source scope. -/
 def isDeclaration (cmd : Syntax) : Bool :=
@@ -245,8 +373,8 @@ def withReference (modifiers : Syntax) (number : Syntax) : Syntax :=
 cites (`Preamble.conventionConclusion`), placed at the words that name them, where an unknown name
 is reported. -/
 def withConventions (modifiers : Syntax) (body : Syntax) : Syntax := Id.run do
-  unless body.isOfKind ``statement do return modifiers
-  let some (ref, names) := Preamble.citedConventions? body[1] | return modifiers
+  let some (_, conclusion) := statementParts? body | return modifiers
+  let some (ref, names) := Preamble.citedConventions? conclusion | return modifiers
   let info := SourceInfo.fromRef ref
   names.foldl (init := modifiers) fun modifiers name =>
     withAttribute modifiers (mkNode ``Arta.Junk.junkConventionAttr
@@ -257,9 +385,9 @@ source ranges, `Proof` read as `by`. A proof in parts has no word to read so: it
 its first heading is, since one without a position sends what is reported at the proof to the
 file's first line. -/
 def proofValue (proof : Syntax) : Syntax :=
-  let block := proof[0]
-  let block := block.setArg 0 (Syntax.atom block.getHeadInfo "by")
-  mkNode ``Lean.Parser.Command.declValSimple #[mkAtom ":=", block, proof[1], proof[2]]
+  let block := proof[0].setArg 0 (Syntax.atom proof[0].getHeadInfo "by")
+  mkNode ``Lean.Parser.Command.declValSimple #[mkAtom ":=", block,
+    mkNode ``Lean.Parser.Termination.suffix #[mkNullNode, mkNullNode], mkNullNode]
 
 /-- Attach the heading's span to the declaration nodes, without changing any authored
 token. Lean reconstructs builtin ranges from the modifiers and inner declaration, discarding
@@ -274,12 +402,11 @@ def declarationWithSource (source modifiers decl : Syntax) : Syntax :=
 /-- Read a numbered heading as the ordinary declaration it declares. The original proof's
 children are reused, including every sentence and justification's source range. -/
 def declaration (cmd : Syntax) : Syntax := Id.run do
-  unless cmd.isOfKind ``numberedTheorem do return cmd
-  let modifiers := withReference cmd[0] cmd[2]
-  let value := cmd[5]
-  let value : Syntax := if value.isOfKind ``proof then proofValue value else value
-  let keyword := Syntax.atom cmd[1].getHeadInfo "theorem"
-  let decl := mkNode ``Lean.Parser.Command.theorem #[keyword, cmd[3], cmd[4], value]
+  let some parts := numberedTheoremParts? cmd | return cmd
+  let modifiers := withReference parts.modifiers parts.number
+  let value : Syntax := if parts.value.isOfKind ``proof then proofValue parts.value else parts.value
+  let keyword := Syntax.atom parts.word.getHeadInfo "theorem"
+  let decl := mkNode ``Lean.Parser.Command.theorem #[keyword, parts.declId, parts.declSig, value]
   return declarationWithSource cmd modifiers decl
 
 @[macro numberedTheorem] def expandNumberedTheorem : Macro := fun cmd =>
@@ -322,9 +449,8 @@ initialize headingLoweringAttribute : KeyedDeclsAttribute HeadingLowering ←
 /-- The block of a declaration value, if it is a tactic block, `:= by …`. -/
 def blockOf? (value : Syntax) : Option Syntax := do
   guard (value.getKind == ``Lean.Parser.Command.declValSimple)
-  let body := value[1]
-  guard (body.getKind == ``Lean.Parser.Term.byTactic)
-  return body[1]
+  let parts ← proofSyntaxParts? value
+  return (← parts.byTactic?).2
 
 /-- What a heading declares by default: its result, if it has a proof. -/
 def defaultLowering (h : Heading) : Array Lowered :=
@@ -748,23 +874,22 @@ def declareStatement (s : Statement) : CommandElabM Unit := do
 /-- Refuse a proof written in the statement (`ProofArguments`, under `arta.formula.proofs`):
 the statement, its decided parameters and its conclusion, is elaborated once more as one
 proposition, only to read what its identifiers refer to, and forgotten; an error there is left to
-the theorem's own elaboration. -/
+the theorem's own elaboration, but not a limit, which that one may not reach. -/
 def refuseProofsInStatement (h : Heading) (parameters : Array Preamble.Parameter)
     (conclusion : Term) : CommandElabM Unit := do
   unless ← ProofArguments.enabled do return
   let found? ← runTermElabM fun _ => do
     let saved ← saveState
-    let found? ← try
-        let binders ← parameters.mapM fun p => liftMacroM p.binder
-        let prop : Term ← if binders.isEmpty then pure conclusion
-          else `(∀ $binders*, $conclusion)
-        let (_, found?) ← ProofArguments.withRefusal h.body <| Term.withoutErrToSorry do
-          discard <| Term.elabType prop
-          Term.synthesizeSyntheticMVarsNoPostponing
-        pure found?
-      catch _ => pure none
+    let found? ← Unanswered.trial? do
+      let binders ← parameters.mapM fun p => liftMacroM p.binder
+      let prop : Term ← if binders.isEmpty then pure conclusion
+        else `(∀ $binders*, $conclusion)
+      let (_, found?) ← ProofArguments.withRefusal h.body do
+        discard <| Term.elabType prop
+        Term.synthesizeSyntheticMVarsNoPostponing
+      return found?
     saved.restore (restoreInfo := true)
-    return found?
+    return found?.join
   if let some (ref, why) := found? then
     logErrorAt ref m!"{why}\n\n{ProofArguments.advice}"
 
@@ -785,6 +910,7 @@ def elabStatementHeading (h : Heading) : CommandElabM Unit := do
       write `Then, under <convention>, q`, not `@[junk_convention …]`"
   let items ← preambleItems h.body
   let parameters ← runTermElabM fun _ => Preamble.decide items
+  recordPreamble h.body parameters
   -- After a noted fact, the conclusion is written in its scope, as each later parameter's type is
   -- (`Preamble.parametersAndNoted`).
   let conclusion ← liftMacroM do

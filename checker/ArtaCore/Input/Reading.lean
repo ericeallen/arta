@@ -12,6 +12,8 @@ structure Evidence where
   raw : Std.HashMap (Array Nat) (Array RawArgument)
   eliminators : NameSet
   results : NameSet
+  /-- The proposition that a formula states in a context of the proof. -/
+  readFormula : Telescope → String → TermElabM Expr
   source : String
   citations : Array (Syntax × Sum Reference Name)
 
@@ -315,6 +317,19 @@ private def claims (obs : Evidence) (path : Array Nat) (proof : Proof) (node : N
   let row := match proof with | .show .. => 3 | .have true .. => 5 | _ => 1
   justify obs {node with form := derived "6.3" row, readings := #[← readClaim formula]} op r j first.justification?
 
+/-- What `formula`, which a split states, says as it is written, in `context`: the core proof
+keeps only the heading of its case, `stated`, which may spell it another way, as `a ≠ b` for
+`¬ a = b`. The two are one formula to a reader (`Arta.sameFormula`), as the reader matched them
+(`matchHeadings`), or nothing is recorded; the heading's universe levels are the formula's. -/
+private def listedFormula (obs : Evidence) (context : Telescope) (formula : Syntax)
+    (stated : Expr) : TermElabM Expr := do
+  let read ← obs.readFormula context (Arta.sourceText obs.source formula)
+  unless ← withReducible (isDefEq read stated) do
+    throwErrorAt formula "the formula a split states differs from the heading of its case"
+  let read ← instantiateMVars read
+  if read.hasMVar then throwErrorAt formula "the formula a split states is not fully read"
+  return read
+
 private partial def walk (obs : Evidence) (path : Array Nat) (proof : Proof)
     (items : Array Syntax) (within_ : Option Span := none) : TermElabM (Array Node) := do
   let src := obs.src
@@ -347,35 +362,33 @@ private partial def walk (obs : Evidence) (path : Array Nat) (proof : Proof)
         return {node with form := derived "6.13" 1, headSpan := ⟨span.start, span.start⟩, children}
       if let .cases _ _ params side arms := tree then
         let some (r, just) := side | throwErrorAt s "missing disjunction evidence"
-        let listed := move.isOfKind ``Arta.enumeratedCases
-        let formulas := if listed then Arta.listedCases move else #[move[5]]
+        let formulas := Arta.listedCases move
         let armItems := items.extract (idx+1) items.size
         unless armItems.size == arms.size && params.size == arms.size do throwErrorAt s "unmatched case arms"
         let regions ← armSpans src armItems spans.back!.stop
-        let majorGoal := (← obs.atPath op "O-Just").goal.consumeMData
-        unless majorGoal.isAppOfArity ``Or 2 do
+        unless (← obs.atPath op "O-Just").goal.consumeMData.isAppOfArity ``Or 2 do
           throwErrorAt s "expected a binary case disjunction"
-        let major := #[majorGoal.appFn!.appArg!, majorGoal.appArg!]
-        if listed then
-          unless formulas.size == major.size do throwErrorAt s "case formula count differs from disjunction"
-        else
-          unless formulas.size == 1 do throwErrorAt s "expected a single case formula"
-        let mut readings := #[]
-        for t in formulas, prop in major do
-          readings := readings.push (← src.reading (← src.span t) prop (some (mkSort .zero)))
+        unless arms.size == 2 && formulas.size == 2 do
+          throwErrorAt s "case formula count differs from disjunction"
+        let mut stated := #[]
+        let mut headings := #[]
         let mut children := #[]
         for (name, _, sub) in arms, i in [:arms.size] do
           let branch := p.push (i+1)
           let (decls, bs) ← binders src j.telescope (← obs.atPath branch sub.ruleName)
-          let formula := match params[i]! with | .caseSubject _ t | .text t => t | _ => ""
+          let formula := match params[i]! with | .text t => t | _ => ""
           let some k := armItems.findIdx? (fun arm => Arta.sourceText obs.source arm[2][0] == formula)
             | throwErrorAt s "missing authored case arm"
           let arm := armItems[k]!
           let region := regions[k]!
-          readings := readings.push (← src.reading (← src.span arm[2][0]) decls[0]!.type (some (mkSort .zero)))
+          let heading := decls[0]!.type
+          let t := formulas[i]!
+          stated := stated.push (← src.reading (← src.span t)
+            (← listedFormula obs j.telescope t heading) (some (mkSort .zero)))
+          headings := headings.push (← src.reading (← src.span arm[2][0]) heading (some (mkSort .zero)))
           let body ← walk obs branch sub (Arta.Blocks.itemsOf arm[4]).toArray (some region)
           children := children.push (child "arm" (some name.toString) region bs body)
-        let node := {node with span := ⟨span.start, spans.back!.stop⟩, headSpan := ⟨span.start, spans[idx+1]!.start⟩, form := derived "6.12" (if listed then 2 else 1), children, readings}
+        let node := {node with span := ⟨span.start, spans.back!.stop⟩, headSpan := ⟨span.start, spans[idx+1]!.start⟩, form := derived "6.12" (if (Arta.unjustifiedPair? move).isNone then 2 else 1), children, readings := stated ++ headings}
         justify obs node op r just (Arta.justificationTerm move[7])
       else if move.isOfKind ``Arta.weClaim then
         let .have _ r _ _ (.block sub) _ := tree | throwErrorAt s "missing block"
@@ -429,7 +442,8 @@ private partial def walk (obs : Evidence) (path : Array Nat) (proof : Proof)
   unless idx == items.size do throwError "unobserved authored sentences"
   return nodes
 
-def capture (levels : List Name) (results : NameSet) (parsed : Parser.ParsedProof)
+def capture (levels : List Name) (results : NameSet)
+    (readFormula : Telescope → String → TermElabM Expr) (parsed : Parser.ParsedProof)
     (checked : HostCache) (goal : Expr) (native : IO.Ref (Array Json)) :
     TermElabM (Json × Array Node) := do
   let eliminators := checkedEliminators checked.judgments
@@ -438,18 +452,20 @@ def capture (levels : List Name) (results : NameSet) (parsed : Parser.ParsedProo
   for j in checked.judgments do nodes := nodes.insert (j.path, j.rule) j
   let mut raw : Std.HashMap (Array Nat) (Array RawArgument) := {}
   for arg in checked.rawArguments do raw := raw.insert arg.path ((raw.getD arg.path #[]).push arg)
-  let obs : Evidence := ⟨src, nodes, raw, eliminators, results, parsed.source, parsed.citations⟩
+  let obs : Evidence :=
+    ⟨src, nodes, raw, eliminators, results, readFormula, parsed.source, parsed.citations⟩
   let params := (← getLCtx).foldl (init := #[]) fun a d => a.push d
   let statement ← src.statement parsed.syntaxTree parsed.statement params goal
   let parts := parsed.syntaxTree[6].find? (·.isOfKind ``Arta.ProofParts.blocks)
   let items := if parsed.proof.tree matches .split .. then parts.map (fun s => #[s]) else none
   return (statement, ← walk obs #[] parsed.proof.tree (items.getD parsed.sentences))
 
-def observe (target : Name) (levels : List Name) (results : NameSet) (parsed : Parser.ParsedProof)
+def observe (target : Name) (levels : List Name) (results : NameSet)
+    (readFormula : Telescope → String → TermElabM Expr) (parsed : Parser.ParsedProof)
     (checked : HostCache) (goal : Expr) : TermElabM Unit := do
   let some dir ← IO.getEnv "ARTA_READING_DIR" | return
   unless (← IO.getEnv "ARTA_READING_THEOREM") == some target.toString do return
-  let publish ← prepare dir target (capture levels results parsed checked goal)
+  let publish ← prepare dir target (capture levels results readFormula parsed checked goal)
   publish
 
 end ArtaCore.Input.Observation

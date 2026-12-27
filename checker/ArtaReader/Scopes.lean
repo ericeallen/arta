@@ -46,13 +46,8 @@ register_option arta.scopes : String := {
 
 register_option arta.scopes.export : Bool := {
   defValue := false
-  descr := "record each proof's computed scopes, for inspection (`scripts/render/ParseTrees.lean \
-    --scopes`)"
+  descr := "record each proof's computed scopes, for a script to read (`Arta.Scopes.exported`)"
 }
-
-/-- Whether the layout is checked against the scopes (`arta.scopes` is not `off`). -/
-def checking (options : Options) : Bool :=
-  arta.scopes.get options != "off"
 
 /-- Why a scope has a sibling, which the rule indents with it. -/
 inductive Sibling where
@@ -96,9 +91,6 @@ structure Traced where
 
 /-- What the proof being elaborated has met so far. -/
 structure State where
-  /-- The goal the proof's first sentence met, by which a later sentence knows the record is its
-  own proof's: another declaration's goals are gone. -/
-  root? : Option MVarId := none
   traced : Array Traced := #[]
   /-- The flat scopes open, by their indices in `traced`, innermost last. -/
   opened : Array Nat := #[]
@@ -286,7 +278,7 @@ def exportLevels (traced : Array Traced) : CoreM Unit := do
 /-- Report a layout that disagrees with the rule, at `ref`: an error, or, collecting failures, a
 collected warning; nothing in a text not yet respelled to the rule (`arta.scopes`). -/
 def refuse (ref : Syntax) (message : MessageData) : TacticM Unit := do
-  if checking (← getOptions) then reportFailure ref message
+  if ← checkIsOn arta.scopes then reportFailure ref message
 
 /-- How a message names the sibling a scope has. -/
 def siblingText (opener : Traced) : TacticM String := do
@@ -457,11 +449,9 @@ collected too; not in a replay, whose sentences were followed where the text giv
   if (← Blocks.replaying.get) > 0 then throwUnsupportedSyntax
   let before ← getUnsolvedGoals
   -- A record of another proof's is not this one's.
-  let s ← state.get
-  let live ← match s.root? with
-    | some root => Blocks.isLive root
-    | none => pure false
-  unless live do state.set { root? := before.head?, blockOpener? := s.blockOpener? }
+  if (← firstGoal?).isNone then
+    firstGoal.set before.head?
+    state.set { blockOpener? := (← state.get).blockOpener? }
   let fileMap ← getFileMap
   let position := fileMap.toPosition here
   let sentence : Traced :=

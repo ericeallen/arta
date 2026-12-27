@@ -8,7 +8,7 @@ Theorem reflexive
   Let n ∈ Nat
   Then n = n
 Proof
-  Then n = n, as desired
+  Then n = n
     := rfl
 
 end FirstBook

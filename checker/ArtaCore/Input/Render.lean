@@ -126,7 +126,9 @@ private def writtenTextWithM {m : Type → Type} [Monad m] (renderExpr : Expr �
   | .pointwiseProperty _ index _ property => pure s!"∀ {index}, {property}"
   | .authoredClaim value | .bareEnding _ value => writtenTextWithM renderExpr value
   | .typedDefinition type value => pure s!"({value} : {type})"
-  | .caseSubject _ arm => pure arm
+  | .statedCases (.excludedMiddle first second) | .statedCases (.justified first second) =>
+    pure s!"[the cases {first} and {second}]"
+  | .refusedSubject subject _ => pure subject
   | .text source => pure source
   | .supplied term => do
     let term ← renderExpr term

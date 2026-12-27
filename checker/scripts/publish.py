@@ -5,18 +5,18 @@ Python standard library so it runs under `python3 -I` / `python3 -IB`.
 
 Contract (a user's existing file is never replaced or deleted):
 - Validate the entire batch before creating any directory or writing any byte.
-- Hold a newly created private directory open without following links, confirm
-  it is that directory and empty, claim the absent output directory exclusively
-  (`renameatx_np(..., RENAME_EXCL)` on macOS / `renameat2(..., RENAME_NOREPLACE)`
-  on Linux, or create directly with mode/empty verification where unavailable),
-  confirm the binding, write every subdirectory and file exclusively through
-  verified descriptors (`O_DIRECTORY | O_NOFOLLOW` and
-  `O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW`), and re-verify the directory and
-  parent bindings before reporting success.
+- Write a tree into a newly created private directory beside its destination, and give it the
+  destination's name last, so the destination is whole or absent. Hold that directory open without
+  following links, confirm it is that directory and empty, write every subdirectory and file
+  exclusively through verified descriptors (`O_DIRECTORY | O_NOFOLLOW` and
+  `O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW`), and verify the directory and parent bindings before
+  the rename and again before reporting success.
+- The rename fails if the name exists (`renameatx_np(..., RENAME_EXCL)` on macOS,
+  `renameat2(..., RENAME_NOREPLACE)` on Linux). Where the system or the disk has no such rename, a
+  plain one: of a directory, it can replace an empty directory and nothing else.
 - Preserve exact bytes and requested POSIX permission modes (`os.fchmod`).
 - Never call `os.replace`, never delete or sweep any directory or file.
-- On failure after creating an output directory or file, leave the partial
-  output in place and name its path in the raised `PublishError`.
+- On failure, leave what was written in place and name its path in the raised `PublishError`.
 """
 from __future__ import annotations
 
@@ -212,6 +212,9 @@ def _open_existing_parent_dir(parent: Path, *, label: Path) -> tuple[int, os.sta
         parent_st = os.fstat(parent_fd)
         if not stat.S_ISDIR(parent_st.st_mode):
             raise PublishError(f"{label}: parent path {parent} is not a directory")
+    except OSError as exc:
+        _close_quietly(parent_fd)
+        raise PublishError(f"{label}: cannot inspect parent directory {parent}: {exc}") from exc
     except BaseException:
         _close_quietly(parent_fd)
         raise
@@ -300,13 +303,29 @@ def _get_exclusive_rename() -> Callable[[int, str, str], None] | None:
     return None
 
 
+# What a system or a disk answers that has no exclusive rename.
+_NO_EXCLUSIVE_RENAME = frozenset({errno.ENOTSUP, errno.EOPNOTSUPP, errno.EINVAL, errno.ENOSYS})
+
+
+def _rename_dir_to_absent(parent_fd: int, name: str, absent: str) -> None:
+    """Give the directory `name` the name `absent`, or raise `OSError` if something has that name."""
+    exclusive = _get_exclusive_rename()
+    if exclusive is not None:
+        try:
+            exclusive(parent_fd, name, absent)
+            return
+        except OSError as exc:
+            if exc.errno not in _NO_EXCLUSIVE_RENAME:
+                raise
+    os.rename(name, absent, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+
+
 def _mkdir_private_stage(parent_fd: int, *, label: Path) -> str:
     """Create a fresh private 0o700 directory inside `parent_fd` with an unguessable name."""
     for _ in range(16):
         stage_name = f".arta-publish-{secrets.token_hex(12)}"
         try:
             os.mkdir(stage_name, 0o700, dir_fd=parent_fd)
-            os.fsync(parent_fd)
             return stage_name
         except FileExistsError:
             continue
@@ -607,10 +626,10 @@ def publish_new_tree(
     *,
     protected_sources: Sequence[Path] = (),
 ) -> TreePublishResult:
-    """Validate the whole batch, hold a verified empty directory open, claim `out_dir` exclusively, and write through it.
+    """Validate the whole batch, write it into a private directory beside `out_dir`, and rename that to `out_dir`.
 
-    Replaces nothing anywhere and deletes nothing on failure; if writing fails after `out_dir`
-    is claimed, the partial directory is left in place and named in the raised `PublishError`.
+    `out_dir` is whole or absent. Replaces no file and deletes nothing: if a step fails, what was written is left in
+    place and named in the raised `PublishError`.
     """
     parent, out_name = _validate_target_path(out_dir)
     validated = _validate_tree_payloads(files)
@@ -619,143 +638,63 @@ def publish_new_tree(
     umask = _current_umask()
     private_mode = 0o700 & ~umask
     final_mode = 0o777 & ~umask
+    dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
 
     parent_fd, parent_st = _open_existing_parent_dir(parent, label=out_dir)
-    out_fd: int | None = None
-    created_dir = False
-    written_paths: list[Path] = []
+    tree_fd: int | None = None
+    tree: Path | None = None  # where the tree lies: first the private directory, at last `out_dir`
     try:
         _assert_absent_at(parent_fd, out_name, label=out_dir)
         _verify_parent_binding(parent, parent_st, label=out_dir)
 
-        dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
-        excl_rename = _get_exclusive_rename()
-
-        if excl_rename is not None:
-            stage_name = _mkdir_private_stage(parent_fd, label=out_dir)
-            stage_path = parent / stage_name
-            try:
-                out_fd = os.open(stage_name, dir_flags, dir_fd=parent_fd)
-            except OSError as exc:
-                if exc.errno == errno.ELOOP:
-                    raise PublishError(
-                        f"{out_dir}: staging directory {stage_path} became a symbolic link"
-                    ) from exc
-                raise PublishError(
-                    f"{out_dir}: cannot open created staging directory {stage_path}: {exc}"
-                ) from exc
-
-            out_st = _verify_new_empty_dir(
-                out_fd,
-                parent_fd,
-                stage_name,
-                parent_st,
-                expected_mode=private_mode,
-                label=stage_path,
-            )
-            _verify_parent_binding(parent, parent_st, label=out_dir)
-
-            try:
-                excl_rename(parent_fd, stage_name, out_name)
-            except FileExistsError as exc:
-                raise PublishError(
-                    f"{out_dir}: output directory already exists; refusing to overwrite "
-                    f"(empty staging directory left at {stage_path})"
-                ) from exc
-            except OSError as exc:
-                raise PublishError(
-                    f"{out_dir}: cannot claim output directory exclusively "
-                    f"(staging directory left at {stage_path}): {exc}"
-                ) from exc
-            created_dir = True
-            os.fsync(parent_fd)
-
-            _verify_dir_binding(out_fd, out_st, parent_fd, out_name, parent_st, label=out_dir)
-            if os.listdir(out_fd):
-                raise PublishError(
-                    f"{out_dir}: newly claimed output directory is not empty; "
-                    f"partial output directory left in place at {out_dir}"
-                )
-            _verify_parent_binding(parent, parent_st, label=out_dir)
-        else:
-            try:
-                os.mkdir(out_name, 0o700, dir_fd=parent_fd)
-            except FileExistsError as exc:
-                raise PublishError(
-                    f"{out_dir}: output directory already exists; refusing to overwrite"
-                ) from exc
-            except OSError as exc:
-                raise PublishError(f"{out_dir}: cannot create output directory: {exc}") from exc
-            created_dir = True
-            os.fsync(parent_fd)
-
-            try:
-                out_fd = os.open(out_name, dir_flags, dir_fd=parent_fd)
-            except OSError as exc:
-                if exc.errno == errno.ELOOP:
-                    raise PublishError(
-                        f"{out_dir}: output directory became a symbolic link; partial output directory left in place at {out_dir}"
-                    ) from exc
-                raise PublishError(
-                    f"{out_dir}: cannot open created output directory; partial output directory left in place at {out_dir}: {exc}"
-                ) from exc
-
-            out_st = _verify_new_empty_dir(
-                out_fd,
-                parent_fd,
-                out_name,
-                parent_st,
-                expected_mode=private_mode,
-                label=out_dir,
-            )
-            _verify_parent_binding(parent, parent_st, label=out_dir)
+        stage_name = _mkdir_private_stage(parent_fd, label=out_dir)
+        tree = stage = parent / stage_name
+        tree_fd = os.open(stage_name, dir_flags, dir_fd=parent_fd)
+        tree_st = _verify_new_empty_dir(
+            tree_fd, parent_fd, stage_name, parent_st, expected_mode=private_mode, label=stage
+        )
 
         created_subdirs: dict[tuple[str, ...], os.stat_result] = {}
         for parts, data, mode in validated:
             sub_fd = _open_contained_subdir(
-                out_fd,
-                out_st,
+                tree_fd,
+                tree_st,
                 parts[:-1],
-                root_label=out_dir,
+                root_label=stage,
                 created_subdirs=created_subdirs,
                 private_mode=private_mode,
                 final_mode=final_mode,
             )
             try:
-                file_label = out_dir.joinpath(*parts)
-                _create_file_exclusive_at(sub_fd, parts[-1], data, mode=mode, label=file_label)
-                written_paths.append(file_label)
+                _create_file_exclusive_at(sub_fd, parts[-1], data, mode=mode, label=stage.joinpath(*parts))
             finally:
                 _close_quietly(sub_fd)
+        os.fchmod(tree_fd, final_mode | (tree_st.st_mode & stat.S_ISGID))
+        os.fsync(tree_fd)
 
-        os.fchmod(out_fd, final_mode | (out_st.st_mode & stat.S_ISGID))
-        os.fsync(out_fd)
-        os.fsync(parent_fd)
-        _verify_dir_binding(out_fd, out_st, parent_fd, out_name, parent_st, label=out_dir)
+        _verify_dir_binding(tree_fd, tree_st, parent_fd, stage_name, parent_st, label=stage)
         _verify_parent_binding(parent, parent_st, label=out_dir)
-    except PublishError as exc:
-        if created_dir and str(out_dir) not in str(exc):
-            raise PublishError(
-                f"failed while writing to {out_dir}; partial output directory left in place at {out_dir}: {exc}"
-            ) from exc
-        if created_dir and "partial output directory left in place" not in str(exc):
-            raise PublishError(
-                f"{exc}; partial output directory left in place at {out_dir}"
-            ) from exc
-        raise
-    except OSError as exc:
-        if created_dir:
-            raise PublishError(
-                f"failed while writing to {out_dir}; partial output directory left in place at {out_dir}: {exc}"
-            ) from exc
-        raise PublishError(f"{out_dir}: filesystem error: {exc}") from exc
+        try:
+            _rename_dir_to_absent(parent_fd, stage_name, out_name)
+        except OSError as exc:
+            _assert_absent_at(parent_fd, out_name, label=out_dir)
+            raise PublishError(f"{out_dir}: cannot name the finished directory: {exc}") from exc
+        tree = out_dir
+        os.fsync(parent_fd)
+        _verify_dir_binding(tree_fd, tree_st, parent_fd, out_name, parent_st, label=out_dir)
+        _verify_parent_binding(parent, parent_st, label=out_dir)
+    except (PublishError, OSError) as exc:
+        reason = str(exc) if isinstance(exc, PublishError) else f"{out_dir}: filesystem error: {exc}"
+        if tree is None:
+            raise PublishError(reason) from exc
+        raise PublishError(f"{reason}; what was written is left in place at {tree}") from exc
     finally:
-        if out_fd is not None:
-            _close_quietly(out_fd)
+        if tree_fd is not None:
+            _close_quietly(tree_fd)
         _close_quietly(parent_fd)
 
     return TreePublishResult(
         out_dir=out_dir,
-        written_paths=tuple(written_paths),
-        written=len(written_paths),
+        written_paths=tuple(out_dir.joinpath(*parts) for parts, _, _ in validated),
+        written=len(validated),
     )

@@ -1,5 +1,6 @@
 import ArtaReader.Claims
 import ArtaReader.Cases
+import ArtaReader.DeclarationNames
 import ArtaReader.General
 
 /-!
@@ -111,7 +112,7 @@ an operation derives, is the latest fact itself, and is named `this` (`reasonNam
 def sinceWith (stx : Syntax) (reason reasonProof : Expr) (chain : Syntax) (unused : MessageData)
     (hidden : Array FVarId := #[]) (reasonName : Name := reasonBinderName) (word : Word := .note)
     (also : Assertion := fun _ => pure ()) (hints : Array Syntax := #[])
-    (hypothesis? : Option Syntax := none) : TacticM Unit :=
+    (opening? : Option Binding := none) : TacticM Unit :=
   withReason reason reasonProof (name := reasonName) fun r => do
     let inner ← getMainGoal
     let others := (← getGoals).drop 1
@@ -126,13 +127,10 @@ def sinceWith (stx : Syntax) (reason reasonProof : Expr) (chain : Syntax) (unuse
       also proof
     -- A claim for every value in a range, "we conclude that q for each k ∈ Fin n", is the
     -- claim "if k ∈ Fin n, then q".
-    -- `Because r, if p, then q`: the claim under `p`, `hypothesis?`.
-    let range? ← match hypothesis? with
-      | some p => pure (some p)
-      | none => rangeOf? chain
-    let proved ← match range? with
-      | some range =>
-        proveIfClaim stx range chain word none usesReason hints (ranged := hypothesis?.isNone)
+    -- `Because r, if p, then q`: the claim under `p`, `opening?`.
+    let proved ← match ← orRefuse (bindingUnder (opening?.map .ofIf) chain) with
+      | some binding =>
+        proveIfClaim stx binding chain word none usesReason hints (ranged := opening?.isNone)
       | none => proveClaim stx chain word (also := usesReason) (hints := hints)
     -- The goals open besides this one stay open after it.
     setGoals (inner :: others)
@@ -179,8 +177,7 @@ syntax (name := isContradiction) (&"This" <|> &"this") &"is" &"a" &"contradictio
   let claim ← instantiateMVars fact.type
   let absurd ← mkFreshExprSyntheticOpaqueMVar (← mkArrow claim (mkConst ``False))
   let (claimed, falsity) ← absurd.mvarId!.intro `this
-  unless ← (directContradiction falsity claimed : TacticM Bool) <||>
-      (Option.isSome <$> evidenceCheck (firstCloser falsity stockOracle)) do
+  unless ← (directContradiction falsity claimed : TacticM Bool) <||> isEvident falsity do
     -- Reported, and admitted, so that the rest of the proof still checks.
     assertionFails stx m!"`This is a contradiction`, but no contradiction with the latest \
       fact{indentExpr claim}\ncloses by inspection; state what it contradicts"
@@ -307,12 +304,12 @@ where
   bookDefinition? (x : Name) : TermElabM (Option Ident) := do
     let env ← getEnv
     for candidate in definitionEquationNames (← citedConstant x) do
-      if env.contains candidate then return some (mkIdent candidate)
+      if env.contains candidate then return some (DeclarationNames.fixedTo candidate)
     -- A definition of the library or the book: its equations, which the justification must
     -- use, as a function defined by well-founded recursion is unfolded only by them.
     try
       let found ← realizeGlobalConstNoOverload (mkIdent x)
-      if (← getEnv).find? found matches some (.defnInfo _) then return some (mkIdent found)
+      if (← getEnv).find? found matches some (.defnInfo _) then return some (DeclarationNames.fixedTo found)
     catch _ => pure ()
     return none
 
@@ -361,54 +358,24 @@ n}"), is the claim that `q` holds for every `k`; `If u, w ∈ V, then q` ranges 
 syntax (name := ifSentence) ifLead (atomic(ranging) <|> withPosition(ifFormula)) ", " &"then"
   claimChain : arta_sentence
 
-@[tactic ifSentence] def elabIf : Tactic := fun stx =>
-  elabIfClaim stx stx[1] stx[4] .note none
-
-/--
-`If B, then q`: the claim `q` under a binding (`ArtaReader.Binders`, the one binder grammar) that
-`If p, then q`'s hypothesis does not write: names of a type, `If x, y : τ, then q`, which ranges
-them over the type as `If x, y ∈ τ, then q` does; a binding with a condition, `If x ∈ S such that
-p, then q` (`If x ∈ S ∧ p`), `If x > 0 such that p, then q`, `If x such that p, then q` (`If p`,
-binding `x`); groups joined by `and`, `If x ∈ S and y > 0, then q`. Where `If p, then q` reads the
-same words, it is that sentence.
--/
+/-- `If B, then q`: the claim `q` under a binding (`ArtaReader.Binders`, the one binder grammar)
+that `If p, then q`'s hypothesis does not write: names of a type, `If x, y : τ, then q`, which
+ranges them over the type as `If x, y ∈ τ, then q` does; a binding with a condition, `If x ∈ S such
+that p, then q`, `If x > 0 such that p, then q`, `If x such that p, then q` (`If p`, binding `x`);
+groups joined by `and`, `If x ∈ S and y > 0, then q`. Where `If p, then q` reads the same words, it
+is that sentence. -/
 syntax (name := ifBinding) (priority := mid) ifLead Arta.Binders.binders ", " &"then"
   claimChain : arta_sentence
 
-/-- The hypothesis of `If B, then q`, or `If p, then q`'s own (`bindersHypothesis`), refusing a
-binding it cannot read. -/
-def ifHypothesisOf {m : Type → Type} [Monad m] [MonadError m] (stx : Syntax) : m (Syntax × Array Ident) :=
-  if stx.getKind == ``ifBinding then
-    match bindersHypothesis stx[1] with
-    | .ok h => pure h
-    | .error (ref, msg) => throwErrorAt ref msg
-  else pure (stx[1], #[])
+/-- The binding of `If p, then q` or `If B, then q` (`bindingOf`), under which `q` has no range of
+its own (`bindingUnder`). -/
+def ifBindingOf (stx : Syntax) : Except Misread Binding := do
+  let binding ← bindingOf stx[1]
+  discard <| bindingUnder (some (.ofIf binding)) stx[4]
+  return binding
 
-/-- The names the hypothesis binds are the bare names the binding writes, in order, where it writes
-some: `If x such that p` binds `x` and only `x`. -/
-def checkBareNames (bare : Array Ident) (hypothesis : Syntax) : TermElabM Unit := do
-  if bare.isEmpty then return
-  let (count, fn) ← ifHypothesis hypothesis
-  let names ← lambdaBoundedTelescope fn count fun xs _ =>
-    xs.mapM fun x => return (← x.fvarId!.getUserName).eraseMacroScopes
-  unless names == bare.map (·.getId) do
-    throwErrorAt (mkNullNode bare) m!"the binding names {bare.map (·.getId)}, but the condition \
-      binds {names}"
-
-@[tactic ifBinding] def elabIfBinders : Tactic := fun stx => withMainContext do
-  let (hypothesis, bare) ← ifHypothesisOf stx
-  checkBareNames bare hypothesis
-  elabIfClaim stx hypothesis stx[4] .note none
-
-/-- The claim `chain` of the sentence `stx`, for every value in its range if it has one
-("Thus p(T)v = 0 for all v ∈ V"), which is then the claim "if v ∈ V, then …". -/
-def elabRangedClaim (stx chain : Syntax) (word : Word) (also : Assertion := fun _ => pure ())
-    (hints : Array Syntax := #[]) : TacticM Unit := do
-  match ← rangeOf? chain with
-  | some range =>
-    if let some node := rangeNode? chain then checkBareNames (rangeBare node) range
-    elabIfClaim stx range chain word none also hints (ranged := true)
-  | none => elabClaimChain stx chain word also hints
+@[tactic ifSentence, tactic ifBinding] def elabIf : Tactic := fun stx => withMainContext do
+  elabIfClaim stx (← orRefuse (ifBindingOf stx)) stx[4] .note none
 
 /-! ## The general sentence: what reasons cite, the reasons, the claim as a move (G5, G6)
 
@@ -688,9 +655,9 @@ claim does. -/
         throwErrorAt known "a claim after a reason presented as known takes no other reason: \
           give it in a sentence of its own"
       return ← elabKnownClaim stx known p chain word also cited
-    if (← rangeOf? chain).isSome then refuseKnownFactWordUnderOpening stx word cited
-    if cited.isEmpty then elabRangedClaim stx chain word
-    else elabRangedClaim stx chain word (hints := cited) (also := also)
+    unless (rangesOf chain).isEmpty do refuseKnownFactWordUnderOpening stx word cited
+    if cited.isEmpty then elabClaimChain stx chain word
+    else elabClaimChain stx chain word (hints := cited) (also := also)
 
 /-- `If p, then q` (also `If B, then q`, `ifBinding`) as a move after reasons: the reasons' word
 checked of the claim, what they cite used by its justification, and after `Because r` the reason
@@ -701,8 +668,7 @@ known and used (`sinceWith`, under `p`). -/
     if reasons.proof?.isSome then
       throwErrorAt stx "a reason with a proof of its own before `If p, then q` is read by its own \
         form"
-    let (hypothesis, bare) ← ifHypothesisOf move
-    checkBareNames bare hypothesis
+    let binding ← orRefuse (ifBindingOf move)
     let word ← reasons.oneWord
     -- The certified reading takes the latest equation under the `If`, so a hypothesis that is an
     -- equation would satisfy the word in place of the equation above it. No text writes this.
@@ -715,7 +681,7 @@ known and used (`sinceWith`, under `p`). -/
     | none =>
       -- A reason word speaks of the argument so far, not of the `If`'s own hypothesis, as the
       -- validator and the checker read it: `This implies that if p, then q` cites the fact before.
-      elabIfClaim stx hypothesis move[4] word none (citedUsed stx cited) cited (ranged := true)
+      elabIfClaim stx binding move[4] word none (citedUsed stx cited) cited (ranged := true)
     | some (q, known) =>
       unless reasons.words.isEmpty && cited.isEmpty do
         throwErrorAt known "a claim after a reason presented as known takes no other reason"
@@ -726,7 +692,7 @@ known and used (`sinceWith`, under `p`). -/
       let reasonProof ← knownReasonProof q said reason
       sinceWith stx reason reasonProof move[4]
         m!"{said} gives{indentExpr reason}\nas the reason for the claim, but the justification \
-          does not use it" (hypothesis? := some hypothesis)
+          does not use it" (opening? := some binding)
 
 /-- The general sentence: its reasons read (`readReasons`), then its move, by the move's
 elaborator (`@[arta_move_elab]`), given them. A move without one has no obligation for a

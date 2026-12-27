@@ -1,0 +1,16 @@
+{
+  "name": "arta",
+  "owner": {
+    "name": "Eric Allen"
+  },
+  "metadata": {
+    "description": "Skills for the Arta proof language."
+  },
+  "plugins": [
+    {
+      "name": "arta",
+      "source": "./plugins/arta",
+      "description": "Skills for writing, checking, transcribing and styling proofs in Arta."
+    }
+  ]
+}

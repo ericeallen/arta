@@ -20,7 +20,7 @@ from conformance.judge import RELEASE
 from conformance.periods import ENGINE_PAGE, CaseTexts, case_texts
 from conformance.record import Diagnostic, Record, Side, Span, SpanSource, parse_record
 from scripts.migrate_repo_periods import load_engine_printed_pairs
-from tests.test_cases import ROOT, SAMPLE
+from tests.test_cases import ROOT, SAMPLE, list_cases
 from tests.test_record import FIXTURE
 
 REPOSITORY = ROOT.parents[1]
@@ -33,7 +33,7 @@ def parsed(case_file: Path) -> Case:
 
 
 def shipped_cases() -> dict[Path, Case]:
-    return {path: parsed(path) for path in sorted((ROOT / "cases").glob("*/case.json"))}
+    return {path: parsed(path) for path in runner.listed_cases(ROOT / "cases")}
 
 
 def runs_both_sides(case: Case) -> bool:
@@ -133,6 +133,7 @@ class Periods(unittest.TestCase):
     def test_the_runner_refuses_a_case_whose_pair_has_drifted(self) -> None:
         cases = self.case_file.parent / "cases"
         shutil.copytree(SAMPLE.parent, cases / SAMPLE.parent.name)
+        list_cases(cases, SAMPLE.parent.name)
         page = cases / SAMPLE.parent.name / ENGINE_PAGE
         self.assertIn("no pin for", self.cause(cases))
         page.write_bytes(page.read_bytes().replace("0 • v".encode(), "1 • v".encode()))

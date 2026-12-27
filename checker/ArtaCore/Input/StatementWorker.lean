@@ -45,6 +45,10 @@ def prepareStatements (input : ModuleReadingInput) (standing : ReadStanding := n
   return fun replay frame readers request => do
     match request.query with
     | .declaration | .name .. => readNative replay frame readers request
+    | .firstLine =>
+      let some heading := Arta.Theorems.Heading.ofSyntax? frame.command
+        | throwThe IO.Error <| .userError s!"{request.target} was reviewed under no heading"
+      return toJson heading.firstLine
     | .standing =>
       let used ← replay.standingBinders request.target
       let names : Array StandingName := used.mapIdx fun index v =>
@@ -55,6 +59,8 @@ def prepareStatements (input : ModuleReadingInput) (standing : ReadStanding := n
       Parser.checkWrittenTree source heading[5]
       layouts.check heading[5]
       return toJson (headingSyntaxJson source heading, pos.byteIdx)
+    | .convertPeriods source => atCommand replay frame do
+      return toJson (← convertHeading source layouts)
     | .verify source complete count data =>
       let i := data.inEnvironment frame.before.env
       let used ← standing replay request.target i layouts

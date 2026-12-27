@@ -21,17 +21,35 @@ the declaration, if any, that one of those lines begins.
 
 from __future__ import annotations
 
+import importlib
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from types import ModuleType
 from typing import Final
 
-# Parts are adjacent to their number; the title follows the declaration's name instead.
-NUMBER_PART: Final = r"\((?:[a-z]|[ivxlcdm]+)\)"
-BOOK_NUMBER: Final = rf"\d+(?:\.\d+)?(?:[eE][+-]?\d+)?(?:{NUMBER_PART})?"
-CHAPTER_NUMBER: Final = rf"\d+\.\d+(?:{NUMBER_PART})?"
-HEADING_WORDS: Final = ("Theorem", "Lemma", "Proposition", "Corollary", "Example", "Exercise",
-                       "Conjecture", "Definition")
+
+def _load_identifier_str(module: ModuleType, name: str) -> str:
+    value: object = getattr(module, name)
+    if not isinstance(value, str):
+        raise TypeError(f"{module.__name__}.{name} must be str")
+    return value
+
+
+def _load_identifier_tuple(module: ModuleType, name: str) -> tuple[str, ...]:
+    value: object = getattr(module, name)
+    if not isinstance(value, tuple) or not all(isinstance(item, str) for item in value):
+        raise TypeError(f"{module.__name__}.{name} must be tuple[str, ...]")
+    return tuple(item for item in value if isinstance(item, str))
+
+
+_IDENTIFIERS = importlib.import_module(
+    f"{__package__}.render.identifiers" if __package__ else "render.identifiers"
+)
+NUMBER_PART: Final[str] = _load_identifier_str(_IDENTIFIERS, "NUMBER_PART")
+BOOK_NUMBER: Final[str] = _load_identifier_str(_IDENTIFIERS, "BOOK_NUMBER")
+CHAPTER_NUMBER: Final[str] = _load_identifier_str(_IDENTIFIERS, "CHAPTER_NUMBER")
+HEADING_WORDS: Final[tuple[str, ...]] = _load_identifier_tuple(_IDENTIFIERS, "HEADING_WORDS")
 
 # A line that holds one attribute list and nothing else, as `@[simp, ref 3.4]`.
 ATTRIBUTES_ONLY = re.compile(r"^\s*@\[[^\]]*\]\s*$")

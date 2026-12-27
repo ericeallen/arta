@@ -1,8 +1,9 @@
-import Lean
+import ArtaReader.Libraries
 
 /-! The spelling table, declared infix spellings, and original term readings
-used in a theorem heading. A module importing only the heading grammar can
-use these data without installing the whole-book spelling linter. -/
+used in a theorem heading, and whether each check is on. A module importing only
+the heading grammar can use these data without installing the whole-book
+spelling linter. -/
 namespace Arta.Spelling
 open Lean Elab Command
 
@@ -18,6 +19,27 @@ inductive Check where
 def Check.option : Check → Name
   | .spelling => `arta.spelling
   | .types => `arta.types
+
+register_option arta.spelling : String := {
+  defValue := "error"
+  descr := "one spelling per symbol in ArtaReader text, the one the page shows: error (the default), \
+    or off in a file not yet respelled"
+}
+
+register_option arta.types : String := {
+  defValue := "error"
+  descr := "no Type, Sort or universe in ArtaReader text, whose types come in only through phrases: \
+    error (the default), or off in a file not yet respelled"
+}
+
+/-- Whether the check is on where it reads `ref` (`checkMode`). -/
+def mode (options : Options) (check : Check) (ref : Syntax) : BaseIO (Except String Bool) :=
+  checkMode (match check with | .spelling => arta.spelling | .types => arta.types) options ref
+
+/-- Whether this module is a book or a chunk, once `arta_book` or `arta_chunk` has declared
+it (`Arta.Prerequisites.libraries`). -/
+def inBook (env : Environment) : Bool :=
+  (Prerequisites.libraries.getState env).contains env.mainModule
 
 /-- One token Arta text refuses, where, and what to write instead. -/
 structure Row where
@@ -202,12 +224,37 @@ def addInfixSpelling (constant : Name) (symbol : String) (kind : AttributeKind) 
     CommandElabM Unit :=
   liftCoreM <| infixSpellings.add { constant, symbol } kind
 
+/-- The applications in `stx` of a constant that has an infix spelling, applied to two arguments
+or more, as `tensor v w` where `v ⊗ w` is its spelling: each with its message. -/
+partial def infixRefusals (stx : Syntax) : CoreM (Array (Syntax × String)) := do
+  let spellings := infixSpellings.getState (← getEnv)
+  if spellings.isEmpty then return #[]
+  let rec go (stx : Syntax) (found : Array (Syntax × String)) :
+      CoreM (Array (Syntax × String)) := do
+    let mut found := found
+    if stx.isOfKind ``Lean.Parser.Term.app && stx[0].isIdent && stx[1].getNumArgs ≥ 2 then
+      let resolved := (← resolveGlobalName stx[0].getId).filterMap fun (c, fields) =>
+        if fields.isEmpty then some c else none
+      if let some spelling := spellings.find? (resolved.contains ·.constant) then
+        found := found.push (stx, s!"`{stx[0].getId}` applied to its operands is refused: ArtaReader \
+          text writes each symbol one way, the way the page shows it, and its definition \
+          introduces the operator `{spelling.symbol}`. Write `a {spelling.symbol} b`")
+    for arg in stx.getArgs do found ← go arg found
+    return found
+  go stx #[]
+
 /-- A term the command elaborated, with the context to read it in. -/
 structure Elaborated where
   ctx : ContextInfo
   info : TermInfo
   /-- The terminal identifier on this term's native function branch, if recorded. -/
   head? : Option Syntax := none
+
+/-- Info-tree contexts retain the local declarations but not the instance cache. Rebuild
+that cache as Lean does when introducing those declarations, preserving their order. -/
+def withRecordedInstances {α : Type} (k : MetaM α) : MetaM α := do
+  let declarations := (← getLCtx).foldl (fun decls decl => decl :: decls) [] |>.reverse
+  Meta.withLocalInstances declarations k
 
 /-- The canonical range of `stx`, if it has one. -/
 def rangeOf? (stx : Syntax) : Option (String.Pos.Raw × String.Pos.Raw) := do

@@ -1,17 +1,15 @@
 import ArtaReader.Certify.KernelCheck
 
-/-! The limit under which a verdict asks Lean's kernel again (`Arta.KernelCheck.refusals`): it holds
-for each declaration by itself, reaching it is no verdict, and a refusal decides all the same. The
-limits here are small enough to reach at once. -/
+/-! The limits under which a verdict asks Lean's kernel again (`Arta.KernelCheck.refusals`): that of
+heartbeats holds for each declaration by itself, reaching one is no verdict, and a refusal decides all
+the same. The limits here are small enough to reach at once. -/
 
 open Lean Elab Command Arta
 
-/-- What the check says, within `heartbeats`, of theorems added without asking the kernel, each by a
-command of its own: their names, statements and proofs. -/
-def refused (heartbeats : Nat) (theorems : Array (Name × Term × Term)) :
-    CommandElabM (Array KernelCheck.Refusal) := do
-  let imports ← getEnv
-  let mut env := imports
+/-- The commands that add `theorems`, each by its name, statement and proof, without asking the
+kernel, each with the environment that it leaves. -/
+def adding (theorems : Array (Name × Term × Term)) : CommandElabM (Array (Syntax × Environment)) := do
+  let mut env ← getEnv
   let mut commands : Array (Syntax × Environment) := #[]
   for (name, statement, proof) in theorems do
     let declaration ← liftTermElabM do
@@ -22,7 +20,14 @@ def refused (heartbeats : Nat) (theorems : Array (Name × Term × Term)) :
       | throwError "{name} is not added"
     env := added
     commands := commands.push (mkIdent name, env)
-  KernelCheck.refusals imports commands env heartbeats
+  return commands
+
+/-- What the check says, within `heartbeats`, of `theorems`, added without asking the kernel. -/
+def refused (heartbeats : Nat) (theorems : Array (Name × Term × Term)) :
+    CommandElabM (Array KernelCheck.Refusal) := do
+  let imports ← getEnv
+  let commands ← adding theorems
+  KernelCheck.refusals imports commands ((commands.back?.map (·.2)).getD imports) heartbeats
 
 /-- A true theorem for which the kernel counts a list of `length` numbers. -/
 def counting (name : Name) (length : Nat) : CommandElabM (Name × Term × Term) := do
@@ -49,3 +54,24 @@ run_cmd do
   unless refusals.map (·.declaration?) == #[some `wrong] &&
       refusals.all (·.message.hasTag (· == KernelCheck.refusal)) do
     throwError "a limit reached first hides a refusal"
+
+/-- What Lean's replay throws where the kernel gives `error` about a declaration. -/
+def thrownFor (error : Kernel.Exception) : CommandElabM IO.Error :=
+  return .userError s!"while replaying declaration 'nested':\n{← (error.toMessageData {}).toString}"
+
+run_cmd do
+  -- The replay, which has the last word, gives the kernel's reasons as text. It sets the kernel no limit, so only
+  -- the end of the memory or of the stack can stop it there. Neither comes within a test's time.
+  for error in [Kernel.Exception.deterministicTimeout, .excessiveMemory, .deepRecursion] do
+    let limit? := ResourceLimit.ofKernel? error
+    unless limit?.isSome && (← KernelCheck.replayLimit? (← thrownFor error)) == limit? do
+      throwError "the replay takes a limit for a refusal: {error.toMessageData {}}"
+  let #[(command, env)] ← adding #[(`wrong, ← `((1 : Nat) = 2), ← `(True.intro))]
+    | throwError "one command adds one theorem"
+  let some info := env.find? `wrong | throwError "the theorem is not added"
+  let some refusal ← KernelCheck.replay (← getEnv) #[(command, .ofList [(`wrong, info)])]
+    | throwError "the replay takes a wrong proof"
+  unless (ResourceLimit.ofMessage? refusal.message).isNone && refusal.message.hasTag (· == KernelCheck.refusal) do
+    throwError "the replay takes a refusal for a limit"
+
+#guard ResourceLimit.ofKernel? .excessiveMemory == some .memory

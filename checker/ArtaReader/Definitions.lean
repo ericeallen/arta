@@ -4,9 +4,11 @@ import ArtaReader.Phrases
 import ArtaReader.Standing
 import ArtaReader.LabelledLists
 import ArtaReader.DefinitionSyntax
+import ArtaReader.ReadText
 import ArtaReader.Spelling
 import ArtaReader.FunctionConstruction
 import ArtaReader.IdentificationRegistry
+import ArtaReader.Meaning
 
 /-!
 # Definitions
@@ -170,6 +172,49 @@ syntax (name := inductiveSentence) statementBoundary(&"The" Arta.Preamble.rangeB
   &"that" inductiveLeft (pluralNote)? &"form" &"the" &"smallest" &"set" &"such" &"that"
   ppIndent(labelledList)) : arta_defining_sentence
 
+/-- The `(preambleSentences, definingSentence)` children of a `definition` body. -/
+def definitionParts? (body : Syntax) : Option (Array Syntax × Syntax) :=
+  if body.isOfKind ``definition && body.getNumArgs ≥ 2 then
+    some (body[0].getArgs, body[1])
+  else none
+
+/-- The `(defineLeft, value)` children of an `explicitSentence`. -/
+def explicitParts? (stx : Syntax) : Option (Syntax × Syntax) :=
+  if stx.isOfKind ``explicitSentence && stx.getNumArgs ≥ 4 then
+    some (stx[1], stx[3])
+  else none
+
+/-- The `(nameIdent, explicitParamIdents, typeTerm, formulaTerm)` children of a `formulaSentence`. -/
+def formulaSentenceParts? (stx : Syntax) : Option (Syntax × Array Syntax × Syntax × Syntax) :=
+  if stx.isOfKind ``formulaSentence && stx.getNumArgs ≥ 7 then
+    some (stx[1], stx[2].getArgs, stx[4], stx[6])
+  else none
+
+/-- The `(propertyLeft, pluralNote?, iffWord, value)` children of a `propertySentence`. -/
+def propertyParts? (stx : Syntax) : Option (Syntax × Option Syntax × Syntax × Syntax) :=
+  if stx.isOfKind ``propertySentence && stx.getNumArgs ≥ 4 then
+    some (stx[0], stx[1].getOptional?, stx[2], stx[3])
+  else none
+
+/-- The `(defineLeft, binding, condition)` children of a `uniqueSentence` (`binding` is the
+`Arta.Preamble.binding` inside `uniqueBinding`). -/
+def uniqueParts? (stx : Syntax) : Option (Syntax × Syntax × Syntax) :=
+  if stx.isOfKind ``uniqueSentence && stx.getNumArgs ≥ 4 && stx[2].getNumArgs ≥ 5 then
+    some (stx[1], stx[2][4], stx[3])
+  else none
+
+/-- The `(bindingNames, equations)` children of a `recursionSentence`. -/
+def recursionParts? (stx : Syntax) : Option (Array Syntax × Array Syntax) :=
+  if stx.isOfKind ``recursionSentence && stx.getNumArgs ≥ 4 then
+    some (stx[1].getSepArgs, stx[3].getSepArgs)
+  else none
+
+/-- The `(rangeBindings, inductiveLeft, pluralNote?, labelledList)` children of an `inductiveSentence`. -/
+def inductiveParts? (stx : Syntax) : Option (Syntax × Syntax × Option Syntax × Syntax) :=
+  if stx.isOfKind ``inductiveSentence && stx.getNumArgs ≥ 13 then
+    some (stx[1], stx[4], stx[5].getOptional?, stx[12])
+  else none
+
 /-! ## Scope -/
 
 /-- How a definition's notation, phrase, noun and instance are scoped: to the namespace, where
@@ -325,39 +370,13 @@ def fixedOf (decl : Name) : CommandElabM (Array Name) := do
 
 /-! ## Reading text again at elaboration -/
 
-/-- The position-only syntax at `pos`, where an error about the text there is reported. -/
-def atPosition (pos : String.Pos.Raw) : Syntax :=
-  .atom (.synthetic pos pos) ""
-
 /-- Parse the source from `start` to `stop` with `p` as the command's scope reads it, in `env`:
 used where the text could not be parsed before elaboration, because it uses a phrase the command
-itself declares. The syntax keeps its source positions. The text is ArtaReader text the linter saw
-only as one atom, so its refused spellings are reported here (`Spelling.refusalsInRead`). -/
+itself declares. The syntax keeps its source positions. What Arta refuses in the text is an error
+where it stands (`ReadText.source`), and the command goes on. -/
 def parseSource (env : Environment) (p : Parser) (start stop : String.Pos.Raw) :
     CommandElabM Syntax := do
-  let fileMap ← getFileMap
-  let input := fileMap.source
-  let scope ← getScope
-  let fileName ← getFileName
-  let some ictx := (if valid : stop ≤ input.rawEndPos then
-      some ({ inputString := input, fileName, fileMap, endPos := stop, endPos_valid := valid } :
-        InputContext)
-    else none)
-    | throwErrorAt (atPosition start) "the text to read is not in this file"
-  let pmctx : ParserModuleContext :=
-    { env, options := scope.opts, currNamespace := scope.currNamespace,
-      openDecls := scope.openDecls }
-  let s := (andthenFn whitespace p.fn).run ictx pmctx (getTokenTable env)
-    ((mkParserState input).setPos start)
-  if let some error := s.errorMsg then
-    throwErrorAt (atPosition s.pos) "{error}"
-  let rest := String.Pos.Raw.extract input s.pos stop
-  unless rest.trimAscii.isEmpty do
-    throwErrorAt (atPosition s.pos) "unexpected text: a formula ends here"
-  let stx := s.stxStack.back
-  Spelling.recordReadText stx
-  for (ref, message) in ← Spelling.refusalsInRead stx do logErrorAt ref message
-  return stx
+  (← liftCoreM <| ReadText.source env p start stop).logged
 
 /-- The source range of an atom read as written. -/
 def rangeOf (stx : Syntax) : CommandElabM (String.Pos.Raw × String.Pos.Raw) := do
@@ -380,29 +399,65 @@ def holesOf (parameters : Array Preamble.Parameter) : List Name :=
 def explicitOf (parameters : Array Preamble.Parameter) : List Name :=
   (parameters.filter (·.kind == .explicit)).toList.map (·.name.getId)
 
+/-- A definition or structure left-side pattern classified during elaboration, carrying its
+syntax anchor, normalized start byte offset, pattern slice bounds (relative to `baseStart`),
+and positioned `Pattern.ClassifiedSpan`. -/
+structure RecordedPattern where
+  ref : Syntax
+  baseStart : Nat
+  patternStart : Nat
+  patternStop : Nat
+  classified : Pattern.ClassifiedSpan
+  deriving Inhabited, TypeName
+
+/-- Record a classified pattern in the current elaboration info tree. -/
+def recordPattern {m : Type → Type} [Monad m] [MonadInfoTree m] (rec_ : RecordedPattern) :
+    m Unit :=
+  pushInfoLeaf (.ofCustomInfo { stx := rec_.ref, value := Dynamic.mk rec_ })
+
+/-- Read all `RecordedPattern` entries recorded during command elaboration. -/
+def recordedPatterns (trees : PersistentArray InfoTree) : Array RecordedPattern :=
+  trees.foldl (init := #[]) fun found tree =>
+    tree.foldInfo (init := found) fun _ info found =>
+      match info with
+      | .ofCustomInfo custom =>
+        match custom.value.get? RecordedPattern with
+        | some rec_ => found.push rec_
+        | none => found
+      | _ => found
+
+/-- The shape and positioned span of the left side `left`, its holes `holes`. -/
+def shapeOfWithSpan (left : Syntax) (holes : List Name) :
+    CommandElabM (Pattern.Shape × Pattern.ClassifiedSpan) :=
+  withRef left <| runTermElabM fun _ => Pattern.classifyWithSpan left.getAtomVal holes
+
 /-- The shape of the left side `left`, its holes `holes`. -/
 def shapeOf (left : Syntax) (holes : List Name) : CommandElabM Pattern.Shape :=
-  withRef left <| runTermElabM fun _ => Pattern.classify left.getAtomVal holes
+  Prod.fst <$> shapeOfWithSpan left holes
 
-/-- Refuse a left side that already means something: one that elaborates, its holes bound by
-`binders`. Defining it again would state a fact about it, which is a theorem. -/
-def refuseDefined (left : Syntax) (binders : Array (TSyntax ``Lean.Parser.Term.bracketedBinder)) :
-    CommandElabM Unit := do
+/-- Refuse a left side of the shape `shape` that already means something: one that elaborates, its holes
+bound by `binders`. Defining it again would state a fact about it, which is a theorem. For a sign,
+`Meaning.already?` answers: Lean reads a product of two functions, and Arta's text has none. The
+other types that a sign is defined for are asked about in each formula that uses it (`Setup.formulaRefusals`). -/
+def refuseDefined (left : Syntax) (shape : Pattern.Shape)
+    (binders : Array (TSyntax ``Lean.Parser.Term.bracketedBinder)) : CommandElabM Unit := do
   let (start, stop) ← rangeOf left
   let stx? ← try some <$> parseSource (← getEnv) termParser start stop catch _ => pure none
   let some stx := stx? | return
-  let defined ← runTermElabM fun _ => do
+  let why? ← runTermElabM fun _ => do
     let saved ← saveState
     try
-      Term.withoutErrToSorry <| Term.elabBinders binders fun _ => do
-        discard <| Term.elabTerm stx none
+      let why? ← Unanswered.trial? <| Term.elabBinders binders fun _ => do
+        let term ← Term.elabTerm stx none
         Term.synthesizeSyntheticMVarsNoPostponing
-      pure true
-    catch _ => pure false
+        if let .owned .. := shape then
+          if let some given ← Meaning.operationOf? (← instantiateMVars term) then
+            return ← Meaning.already? given
+        return some s!"already defined: `{left.getAtomVal}` already means something here, so this \
+          sentence would state a fact about it rather than define it; state this as a theorem"
+      return why?.join
     finally saved.restore (restoreInfo := true)
-  if defined then
-    throwErrorAt left m!"already defined: `{left.getAtomVal}` already means something here, so \
-      this sentence would state a fact about it rather than define it; state this as a theorem"
+  if let some why := why? then throwErrorAt left why
 
 /-- The identifier a constant named in the left side `left` is declared under, at its source. -/
 def declIdAt (left : Syntax) (name : Name) : Syntax :=
@@ -423,7 +478,7 @@ def describe (h : Theorems.Heading) (decl : Name) : CommandElabM Unit := do
   addDeclarationRangesFromSyntax decl h.stx h.name
   if let some number := h.number? then
     let attr : TSyntax ``Lean.Parser.Term.attrInstance := ⟨Theorems.referenceAttribute number⟩
-    elabCommand (← `(command| attribute [$attr] $(mkIdentFrom h.name decl):ident))
+    elabCommand (← `(command| attribute [$attr] $(mkCIdentFrom h.name decl):ident))
 
 /-- The text of a notation item: a quoted symbol, or a hole's name. -/
 def notationItems (parts : Array Pattern.Part) : Array String := Id.run do
@@ -574,20 +629,74 @@ structure InfixOperator where
   rhs : Nat
   deriving Inhabited
 
-/-- A left side read for its grouping clause: the pattern before it, and the operator the clause
-names, if it has one, `v ⊗ w, grouping as ⋅ does,` giving `v ⊗ w` and `⋅`. -/
-def groupingOf (text : String) : Except String (String × Option String) := do
+/-- Split `text` on ASCII space `' '` into `(word, startByte, stopByte)` triples relative to
+byte 0 of `text`, matching `(text.splitOn " ").filter (!·.isEmpty)`. -/
+def splitWordsWithSpans (text : String) : Array (String × Nat × Nat) := Id.run do
+  let mut out : Array (String × Nat × Nat) := #[]
+  let mut pos : String.Pos.Raw := 0
+  let stop := text.rawEndPos
+  while pos < stop do
+    while pos < stop && String.Pos.Raw.get text pos == ' ' do
+      pos := String.Pos.Raw.next text pos
+    if pos ≥ stop then break
+    let wStart := pos
+    while pos < stop && String.Pos.Raw.get text pos != ' ' do
+      pos := String.Pos.Raw.next text pos
+    let word := String.Pos.Raw.extract text wStart pos
+    out := out.push (word, wStart.byteIdx, pos.byteIdx)
+  return out
+
+/-- The byte bounds `[start, stop)` of `s` with surrounding whitespace trimmed. -/
+def trimmedBounds (s : String) : Nat × Nat := Id.run do
+  let mut lo : String.Pos.Raw := 0
+  let endP := s.rawEndPos
+  while lo < endP && (String.Pos.Raw.get s lo).isWhitespace do
+    lo := String.Pos.Raw.next s lo
+  let trimmed := (String.Pos.Raw.extract s lo endP).trimAsciiEnd.toString
+  return (lo.byteIdx, lo.byteIdx + trimmed.utf8ByteSize)
+
+/-- Positioned result of splitting a `defineLeft` atom's text into its pattern and optional
+`, grouping as <model> does,` operator model, with byte ranges relative to byte 0 of `text`. -/
+structure GroupingSpan where
+  pattern : String
+  patternStart : Nat
+  patternStop : Nat
+  model? : Option (String × Nat × Nat) := none
+  deriving Inhabited, BEq, Repr
+
+/-- Split a left side's text into its pattern and optional grouping model operator with exact
+UTF-8 byte ranges relative to byte 0 of `text`. -/
+def groupingSpansOf (text : String) : Except String GroupingSpan := do
   match text.splitOn ", grouping" with
-  | [pattern] => return (pattern, none)
+  | [pattern] =>
+    let (pStart, pStop) := trimmedBounds pattern
+    return { pattern, patternStart := pStart, patternStop := pStop, model? := none }
   | [pattern, clause] =>
-    let clause := clause.trimAscii.toString
-    let clause := (if clause.endsWith "," then clause.dropEnd 1 else clause).trimAscii.toString
-    let words := (clause.splitOn " ").filter (!·.isEmpty)
-    match words with
-    | ["as", model, "does"] => return (pattern.trimAscii.toString, some model)
+    let (pStart, pStop) := trimmedBounds pattern
+    let clauseBase := pattern.utf8ByteSize + ", grouping".utf8ByteSize
+    let (cLo, cHi0) := trimmedBounds clause
+    let cTrim := String.Pos.Raw.extract clause ⟨cLo⟩ ⟨cHi0⟩
+    let cNoComma := if cTrim.endsWith "," then (cTrim.dropEnd 1).toString else cTrim
+    let (ncLo, ncHi) := trimmedBounds cNoComma
+    let ncTrim := String.Pos.Raw.extract cNoComma ⟨ncLo⟩ ⟨ncHi⟩
+    let words := splitWordsWithSpans ncTrim
+    match words.toList with
+    | [("as", _, _), (model, mLo, mHi), ("does", _, _)] =>
+      let absBase := clauseBase + cLo + ncLo
+      return {
+        pattern := pattern.trimAscii.toString
+        patternStart := pStart
+        patternStop := pStop
+        model? := some (model, absBase + mLo, absBase + mHi)
+      }
     | _ => throw "an infix operator's grouping is written `, grouping as ⋅ does`, naming the \
         operator whose precedence and associativity it has"
   | _ => throw "a left side has one grouping clause"
+
+/-- A left side read for its grouping clause: the pattern before it, and the operator the clause
+names, if it has one, `v ⊗ w, grouping as ⋅ does,` giving `v ⊗ w` and `⋅`. -/
+def groupingOf (text : String) : Except String (String × Option String) :=
+  (groupingSpansOf text).map fun g => (g.pattern, g.model?.map (·.1))
 
 /-- The natural number a parser description writes, `OfNat.ofNat n` or a literal. -/
 def natOf? (e : Expr) : Option Nat :=
@@ -599,6 +708,91 @@ def natOf? (e : Expr) : Option Nat :=
       | .lit (.natVal n) => some n
       | _ => none
     else none
+
+/-- The symbol string literal of a `ParserDescr.symbol` node. -/
+private def parserSymbolOf? (e : Expr) : Option String :=
+  if e.isAppOfArity ``ParserDescr.symbol 1 then
+    match e.appArg! with
+    | .lit (.strVal s) => some s.trimAscii.toString
+    | _ => none
+  else none
+
+/-- A syntax kind's declared operator symbol and precedence read from its `ParserDescr` in `env`. -/
+inductive DeclaredParserOp where
+  | infix (symbol : String) (prec : Nat)
+  | nullary (symbol : String)
+  deriving BEq, Repr
+
+/-- Extract a syntax kind's declared operator symbol and precedence from `env`'s `ParserDescr`. -/
+def declaredParserOp? (env : Environment) (kind : Name) : Option DeclaredParserOp := do
+  let value ← (env.find? kind).bind (·.value?)
+  let args := value.getAppArgs
+  if value.isAppOfArity ``ParserDescr.trailingNode 4 then
+    let prec ← natOf? args[1]!
+    guard (args[3]!.isAppOfArity ``ParserDescr.binary 3)
+    let parts := args[3]!.getAppArgs
+    let symbol ← parserSymbolOf? parts[1]!
+    guard (parts[2]!.isAppOfArity ``ParserDescr.cat 2)
+    let operand := parts[2]!.getAppArgs
+    guard (operand[0]!.isApp && operand[0]!.appArg! == mkStrLit "term")
+    return .infix symbol prec
+  if value.isAppOfArity ``ParserDescr.node 3 then
+    return .nullary (← parserSymbolOf? args[2]!)
+  none
+
+/-- Pure fallback pattern analysis for an unfenced left-side atom when elaboration did not record
+a `RecordedPattern` (e.g., `--unchecked` drafts or standalone manuscript replay). -/
+def analyzePattern (env : Environment) (holes : List Name) (left : Syntax) :
+    Option RecordedPattern := do
+  let baseStart := (← left.getPos?).byteIdx
+  let text := left.getAtomVal
+  let gSpan ← (groupingSpansOf text).toOption
+  if gSpan.model?.isSome then
+    let words := splitWordsWithSpans gSpan.pattern
+    if let [(a, aLo, aHi), (sym, sLo, sHi), (b, bLo, bHi)] := words.toList then
+      return {
+        ref := left
+        baseStart
+        patternStart := gSpan.patternStart
+        patternStop := gSpan.patternStop
+        classified := .infixOp a.toName (gSpan.patternStart + aLo, gSpan.patternStart + aHi)
+          sym (gSpan.patternStart + sLo, gSpan.patternStart + sHi)
+          b.toName (gSpan.patternStart + bLo, gSpan.patternStart + bHi)
+          none gSpan.model?
+      }
+  let spTokens ← (Pattern.tokensWithSpans env gSpan.pattern).toOption
+  let rawTokens := spTokens.map (·.token)
+  let spParts := Pattern.partsWithSpans holes spTokens
+  let rawParts := spParts.map (·.part)
+  let classified : Pattern.ClassifiedSpan ←
+    if let some (.phrase subject _) := Pattern.phrase? rawParts then
+      let subjSpan := match spParts[0]? with | some p => (p.start, p.stop) | none => (0, 0)
+      some (.phrase subject subjSpan (spParts.extract 1 spParts.size))
+    else if let some (.application head _) := Pattern.application? rawTokens rawParts then
+      let headSpan := match spParts[0]? with | some p => (p.start, p.stop) | none => (0, 0)
+      let argSpans := (spParts.extract 1 spParts.size).filterMap fun sp =>
+        match sp.part with | .hole n => some (n, sp.start, sp.stop) | _ => none
+      some (.application head headSpan argSpans)
+    else if (Pattern.delimited? rawParts).isSome then
+      some (.delimited spParts)
+    else
+      match Parser.runParserCategory env `term gSpan.pattern with
+      | .ok stx => some (.owned .anonymous .anonymous stx spParts)
+      | .error _ =>
+        let words := splitWordsWithSpans gSpan.pattern
+        match words.toList with
+        | [(a, aLo, aHi), (sym, sLo, sHi), (b, bLo, bHi)] =>
+          if holes.contains a.toName && holes.contains b.toName && !sym.any Char.isAlphanum then
+            some (.infixOp a.toName (aLo, aHi) sym (sLo, sHi) b.toName (bLo, bHi) none none)
+          else none
+        | _ => none
+  return {
+    ref := left
+    baseStart
+    patternStart := gSpan.patternStart
+    patternStop := gSpan.patternStop
+    classified
+  }
 
 /-- The grouping of the existing infix operator `model`: Lean reads `a model b` by a declared
 `syntax:prec term:lhs model term:rhs`, whose three numbers are read from the declaration. `none`
@@ -672,11 +866,14 @@ its symbol new; one shaped as an infix of a new symbol with no grouping is refus
 def readLeft (left : Syntax) (holes explicit : List Name) :
     CommandElabM (Syntax × Option InfixOperator) := do
   let text := left.getAtomVal
-  let (pattern, model?) ← match groupingOf text with
+  let gSpan ← match groupingSpansOf text with
     | .ok found => pure found
     | .error why => throwErrorAt left why
+  let pattern := gSpan.pattern
+  let model? := gSpan.model?.map (·.1)
   let patternAtom := Syntax.atom left.getHeadInfo pattern
-  let words := (pattern.splitOn " ").filter (!·.isEmpty)
+  let spannedWords := splitWordsWithSpans pattern
+  let words := spannedWords.toList.map (·.1)
   let infixShaped := match words with
     | [a, symbol, b] => holes.contains a.toName && holes.contains b.toName &&
         !symbol.any Char.isAlphanum
@@ -689,7 +886,8 @@ def readLeft (left : Syntax) (holes explicit : List Name) :
             groups, `{pattern}, grouping as ⋅ does,` naming the operator whose precedence and \
             associativity it has"
     return (patternAtom, none)
-  let [a, symbol, b] := words | throwErrorAt left m!"an infix operator is written between its two \
+  let [(a, aLo, aHi), (symbol, sLo, sHi), (b, bLo, bHi)] := spannedWords.toList
+    | throwErrorAt left m!"an infix operator is written between its two \
     operands, `v ⊗ w, grouping as {model} does`, not as `{pattern}`"
   unless holes.contains a.toName && holes.contains b.toName do
     throwErrorAt left m!"the operands of `{pattern}` are the definition's variables, as `v ⊗ w` \
@@ -702,6 +900,17 @@ def readLeft (left : Syntax) (holes explicit : List Name) :
   let some (prec, lhs, rhs) ← groupingAs model
     | throwErrorAt left m!"`{model}` is no infix operator Lean reads here, `a {model} b`: name \
       one whose grouping the operator copies, as `⋅`, `+` or `∘`"
+  if let some pos := left.getPos? then
+    recordPattern {
+      ref := left
+      baseStart := pos.byteIdx
+      patternStart := gSpan.patternStart
+      patternStop := gSpan.patternStop
+      classified := .infixOp a.toName (gSpan.patternStart + aLo, gSpan.patternStart + aHi)
+        symbol (gSpan.patternStart + sLo, gSpan.patternStart + sHi)
+        b.toName (gSpan.patternStart + bLo, gSpan.patternStart + bHi)
+        (some prec) gSpan.model?
+    }
   return (patternAtom, some { left := a.toName, symbol, right := b.toName, model, prec, lhs, rhs })
 
 /-- Refuse a grouping clause in the left side of a defining sentence that does not introduce an
@@ -863,7 +1072,7 @@ been declared: its notation, instance or phrase; then suppress its standing vari
 def declareLeftSide (left : Syntax) (constant : Name) (shape : Pattern.Shape) (holes : List Name) :
     CommandElabM Unit := do
   match shape with
-  | .application .. => pure ()
+  | .application .. => Names.addDefinition constant
   | .phrase .. =>
     let kind ← scopeKind
     withRef left <| liftCoreM <| Phrases.declare constant left.getAtomVal kind
@@ -910,8 +1119,7 @@ def declareDef (h : Theorems.Heading) (declId : Syntax)
 def refuseProof (h : Theorems.Heading) : CommandElabM Unit := do
   if let some proof := h.proof? then
     throwErrorAt proof[0][0] "this definition has nothing to prove: remove its proof; \
-      `Define … to be the unique …` takes `Proof of existence and uniqueness`, and a recursion \
-      takes `Proof of termination`"
+      `Define … to be the unique …` takes `Proof of existence and uniqueness`"
 
 /-! ## Explicit definitions -/
 
@@ -919,18 +1127,24 @@ def refuseProof (h : Theorems.Heading) : CommandElabM Unit := do
 def elabExplicit (h : Theorems.Heading) (parameters : Array Preamble.Parameter)
     (sentence : Syntax) : CommandElabM Unit := do
   refuseProof h
-  let value : Term := ⟨sentence[3]⟩
+  let (rawLeft, valueStx) := (explicitParts? sentence).getD (sentence[1], sentence[3])
+  let value : Term := ⟨valueStx⟩
   let holes := holesOf parameters
   let binders ← bindersOf parameters
-  let (left, infix?) ← readLeft sentence[1] holes (explicitOf parameters)
+  let (left, infix?) ← readLeft rawLeft holes (explicitOf parameters)
   if let some op := infix? then
     declareDef h h.declId binders none value
     return ← declareInfix left (DeclarationNames.qualify (← getCurrNamespace) h.name.getId) op
-  let shape ← shapeOf left holes
+  let (shape, cSpan) ← shapeOfWithSpan left holes
+  if let some pos := rawLeft.getPos? then
+    recordPattern {
+      ref := rawLeft, baseStart := pos.byteIdx,
+      patternStart := 0, patternStop := left.getAtomVal.utf8ByteSize, classified := cSpan
+    }
   if let .phrase .. := shape then
     throwErrorAt left m!"{left.getAtomVal} is a phrase, a proposition: define it with `iff`, \
       `{left.getAtomVal} iff p`"
-  refuseDefined left binders
+  refuseDefined left shape binders
   if let .application head args := shape then checkApplication left head args parameters
   let (declId, constant) ← constantOf h left shape
   declareDef h declId binders none value
@@ -976,16 +1190,26 @@ def elabFormulaEquation : Term.TermElab := fun stx _ => do
 /-- The theorem a displayed action's property proof establishes. -/
 def propertiesName (h : Theorems.Heading) : Name := h.name.getId ++ `properties
 
+/-- Refuse a name that a defining sentence binds itself, in the scope of the heading's `binders`, where
+it already has a meaning (`Names.meaning?`). A left side only takes up the variables of the preamble,
+as `Define f x = x + 1` does after `Let x ∈ ℕ`. -/
+def refuseBoundBy (binders : Array (TSyntax ``Lean.Parser.Term.bracketedBinder)) (names : Array Syntax) :
+    CommandElabM Unit :=
+  runTermElabM fun _ => withEnableInfoTree false <| Term.elabBinders binders fun _ => do
+    let scope ← Names.scopeHere
+    for x in names do Names.refuseBoundName scope x.getId x
+
 /-- Drop the definition's explicit parameters from its formula, leaving the function's own
 arguments. The parameters still occur freely in the displayed value. -/
 def functionFormula (sentence : Syntax) (parameters : Array Preamble.Parameter) :
     CommandElabM Term := do
-  let x : Ident := ⟨sentence[1]⟩
-  let explicit := sentence[2].getArgs.map (·.getId)
+  let (xStx, paramStxs, _, formula) :=
+    (formulaSentenceParts? sentence).getD (sentence[1], sentence[2].getArgs, sentence[4], sentence[6])
+  let x : Ident := ⟨xStx⟩
+  let explicit := paramStxs.map (·.getId)
   unless explicit.toList == explicitOf parameters do
     throwErrorAt sentence[2] "a definition by a formula writes each explicit parameter, once, \
       in the preamble's order"
-  let formula := sentence[6]
   let (args, value) ← liftTermElabM <| formulaParts x formula
   unless (args.take explicit.size).map (·.getId) == explicit do
     throwErrorAt formula "the formula first applies the defined name to its explicit parameters, \
@@ -993,6 +1217,7 @@ def functionFormula (sentence : Syntax) (parameters : Array Preamble.Parameter) 
   let arguments := args.extract explicit.size args.size
   if arguments.isEmpty then
     throwErrorAt formula "a definition by a formula gives at least one argument of its function"
+  refuseBoundBy (← bindersOf parameters) (arguments.map (·.raw))
   `($x $arguments* = $value)
 
 /-- Construct a value directly from its displayed function and checked property fields. The
@@ -1036,11 +1261,12 @@ def elabFormula (h : Theorems.Heading) (parameters : Array Preamble.Parameter)
       let auxDeclId := declIdAt h.name auxName
       let auxHeading := { h with declId := auxDeclId, number? := none, kind := .theorem, modifiers }
       Theorems.declareStatement { heading := auxHeading, parameters, conclusion := requirements }
-      `(by apply $(mkIdent (DeclarationNames.qualify (← getCurrNamespace) auxName)):ident <;> assumption)
+      `(by apply $(mkCIdent (DeclarationNames.qualify (← getCurrNamespace) auxName)):ident <;> assumption)
   let value : Term := ⟨mkNode `Arta.Definitions.formulaValue (node.push proof.raw)⟩
   declareDef h (declIdAt x x.getId) binders (some ⟨sentence[4]⟩) value
   unless (← getEnv).contains constant do return
   suppressFixed constant (← fixedOf constant)
+  Names.addDefinition constant
   let head := mkNode `Arta.IdentSlot.fixedName #[x.raw]
   let applied := Syntax.mkApp ⟨head⟩ (sentence[2].getArgs.map (⟨·⟩))
   let spec : Term := ⟨mkNode `Arta.Definitions.formulaEquation (node.push applied)⟩
@@ -1062,16 +1288,20 @@ partial def wordsOf (stx : Syntax) : List String :=
 def elabProperty (h : Theorems.Heading) (parameters : Array Preamble.Parameter)
     (sentence : Syntax) : CommandElabM Unit := do
   refuseProof h
-  let left := sentence[0]
+  let (left, pluralNote?, word, valueStx) :=
+    (propertyParts? sentence).getD (sentence[0], sentence[1].getOptional?, sentence[2], sentence[3])
   refuseGrouping left
-  let pluralNote? := sentence[1].getOptional?
-  let word := sentence[2]
   if wordsOf word == ["if"] then
     throwErrorAt word "a definition holds exactly when its condition does: write `iff` (or `if \
       and only if`), not the textbook's definitional `if`"
-  let value : Term := ⟨sentence[3]⟩
+  let value : Term := ⟨valueStx⟩
   let holes := holesOf parameters
-  let shape ← shapeOf left holes
+  let (shape, cSpan) ← shapeOfWithSpan left holes
+  if let some pos := left.getPos? then
+    recordPattern {
+      ref := left, baseStart := pos.byteIdx,
+      patternStart := 0, patternStop := left.getAtomVal.utf8ByteSize, classified := cSpan
+    }
   -- An identification phrase writes its source and target even though the final map's
   -- type determines them. Keep those holes explicit for the `… via f` relation form;
   -- ordinary property definitions retain their existing inferred argument convention.
@@ -1087,13 +1317,23 @@ def elabProperty (h : Theorems.Heading) (parameters : Array Preamble.Parameter)
       else parameters
     | _ => parameters
   let binders ← bindersOf parameters
-  refuseDefined left binders
+  refuseDefined left shape binders
   if let .application head args := shape then checkApplication left head args parameters
   let (declId, constant) ← constantOf h left shape
   declareDef h declId binders (some (← `(Prop))) value
   let noun? ← nounFor left constant shape pluralNote?
   modifyEnv (Identification.propertyDefinitions.tag · constant)
   declareLeftSide left constant shape holes
+  if let .phrase .. := shape then
+    if let some pos := left.getPos? then
+      if (← getEnv).contains constant then
+        let (_, fullSpan) ← runTermElabM fun _ => do
+          let arguments ← Pattern.constantArguments constant
+          Pattern.classifyWithSpan left.getAtomVal (arguments.toList.map (·.1))
+        recordPattern {
+          ref := left, baseStart := pos.byteIdx,
+          patternStart := 0, patternStop := left.getAtomVal.utf8ByteSize, classified := fullSpan
+        }
   declareNoun noun?
 
 /-! ## Definitions characterised by a property -/
@@ -1188,17 +1428,25 @@ one: the proof is the auxiliary theorem `existsUniqueName`, a statement with the
 parameters, and the constant is the value it chooses (`declareChosen`). -/
 def elabUnique (h : Theorems.Heading) (parameters : Array Preamble.Parameter)
     (sentence : Syntax) : CommandElabM Unit := do
-  let binding := sentence[2][4]
-  let condition : Term := ⟨sentence[3]⟩
+  let (rawLeft, binding, condStx) :=
+    (uniqueParts? sentence).getD (sentence[1], sentence[2][4], sentence[3])
+  let condition : Term := ⟨condStx⟩
   let holes := holesOf parameters
   let binders ← bindersOf parameters
-  let (left, infix?) ← readLeft sentence[1] holes (explicitOf parameters)
-  let shape? ← if infix?.isSome then pure none else some <$> shapeOf left holes
+  let (left, infix?) ← readLeft rawLeft holes (explicitOf parameters)
+  let shape? ← if infix?.isSome then pure none else do
+    let (shape, cSpan) ← shapeOfWithSpan left holes
+    if let some pos := rawLeft.getPos? then
+      recordPattern {
+        ref := rawLeft, baseStart := pos.byteIdx,
+        patternStart := 0, patternStop := left.getAtomVal.utf8ByteSize, classified := cSpan
+      }
+    pure (some shape)
   if let some shape := shape? then
     if let .phrase .. := shape then
       throwErrorAt left m!"{left.getAtomVal} is a phrase, a proposition, not a value: define it \
         with `iff`"
-    refuseDefined left binders
+    refuseDefined left shape binders
     if let .application head args := shape then checkApplication left head args parameters
   if h.proof?.isNone then
     throwErrorAt h.word m!"a definition by a unique value needs its proof that there is exactly \
@@ -1206,6 +1454,7 @@ def elabUnique (h : Theorems.Heading) (parameters : Array Preamble.Parameter)
   let constant ← match shape? with
     | some shape => pure (← constantOf h left shape).2
     | none => pure (DeclarationNames.qualify (← getCurrNamespace) h.name.getId)
+  refuseBoundBy binders ((Preamble.bindingParts binding).1.map (·.raw))
   let conclusion ← uniqueProposition binding condition binders
   Theorems.requirePartHeadings h
   let auxName := existsUniqueName h
@@ -1294,24 +1543,27 @@ def inferredTypes (functions : Array Ident) (arities : Array Nat) (equations : A
         if type.hasMVar then
           throwErrorAt (functions[fs.idxOf f]!) m!"cannot tell the type of \
             {(← f.fvarId!.getUserName)} from its equations: {type}"
-        PrettyPrinter.delab type
+        syntaxOf type
     finally saved.restore (restoreInfo := true)
 
 /-- `Define U and V by U 0 = L and V 0 = 0, U (ℓ + 1) = … and V (ℓ + 1) = ….`: the functions, each
 defined by its equations as pattern-matching alternatives, mutually where there are several. The
 preamble's variables are fixed throughout, as standing variables are. Lean's equation lemmas are
 the equations; if the heading's Lean name is none of the functions, it names their conjunction,
-the label that cites the group. A `Proof` discharges termination where it is not evident. -/
+the label that cites the group. A `Proof` shows Lean that the recursion ends where it does not see
+that, but no certificate covers it (`ProofParts.recursionAdvice`). -/
 def elabRecursion (h : Theorems.Heading) (parameters : Array Preamble.Parameter)
     (sentence : Syntax) : CommandElabM Unit := do
-  let functions : Array Ident := sentence[1].getSepArgs.map fun name => ⟨name[0]⟩
+  let (fnStxs, eqStxs) :=
+    (recursionParts? sentence).getD (sentence[1].getSepArgs, sentence[3].getSepArgs)
+  let functions : Array Ident := fnStxs.map fun name => ⟨name[0]⟩
   for f in functions do
     let resolved ← try some <$> liftCoreM (realizeGlobalConstNoOverload f) catch _ => pure none
     if let some constant := resolved then
       throwErrorAt f m!"already defined: `{f.getId}` is `{MessageData.ofConstName constant}`; \
         state its equations as a theorem, or choose another name"
   let binders ← bindersOf parameters
-  let mut equations ← sentence[3].getSepArgs.mapM (equationOf functions)
+  let mut equations ← eqStxs.mapM (equationOf functions)
   -- The pattern variables, which name nothing in the preamble's scope. The scope is elaborated
   -- only to look names up, so it leaves no information: a preamble variable the equations do not
   -- fix would otherwise be a binder no one references.
@@ -1360,6 +1612,8 @@ def elabRecursion (h : Theorems.Heading) (parameters : Array Preamble.Parameter)
       parameters.any fun q => q.name.getId != x && mentions q.type x
   let fixed := parameters.filter fun p => !p.isVariable || used p.name.getId
   let fixedBinders ← bindersOf fixed
+  for e in equations do
+    refuseBoundBy fixedBinders (e.patterns.flatMap (Names.identsIn ·.raw))
   let errorsBefore := (← get).messages.toList.filter (·.severity == .error) |>.length
   if fixed.isEmpty then asNoncomputableSection <| elabCommand block
   else
@@ -1373,9 +1627,7 @@ def elabRecursion (h : Theorems.Heading) (parameters : Array Preamble.Parameter)
     let termination ← errors.anyM fun m =>
       return (← m.data.toString).startsWith "fail to show termination"
     if termination && h.proof?.isNone then
-      logErrorAt sentence m!"the recursion's termination is not evident, so it is an obligation: \
-        write `Proof of termination` on the line after the definition and prove that each recursive call \
-        decreases; its goal is that decrease"
+      logErrorAt sentence m!"Lean does not see that this recursion ends. {ProofParts.recursionAdvice}"
     return
   let constants := functions.map (DeclarationNames.qualify ns ·.getId)
   unless constants.all (← getEnv).contains do return
@@ -1383,7 +1635,9 @@ def elabRecursion (h : Theorems.Heading) (parameters : Array Preamble.Parameter)
     unless ProofParts.hasTerminationObligation (← getEnv) constants do
       throwErrorAt proof "this definition has nothing to prove: its equations are not recursive"
   unless labelled do declareGroup h constants
-  for constant in constants do suppressFixed constant (← fixedOf constant)
+  for constant in constants do
+    suppressFixed constant (← fixedOf constant)
+    Names.addDefinition constant
 where
   /-- Name the conjunction of the functions' equations with the heading's Lean name: the label
   that cites the group, `simp [comparison_sequences]`, numbered with the heading's number. -/
@@ -1479,10 +1733,17 @@ the clause binds a variable of the same name around it, naming both; otherwise i
         standing variable: rename the clause's `{name}`"
   Term.elabTerm stx[1] expected?
 
+/-- The `(premise, conclusion)` subterms of an inductive clause's `ifClause` (`if p, then q`). -/
+def ifClauseParts? (formula : Syntax) : Option (Syntax × Syntax) :=
+  if formula.getKind == ``ifClause && formula.getNumArgs ≥ 5 then
+    some (formula[1], formula[4])
+  else none
+
 /-- The rule a clause states: `p → q` for `if p, then q`, else `q`. -/
 def ruleOf (formula : Syntax) : CommandElabM Term :=
-  if formula.getKind == ``ifClause then `($(⟨formula[1]⟩) → $(⟨formula[4]⟩))
-  else pure ⟨formula⟩
+  match ifClauseParts? formula with
+  | some (premise, conclusion) => `($(⟨premise⟩) → $(⟨conclusion⟩))
+  | none => pure ⟨formula⟩
 
 /-- The binders of an inductive definition's indices, `n ∈ ℕ` or `n : ℕ`: each in a type. -/
 def indexBinders (bindings : Array Syntax) :
@@ -1509,15 +1770,22 @@ parameters. -/
 def elabInductive (h : Theorems.Heading) (parameters : Array Preamble.Parameter)
     (sentence : Syntax) : CommandElabM Unit := do
   refuseProof h
-  let indices ← indexBinders sentence[1][0].getSepArgs
-  let left := sentence[4]
+  let (rangeNode, left, pluralNote?, listNode) :=
+    (inductiveParts? sentence).getD (sentence[1], sentence[4], sentence[5].getOptional?, sentence[12])
+  let indices ← indexBinders (Preamble.rangeBindingsList rangeNode)
   refuseGrouping left
   let holes := holesOf parameters ++ indices.toList.map (·.1.getId)
-  let shape ← shapeOf left holes
+  let (shape, cSpan) ← shapeOfWithSpan left holes
+  if let some pos := left.getPos? then
+    recordPattern {
+      ref := left, baseStart := pos.byteIdx,
+      patternStart := 0, patternStop := left.getAtomVal.utf8ByteSize, classified := cSpan
+    }
   let binders ← bindersOf parameters
+  refuseBoundBy binders (indices.map (·.1.raw))
   let indexBinders ← indices.mapM fun (x, type) =>
     `(Lean.Parser.Term.bracketedBinderF| ($x : $type))
-  refuseDefined left (binders ++ indexBinders)
+  refuseDefined left shape (binders ++ indexBinders)
   let (declId, constant) ← constantOf h left shape
   -- The clauses are read with the phrase the definition declares, which they use.
   let env ← getEnv
@@ -1537,10 +1805,10 @@ def elabInductive (h : Theorems.Heading) (parameters : Array Preamble.Parameter)
     | _ => #[]
   let mut constructors : Array Ident := #[]
   let mut rules : Array Term := #[]
-  for clause in labelledItems sentence[12] do
-    let label := clause[0]
+  for clause in labelledItems listNode do
+    let (label, textStx) := (LabelledLists.labelledItemParts? clause).getD (clause[0], clause[1])
     constructors := constructors.push (mkIdentFrom label[1] (itemLabelName label))
-    let (start, stop) ← rangeOf clause[1]
+    let (start, stop) ← rangeOf textStx
     let formula ← parseSource reading clauseFormula start stop
     let guarded := if standing.isEmpty then formula
       else guardStandingWords constant standing formula
@@ -1558,16 +1826,26 @@ def elabInductive (h : Theorems.Heading) (parameters : Array Preamble.Parameter)
     set_option relaxedAutoImplicit true in set_option linter.unusedVariables false in
     $(⟨declared⟩)))
   unless (← getEnv).contains constant do return
-  let noun? ← nounFor left constant shape sentence[5].getOptional?
+  let noun? ← nounFor left constant shape pluralNote?
   declareLeftSide left constant shape holes
+  if let .phrase .. := shape then
+    if let some pos := left.getPos? then
+      let (_, fullSpan) ← runTermElabM fun _ => do
+        let arguments ← Pattern.constantArguments constant
+        Pattern.classifyWithSpan left.getAtomVal (arguments.toList.map (·.1))
+      recordPattern {
+        ref := left, baseStart := pos.byteIdx,
+        patternStart := 0, patternStop := left.getAtomVal.utf8ByteSize, classified := fullSpan
+      }
   declareNoun noun?
 
 /-- A definition by a unique value lowers to its auxiliary theorem, the one declaration of the
 heading that carries a ArtaReader proof (`Theorems.lower`). -/
 @[heading_lowering definition]
 def lowerDefinition : Theorems.HeadingLowering := fun h =>
-  let name? := if h.body[1].getKind == ``uniqueSentence then some (existsUniqueName h)
-    else if h.body[1].getKind == ``formulaSentence then some (propertiesName h)
+  let sentence := (definitionParts? h.body).map (·.2) |>.getD h.body[1]
+  let name? := if sentence.getKind == ``uniqueSentence then some (existsUniqueName h)
+    else if sentence.getKind == ``formulaSentence then some (propertiesName h)
     else none
   match name?, h.proof? with
   | some name, some proof =>
@@ -1586,8 +1864,9 @@ def elabDefinition : Theorems.HeadingElab := fun h => do
   -- With the instances its structures determine (`Scalars V F`), so that its explicit arguments
   -- determine every variable it is about (`Standing.withDeterminedParameters`).
   let parameters ← runTermElabM fun _ => do
-    Standing.withDeterminedParameters (← Preamble.decide items)
-  let sentence := h.body[1]
+    Standing.withDeterminedParameters (← Preamble.decide items (conditions := false))
+  Theorems.recordPreamble h.body parameters
+  let sentence := (definitionParts? h.body).map (·.2) |>.getD h.body[1]
   match sentence.getKind with
   | ``explicitSentence => elabExplicit h parameters sentence
   | ``formulaSentence => elabFormula h parameters sentence

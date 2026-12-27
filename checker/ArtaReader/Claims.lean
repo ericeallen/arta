@@ -8,6 +8,7 @@ import ArtaReader.Sentence
 import ArtaReader.Reserved
 import ArtaReader.TakenBounds
 import ArtaReader.Binders
+import ArtaReader.Names
 
 /-!
 # Claims
@@ -539,28 +540,15 @@ def formulaEnd (c : Parser.ParserContext) (s : Parser.ParserState) (links : Bool
 continue would otherwise take what follows for part of the formula, as `v ∈ V = 0` is `v ∈ (V = 0)`
 to Lean. With `head`, `p` reads a chain's first link, and if that is not a relation by the line
 where the next link would begin, as in "Then ⟪Tv, v⟫ / = …" with every relation on its own line,
-that line is its own and the next link's begins later. Each reading resets the parser cache at the
-changed `setEndPos` bound and checks the authored formula/link boundary (before any top-level
-justification `:=`, excluding formula-internal `let … := …` bindings) for a trailing period. -/
+that line is its own and the next link's begins later. Each reading resets the parser cache, which
+does not key on where the input ends. What a point at the formula's end means is asked of its
+sentence (`Points.refusal?`). -/
 def boundedFn (links head : Bool) (p : Parser.Parser) : Parser.ParserFn := fun c s =>
   let within (skip : Nat) : Parser.ParserState :=
     if c.quotDepth > 0 then p.fn c s else
     match formulaEndChecked c s links s.pos skip with
     | .error msg => s.mkUnexpectedErrorAt msg s.pos
-    | .ok stop =>
-      let dotCheck : Except String (Option String.Pos.Raw) := do
-        let prefixOk (cPre : Parser.ParserContext) (s' : Parser.ParserState)
-            (prefixStop : String.Pos.Raw) : Bool :=
-          Layout.isCompleteFormulaPrefix p.fn cPre s' s.pos prefixStop (allowClauses := true)
-        let just? ← Layout.findJustificationChecked c s s.pos stop prefixOk
-        Layout.finalDotPosChecked c s s.pos ((just?.map (·.1)).getD stop)
-      match dotCheck with
-      | .error msg => s.mkUnexpectedErrorAt msg s.pos
-      | .ok (some dotPos) => s.mkUnexpectedErrorAt Layout.finalPeriodMessage dotPos
-      | .ok none =>
-        if h : stop ≤ c.inputString.rawEndPos then
-          Parser.withResetCacheFn p.fn (c.setEndPos stop h) s
-        else p.fn c s
+    | .ok stop => Parser.withResetCacheFn p.fn (Layout.contextUpTo c stop) s
   let first := within 0
   let relation (stx : Syntax) := isChainRelationIn c.env stx || (forallBody? c.env stx).isSome
   if head && !first.hasError && !relation first.stxStack.back then within 1 else first
@@ -594,8 +582,11 @@ def boundedHead (p : Parser.Parser) : Parser.Parser :=
 /-- `p`, the last formula before the block a sentence opens, as a definition's construction
 does: it ends before the block, the least indented of the sentence's later lines, its own
 continuation lines being indented more deeply, as in
-"Define p to be the unique q ∈ (ℕ × ℕ) such that q.1 = 3 ∧ / q.2 = 4" followed by the block. -/
+"Define p to be the unique q ∈ (ℕ × ℕ) such that q.1 = 3 ∧ / q.2 = 4" followed by the block. Where
+the sentence is read without its block, to see what a point of it means (`Points.trialOption`), it
+takes every line. -/
 def beforeBlockFn (p : Parser.Parser) : Parser.ParserFn := fun c s =>
+  if c.options.getBool Points.trialOption then p.fn c s else
   let lines := Layout.linesAfter c s s.pos c.endPos
   match lines.foldl (fun least line => some (min (least.getD line.column) line.column)) none with
   | none => p.fn c s
@@ -647,9 +638,48 @@ Lean's `for x in xs do`, bounded as a claim is, before its chain's next link too
 @[run_parser_attribute_hooks] def iffOperand : Parser.Parser :=
   bounded true (Parser.withForbidden "for" (Parser.termParser 21))
 
-/-- The right side of a claim's range, above the precedence of relations. -/
+/-- The right side of a claim's range of one name, above the precedence of relations. It ends before
+`and` and `such that`, as a binding's set does (`Preamble.statementTerm`), and neither follows it: a
+range that goes on so is read by the binder grammar (`rangeBinders`). -/
 @[run_parser_attribute_hooks] def rangeSide : Parser.Parser :=
-  bounded true (Parser.termParser 51)
+  bounded true (Preamble.bounded (some .statement) (Parser.termParser 51) >>
+    Parser.notFollowedBy (Parser.nonReservedSymbol "and" <|> Parser.nonReservedSymbol "such")
+      "more of the range")
+
+/-- What a term in the place of a range's name is told. -/
+def rangeBindsNames : String :=
+  "`for every` binds names, and a term stands here: list its names, then what they satisfy, as in \
+    `for all x, y ∈ ℕ such that (x, y) ≠ (0, 0)`"
+
+/-- `p`, a range's binding: a bracket in a name's place, as the pair of `for every (x, y) ∈ S`, is
+refused there (`rangeBindsNames`). -/
+def namesOnlyFn (p : Parser.ParserFn) : Parser.ParserFn := fun c s =>
+  let read := p c s
+  let opens := !c.atEnd read.pos && "([{⟨".contains (String.Pos.Raw.get c.inputString read.pos)
+  if read.hasError && opens then { read with errorMsg := some { unexpected := rangeBindsNames } }
+  else read
+
+/-- `p`, a range's binding, which binds names (`namesOnlyFn`). -/
+def namesOnly (p : Parser.Parser) : Parser.Parser :=
+  { p with fn := namesOnlyFn p.fn }
+
+/-- `namesOnly p` prints as `p` does. -/
+@[combinator_formatter namesOnly] def namesOnly.formatter (p : PrettyPrinter.Formatter) :
+    PrettyPrinter.Formatter := p
+
+/-- `namesOnly p` parenthesizes as `p` does. -/
+@[combinator_parenthesizer namesOnly] def namesOnly.parenthesizer
+    (p : PrettyPrinter.Parenthesizer) : PrettyPrinter.Parenthesizer := p
+
+/-- A claim's range by the binder grammar (`Binders.binders`): a category, so that `rangeBinders`
+can bound it. -/
+declare_syntax_cat arta_range (behavior := both)
+@[inherit_doc Parser.Category.arta_range]
+syntax (name := bindersRange) Arta.Binders.binders : arta_range
+
+/-- A claim's range by the binder grammar, before the chain's next link, as `rangeSide` ends. -/
+@[run_parser_attribute_hooks] def rangeBinders : Parser.Parser :=
+  bounded true (namesOnly (Parser.categoryParser `arta_range 0))
 
 /-- `p`, a justification, read only to its grammar-defined layout end (`Layout.boundedEndChecked`),
 before the first later line of code indented no more than its `:=` (saved in `c.savedPos?`), as the
@@ -701,72 +731,9 @@ that p, then q` keeps the words of its formula. -/
 /-- Several variables in one type or set: "If u, w ∈ V". -/
 syntax ranging := ident ("," ident)+ " ∈ " withPosition(ifFormula)
 
-/-- An atom `value` that reads the source of `first` to `last`: a word the binding writes for what
-the hypothesis writes as a symbol, `∈` for the `:` of `x : τ`, `∧` for `and` or `such that`. -/
-def atomOver (value : String) (first last : Syntax) : Syntax :=
-  match first.getHeadInfo, last.getTailInfo with
-  | .original leading pos _ _, .original _ _ trailing endPos =>
-    .atom (.original leading pos trailing endPos) value
-  | _, _ => mkAtomFrom first value
-
-/-- The relation `x R side` as a term node of the relation's notation, its atom `relation`. -/
-def relationNode (x relation side : Syntax) : Syntax :=
-  mkNode (.mkSimple s!"term_{relation.getAtomVal.trimAscii}_") #[x, relation, side]
-
 /-- The separators of a `sepBy` node: its odd children. -/
 def oddArgs (stx : Syntax) : Array Syntax :=
   (Array.range (stx.getNumArgs / 2)).map fun i => stx[2 * i + 1]
-
-/-- The hypothesis `If B, then q` states (`ifBinding`), as `If p, then q` writes it, from the
-binding's own syntax, each symbol it adds reading the words it stands for (`atomOver`): `x : τ` as
-`x ∈ τ`, and `x, y : τ` as `x, y ∈ τ` (`ranging`); `x, y ∈ S` as `ranging`; `x R t` as the relation;
-`and` and `such that p` as `∧`; bare names add nothing, `If x such that p` being `If p`. A noun
-phrase, or several names of a type or a set with more, is refused, saying what to write. Also the
-names the binding writes bare, which `p` must bind. -/
-def bindersHypothesis (b : Syntax) : Except (Syntax × MessageData) (Syntax × Array Ident) := do
-  let groups := b[0][0].getSepArgs
-  let separators := oddArgs b[0][0]
-  let such? := Binders.suchThat? b
-  let mut parts : Array Syntax := #[]
-  let mut bare : Array Ident := #[]
-  for group in groups do
-    let g := if group.getKind == ``Binders.group then group[0] else group
-    unless g.getKind == ``Binders.nameGroup do
-      throw (g, m!"a noun phrase is what `If` supposes: write `If v is a basis of V, then q`")
-    let binding := g[1]
-    let names := binding[0].getSepArgs.map fun n => if n.isIdent then n else n[0]
-    let nameSeps := oddArgs binding[0]
-    match binding[1].getOptional? with
-    | none => bare := bare ++ names.map (⟨·⟩)
-    | some stated =>
-      let (relation, side) := if stated.getKind == ``Preamble.typeBinding then
-          (atomOver "∈" stated[0] stated[0], stated[1])
-        else (stated[0][0], stated[0][1])
-      if names.size == 1 then parts := parts.push (relationNode names[0]! relation side)
-      else
-        unless groups.size == 1 && such?.isNone &&
-            relation.getAtomVal.trimAscii.toString == "∈" do
-          throw (binding, m!"several names of one type or set are a binding of their own: write \
-            `If x, y ∈ S, then q`, or give each name its own group, `If x ∈ S and y ∈ S`")
-        let rest := (nameSeps.zip (names.extract 1 names.size)).map fun (sep, n) =>
-          mkNullNode #[if sep.isAtom then sep else sep[0]!, n]
-        parts := parts.push (mkNode ``ranging #[names[0]!, mkNullNode rest, relation, side])
-  unless bare.isEmpty || parts.isEmpty do
-    throw (b, m!"give each name a type, a set or a condition, or write the condition alone: `If \
-      x ∈ S and y ∈ S`, `If x, y such that p`")
-  -- The conjunction, right to left, each `∧` reading the `and` between groups or `such that`.
-  let mut ands : Array Syntax := separators.map fun sep => atomOver "∧" sep sep
-  if let some p := such? then
-    let st := b[1][0]
-    parts := parts.push p
-    ands := ands.push (atomOver "∧" st[0] st[1])
-  let some last := parts.back? | throw (b, m!"`If` names variables and supposes something of \
-    them: write a type, a set, or a condition, `If x, y : τ, then q`, `If x such that p, then q`")
-  let mut hypothesis := last
-  for i in [:parts.size - 1] do
-    let k := parts.size - 2 - i
-    hypothesis := mkNode `«term_∧_» #[parts[k]!, ands[k + (ands.size - (parts.size - 1))]!, hypothesis]
-  return (hypothesis, bare)
 
 /-- The relation a claim's range states of its variable: `∈`, `∉`, `≥`, `>`, `≤`, `<`, `≠`,
 `⊆`, `⊂`. -/
@@ -777,10 +744,10 @@ relations of `rangeRelation`, as `for every A ⊆ S`): the claim holds for every
 V, then …" says. Its right side is parsed above the precedence of `=`, as a chain's operands are, so
 that the next link of a chain, `= 0` on the next line, is not read as part of it, as it would be in
 Lean's own `v ∈ V = 0`, which is `v ∈ (V = 0)`. Any other binding of the binder grammar
-(`ArtaReader.Binders`) is a range too, `for every x, y : τ`, `for every x ∈ S such that p`, read as the
-hypothesis `If B, then q` reads it (`bindersHypothesis`). -/
-syntax forEvery := atomic(" for" (&"every" <|> &"all" <|> &"each") term:max rangeRelation rangeSide) <|>
-  (" for" (&"every" <|> &"all" <|> &"each") Arta.Binders.binders)
+(`ArtaReader.Binders`) is a range too, `for every x, y : τ`, `for every x ∈ S and y > x such that p`
+(`rangeBinders`). What a range binds, `bindingOf` says. -/
+syntax forEvery := atomic(" for" (&"every" <|> &"all" <|> &"each") ident rangeRelation rangeSide) <|>
+  (" for" (&"every" <|> &"all" <|> &"each") rangeBinders)
 
 /-- The known reason for one link, scoped to its justification alone. -/
 syntax linkSince := ", " &"since" formula
@@ -830,54 +797,193 @@ def relationSyntax (rel : String) (a b : Syntax) (atom? : Option Syntax := none)
     else if s.isAtom && s.getAtomVal.trimAscii.toString == rel then atom?
     else none
 
+/-! ## What a claim's binding binds
+
+A claim holds for the names that its range binds, as in `q for every x ∈ S and y > x such that p`,
+or for those of an `If`, as in `If x ∈ S and y > x such that p, then q`. `bindingOf` reads the
+binding from the syntax of either, `Binding.read` its meaning, and `bindingUnder` says which binding
+a claim or its consequence holds under. The elaborator, the validator, the check of the names that a
+sentence binds (`ArtaReader.ReservedNames`) and the certificate all ask these three. -/
+
+/-- A place where the text is misread, and what to say of it there. -/
+abbrev Misread := Syntax × String
+
+/-- The value read, or an error where the text is misread. -/
+def orRefuse {α : Type} {m : Type → Type} [Monad m] [MonadError m] : Except Misread α → m α
+  | .ok a => pure a
+  | .error (ref, words) => throwErrorAt ref words
+
+/-- How a claim's binding is written, which decides what names it binds. -/
+inductive BindingForm where
+  /-- A claim's range, `q for every x ∈ S`: it binds every name that it lists, whatever had the name
+  before. -/
+  | range
+  /-- The list of names of an `If`, `If x ∈ S and y : τ such that p`: it binds every name that it
+  lists, but of a name in scope whose set or bound a group states alone, as `x ∈ S`, it supposes
+  that. -/
+  | listed
+  /-- The formula of `If p`: it binds the names of `p` that are not in scope. -/
+  | formula
+  deriving DecidableEq, Inhabited
+
+/-- What a claim's binding says, in the order in which the text says it. -/
+structure Binding where
+  form : BindingForm
+  /-- The names, each group with its set, type or bound. Of a formula, the name of `x ∈ X` or `x ∈ X
+  ∧ p`, which it ranges over `X` if that is a type; else none. -/
+  groups : Array Binders.Group
+  /-- What the names are said to satisfy together, the `p` of `such that p`; of a formula, the `p`
+  of `x ∈ X ∧ p`, or the formula itself where it has no group. -/
+  condition? : Option Term
+  /-- The binding as the text writes it: the range, the list or the formula. -/
+  ref : Syntax
+  deriving Inhabited
+
 /-- The words of a claim's range, `forEvery`: the group of its alternative, `for every v ∈ V` (a
 name, its relation and its side) or `for every x, y : τ` (a binding). -/
 def rangeWords (range : Syntax) : Syntax :=
   if range.getKind == ``forEvery && range.getNumArgs == 1 then range[0] else range
 
-/-- Whether a claim's range is a binding of the binder grammar, `for every x, y : τ` (`forEvery`'s
-second form), rather than a name and its relation; `range` its words (`rangeWords`) or itself. -/
-def isBindersRange (range : Syntax) : Bool :=
-  (rangeWords range).getNumArgs == 3
+/-- The variables of a `ranging`, in order. -/
+def rangingNames (stx : Syntax) : Array Syntax :=
+  #[stx[0]] ++ stx[1].getArgs.map (·[1])
 
-/-- The names a claim's range writes bare, `x` of `for every x such that p`, which its condition
-must bind; none for any other range. -/
-def rangeBare (range : Syntax) : Array Ident :=
-  let range := rangeWords range
-  if isBindersRange range then
-    match bindersHypothesis range[2] with
-    | .ok (_, bare) => bare
-    | .error _ => #[]
-  else #[]
+/-- The binding that lists its names by the binder grammar. A noun phrase, `for every basis v of V`,
+is refused: it is a condition on its name. -/
+private def bindingOfBinders (form : BindingForm) (binders : Syntax) : Except Misread Binding := do
+  let groups := Binders.groupsOf binders
+  for g in groups do
+    let .noun .. := g.domain | continue
+    let (x, says) := ((g.names[0]?).bind fun x => (g.says? x).map (x.getId.toString, ·)).getD
+      ("v", "v is a basis of V")
+    throw (g.ref, if form == .range then
+        s!"a noun phrase is a condition on the names of a range: write \
+          `for every {x} such that {says}`"
+      else s!"a noun phrase is what `If` supposes: write `If {says}, then q`")
+  return { form, groups, condition? := Binders.suchThat? binders, ref := binders }
 
-/-- The range of a claim chain as written, the `forEvery` after its first link or its last. -/
-def rangeNode? (chain : Syntax) : Option Syntax :=
+/-- The binding that `stx` writes: a claim's range (`forEvery`), or the list or the formula of an
+`If` (its second child). -/
+def bindingOf (stx : Syntax) : Except Misread Binding := do
+  let bounded (names : Array Syntax) (relation side : Syntax) : Array Binders.Group :=
+    let word := relation.getAtomVal.trimAscii.toString
+    #[{ names := names.map (⟨·⟩), ref := stx
+        domain := .pred (mkNullNode #[relation, side]) word ⟨side⟩ }]
+  if stx.isOfKind ``forEvery then
+    let range := rangeWords stx
+    if range[2].isOfKind ``bindersRange then
+      return { ← bindingOfBinders .range range[2][0] with ref := stx }
+    -- The relation's atom, inside the token node that its alternative makes.
+    let relation := if range[3][0].isAtom then range[3][0] else range[3][0][0]
+    -- Lean elaborates a range that did not parse too, once it has said so.
+    unless range[2].isIdent && relation.isAtom do
+      return { form := .range, groups := #[], condition? := some ⟨.missing⟩, ref := stx }
+    let groups := bounded #[range[2]] relation range[4]
+    return { form := .range, groups, condition? := none, ref := stx }
+  else if stx.isOfKind ``Binders.binders then bindingOfBinders .listed stx
+  else if stx.isOfKind ``ranging then
+    let groups := bounded (rangingNames stx) stx[2] stx[3]
+    return { form := .listed, groups, condition? := none, ref := stx }
+  else
+    let (first, rest?) := if stx.isOfKind `«term_∧_» then (stx[0], some stx[2]) else (stx, none)
+    if first.isOfKind `«term_∈_» && first[0].isIdent then
+      let groups := bounded #[first[0]] first[1] first[2]
+      return { form := .formula, groups, condition? := rest?.map (⟨·⟩), ref := stx }
+    return { form := .formula, groups := #[], condition? := some ⟨stx⟩, ref := stx }
+
+/-- The names that the binding binds whatever is in scope: those of a list, but not one name with
+its set or bound alone (`BindingForm.listed`), nor a formula's, which depend on what is in scope. -/
+def Binding.alwaysBinds (b : Binding) : Array Ident :=
+  match b.form with
+  | .range => Binders.namesOf b.groups
+  | .listed => Binders.namesOf <|
+    b.groups.filter fun g => g.names.size != 1 || !(g.domain matches .pred ..)
+  | .formula => #[]
+
+/-- Whether `range` says of its names what the formula of an `If` says: `x > 0` as `for every x > 0`,
+`x > 0 ∧ q` as `for every x > 0 such that q`, any `q` as `for every x such that q`. -/
+private def Binding.saysFormula (range : Binding) (formula : Syntax) : Bool :=
+  let states (g : Binders.Group) (p : Syntax) : Bool := match g.names, g.domain with
+    | #[x], .pred _ relation side =>
+      p.getNumArgs == 3 && p[0].isIdent && p[0].getId == x.getId && p[1].isAtom &&
+        p[1].getAtomVal.trimAscii.toString == relation && p[2].structEq side.raw
+    | _, _ => false
+  match range.groups, range.condition? with
+  | #[g], some q =>
+    ((g.domain matches .none) && formula.structEq q.raw) ||
+      (formula.isOfKind `«term_∧_» && states g formula[0] && formula[2].structEq q.raw)
+  | #[g], none => states g formula
+  | _, _ => false
+
+/-- Whether `range` says again what `b` says: the same names, in the same order, each with the same
+set, type or bound, and the same condition. -/
+def Binding.saysAgain (b range : Binding) : Bool :=
+  let term (s t : Term) : Bool := s.raw.structEq t.raw
+  let domain : Binders.Domain → Binders.Domain → Bool
+    | .none, .none => true
+    | .type τ, .type τ' => term τ τ'
+    | .pred _ r s, .pred _ r' s' => r == r' && term s s'
+    | _, _ => false
+  if b.form == .formula then range.saysFormula b.ref else
+  b.groups.size == range.groups.size &&
+    (b.groups.zip range.groups).all (fun (g, h) =>
+      g.names.map (·.getId) == h.names.map (·.getId) && domain g.domain h.domain) &&
+    match b.condition?, range.condition? with
+    | none, none => true
+    | some p, some q => term p q
+    | _, _ => false
+
+/-- The ranges written on the links of a claim chain, in order, `forEvery`; its consequences have
+their own. -/
+def rangesOf (chain : Syntax) : Array Syntax :=
   let steps := chain[1].getArgs.map fun s =>
     if s.getKind == ``chainStep || s.getKind == ``iffStep then s else s[0]!
-  ((#[chain[0][1]] ++ steps.map (·[2])).find? (·.getNumArgs != 0)).map (·[0])
+  (#[chain[0][1]] ++ steps.map (·[2])).filterMap fun group =>
+    if group.getNumArgs == 0 then none else some group[0]
 
-/-- What a `forEvery` states, the `v ∈ V` of "for every v ∈ V", as the notation in scope reads
-the relation, so that it is read as any condition is. A range that did not parse, which Lean
-still elaborates after reporting the error, states nothing: it is missing. -/
-def rangeTerm (range : Syntax) : CoreM Syntax := do
-  let range := rangeWords range
-  if isBindersRange range then
-    return match bindersHypothesis range[2] with
-      | .ok (hypothesis, _) => hypothesis
-      | .error _ => .missing
-  -- The relation's atom, inside the token node that its alternative makes.
-  let relation := if range[3][0].isAtom then range[3][0] else range[3][0][0]
-  if relation.isMissing || !relation.isAtom then return .missing
-  relationSyntax relation.getAtomVal.trimAscii.toString range[2] range[4] relation
+/-- What a claim stands under. -/
+inductive Enclosing where
+  /-- The binding of the `If` whose claim it is. Such a claim has no range. -/
+  | ofIf (binding : Binding)
+  /-- The binding of the claim that it is a consequence of, which its range may say again. `binds?` is
+  the names that the binding binds where it stands (`Binding.read`), which the range binds again. None
+  where the text alone is read, as for the certificate's core. -/
+  | ofClaim (binding : Binding) (binds? : Option (Array Name))
 
-/-- The range of a claim chain, the `v ∈ V` of "for every v ∈ V", written after its first
-link or its last. -/
-def rangeOf? (chain : Syntax) : CoreM (Option Syntax) := do
-  let steps := chain[1].getArgs.map fun s =>
-    if s.getKind == ``chainStep || s.getKind == ``iffStep then s else s[0]!
-  let some group := (#[chain[0][1]] ++ steps.map (·[2])).find? (·.getNumArgs != 0)
-    | return none
-  return some (← rangeTerm group[0])
+/-- The binding that a claim stands under. -/
+def Enclosing.binding : Enclosing → Binding
+  | .ofIf binding | .ofClaim binding _ => binding
+
+/-- The binding under which the claim `chain` holds: that of `enclosing?`, or else its range. A sentence
+has one binding, but a consequence may say its claim's again as its range: the range or the `If`, with
+all the names that it binds. Any other second range is refused where it stands. So is that of an `If`
+about a letter in scope, of which the `If` supposes something and binds nothing. -/
+def bindingUnder (enclosing? : Option Enclosing) (chain : Syntax) :
+    Except Misread (Option Binding) := do
+  let ranges := rangesOf chain
+  let words (stx : Syntax) : String := ((Binders.written? stx).map (s!", `{·}`")).getD ""
+  if let some second := ranges[1]? then
+    throw (second, s!"a claim has one range, and this one has its own already{words ranges[0]!}: \
+      name everything it ranges over there, as in `for every x ∈ S and y ∈ T`, or give this a \
+      sentence of its own")
+  let some range := ranges[0]? | return enclosing?.map (·.binding)
+  let own ← bindingOf range
+  match enclosing? with
+  | none => return some own
+  | some (.ofIf _) => throw (range,
+      "a claim under an `If` has no range: say in the `If` what it ranges over, as in \
+        `If x ∈ S and y ∈ T, then q`, or give it a sentence of its own")
+  | some (.ofClaim binding binds?) =>
+    let names := (Binders.namesOf own.groups).map (·.getId)
+    let binds := binds?.getD names
+    if names == binds && binding.saysAgain own then return some binding
+    let known? := if binding.form == .range then none else names.find? fun x =>
+      !binds.contains x && (Names.identsIn binding.ref).any (·.getId == x)
+    throw (range, match known? with
+      | some x => s!"{x} already has a meaning here, and the `If` is about that {x}: leave this \
+          range out, or give the claim a sentence of its own"
+      | none => s!"a consequence holds for what its claim holds for{words binding.ref}: leave its \
+          range out, write the claim's again, or give it a sentence of its own")
 
 /-- The consequences that follow a claim chain. -/
 def consequencesOf (chain : Syntax) : List Syntax :=
@@ -1460,6 +1566,8 @@ structure ProvedClaim where
   implication : Option (Nat × Nat × Syntax) := none
   /-- The clause that names the fact the claim leaves, `, and call this h`, a `namingClause`. -/
   named? : Option Syntax := none
+  /-- The names that the claim's binding binds, a range's or an `If`'s (`proveIfClaim`). -/
+  binds : Array Name := #[]
   deriving Inhabited
 
 /-- The goals open outside the blocks being elaborated, innermost last: beside a case's block,
@@ -1691,14 +1799,7 @@ def explainDottedNames (p : Syntax) : TermElabM Unit := do
         m!"`{n}` uses dot notation on `{head}`, a name `If` binds, whose type nothing gives \
           before the hypothesis is read: state its type first (`If {head} : τ and …`), or apply \
           the function to `{head}` by its full name")
-  if reasons.isEmpty then return
-  let log ← Core.getMessageLog
-  let unreported := log.unreported.toArray.map fun msg =>
-    if msg.severity != .error then msg else
-      match reasons.find? (·.1 == msg.pos) with
-      | some (_, reason) => { msg with data := reason }
-      | none => msg
-  Core.setMessageLog { log with unreported := unreported.toPArray' }
+  Bounds.rewordLogged reasons
 
 /-- The hypothesis of "If p, then q": `p`, with the names it uses that are not yet in scope
 bound, as "If u ∈ U" binds `u`, by Lean's own auto-binding, so that a name `p` binds itself,
@@ -1709,53 +1810,148 @@ def ifHypothesis (p : Syntax) : TermElabM (Nat × Expr) := do
       let hypothesis ← classically do
         let hypothesis ← Term.elabTerm p (some (mkSort Lean.Level.zero))
         Term.synthesizeSyntheticMVarsNoPostponing
-        pure hypothesis
+        instantiateMVars hypothesis
       let xs := ((← read).autoBoundImplicitContext.map (·.boundVariables.toArray)).getD #[]
-      return (xs.size, ← instantiateMVars (← mkLambdaFVars xs (← instantiateMVars hypothesis)))
+      return (xs.size, ← instantiateMVars (← mkLambdaFVars xs hypothesis))
   explainDottedNames p
   return bound
 
-/-- The variables of a `ranging`, in order. -/
-def rangingNames (stx : Syntax) : Array Syntax :=
-  #[stx[0]] ++ stx[1].getArgs.map (·[1])
+/-- What a claim's binding comes to (`Binding.read`). -/
+structure BindingReading where
+  /-- The names that it binds, in order, each where the text first writes it. -/
+  names : Array (Name × Syntax)
+  /-- `fun xs => p`, `xs` the names and `p` what the binding supposes of them; `True` if it supposes
+  nothing. -/
+  statement : Expr
+  /-- Whether it supposes anything, as `for every k ∈ Fin n` does not. -/
+  supposes : Bool
+  /-- The text's own formula for all that it supposes, if there is one: a formula's. -/
+  formula? : Option Syntax := none
 
-/-- What a `ranging` over a set supposes of its variables, as a term: "u, w ∈ U" is
-`u ∈ U ∧ w ∈ U`; any other hypothesis is itself. -/
-def rangingAsTerm (p : Syntax) : TermElabM Syntax := do
-  unless p.getKind == ``ranging do return p
-  let set : Term := ⟨p[3]⟩
-  let memberships : Array Term ← (rangingNames p).mapM fun x => `($(⟨x⟩):ident ∈ $set)
-  let conjunction ← memberships[1:].foldlM (init := memberships[0]!) fun (sofar : Term) m =>
-    `($sofar ∧ $m)
-  return conjunction
+/-- The type over which the group ranges its names, the `τ` of `x : τ`, or of `x ∈ τ` where `τ` is a
+type and no set. It is read before the names are bound. -/
+def groupType? (g : Binders.Group) : TermElabM (Option Expr) := do
+  match g.domain with
+  | .type τ =>
+    let names := g.names.foldl (init := ({} : NameSet)) fun names x => names.insert x.getId
+    return some (← Bounds.explainingUnbound τ names (Term.withSynthesize (Term.elabType τ)))
+  | .pred _ "∈" side =>
+    let saved ← saveState
+    try
+      let e ← Term.withoutErrToSorry <| Term.withSynthesize (Term.elabTerm side none)
+      if let some carrier ← Binders.typeCarrier? (← instantiateMVars e) then return some carrier
+      saved.restore
+      return none
+    catch _ =>
+      saved.restore
+      return none
+  | _ => return none
 
-/-- The variables and type of a hypothesis `x ∈ T`, or `u, w ∈ T`, where `T` is a type, not
-a set, and the variables are not yet in scope: Axler's "If k ∈ {1, …, n}", written `If k ∈
-Fin n`, which ranges `k` over `T`, and "If u, w ∈ V"; and what else it supposes, `q` in
-`x ∈ T ∧ q`, as "If T ∈ ℒ(V, W) and ℳ(T) = 0". -/
-partial def rangesOverType? (p : Syntax) :
-    TermElabM (Option (Array Name × Expr × Option Syntax)) := do
-  if p.getKind == `«term_∧_» then
-    return (← rangesOverType? p[0]).bind fun (xs, type, none_) =>
-      if none_.isNone then some (xs, type, some p[2]) else none
-  let (names, typeStx) ← if p.getKind == ``ranging then
-      pure ((rangingNames p).map (·.getId), p[3])
-    else if p.getKind == `«term_∈_» && p[0].isIdent then pure (#[p[0].getId], p[2])
-    else return none
-  for name in names do
-    if ((← getLCtx).findFromUserName? name).isSome then return none
-  let saved ← saveState
-  try
-    let type ← Term.withoutErrToSorry <| classically do
-      let e ← Term.elabTerm typeStx none
-      Term.synthesizeSyntheticMVarsNoPostponing
-      instantiateMVars e
-    if let some carrier ← Binders.typeCarrier? type then return some (names, carrier, none)
-    saved.restore
-    return none
-  catch _ =>
-    saved.restore
-    return none
+/-- Whether the text can speak of `x`: a variable in scope, or a constant. -/
+private def isKnown (x : Name) : TermElabM Bool := do
+  if let some d := (← getLCtx).findFromUserName? x then return !d.isAuxDecl
+  return !(← resolveGlobalName x).isEmpty
+
+/-- The reading of a binding that lists its names. A name's type is open until all is read, since a
+later bound or the condition may give it. -/
+private partial def readListed (b : Binding) : TermElabM BindingReading :=
+  classically <| groups b.groups.toList #[] #[] #[]
+where
+  proposition (p : Syntax) : TermElabM Expr := Term.elabTermEnsuringType p (some (mkSort .zero))
+  /-- `p ∧ q ∧ r`. -/
+  conjunction (ps : Array Expr) : Expr :=
+    (ps.pop.foldr (init := ps.back?.getD (mkConst ``True)) fun p rest => mkAnd p rest)
+  groups (gs : List Binders.Group) (names : Array (Name × Syntax)) (xs said : Array Expr) :
+      TermElabM BindingReading := do
+    let g :: gs := gs | finish names xs said
+    let type? ← groupType? g
+    let bound? : Option (Ident → CoreM Term) := match type?, g.domain with
+      | none, .pred pred relation side => some fun x =>
+        return ⟨← relationSyntax relation x side (Binders.predRelationAtom? pred)⟩
+      | _, _ => none
+    if let (.listed, #[x], some bound) := (b.form, g.names, bound?) then
+      if ← isKnown x.getId then return ← groups gs names xs (said.push (← proposition (← bound x)))
+    let rec declare (left : List Ident) (here : Array Expr) : TermElabM BindingReading := do
+      if let x :: left := left then
+        let type ← type?.getDM (mkFreshTypeMVar)
+        return ← withLocalDecl x.getId (if type?.isSome then .default else .implicit) type fun v =>
+          declare left (here.push v)
+      let states ← match bound? with
+        | none => pure #[]
+        | some bound => do
+          let each ← g.names.mapM fun x => do
+            let stated ← bound (Bounds.hiddenIdent x)
+            proposition (Bounds.beforeVariable x fun _ => stated)
+          pure (each[0]?.map (each[1:].foldl mkAnd ·)).toArray
+      groups gs (names ++ g.names.map fun x => (x.getId, x.raw)) (xs ++ here) (said ++ states)
+    declare g.names.toList #[]
+  finish (names : Array (Name × Syntax)) (xs said : Array Expr) : TermElabM BindingReading := do
+    let said ← match b.condition? with
+      | some p => pure (said.push (← proposition p))
+      | none => pure said
+    Term.synthesizeSyntheticMVarsNoPostponing
+    let statement ← instantiateMVars (← mkLambdaFVars xs (conjunction said))
+    unless statement.hasSyntheticSorry do
+      for (x, ref) in names, v in xs do
+        if (← instantiateMVars (← inferType v)).hasExprMVar then
+          throwErrorAt ref "nothing says what {x} is: give its type, its set or a bound, as in \
+            `{x} ∈ ℕ`"
+    return { names, statement, supposes := !said.isEmpty }
+
+/-- The reading of the formula of `If p`. "If k ∈ {1, …, n}", written `If k ∈ Fin n`, ranges `k`
+over the type and supposes nothing, and `If k ∈ Fin n ∧ q` supposes `q`. -/
+private def readFormula (b : Binding) : TermElabM BindingReading := do
+  /- The names that the formula `p` binds, and its statement. -/
+  let auto (p : Syntax) : TermElabM (Array (Name × Syntax) × Expr) := do
+    let (count, statement) ← ifHypothesis p
+    let mut names := #[]
+    let mut body := statement
+    for _ in [:count] do
+      let .lam x _ inner _ := body | break
+      names := names.push (x, ((Names.identsIn p).find? (·.getId == x)).getD p)
+      body := inner
+    return (names, statement)
+  let ranged? ← match b.groups[0]? with
+    | some g => pure ((← classically (groupType? g)).map (g, ·))
+    | none => pure none
+  let some (g, type) := ranged?
+    | let (names, statement) ← auto b.ref
+      return { names, statement, supposes := true, formula? := some b.ref }
+  let x := g.names[0]!
+  withLocalDecl x.getId .default type fun v => do
+    let names := #[(x.getId, x.raw)]
+    let some p := b.condition?
+      | return { names, statement := ← mkLambdaFVars #[v] (mkConst ``True), supposes := false }
+    let (new, statement) ← auto p
+    if let some other := new[0]? then
+      let words (stx : Syntax) : String := (Binders.written? stx).getD "p"
+      throwErrorAt other.2 m!"{other.1} has no meaning here: to bind it too, write \
+        `If {words b.ref[0]} and {words p}, then …`"
+    let statement ← mkLambdaFVars #[v] statement
+    return { names, statement, supposes := true, formula? := some p }
+
+/-- What the binding says here: the names that it binds, in order, each at its type, and what it
+supposes of them. The one reading of a binding, for the elaborator, the validator and the
+certificate. -/
+def Binding.read (b : Binding) : TermElabM BindingReading :=
+  match b.form with
+  | .formula => readFormula b
+  | .listed => readListed b
+  | .range => Bounds.withoutNames ((Binders.namesOf b.groups).map (·.getId)) (readListed b)
+
+/-- `k` where the names that the binding binds are declared, and then `this`, what it supposes of
+them, if anything: `k` is given these, and how many are names. A name that already has a meaning is
+not bound again, except by a range (`Names.refuseBoundName`). -/
+def underBinding {α : Type} [Inhabited α] (b : Binding) (k : Array Expr → Nat → TacticM α) :
+    TacticM α := do
+  let reading ← b.read
+  let mut scope ← Names.scopeHere
+  for (x, ref) in reading.names do
+    Names.refuseBoundName scope x ref (if b.form == .range then none else some Names.chooseAnother)
+    scope := scope.enter x
+  let count := reading.names.size
+  lambdaBoundedTelescope reading.statement count fun xs p =>
+    if reading.supposes then withLocalDeclD `this p fun h => k (xs.push h) count else k xs count
 
 /-- `∀ xs, body` with the first `count` binders explicit: the variables of "If u ∈ U, then
 …", which auto-binding makes implicit. -/
@@ -2067,7 +2263,7 @@ a reasoned claim's (`Arta.sinceWith`), `asFact` is false and it is not added aga
 -/
 def useClaim (proved : ProvedClaim) (asFact : Bool := true) (final : Bool := true) :
     TacticM Unit := withMainContext do
-  let { claim, proof, ending, implication, named? } := proved
+  let { claim, proof, ending, implication, named?, .. } := proved
   -- A claim that consequences follow is a fact for them, whatever it states.
   unless final do
     if let some (ref, _) := ending then
@@ -2158,8 +2354,7 @@ def useClaim (proved : ProvedClaim) (asFact : Bool := true) (final : Bool := tru
       reportUncontradicted ref falsity cited
     -- The claim contradicts the latest fact it negates, or that negates it, as "But e ≠ 0, a
     -- contradiction" contradicts the case just supposed; only failing that, what inspection finds.
-    else unless ← (directContradiction falsity claimed : TacticM Bool) <||>
-        (Option.isSome <$> evidenceCheck (firstCloser falsity stockOracle)) do
+    else unless ← (directContradiction falsity claimed : TacticM Bool) <||> isEvident falsity do
       admit m!"`a contradiction`, but no contradiction with the claim closes by inspection; \
         state what it contradicts"
     let absurd ← instantiateMVars absurd
@@ -2183,18 +2378,38 @@ def useClaim (proved : ProvedClaim) (asFact : Bool := true) (final : Bool := tru
       -- A fact about the conditions may complete the equivalence.
       discard <| Conditions.closeEquivalence? (← getMainGoal)
 
-/-- The claim "if `p`, then" the claim `chain` of the sentence `stx` states, proved in the
-context of the variables `p` binds and `this : p`; for a consequence, also of `this`, the
-claim before it, `previous` applied to them. Then its consequences, under `p` too. -/
-def proveIfClaim (stx p chain : Syntax) (word : Word) (previous? : Option Expr)
-    (also : Assertion := fun _ => pure ()) (hints : Array Syntax := #[]) (ranged : Bool := false) :
-    TacticM ProvedClaim := withMainContext <| withAssertionAmbient do
+/-- The refusal of the consequence `chain` of a claim under the binding `b` where its conclusion names
+nothing that `b` binds, `xs`: there may be nothing of the kind, and the conclusion is then not known.
+But a conclusion that ends in a contradiction, `contradicts`, refutes what an `If` supposes, and that
+names what the `If` binds. A range supposes nothing. -/
+def namesWhatIsBound (b : Binding) (chain : Syntax) (contradicts : Bool) (xs : Array Expr)
+    (conclusion : Expr) : MetaM (Except Misread Unit) := do
+  if contradicts && b.form != .range then return .ok ()
+  let conclusion ← instantiateMVars conclusion
+  if xs.isEmpty || xs.any (conclusion.containsFVar ·.fvarId!) then return .ok ()
+  let names ← xs.mapM fun x => return (← x.fvarId!.getUserName).eraseMacroScopes.toString
+  let none_ := if h : names.size = 1 then s!"no {names[0]}"
+    else s!"none of {", ".intercalate names.toList}"
+  let stated := if chain[1].getNumArgs == 0 then (Binders.written? chain[0][0]).getD "q" else "q"
+  let (known, advice) := if b.form == .range then
+      let range := (Binders.written? b.ref).getD "for every x ∈ S"
+      (s!"{range}, and there may be none", s!"{range.capitalize}, {stated}")
+    else
+      let supposed := (Binders.written? b.ref).getD "x ∈ S"
+      (s!"if {supposed}, which may hold for none", s!"If {supposed}, then {stated}")
+  return .error (chain[0][0], s!"this conclusion names {none_}, so it is known only {known}: give it \
+    a sentence of its own, or say `{advice}`")
+
+/-- The claim "if `b`, then" the claim `chain` of the sentence `stx` states, proved in the context
+of the variables `b` binds and of `this`, what it supposes; for a consequence, also of `this`, the
+claim before it, `previous` applied to them. Then its consequences, under `b` too. -/
+def proveIfClaim (stx : Syntax) (b : Binding) (chain : Syntax) (word : Word)
+    (previous? : Option Expr) (also : Assertion := fun _ => pure ()) (hints : Array Syntax := #[])
+    (ranged : Bool := false) : TacticM ProvedClaim := withMainContext <| withAssertionAmbient do
   -- A claim over a range is a claim of the argument as it stands: its word's assertion
   -- concerns the facts here, not the range's variable.
   let outside : Option (Option LocalDecl × Array LocalDecl) ←
     if ranged then pure (some (← lastFact, ← recentFacts)) else pure none
-  -- The conclusion is proved as a claim in the context of the variables `p` binds and,
-  -- unless `p` only ranges a variable over a type, `this : p`.
   -- `If p, then q, a contradiction`: the ending applies under `p`, so the conclusion is the
   -- `False` that `q` and its contradiction give, and the claim is `¬ p` ( ;
   -- the specification, D7).
@@ -2206,18 +2421,23 @@ def proveIfClaim (stx p chain : Syntax) (word : Word) (previous? : Option Expr)
       if ← binders.anyM fun b => return statesEquation (← instantiateMVars (← inferType b)) then
         throwErrorAt stx "`The equation above` before a claim whose range supposes an equation \
           would read that supposition: name the equation and cite it, `By h, q for all x ≠ 0`"
+    let proveStated : TacticM ProvedClaim := do
+      let proved ← proveClaim stx chain word also hints outside
+      if previous?.isSome then
+        orRefuse (← namesWhatIsBound b chain contradicts (binders.extract 0 count) proved.claim)
+      return proved
     let prove : TacticM ProvedClaim := do
       let goals ← getGoals
       if contradicts then
         let falsity ← mkFreshExprSyntheticOpaqueMVar (mkConst ``False)
         setGoals [falsity.mvarId!]
         try
-          useClaim (← proveClaim stx chain word also hints outside) (asFact := false)
+          useClaim (← proveStated) (asFact := false)
           pure { claim := mkConst ``False, proof := ← instantiateMVars falsity, ending := none }
         finally setGoals goals
       else
         setGoals [(← mkFreshExprMVar (mkConst ``True)).mvarId!]
-        try proveClaim stx chain word also hints outside finally setGoals goals
+        try proveStated finally setGoals goals
     let conclusion ← match previous? with
       | none => prove
       | some previous =>
@@ -2227,31 +2447,24 @@ def proveIfClaim (stx p chain : Syntax) (word : Word) (previous? : Option Expr)
           pure { conclusion with proof := (← mkLambdaFVars #[h'] conclusion.proof).beta #[before] }
     return { conclusion with
       claim := explicitBinders count (← mkForallFVars binders conclusion.claim)
-      proof := ← mkLambdaFVars binders conclusion.proof }
-  let variables (xs : Array Name) (type : Expr) : Array (Name × BinderInfo × (Array Expr → TacticM Expr)) :=
-    xs.map fun x => (x, BinderInfo.default, fun _ => pure type)
-  match ← rangesOverType? p with
-    | some (xs, type, none) => withLocalDecls (variables xs type) fun xvs => inContext xvs xs.size
-    | some (xs, type, some further) => withLocalDecls (variables xs type) fun xvs => do
-      let q ← instantiateMVars (← elabProposition further)
-      withLocalDeclD `this q fun h => inContext (xvs.push h) xs.size
-    | none =>
-      let (count, hypothesis) ← ifHypothesis (← rangingAsTerm p)
-      lambdaBoundedTelescope hypothesis count fun xs pBody =>
-        withLocalDeclD `this pBody fun h => inContext (xs.push h) count
+      proof := ← mkLambdaFVars binders conclusion.proof
+      binds := ← (binders.extract 0 count).mapM fun x => return (← x.fvarId!.getUserName) }
+  underBinding b inContext
 
-/-- Prove the claim "if `p`, then" the claim `chain` states (`proveIfClaim`), then continue
-with it and its consequences, which hold under `p` too. -/
-partial def elabIfClaim (stx p chain : Syntax) (word : Word) (previous? : Option Expr)
-    (also : Assertion := fun _ => pure ()) (hints : Array Syntax := #[]) (ranged : Bool := false) :
-    TacticM Unit := withMainContext do
-  let proved ← proveIfClaim stx p chain word previous? also hints ranged
+/-- Prove the claim "if `b`, then" the claim `chain` states (`proveIfClaim`), then continue
+with it and its consequences, which hold under `b` too. -/
+partial def elabIfClaim (stx : Syntax) (b : Binding) (chain : Syntax) (word : Word)
+    (previous? : Option Expr) (also : Assertion := fun _ => pure ()) (hints : Array Syntax := #[])
+    (ranged : Bool := false) : TacticM Unit := withMainContext do
+  let proved ← proveIfClaim stx b chain word previous? also hints ranged
   let more := consequencesOf chain
   useClaim proved (final := more.isEmpty)
   if let c :: rest := more then
     let some fact := (← (← getMainGoal).getDecl).lctx.lastDecl
       | throwErrorAt c "the claim before this consequence is not a fact"
-    elabIfClaim c p (consequenceChain c rest) (consequenceWord c) (some fact.toExpr)
+    let enclosing := Enclosing.ofClaim b (some proved.binds)
+    let under? ← orRefuse (bindingUnder enclosing (consequenceChain c rest))
+    elabIfClaim c (under?.getD b) (consequenceChain c rest) (consequenceWord c) (some fact.toExpr)
 
 /-- Elaborate the consequences `more` of a claim just used, each a claim that follows from
 the one before it. A consequence for every value in a range, "so T|G(λₖ, T) = λₖ(I + Tₖ/λₖ)
@@ -2260,16 +2473,19 @@ too. -/
 def elabConsequences : List Syntax → TacticM Unit
   | [] => pure ()
   | c :: more => do
-    if let some range ← rangeOf? (consequenceChain c more) then
+    if let some range ← orRefuse (bindingUnder none (consequenceChain c more)) then
       return ← elabIfClaim c range (consequenceChain c more) (consequenceWord c) none
         (ranged := true)
     useClaim (← proveClaim c (consequenceChain c []) (consequenceWord c)) (final := more.isEmpty)
     elabConsequences more
 
-/-- Elaborate the claim `chain` of the sentence `stx`, then continue the proof with it and
-its consequences. -/
+/-- Elaborate the claim `chain` of the sentence `stx`, then continue the proof with it and its
+consequences. A claim for every value in a range, "Thus p(T)v = 0 for all v ∈ V", is the claim "if v
+∈ V, then …". -/
 def elabClaimChain (stx chain : Syntax) (word : Word) (also : Assertion := fun _ => pure ())
     (hints : Array Syntax := #[]) : TacticM Unit := do
+  if let some range ← orRefuse (bindingUnder none chain) then
+    return ← elabIfClaim stx range chain word none also hints (ranged := true)
   let more := consequencesOf chain
   useClaim (← proveClaim stx chain word also hints) (final := more.isEmpty)
   elabConsequences more

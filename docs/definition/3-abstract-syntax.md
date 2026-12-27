@@ -81,7 +81,8 @@ HaveMode ::= arg
            | remark
 ```
 
-A split part binds its label in the following parts and proves the corresponding field.
+A split part binds its label in the following parts and proves the corresponding field. A label may
+be a phrase, as in `(additivity in the first slot)`.
 
 ```text
 SplitPart P ::= label : proof
@@ -110,10 +111,35 @@ and Cases prove it through their parts and arms, each of which holds a proof of 
 proof is therefore a sequence of sentences nested to the right that ends in one of those three
 forms, and so is the translation of every block of a book (Chapter 6).
 
-**Fresh names.** Every form that binds a name requires it to be fresh for the context: Have,
-Suppose, Let, Choose and LetDef by a premise (Figures 5.5 and 5.6), and Split and Cases through
-their instances (Appendix D). The grammar admits a proof that binds a name already in scope, but
-such a proof has no derivation, so no accepted proof shadows a name.[^fresh-names]
+**Fresh names.** A name in scope is not bound again, by any sentence of a statement, of a
+`Throughout` or of a proof. In a proof, every form that binds a name requires it to be fresh for the
+context: Have, Suppose, Let, Choose and LetDef by a premise (Figures 5.5 and 5.6), and Split and
+Cases through their instances (Appendix D). The grammar admits a proof that binds a name already in
+scope, but such a proof has no derivation, so no accepted proof shadows a name. A statement's
+preamble builds the context in which its proof starts
+([Chapter 7, §7.2](7-books-and-modules.md#72-headings-and-statements)), so there too each name is
+fresh for the binders before it. The names of one sentence are distinct: `Let x ∈ ℝ and x > 0` would
+bind x twice, and `Let x ∈ ℝ be such that x > 0` binds it once.
+
+A binder inside a formula, such as a quantifier, a sum or a function, binds its name for that formula
+alone. So it may take the name of a variable that an earlier sentence bound: after `Let n ∈ ℕ`,
+`Then ∃ n : ℕ, φ` speaks of a new n. Two things are refused, since a reader could take the one for
+the other. Within one sentence, no binder takes a name in whose scope it stands, as in
+`∀ k : ℕ, (∀ k : ℕ, φ) → ψ`. And the index of a sum or a product is not a name in scope that comes
+again after its body with no bracket closed between, as i does in `∑ i, x i + y i`, which is
+(∑ i, x i) + y i.
+
+While a value aₙ is in scope, no sentence and no binder inside a formula binds a value n: aₙ is one
+name, and would only seem to depend on n. The same holds for a value written a_n. The rule does not
+concern facts. So `Let n ∈ ℕ` may follow a fact named claim_n, and a fact may be named n beside
+aₙ.[^fact-names]
+An induction on the variable n, or an analysis of its cases, goes on with that name, in `Case n + 1`
+as in a strong induction: n is what the text speaks of throughout.
+
+**Bounds.** What a name ranges over, S in `Let x ∈ S` or in `Choose x ∈ S such that φ`, is read
+before the name is bound, so it cannot refer to it. A formula's quantifiers follow the same rule: in
+`∃ x ≥ t, φ` the term t does not see x. Nor does it name an earlier x. A condition after `such that`
+speaks of the new name, and is read after it.
 
 **Cases.** In cases xs for vs via E bs, the targets xs are the variables the eliminator E
 analyzes, the for-list vs holds the variables generalized with them, and bs are E's parameters as
@@ -295,6 +321,5 @@ abstract syntax in the metatheory. Chapter 7 defines them on the concrete syntax
 also says how a book's results become the signature Σ of Chapter 5, and how a theorem's statement
 gives its proof's goal and starting context.
 
-[^fresh-names]: Known nonconformance: Arta Lean's book reader accepts a proof that binds a name
-    already in scope, by `Let`, a local definition, `Choose` or `, and call this h`, and the new
-    entry hides the old one. The manuscript reader refuses it.
+[^fact-names]: Known nonconformance: Arta Lean's manuscript reader does not tell a fact's name from
+    a value's. So it refuses `Let v ∈ V` after a fact named claim_v, and a fact named n beside wₙ.

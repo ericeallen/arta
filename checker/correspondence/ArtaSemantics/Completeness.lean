@@ -1032,11 +1032,12 @@ theorem checkRow_complete {R : Replayable} {Γ : Context} {G : Term} {text : Tex
     obtain ⟨named, c, items', accepts⟩ := disjunctItems_complete (givenBranches_sorted _) items
     exact ⟨.disjunctionOf named, _, by simp [checkRow, disjunctionOfRow, items'],
       both_accepts (require_accepts (And.intro em notOmitted)) accepts⟩
-  | propositionCases omitted items =>
+  | propositionCases on negates omitted items =>
     obtain ⟨ws, omittedAccepts⟩ := omittedCheck_complete omitted
     obtain ⟨named, c, items', accepts⟩ := disjunctItems_complete (givenBranches_sorted _) items
-    exact ⟨.propositionCases ws named, _, by simp [checkRow, propositionCasesRow, items'],
-      both_accepts omittedAccepts accepts⟩
+    exact ⟨.propositionCases ws named, _, by simp [checkRow, propositionCasesRow, on, items'],
+      both_accepts (convClaimWithin_accepts (cap := .reducible) negates)
+        (both_accepts omittedAccepts accepts)⟩
   | disjunctionViewed source normal unfolding counted given items views =>
     cases source
     obtain ⟨view, uc, rfl, unfolds, unfoldAccepts⟩ := disjunctionView_complete unfolding normal
@@ -1056,7 +1057,7 @@ theorem checkRow_complete {R : Replayable} {Γ : Context} {G : Term} {text : Tex
       by simp [checkRow, disjunctionOfViewedRow, unfolds, assigned, viewed],
       both_accepts unfoldAccepts (both_accepts (require_accepts (And.intro notEm given))
         (both_accepts accepts viewAccepts))⟩
-  | propositionCasesViewed unfolding omitted items views =>
+  | propositionCasesViewed on negates unfolding omitted items views =>
     obtain ⟨view, uc, rfl, unfolds, unfoldAccepts⟩ :=
       disjunctionView_complete unfolding (reasons := []) (fun _ => rfl)
     simp only [List.append_nil] at unfolds
@@ -1064,16 +1065,20 @@ theorem checkRow_complete {R : Replayable} {Γ : Context} {G : Term} {text : Tex
     obtain ⟨goals, omittedAccepts⟩ := omittedCheck_complete omitted
     obtain ⟨variants, vc, viewed, viewAccepts⟩ := caseContinuations_complete views
     exact ⟨.disjunctionViews (.proposition goals) named variants, _,
-      by simp [checkRow, propositionCasesViewedRow, unfolds, assigned, viewed],
-      both_accepts unfoldAccepts (both_accepts omittedAccepts (both_accepts accepts viewAccepts))⟩
-  | unfoldingBeforeView conv unfolds =>
+      by simp [checkRow, propositionCasesViewedRow, on, unfolds, assigned, viewed],
+      both_accepts unfoldAccepts
+        (both_accepts (convClaimWithin_accepts (cap := .reducible) negates)
+          (both_accepts omittedAccepts (both_accepts accepts viewAccepts)))⟩
+  | unfoldingBeforeView follows conv unfolds =>
     exact ⟨.unfoldingBeforeView _, _, by
       simp only [checkRow, unfoldingBeforeViewRow]
       rfl,
-      both_accepts (convClaim_accepts conv) (unfoldsBeforeViewCheck_complete unfolds)⟩
-  | unfoldingCases conv before =>
+      both_accepts (require_accepts follows)
+        (both_accepts (convClaim_accepts conv) (unfoldsBeforeViewCheck_complete unfolds))⟩
+  | unfoldingCases follows conv before =>
     exact ⟨.unfoldingCases, _, by simp [checkRow, unfoldingCasesRow],
-      both_accepts (convClaim_accepts conv) (unfoldsBeforeCheck_complete before)⟩
+      both_accepts (require_accepts follows)
+        (both_accepts (convClaim_accepts conv) (unfoldsBeforeCheck_complete before))⟩
   | @partTail _ _ _ _ _ _ _ _ subText _ _ _ part whole =>
     subst whole
     exact ⟨.partTail subText.length, pass,

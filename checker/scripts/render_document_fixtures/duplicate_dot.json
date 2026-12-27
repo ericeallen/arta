@@ -1,0 +1,985 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 17,
+    "start": 0
+   },
+   "text": "import ArtaReader"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 19,
+    "start": 17
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 3,
+   "span": {
+    "end": 38,
+    "start": 19
+   },
+   "text": "namespace FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 40,
+    "start": 38
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 5,
+   "span": {
+    "end": 49,
+    "start": 40
+   },
+   "text": "arta_book"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 51,
+    "start": 49
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "FirstBook-LocalField",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "definition",
+    "fullName": "FirstBook.LocalField",
+    "line": 7,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "FirstBook.LocalField",
+     "LocalField"
+    ],
+    "shortName": "LocalField",
+    "title": "field"
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 80,
+        "start": 51
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Definition",
+     "span": {
+      "end": 80,
+      "start": 51
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 83,
+      "start": 80
+     }
+    },
+    {
+     "clauseKind": "structureHead",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 100,
+        "start": 83
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "binder",
+       "span": {
+        "end": 101,
+        "start": 100
+       },
+       "tree": {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "F",
+        "quoted": false,
+        "span": {
+         "end": 101,
+         "start": 100
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 101,
+      "start": 83
+     }
+    }
+   ],
+   "span": {
+    "end": 101,
+    "start": 51
+   },
+   "text": "Definition LocalField (field)\n  A field is a set F"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 103,
+    "start": 101
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "FirstBook-LocalVec",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "definition",
+    "fullName": "FirstBook.LocalVec",
+    "line": 10,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "FirstBook.LocalVec",
+     "LocalVec"
+    ],
+    "shortName": "LocalVec",
+    "title": "vector space over F"
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 144,
+        "start": 103
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Definition",
+     "span": {
+      "end": 144,
+      "start": 103
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 147,
+      "start": 144
+     }
+    },
+    {
+     "clauseKind": "preamble",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 151,
+        "start": 147
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "binder",
+       "span": {
+        "end": 152,
+        "start": 151
+       },
+       "tree": {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "F",
+        "quoted": false,
+        "span": {
+         "end": 152,
+         "start": 151
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 163,
+        "start": 152
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 163,
+      "start": 147
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 166,
+      "start": 163
+     }
+    },
+    {
+     "clauseKind": "structureHead",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 186,
+        "start": 166
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 187,
+        "start": 186
+       },
+       "tree": {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "F",
+        "quoted": false,
+        "span": {
+         "end": 187,
+         "start": 186
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 197,
+        "start": 187
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "binder",
+       "span": {
+        "end": 198,
+        "start": 197
+       },
+       "tree": {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "V",
+        "quoted": false,
+        "span": {
+         "end": 198,
+         "start": 197
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 198,
+      "start": 166
+     }
+    }
+   ],
+   "span": {
+    "end": 198,
+    "start": 103
+   },
+   "text": "Definition LocalVec (vector space over F)\n  Let F be a field\n  A vector space over F is a set V"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 200,
+    "start": 198
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 14,
+   "span": {
+    "end": 207,
+    "start": 200
+   },
+   "text": "section"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 208,
+    "start": 207
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "inline": [
+    {
+     "kind": "prose",
+     "span": {
+      "end": 224,
+      "start": 208
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "binder",
+     "span": {
+      "end": 225,
+      "start": 224
+     },
+     "tree": {
+      "inTactic": false,
+      "kind": "ident",
+      "name": "F",
+      "quoted": false,
+      "span": {
+       "end": 225,
+       "start": 224
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 241,
+      "start": 225
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "binder",
+     "span": {
+      "end": 253,
+      "start": 241
+     },
+     "tree": {
+      "children": [
+       {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "x'",
+        "quoted": true,
+        "span": {
+         "end": 247,
+         "start": 241
+        }
+       },
+       {
+        "kind": "whitespace",
+        "span": {
+         "end": 248,
+         "start": 247
+        }
+       },
+       {
+        "kind": "symbol",
+        "prec": 50,
+        "role": "infixRel",
+        "span": {
+         "end": 251,
+         "start": 248
+        }
+       },
+       {
+        "kind": "whitespace",
+        "span": {
+         "end": 252,
+         "start": 251
+        }
+       },
+       {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "F",
+        "quoted": false,
+        "span": {
+         "end": 253,
+         "start": 252
+        }
+       }
+      ],
+      "kind": "node",
+      "nodeKind": "infix",
+      "op": "∈",
+      "prec": 50,
+      "span": {
+       "end": 253,
+       "start": 241
+      }
+     }
+    }
+   ],
+   "kind": "standing",
+   "line": 15,
+   "span": {
+    "end": 253,
+    "start": 208
+   },
+   "text": "Throughout, let F be a field and «x'» ∈ F"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 254,
+    "start": 253
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 16,
+   "span": {
+    "end": 257,
+    "start": 254
+   },
+   "text": "end"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 258,
+    "start": 257
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 17,
+   "span": {
+    "end": 265,
+    "start": 258
+   },
+   "text": "section"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 266,
+    "start": 265
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "inline": [
+    {
+     "kind": "prose",
+     "span": {
+      "end": 282,
+      "start": 266
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "binder",
+     "span": {
+      "end": 283,
+      "start": 282
+     },
+     "tree": {
+      "inTactic": false,
+      "kind": "ident",
+      "name": "F",
+      "quoted": false,
+      "span": {
+       "end": 283,
+       "start": 282
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 301,
+      "start": 283
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "binder",
+     "span": {
+      "end": 313,
+      "start": 301
+     },
+     "tree": {
+      "children": [
+       {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "x'",
+        "quoted": true,
+        "span": {
+         "end": 307,
+         "start": 301
+        }
+       },
+       {
+        "kind": "whitespace",
+        "span": {
+         "end": 308,
+         "start": 307
+        }
+       },
+       {
+        "kind": "symbol",
+        "prec": 50,
+        "role": "infixRel",
+        "span": {
+         "end": 311,
+         "start": 308
+        }
+       },
+       {
+        "kind": "whitespace",
+        "span": {
+         "end": 312,
+         "start": 311
+        }
+       },
+       {
+        "inTactic": false,
+        "kind": "ident",
+        "name": "F",
+        "quoted": false,
+        "span": {
+         "end": 313,
+         "start": 312
+        }
+       }
+      ],
+      "kind": "node",
+      "nodeKind": "infix",
+      "op": "∈",
+      "prec": 50,
+      "span": {
+       "end": 313,
+       "start": 301
+      }
+     }
+    }
+   ],
+   "kind": "standing",
+   "line": 18,
+   "span": {
+    "end": 313,
+    "start": 266
+   },
+   "text": "Throughout, let F be a field\n  and «x'» ∈ F"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 314,
+    "start": 313
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 20,
+   "span": {
+    "end": 317,
+    "start": 314
+   },
+   "text": "end"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 318,
+    "start": 317
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 21,
+   "span": {
+    "end": 325,
+    "start": 318
+   },
+   "text": "section"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 326,
+    "start": 325
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "inline": [
+    {
+     "kind": "prose",
+     "span": {
+      "end": 342,
+      "start": 326
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "binder",
+     "span": {
+      "end": 343,
+      "start": 342
+     },
+     "tree": {
+      "inTactic": false,
+      "kind": "ident",
+      "name": "F",
+      "quoted": false,
+      "span": {
+       "end": 343,
+       "start": 342
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 359,
+      "start": 343
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "binder",
+     "span": {
+      "end": 361,
+      "start": 359
+     },
+     "tree": {
+      "inTactic": false,
+      "kind": "ident",
+      "name": "V'",
+      "quoted": false,
+      "span": {
+       "end": 361,
+       "start": 359
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 366,
+      "start": 361
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "binder",
+     "span": {
+      "end": 368,
+      "start": 366
+     },
+     "tree": {
+      "inTactic": false,
+      "kind": "ident",
+      "name": "W'",
+      "quoted": false,
+      "span": {
+       "end": 368,
+       "start": 366
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 391,
+      "start": 368
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "term",
+     "span": {
+      "end": 392,
+      "start": 391
+     },
+     "tree": {
+      "inTactic": false,
+      "kind": "ident",
+      "name": "F",
+      "quoted": false,
+      "span": {
+       "end": 392,
+       "start": 391
+      }
+     }
+    }
+   ],
+   "kind": "standing",
+   "line": 22,
+   "span": {
+    "end": 392,
+    "start": 326
+   },
+   "text": "Throughout, let F be a field and V' and W' be vector spaces over F"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 393,
+    "start": 392
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 23,
+   "span": {
+    "end": 396,
+    "start": 393
+   },
+   "text": "end"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 397,
+    "start": 396
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 24,
+   "span": {
+    "end": 404,
+    "start": 397
+   },
+   "text": "section"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 405,
+    "start": 404
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "inline": [
+    {
+     "kind": "prose",
+     "span": {
+      "end": 421,
+      "start": 405
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "binder",
+     "span": {
+      "end": 422,
+      "start": 421
+     },
+     "tree": {
+      "inTactic": false,
+      "kind": "ident",
+      "name": "F",
+      "quoted": false,
+      "span": {
+       "end": 422,
+       "start": 421
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 440,
+      "start": 422
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "binder",
+     "span": {
+      "end": 442,
+      "start": 440
+     },
+     "tree": {
+      "inTactic": false,
+      "kind": "ident",
+      "name": "V'",
+      "quoted": false,
+      "span": {
+       "end": 442,
+       "start": 440
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 447,
+      "start": 442
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "binder",
+     "span": {
+      "end": 449,
+      "start": 447
+     },
+     "tree": {
+      "inTactic": false,
+      "kind": "ident",
+      "name": "W'",
+      "quoted": false,
+      "span": {
+       "end": 449,
+       "start": 447
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 472,
+      "start": 449
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "term",
+     "span": {
+      "end": 473,
+      "start": 472
+     },
+     "tree": {
+      "inTactic": false,
+      "kind": "ident",
+      "name": "F",
+      "quoted": false,
+      "span": {
+       "end": 473,
+       "start": 472
+      }
+     }
+    }
+   ],
+   "kind": "standing",
+   "line": 25,
+   "span": {
+    "end": 473,
+    "start": 405
+   },
+   "text": "Throughout, let F be a field\n  and V' and W' be vector spaces over F"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 474,
+    "start": 473
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 27,
+   "span": {
+    "end": 477,
+    "start": 474
+   },
+   "text": "end"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 478,
+    "start": 477
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 28,
+   "span": {
+    "end": 491,
+    "start": 478
+   },
+   "text": "end FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 492,
+    "start": 491
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "FirstBook",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 492,
+ "sourceLabel": "duplicate_dot.lean",
+ "sourceSha256": "04f3916869c63f1b4ca20c5788cbfb3661c6e6d51d9c133b5d73e156e0429692"
+}

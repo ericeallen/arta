@@ -92,7 +92,65 @@ abbrev Context := ArtaSemantics.Context
 abbrev Assertion := ArtaSemantics.Assertion
 
 deriving instance Hashable for ArtaSemantics.Ref
-deriving instance Hashable for ArtaSemantics.Term
+
+/-- A term's hash, which each table below keys its terms by. -/
+def termHash : Term → UInt64
+  | .ref r => mixHash 3 (hash r)
+  | .bvar i => mixHash 5 (hash i)
+  | .app f a => mixHash 7 (mixHash (termHash f) (termHash a))
+  | .lam n t b => mixHash 11 (mixHash (hash n) (mixHash (termHash t) (termHash b)))
+  | .pi n t b => mixHash 13 (mixHash (hash n) (mixHash (termHash t) (termHash b)))
+  | .letE n t v b =>
+    mixHash 17 (mixHash (hash n) (mixHash (termHash t) (mixHash (termHash v) (termHash b))))
+  | .proj s i e => mixHash 19 (mixHash (hash s) (mixHash (hash i) (termHash e)))
+  | .natLit n => mixHash 23 (hash n)
+  | .strLit s => mixHash 29 (hash s)
+  | .sort => 31
+
+/-- The same hash, with the hash of each subterm the term shares computed once. -/
+def termHashWalk : (term : Term) → Squash (Term.Memo.Table (fun _ t => termHash t)) →
+    Term.Memo.Result (fun _ t => termHash t) 0 term
+  | term, table => Term.Memo.compute (fun _ t => termHash t) 0 term table fun seen =>
+    match term with
+    | .app f a =>
+      let wf := termHashWalk f seen
+      let wa := termHashWalk a wf.2
+      (⟨mixHash 7 (mixHash wf.1.1 wa.1.1), by simp only [termHash, wf.1.2, wa.1.2]⟩, wa.2)
+    | .lam n type body =>
+      let wt := termHashWalk type seen
+      let wb := termHashWalk body wt.2
+      (⟨mixHash 11 (mixHash (hash n) (mixHash wt.1.1 wb.1.1)),
+        by simp only [termHash, wt.1.2, wb.1.2]⟩, wb.2)
+    | .pi n type body =>
+      let wt := termHashWalk type seen
+      let wb := termHashWalk body wt.2
+      (⟨mixHash 13 (mixHash (hash n) (mixHash wt.1.1 wb.1.1)),
+        by simp only [termHash, wt.1.2, wb.1.2]⟩, wb.2)
+    | .letE n type value body =>
+      let wt := termHashWalk type seen
+      let wv := termHashWalk value wt.2
+      let wb := termHashWalk body wv.2
+      (⟨mixHash 17 (mixHash (hash n) (mixHash wt.1.1 (mixHash wv.1.1 wb.1.1))),
+        by simp only [termHash, wt.1.2, wv.1.2, wb.1.2]⟩, wb.2)
+    | .proj s i value =>
+      let wv := termHashWalk value seen
+      (⟨mixHash 19 (mixHash (hash s) (mixHash (hash i) wv.1.1)),
+        by simp only [termHash, wv.1.2]⟩, wv.2)
+    | .ref r => (⟨termHash (.ref r), rfl⟩, seen)
+    | .bvar i => (⟨termHash (.bvar i), rfl⟩, seen)
+    | .natLit n => (⟨termHash (.natLit n), rfl⟩, seen)
+    | .strLit s => (⟨termHash (.strLit s), rfl⟩, seen)
+    | .sort => (⟨termHash .sort, rfl⟩, seen)
+
+def termHashShared (term : Term) : UInt64 :=
+  (termHashWalk term (Squash.mk (Term.Memo.Table.empty _))).1.1
+
+/-- Compiled hashing computes the reference function exactly. -/
+@[csimp] theorem termHash_eq_shared : termHash = termHashShared := by
+  funext term
+  exact (termHashWalk term (Squash.mk (Term.Memo.Table.empty _))).1.2.symm
+
+instance : Hashable Term := ⟨termHash⟩
 
 /-! ## What the emitter provides -/
 
@@ -189,6 +247,109 @@ def unerase (fvarOf : Std.HashMap Nat FVarId) : Term → MetaM Expr
   | .strLit s => pure (.lit (.strVal s))
   | .sort => return .sort (← mkFreshLevelMVar)
 
+/-- Whether nothing a term's check in the local context reads is undecided: no type or value of the
+context's entries, and no level constraint already postponed, mentions an unassigned metavariable.
+A metavariable found makes the answer no, so the types and contexts of metavariables need no walk. -/
+def scopeSettled : MetaM Bool := do
+  for decl in ← getLCtx do
+    if (← instantiateMVars decl.type).hasMVar then return false
+    if let some value := decl.value? then
+      if (← instantiateMVars value).hasMVar then return false
+  for constraint in (← getPostponed).toArray do
+    if (← instantiateLevelMVars constraint.lhs).hasMVar ||
+        (← instantiateLevelMVars constraint.rhs).hasMVar then return false
+  return true
+
+/-- `e` checked by itself in a settled scope (`scopeSettled`), its levels solved, if that settles
+it: it is well-typed, and
+1. no universe level of it is left open, and
+2. `Meta.check` has postponed no constraint.
+Otherwise `none`, and nothing is solved.
+
+`Meta.check` checks a subterm before it compares it with anything around it, except the value of a
+`let`. Its check of a subterm reads only the subterm, the context and the constraints postponed,
+and in a settled scope nothing of the context or those constraints is open. So outside such a
+value, a subterm that settles by itself has these levels wherever it occurs. A postponed constraint
+is never returned to, and a second check of the solved term could refuse it. -/
+def settled? (e : Expr) : MetaM (Option Expr) := do
+  let saved ← saveState
+  let undecided ← getNumPostponed
+  if ← isTypeCorrect e then
+    let e ← instantiateMVars e
+    if !e.hasLevelMVar && (← getNumPostponed) == undecided then
+      return some e
+  saved.restore
+  return none
+
+/-- `unerase`, except that the reading of a subterm is used again at its other occurrences, found by
+pointer, if the subterm has no loose bound variable and settles by itself (`settled?`). It is used
+only in a settled scope (`scopeSettled`). Every other subterm is read afresh at each occurrence,
+with levels of its own, its subterms by this same rule. After `Meta.check` the result is therefore
+`unerase`'s, but for its sharing.
+
+The value of a `let` is read by `unerase` throughout: `Meta.check` compares its type with the `let`'s
+before it checks the value, so its levels can be settled from outside first. An application in
+function position is not tried by itself, only its arguments and the whole application. -/
+unsafe def uneraseSharedImpl (fvarOf : Std.HashMap Nat FVarId) (t : Term) : MetaM Expr :=
+  (go t).run' (mkPtrMap 1024)
+where
+  /-- `known` holds each compound subterm tried: its reading if it settled, `none` if not. -/
+  go (t : Term) : StateT (PtrMap Term (Option Expr)) MetaM Expr := do
+    if t matches .ref _ | .bvar _ | .natLit _ | .strLit _ | .sort then return ← unerase fvarOf t
+    match (← get).find? t with
+    | some (some e) => return e
+    | some none => parts t
+    | none =>
+      let e ← parts t
+      let known ← if e.hasLooseBVars then pure none else settled? e
+      modify (·.insert t known)
+      return known.getD e
+  parts (t : Term) : StateT (PtrMap Term (Option Expr)) MetaM Expr := do
+    match t with
+    | .app f a => return .app (← function f) (← go a)
+    | .lam n t b => return .lam n (← go t) (← go b) .default
+    | .pi n t b => return .forallE n (← go t) (← go b) .default
+    | .letE n t v b => return .letE n (← go t) (← unerase fvarOf v) (← go b) false
+    | .proj s i e => return .proj s i (← go e)
+    | leaf => unerase fvarOf leaf
+  function (t : Term) : StateT (PtrMap Term (Option Expr)) MetaM Expr := do
+    match t with
+    | .app f a => return .app (← function f) (← go a)
+    | t => go t
+
+@[implemented_by uneraseSharedImpl, inherit_doc uneraseSharedImpl]
+opaque uneraseShared (fvarOf : Std.HashMap Nat FVarId) (t : Term) : MetaM Expr
+
+/-- Resource exhaustion stops claim discharge. -/
+def isResourceFailure (error : Exception) : Bool :=
+  error.isInterrupt || (ResourceLimit.ofException? error).isSome
+
+/-- `t` un-erased, its universe levels solved by `Meta.check`: what `unerase` gives, but for its
+sharing. A term over nested instances is a small graph with an exponentially larger tree, which
+`unerase` and the check would walk, so it is read with the sharing that cannot change it
+(`uneraseShared`), if the scope is settled (`scopeSettled`). In a scope that is not, a subterm's
+levels can depend on what the term around it settles there first, and `t` is read as its tree.
+
+If that reading fails, except on a resource limit, the state is restored and `t` is read as its tree:
+the result, the term or the error, is then the tree's by construction. A shared reading's error can
+differ in its text alone, since sharing makes equal arguments one expression before it is raised. -/
+def uneraseChecked (fvarOf : Std.HashMap Nat FVarId) (t : Term) : MetaM Expr := do
+  let tree : MetaM Expr := do
+    let e ← unerase fvarOf t
+    Meta.check e
+    instantiateMVars e
+  unless ← scopeSettled do return ← tree
+  let saved ← saveState
+  tryCatchRuntimeEx
+    (do
+      let e ← uneraseShared fvarOf (_root_.ShareCommon.shareCommon' t)
+      Meta.check e
+      instantiateMVars e)
+    fun error => do
+      if isResourceFailure error then throw error
+      saved.restore
+      tree
+
 /-- Whether `e`, in the scope, erases to `t`. -/
 def erasesTo (scope : Scope) (e : Expr) (t : Term) : MetaM Bool := do
   match eraseShared scope.numbering (← instantiateMVars e) with
@@ -229,9 +390,7 @@ def termInScope (inputs : Inputs) (scope : Scope) (t : Term) (exact? : Option Ex
   let indexed := if t == .sort then none else inputs.index[t]?
   for e in exact?.toList ++ indexed.toList do
     if ← fits scope e t then return ← instantiateMVars e
-  let e ← unerase scope.fvarOf t
-  Meta.check e
-  let e ← instantiateMVars e
+  let e ← uneraseChecked scope.fvarOf t
   requireErasesTo scope "the term un-erased" e t
   return e
 
@@ -430,11 +589,6 @@ def auxiliaryName (base : Name) : CoreM Name := do
   while env.contains (base.appendIndexAfter i) do i := i + 1
   return base.appendIndexAfter i
 
-/-- Resource exhaustion stops claim discharge. Kernel memory errors retain their separate tag. -/
-def isResourceFailure (error : Exception) : Bool :=
-  error.isInterrupt || (ResourceLimit.ofException? error).isSome ||
-    error.toMessageData.hasTag (· == `arta.kernelResource)
-
 /-- The kernel's verdict that `a` and `b` are definitionally equal in the scope: it type-checks
 the theorem `∀ Γ, a = b := fun Γ => rfl`, each definition of Γ a `let` in both, in a scratch
 environment that is thrown away, within `heartbeats`. Levels left unsolved become universe
@@ -516,7 +670,7 @@ def closesByInspection (goal : MVarId) (named : String) : TermElabM Unit := do
           {attempts.map (·.1)}"
     let ordered := first :: attempts.filter (·.1 != named)
     let inBook ← Prerequisites.inBook
-    let budget := arta.evidentHeartbeats.get (← getOptions)
+    let budget ← checkOption arta.evidentHeartbeats (← getOptions) (← getRef)
     let mut failures : Array MessageData := #[]
     let mut resourceFailure? : Option Exception := none
     -- This is the native closer's structural check, before automation spends its budget.

@@ -7,7 +7,8 @@ Covers all 74 `.lean` files, by the review (R1 to R4) and the commit it read:
   - R4, at cd0c36f: 19 books + 3 non-book probes
 
 Verdicts are pinned to those measured with v0.4.0 and with the v0.4.2 checker at 47e649c, so
-any later change of a verdict fails here.
+any later change of a verdict fails here. The three books `r3_split_…` have a Lean theorem above
+their `arta_book`, and since v0.4.3 are refused for that as well (`setup`).
 
 Each source is kept byte for byte as the evidence file wrote it (`sha256_16`), in v0.4.0's dotted
 statement spelling. The runners check the period-free v0.4.2 spelling that
@@ -24,14 +25,14 @@ when closing the projection hole.
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import json
-import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 from typing import Any
+
+from ArtaCore.Input.check_corpus import git_environment
+from ArtaCore.processes import command_pool, run
 
 try:
     from scripts.test_justification_guard import (
@@ -67,37 +68,6 @@ KNOWN_WRONG_ACCEPTANCES: dict[str, str] = {
 KNOWN_UNFIXED_TIMEOUTS: dict[str, str] = {
     "r2_projection_by": "Projected quote with `by` argument hits 200k-heartbeat limit on v0.4.0 and 47e649c.",
     "r3_projection_via_id": "Projected `id ‹…›` with `by` argument hits 200k-heartbeat limit on v0.4.0 and 47e649c.",
-}
-
-# Not fixed in v0.4.2: both Scope-cache faults (ArtaReader/Prerequisites.lean:scopeCache) pinned at
-# their measured v0.4.2 verdicts beside the six projection-hole acceptances so v0.4.3
-# turns them red on purpose when verifying the fix.
-KNOWN_SCOPE_CACHE_CASE_B_PINS: dict[str, str] = {
-    "scope_cache_b_warm_true": (
-        "Case B known wrong refusal (Prerequisites.lean:scopeCache): setting "
-        "`backward.whnf.reducibleClassField false` at an earlier `rfl` lemma caches "
-        "`patternClasses` without `FieldData.UsesPick`, refusing `FieldData.instUsesPick` "
-        "in a later lemma under `true` even though fresh `scopeIn` admits it as plumbing."
-    ),
-    "scope_cache_b_warm_false": (
-        "Case B known wrong acceptance (Prerequisites.lean:scopeCache): setting "
-        "`backward.whnf.reducibleClassField true` at an earlier `rfl` lemma caches "
-        "`patternClasses` with `FieldData.UsesPick`, admitting `FieldData.instUsesPick` "
-        "as plumbing in a later lemma under `false` even though fresh `scopeIn` refuses it."
-    ),
-}
-
-KNOWN_SCOPE_CACHE_CASE_A_PINS: dict[str, str] = {
-    "scope_cache_a_yes_then_no": (
-        "Case A known wrong acceptance (Prerequisites.lean:scopeCache): checking `Yes.lean` "
-        "then `No.lean` in one Lean process via `RunSolo.lean` shares the `_stdin` cache key "
-        "and falsely accepts `No.lean` as resting on `BoxYes`."
-    ),
-    "scope_cache_a_no_then_yes": (
-        "Case A known wrong refusal (Prerequisites.lean:scopeCache): checking `No.lean` "
-        "then `Yes.lean` in one Lean process via `RunSolo.lean` shares the `_stdin` cache key "
-        "and falsely refuses `Yes.lean`'s `BoxData.wanted`."
-    ),
 }
 
 APPROVED_STRICTER_REFUSALS: dict[str, str] = {
@@ -542,8 +512,8 @@ REVIEW_CASES: tuple[dict[str, Any], ...] = (
         'expected_status': 'defective',
         'expected_strict_status': 'defective',
         'verdict_class': 'shared-refusal',
-        'expected_reason_codes': ('frontend',),
-        'expected_strict_reason_codes': ('frontend',),
+        'expected_reason_codes': ('setup', 'frontend'),
+        'expected_strict_reason_codes': ('setup', 'frontend'),
         'sha256_16': '4b39c7a6e52f05ed',
         'source': 'import ArtaReader\nopen Lean Meta Elab Term\n\nprivate inductive PairProp (A B : Prop) : Prop\n  | left : A → PairProp A B\n  | right : B → PairProp A B\n\nprivate theorem PairProp.route {A B C : Prop} (h : PairProp A B) (ha : A → C) (hb : B → C) : C :=\n  PairProp.rec ha hb h\n\nnamespace Route\n\narta_book\n\nLemma hidden_split\n  Suppose PairProp (0 = 0) (0 = 0).\n  Then 0 = 0.\nProof\n  Then 0 = 0\n    := (‹PairProp (0 = 0) (0 = 0)›).route (fun h ↦ h) (fun h ↦ h)\n\nend Route\n',
     },
@@ -557,8 +527,8 @@ REVIEW_CASES: tuple[dict[str, Any], ...] = (
         'expected_status': 'defective',
         'expected_strict_status': 'defective',
         'verdict_class': 'shared-refusal',
-        'expected_reason_codes': ('frontend',),
-        'expected_strict_reason_codes': ('frontend',),
+        'expected_reason_codes': ('setup', 'frontend'),
+        'expected_strict_reason_codes': ('setup', 'frontend'),
         'sha256_16': '1505026e1db385e3',
         'source': 'import ArtaReader\nopen Lean Meta Elab Term\n\nprivate inductive PairProp (A B : Prop) : Prop\n  | left : A → PairProp A B\n  | right : B → PairProp A B\n\nprivate theorem PairProp.route {A B C : Prop} (h : PairProp A B) (ha : A → C) (hb : B → C) : C :=\n  PairProp.rec ha hb h\n\nnamespace Route\n\narta_book\n\nLemma hidden_split\n  Suppose PairProp (0 = 0) (0 = 0).\n  Then 0 = 0.\nProof\n  Then 0 = 0\n    := (id ‹PairProp (0 = 0) (0 = 0)›).route (fun h ↦ h) (fun h ↦ h)\n\nend Route\n',
     },
@@ -572,8 +542,8 @@ REVIEW_CASES: tuple[dict[str, Any], ...] = (
         'expected_status': 'defective',
         'expected_strict_status': 'defective',
         'verdict_class': 'shared-refusal',
-        'expected_reason_codes': ('frontend',),
-        'expected_strict_reason_codes': ('frontend',),
+        'expected_reason_codes': ('setup', 'frontend'),
+        'expected_strict_reason_codes': ('setup', 'frontend'),
         'sha256_16': '8cf6bbe8a908982b',
         'source': 'import ArtaReader\nopen Lean Meta Elab Term\n\nprivate inductive PairProp (A B : Prop) : Prop\n  | left : A → PairProp A B\n  | right : B → PairProp A B\n\nprivate theorem PairProp.route {A B C : Prop} (h : PairProp A B) (ha : A → C) (hb : B → C) : C :=\n  PairProp.rec ha hb h\n\nnamespace Route\n\narta_book\n\nLemma hidden_split\n  Suppose PairProp (0 = 0) (0 = 0).\n  Then 0 = 0.\nProof\n  Then 0 = 0\n    := by exact (id ‹PairProp (0 = 0) (0 = 0)›).route (fun h ↦ h) (fun h ↦ h)\n\nend Route\n',
     },
@@ -1136,7 +1106,7 @@ def run_all_cases(tool: Path = TOOL, max_workers: int = 2) -> tuple[list[dict[st
     """Run all 59 unique review book cases in both default and strict modes against `tool`."""
     rows: list[dict[str, Any]] = []
     errors: list[str] = []
-    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=max_workers) as pool:
+    with tempfile.TemporaryDirectory() as tmp, command_pool(max_workers) as pool:
         tmp_path = Path(tmp)
         jobs = []
         for case in REVIEW_CASES:
@@ -1161,8 +1131,14 @@ def run_all_cases(tool: Path = TOOL, max_workers: int = 2) -> tuple[list[dict[st
     return rows, errors
 
 
-# Fixtures for Case B (backward.whnf.reducibleClassField leak) and Case A (same-process
-# `_stdin` equal-count import collision), byte for byte as the faults were measured.
+# Two faults of the scope cache through v0.4.2 (ArtaReader/Prerequisites.lean:scopeCache), as they were
+# measured, except that the chunks are external ones: a module of another library that calls itself a
+# shipped chunk is refused. Case B: the options at a file's first lemma decided which classes a
+# registered pattern admits in the rest of the file. Case A: of two books with equal counts of
+# modules, checked in one process, the first one's imports decided the second one's scope.
+# A book may no longer set case B's option, so each of its books is refused for that, twice. At `false` it is
+# also refused at the use, and there alone: the scope check at the end of a file runs at Lean's default options,
+# where the pattern admits the instance.
 SCOPE_CACHE_CASE_B_SUPPORT: tuple[tuple[str, str], ...] = (
     (
         "FieldData.lean",
@@ -1181,14 +1157,14 @@ SCOPE_CACHE_CASE_B_SUPPORT: tuple[tuple[str, str], ...] = (
         "end FieldData\n",
     ),
     (
-        "ArtaReader/Almanac/FieldFixture.lean",
+        "FixtureChunks/FieldFixture.lean",
         "import ArtaReader.ScopeRegistry\n"
         "import FieldData\n"
-        "namespace Arta.Almanac.FieldFixture\n"
-        "arta_chunk\n"
+        "namespace FixtureChunks.FieldFixture\n"
+        "arta_chunk external\n"
         "arta_plumbing \"class field pattern\" classes in FieldData\n"
         "theorem usePick (_b : FieldData.UsesPick) (n : Nat) : n = n := rfl\n"
-        "end Arta.Almanac.FieldFixture\n",
+        "end FixtureChunks.FieldFixture\n",
     ),
 )
 
@@ -1198,7 +1174,7 @@ def _case_b_book(at_rfl: bool, at_use: bool) -> str:
     use_val = "true" if at_use else "false"
     return (
         "import ArtaReader\n"
-        "import ArtaReader.Almanac.FieldFixture\n\n"
+        "import FixtureChunks.FieldFixture\n\n"
         "namespace FieldCheck\n"
         "arta_book source FixtureSource\n\n"
         f"set_option backward.whnf.reducibleClassField {rfl_val}\n"
@@ -1214,22 +1190,20 @@ def _case_b_book(at_rfl: bool, at_use: bool) -> str:
         "  Then n = n.\n"
         "Proof\n"
         "  Then n = n, as desired\n"
-        "    := Arta.Almanac.FieldFixture.usePick FieldData.instUsesPick n\n\n"
+        "    := FixtureChunks.FieldFixture.usePick FieldData.instUsesPick n\n\n"
         "end FieldCheck\n"
     )
 
 
+CASE_B_OPTION = "may not set the option `backward.whnf.reducibleClassField`"
 SCOPE_CACHE_CASE_B_CASES: tuple[dict[str, Any], ...] = (
     {
         "id": "scope_cache_b_same_true",
         "filename": "SameTrue.lean",
         "at_rfl": True,
         "at_use": True,
-        "expected_status": "accepted",
-        "fresh_status": "accepted",
-        "verdict_class": "scope-cache-b-control-accepted",
-        "expected_reason_codes": (),
-        "expected_qualification": "rests on class field pattern (ArtaReader.Almanac.FieldFixture)",
+        "expected_status": "defective",
+        "expected_reason_codes": ("setup", "setup"),
         "expected_refused_constant": None,
         "source": _case_b_book(True, True),
     },
@@ -1239,11 +1213,8 @@ SCOPE_CACHE_CASE_B_CASES: tuple[dict[str, Any], ...] = (
         "at_rfl": False,
         "at_use": True,
         "expected_status": "defective",
-        "fresh_status": "accepted",
-        "verdict_class": "known-wrong-refusal-scope-cache-b",
-        "expected_reason_codes": ("frontend", "scope"),
-        "expected_qualification": None,
-        "expected_refused_constant": "FieldData.instUsesPick",
+        "expected_reason_codes": ("setup", "setup"),
+        "expected_refused_constant": None,
         "source": _case_b_book(False, True),
     },
     {
@@ -1252,10 +1223,7 @@ SCOPE_CACHE_CASE_B_CASES: tuple[dict[str, Any], ...] = (
         "at_rfl": False,
         "at_use": False,
         "expected_status": "defective",
-        "fresh_status": "defective",
-        "verdict_class": "scope-cache-b-control-defective",
-        "expected_reason_codes": ("frontend", "scope"),
-        "expected_qualification": None,
+        "expected_reason_codes": ("setup", "setup", "frontend"),
         "expected_refused_constant": "FieldData.instUsesPick",
         "source": _case_b_book(False, False),
     },
@@ -1264,12 +1232,9 @@ SCOPE_CACHE_CASE_B_CASES: tuple[dict[str, Any], ...] = (
         "filename": "WarmFalse.lean",
         "at_rfl": True,
         "at_use": False,
-        "expected_status": "accepted",
-        "fresh_status": "defective",
-        "verdict_class": "known-wrong-acceptance-scope-cache-b",
-        "expected_reason_codes": (),
-        "expected_qualification": "rests on class field pattern (ArtaReader.Almanac.FieldFixture)",
-        "expected_refused_constant": None,
+        "expected_status": "defective",
+        "expected_reason_codes": ("setup", "setup", "frontend"),
+        "expected_refused_constant": "FieldData.instUsesPick",
         "source": _case_b_book(True, False),
     },
 )
@@ -1285,36 +1250,36 @@ SCOPE_CACHE_CASE_A_SUPPORT: tuple[tuple[str, str], ...] = (
         "end BoxData\n",
     ),
     (
-        "ArtaReader/Almanac/BoxBase.lean",
+        "FixtureChunks/BoxBase.lean",
         "import ArtaReader.ScopeRegistry\n"
         "import BoxData\n"
-        "namespace Arta.Almanac.BoxBase\n"
-        "arta_chunk\n"
+        "namespace FixtureChunks.BoxBase\n"
+        "arta_chunk external\n"
         "theorem useBox (_b : BoxData.Box) (n : Nat) : n = n := rfl\n"
-        "end Arta.Almanac.BoxBase\n",
+        "end FixtureChunks.BoxBase\n",
     ),
     (
-        "ArtaReader/Almanac/BoxYes.lean",
-        "import ArtaReader.Almanac.BoxBase\n"
-        "namespace Arta.Almanac.BoxYes\n"
-        "arta_chunk\n"
+        "FixtureChunks/BoxYes.lean",
+        "import FixtureChunks.BoxBase\n"
+        "namespace FixtureChunks.BoxYes\n"
+        "arta_chunk external\n"
         "arta_plumbing \"wanted box\" BoxData.wanted\n"
-        "end Arta.Almanac.BoxYes\n",
+        "end FixtureChunks.BoxYes\n",
     ),
     (
-        "ArtaReader/Almanac/BoxNo.lean",
-        "import ArtaReader.Almanac.BoxBase\n"
-        "namespace Arta.Almanac.BoxNo\n"
-        "arta_chunk\n"
+        "FixtureChunks/BoxNo.lean",
+        "import FixtureChunks.BoxBase\n"
+        "namespace FixtureChunks.BoxNo\n"
+        "arta_chunk external\n"
         "arta_plumbing \"other box\" BoxData.other\n"
-        "end Arta.Almanac.BoxNo\n",
+        "end FixtureChunks.BoxNo\n",
     ),
 )
 
 SCOPE_CACHE_CASE_A_BOOKS: dict[str, str] = {
     "Yes.lean": (
         "import ArtaReader\n"
-        "import ArtaReader.Almanac.BoxYes\n\n"
+        "import FixtureChunks.BoxYes\n\n"
         "namespace BoxCheck\n"
         "arta_book source FixtureSource\n\n"
         "Lemma use_box\n"
@@ -1322,12 +1287,12 @@ SCOPE_CACHE_CASE_A_BOOKS: dict[str, str] = {
         "  Then n = n.\n"
         "Proof\n"
         "  Then n = n, as desired\n"
-        "    := Arta.Almanac.BoxBase.useBox BoxData.wanted n\n\n"
+        "    := FixtureChunks.BoxBase.useBox BoxData.wanted n\n\n"
         "end BoxCheck\n"
     ),
     "No.lean": (
         "import ArtaReader\n"
-        "import ArtaReader.Almanac.BoxNo\n\n"
+        "import FixtureChunks.BoxNo\n\n"
         "namespace BoxCheck\n"
         "arta_book source FixtureSource\n\n"
         "Lemma use_box\n"
@@ -1335,7 +1300,7 @@ SCOPE_CACHE_CASE_A_BOOKS: dict[str, str] = {
         "  Then n = n.\n"
         "Proof\n"
         "  Then n = n, as desired\n"
-        "    := Arta.Almanac.BoxBase.useBox BoxData.wanted n\n\n"
+        "    := FixtureChunks.BoxBase.useBox BoxData.wanted n\n\n"
         "end BoxCheck\n"
     ),
 }
@@ -1343,7 +1308,8 @@ SCOPE_CACHE_CASE_A_BOOKS: dict[str, str] = {
 SCOPE_CACHE_CASE_A_DRIVER: str = (
     "import ArtaCli\n"
     "open Lean\n\n"
-    "unsafe def main (paths : List String) : IO Unit := do\n"
+    "unsafe def main (args : List String) : IO Unit := do\n"
+    "  let checkerLib :: paths := args | throw <| IO.userError \"expected the checker's library and books\"\n"
     "  let opts := ({} : Options).setBool `autoImplicit false\n"
     "  let opts := opts.setBool `relaxedAutoImplicit false\n"
     "  let opts := opts.setBool `pp.unicode.fun true\n"
@@ -1357,7 +1323,9 @@ SCOPE_CACHE_CASE_A_DRIVER: str = (
     "    IO.eprintln s!\"checking {file} as {module}\"\n"
     "    enableInitializersExecution\n"
     "    let result ← IO.withStdout (← IO.getStderr)\n"
-    "      (ArtaCli.check file { module, options := opts } (junk := .fail))\n"
+    "      (ArtaCli.check file { module, options := opts, importFault? := fun _ => pure none } (junk := .fail)\n"
+    "        (checkerLib? := some (System.FilePath.mk checkerLib))\n"
+    "        (trust := { trustedPrefixes := #[`FixtureChunks] }))\n"
     "    discard (result.emit true)\n"
 )
 
@@ -1369,18 +1337,16 @@ SCOPE_CACHE_CASE_A_ORDERS: tuple[dict[str, Any], ...] = (
             {
                 "filename": "Yes.lean",
                 "expected_status": "accepted",
-                "fresh_status": "accepted",
                 "expected_reason_codes": (),
-                "expected_qualification": "rests on wanted box (ArtaReader.Almanac.BoxYes)",
+                "expected_qualification": "rests on wanted box (FixtureChunks.BoxYes, external chunk)",
                 "expected_refused_constant": None,
             },
             {
                 "filename": "No.lean",
-                "expected_status": "accepted",
-                "fresh_status": "defective",
-                "expected_reason_codes": (),
-                "expected_qualification": "rests on wanted box (ArtaReader.Almanac.BoxYes)",
-                "expected_refused_constant": None,
+                "expected_status": "defective",
+                "expected_reason_codes": ("frontend", "scope"),
+                "expected_qualification": None,
+                "expected_refused_constant": "BoxData.wanted",
             },
         ),
     },
@@ -1391,18 +1357,16 @@ SCOPE_CACHE_CASE_A_ORDERS: tuple[dict[str, Any], ...] = (
             {
                 "filename": "No.lean",
                 "expected_status": "defective",
-                "fresh_status": "defective",
                 "expected_reason_codes": ("frontend", "scope"),
                 "expected_qualification": None,
                 "expected_refused_constant": "BoxData.wanted",
             },
             {
                 "filename": "Yes.lean",
-                "expected_status": "defective",
-                "fresh_status": "accepted",
-                "expected_reason_codes": ("frontend", "scope"),
-                "expected_qualification": None,
-                "expected_refused_constant": "BoxData.wanted",
+                "expected_status": "accepted",
+                "expected_reason_codes": (),
+                "expected_qualification": "rests on wanted box (FixtureChunks.BoxYes, external chunk)",
+                "expected_refused_constant": None,
             },
         ),
     },
@@ -1410,7 +1374,7 @@ SCOPE_CACHE_CASE_A_ORDERS: tuple[dict[str, Any], ...] = (
 
 
 def _clean_scope_env() -> dict[str, str]:
-    env = dict(os.environ)
+    env = git_environment()
     for key in ("ARTA_SCOPE_MIGRATION", "ARTA_READING_DIR", "ARTA_READING_THEOREM", "LEAN_PATH"):
         env.pop(key, None)
     env["LEAN_NUM_THREADS"] = "2"
@@ -1459,7 +1423,7 @@ def _build_scope_cache_workspace(
     ws = work_dir / "ws"
     overlay = ws / ".lake/build/lib/lean"
     src_dir = work_dir / "src"
-    (overlay / "ArtaReader/Almanac").mkdir(parents=True)
+    overlay.mkdir(parents=True)
     src_dir.mkdir(parents=True)
 
     (ws / ".lake/packages").symlink_to((checker_dir / ".lake/packages").resolve())
@@ -1480,25 +1444,13 @@ def _build_scope_cache_workspace(
     )
     (ws / "lake-manifest.json").write_text(_make_external_manifest(checker_dir), encoding="utf-8")
 
-    checker_lib = checker_dir / ".lake/build/lib/lean"
-    for root_art in checker_lib.glob("ArtaReader.olean*"):
-        (overlay / root_art.name).symlink_to(root_art)
-    for entry in (checker_lib / "ArtaReader").iterdir():
-        if entry.name != "Almanac":
-            (overlay / "ArtaReader" / entry.name).symlink_to(entry)
-    almanac_dir = checker_lib / "ArtaReader/Almanac"
-    if almanac_dir.is_dir():
-        for entry in almanac_dir.iterdir():
-            (overlay / "ArtaReader/Almanac" / entry.name).symlink_to(entry)
-
     clean_env = _clean_scope_env()
-    lp_proc = subprocess.run(
+    lp_proc = run(
         ["lake", "env", "printenv", "LEAN_PATH"],
         cwd=checker_dir,
         env=clean_env,
         text=True,
         capture_output=True,
-        timeout=120,
     )
     if lp_proc.returncode != 0:
         raise RuntimeError(f"lake env printenv LEAN_PATH failed ({lp_proc.returncode}): {lp_proc.stderr}")
@@ -1511,13 +1463,12 @@ def _build_scope_cache_workspace(
         src_path.write_text(source, encoding="utf-8")
         olean_path = overlay / Path(rel_path).with_suffix(".olean")
         olean_path.parent.mkdir(parents=True, exist_ok=True)
-        proc = subprocess.run(
+        proc = run(
             ["lean", "-R", str(src_dir), "-o", str(olean_path), str(src_path)],
             cwd=checker_dir,
             env=compile_env,
             text=True,
             capture_output=True,
-            timeout=300,
         )
         if proc.returncode != 0 or not olean_path.is_file() or olean_path.stat().st_size == 0:
             raise RuntimeError(
@@ -1536,18 +1487,11 @@ def check_scope_cache_case_b_verdict(case: dict[str, Any], record: object) -> li
     status = record.get("status")
     rc = record.get("returncode")
     if status != exp_status:
-        extra = ""
-        if cid in KNOWN_SCOPE_CACHE_CASE_B_PINS and status == case["fresh_status"]:
-            extra = " [KNOWN_SCOPE_CACHE_CASE_B_PIN turned fresh — update pin when closing Case B]"
         errors.append(
             f"{cid}: expected status {exp_status!r}, got {status!r} "
-            f"(rc={rc!r}, reasons={record.get('reasons')!r}){extra}"
+            f"(rc={rc!r}, reasons={record.get('reasons')!r})"
         )
-    exp_stages = (
-        BOOK
-        if exp_status == "accepted"
-        else {"frontend": "failed", "validation": "unreached", "scope": "unreached"}
-    )
+    exp_stages = {"frontend": "failed", "validation": "unreached", "scope": "unreached"}
     if record.get("stages") != exp_stages:
         errors.append(f"{cid}: expected stages {exp_stages!r}, got {record.get('stages')!r}")
     reasons = record.get("reasons")
@@ -1559,17 +1503,14 @@ def check_scope_cache_case_b_verdict(case: dict[str, Any], record: object) -> li
         if got_codes != exp_codes:
             errors.append(f"{cid}: expected reason codes {exp_codes!r}, got {got_codes!r}")
         refused_const = case["expected_refused_constant"]
-        if isinstance(refused_const, str):
-            for reason in reasons:
+        for reason in reasons:
+            if reason["code"] == "setup" and CASE_B_OPTION not in reason["message"]:
+                errors.append(f"{cid}: reason 'setup' missing {CASE_B_OPTION!r}: {reason['message']!r}")
+            if reason["code"] == "frontend" and isinstance(refused_const, str):
                 if refused_const not in reason["message"]:
-                    errors.append(f"{cid}: reason {reason['code']!r} missing {refused_const!r}: {reason['message']!r}")
-                if "neither a ArtaReader book nor a chunk" not in reason["message"]:
-                    errors.append(f"{cid}: reason {reason['code']!r} missing outside-scope detail: {reason['message']!r}")
-    exp_qual = case["expected_qualification"]
-    if isinstance(exp_qual, str):
-        quals = record.get("qualifications")
-        if not isinstance(quals, list) or not any(isinstance(q, str) and exp_qual in q for q in quals):
-            errors.append(f"{cid}: expected qualification containing {exp_qual!r}, got {quals!r}")
+                    errors.append(f"{cid}: reason 'frontend' missing {refused_const!r}: {reason['message']!r}")
+                if "neither an ArtaReader book nor a chunk" not in reason["message"]:
+                    errors.append(f"{cid}: reason 'frontend' missing outside-scope detail: {reason['message']!r}")
     return errors
 
 
@@ -1583,19 +1524,20 @@ def run_scope_cache_case_b(tool: Path = TOOL) -> tuple[list[dict[str, Any]], lis
     with tempfile.TemporaryDirectory(dir=cache_root, prefix="scope-cache-pin-") as tmp:
         work_dir = Path(tmp).resolve()
         ws, _overlay, _lp = _build_scope_cache_workspace(checker_dir, work_dir, SCOPE_CACHE_CASE_B_SUPPORT)
-        books_dir = work_dir / "books"
+        # In the workspace: a check takes the project that holds its file.
+        books_dir = ws / "books"
         books_dir.mkdir()
         run_env = _clean_scope_env()
         for case in SCOPE_CACHE_CASE_B_CASES:
             book_path = books_dir / str(case["filename"])
             book_path.write_text(candidate_spelling(str(case["source"]), book_path.name), encoding="utf-8")
-            proc = subprocess.run(
-                [str(tool.resolve()), "check", str(book_path), "--json", "--junk=fail", "--prose-strict"],
+            proc = run(
+                [str(tool.resolve()), "check", str(book_path), "--json", "--junk=fail", "--prose-strict",
+                 "--trust-chunks", "FixtureChunks"],
                 cwd=ws,
                 env=run_env,
                 text=True,
                 capture_output=True,
-                timeout=300,
             )
             try:
                 rec: Any = json.loads(proc.stdout)
@@ -1634,20 +1576,17 @@ def check_scope_cache_case_a_order(order: dict[str, Any], records: list[object])
             errors.append(f"{label}: expected schemaVersion=1, got {rec.get('schemaVersion')!r}")
         if rec.get("mode") != "F":
             errors.append(f"{label}: expected mode='F', got {rec.get('mode')!r}")
-        if rec.get("scope") != "book":
-            errors.append(f"{label}: expected scope='book', got {rec.get('scope')!r}")
+        if rec.get("scope") != "book (external chunks)":
+            errors.append(f"{label}: expected scope='book (external chunks)', got {rec.get('scope')!r}")
         target = rec.get("target")
         if not isinstance(target, str) or not target.endswith(str(exp["filename"])):
             errors.append(f"{label}: expected target ending in {exp['filename']!r}, got {target!r}")
         status = rec.get("status")
         exp_status = str(exp["expected_status"])
         if status != exp_status:
-            extra = ""
-            if idx == 1 and oid in KNOWN_SCOPE_CACHE_CASE_A_PINS and status == exp["fresh_status"]:
-                extra = " [KNOWN_SCOPE_CACHE_CASE_A_PIN turned fresh — update pin when closing Case A]"
             errors.append(
                 f"{label}: expected status {exp_status!r}, got {status!r} "
-                f"(reasons={rec.get('reasons')!r}){extra}"
+                f"(reasons={rec.get('reasons')!r})"
             )
         exp_stages = (
             BOOK
@@ -1672,7 +1611,7 @@ def check_scope_cache_case_a_order(order: dict[str, Any], records: list[object])
                 for reason in reasons:
                     if refused_const not in reason["message"]:
                         errors.append(f"{label}: reason {reason['code']!r} missing {refused_const!r}")
-                    if "neither a ArtaReader book nor a chunk" not in reason["message"]:
+                    if "neither an ArtaReader book nor a chunk" not in reason["message"]:
                         errors.append(f"{label}: reason {reason['code']!r} missing outside-scope detail")
         exp_qual = exp["expected_qualification"]
         if isinstance(exp_qual, str):
@@ -1699,17 +1638,17 @@ def run_scope_cache_case_a(checker: Path = CHECKER) -> tuple[list[dict[str, Any]
         driver_path = work_dir / "RunSolo.lean"
         driver_path.write_text(SCOPE_CACHE_CASE_A_DRIVER, encoding="utf-8")
         run_env = dict(_clean_scope_env(), LEAN_PATH=compile_lean_path)
+        checker_lib = checker_dir / ".lake/build/lib/lean"
 
         for order in SCOPE_CACHE_CASE_A_ORDERS:
             oid = str(order["id"])
             book_paths = [books_dir / b for b in order["books"]]
-            proc = subprocess.run(
-                ["lean", "--run", str(driver_path), *(str(p) for p in book_paths)],
+            proc = run(
+                ["lean", "--run", str(driver_path), str(checker_lib), *(str(p) for p in book_paths)],
                 cwd=checker_dir,
                 env=run_env,
                 text=True,
                 capture_output=True,
-                timeout=300,
             )
             order_errs: list[str] = []
             if proc.returncode != 0:

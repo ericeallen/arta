@@ -1,0 +1,355 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 17,
+    "start": 0
+   },
+   "text": "import ArtaReader"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 18,
+    "start": 17
+   },
+   "text": " "
+  },
+  {
+   "disclosures": [],
+   "kind": "commandCode",
+   "line": 1,
+   "span": {
+    "end": 40,
+    "start": 18
+   },
+   "text": "realize_cases List.map"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 42,
+    "start": 40
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 3,
+   "span": {
+    "end": 61,
+    "start": 42
+   },
+   "text": "namespace FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 63,
+    "start": 61
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 5,
+   "span": {
+    "end": 72,
+    "start": 63
+   },
+   "text": "arta_book"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 74,
+    "start": 72
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "FirstBook-demo",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "FirstBook.demo",
+    "line": 7,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "FirstBook.demo",
+     "demo"
+    ],
+    "shortName": "demo",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 86,
+        "start": 74
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 86,
+      "start": 74
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 89,
+      "start": 86
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 94,
+        "start": 89
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 90,
+           "start": 89
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 91,
+           "start": 90
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 92,
+           "start": 91
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 93,
+           "start": 92
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 94,
+           "start": 93
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 94,
+         "start": 89
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 94,
+      "start": 89
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 95,
+      "start": 94
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 100,
+        "start": 95
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 100,
+      "start": 95
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 103,
+      "start": 100
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 108,
+        "start": 103
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 113,
+        "start": 108
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 109,
+           "start": 108
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 110,
+           "start": 109
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 111,
+           "start": 110
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 112,
+           "start": 111
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 113,
+           "start": 112
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 113,
+         "start": 108
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 130,
+        "start": 113
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 136,
+       "start": 130
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 136,
+      "start": 103
+     }
+    }
+   ],
+   "span": {
+    "end": 136,
+    "start": 74
+   },
+   "text": "Theorem demo\n  0 = 0\nProof\n  Then 0 = 0, as desired\n    := rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 138,
+    "start": 136
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 13,
+   "span": {
+    "end": 151,
+    "start": 138
+   },
+   "text": "end FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 152,
+    "start": 151
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "FirstBook",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 152,
+ "sourceLabel": "command_on_import_line.lean",
+ "sourceSha256": "e11345893d76f62a2c37ccdc71db7b1d85e51b6c1c39d9b0c263a41a1003ef85"
+}

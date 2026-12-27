@@ -1,6 +1,6 @@
 ACCEPTED
 Arta core derivation.
-Implementation commit: d19c46b7e7d2f3825cde1cb9a915d212dd34405d
+Implementation commit: 0459b68aadf97452e44c4af6d483574d4997ccd7
 The complete closed term was accepted as a theorem by Lean's kernel.
 The independent checker reconstructed the proof and compared its assembled
 type and value structurally up to bound names with that accepted artifact.
@@ -35,86 +35,86 @@ root.rest.rest.rest.rest.rest.rest.rest  Show  a k = 0
 root.rest.rest.rest.rest.rest.rest.rest.obligation  O-Just  (plain; ⋆; ⋆)
 root.rest.rest.rest.rest.rest.rest.rest.obligation.justification  J-Term  (scalar_norm_zero _).mp this
 
-Source origins (original source lines; local listing lines in source-map.tsv):
-SOURCE_NODE #[] LINE 124
-SOURCE_NODE #[0] LINE 125
-SOURCE_NODE #[0, 0] LINE 126
-SOURCE_NODE #[0, 0, 1] LINE 129
-SOURCE_NODE #[0, 0, 1, 0] LINE 130
-SOURCE_NODE #[0, 0, 1, 0, 0] LINE 131
-SOURCE_NODE #[0, 0, 1, 1] LINE 133
-SOURCE_NODE #[0, 0, 1, 1, 1] LINE 135
-SOURCE_NODE #[0, 0, 1, 1, 1, 0] LINE 136
-SOURCE_NODE #[0, 0, 1, 1, 1, 0, 1] LINE 138
+Source origins (lines of original.lean, as in source-map.tsv):
+SOURCE_NODE #[] LINE 6
+SOURCE_NODE #[0] LINE 7
+SOURCE_NODE #[0, 0] LINE 8
+SOURCE_NODE #[0, 0, 1] LINE 11
+SOURCE_NODE #[0, 0, 1, 0] LINE 12
+SOURCE_NODE #[0, 0, 1, 0, 0] LINE 13
+SOURCE_NODE #[0, 0, 1, 1] LINE 15
+SOURCE_NODE #[0, 0, 1, 1, 1] LINE 17
+SOURCE_NODE #[0, 0, 1, 1, 1, 0] LINE 18
+SOURCE_NODE #[0, 0, 1, 1, 1, 0, 1] LINE 20
 
 Successful recomputed judgments (postorder):
 
 #[0, 0, 0]: J-Closer rw
-Signature: 7446 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0]
+Signature: 7446 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0]
 Goal: ∑ k, ‖a k‖ ^ 2 = 0
 
 #[0, 0, 0]: O-Just
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0]
 Goal: ∑ k, ‖a k‖ ^ 2 = 0
 
 #[0, 0, 1, 0, 0, 0]: O-Just
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, k]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0, artaParsed.1, k]
 Goal: 0 ≤ ‖a k‖ ^ 2
 
 #[0, 0, 1, 0, 0]: Show
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, k]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0, artaParsed.1, k]
 Goal: 0 ≤ ‖a k‖ ^ 2
 
 #[0, 0, 1, 0]: Let
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0, artaParsed.1]
 Goal: ∀ (k : Fin m), 0 ≤ ‖a k‖ ^ 2
 
 #[0, 0, 1, 0]: O-Block
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0, artaParsed.1]
 Goal: ∀ (k : Fin m), 0 ≤ ‖a k‖ ^ 2
 
 #[0, 0, 1, 1, 0]: O-Just
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2]
 Goal: ∀ (k : Fin m), ‖a k‖ ^ 2 = 0
 
 #[0, 0, 1, 1, 1, 0, 0]: O-Just
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k]
 Goal: ‖a k‖ = 0
 
 #[0, 0, 1, 1, 1, 0, 1, 0]: O-Just
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k, artaParsed.4]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k, artaParsed.4]
 Goal: a k = 0
 
 #[0, 0, 1, 1, 1, 0, 1]: Show
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k, artaParsed.4]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k, artaParsed.4]
 Goal: a k = 0
 
 #[0, 0, 1, 1, 1, 0]: Have
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3, k]
 Goal: a k = 0
 
 #[0, 0, 1, 1, 1]: Let
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2, artaParsed.3]
 Goal: ∀ (k : Fin m), a k = 0
 
 #[0, 0, 1, 1]: Have
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0, artaParsed.1, artaParsed.2]
 Goal: ∀ (k : Fin m), a k = 0
 
 #[0, 0, 1]: Have
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0, artaParsed.1]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0, artaParsed.1]
 Goal: ∀ (k : Fin m), a k = 0
 
 #[0, 0]: Have
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a, artaParsed.0]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a, artaParsed.0]
 Goal: ∀ (k : Fin m), a k = 0
 
 #[0]: Suppose
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝, a]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝, a]
 Goal: ∑ k, a k • e k = 0 → ∀ (k : Fin m), a k = 0
 
 #[]: Let
-Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17, m, e, h✝]
+Signature: 10911 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21, m, e, h✝]
 Goal: LinIndep e
 
 Prop-valued instance arguments inserted by reading (H6):

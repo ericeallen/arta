@@ -41,9 +41,9 @@ the node kinds it names, so `*` is refused as multiplication (`«term_*_»`) but
 or `simp [*]`, and `exists` is refused as Lean's ASCII `∃` but not as the word of "there exists".
 The linter `linter` runs them after every command, as ArtaReader's other parse-tree checks run, so a
 refusal neither stops elaboration nor hides the refusals after it, and each fails `lake build` and
-`arta-lean check` alike. Text a command reads again from its source, as a structure's axioms and an
+`arta-lean check` alike. Text that a construct keeps as written, as a structure's axioms and an
 inductive definition's clauses, is one atom in the command's parse tree; it is checked where it is
-read (`refusalsInRead`, from `Definitions.parseSource`). A file not yet respelled opts out with `set_option arta.spelling "off"`
+read (`ArtaReader.ReadText`). A file not yet respelled opts out with `set_option arta.spelling "off"`
 or `set_option arta.types "off"`.
 
 **A definition's infix operator is its constant's one spelling**. A definition that introduces an infix operator, `Define v ⊗ w, grouping as ⋅
@@ -61,37 +61,6 @@ namespace Arta.Spelling
 
 open Lean Elab Command
 
-register_option arta.spelling : String := {
-  defValue := "error"
-  descr := "one spelling per symbol in ArtaReader text, the one the page shows: error (the default), \
-    or off in a file not yet respelled"
-}
-
-register_option arta.types : String := {
-  defValue := "error"
-  descr := "no Type, Sort or universe in ArtaReader text, whose types come in only through phrases: \
-    error (the default), or off in a file not yet respelled"
-}
-
-/-- The applications in `stx` of a constant that has an infix spelling, applied to two arguments
-or more, as `tensor v w` where `v ⊗ w` is its spelling: each with its message. -/
-partial def infixRefusals (stx : Syntax) : CoreM (Array (Syntax × String)) := do
-  let spellings := infixSpellings.getState (← getEnv)
-  if spellings.isEmpty then return #[]
-  let rec go (stx : Syntax) (found : Array (Syntax × String)) :
-      CoreM (Array (Syntax × String)) := do
-    let mut found := found
-    if stx.isOfKind ``Lean.Parser.Term.app && stx[0].isIdent && stx[1].getNumArgs ≥ 2 then
-      let resolved := (← resolveGlobalName stx[0].getId).filterMap fun (c, fields) =>
-        if fields.isEmpty then some c else none
-      if let some spelling := spellings.find? (resolved.contains ·.constant) then
-        found := found.push (stx, s!"`{stx[0].getId}` applied to its operands is refused: ArtaReader \
-          text writes each symbol one way, the way the page shows it, and its definition \
-          introduces the operator `{spelling.symbol}`. Write `a {spelling.symbol} b`")
-    for arg in stx.getArgs do found ← go arg found
-    return found
-  go stx #[]
-
 /-! ## Lean's Booleans, where a proposition is meant
 
 A Boolean operator is refused only where the command's elaboration shows that a proposition was
@@ -102,28 +71,6 @@ computes with Booleans keeps them: its operands are Booleans, `decide p` written
 a proposition, and its value goes to the program, as an argument or the condition of a `guard` or
 an `if`, or is compared, `b = true`. Where the elaboration recorded nothing for the operator or an
 operand, the token is refused, so that the check fails closed. -/
-
-/-- Original syntax read from source during a definition's elaboration. Unlike generated
-term-info syntax, this records exactly what the reader wrote, before any macro expansion. -/
-structure ReadText where
-  stx : Syntax
-  deriving TypeName
-
-/-- Retain freshly parsed definition text for checks that need its eventual elaboration. -/
-def recordReadText (stx : Syntax) : CommandElabM Unit :=
-  pushInfoLeaf (.ofCustomInfo { stx, value := Dynamic.mk ({ stx := stx } : ReadText) })
-
-/-- Freshly parsed definition text and the command contexts in which it was read. The
-context retains scoped options; each term's own context supplies its phrase environment. -/
-def readTexts (trees : PersistentArray InfoTree) : Array (ContextInfo × Syntax) :=
-  trees.foldl (init := #[]) fun found tree =>
-    tree.foldInfo (init := found) fun ctx info found =>
-      match info with
-      | .ofCustomInfo custom =>
-        match custom.value.get? ReadText with
-        | some read => found.push (ctx, read.stx)
-        | none => found
-      | _ => found
 
 /-- The node kinds of ArtaReader's top-level forms, which are ArtaReader text in a book: headings, with
 their statements and proofs, cited headings among them; `Throughout`; adaptor lines. -/
@@ -220,22 +167,6 @@ partial def checkedText (sentence : Syntax → Bool) (book : Bool) (stx : Syntax
 
 /-! ## The check of a command -/
 
-/-- Whether the check is on: its option is `error`, the default, or `off`; any other value is an
-error, and leaves the check on, so that a misspelled value cannot turn it off. -/
-def mode (options : Options) (check : Check) : Except String Bool :=
-  let value := match check with
-    | .spelling => arta.spelling.get options
-    | .types => arta.types.get options
-  match value with
-  | "error" => .ok true
-  | "off" => .ok false
-  | other => .error s!"unknown {check.option} value `{other}`; use error or off"
-
-/-- Whether this module is a book or a chunk, once `arta_book` or `arta_chunk` has declared
-it (`Arta.Prerequisites.libraries`). -/
-def inBook (env : Environment) : Bool :=
-  (Prerequisites.libraries.getState env).contains env.mainModule
-
 /-- Why the universes declared above `arta_book` are refused. -/
 def universesAboveMessage (names : List Name) : String :=
   let written := " ".intercalate (names.reverse.map toString)
@@ -255,7 +186,7 @@ def refusalsIn (stx : Syntax) : CommandElabM (Array (Syntax × String)) := do
   let mut found : Array (Syntax × String) := #[]
   let mut checks : Array Check := #[]
   for check in #[Check.spelling, .types] do
-    match mode (← getOptions) check with
+    match ← mode (← getOptions) check stx with
     | .ok false => pure ()
     | .ok true => checks := checks.push check
     | .error why =>
@@ -277,23 +208,6 @@ def refusalsIn (stx : Syntax) : CommandElabM (Array (Syntax × String)) := do
     let names := (← getScope).levelNames
     unless names.isEmpty do found := found.push (stx, universesAboveMessage names)
   return found
-
-/-- The refusals of `stx`, ArtaReader text that a command reads again from its source
-(`Definitions.parseSource`): a structure's axioms, an inductive definition's clauses, a
-structure's function type. The command's parse tree holds such text as one atom, which the linter
-cannot see into, so it is checked where it is read, in a book or chunk, as the rest of its heading
-is. It is read before it is elaborated, so a Boolean operator is refused wherever it is, as
-`propositionMeant` fails closed. An option's unknown value is the linter's to report. -/
-def refusalsInRead (stx : Syntax) : CommandElabM (Array (Syntax × String)) := do
-  unless inBook (← getEnv) do return #[]
-  let options ← getOptions
-  let checks := #[Check.spelling, .types].filter fun check =>
-    (mode options check).toOption != some false
-  let rows := table.filter fun row => checks.contains row.check
-  let tabled := (refusals rows stx).map fun r => (r.atom, r.row.message)
-  -- A constant's infix spelling binds read text as it binds the rest of a book (`infixRefusals`).
-  if checks.contains .spelling then return tabled ++ (← liftCoreM (infixRefusals stx))
-  return tabled
 
 /-- The refusals of the command `stx` (`refusalsIn`), with the options of a `set_option … in` it
 begins with: what the linter reports, and `arta-lean check` reads from the parse tree. -/

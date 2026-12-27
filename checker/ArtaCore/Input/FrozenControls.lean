@@ -35,7 +35,7 @@ run_cmd liftTermElabM do
       discard <| i.checkInductions #[choice]
       pure none
     catch e => pure (some (← e.toMessageData.toString))
-    if error.any (·.contains s!"principle outside the frozen interface: {name}") then
+    if error.any (·.contains s!"a principle that the reviewed interface does not have (induction): `{name}`") then
       logInfo m!"PASS zero_smul refused {name} at the interface boundary"
     else
       logError m!"zero_smul: expected refusal naming {name}, got {error.getD "acceptance"}"

@@ -143,7 +143,7 @@ Proof
     Define delta = fun j : Fin n ↦ if j = k then a else 0
     We claim that ∀ j, (if j = k then a else 0) • v j = if j = k then a • v k else 0
       Let j ∈ Fin n
-      We consider the cases of j = k
+      We consider the cases j = k and j ≠ k
       Case j = k
         Then a • v j = a • v k, as desired
           := by rw [this]

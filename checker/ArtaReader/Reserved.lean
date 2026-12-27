@@ -16,9 +16,7 @@ kinds, and these are all of them.
   only there: elsewhere, and inside brackets there, Lean code may use its words.
 
 The words a few forms share with Lean, as `using`, `for`, `in`, and `by`, are Lean's keywords,
-reserved by Lean itself (`leanKeywordsUsed`). `arta vocabulary` prints all three lists into
-the specification, and the reader tests pins ArtaReader's keywords, so that a word is
-never reserved by accident.
+reserved by Lean itself (`leanKeywordsUsed`). `arta-lean vocabulary` prints all three lists.
 -/
 
 namespace Arta
@@ -265,8 +263,8 @@ def wordLike (token : String) : Bool :=
 /-- The words that modules declare as tokens: those ArtaReader's modules declare, and those the
 others declare or Lean's builtin parsers do (`builtin`, Lean's own tokens, which no module's
 entries record). A ArtaReader parser that inlines one of Lean's declares its tokens again: the
-headings of `ArtaReader.Theorems` inline `Term.whereDecls`, and with it the `finally` of Lean's
-`where … finally`, which is Lean's word, not ArtaReader's. -/
+numbered heading of `ArtaReader.Theorems` takes a Lean value, `Command.declVal`, and with it the
+`finally` of Lean's `where … finally`, which is Lean's word, not ArtaReader's. -/
 def declaredWords (env : Environment) (builtin : TokenTable) : NameSet × NameSet := Id.run do
   let mut own : NameSet := {}
   let mut others : NameSet := {}

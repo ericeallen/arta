@@ -1,6 +1,6 @@
 ACCEPTED
 Arta core derivation.
-Implementation commit: d19c46b7e7d2f3825cde1cb9a915d212dd34405d
+Implementation commit: 0459b68aadf97452e44c4af6d483574d4997ccd7
 The complete closed term was accepted as a theorem by Lean's kernel.
 The independent checker reconstructed the proof and compared its assembled
 type and value structurally up to bound names with that accepted artifact.
@@ -25,41 +25,41 @@ root.part[1].rest  Show  v is orthogonal to v ↔ v = 0
 root.part[1].rest.obligation  O-Just  (plain; ⋆; [Corpus.Axler.inner_definite])
 root.part[1].rest.obligation.justification  J-Term  inner_definite v
 
-Source origins (original source lines; local listing lines in source-map.tsv):
-SOURCE_NODE #[] LINE 540
-SOURCE_NODE #[0] LINE 541
-SOURCE_NODE #[0, 0] LINE 542
-SOURCE_NODE #[1] LINE 545
-SOURCE_NODE #[1, 0] LINE 546
+Source origins (lines of original.lean, as in source-map.tsv):
+SOURCE_NODE #[] LINE 5
+SOURCE_NODE #[0] LINE 6
+SOURCE_NODE #[0, 0] LINE 7
+SOURCE_NODE #[1] LINE 10
+SOURCE_NODE #[1, 0] LINE 11
 
 Successful recomputed judgments (postorder):
 
 #[0, 0, 0]: O-Just
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.21, v]
 Goal: IsOrthogonal 0 v
 
 #[0, 0]: Show
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, v]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.21, v]
 Goal: IsOrthogonal 0 v
 
 #[0]: Let
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.21]
 Goal: ∀ (v : V), IsOrthogonal 0 v
 
 #[1, 0, 0]: O-Just
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, «(a)», v]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.21, «(a)», v]
 Goal: IsOrthogonal v v ↔ v = 0
 
 #[1, 0]: Show
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, «(a)», v]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.21, «(a)», v]
 Goal: IsOrthogonal v v ↔ v = 0
 
 #[1]: Let
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17, «(a)»]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.21, «(a)»]
 Goal: ∀ (v : V), IsOrthogonal v v ↔ v = 0
 
 #[]: Split
-Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.17]
+Signature: 10841 declarations; telescope: #[F, V, standing1._@.Corpus.Axler.Ch6A.3489208650._hygCtx._hyg.21]
 Goal: (∀ (v : V), IsOrthogonal 0 v) ∧ ∀ (v : V), IsOrthogonal v v ↔ v = 0
 
 Prop-valued instance arguments inserted by reading (H6):

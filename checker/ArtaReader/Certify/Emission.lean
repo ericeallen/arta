@@ -1,5 +1,6 @@
 import ArtaReader.Certify.Certify
 import ArtaReader.Certify.Quote
+import ArtaReader.Obligations
 import ArtaSemantics.Complete
 
 /-!
@@ -10,6 +11,9 @@ and independently verifies its selected candidate, then emits closed certificate
 `checkDerivation` equality and conditional correspondence and completeness. `kernel` uses
 `decide +kernel` instead. Native proofs belong in a separate replay module: their compiler
 axiom must not become part of the companion's ordinary proof modules.
+
+A text that leaves out a reason gets no theorem, though a draft supplies the reason and the certificate
+accepts the proof (`requireReasons`).
 -/
 namespace Arta.Certify.Emission
 
@@ -210,12 +214,29 @@ def certifyAndEmit (name : Name) (mode : Mode) (assembled : Assembly) :
     Progress.report name "theorem emission (fresh allowance)"
     emit name mode assembled candidate verdict
 
+/-- Refuse `cmd`, elaborated already, if its text gives no reason for an obligation, as `arta-lean check`
+and `arta-lean dev certify` do (`Obligations.unjustifiedIn`): a draft can prove the obligation, and then
+only the text shows the gap. -/
+def requireReasons (cmd : Syntax) : Command.CommandElabM Unit := do
+  let some recorded ← unjustifiedObligations.get
+    | throwError "certificate theorem emission needs the record of the obligations that the text gives no \
+        reason for (`Arta.unjustifiedObligations`), kept while the text is elaborated"
+  let own := recorded.filter (·.position?.all fun place => cmd.getRange?.any (·.contains place))
+  let fileMap ← getFileMap
+  let places := (Obligations.unjustifiedIn (← getEnv) #[cmd] own).toList.map fun obligation =>
+    match obligation.position? with
+    | some place => s!"on line {(fileMap.toPosition place).line}"
+    | none => "for an obligation without a place in the source"
+  unless places.isEmpty do
+    throwError "certificate theorem emission requires every reason, and this text gives no reason \
+      {", ".intercalate places.eraseDups}"
+
 /-- Emit the certificate theorems of the theorem named `id` with ArtaReader proof `block`, which
-the current command has already elaborated in the current scope, recovering exactly the theorem
+the current command `cmd` has already elaborated in the current scope, recovering exactly the theorem
 and section variables the production certifier uses. The generated declarations contain no free
 section variables. Returns the theorem's name, or `none` if its proof is not built from ArtaReader's
 rules. -/
-def emitTheorem (id block : Syntax) (mode : Mode) : Command.CommandElabM (Option Name) := do
+def emitTheorem (cmd id block : Syntax) (mode : Mode) : Command.CommandElabM (Option Name) := do
   let some name ← Validate.declarationName? id
     | throwError "certificate theorem emission cannot resolve declaration {id}"
   let some (.thmInfo info) := (← getEnv).find? name
@@ -223,6 +244,8 @@ def emitTheorem (id block : Syntax) (mode : Mode) : Command.CommandElabM (Option
   unless Validate.builtFromRules (.thmInfo info) do return none
   if info.value.hasSorry then
     throwError "certificate theorem emission requires an actual ArtaReader proof"
+  -- The proof is there, so what it left without a reason is recorded.
+  requireReasons cmd
   let standard := #[``propext, ``Classical.choice, ``Quot.sound]
   let sourceAxioms ← collectAxioms name
   unless sourceAxioms.all standard.contains do
@@ -256,7 +279,8 @@ does after the reader's frontend elaborates a command. Returns their names.
 Emission is tooling, not mathematics: a book must not import it (`Libraries.importRefusals`).
 The companion replay (`certificateSource --emit`, `scripts/CertifyCompanion.lean`) therefore
 elaborates the original book unchanged, its header and scope checks included, and calls this
-after each command from a tool that links this module, never through the book's imports. -/
+after each command from a tool that links this module, never through the book's imports. The tool sets
+`unjustifiedObligations` to `some #[]` before it elaborates the book (`requireReasons`). -/
 partial def emitElaborated (cmd : Syntax) (mode : Mode) : Command.CommandElabM (Array Name) := do
   if cmd.getKind == ``Lean.Parser.Command.in then
     Command.elabCommand (← `(command| section))
@@ -267,19 +291,23 @@ partial def emitElaborated (cmd : Syntax) (mode : Mode) : Command.CommandElabM (
       Command.elabCommand (← `(command| end))
   let blocks := Validate.theoremBlocksIn (← getEnv) cmd
   unless blocks.isEmpty do
-    return ← blocks.filterMapM fun (id, block) => emitTheorem id block mode
+    return ← blocks.filterMapM fun (id, block) => emitTheorem cmd id block mode
   cmd.getArgs.foldlM (init := #[]) fun acc arg => return acc ++ (← emitElaborated arg mode)
 
 /-- Elaborate `cmd` in the current scope, then emit the certificate theorems of the one theorem
 with a ArtaReader proof it declares (`emitElaborated`). For tests and diagnostics outside a book. -/
 def emitCommand (cmd : Syntax) (mode : Mode) : Command.CommandElabM Unit := do
-  Command.elabCommand cmd
-  if ← MonadLog.hasErrors then
-    throwError "certificate theorem emission requires source elaboration without errors"
-  let emitted ← emitElaborated cmd mode
-  unless emitted.size == 1 do
-    throwError "certificate theorem emission expects one ArtaReader theorem declaration with an \
-      actual ArtaReader proof; found {emitted.size}"
+  let kept := (← unjustifiedObligations.get).isSome
+  unless kept do unjustifiedObligations.set (some #[])
+  try
+    Command.elabCommand cmd
+    if ← MonadLog.hasErrors then
+      throwError "certificate theorem emission requires source elaboration without errors"
+    let emitted ← emitElaborated cmd mode
+    unless emitted.size == 1 do
+      throwError "certificate theorem emission expects one ArtaReader theorem declaration with an \
+        actual ArtaReader proof; found {emitted.size}"
+  finally unless kept do unjustifiedObligations.set none
 
 syntax (name := emitNative) "#certify_theorems " &"native " command : command
 syntax (name := emitKernel) "#certify_theorems " &"kernel " command : command

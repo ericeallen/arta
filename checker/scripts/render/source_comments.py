@@ -1,28 +1,18 @@
-"""Lean comments as exact source intervals, shared by parsing and presentation.
+"""Lean comments as exact source intervals, for the tools that rewrite a text without Lean.
 
 Comments nest; strings and quoted identifiers may contain their delimiters literally.
-Masking preserves character positions and newlines. Rendering uses the original intervals,
-never the mask, so ignoring a comment for parsing cannot silently erase its explanation.
+Masking preserves character positions and newlines.
 """
 
 from __future__ import annotations
 
-from bisect import bisect_left
-from collections.abc import Iterator
-from contextlib import contextmanager
-from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import re
 from typing import Literal
 
 
 class LexError(ValueError):
     """A preview cannot safely determine the source's lexical structure."""
-
-
-class AmbiguousProvenance(ValueError):
-    """A published fragment occurs more than once with different comment structure, so its tokens
-    cannot be placed; the file is not published rather than published with a guess."""
 
 
 @dataclass(frozen=True)
@@ -50,9 +40,9 @@ def _scan(source: str, *, strict: bool = False, holes: bool = True,
           ) -> tuple[tuple[Comment, ...], int, tuple[tuple[int, int], ...]]:
     """Scan literal chunks and comments, recursively entering interpolation holes.
 
-    The unfinished offset lets GrowingComments rescan only the tail whose lexical
-    interpretation can change as more editor text arrives. Strict previews refuse
-    incomplete constructs instead of concealing the code following them.
+    The unfinished offset is where the reading of the text could change as more text
+    follows. A strict scan refuses incomplete constructs instead of concealing the code
+    following them.
     """
     spans: list[Comment] = []
     literals: list[tuple[int, int]] = []
@@ -168,26 +158,6 @@ def _scan(source: str, *, strict: bool = False, holes: bool = True,
     return tuple(spans), unfinished, tuple(literals)
 
 
-class GrowingComments:
-    """Whether a text read a row at a time ends inside an unclosed comment, as `comment_spans`
-    of the whole text would say, scanning only what more text could change: reading n rows
-    costs time linear in their length, not quadratic. Mutable, and private to its reader."""
-
-    def __init__(self) -> None:
-        self._unfinished = ""
-        self._open = False
-
-    def append(self, text: str) -> None:
-        tail = self._unfinished + text
-        spans, unfinished, _ = _scan(tail)
-        self._open = any(not comment.closed for comment in spans)
-        self._unfinished = tail[unfinished:]
-
-    @property
-    def open(self) -> bool:
-        return self._open
-
-
 def mask_comments(source: str, comments: tuple[Comment, ...] | None = None) -> str:
     """Replace comments by whitespace without changing source offsets or line numbers."""
     pieces: list[str] = []
@@ -242,146 +212,3 @@ def _masked(source: str, comments: tuple[Comment, ...], literals: tuple[tuple[in
         pieces.append("".join("\n" if char == "\n" else " " for char in source[start:end]))
         cursor = end
     return "".join(pieces) + source[cursor:]
-
-
-def literal_spans(source: str, *, interpolated: bool = True) -> tuple[tuple[int, int], ...]:
-    """Strings, characters and quoted identifiers as exact source intervals."""
-    return _scan(source, holes=interpolated)[2]
-
-
-def token_comments(source: str, tokens: tuple[tuple[int, int], ...]) -> tuple[Comment, ...]:
-    """Comments in token gaps; no literal lexer, including for an unparsed saved-tree tail."""
-    spans: list[Comment] = []
-    index = 0
-    protected = iter(tokens)
-    token = next(protected, None)
-    while index < len(source):
-        while token is not None and token[1] <= index:
-            token = next(protected, None)
-        if token is not None and token[0] <= index:
-            index = token[1]
-            continue
-        start = index
-        if source.startswith('--', index):
-            end = source.find('\n', index)
-            index = len(source) if end < 0 else end
-            spans.append(Comment(start, index, 'line'))
-        elif source.startswith('/-', index):
-            depth = 1
-            index += 2
-            while index < len(source) and depth:
-                if source.startswith('/-', index):
-                    depth += 1
-                    index += 2
-                elif source.startswith('-/', index):
-                    depth -= 1
-                    index += 2
-                else:
-                    index += 1
-            spans.append(Comment(start, index, 'block', depth == 0))
-        else:
-            index += 1
-    return tuple(spans)
-
-
-@dataclass(frozen=True)
-class PublicationMask:
-    """One file's comments, found only in the gaps between Lean's positioned tokens.
-
-    Readers also ask about trimmed and whitespace-joined source fragments. Map those
-    queries back to this inventory, retaining only comments whose opener is in the
-    fragment. A fragment inside explanatory prose does not inherit its enclosing
-    source comment. Conflicting source occurrences and unlocated comment-bearing
-    fragments fail visibly; neither authorizes a new lexical interpretation.
-    """
-    source: str
-    tokens: tuple[tuple[int, int], ...]
-    comments: tuple[Comment, ...]
-    _fragments: dict[str, tuple[Comment, ...]] = field(default_factory=dict,
-                                                     compare=False, repr=False)
-    _compact: str = field(init=False, compare=False, repr=False)
-    _positions: tuple[int, ...] = field(init=False, compare=False, repr=False)
-
-    def __post_init__(self) -> None:
-        positions = tuple(i for i, char in enumerate(self.source) if not char.isspace())
-        object.__setattr__(self, '_positions', positions)
-        object.__setattr__(self, '_compact', ''.join(self.source[i] for i in positions))
-
-    @classmethod
-    def of(cls, source: str, tokens: tuple[tuple[int, int], ...]) -> PublicationMask:
-        return cls(source, tokens, token_comments(source, tokens))
-
-    def within(self, text: str) -> tuple[Comment, ...]:
-        if text == self.source:
-            return self.comments
-        if '--' not in text and '/-' not in text:
-            return ()
-        if text in self._fragments:
-            return self._fragments[text]
-        positions = tuple(i for i, char in enumerate(text) if not char.isspace())
-        compact = ''.join(text[i] for i in positions)
-        found: tuple[Comment, ...] | None = None
-        start = self._compact.find(compact)
-        while start >= 0:
-            source_start = self._positions[start]
-            source_end = self._positions[start + len(compact) - 1] + 1
-            spans: list[Comment] = []
-            for comment in self.comments:
-                if source_start <= comment.start < source_end:
-                    a = bisect_left(self._positions, comment.start, start)
-                    b = bisect_left(self._positions, min(comment.end, source_end), a)
-                    left = positions[a - start]
-                    right = positions[b - start] if b - start < len(positions) else len(text)
-                    closed = comment.closed and (comment.kind == 'line' or comment.end <= source_end)
-                    spans.append(Comment(left, right, comment.kind, closed))
-            candidate = tuple(spans)
-            if found is not None and candidate != found:
-                raise AmbiguousProvenance('FAILED: ambiguous publication comment provenance; retain source offsets')
-            found = candidate
-            start = self._compact.find(compact, start + 1)
-        if found is None:
-            raise ValueError(f'publication fragment has no comment provenance: {text!r}')
-        self._fragments[text] = found
-        return found
-
-
-_PUBLICATION_MASK: ContextVar[PublicationMask | None] = ContextVar('publication_mask', default=None)
-
-
-@contextmanager
-def publication_comments(mask: PublicationMask | None) -> Iterator[None]:
-    """Share a file's authoritative mask with all publication readers, including formulas."""
-    token = _PUBLICATION_MASK.set(mask)
-    try:
-        yield
-    finally:
-        _PUBLICATION_MASK.reset(token)
-
-
-def current_publication_mask() -> PublicationMask | None:
-    return _PUBLICATION_MASK.get()
-
-
-def comments_in(source: str) -> tuple[Comment, ...]:
-    mask = _PUBLICATION_MASK.get()
-    return mask.within(source) if mask is not None else comment_spans(source)
-
-
-def without_comments(source: str, comments: tuple[Comment, ...] | None = None) -> str:
-    return _masked(source, comments_in(source) if comments is None else comments, ())
-
-
-class _PublicationComments:
-    def __init__(self, mask: PublicationMask) -> None:
-        self._mask = mask
-        self._source = ''
-        self.open = False
-
-    def append(self, text: str) -> None:
-        self._source = self._source + text if self.open else text
-        self.open = any(not comment.closed for comment in self._mask.within(self._source))
-
-
-def growing_comments() -> GrowingComments | _PublicationComments:
-    mask = _PUBLICATION_MASK.get()
-    return GrowingComments() if mask is None else _PublicationComments(mask)

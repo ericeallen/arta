@@ -75,4 +75,18 @@ def isPlumbingClass (env : Environment) (cls : Name) : Bool :=
   defaults.contains cls || (registry.getState env).any fun (c, module) =>
     c == cls && (!inBook || Prerequisites.isTrustedSource env module)
 
+initialize Prerequisites.registerProvenanceCheck `ArtaReader.Plumbing fun env _ => Id.run do
+  let mut errors : Array Prerequisites.ProvenanceError := #[]
+  for (m, idx) in env.header.moduleNames.zipIdx do
+    for (cls, owner) in registry.getModuleEntries env (show ModuleIdx from idx) do
+      if owner != m then
+        errors := errors.push {
+          module := m
+          origin := .forgedModuleIdentity owner none
+          message := s!"module `{Prerequisites.moduleText m}` registers plumbing class `{cls}` \
+            claiming owning module `{Prerequisites.moduleText owner}` \
+            (renamed or symlinked `.olean`)"
+        }
+  return errors
+
 end Arta.Plumbing

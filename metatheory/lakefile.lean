@@ -9,6 +9,11 @@ package «arta-metatheory» where
 lean_lib Arta where
   globs := #[.one `Arta, .submodules `Arta]
 
+/-- The contract has a model and forbids the former contradiction. -/
+@[default_target]
+lean_lib ArtaHostTest where
+  globs := #[.submodules `ArtaHostTest]
+
 /-- Compare the two elaborated packages, including each rule and theorem statement. -/
 @[default_target]
 target compareCalculus pkg : Unit := do

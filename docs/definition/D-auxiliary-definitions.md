@@ -5,10 +5,10 @@ SPDX-FileCopyrightText: 2026 Eric Allen
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-*Normative. Printed from the private metatheory at commit 59b079d45: the sections of
-`definitions.md`, verbatim but for its title and links, except its realizations,
-which Appendix C prints beside FullHost. The last section is not yet mechanized and is written by
-hand.*
+*Normative. The sections of `definitions.md` come from the private metatheory at commit 59b079d45,
+with `Entry.unmark` and `Telescope.equation` reprinted after the correction to equation marks.
+They appear verbatim except for the title and links. Appendix C prints the realizations beside
+FullHost. The last section is not yet mechanized and is written by hand.*
 
 A record requires every listed field. A field written with := is fixed by its defining equality. In a defining equation, braces bind parameters inferred from the explicit arguments. Plain Σ; U; Γ ⊢ a : A and Σ; U; Γ ⊢ a ≡ b denote typing and conversion of the judgment relation in scope (the ambient checker or the `typing` parameter); `H ⟦…⟧` explicitly qualifies the verifier `H` in `Host.IsProp` and `Host.IsType`. U counts the item’s universe parameters. Γ, Δ concatenates telescopes in context position; `⧺` concatenates lists. |xs| is the length of xs, xsᵢ (or xs[i]) is its ith element from zero, nth?(xs, i) is its optional lookup, take(i, xs) and drop(i, xs) take and drop i elements, and range(n) is 0, …, n − 1. List comprehensions write `[e | x ∈ xs]` for mapping, `[x ∈ xs | P]` for filtering, `[e | x ∈ xs, P]` for filtering and mapping, `[a | some a ∈ xs]` for present options, and `(i, x) ∈ indexed(xs)` for zero-based index–element pairs; `o ?? d` returns `a` for `some a` and `d` for `none`. t[a/x] substitutes a for x; simultaneous substitution t[vs/xs] (and Δ[vs/xs]) zips xs with vs, stopping at the shorter list, and t[vs₁/xs₁, vs₂/xs₂] concatenates those pair lists in order. Entries write `⟨x : A⟩`, `⟨x : A := a⟩` and `⟨h : A [equation of x]⟩`, and `Π Δ · G` and `λ Δ · e` abstract a telescope while retaining local definitions as lets. `case … of | pat ↦ rhs` matches ordered clauses top to bottom. Each indexed family of subderivations has a bound.
 
@@ -712,6 +712,17 @@ value : Option Term
 equationFor : Option Name
 ```
 
+### Entry.unmark
+
+Erase the equation mark of an assumption, and leave a definition as it is.
+
+```text
+Entry.unmark (e : Entry) :=
+  case e.value of
+    | none ↦ {e with equationFor := none}
+    | some _ ↦ e
+```
+
 ### Telescope
 
 A telescope Γ lists entries in dependency order, oldest first.
@@ -783,7 +794,7 @@ Telescope.mark (Γ : Telescope) (h : Name) (x : Name) (A : Term) :=
 
 ### Telescope.equation
 
-Marks survive subsequences and substitution and do not participate in typing.
+Marks survive subsequences and substitution. On assumptions they do not affect typing or equality.
 
 ```text
 Telescope.equation (Γ : Telescope) (x : Name) (h : Name) :=
@@ -1855,4 +1866,11 @@ commit 59b079d45 does not define.
   evident proves a claim by inspection from the facts it is given
   ([Chapter 6, §6.5](6-derived-forms.md#65-endings), [Chapter 6, §6.6](6-derived-forms.md#66-reasons)). Like every closer they
   are untrusted search, and J-Closer checks the type and the bounds of the term each returns,
-  nothing else.
+  nothing else.[^closers]
+
+[^closers]: In Arta Lean's manuscript reader `linarith`, `nlinarith` and `norm_num` find a proof
+    that the check then often refuses, because the proof uses a lemma or an instance that the
+    closer's list lacks. In tests `linarith` and `nlinarith` failed on every claim about natural
+    numbers and on every equality, and `norm_num` on most claims. `omega` fails in the same way on
+    some claims with `↔`, `%`, `/` or `∣`. Known nonconformance: a term in the brackets of `omega`
+    counts there only if it names or quotes a fact that the proof has stated.

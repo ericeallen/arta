@@ -56,15 +56,20 @@ def blocks := leading_parser
   PrettyPrinter.Parenthesizer.visitToken
 attribute [run_parser_attribute_hooks] blocks
 
+/-- The `(heading, block)` pairs of a partitioned proof (`Arta.ProofParts.blocks`). -/
+def partBlocks? (stx : Syntax) : Option (Array (Syntax × Syntax)) :=
+  if stx.getKind == ``Arta.ProofParts.blocks then
+    some (stx[0].getArgs.map fun part => (part[0], part[1]))
+  else none
+
 /-- Readers see the heading as an aim followed by its block's sentences, and a scope's block as its
 opener followed by the block's sentences. The first aim retains the complete partition for
 independent validation. No source sentence is synthesized. -/
 partial def sentences (stx : Syntax) : Array Syntax :=
-  if stx.getKind == ``Arta.ProofParts.blocks then
-    let parts := stx[0].getArgs
-    parts.zipIdx.flatMap fun (part, i) =>
-      #[mkNode `Arta.proofPartAim #[part[0], if i == 0 then stx[0] else mkNullNode]] ++
-        sentences part[1]
+  if let some partPairs := partBlocks? stx then
+    partPairs.zipIdx.flatMap fun ((h, body), i) =>
+      #[mkNode `Arta.proofPartAim #[h, if i == 0 then stx[0] else mkNullNode]] ++
+        sentences body
   else if stx.getKind == ``Lean.Parser.Tactic.tacticSeq1Indented then
     stx[0].getSepArgs.flatMap sentences
   else if stx.getKind == ``Lean.Parser.Tactic.tacticSeqBracketed then
@@ -94,6 +99,12 @@ proof forces that path; nonrecursive equations have no such obligation, even if 
 warned that their `decreasing_by` was unused. -/
 def hasTerminationObligation (env : Environment) (names : Array Name) : Bool :=
   names.any fun name => (Lean.Elab.WF.eqnInfoExt.find? env name).isSome
+
+/-- What to do about a recursion that Lean does not see end: a certificate covers a theorem's proof, and a proof of
+termination is part of a definition. -/
+def recursionAdvice : String :=
+  "`check` accepts no proof that a recursion ends. Define the function by one that Lean sees end: each call takes a \
+    part of its argument, as `f (n + 1)` by `f n`"
 
 def isPartitioned (proof : Syntax) : Bool :=
   (proof.find? (·.isOfKind ``Arta.ProofParts.blocks)).isSome

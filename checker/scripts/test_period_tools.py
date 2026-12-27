@@ -13,6 +13,8 @@ import sys
 import tempfile
 import unittest
 
+from ArtaCore.processes import run
+
 CHECKER_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = CHECKER_ROOT.parent
 if str(CHECKER_ROOT) not in sys.path:
@@ -1186,12 +1188,11 @@ class TestR1P1Fixes(unittest.TestCase):
     """Tool A runs from the command line, and OUT cannot overwrite SRC through an alias."""
 
     def test_r1_f1_tool_a_cli_help_and_missing_or_unknown_inputs(self) -> None:
-        help_res = subprocess.run(
+        help_res = run(
             [sys.executable, "-m", "scripts.migrate_repo_periods", "--help"],
             cwd=CHECKER_ROOT,
             capture_output=True,
             text=True,
-            timeout=30,
         )
         self.assertEqual(help_res.returncode, 0, help_res.stderr + help_res.stdout)
         self.assertIn("usage:", help_res.stdout.lower())
@@ -1199,23 +1200,21 @@ class TestR1P1Fixes(unittest.TestCase):
 
         with tempfile.TemporaryDirectory(prefix="arta-r1f1-missing-") as td:
             out = Path(td) / "OUT"
-            missing_res = subprocess.run(
+            missing_res = run(
                 [sys.executable, "-m", "scripts.migrate_repo_periods", "--apply", "never-existed", str(out)],
                 cwd=CHECKER_ROOT,
                 capture_output=True,
                 text=True,
-                timeout=30,
             )
             self.assertNotEqual(missing_res.returncode, 0, "missing input must exit non-zero")
             self.assertTrue(missing_res.stderr.strip(), "missing input must print a diagnostic")
             self.assertFalse(out.exists(), "missing input must not create OUT")
 
-            unknown_res = subprocess.run(
+            unknown_res = run(
                 [sys.executable, "-m", "scripts.migrate_repo_periods", "--apply", "README.md", str(out)],
                 cwd=CHECKER_ROOT,
                 capture_output=True,
                 text=True,
-                timeout=30,
             )
             self.assertNotEqual(unknown_res.returncode, 0, "unknown family must exit non-zero")
             self.assertIn("unknown", unknown_res.stderr.lower())
@@ -1233,7 +1232,7 @@ class TestR1P1Fixes(unittest.TestCase):
             orig_bytes = ch6a_src.read_bytes()
             out = Path(td) / "OUT"
 
-            prev = subprocess.run(
+            prev = run(
                 [
                     sys.executable,
                     "-m",
@@ -1246,14 +1245,13 @@ class TestR1P1Fixes(unittest.TestCase):
                 cwd=CHECKER_ROOT,
                 capture_output=True,
                 text=True,
-                timeout=30,
             )
             self.assertEqual(prev.returncode, 0, prev.stderr + prev.stdout)
             self.assertFalse(out.exists(), "preview must not create OUT")
             self.assertIn("legacy_ch6a", prev.stdout)
             self.assertIn("removals=4", prev.stdout)
 
-            applied = subprocess.run(
+            applied = run(
                 [
                     sys.executable,
                     "-m",
@@ -1267,7 +1265,6 @@ class TestR1P1Fixes(unittest.TestCase):
                 cwd=CHECKER_ROOT,
                 capture_output=True,
                 text=True,
-                timeout=30,
             )
             self.assertEqual(applied.returncode, 0, applied.stderr + applied.stdout)
             self.assertEqual(ch6a_src.read_bytes(), orig_bytes, "original source must remain untouched")
@@ -1278,7 +1275,7 @@ class TestR1P1Fixes(unittest.TestCase):
 
             # Repeat --apply into existing OUT must fail (696: OUT must not exist; inode & mtime unchanged).
             st_before = dst_file.stat()
-            repeat = subprocess.run(
+            repeat = run(
                 [
                     sys.executable,
                     "-m",
@@ -1292,7 +1289,6 @@ class TestR1P1Fixes(unittest.TestCase):
                 cwd=CHECKER_ROOT,
                 capture_output=True,
                 text=True,
-                timeout=30,
             )
             self.assertEqual(repeat.returncode, 3, repeat.stderr + repeat.stdout)
             st_after = dst_file.stat()
@@ -1524,7 +1520,7 @@ class TestR1P2ToolBAndLauncher(unittest.TestCase):
                     raw = text.encode("utf-8")
                     src.write_bytes(raw)
                     try:
-                        proc = subprocess.run(
+                        proc = run(
                             [sys.executable, "-I", str(script), "--mode", "book", "--apply", str(src), str(dst)],
                             capture_output=True,
                             text=True,
@@ -2244,7 +2240,8 @@ class TestCreateOnlyOutputAndStrictTrees(unittest.TestCase):
                 )
             self.assertFalse(bad_out.exists(), "batch validation must refuse before creating OUT")
 
-            # 3. Mid-batch failure leaves partial output directory in place and names it in the error.
+            # 3. A failure in the middle of a batch leaves OUT absent. What was written stays in the private directory
+            #    beside it, which the error names.
             partial_out = root / "partial_out"
             real_open = os.open
             blocked_second = False
@@ -2277,9 +2274,11 @@ class TestCreateOnlyOutputAndStrictTrees(unittest.TestCase):
                 setattr(os, "open", real_open)
 
             self.assertTrue(blocked_second)
-            self.assertIn(str(partial_out), str(err_ctx.exception), "failure must name the partial output directory")
-            self.assertTrue(partial_out.is_dir(), "partial output directory must be left in place on failure")
-            self.assertEqual((partial_out / "first.lean").read_bytes(), b"one\n")
+            self.assertFalse(partial_out.exists(), "half a directory must not take OUT's name")
+            [private_dir] = root.glob(".arta-publish-*")
+            self.assertIn(str(private_dir), str(err_ctx.exception), "failure must name what it leaves")
+            self.assertEqual([path.name for path in private_dir.iterdir()], ["first.lean"])
+            self.assertEqual((private_dir / "first.lean").read_bytes(), b"one\n")
 
             # 4. Tool B tree mode preserves executable mode and verbatim license bytes through shared publisher.
             src_tree = root / "book_src"
@@ -2900,8 +2899,8 @@ class TestPeriodsOnlyOutputAndBinding(unittest.TestCase):
             assert created_name_2 is not None
             self.assertEqual(list((case2 / created_name_2).iterdir()), [], "no files may land in swapped empty dir")
 
-            # 3. Empty 0o700 substitute placed at OUT right before file writes (or right before claiming OUT):
-            #    zero files may land in the substitute, and publish_new_tree must refuse before returning success.
+            # 3. Empty 0o700 substitute placed at the private directory right before file writes: zero files may land in
+            #    the substitute, and it must not become OUT.
             case3 = root / "case3_empty_700_out_swap"
             case3.mkdir()
             other3 = case3 / "existing_empty_700"
@@ -2918,11 +2917,11 @@ class TestPeriodsOnlyOutputAndBinding(unittest.TestCase):
                     and dir_fd is not None
                     and bool(flags & os.O_CREAT)
                     and bool(flags & os.O_EXCL)
-                    and out3.exists()
                 ):
                     swapped_3 = True
-                    os.rename(out3, aside3)
-                    os.rename(other3, out3)
+                    [private3] = case3.glob(".arta-publish-*")
+                    os.rename(private3, aside3)
+                    os.rename(other3, private3)
                 if dir_fd is None:
                     return real_open(path, flags, mode)  # type: ignore[arg-type]
                 return real_open(path, flags, mode, dir_fd=dir_fd)  # type: ignore[arg-type]
@@ -2941,7 +2940,9 @@ class TestPeriodsOnlyOutputAndBinding(unittest.TestCase):
                 setattr(os, "open", real_open)
 
             self.assertTrue(swapped_3)
-            self.assertEqual(list(out3.iterdir()), [], "substitute directory at OUT must stay completely empty")
+            self.assertFalse(out3.exists(), "the substitute must not become OUT")
+            [substitute3] = case3.glob(".arta-publish-*")
+            self.assertEqual(list(substitute3.iterdir()), [], "the substitute must stay completely empty")
 
             # 4. Concurrent arrival of an empty 0o700 directory at OUT before exclusive claim must fail cleanly.
             case4 = root / "case4_concurrent_out_empty_700"
@@ -2997,7 +2998,7 @@ class TestPeriodsOnlyOutputAndBinding(unittest.TestCase):
             self.assertTrue(injected_4)
             self.assertEqual(list(out4.iterdir()), [], "concurrent empty 0o700 OUT must receive zero files")
 
-            # 5. Swapping a newly created subdirectory inside OUT between mkdir and open with a non-empty dir stops.
+            # 5. Swapping a newly created subdirectory between mkdir and open with a non-empty dir stops.
             case5 = root / "case5_subdir_swap"
             case5.mkdir()
             other_sub = case5 / "existing_sub"
@@ -3014,11 +3015,11 @@ class TestPeriodsOnlyOutputAndBinding(unittest.TestCase):
                     and dir_fd is not None
                     and bool(flags & getattr(os, "O_DIRECTORY", 0))
                     and os.fsdecode(path) == "sub"  # type: ignore[arg-type]
-                    and (out5 / "sub").is_dir()
+                    and (created_sub := next(case5.glob(".arta-publish-*/sub"), None)) is not None
                 ):
                     swapped_5 = True
-                    os.rename(out5 / "sub", aside_sub)
-                    os.rename(other_sub, out5 / "sub")
+                    os.rename(created_sub, aside_sub)
+                    os.rename(other_sub, created_sub)
                 if dir_fd is None:
                     return real_open(path, flags, mode)  # type: ignore[arg-type]
                 return real_open(path, flags, mode, dir_fd=dir_fd)  # type: ignore[arg-type]
@@ -3034,7 +3035,9 @@ class TestPeriodsOnlyOutputAndBinding(unittest.TestCase):
                 setattr(os, "open", real_open)
 
             self.assertTrue(swapped_5)
-            self.assertEqual(sorted(p.name for p in (out5 / "sub").iterdir()), ["keep.txt"])
+            self.assertFalse(out5.exists())
+            [swapped_sub] = case5.glob(".arta-publish-*/sub")
+            self.assertEqual(sorted(p.name for p in swapped_sub.iterdir()), ["keep.txt"])
 
     def test_ruling_700_planted_non_period_change_stops_before_write(self) -> None:
         from scripts import convert_periods, migrate_repo_periods, period_rewriter
@@ -4887,70 +4890,16 @@ class TestConverterContract(unittest.TestCase):
 
 
 class TestConvertPeriodsNotShipped(unittest.TestCase):
-    """v0.4.2 ships without `arta-lean convert-periods`, on both routes: the tool can alter a number unflagged."""
+    """This tool is none of the program's commands. It can alter a number unflagged, so the command that
+    authors have, `arta-lean convert-periods`, is another one (`scripts/period_conversion.py`)."""
 
-    def _assert_route_rejects_convert_periods(self, program: Path, cwd: Path) -> None:
-        for help_args in (["--help"], ["dev", "--help"]):
-            with self.subTest(program=str(program), args=help_args):
-                proc = subprocess.run(
-                    [str(program), *help_args],
-                    cwd=cwd,
-                    capture_output=True,
-                    text=True,
-                    timeout=60,
-                    check=False,
-                )
-                self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
-                self.assertNotIn("convert-periods", proc.stdout)
-                self.assertNotIn("convert-periods", proc.stderr)
+    def test_the_shipped_command_is_another_tool(self) -> None:
+        for name in ("ArtaMain.lean", "scripts/period_conversion.py"):
+            source = (CHECKER_ROOT / name).read_text(encoding="utf-8")
+            self.assertIn("convert-periods", source)
+            self.assertNotIn("convert_periods", source)
 
-        with tempfile.TemporaryDirectory(prefix="arta-r745-") as td:
-            work = Path(td)
-            src = work / "First.lean"
-            src.write_bytes(FROZEN_FIRST_LEAN_V041)
-
-            cases: tuple[tuple[list[str], str, Path | None], ...] = (
-                (["convert-periods"], "unknown arta-lean command convert-periods", None),
-                (["convert-periods", "--help"], "unknown arta-lean command convert-periods", None),
-                (["convert-periods", str(src), str(work / "Out_preview.lean")], "unknown arta-lean command convert-periods", work / "Out_preview.lean"),
-                (["convert-periods", "--apply", str(src), str(work / "Out_apply.lean")], "unknown flag --apply", work / "Out_apply.lean"),
-                (["convert-periods", "--mode", "book", str(src), str(work / "Out_mode.lean")], "unknown flag --mode", work / "Out_mode.lean"),
-                (["dev", "convert-periods"], "unknown arta-lean dev command convert-periods", None),
-            )
-            for argv, expected_err, dst in cases:
-                with self.subTest(program=str(program), args=argv):
-                    proc = subprocess.run(
-                        [str(program), *argv],
-                        cwd=cwd,
-                        capture_output=True,
-                        text=True,
-                        timeout=60,
-                        check=False,
-                    )
-                    self.assertEqual(proc.returncode, 2, proc.stderr + proc.stdout)
-                    self.assertEqual(proc.stdout, "", f"unexpected stdout for {argv}: {proc.stdout!r}")
-                    self.assertIn(expected_err, proc.stderr)
-                    self.assertNotIn("convert-periods [--mode", proc.stderr)
-                    if dst is not None:
-                        self.assertFalse(dst.exists(), f"rejected command {argv} must not create {dst}")
-
-    def test_compiled_route_refuses_convert_periods_and_help_omits_it(self) -> None:
-        exe = CHECKER_ROOT / ".lake/build/bin/arta-lean"
-        self.assertTrue(exe.is_file(), f"compiled binary missing at {exe}; build arta-lean first")
-        self._assert_route_rejects_convert_periods(exe, CHECKER_ROOT)
-
-    def test_launcher_route_refuses_convert_periods_and_help_omits_it(self) -> None:
-        launcher = CHECKER_ROOT / "arta-lean"
-        self.assertTrue(launcher.is_file(), f"launcher missing at {launcher}")
-        self._assert_route_rejects_convert_periods(launcher, CHECKER_ROOT)
-
-        with tempfile.TemporaryDirectory(prefix="arta-r745-link-") as td:
-            work = Path(td)
-            symlink_launcher = work / "arta-lean"
-            symlink_launcher.symlink_to(launcher)
-            self._assert_route_rejects_convert_periods(symlink_launcher, work)
-
-    def test_convert_periods_header_and_readme_omit_shipped_command(self) -> None:
+    def test_convert_periods_header_and_readme(self) -> None:
         from scripts import convert_periods
 
         doc = convert_periods.__doc__ or ""
@@ -4960,11 +4909,12 @@ class TestConvertPeriodsNotShipped(unittest.TestCase):
         self.assertIn("v0.4.1", doc)
         self.assertIn("Three books are known", doc)
         self.assertIn("removes a decimal point without a flag", doc)
+        self.assertIn("scripts/period_conversion.py", doc)
 
         readme = (CHECKER_ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertNotIn("convert-periods", readme)
-        self.assertNotIn("### Converting a v0.4.0 or v0.4.1 book", readme)
-        self.assertIn("v0.4.3", readme)
+        self.assertIn("./arta-lean convert-periods --apply", readme)
+        self.assertNotIn("convert_periods", readme)
+        self.assertNotIn("--mode", readme)
 
 
 if __name__ == "__main__":

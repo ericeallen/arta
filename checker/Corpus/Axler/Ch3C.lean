@@ -28,7 +28,8 @@ Definition 3.31 matrixOf (matrix of a linear map)
       ∀ k, T (v k) = ∑ j, A j k • w j) ∧
     (¬ ((v is a basis of V) ∧ (w is a basis of W)) → A = 0)
 Proof of existence and uniqueness
-  We consider the cases of (v is a basis of V) ∧ (w is a basis of W)
+  We consider the cases (v is a basis of V) ∧ (w is a basis of W)
+      and ¬ ((v is a basis of V) ∧ (w is a basis of W))
   Case (v is a basis of V) ∧ (w is a basis of W)
     We claim that (∀ k : Fin n, ∃ a : Fin m → F, T (v k) = ∑ j, a j • w j)
       Let k ∈ Fin n
@@ -523,7 +524,7 @@ Theorem rowRank_le_colRank
   Let m, n ∈ ℕ and A : Fin m → Fin n → F
   Then rowRank A ≤ colRank A
 Proof
-  We consider the cases of colRank A = 0
+  We consider the cases colRank A = 0 and colRank A ≠ 0
   Case colRank A = 0
     We have (span (col A)) is finite-dimensional
       := ⟨n, col A, rfl⟩

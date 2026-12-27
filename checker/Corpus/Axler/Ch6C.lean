@@ -15,8 +15,8 @@ namespace Corpus.Axler
 arta_book source Axler2024
 
 Throughout, let F be ℝ or ℂ
--- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
--- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
+-- LADR 1.1, p. 2: "we think of 𝐑 as a subset of 𝐂";
+-- with 1.6, p. 4: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
 Throughout, we think of ℝ as a subfield of F
 Throughout, let V be an inner product space over F
 
@@ -240,7 +240,7 @@ Proof
     Let j ∈ Fin m
     Then ⟪a j • e j, e k⟫ = a j ⋅ ⟪e j, e k⟫
       := InnerProductSpace.inner_product_laws.2.2.2.1 (a j) (e j) (e k)
-    We consider the cases of j = k
+    We consider the cases j = k and j ≠ k
     Case j = k
       Then ⟪a j • e j, e k⟫ = a k, as desired
         := by rw [‹⟪a j • e j, e k⟫ = a j ⋅ ⟪e j, e k⟫›,
@@ -507,7 +507,8 @@ Definition 6.55 orthogonalProjection (orthogonal projection)
       ∀ v : V, P v ∈ U ∧ v - P v ∈ orthogonalComplement U) ∧
     (¬ (U is a subspace of V ∧ U is finite-dimensional) → P = 0)
 Proof of existence and uniqueness
-  We consider the cases of U is a subspace of V ∧ U is finite-dimensional
+  We consider the cases U is a subspace of V ∧ U is finite-dimensional
+      and ¬ (U is a subspace of V ∧ U is finite-dimensional)
   Case U is a subspace of V ∧ U is finite-dimensional
     We have U is a subspace of V
       := ‹Subspace U ∧ IsFiniteDimensional U›.1
@@ -932,7 +933,7 @@ Proof
       := inner_second_extensionality this
   We claim that ((rieszFunctional (V := V)) is surjective)
     Let φ ∈ LinearMap V F
-    We consider the cases of φ = 0
+    We consider the cases φ = 0 and φ ≠ 0
     Case φ = 0
       We claim that ∀ u : V, rieszFunctional 0 u = φ u
         Let u ∈ V
@@ -1217,7 +1218,7 @@ Definition 6.68 pseudoinverse (pseudoinverse)
       S w ∈ orthogonalComplement (null T) ∧ T (S w) = orthogonalProjection (range T) w) ∧
     (¬ (V is finite-dimensional) → S = 0)
 Proof of existence and uniqueness
-  We consider the cases of V is finite-dimensional
+  We consider the cases V is finite-dimensional and ¬ (V is finite-dimensional)
   Case V is finite-dimensional
     By 6.48, (orthogonalComplement (null T)) is a subspace of V
       := orthogonalComplement_properties.1 (null T)

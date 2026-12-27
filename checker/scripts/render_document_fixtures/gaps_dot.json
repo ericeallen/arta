@@ -1,0 +1,606 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 17,
+    "start": 0
+   },
+   "text": "import ArtaReader"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 19,
+    "start": 17
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 3,
+   "span": {
+    "end": 38,
+    "start": 19
+   },
+   "text": "namespace FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 40,
+    "start": 38
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 5,
+   "span": {
+    "end": 49,
+    "start": 40
+   },
+   "text": "arta_book"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 51,
+    "start": 49
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "FirstBook-gaps",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "FirstBook.gaps",
+    "line": 7,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "FirstBook.gaps",
+     "gaps"
+    ],
+    "shortName": "gaps",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 63,
+        "start": 51
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 63,
+      "start": 51
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 66,
+      "start": 63
+     }
+    },
+    {
+     "commentKind": "line",
+     "inline": [
+      {
+       "kind": "commentDelim",
+       "span": {
+        "end": 68,
+        "start": 66
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 81,
+        "start": 68
+       }
+      }
+     ],
+     "kind": "comment",
+     "span": {
+      "end": 81,
+      "start": 66
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 84,
+      "start": 81
+     }
+    },
+    {
+     "clauseKind": "preamble",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 88,
+        "start": 84
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "binder",
+       "span": {
+        "end": 97,
+        "start": 88
+       },
+       "tree": {
+        "children": [
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 89,
+           "start": 88
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 90,
+           "start": 89
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 93,
+           "start": 90
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 94,
+           "start": 93
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "Nat",
+          "quoted": false,
+          "span": {
+           "end": 97,
+           "start": 94
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "∈",
+        "prec": 50,
+        "span": {
+         "end": 97,
+         "start": 88
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 97,
+      "start": 84
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 100,
+      "start": 97
+     }
+    },
+    {
+     "commentKind": "line",
+     "inline": [
+      {
+       "kind": "commentDelim",
+       "span": {
+        "end": 102,
+        "start": 100
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 109,
+        "start": 102
+       }
+      }
+     ],
+     "kind": "comment",
+     "span": {
+      "end": 109,
+      "start": 100
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 112,
+      "start": 109
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 117,
+        "start": 112
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 122,
+        "start": 117
+       },
+       "tree": {
+        "children": [
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 118,
+           "start": 117
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 119,
+           "start": 118
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 120,
+           "start": 119
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 121,
+           "start": 120
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 122,
+           "start": 121
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 122,
+         "start": 117
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 122,
+      "start": 112
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 123,
+      "start": 122
+     }
+    },
+    {
+     "commentKind": "line",
+     "inline": [
+      {
+       "kind": "commentDelim",
+       "span": {
+        "end": 125,
+        "start": 123
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 141,
+        "start": 125
+       }
+      }
+     ],
+     "kind": "comment",
+     "span": {
+      "end": 141,
+      "start": 123
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 144,
+      "start": 141
+     }
+    },
+    {
+     "commentKind": "line",
+     "inline": [
+      {
+       "kind": "commentDelim",
+       "span": {
+        "end": 146,
+        "start": 144
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 175,
+        "start": 146
+       }
+      }
+     ],
+     "kind": "comment",
+     "span": {
+      "end": 175,
+      "start": 144
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 176,
+      "start": 175
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 181,
+        "start": 176
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 181,
+      "start": 176
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 184,
+      "start": 181
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 189,
+        "start": 184
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 194,
+        "start": 189
+       },
+       "tree": {
+        "children": [
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 190,
+           "start": 189
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 191,
+           "start": 190
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 192,
+           "start": 191
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 193,
+           "start": 192
+          }
+         },
+         {
+          "inTactic": false,
+          "kind": "ident",
+          "name": "n",
+          "quoted": false,
+          "span": {
+           "end": 194,
+           "start": 193
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 194,
+         "start": 189
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 211,
+        "start": 194
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 217,
+       "start": 211
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 217,
+      "start": 184
+     }
+    }
+   ],
+   "span": {
+    "end": 217,
+    "start": 51
+   },
+   "text": "Theorem gaps\n  -- before first\n  Let n ∈ Nat\n  -- middle\n  Then n = n -- conclusion note\n  -- between conclusion and proof\nProof\n  Then n = n, as desired\n    := rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 218,
+    "start": 217
+   },
+   "text": " "
+  },
+  {
+   "commentKind": "line",
+   "inline": [
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 220,
+      "start": 218
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 233,
+      "start": 220
+     }
+    }
+   ],
+   "isLicenseHeader": false,
+   "kind": "comment",
+   "span": {
+    "end": 233,
+    "start": 218
+   },
+   "text": "-- closing note"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 235,
+    "start": 233
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 17,
+   "span": {
+    "end": 248,
+    "start": 235
+   },
+   "text": "end FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 249,
+    "start": 248
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "FirstBook",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 249,
+ "sourceLabel": "gaps_dot.lean",
+ "sourceSha256": "e10705cbbe51b14895a8ec50e094ff923f39331607edce7c46c74513ae3e0549"
+}

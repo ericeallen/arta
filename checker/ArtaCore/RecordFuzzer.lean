@@ -11,6 +11,11 @@ namespace RecordFuzzer
 
 private def failureTag : Name := `ArtaCore.RecordFuzzer.failure
 
+/-- What the fuzzer asks whether an artifact is accepted: `checkArtifact`, except in a control of the
+fuzzer, which hands it a faulty one. -/
+abbrev ArtifactChecker :=
+  Context → ProofInput → (statement acceptedType acceptedValue : Expr) → CheckM Result
+
 /-- Admission retries may set aside unsupported syntax, never a failed fuzzer. -/
 def isFailure (error : Exception) : Bool :=
   error.toMessageData.hasTag (· == failureTag)
@@ -61,6 +66,10 @@ private def nonRefusalFailure (error : Exception) : Bool :=
   match error with
   | .internal .. => true
   | .error .. => (Arta.ResourceLimit.ofException? error).isSome
+
+/-- What `checkArtifact` says of a certificate with a record that no judgment used. -/
+def unusedRecordRefusals : List String :=
+  ["extra leaf records", "unused constant universe instance records", "unused recorded readings"]
 
 private def sameJudgment (left right : Array Nat) : Bool :=
   left.pop == right.pop
@@ -192,12 +201,13 @@ records for its unchanged text. Set ARTA_RECORD_FUZZ=1 to exercise all mutants;
 the extension pipeline sets this for every admitted example. -/
 private def fuzzRecordsCore (name : String) (context : Context) (proof : ProofInput)
     (goal acceptedType nativeValue : Expr) (readingsOnly : Bool)
-    (sourceCheck : Array CheckedJudgment → TermElabM Unit) : TermElabM Unit := do
+    (sourceCheck : Array CheckedJudgment → TermElabM Unit) (check : RecordFuzzer.ArtifactChecker) :
+    TermElabM Unit := do
   if context.producer.isSome || context.produceUniverses then
     throwError "record fuzzer requires a frozen verification context"
   let saved ← Term.saveState
   let (_, baseline) ← withOptions (fun o => o.setBool `artaCore.compareNative true) <|
-    withCurrHeartbeats <| (checkArtifact {context with recordDerivation := true}
+    withCurrHeartbeats <| (check {context with recordDerivation := true}
       proof goal acceptedType nativeValue).run {closureInputs := some #[]}
   sourceCheck baseline.judgments
   RecordFuzzer.verifyIndependent name baseline.completedReadings
@@ -250,38 +260,47 @@ private def fuzzRecordsCore (name : String) (context : Context) (proof : ProofIn
   stream.putStrLn s!"RECORD FUZZ {name}: {plannedVectorMutants} planned vector mutants; syntax extra-node bound {RecordFuzzer.vectorExtraNodeBound}"
   stream.flush
   let started ← IO.monoMsNow
-  let attempt (description : String) (mutant : Context) : TermElabM Unit := withCurrHeartbeats do
+  -- `unused`: the change adds a record that no judgment calls for, and must be refused.
+  let attempt (description : String) (mutant : Context) (unused : Bool := false) :
+      TermElabM Unit := withCurrHeartbeats do
     let index ← ordinal.modifyGet fun i => (i, i + 1)
     unless index % partitions == partition do return
     saved.restore (restoreInfo := true)
-    let checked ← try
-      let (result, trace) ← (checkProof {mutant with recordDerivation := true} proof goal).run initial
-      unless trace.usedLeaves.size == mutant.leaves.size do throwError "extra leaf records"
-      unless trace.usedConstantInstances.size == mutant.constantInstances.size do
-        throwError "unused constant universe instance records"
-      unless trace.readingCursor == mutant.readingInstances.size do throwError "unused recorded readings"
-      let value ← instantiateMVars result.term
-      pure (some (value, trace))
-    catch error =>
-      if RecordFuzzer.nonRefusalFailure error then throw error
+    let recordRefused (reason : String) : TermElabM Unit := do
       counts.modify fun counts => {counts with recordRefused := counts.recordRefused + 1}
-      let reason ← error.toMessageData.toString
       evidence.modify (·.push (Json.mkObj [("mutant", toJson description),
         ("verdict", toJson "record refused"),
         ("reason", toJson (String.ofList (reason.toList.take 500)))]))
+    let derived ← try
+      let (result, trace) ← (checkProof {mutant with recordDerivation := true} proof goal).run initial
+      let value ← instantiateMVars result.term
+      pure (some (context.telescope.mkLambda binders value false, trace))
+    catch error =>
+      if RecordFuzzer.nonRefusalFailure error then throw error
+      recordRefused (← error.toMessageData.toString)
       pure none
-    if let some (value, trace) := checked then
-      -- A prior record can legitimately change an expected type. Replay each
-      -- success through the public artifact checker at its own inputs.
-      let assembled := context.telescope.mkLambda binders value false
+    -- A prior record can legitimately change an expected type. Replay each
+    -- success through the public artifact checker at its own inputs. It alone
+    -- says whether the proof used every record.
+    let checked ← derived.bindM fun (assembled, trace) => do
       let after ← Term.saveState
       saved.restore (restoreInfo := true)
       try
         let (_, observed) ← withOptions (fun o => o.setBool `artaCore.compareNative true) <|
-          (checkArtifact {mutant with recordDerivation := true} proof goal acceptedType assembled).run initial
+          (check {mutant with recordDerivation := true} proof goal acceptedType assembled).run initial
+        if unused then
+          throwError "record fuzzer: the checker accepted a record that nothing uses: {name}: {description}"
         sourceCheck observed.judgments
         RecordFuzzer.verifyIndependent s!"{name}: {description}" observed.completedReadings
+        pure (some (assembled, trace))
+      catch error =>
+        if RecordFuzzer.nonRefusalFailure error then throw error
+        let reason ← error.toMessageData.toString
+        unless RecordFuzzer.unusedRecordRefusals.contains reason do throw error
+        recordRefused reason
+        pure none
       finally after.restore (restoreInfo := true)
+    if let some (assembled, trace) := checked then
       -- This oracle deliberately precedes the frozen artifact comparison.
       -- A changed dictionary/default cannot hide behind an artifact refusal.
       let nativeReadings := baseline.completedReadings
@@ -323,7 +342,7 @@ private def fuzzRecordsCore (name : String) (context : Context) (proof : ProofIn
         -- its verdict on the original artifact before counting the refusal.
         saved.restore (restoreInfo := true)
         let refusal ← try
-          let _ ← (checkArtifact mutant proof goal acceptedType nativeValue).run initial
+          let _ ← (check mutant proof goal acceptedType nativeValue).run initial
           pure none
         catch error =>
           if RecordFuzzer.nonRefusalFailure error then throw error
@@ -370,12 +389,15 @@ private def fuzzRecordsCore (name : String) (context : Context) (proof : ProofIn
       attempt s!"coordinated {repr original} -> {repr levels}" { context with
         constantInstances := context.constantInstances.map fun head => {head with levels := replace head.levels}
         readingInstances := context.readingInstances.map fun r => {r with levels := r.levels.map replace} }
-  -- A certificate can also supply a leaf when no judgment called for one.
-  let unusedDepth := context.leaves.foldl (fun depth leaf => max depth leaf.path.size) 0 + 1
-  let extra : Leaf := {
-    path := Array.replicate unusedDepth 0
-    term := .letE `copy acceptedType nativeValue (.bvar 0) false}
-  attempt "additional fresh leaf" {context with leaves := context.leaves.push extra}
+  -- A certificate can also supply a record when no judgment called for one.
+  let paths := context.leaves.map (·.path) ++ context.constantInstances.map (·.path)
+  let unusedPath := Array.replicate (paths.foldl (max · ·.size) 0 + 1) 0
+  attempt "additional fresh leaf" (unused := true) {context with leaves := context.leaves.push {
+    path := unusedPath, term := .letE `copy acceptedType nativeValue (.bvar 0) false}}
+  attempt "additional constant instance" (unused := true) {context with
+    constantInstances := context.constantInstances.push {path := unusedPath, name := ``True, levels := []}}
+  attempt "additional reading" (unused := true) {context with
+    readingInstances := context.readingInstances.push {source := "True", levels := #[]}}
   for left in [:context.leaves.size] do
     let original := context.leaves[left]!
     let some input := baseline.leafInputs.find? (·.path == original.path)
@@ -457,14 +479,15 @@ private def fuzzRecordsCore (name : String) (context : Context) (proof : ProofIn
 Its allocations must not deplete the enclosing proof's or a later control's budget. -/
 def fuzzRecords (name : String) (context : Context) (proof : ProofInput)
     (goal acceptedType nativeValue : Expr)
-    (prepareSourceCheck : TermElabM (Array CheckedJudgment → TermElabM Unit) := pure fun _ => pure ()) : TermElabM Unit := do
+    (prepareSourceCheck : TermElabM (Array CheckedJudgment → TermElabM Unit) := pure fun _ => pure ())
+    (check : RecordFuzzer.ArtifactChecker := checkArtifact) : TermElabM Unit := do
   let mode ← IO.getEnv "ARTA_RECORD_FUZZ"
   unless mode == some "1" || mode == some "readings" do return
   try
     withoutModifyingState do
       let sourceCheck ← prepareSourceCheck
       let task ← TermElabM.asTask' <| withCurrHeartbeats <|
-        fuzzRecordsCore name context proof goal acceptedType nativeValue (mode == some "readings") sourceCheck
+        fuzzRecordsCore name context proof goal acceptedType nativeValue (mode == some "readings") sourceCheck check
       task.get
   catch error => throwError (MessageData.tagged RecordFuzzer.failureTag error.toMessageData)
 

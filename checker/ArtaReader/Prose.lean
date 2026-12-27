@@ -1,4 +1,5 @@
 import ArtaReader.Spelling
+import ArtaReader.ReadText
 import ArtaReader.Structure
 import ArtaReader.ProseDefinition
 import ArtaReader.ProseReason
@@ -86,6 +87,13 @@ def scopedStrict? (stx : Syntax) : Option (Bool × Syntax) := do
     | _ => none
   return (strict, body)
 
+/-- Each part of `stx` that gives up strict prose for what stands after its `in`, where strict prose is in
+force; `strict` tells whether it is around `stx`. -/
+partial def strictGivenUp (strict : Bool) (stx : Syntax) : Array Syntax :=
+  match scopedStrict? stx with
+  | some (now, body) => (if strict && !now then #[stx] else #[]) ++ strictGivenUp now body
+  | none => stx.getArgs.flatMap (strictGivenUp strict)
+
 /-- The justification is one imported theorem applied to the statement's variables.
 Implicit type and instance arguments may be synthesized; explicit arguments must be variables,
 never computations, extracted fields, or proofs assembled by another law. -/
@@ -128,7 +136,7 @@ partial def loweredDeclarations (env : Environment) (node : Syntax) : Array Theo
 The shared declaration lowering and block reader ensure no extra tactic is overlooked. -/
 def libraryLawClosings (stx : Syntax) : CommandElabM (Array Syntax) := do
   let env ← getEnv
-  unless Prerequisites.libraryKindOf env == some .chunk do return #[]
+  unless (Prerequisites.libraryKindOf env).any (·.isChunk) do return #[]
   let elaborated := Spelling.elaborations (← IO.wait (← getInfoState).substituteLazy).trees
   let mut found := #[]
   for declaration in loweredDeclarations env stx do
@@ -208,12 +216,10 @@ partial def readerView (stx : Syntax) : CommandElabM ReaderView := do
   let definitions := ProseDefinition.accepted trees
   let reasons := reasonReadings trees
   let laws ← libraryLawClosings stx
-  let (_, view) ← (go env sentence readings definitions reasons laws {} false false (arta.prose.strict.get (← getOptions))
-    false false false false stx).run {}
-  let mut view := view
-  for (ctx, text) in Spelling.readTexts trees do
-    let (_, next) ← (go env sentence readings definitions reasons laws {} false false (arta.prose.strict.get ctx.options)
-      true false false true text).run view
+  let mut view : ReaderView := {}
+  for text in ← ReadText.textsOf stx trees do
+    let (_, next) ← (go env sentence readings definitions reasons laws {} false false
+      (arta.prose.strict.get text.options) text.isLater false false text.isLater text.stx).run view
     view := next
   return view
 where
@@ -435,12 +441,17 @@ def findingsOf (stx : Syntax) : CommandElabM (Array Finding) := do
     if unique.any (fun f => f.ref.getPos? == finding.ref.getPos? && f.rule == finding.rule) then unique
     else unique.push finding
 
+/-- The tag of an error that reports a strict finding, by which the reader knows it: an error of
+other code can begin with the same words. -/
+def strictFinding : Name := `Arta.Prose.strictFinding
+
 /-- Default builds stay quiet during migration; the reader reports their warnings directly. -/
 def linter : Linter where
   name := `arta.prose.strict
   run stx := do
     for finding in ← findingsOf stx do
-      if finding.strict && finding.rule.isError then logErrorAt finding.ref finding.message
+      if finding.strict && finding.rule.isError then
+        logErrorAt finding.ref (.tagged strictFinding finding.message)
 
 initialize addLinter linter
 

@@ -44,12 +44,12 @@ private def readGeneralization (target : Name) (slot : Syntax) : TermElabM (Arra
   let some clause := Arta.optionalArg slot | return #[]
   let binding := clause[3]
   if (Arta.Binders.suchThat? binding).isSome then
-    refuse binding "a stated generalization condition requires a telescope-aware surface premise"
+    throwErrorAt binding (outsidePrototype .generalization)
   let mut names := #[]
   for group in Arta.Binders.groupsOf binding do
     match group.domain with
     | .none => pure ()
-    | _ => refuse group.ref "an annotated generalization requires a telescope-aware surface premise"
+    | _ => throwErrorAt group.ref (outsidePrototype .generalization)
     for name in group.names do
       if name.getId == target then refuse name "generalization repeats the induction target"
       if names.contains name.getId then refuse name "generalization repeats a variable"
@@ -82,7 +82,7 @@ def readInduction (node : Syntax) (following : List Syntax) (selected : Option N
     refuse node "unsupported induction sentence"
   let targetNode := unparen (if strong then node[5] else node[4])
   unless targetNode.isIdent do
-    refuse targetNode "expression and size induction require their computed equality bridge"
+    throwErrorAt targetNode (outsidePrototype .inductionTarget)
   let target := targetNode.getId
   let generalized ← readGeneralization target (if strong then node[6] else node[7])
   if strong then
@@ -97,7 +97,7 @@ def readInduction (node : Syntax) (following : List Syntax) (selected : Option N
     | some name => pure name
     | none => if node[6].getNumArgs != 0 then resolveGlobalConstNoOverload node[6][1] else pure ``Nat.recAux
   unless eliminator == ``Nat.rec || eliminator == ``Nat.recAux do
-    refuse node[6] "the named principle is outside the declared natural-number induction fragment"
+    throwErrorAt node[6] (outsidePrinciple eliminator)
   unless following.length == 2 && following.all (·.isOfKind ``Arta.caseSentence) do
     refuse node "natural-number induction requires two terminal Case blocks"
   let arms ← following.toArray.mapM structuralArm

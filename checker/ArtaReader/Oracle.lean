@@ -255,14 +255,14 @@ def orByEvaluation (attempts : TacticM Unit) : TacticM Unit := do
     unless !target.hasFVar && !target.hasMVar do throw error
     let failed ← saveState
     saved.restore
-    let budget := arta.decideHeartbeats.get (← getOptions) * 1000
+    let budget := (← checkOption arta.decideHeartbeats (← getOptions) (← getRef)) * 1000
     tryCatchRuntimeEx
       (withTheReader Core.Context ({ · with maxHeartbeats := budget }) <|
         withCurrHeartbeats (evalTactic (← `(tactic| decide))))
       fun evaluationError => do
         failed.restore
-        ResourceLimit.rethrow error
-        ResourceLimit.rethrow evaluationError
+        Unanswered.rethrow error
+        Unanswered.rethrow evaluationError
         throw error
 
 /-- Inspection's attempts, each with its name, in the order `inspection` tries them, for the
@@ -305,7 +305,7 @@ def namedAttempts (stx : Syntax) : TacticM (List (String × TacticM Unit)) := do
     tryCatchRuntimeEx grind fun error => do
       saved.restore
       tryCatchRuntimeEx aesop fun fallbackError => do
-        ResourceLimit.rethrow error
+        Unanswered.rethrow error
         throw fallbackError
   let routine ← Prerequisites.simpLemmas
   -- The book's equations in a further attempt, not in the first: rewriting with them can
@@ -325,7 +325,7 @@ def namedAttempts (stx : Syntax) : TacticM (List (String × TacticM Unit)) := do
 `simp_all` recurses deeper than Lean's default allows, as in 2.43 after "so all the c's equal
 0"; the depth is a resource, as the heartbeats are. -/
 def withAttemptDepth {α : Type} (x : TacticM α) : TacticM α := do
-  let depth := max (maxRecDepth.get (← getOptions)) 8192
+  let depth := max (maxRecDepth.get (← getOptions)) deepRecursion
   withSetOption maxRecDepth depth x
 
 @[tactic inspectionTactic] def evalInspection : Tactic := fun stx => do
@@ -524,14 +524,12 @@ def parseTactic (source : String) : TacticM (Option Syntax) := do
   | .ok stx => return some stx
   | .error _ => return none
 
-/-- How a closer ended: it closed the goal, failed on its own, or ran out of heartbeats, an
-inconclusive failure that more heartbeats might turn into a closure. -/
+/-- How a closer ended: it closed the goal, failed on its own, or was stopped by a limit, which is no
+answer: more of what ran out might turn it into a closure. -/
 inductive CloserOutcome where
-  | closed | failed | timedOut
-  deriving DecidableEq, Repr
-
-instance : ToString CloserOutcome where
-  toString | .closed => "closed" | .failed => "failed" | .timedOut => "timedOut"
+  | closed | failed
+  | stopped (limit : ResourceLimit)
+  deriving BEq
 
 /-- Whether running a tactic, which left `goal` assigned and found the message log at `before`
 messages, proved it: a proof that error recovery completed with `sorry`, as a nested `by` that
@@ -546,53 +544,57 @@ def provedSoundly (goal : MVarId) (before : Nat) (tactic : Syntax := .missing) :
   let _ := tactic
   return (← Prerequisites.refusalsIn proof).isEmpty
 
-/-- Whether `tactic` closes `goal`, and if not, whether it failed for want of heartbeats. -/
+/-- Run `tactic` on `goal` without error recovery, and report whether it closes the goal outright, with a
+proof that is sound and, inside a book, permitted (`provedSoundly`). The state is kept only if it does. -/
 def closesWith (goal : MVarId) (tactic : Syntax) : TacticM CloserOutcome := do
-  let saved ← saveState
-  let before := (← Core.getMessageLog).toList.length
-  let attempt : TacticM CloserOutcome := withEnableInfoTree false do
-    let remaining ← Term.withoutErrToSorry <| Tactic.run goal <| withoutRecover <| evalTactic tactic
-    unless remaining.isEmpty do return .failed
-    return if ← provedSoundly goal before tactic then .closed else .failed
-  let outcome ← tryCatchRuntimeEx attempt fun error =>
-    pure (if error.isMaxHeartbeat then .timedOut else .failed)
-  unless outcome == .closed do saved.restore
-  return outcome
-
-/--
-Run `tactic` on `goal` without error recovery and report whether it closes the
-goal outright, with a proof that is sound and, inside a book, permitted (`provedSoundly`).
-On failure the state is restored; on success it is kept.
-Runtime exceptions such as heartbeat exhaustion count as failure.
--/
-def closes (goal : MVarId) (tactic : Syntax) : TacticM Bool := do
   let saved ← saveState
   let before := (← Core.getMessageLog).toList.length
   -- Without info trees: an attempt is not part of the file, and linters that read them,
   -- such as the one for unused `simp` arguments, would report on it.
-  let attempt : TacticM Bool := withEnableInfoTree false do
+  let attempt : TacticM CloserOutcome := withEnableInfoTree false do
     let remaining ← Term.withoutErrToSorry <| Tactic.run goal <| withoutRecover <| evalTactic tactic
-    unless remaining.isEmpty do return false
-    provedSoundly goal before
-  let closed ← tryCatchRuntimeEx attempt fun _ => pure false
-  unless closed do saved.restore
-  return closed
+    unless remaining.isEmpty do return .failed
+    return if ← provedSoundly goal before then .closed else .failed
+  let outcome ← tryCatchRuntimeEx attempt fun error =>
+    pure ((ResourceLimit.ofException? error).elim .failed .stopped)
+  unless outcome == .closed do saved.restore
+  return outcome
+
+/-- Whether `tactic` closes `goal` (`closesWith`); a limit that stops it is a failure like any other. -/
+def closes (goal : MVarId) (tactic : Syntax) : TacticM Bool :=
+  return (← closesWith goal tactic) == .closed
 
 /-- `x`, an inspection that decides whether a step is evident, as a reason, a contradiction, or
 a step `Clearly` presents as easy: each of its attempts within a budget of its own,
 `arta.evidentHeartbeats`, so that the step is evident if some attempt closes it within that
 budget, whatever the order of the attempts and whatever those that fail spend. Heartbeats count
 Lean's work, so the verdict is deterministic. -/
-def withEvidenceBudget {α : Type} {m : Type → Type} [Monad m] [MonadOptions m]
-    [MonadWithOptions m] (x : m α) : m α := do
-  let budget := arta.evidentHeartbeats.get (← getOptions)
+def withEvidenceBudget {α : Type} {m : Type → Type} [Monad m] [MonadOptions m] [MonadRef m]
+    [MonadLiftT BaseIO m] [MonadWithOptions m] (x : m α) : m α := do
+  let budget ← checkOption arta.evidentHeartbeats (← getOptions) (← getRef)
   withOptions (arta.inspection.attemptHeartbeats.set · budget) x
 
-/-- Whether a step is evident, `x`, within its budget (`withEvidenceBudget`): a check that runs
-out has found nothing. -/
-def evidenceCheck {α : Type} {m : Type → Type} [Monad m] [MonadOptions m] [MonadWithOptions m]
-    [MonadRuntimeException m] (x : m (Option α)) : m (Option α) :=
-  tryCatchRuntimeEx (withEvidenceBudget x) fun _ => pure none
+/-- The error of an inspection that `limit` stopped before it could tell whether a step is evident: no
+defect of the step was seen, so the error keeps the limit (`ResourceLimit.ofMessage?`). -/
+def undecidedStep (limit : ResourceLimit) : MessageData :=
+  let option := if limit == .recursionDepth then "maxRecDepth" else "arta.evidentHeartbeats"
+  limit.tagMessage m!"inspection reached a limit before it could tell whether this step is evident. \
+    State the step as a claim with a justification of its own, or raise the limit with \
+    `set_option {option}`"
+
+/-- Whether the stock oracle closes `goal`, which is then assigned, each of its attempts within the budget
+of what is evident (`withEvidenceBudget`). Where none closes it and a limit stopped one, that is no
+answer, and the limit is thrown on (`undecidedStep`). -/
+def isEvident (goal : MVarId) : TacticM Bool := do
+  let mut stopped : Option ResourceLimit := none
+  for closer in stockOracle do
+    let some tactic ← parseTactic closer.tactic | continue
+    match ← withEvidenceBudget (closesWith goal tactic) with
+    | .closed => return true
+    | .failed => pure ()
+    | .stopped limit => stopped := stopped.or (some limit)
+  if let some limit := stopped then throwError (undecidedStep limit)
+  return false
 
 /-- `x`, a draft's search for a justification, within a budget of its own,
 `arta.draftSearchHeartbeats`, and never more than the declaration has left. A draft that

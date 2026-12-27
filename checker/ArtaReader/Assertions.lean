@@ -738,33 +738,36 @@ def wordFailure (word : Word) (fact? : Option LocalDecl) (recent : Array LocalDe
     return none
 
 /-- Whether the stock oracle, `inspection`, closes `claim`; leaves no trace. For callers
-outside a tactic, such as the validator. -/
+outside a tactic, such as the validator. A limit that stops it is thrown on, as `isEvident` does. -/
 def inspects (claim : Expr) : TermElabM Bool := do
   let saved ← saveState
   let goal ← mkFreshExprMVar claim
-  -- Within the budget the text's own check had (`withEvidenceBudget`), a timeout a failure.
+  -- Within the budget the text's own check had (`withEvidenceBudget`).
   let closed ← tryCatchRuntimeEx
       (withEvidenceBudget do
         let remaining ← Tactic.run goal.mvarId! <| Tactic.withoutRecover <|
           Tactic.evalTactic (← `(tactic| inspection))
         pure remaining.isEmpty)
-      fun _ => pure false
+      fun error => do
+        saved.restore
+        if let some limit := ResourceLimit.ofException? error then throwError (undecidedStep limit)
+        return false
   saved.restore
   return closed
 
 /-! ## The assertions that run the stock oracle -/
 
-/-- Whether the stock oracle closes `claim`; leaves no trace. -/
+/-- Whether the stock oracle closes `claim` (`isEvident`); leaves no trace. -/
 def closesByInspection (claim : Expr) : TacticM Bool := do
   let saved ← saveState
-  let closed := (← evidenceCheck (firstCloser (← mkFreshExprMVar claim).mvarId! stockOracle)).isSome
+  let closed ← isEvident (← mkFreshExprMVar claim).mvarId!
   saved.restore
   return closed
 
-/-- A proof of `p` by inspection, if there is one. -/
+/-- A proof of `p` by inspection, if there is one (`isEvident`). -/
 def proofByInspection? (p : Expr) : TacticM (Option Expr) := do
   let goal := (← mkFreshExprMVar p).mvarId!
-  if (← evidenceCheck (firstCloser goal stockOracle)).isNone then return none
+  unless ← isEvident goal do return none
   return some (← instantiateMVars (mkMVar goal))
 
 end Arta

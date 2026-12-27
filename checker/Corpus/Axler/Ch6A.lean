@@ -16,9 +16,11 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
+section DotProducts
+
 Throughout, let F be ℝ or ℂ
--- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
--- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
+-- LADR 1.1, p. 2: "we think of 𝐑 as a subset of 𝐂";
+-- with 1.6, p. 4: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
 Throughout, we think of ℝ as a subfield of F
 
 Definition 6.1 realDotProduct (dot product)
@@ -306,12 +308,17 @@ Proof
 
 end InnerProducts
 
+end DotProducts
+
 Definition 6.4 InnerProductSpace (inner product space)
   Let F : outParam RealOrComplex
   An inner product space over F is a vector space V over F together with
     an inner product, written ⟪u, v⟫ ∈ F, for u, v ∈ V,
   such that
     (inner product laws) (fun u v ↦ ⟪u, v⟫) is an inner product on V
+
+Throughout, let F be ℝ or ℂ
+Throughout, we think of ℝ as a subfield of F
 
 Throughout, let V be an inner product space over F
 
@@ -617,7 +624,7 @@ Theorem 6.14 cauchy_schwarz (Cauchy–Schwarz inequality)
     (‖⟪u, v⟫‖ = ‖u‖ ⋅ ‖v‖ ↔
       (∃ a : F, u = a • v) ∨ ∃ a : F, v = a • u)
 Proof
-  We consider the cases of v = 0
+  We consider the cases v = 0 and v ≠ 0
   Case v = 0
     We have ‖v‖ = 0
       := ((norm_basic v).1).mpr this
@@ -693,7 +700,7 @@ Proof
         Thus (∃ a : F, u = a • v) ∨ ∃ a : F, v = a • u, as desired
           := Or.inl ⟨c, this⟩
       Conversely, suppose (∃ a : F, u = a • v) ∨ ∃ a : F, v = a • u
-        We consider the cases of ∃ a : F, u = a • v
+        We consider the cases ∃ a : F, u = a • v and ¬ ∃ a : F, u = a • v
         Case ∃ a : F, u = a • v
           Choose a ∈ F such that u = a • v
             := this
@@ -717,7 +724,7 @@ Theorem real_multiple_of_real_inner
   Suppose re ⟪u, v⟫ = ‖u‖ ⋅ ‖v‖
   Then ∃ r : ℝ, 0 ≤ r ∧ u = (r : F) • v
 Proof
-  We consider the cases of v = 0
+  We consider the cases v = 0 and v ≠ 0
   Case v = 0
     Take 0
       := by norm_num
@@ -806,7 +813,7 @@ Proof
           ‹‖⟪u, v⟫‖ ≤ ‖u‖ ⋅ ‖v‖›]
       By 6.14, (∃ a : F, u = a • v) ∨ ∃ a : F, v = a • u
         := (cauchy_schwarz u v).2.mp this
-      We consider the cases of ∃ a : F, u = a • v
+      We consider the cases ∃ a : F, u = a • v and ¬ ∃ a : F, u = a • v
       Case ∃ a : F, u = a • v
         Choose a ∈ F such that u = a • v
           := this
@@ -824,7 +831,7 @@ Proof
           := Or.inr (real_multiple_of_real_inner ‹v = a • u› this)
     Conversely, suppose (∃ a : ℝ, 0 ≤ a ∧ u = (a : F) • v) ∨
         ∃ a : ℝ, 0 ≤ a ∧ v = (a : F) • u
-      We consider the cases of ∃ a : ℝ, 0 ≤ a ∧ u = (a : F) • v
+      We consider the cases ∃ a : ℝ, 0 ≤ a ∧ u = (a : F) • v and ¬ ∃ a : ℝ, 0 ≤ a ∧ u = (a : F) • v
       Case ∃ a : ℝ, 0 ≤ a ∧ u = (a : F) • v
         Choose a ∈ ℝ such that 0 ≤ a ∧ u = (a : F) • v
           := this

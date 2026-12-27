@@ -520,7 +520,7 @@ def uses (aux : Auxiliaries) : Skeleton → Ref → Bool
   | .leaf p, r => ArtaSemantics.uses aux p r
   | .prepared proofs body, r =>
     proofs.any (fun p => ArtaSemantics.uses aux p r) || uses aux body r
-  | .note claim _ j rest, r => claim.refs.contains r || uses aux j r || uses aux rest r
+  | .note claim _ j rest, r => claim.refersTo r || uses aux j r || uses aux rest r
   | .contradiction _ _ j rest, r | .suffices _ _ j rest, r
   | .choose _ _ _ j rest, r | .iff _ _ j rest, r | .iffConverse _ _ j rest, r
   | .casesOf _ _ j rest, r
@@ -529,14 +529,14 @@ def uses (aux : Auxiliaries) : Skeleton → Ref → Bool
   | .take _ _ j (some (_, k)), r => uses aux j r || uses aux k r
   | .takeBounded _ _ _ b j none, r => uses aux b r || uses aux j r
   | .takeBounded _ _ _ b j (some (_, k)), r => uses aux b r || uses aux j r || uses aux k r
-  | .closes claim _ j, r | .closesSymm claim _ j, r => claim.refs.contains r || uses aux j r
+  | .closes claim _ j, r | .closesSymm claim _ j, r => claim.refersTo r || uses aux j r
   | .let _ _ j, r | .letSuch _ _ _ j, r | .letSuchDep _ _ _ j, r | .suppose _ _ j, r
   | .supposeDep _ _ j, r
   | .supposeContrary _ j, r
   | .byContradiction _ j, r | .restate _ _ j, r | .implied _ _ _ j, r
   | .conditions _ _ j, r => uses aux j r
   | .closesWith claim _ bridge proof, r =>
-    claim.refs.contains r || ArtaSemantics.uses aux bridge r || uses aux proof r
+    claim.refersTo r || ArtaSemantics.uses aux bridge r || uses aux proof r
   | .define _ value binder body, r | .defineFact _ value binder body, r =>
     uses aux body r || (uses aux body (.fvar binder) && ArtaSemantics.uses aux value r)
   | .substitution _ _ _ h _ _ _ j routes, r =>

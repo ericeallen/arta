@@ -79,20 +79,20 @@ Proof
 
 Lemma 3.3 shift
   Let A be a commutative ring
-  Let x, y, s ∈ A
-  Then (x + s ^ 3) ^ 2 + (y - s ^ 2) ^ 3 = x ^ 2 + y ^ 3 - s ⋅ p x y s
+  Let x₀, y₀, s₀ ∈ A
+  Then (x₀ + s₀ ^ 3) ^ 2 + (y₀ - s₀ ^ 2) ^ 3 = x₀ ^ 2 + y₀ ^ 3 - s₀ ⋅ p x₀ y₀ s₀
 Proof
-  By the definition of p, (x + s ^ 3) ^ 2 + (y - s ^ 2) ^ 3 = x ^ 2 + y ^ 3 - s ⋅ p x y s, as desired
+  By the definition of p, (x₀ + s₀ ^ 3) ^ 2 + (y₀ - s₀ ^ 2) ^ 3 = x₀ ^ 2 + y₀ ^ 3 - s₀ ⋅ p x₀ y₀ s₀, as desired
     := by simp only [p]; ring
 
 Lemma base_plane
   Nonempty (B₀ ≃ₐ[ℂ] MvPolynomial (Fin 2) ℂ)
 Proof
   Define h : B₀ = Ideal.Quotient.mk I₀ (X 0)
-  Define x : B₀ = Ideal.Quotient.mk I₀ (X 1)
-  Define y : B₀ = Ideal.Quotient.mk I₀ (X 2)
-  Define s : B₀ = Ideal.Quotient.mk I₀ (X 3)
-  (3.4) Note that h - 1 - p x y s = 0 ∧ x ^ 2 + y ^ 3 - s ⋅ h = 0
+  Define x₀ : B₀ = Ideal.Quotient.mk I₀ (X 1)
+  Define y₀ : B₀ = Ideal.Quotient.mk I₀ (X 2)
+  Define s₀ : B₀ = Ideal.Quotient.mk I₀ (X 3)
+  (3.4) Note that h - 1 - p x₀ y₀ s₀ = 0 ∧ x₀ ^ 2 + y₀ ^ 3 - s₀ ⋅ h = 0
     := quotient_pair_zero _ _
   Define X' : B₁ = Ideal.Quotient.mk I₁ (X 0)
   Define Y' : B₁ = Ideal.Quotient.mk I₁ (X 1)
@@ -101,7 +101,7 @@ Proof
     := quotient_generator_zero _
   Define f₀ : MvPolynomial (Fin 4) ℂ →ₐ[ℂ] B₁ =
     aeval ![1 + p (X' - s' ^ 3) (Y' + s' ^ 2) s', X' - s' ^ 3, Y' + s' ^ 2, s']
-  Define g₀ : MvPolynomial (Fin 3) ℂ →ₐ[ℂ] B₀ = aeval ![x + s ^ 3, y - s ^ 2, s]
+  Define g₀ : MvPolynomial (Fin 3) ℂ →ₐ[ℂ] B₀ = aeval ![x₀ + s₀ ^ 3, y₀ - s₀ ^ 2, s₀]
   By 3.3 and graph, (X' - s' ^ 3) ^ 2 + (Y' + s' ^ 2) ^ 3 -
       s' ⋅ (1 + p (X' - s' ^ 3) (Y' + s' ^ 2) s') = 0
     := by
@@ -122,24 +122,24 @@ Proof
       ∀ q, f (Ideal.Quotient.mk I₀ q) = f₀ q
     := quotient_pair_lift_unique _ _ f₀
       ‹f₀ (X 0 - 1 - p (X 1) (X 2) (X 3)) = 0› this
-  By 3.3 and 3.4, (x + s ^ 3) ^ 2 + (y - s ^ 2) ^ 3 - s = 0
-    := by rw [shift x y s]; linear_combination «3.4».2 + s ⋅ «3.4».1
+  By 3.3 and 3.4, (x₀ + s₀ ^ 3) ^ 2 + (y₀ - s₀ ^ 2) ^ 3 - s₀ = 0
+    := by rw [shift x₀ y₀ s₀]; linear_combination «3.4».2 + s₀ ⋅ «3.4».1
   Define g to be the unique g ∈ (B₁ →ₐ[ℂ] B₀) such that
       ∀ q, g (Ideal.Quotient.mk I₁ q) = g₀ q
     := quotient_single_lift_unique _ g₀
       (by simpa only [g₀, hom_sub, hom_add, hom_pow, evaluation_variable,
             vector_zero, vector_one, vector_two] using this)
-  Because ∀ q, g (Ideal.Quotient.mk I₁ q) = g₀ q, g X' = x + s ^ 3 ∧ g Y' = y - s ^ 2 ∧ g s' = s
+  Because ∀ q, g (Ideal.Quotient.mk I₁ q) = g₀ q, g X' = x₀ + s₀ ^ 3 ∧ g Y' = y₀ - s₀ ^ 2 ∧ g s' = s₀
     := by simp only [X', Y', s', ‹∀ q, g (Ideal.Quotient.mk I₁ q) = g₀ q›, g₀, evaluation_variable,
         vector_zero, vector_one, vector_two, and_self]
-  Note that g X' = x + s ^ 3 ∧ g Y' = y - s ^ 2 ∧ g s' = s, and call this inverseImages
+  Note that g X' = x₀ + s₀ ^ 3 ∧ g Y' = y₀ - s₀ ^ 2 ∧ g s' = s₀, and call this inverseImages
     := this
   Because ∀ q, f (Ideal.Quotient.mk I₀ q) = f₀ q, f h = 1 + p (X' - s' ^ 3) (Y' + s' ^ 2) s' ∧
-      f x = X' - s' ^ 3 ∧ f y = Y' + s' ^ 2 ∧ f s = s'
-    := by simp only [h, x, y, s, ‹∀ q, f (Ideal.Quotient.mk I₀ q) = f₀ q›, f₀, evaluation_variable,
+      f x₀ = X' - s' ^ 3 ∧ f y₀ = Y' + s' ^ 2 ∧ f s₀ = s'
+    := by simp only [h, x₀, y₀, s₀, ‹∀ q, f (Ideal.Quotient.mk I₀ q) = f₀ q›, f₀, evaluation_variable,
         vector_zero, vector_one, vector_at_two, vector_three, vector_head, vector_tail, and_self]
   Note that f h = 1 + p (X' - s' ^ 3) (Y' + s' ^ 2) s' ∧
-      f x = X' - s' ^ 3 ∧ f y = Y' + s' ^ 2 ∧ f s = s', and call this images
+      f x₀ = X' - s' ^ 3 ∧ f y₀ = Y' + s' ^ 2 ∧ f s₀ = s', and call this images
     := this
   By images, inverseImages and 3.4, g (f h) = h
     := by
@@ -148,11 +148,11 @@ Proof
       linear_combination (norm := (
         simp only [p]
         ring)) -«3.4».1
-  By images and inverseImages, g (f x) = x
+  By images and inverseImages, g (f x₀) = x₀
     := by rw [images.2.1, hom_sub, hom_pow, inverseImages.1, inverseImages.2.2]; ring
-  By images and inverseImages, g (f y) = y
+  By images and inverseImages, g (f y₀) = y₀
     := by rw [images.2.2.1, hom_add, hom_pow, inverseImages.2.1, inverseImages.2.2]; ring
-  By images and inverseImages, g (f s) = s
+  By images and inverseImages, g (f s₀) = s₀
     := by rw [images.2.2.2, inverseImages.2.2]
   By images and inverseImages, f (g X') = X'
     := by rw [inverseImages.1, hom_add, hom_pow, images.2.1, images.2.2.2]; ring
@@ -160,14 +160,14 @@ Proof
     := by rw [inverseImages.2.1, hom_sub, hom_pow, images.2.2.1, images.2.2.2]; ring
   By images and inverseImages, f (g s') = s'
     := by rw [inverseImages.2.2, images.2.2.2]
-  Note that g (f x) = x ∧
+  Note that g (f x₀) = x₀ ∧
       (∀ i : Fin 2, g (f (Ideal.Quotient.mk I₀ (X i.succ.succ))) =
         Ideal.Quotient.mk I₀ (X i.succ.succ))
-    := ⟨‹g (f x) = x›, forall_two.mpr ⟨‹g (f y) = y›, ‹g (f s) = s›⟩⟩
+    := ⟨‹g (f x₀) = x₀›, forall_two.mpr ⟨‹g (f y₀) = y₀›, ‹g (f s₀) = s₀›⟩⟩
   Hence g (f h) = h ∧
       (∀ i : Fin 3, g (f (Ideal.Quotient.mk I₀ (X i.succ))) =
         Ideal.Quotient.mk I₀ (X i.succ))
-    := ⟨‹g (f h) = h›, forall_successor.mpr ‹g (f x) = x ∧ (∀ i : Fin 2, g (f (Ideal.Quotient.mk I₀ (X i.succ.succ))) = Ideal.Quotient.mk I₀ (X i.succ.succ))›⟩
+    := ⟨‹g (f h) = h›, forall_successor.mpr ‹g (f x₀) = x₀ ∧ (∀ i : Fin 2, g (f (Ideal.Quotient.mk I₀ (X i.succ.succ))) = Ideal.Quotient.mk I₀ (X i.succ.succ))›⟩
   Note that ∀ i : Fin 4, g (f (Ideal.Quotient.mk I₀ (X i))) = Ideal.Quotient.mk I₀ (X i)
     := forall_successor.mpr this
   Note that f (g X') = X' ∧
@@ -214,9 +214,9 @@ Proof
     := inverse_presentation_free_unique I₁ f₂ g₂ this ‹∀ i : Fin 2, f₂ (g₂ (X i)) = X i›
   Define ε = e₁.trans e₂
   Remark: By 3.5, images and elimination,
-      ε s = X 0 ^ 2 + X 1 ^ 3 ∧ ε x = X 0 - (X 0 ^ 2 + X 1 ^ 3) ^ 3 ∧
-      ε y = X 1 + (X 0 ^ 2 + X 1 ^ 3) ^ 2 ∧
-      ε h = 1 + p (ε x) (ε y) (ε s)
+      ε s₀ = X 0 ^ 2 + X 1 ^ 3 ∧ ε x₀ = X 0 - (X 0 ^ 2 + X 1 ^ 3) ^ 3 ∧
+      ε y₀ = X 1 + (X 0 ^ 2 + X 1 ^ 3) ^ 2 ∧
+      ε h = 1 + p (ε x₀) (ε y₀) (ε s₀)
     := by simp only [ε, equiv_trans_apply,
         equiv_apply_of_hom_eq e₁ f «3.5».1,
         equiv_apply_of_hom_eq e₂ f₂ ‹e₂.toAlgHom = f₂ ∧ e₂.symm.toAlgHom = g₂›.1,
@@ -231,61 +231,61 @@ Lemma base_unit
   Ideal.span ({b 0, b 2} : Set B₀) = ⊤
 Proof
   Define h : B₀ = b 0
-  Define x : B₀ = b 1
-  Define y : B₀ = b 2
-  Define s : B₀ = b 3
-  Note that h - 1 - p x y s = 0 ∧ x ^ 2 + y ^ 3 - s ⋅ h = 0, and call this relations
+  Define x₀ : B₀ = b 1
+  Define y₀ : B₀ = b 2
+  Define s₀ : B₀ = b 3
+  Note that h - 1 - p x₀ y₀ s₀ = 0 ∧ x₀ ^ 2 + y₀ ^ 3 - s₀ ⋅ h = 0, and call this relations
     := quotient_pair_zero _ _
-  Define π = Ideal.Quotient.mk (Ideal.span {h, y})
-  Note that π h = 0 ∧ π y = 0, and call this zero
-    := quotient_pair_zero h y
-  By relations, π (h - 1 - p x y s) = 0
+  Define π = Ideal.Quotient.mk (Ideal.span {h, y₀})
+  Note that π h = 0 ∧ π y₀ = 0, and call this zero
+    := quotient_pair_zero h y₀
+  By relations, π (h - 1 - p x₀ y₀ s₀) = 0
     := by rw [relations.1, hom_zero]
-  By zero, 1 = 2 ⋅ π s ^ 2 ⋅ π x
+  By zero, 1 = 2 ⋅ π s₀ ^ 2 ⋅ π x₀
     := by
       linear_combination (norm := (
         simp only [p, hom_sub, hom_add, hom_mul, hom_pow, hom_neg, hom_ofNat, hom_one, zero.1, zero.2]
         ring)) -this
-  By relations, π (x ^ 2 + y ^ 3 - s ⋅ h) = 0
+  By relations, π (x₀ ^ 2 + y₀ ^ 3 - s₀ ⋅ h) = 0
     := by rw [relations.2, hom_zero]
-  By zero, π x ^ 2 = 0
+  By zero, π x₀ ^ 2 = 0
     := by
       linear_combination (norm := (
         simp only [hom_sub, hom_add, hom_mul, hom_pow, zero.1, zero.2]
         ring)) this
-  Note that π x ^ 2 = 0 ∧ 1 = 2 ⋅ π s ^ 2 ⋅ π x
-    := ⟨this, ‹1 = 2 ⋅ π s ^ 2 ⋅ π x›⟩
-  Because π x ^ 2 = 0 ∧ 1 = 2 ⋅ π s ^ 2 ⋅ π x, (1 : B₀ ⧸ Ideal.span {h, y})
-      = (2 ⋅ π s ^ 2 ⋅ π x) ^ 2
+  Note that π x₀ ^ 2 = 0 ∧ 1 = 2 ⋅ π s₀ ^ 2 ⋅ π x₀
+    := ⟨this, ‹1 = 2 ⋅ π s₀ ^ 2 ⋅ π x₀›⟩
+  Because π x₀ ^ 2 = 0 ∧ 1 = 2 ⋅ π s₀ ^ 2 ⋅ π x₀, (1 : B₀ ⧸ Ideal.span {h, y₀})
+      = (2 ⋅ π s₀ ^ 2 ⋅ π x₀) ^ 2
         := by
-          linear_combination (1 + 2 ⋅ π s ^ 2 ⋅ π x) ⋅ ‹π x ^ 2 = 0 ∧ 1 = 2 ⋅ π s ^ 2 ⋅ π x›.2
-      = 4 ⋅ π s ^ 4 ⋅ π x ^ 2
+          linear_combination (1 + 2 ⋅ π s₀ ^ 2 ⋅ π x₀) ⋅ ‹π x₀ ^ 2 = 0 ∧ 1 = 2 ⋅ π s₀ ^ 2 ⋅ π x₀›.2
+      = 4 ⋅ π s₀ ^ 4 ⋅ π x₀ ^ 2
         := by ring
       = 0
-        := by rw [‹π x ^ 2 = 0 ∧ 1 = 2 ⋅ π s ^ 2 ⋅ π x›.1]; ring
-  Hence Subsingleton (B₀ ⧸ Ideal.span {h, y})
+        := by rw [‹π x₀ ^ 2 = 0 ∧ 1 = 2 ⋅ π s₀ ^ 2 ⋅ π x₀›.1]; ring
+  Hence Subsingleton (B₀ ⧸ Ideal.span {h, y₀})
     := trivial_of_one_eq_zero this.symm
-  Thus Ideal.span ({h, y} : Set B₀) = ⊤, as desired
+  Thus Ideal.span ({h, y₀} : Set B₀) = ⊤, as desired
     := quotient_trivial_iff.mp this
 
 Lemma fibre_elimination
   Nonempty (C₀ ≃ₐ[ℂ] (R ⧸ Ideal.span {F}))
 Proof
   Define h : B₀ = b 0
-  Define x : B₀ = b 1
-  Define y : B₀ = b 2
-  Define s : B₀ = b 3
-  Note that h - 1 - p x y s = 0 ∧ x ^ 2 + y ^ 3 - s ⋅ h = 0, and call this relations
+  Define x₀ : B₀ = b 1
+  Define y₀ : B₀ = b 2
+  Define s₀ : B₀ = b 3
+  Note that h - 1 - p x₀ y₀ s₀ = 0 ∧ x₀ ^ 2 + y₀ ^ 3 - s₀ ⋅ h = 0, and call this relations
     := quotient_pair_zero _ _
   Define c : B₀ →ₐ[ℂ] C₀ = tower_scalars
-  Define u : C₀ = Ideal.Quotient.mk (I(h, x, y, s)) (X 0)
-  Define v : C₀ = Ideal.Quotient.mk (I(h, x, y, s)) (X 1)
-  Define w : C₀ = Ideal.Quotient.mk (I(h, x, y, s)) (X 2)
-  Note that u ^ 3 + c h ⋅ v - c x = 0 ∧ -u ^ 2 + c h ⋅ w - c y = 0 ∧
-      S (c h) u v w - c s = 0, and call this liftingRelations
+  Define u : C₀ = Ideal.Quotient.mk (I(h, x₀, y₀, s₀)) (X 0)
+  Define v : C₀ = Ideal.Quotient.mk (I(h, x₀, y₀, s₀)) (X 1)
+  Define w : C₀ = Ideal.Quotient.mk (I(h, x₀, y₀, s₀)) (X 2)
+  Note that u ^ 3 + c h ⋅ v - c x₀ = 0 ∧ -u ^ 2 + c h ⋅ w - c y₀ = 0 ∧
+      S (c h) u v w - c s₀ = 0, and call this liftingRelations
     := quotient_triple_zero _ _ _
   Define θ : MvPolynomial (Fin 4) ℂ →ₐ[ℂ] R =
-    aeval ![X 0, F049Book.x, F049Book.y, F049Book.s]
+    aeval ![X 0, x, y, s]
   By 3.1, θ (X 1 ^ 2 + X 2 ^ 3 - X 3 ⋅ X 0) = 0
     := by
       simp only [θ, hom_sub, hom_add, hom_pow, hom_mul, evaluation_variable,
@@ -307,57 +307,56 @@ Proof
     := ‹∀ q, β (Ideal.Quotient.mk I₀ q) = π (θ q)›
   Define f₀ : MvPolynomial (Fin 3) B₀ →ₐ[ℂ] (R ⧸ Ideal.span {F}) =
     aevalTower β ![π (X 1), π (X 2), π (X 3)]
-  By baseDescent, f₀ (X 0 ^ 3 + C h ⋅ X 1 - C x) = 0 ∧
-      f₀ (-X 0 ^ 2 + C h ⋅ X 2 - C y) = 0 ∧
-      f₀ (S (C h) (X 0) (X 1) (X 2) - C s) = 0
+  By baseDescent, f₀ (X 0 ^ 3 + C h ⋅ X 1 - C x₀) = 0 ∧
+      f₀ (-X 0 ^ 2 + C h ⋅ X 2 - C y₀) = 0 ∧
+      f₀ (S (C h) (X 0) (X 1) (X 2) - C s₀) = 0
     := by
       simp only [f₀, S, hom_sub, hom_add, hom_mul, hom_pow, hom_neg, hom_ofNat,
-        tower_variable, tower_coefficient, h, x, y, s, b, baseDescent, θ,
+        tower_variable, tower_coefficient, h, x₀, y₀, s₀, b, baseDescent, θ,
         evaluation_variable, vector_zero, vector_one, vector_at_two, vector_three,
-        vector_head, vector_tail, F049Book.x, F049Book.y, F049Book.s,
-        difference_self, and_self]
+        vector_head, vector_tail, x, y, s, difference_self, and_self]
   Note that ∃! f : C₀ →ₐ[ℂ] (R ⧸ Ideal.span {F}),
-      ∀ q, f (Ideal.Quotient.mk (I(h, x, y, s)) q) = f₀ q
+      ∀ q, f (Ideal.Quotient.mk (I(h, x₀, y₀, s₀)) q) = f₀ q
     := quotient_triple_lift_unique
-          (X 0 ^ 3 + C h ⋅ X 1 - C x) (-X 0 ^ 2 + C h ⋅ X 2 - C y)
-          (S (C h) (X 0) (X 1) (X 2) - C s) f₀
-          ‹f₀ (X 0 ^ 3 + C h ⋅ X 1 - C x) = 0 ∧
-            f₀ (-X 0 ^ 2 + C h ⋅ X 2 - C y) = 0 ∧
-            f₀ (S (C h) (X 0) (X 1) (X 2) - C s) = 0›.1
-          ‹f₀ (X 0 ^ 3 + C h ⋅ X 1 - C x) = 0 ∧
-            f₀ (-X 0 ^ 2 + C h ⋅ X 2 - C y) = 0 ∧
-            f₀ (S (C h) (X 0) (X 1) (X 2) - C s) = 0›.2.1
-          ‹f₀ (X 0 ^ 3 + C h ⋅ X 1 - C x) = 0 ∧
-            f₀ (-X 0 ^ 2 + C h ⋅ X 2 - C y) = 0 ∧
-            f₀ (S (C h) (X 0) (X 1) (X 2) - C s) = 0›.2.2
+          (X 0 ^ 3 + C h ⋅ X 1 - C x₀) (-X 0 ^ 2 + C h ⋅ X 2 - C y₀)
+          (S (C h) (X 0) (X 1) (X 2) - C s₀) f₀
+          ‹f₀ (X 0 ^ 3 + C h ⋅ X 1 - C x₀) = 0 ∧
+            f₀ (-X 0 ^ 2 + C h ⋅ X 2 - C y₀) = 0 ∧
+            f₀ (S (C h) (X 0) (X 1) (X 2) - C s₀) = 0›.1
+          ‹f₀ (X 0 ^ 3 + C h ⋅ X 1 - C x₀) = 0 ∧
+            f₀ (-X 0 ^ 2 + C h ⋅ X 2 - C y₀) = 0 ∧
+            f₀ (S (C h) (X 0) (X 1) (X 2) - C s₀) = 0›.2.1
+          ‹f₀ (X 0 ^ 3 + C h ⋅ X 1 - C x₀) = 0 ∧
+            f₀ (-X 0 ^ 2 + C h ⋅ X 2 - C y₀) = 0 ∧
+            f₀ (S (C h) (X 0) (X 1) (X 2) - C s₀) = 0›.2.2
   Define f to be the unique f ∈ (C₀ →ₐ[ℂ] (R ⧸ Ideal.span {F})) such that
-      ∀ q, f (Ideal.Quotient.mk (I(h, x, y, s)) q) = f₀ q
+      ∀ q, f (Ideal.Quotient.mk (I(h, x₀, y₀, s₀)) q) = f₀ q
     := ‹∃! f : C₀ →ₐ[ℂ] (R ⧸ Ideal.span {F}),
-        ∀ q, f (Ideal.Quotient.mk (I(h, x, y, s)) q) = f₀ q›
-  Note that ∀ q, f (Ideal.Quotient.mk (I(h, x, y, s)) q) = f₀ q, and call this descent
-    := ‹∀ q, f (Ideal.Quotient.mk (I(h, x, y, s)) q) = f₀ q›
+        ∀ q, f (Ideal.Quotient.mk (I(h, x₀, y₀, s₀)) q) = f₀ q›
+  Note that ∀ q, f (Ideal.Quotient.mk (I(h, x₀, y₀, s₀)) q) = f₀ q, and call this descent
+    := ‹∀ q, f (Ideal.Quotient.mk (I(h, x₀, y₀, s₀)) q) = f₀ q›
   Define g₀ : R →ₐ[ℂ] C₀ = aeval ![c h, u, v, w]
-  By liftingRelations, g₀ F049Book.x = c x
+  By liftingRelations, g₀ x = c x₀
     := by
-      simp only [g₀, F049Book.x, hom_add, hom_mul, hom_pow, evaluation_variable,
+      simp only [g₀, x, hom_add, hom_mul, hom_pow, evaluation_variable,
         vector_zero, vector_one, vector_at_two, vector_head, vector_tail]
       linear_combination liftingRelations.1
-  By liftingRelations, g₀ F049Book.y = c y
+  By liftingRelations, g₀ y = c y₀
     := by
-      simp only [g₀, F049Book.y, hom_add, hom_mul, hom_pow, hom_neg, evaluation_variable,
+      simp only [g₀, y, hom_add, hom_mul, hom_pow, hom_neg, evaluation_variable,
         vector_zero, vector_one, vector_three, vector_head, vector_tail]
       linear_combination liftingRelations.2.1
-  By liftingRelations, g₀ F049Book.s = c s
+  By liftingRelations, g₀ s = c s₀
     := by
-      simp only [g₀, F049Book.s, S, hom_sub, hom_add, hom_mul, hom_pow, hom_ofNat,
+      simp only [g₀, s, S, hom_sub, hom_add, hom_mul, hom_pow, hom_ofNat,
         evaluation_variable, vector_zero, vector_one, vector_at_two, vector_three,
         vector_head, vector_tail]
       linear_combination (norm := (
         simp only [S]
         ring)) liftingRelations.2.2
-  Note that g₀ F049Book.x = c x ∧ g₀ F049Book.y = c y ∧ g₀ F049Book.s = c s,
+  Note that g₀ x = c x₀ ∧ g₀ y = c y₀ ∧ g₀ s = c s₀,
       and call this eliminationImages
-    := ⟨‹g₀ F049Book.x = c x›, ‹g₀ F049Book.y = c y›, this⟩
+    := ⟨‹g₀ x = c x₀›, ‹g₀ y = c y₀›, this⟩
   By relations and eliminationImages, g₀ F = 0
     := by
       simp only [F, p, hom_sub, hom_add, hom_mul, hom_pow, hom_neg, hom_ofNat,
@@ -374,7 +373,7 @@ Proof
   We claim that ∀ a, f (c a) = β a
     Let a ∈ B₀
     By descent, f (c a) = β a, as desired
-      := by simpa only [h, x, y, s, c, tower_scalars_quotient, f₀, tower_coefficient]
+      := by simpa only [h, x₀, y₀, s₀, c, tower_scalars_quotient, f₀, tower_coefficient]
           using (descent (C a))
   Note that ∀ a, f (c a) = β a, and call this coefficients
     := this
@@ -383,8 +382,8 @@ Proof
     := by simp only [g₀, evaluation_variable, vector_zero, vector_one, vector_at_two,
         vector_three, vector_head, vector_tail, and_self]
   By coefficients, baseDescent, inverseDescent, ambientImages and eliminationImages,
-      g (f (c h)) = c h ∧ g (f (c x)) = c x ∧ g (f (c y)) = c y ∧ g (f (c s)) = c s
-    := by simp only [coefficients, h, x, y, s, b, baseDescent, θ, evaluation_variable,
+      g (f (c h)) = c h ∧ g (f (c x₀)) = c x₀ ∧ g (f (c y₀)) = c y₀ ∧ g (f (c s₀)) = c s₀
+    := by simp only [coefficients, h, x₀, y₀, s₀, b, baseDescent, θ, evaluation_variable,
         vector_zero, vector_one, vector_at_two, vector_three, vector_head, vector_tail,
         inverseDescent, ambientImages.1, eliminationImages.1, eliminationImages.2.1, eliminationImages.2.2,
         and_self]
@@ -393,7 +392,7 @@ Proof
     := ⟨this.2.1, forall_two.mpr ⟨this.2.2.1, this.2.2.2⟩⟩
   Hence g (f (c (b 0))) = c (b 0) ∧
       (∀ i : Fin 3, g (f (c (b i.succ))) = c (b i.succ))
-    := ⟨‹g (f (c h)) = c h ∧ g (f (c x)) = c x ∧ g (f (c y)) = c y ∧ g (f (c s)) = c s›.1,
+    := ⟨‹g (f (c h)) = c h ∧ g (f (c x₀)) = c x₀ ∧ g (f (c y₀)) = c y₀ ∧ g (f (c s₀)) = c s₀›.1,
       forall_successor.mpr ‹g (f (c (b 1))) = c (b 1) ∧ (∀ i : Fin 2, g (f (c (b i.succ.succ))) = c (b i.succ.succ))›⟩
   Then ∀ i, g (f (c (b i))) = c (b i)
     := forall_successor.mpr this
@@ -426,17 +425,17 @@ Proof
   Then ∀ i, f (g (π (X i))) = π (X i)
     := forall_successor.mpr this
   Note that g (f u) = u ∧
-      (∀ i : Fin 2, g (f (Ideal.Quotient.mk (I(h, x, y, s)) (X i.succ))) =
-        Ideal.Quotient.mk (I(h, x, y, s)) (X i.succ))
+      (∀ i : Fin 2, g (f (Ideal.Quotient.mk (I(h, x₀, y₀, s₀)) (X i.succ))) =
+        Ideal.Quotient.mk (I(h, x₀, y₀, s₀)) (X i.succ))
     := ⟨‹g (f u) = u ∧ g (f v) = v ∧ g (f w) = w›.1,
       forall_two.mpr ⟨‹g (f u) = u ∧ g (f v) = v ∧ g (f w) = w›.2.1,
         ‹g (f u) = u ∧ g (f v) = v ∧ g (f w) = w›.2.2⟩⟩
-  Note that ∀ i, g (f (Ideal.Quotient.mk (I(h, x, y, s)) (X i))) =
-      Ideal.Quotient.mk (I(h, x, y, s)) (X i)
+  Note that ∀ i, g (f (Ideal.Quotient.mk (I(h, x₀, y₀, s₀)) (X i))) =
+      Ideal.Quotient.mk (I(h, x₀, y₀, s₀)) (X i)
     := forall_successor.mpr this
   Define e to be the unique e ∈ (C₀ ≃ₐ[ℂ] (R ⧸ Ideal.span {F})) such that
       e.toAlgHom = f ∧ e.symm.toAlgHom = g
-    := inverse_tower_presentations_unique (I(h, x, y, s)) _ f g
+    := inverse_tower_presentations_unique (I(h, x₀, y₀, s₀)) _ f g
       ‹∀ a, g (f (c a)) = c a› this ‹∀ i, f (g (π (X i))) = π (X i)›
   We have Nonempty (C₀ ≃ₐ[ℂ] (R ⧸ Ideal.span {F})), as desired
     := ⟨e⟩

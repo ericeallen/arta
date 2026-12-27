@@ -14,8 +14,12 @@ are found in turn. Among rows and witnesses that are accepted, one that needs no
 is preferred to one that does, so that a wrong index into the context, which the checker returns
 as a comparison to discharge rather than refuses, is not taken while a right one exists.
 
+A question that the search has answered is not asked again (`ask`). Where a sentence can be read in
+several ways, each way asks for the same rest of the proof. To search for it after every way would
+multiply the rows by the number of ways, sentence after sentence.
+
 The search is pure, bounded by counts (`Bounds`), never by time, so that every machine finds the
-same derivation. A discharger's rejected claim may exclude later candidates requiring that exact
+same derivation. Each claim that a discharger rejects excludes later candidates requiring that exact
 claim, including its full numbered context (`Bounds.excludedClaims`). Refinement retains the
 original witness order and carries `Found.tried` into `Bounds.rowsUsed`, against one cumulative
 row ceiling. Resource exhaustion is not a rejected claim. Trust is unchanged, since the checker
@@ -54,12 +58,41 @@ structure Bounds where
   reasonCombinations : Nat := 256
   /-- Assignments of a split's branches tried at one step. -/
   assignments : Nat := 512
+  /-- Ways tried at one step in which the text's cases name the branches of a listed split, or its
+  claims the motives of a simultaneous induction. -/
+  namings : Nat := 64
   /-- Nesting of steps. -/
   depth : Nat := 4000
   /-- Whether to record each step's rows and why each failed (`SearchState.notes`), for
-  `arta certify --explain`. -/
+  `arta-lean dev certify --explain`. -/
   explain : Bool := false
   deriving Inhabited
+
+/-- A bound that left something of the search untried. A search that then finds no derivation has seen
+no defect in the text. -/
+inductive Stop where
+  | rows | depth
+  /-- The combinations of witnesses for one obligation's reasons. -/
+  | reasons
+  /-- The ways in which the items of a split take its branches. -/
+  | assignments
+  /-- The ways in which they name them. -/
+  | namings
+  deriving BEq
+
+/-- What `stop` is a bound on, for a report. -/
+def Stop.describe (bounds : Bounds) : Stop → String
+  | .rows => s!"the limit of {bounds.rows} steps for one proof"
+  | .depth => s!"the limit of {bounds.depth} sentences that depend on each other"
+  | .reasons => s!"the limit of {bounds.reasonCombinations} ways to read the reasons of one sentence"
+  | .assignments => s!"the limit of {bounds.assignments} ways to read the cases of one split"
+  | .namings => s!"the limit of {bounds.namings} ways to match the cases of one split with its formulas"
+
+/-- The first `bound` of the results of `all`, which gives as many of them as it is asked for, in
+one order, and whether there are more. -/
+def within {α : Type} (bound : Nat) (all : Nat → List α) : List α × Bool :=
+  let found := all (bound + 1)
+  (found.take bound, found.length > bound)
 
 /-- One step the search decided: where (its depth and the first sentence's form), the row it
 found, and how many rows it tried; or that it found none. -/
@@ -75,6 +108,7 @@ structure UnderReading where
   leaf : Term
   binds : List Bind
   body : Term
+  deriving BEq
 
 /-- Coordinates in the actual derivation tree, independent of search retries and candidate order. -/
 inductive ProofEdge where
@@ -90,6 +124,36 @@ structure Assumed where
   leaves : Std.HashMap Nat Term := {}
   caseLeaves : Std.HashMap (ProofPath × Nat) Term := {}
   readings : Array UnderReading := #[]
+  deriving BEq
+
+local instance : DecidableEq Text := Text.decEq
+deriving instance BEq for Block, Replayable
+
+/-- What the search is asked at one place of a proof (`find`), and what is assumed by then. In one
+search, with what it is given (`Given`), its signature and its bounds the same, this decides the
+answer: so whatever else `find` came to read would have to be added here. -/
+structure Question where
+  /-- Where the question is asked. Its length is the depth, which the bound on nesting and the report
+  of a miss read. It comes first, so that comparing two questions ends here unless they are asked at
+  one place: the other fields are as large as the proof. -/
+  path : ProofPath
+  scope : ProofPath
+  replayable : Replayable
+  context : Context
+  goal : Term
+  text : Text
+  proof : Skeleton
+  assumed : Assumed
+  deriving BEq
+
+/-- The place, and the length of the text: what most differs between the questions asked at one place
+is how many of the sentences there belong to a part. -/
+instance : Hashable Question := ⟨fun question => hash (question.path, question.text.length)⟩
+
+/-- The answer to a question: the derivation, if there is one, and what is assumed after it. -/
+structure Answer where
+  derivation? : Option Derivation
+  assumed : Assumed
 
 /-- Why a step has no derivation, for its report: the text's first sentence and the proof it is
 read against, and what failed. -/
@@ -133,11 +197,9 @@ structure CasePreference where
   binderTypes : List Term
   deriving Inhabited
 
-/-- The search's state: the rows tried so far, the log, and what the derivation found so far
-assumes. -/
-structure SearchState where
-  /-- All source-walk unfolding candidates, including proved restatements and goals;
-  given, and never changed by the search. -/
+/-- What a search is given besides its first question, the same throughout. -/
+structure Given where
+  /-- All source-walk unfolding candidates, including proved restatements and goals. -/
   unfoldings : List (Term × Term) := []
   /-- Changes that actually replaced source local types, used for visible case scopes.
   The full list remains available for omitted cases and explicit restatement/goal routes. -/
@@ -148,17 +210,29 @@ structure SearchState where
   operationTypes : List (LatestSelection × Term) := []
   casePreferences : List CasePreference := []
   reasonProjections : List Term := []
+
+/-- The search's state: the rows tried so far, the log, and what the derivation found so far
+assumes. -/
+structure SearchState where
   tried : Nat := 0
   log : Array Logged := #[]
   assumed : Assumed := {}
-  /-- Why the search stopped, if a bound did. -/
-  exhausted? : Option String := none
+  /-- The questions answered so far. An answer that a bound cut short is not among them (`ask`). -/
+  answers : Std.HashMap Question Answer := {}
+  /-- The bound that stopped the search at a question, if one did. -/
+  exhausted? : Option Stop := none
+  /-- The first bound that cut off a list of candidates, at a step that found none among the rest. -/
+  cut? : Option Stop := none
   /-- The deepest step the search found no derivation for, and why. -/
   missed? : Option (Nat × Miss) := none
   /-- With `Bounds.explain`, each step's rows and why each failed, in order. -/
   notes : Array String := #[]
 
-abbrev SearchM := StateM SearchState
+abbrev SearchM := ReaderT Given (StateM SearchState)
+
+/-- Record the bound that cut off a list of candidates, if one did. -/
+def cutAt (stop? : Option Stop) : SearchM Unit :=
+  if stop?.isNone then pure () else modify fun s => { s with cut? := s.cut?.or stop? }
 
 /-- A sentence's form, as a report names it. -/
 def moveKind : Move → String
@@ -170,8 +244,8 @@ def moveKind : Move → String
   | .block .. => "block"
   | .split s => "split." ++ match s with
     | .induction .. => "induction" | .cases .. => "cases" | .simultaneous .. => "simultaneous"
-    | .computed .. => "computed" | .listed .. => "listed" | .statedMotive .. => "statedMotive"
-    | .case .. => "case" | .motiveCase .. => "motiveCase"
+    | .computed .. => "computed" | .listed .. => "listed" | .excludedMiddle .. => "excludedMiddle"
+    | .statedMotive .. => "statedMotive" | .case .. => "case" | .motiveCase .. => "motiveCase"
 
 /-- A case taken, as a note shows it: without the context an unfolding gives. -/
 instance : Repr CaseTaken where
@@ -838,8 +912,9 @@ def motiveCandidates (motives : List Term) (φ : Term) : List Nat :=
   if over.isEmpty then List.range motives.length else over
 
 /-- The disjuncts a text's `In the cases p and q` items name, each by its number among a split's
-`count` branches: candidates in order, the first the one whose statement is the item's own. -/
-def namedCandidates (items : Text) (branches : List Branch) : List (List Nat) :=
+`count` branches: at most `bound` candidates in order, the first the one whose statement is the
+item's own. -/
+def namedCandidates (items : Text) (branches : List Branch) (bound : Nat) : List (List Nat) :=
   let patterns := items.flatMap fun s => match sentenceFrames s with
     | .scope (.named ps) :: _ => ps
     | _ => []
@@ -849,7 +924,7 @@ def namedCandidates (items : Text) (branches : List Branch) : List (List Nat) :=
       | some (.mk _ binds _ _) => binds.any (·.type == p)
       | none => false
     exact ++ (List.range branches.length).filter (!exact.contains ·)
-  boundedProduct 64 (patterns.map choose)
+  boundedProduct bound (patterns.map choose)
 
 /-- Apply the supplied source-walk candidates at the named places. Visible source scopes
 use only actual local type changes; omitted cases may use proved simplifications too.
@@ -900,18 +975,29 @@ def withUnfoldedContexts (mode : PremiseMode) (Γ : Context) (items : Text)
     t :: withUnfoldedContexts mode Γ items places? unfoldings localTypeUnfoldings branches taken
   | _, taken => taken
 
-/-- The rows of a split step, each with its branches' assignments; for a case analysis whose
-unfolding is left to each case (`caseUnfolding`), each case's context with it made, from the
-walk's `unfoldings`. -/
-def caseRows (Γ : Context) (text : Text) (proof : Skeleton) (bound : Nat)
+/-- The rows of a proposition's cases, the goal of each case the proof omits closed by what the
+case supposes, or not. -/
+def propositionRows (branches : List Branch) (named : List Nat) : List Row :=
+  [.propositionCases (branches.map fun _ => false) named,
+    .propositionCases (branches.map fun _ => true) named]
+
+/-- The rows of a split step, each with its branches' assignments, and the bound that left some out;
+for a case analysis whose unfolding is left to each case (`caseUnfolding`), each case's context with
+it made, from the walk's `unfoldings`. -/
+def caseRows (Γ : Context) (text : Text) (proof : Skeleton) (bounds : Bounds)
     (unfoldings : List (Term × Term)) (preferences : List CasePreference := [])
-    (localTypeUnfoldings : List (Term × Term) := unfoldings) : List Row :=
+    (localTypeUnfoldings : List (Term × Term) := unfoldings) : List Row × Option Stop :=
   match text, branchesOf proof with
   | s :: items, some branches =>
+    let taken (mode : PremiseMode) : List (List CaseTaken) × Option Stop :=
+      let (taken, more) := within bounds.assignments (assignments mode items branches · {} preferences)
+      (taken, if more then some .assignments else none)
+    let (named, moreNamed) := within bounds.namings (namedCandidates items branches)
+    let namedStop := if moreNamed then some .namings else none
     match sentenceMove s with
     | .split (.cases ..) =>
-      let cases := assignments .equation items branches bound {} preferences
-      let inversions := assignments .inversion items branches bound {} preferences
+      let (cases, casesStop) := taken .equation
+      let (inversions, inversionsStop) := taken .inversion
       let (cases, inversions) := match sentenceReasons s, proof with
         | [.unfolding _ places?], .unfolding _ _ [] [] (.split _ _ _ erased _) =>
           (cases.map (withUnfoldedContexts .equation (Γ.erase erased) items places? unfoldings
@@ -956,23 +1042,24 @@ def caseRows (Γ : Context) (text : Text) (proof : Skeleton) (bound : Nat)
                   else none
           goals ++ hypotheses ++ transported ++ unused
         | _ => []) |>.eraseDups
-      cases.flatMap (fun taken => changes.map (fun change => Row.cases taken change)) ++
+      (cases.flatMap (fun taken => changes.map (fun change => Row.cases taken change)) ++
         inversions.flatMap (fun taken => changes.map (fun change => Row.inversion taken change)) ++
-        (namedCandidates items branches).flatMap fun named =>
-          [.disjunction named, .disjunctionOf named] ++
-            [.propositionCases (branches.map fun _ => false) named,
-              .propositionCases (branches.map fun _ => true) named]
-    | .split (.induction ..) => (assignments .conjuncts items branches bound {} preferences).map .induction
-    | .split (.computed _) => (assignments .whole items branches bound {} preferences).map .computation
+        named.flatMap fun named =>
+          [.disjunction named, .disjunctionOf named] ++ propositionRows branches named,
+        casesStop.or (inversionsStop.or namedStop))
+    | .split (.excludedMiddle ..) => (named.flatMap (propositionRows branches), namedStop)
+    | .split (.induction ..) => let (taken, stop) := taken .conjuncts; (taken.map .induction, stop)
+    | .split (.computed _) => let (taken, stop) := taken .whole; (taken.map .computation, stop)
     | .split (.simultaneous _ claims) =>
-      let claimed := boundedProduct 64 (claims.map fun (_, φ) => motiveCandidates (motivesOf proof) φ)
-      let taken := assignments .conjuncts items branches bound {} preferences
-      claimed.flatMap fun c => taken.flatMap fun t => [.simultaneous c t, .simultaneousParts c t]
+      let (claimed, moreClaimed) := within bounds.namings
+        (boundedProduct · (claims.map fun (_, φ) => motiveCandidates (motivesOf proof) φ))
+      let (taken, stop) := taken .conjuncts
+      (claimed.flatMap fun c => taken.flatMap fun t => [.simultaneous c t, .simultaneousParts c t],
+        stop.or (if moreClaimed then some .namings else none))
     | .split (.listed ..) =>
-      (namedCandidates items branches).flatMap fun named =>
-        [.disjunction named, .disjunctionOf named]
-    | _ => []
-  | _, _ => []
+      (named.flatMap fun named => [.disjunction named, .disjunctionOf named], namedStop)
+    | _ => ([], none)
+  | _, _ => ([], none)
 
 /-- Actual disjunction continuations, in their original order, with source-derived unfolding
 contexts. The checker independently validates both the view and every preserved proof. -/
@@ -1001,57 +1088,68 @@ def disjunctionRows (Γ : Context) (G : Term) (text : Text) (proof : Skeleton)
 
 /-- Follow the claim's conjunctions and binders when seeking a `By definition` witness.
 The existing search bounds limit depth and candidates; no fixed shallow template excludes a
-nested claim. Failed independent claims prune each subtree before combinations are formed. -/
-def definitionWitnesses (bounds : Bounds) : Nat → Context → Term → List ByDefinitionWitness
+nested claim. Failed independent claims prune each subtree before combinations are formed.
+Beside the witnesses, whether a bound left some out. -/
+def definitionWitnesses (bounds : Bounds) : Nat → Context → Term → List ByDefinitionWitness × Bool
   | depth, Γ, claim => Id.run do
     let direct := [.truth, .equation, .equivalence] ++ (List.range Γ.length).map .fact
-    let structured := match depth, claim with
+    let (structured, more) := match depth, claim with
       | d + 1, .app (.app (.ref (.const `And)) a) b => Id.run do
-        let left := definitionWitnesses bounds d Γ a
-        let right := definitionWitnesses bounds d Γ b
+        let (left, moreLeft) := definitionWitnesses bounds d Γ a
+        let (right, moreRight) := definitionWitnesses bounds d Γ b
         let mut combined : List ByDefinitionWitness := []
         for first in left do
           for second in right do
             if combined.length >= bounds.reasonCombinations then break
             combined := .conjunction first second :: combined
           if combined.length >= bounds.reasonCombinations then break
-        return combined.reverse
+        return (combined.reverse,
+          moreLeft || moreRight || left.length * right.length > bounds.reasonCombinations)
       | d + 1, .pi _ type body =>
         let inner := body.instantiate (.ref (.fvar Γ.next))
-        let values := definitionWitnesses bounds d (Γ.bound .anonymous type) inner
-        let facts := definitionWitnesses bounds d (Γ.fact .anonymous type) inner
-        values.map .everyValue ++ facts.map .underHypothesis
-      | _, _ => []
-    return ((structured ++ direct).filter fun witness =>
-      (bounds.cost (byDefinitionCheck Γ claim witness)).isSome).take bounds.reasonCombinations
+        let (values, moreValues) := definitionWitnesses bounds d (Γ.bound .anonymous type) inner
+        let (facts, moreFacts) := definitionWitnesses bounds d (Γ.fact .anonymous type) inner
+        (values.map .everyValue ++ facts.map .underHypothesis, moreValues || moreFacts)
+      | _, _ => ([], false)
+    let accepted := (structured ++ direct).filter fun witness =>
+      (bounds.cost (byDefinitionCheck Γ claim witness)).isSome
+    let (accepted, cut) := within bounds.reasonCombinations (accepted.take ·)
+    return (accepted, more || cut)
 
-/-- The witnesses to try for one reason, in order; facts name an actual context entry and part. -/
+/-- The witnesses to try for one reason, in order, and whether a bound left some out; facts name an
+actual context entry and part. -/
 def reasonCandidates (bounds : Bounds) (Γ : Context) (claim : Term)
-    (projections : List Term := []) : Reason → List ReasonWitness
-  | .word .recall => .none :: (List.range Γ.length).map .recall
-  | .word .restatement => [.none, .restatement false, .restatement true]
-  | .word .definition => .none :: (definitionWitnesses bounds bounds.depth Γ claim).map .definition
-  | .fact _ => projections.map .factProjection ++
+    (projections : List Term := []) : Reason → List ReasonWitness × Bool
+  | .word .recall => (.none :: (List.range Γ.length).map .recall, false)
+  | .word .restatement => ([.none, .restatement false, .restatement true], false)
+  | .word .definition =>
+    let (witnesses, more) := definitionWitnesses bounds bounds.depth Γ claim
+    (.none :: witnesses.map .definition, more)
+  | .fact _ => (projections.map .factProjection ++
     (List.range Γ.length).flatMap fun i =>
-      (List.range ((Γ[i]?).map (·.type.parts.length) |>.getD 0)).map (.fact i ·)
-  | _ => [.none]
+      (List.range ((Γ[i]?).map (·.type.parts.length) |>.getD 0)).map (.fact i ·), false)
+  | _ => ([.none], false)
 
 /-- The witnesses of an obligation's reasons: the combination the checker accepts with the
-fewest trusted claims, the first in order among equals, within `bound` combinations. -/
+fewest trusted claims, the first in order among equals, within `bound` combinations; and whether
+there are more. -/
 def reasonWitnesses (sig : Signature) (aux : Auxiliaries) (bounds : Bounds)
     (group : Option InductionGroup) (o : Obligated) (projections : List Term := []) :
-    Option (List ReasonWitness) := Id.run do
-  let combos := o.reasons.foldr (fun r acc =>
-    (reasonCandidates bounds o.ctx o.statement projections r).flatMap fun w => acc.map (w :: ·)) [[]]
+    Option (List ReasonWitness) × Bool := Id.run do
+  let candidates := o.reasons.map (reasonCandidates bounds o.ctx o.statement projections)
+  let combos := candidates.foldr (fun (witnesses, _) acc =>
+    witnesses.flatMap fun w => acc.map (w :: ·)) [[]]
+  let (combos, more) := within bounds.reasonCombinations (combos.take ·)
+  let more := more || candidates.any (·.2)
   let mut best : Option (Nat × List ReasonWitness) := none
-  for ws in combos.take bounds.reasonCombinations do
+  for ws in combos do
     match bounds.cost (reasonsCheck sig aux (group := group) o.ctx (o.argument?.getD o.ctx) o.statement o.proof
         (o.reasons.any Reason.cites) o.reasons ws) with
     | some c =>
-      if c == 0 then return some ws
+      if c == 0 then return (some ws, more)
       if best.all (c < ·.1) then best := some (c, ws)
     | none => pure ()
-  return best.map (·.2)
+  return (best.map (·.2), more)
 
 /-! ## The search -/
 
@@ -1162,12 +1260,30 @@ def withReplayBody (row : Row) (body : Text) : Row :=
 
 mutual
 
+/-- The answer to a question, searched for once: what `find` answered when it was first asked, or
+what `find` answers now. Where a sentence can be read in several ways, each asks for the same rest of
+the proof. -/
+partial def ask (sig : Signature) (aux : Auxiliaries) (bounds : Bounds) (R : Replayable)
+    (Γ : Context) (G : Term) (text : Text) (proof : Skeleton) (path scope : ProofPath) :
+    SearchM (Option Derivation) := do
+  let question : Question :=
+    { path, scope, replayable := R, context := Γ, goal := G, text, proof, assumed := (← get).assumed }
+  if let some answer := (← get).answers[question]? then
+    note bounds path.length fun _ => "asked before, and answered so"
+    modify fun s => { s with assumed := answer.assumed }
+    return answer.derivation?
+  let derivation? ← find sig aux bounds R Γ G text proof path scope
+  modify fun s => if s.exhausted?.isSome then s else
+    { s with answers := s.answers.insert question { derivation?, assumed := s.assumed } }
+  return derivation?
+
 /-- A derivation for `text` against `proof` at `Γ` and `G`, found within the bounds, or none. -/
-partial def find (sig : Signature) (aux : Auxiliaries) (bounds : Bounds) (depth : Nat)
-    (R : Replayable) (Γ : Context) (G : Term) (text : Text) (proof : Skeleton)
-    (path : ProofPath := []) (scope : ProofPath := []) : SearchM (Option Derivation) := do
+partial def find (sig : Signature) (aux : Auxiliaries) (bounds : Bounds) (R : Replayable)
+    (Γ : Context) (G : Term) (text : Text) (proof : Skeleton) (path : ProofPath := [])
+    (scope : ProofPath := []) : SearchM (Option Derivation) := do
+  let depth := path.length
   if depth > bounds.depth then
-    modify fun s => { s with exhausted? := some "the depth bound" }
+    modify fun s => { s with exhausted? := some .depth }
     return none
   -- A claim under binders proved by one leaf is read under them; every row that reads such a
   -- claim reads its proof there, or hands the node on unchanged to a continuation that does.
@@ -1175,13 +1291,13 @@ partial def find (sig : Signature) (aux : Auxiliaries) (bounds : Bounds) (depth 
   let proof := (reading?.map (·.apply proof)).getD proof
   if let some r := reading? then
     modify fun s => { s with assumed.readings := s.assumed.readings.push r }
-  let unfoldings := (← get).unfoldings
-  let localTypeUnfoldings := (← get).localTypeUnfoldings
-  let beforeCaseUnfoldings := (← get).beforeCaseUnfoldings
+  let { unfoldings, localTypeUnfoldings, beforeCaseUnfoldings, operationTypes, casePreferences, .. } ←
+    read
   -- The unfolding is of the goal the proof records, the goal in force up to conversion.
   let before := match text.head?, proof with
-    | some (.mk [] none [.unfolding _ places?] (.split (.cases ..)) []),
+    | some (.mk [] none [.unfolding _ places?] (.split split) []),
         .unfolding recorded unfolded [] [] body =>
+      if !split.followsUnfolding then [] else
       let actual := unfoldedContext Γ places? beforeCaseUnfoldings
       let before := if contextPlacesChange Γ actual recorded unfolded places? then
           [.unfoldingBeforeView actual] else []
@@ -1189,8 +1305,9 @@ partial def find (sig : Signature) (aux : Auxiliaries) (bounds : Bounds) (depth 
           [.obtainDeferred] else []
       before ++ deferred
     | _, _ => []
-  let ordinary := rowCandidates Γ text (some proof) (← get).operationTypes ++
-    caseRows Γ text proof bounds.assignments unfoldings (← get).casePreferences localTypeUnfoldings
+  let (caseRows, casesCut?) :=
+    caseRows Γ text proof bounds unfoldings casePreferences localTypeUnfoldings
+  let ordinary := rowCandidates Γ text (some proof) operationTypes ++ caseRows
   let rows := witnessBoundRows G text proof ++ ordinary ++
     disjunctionRows Γ G text proof ordinary localTypeUnfoldings ++ before
   let rows := rows.flatMap fun row =>
@@ -1210,7 +1327,7 @@ partial def find (sig : Signature) (aux : Auxiliaries) (bounds : Bounds) (depth 
     pending := pending.tail!
     let checks := rowChecks row
     if (← get).tried + checks > bounds.rows then
-      modify fun s => { s with exhausted? := some "the row bound" }
+      modify fun s => { s with exhausted? := some .rows }
       break
     modify fun s => { s with tried := s.tried + checks }
     let some (step, premises) := checkRow sig aux R Γ G text proof row | continue
@@ -1231,7 +1348,7 @@ partial def find (sig : Signature) (aux : Auxiliaries) (bounds : Bounds) (depth 
       missed depth (miss.at text.head?)
       modify fun s => { s with assumed := saved }
       continue
-    match ← stepDerivation sig aux bounds depth R text.head? step path scope (branchesScoped row) with
+    match ← stepDerivation sig aux bounds R text.head? step path scope (branchesScoped row) with
     | some (blocks, reasons, continuations, inner) =>
       let actualAssumed := (← get).assumed
       let actualRow := if branchesScoped row then
@@ -1252,7 +1369,9 @@ partial def find (sig : Signature) (aux : Auxiliaries) (bounds : Bounds) (depth 
     | none => modify fun s => { s with assumed := saved }
   if let some (_, _, assumed) := best then modify fun s => { s with assumed }
   unless read do missed depth (unreadMiss aux Γ G text.head? proof)
-  if best.isNone then note bounds depth fun _ => "none"
+  if best.isNone then
+    note bounds depth fun _ => "none"
+    cutAt casesCut?
   let bestRow? : Option Row := best.map fun
     | (_, .step row _ _ _, _) => row
   let entry : Logged := { depth, row? := bestRow?, tried := (← get).tried - start }
@@ -1261,10 +1380,11 @@ partial def find (sig : Signature) (aux : Auxiliaries) (bounds : Bounds) (depth 
 
 /-- For a step a row accepted: each obligation's block's derivation and reasons' witnesses, and
 each continuation's derivation, with the trusted claims they need; or none. -/
-partial def stepDerivation (sig : Signature) (aux : Auxiliaries) (bounds : Bounds) (depth : Nat)
+partial def stepDerivation (sig : Signature) (aux : Auxiliaries) (bounds : Bounds)
     (R : Replayable) (sentence? : Option Sentence) (s : Step) (path scope : ProofPath)
     (branches : Bool) : SearchM (Option (List (Option Derivation) × List (List ReasonWitness) × List Derivation ×
       Nat)) := do
+  let depth := path.length
   let mut blocks := #[]
   let mut reasons := #[]
   let mut claims := 0
@@ -1290,12 +1410,14 @@ partial def stepDerivation (sig : Signature) (aux : Auxiliaries) (bounds : Bound
       return none
     match o.discharge? with
     | some (.block body) =>
-      match ← find sig aux bounds (depth + 1) (R.block s) o.ctx o.statement body o.proof
+      match ← ask sig aux bounds (R.block s) o.ctx o.statement body o.proof
           (path ++ [.obligation i]) scope with
       | some d => blocks := blocks.push (some d)
       | none => return none
     | _ => blocks := blocks.push none
-    match reasonWitnesses sig aux bounds R.inductionGroup? o (← get).reasonProjections with
+    let (witnesses?, more) :=
+      reasonWitnesses sig aux bounds R.inductionGroup? o (← read).reasonProjections
+    match witnesses? with
     | some ws =>
       reasons := reasons.push ws
       claims := claims + ((bounds.cost (reasonsCheck sig aux (group := R.inductionGroup?) o.ctx (o.argument?.getD o.ctx) o.statement
@@ -1307,6 +1429,7 @@ partial def stepDerivation (sig : Signature) (aux : Auxiliaries) (bounds : Bound
       let m := Miss.reasons sentence? o.reasons unmet
       note bounds depth fun _ => s!"  {m.describe}"
       missed depth m
+      cutAt (if more then some .reasons else none)
       return none
   unless s.uses.all (fun u => u.1.uses aux (.fvar u.2)) do
     note bounds depth fun _ => "  the rest does not use what the step adds"
@@ -1316,7 +1439,7 @@ partial def stepDerivation (sig : Signature) (aux : Auxiliaries) (bounds : Bound
   let mut continuations := #[]
   for (c, i) in s.continuations.zipIdx do
     let next := path ++ [.continuation i]
-    match ← find sig aux bounds (depth + 1) (R.into s c) c.ctx c.goal c.text c.proof next
+    match ← ask sig aux bounds (R.into s c) c.ctx c.goal c.text c.proof next
         (if branches || c.place == .replay then next else scope) with
     | some d => continuations := continuations.push d
     | none => return none
@@ -1325,13 +1448,13 @@ partial def stepDerivation (sig : Signature) (aux : Auxiliaries) (bounds : Bound
 end
 
 /-- What the search found for a proof: the derivation, if any, the leaves of its written
-justifications by number, the leaves it read under a claim's binders, why it stopped if a bound
-did, and its log. -/
+justifications by number, the leaves it read under a claim's binders, the bound that left something
+untried where there is no derivation, and its log. -/
 structure Found where
   derivation? : Option Derivation
   leaves : Std.HashMap Nat Term
   readings : Array UnderReading
-  exhausted? : Option String
+  stopped? : Option Stop
   missed? : Option (Nat × Miss)
   tried : Nat
   log : Array Logged
@@ -1344,12 +1467,13 @@ def search (sig : Signature) (aux : Auxiliaries) (Γ : Context) (G : Term) (text
     (casePreferences : List CasePreference := []) (reasonProjections : List Term := [])
     (beforeCaseUnfoldings : List (Term × Term) := [])
     (localTypeUnfoldings : List (Term × Term) := unfoldings) : Found :=
-  let (d?, s) := (find sig aux bounds 0 {} Γ G text proof).run
+  let given : Given :=
     { unfoldings, localTypeUnfoldings, beforeCaseUnfoldings, operationTypes, casePreferences,
-      reasonProjections,
-      tried := bounds.rowsUsed }
+      reasonProjections }
+  let (d?, s) := (find sig aux bounds {} Γ G text proof).run given |>.run
+    { tried := bounds.rowsUsed }
   { derivation? := d?, leaves := s.assumed.leaves, readings := s.assumed.readings,
-    exhausted? := s.exhausted?, missed? := s.missed?, tried := s.tried, log := s.log,
-    notes := s.notes }
+    stopped? := if d?.isSome then none else s.exhausted?.or s.cut?
+    missed? := s.missed?, tried := s.tried, log := s.log, notes := s.notes }
 
 end Arta.Certify.Search

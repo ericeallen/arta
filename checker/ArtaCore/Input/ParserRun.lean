@@ -41,10 +41,10 @@ def manuscriptFailure (source stage : String) (error : Exception) : IO (List (St
     let map := FileMap.ofString source
     return json% {"line": $((map.toPosition first).line), "endLine": $((map.toPosition last).line)}
   let message := error.toMessageData
-  let limit := Arta.ResourceLimit.ofMessage? message
+  let unanswered := Arta.Unanswered.ofMessage? message
   return [("failedStage", toJson stage), ("error", toJson (← message.toString)),
-    ("unsupported", toJson (limit.isNone && message.hasTag (· == `arta.unsupported))), ("span", span),
-    ("resourceLimit", toJson limit)]
+    ("unsupported", toJson (unanswered.isNone && message.hasTag (· == ArtaCore.unsupportedTag))), ("span", span),
+    ("unanswered", toJson unanswered)]
 
 private def progress (message : String) : TermElabM Unit := do
   let stream ← IO.getStderr
@@ -138,7 +138,8 @@ private partial def productionJustification : Justification → Justification
   | other => other
 end
 
-def checkParserExample (name : String) (input : ReleaseInput := .published) : TermElabM Unit := do
+/-- Check one manuscript and return the parse that was accepted. A refused manuscript throws. -/
+def checkParserExample (name : String) (input : ReleaseInput := .published) : TermElabM ParsedProof := do
   -- The hand-built trees' hypothesis labels are not given to the text: a proof
   -- names only what its heading declares or its section declares.
   let some (target, handBuilt, keep, _) := selection name | throwError "unknown proof"
@@ -160,7 +161,7 @@ def checkParserExample (name : String) (input : ReleaseInput := .published) : Te
       -- once the heading has passed the interface's kind screen.
       let ctx ← try sourceInterface.headingTelescope (← parseStatement source scope.closure) (← getLCtx) scope
         catch error =>
-          Arta.ResourceLimit.rethrow error
+          Arta.Unanswered.rethrow error
           getLCtx
       withLCtx ctx #[] <| withNewLocalInstances
           (ctx.foldl (init := #[]) fun xs d => xs.push d.toExpr) 0 do
@@ -169,10 +170,9 @@ def checkParserExample (name : String) (input : ReleaseInput := .published) : Te
         let parsed ← sourceInterface.parseProof source goal scope
         let checkedInterface ← sourceInterface.checkInductions parsed.inductions
         checkedInterface.assertSubsetOf sourceInterface
-        -- The bundle directory need not be the Lean declaration's name.
-        unless parsed.theoremName.toString == target.getString! do throwError "parsed theorem name differs"
         addFields report [("parsed", toJson true), ("topLevelSentences", toJson parsed.sentenceCount)]
         checkpoint record report "heading"
+        parsed.verifyFirstLine scope
         checkedInterface.verifyHeading parsed.statement ctx goal scope
         addFields report [("headingChecked", toJson true)]
         if input.isPublished then
@@ -183,7 +183,7 @@ def checkParserExample (name : String) (input : ReleaseInput := .published) : Te
             checkedInterface.verifyHeading (← parseStatement changedHeading scope.closure) ctx goal scope
             pure none
           catch error =>
-            Arta.ResourceLimit.rethrow error
+            Arta.Unanswered.rethrow error
             pure (some (← error.toMessageData.toString))
           let some headingFailure := headingFailure | throwError "changed theorem heading was accepted"
           unless (headingFailure.splitOn "parsed heading differs").length > 1 do
@@ -223,7 +223,8 @@ def checkParserExample (name : String) (input : ReleaseInput := .published) : Te
           let proof ← sourceInterface.checkedProof ctx parsed read.judgments scope
           let (_, checked) ← c.check proof goal info.type acceptedValue
           unless input.isPublished do
-            Observation.observe target info.levelParams checkedInterface.results parsed checked goal
+            Observation.observe target info.levelParams checkedInterface.results
+              checkedInterface.readFormula parsed checked goal
           addFields report [("coreChecked", toJson true), ("leaves", toJson leaves.size),
             ("kernelCalls", toJson checked.kernelCalls)]
           addFields report [("surfaceChecked", toJson true)]
@@ -256,9 +257,9 @@ def checkParserExample (name : String) (input : ReleaseInput := .published) : Te
           match original with
           | .error failure => throw failure
           | .ok _ => checkpoint record report "complete"
-          return
+          return parsed
         if let .error ex := original then
-          Arta.ResourceLimit.rethrow ex
+          Arta.Unanswered.rethrow ex
           let failure ← ex.toMessageData.toString
           addFields report [("originalRejected", toJson true), ("originalError", toJson failure),
             ("originalFailedStage", toJson (← report.get).stage)]
@@ -268,7 +269,7 @@ def checkParserExample (name : String) (input : ReleaseInput := .published) : Te
             discard <| sourceInterface.checkedProof ctx parsed measurements.judgments scope
             pure "no additional surface failure"
           catch error =>
-            Arta.ResourceLimit.rethrow error
+            Arta.Unanswered.rethrow error
             pure (← error.toMessageData.toString)
           addFields report [("surfaceDiagnosticOnProducedTerm", toJson diagnostic)]
         checkpoint record report "mutation control"
@@ -280,7 +281,7 @@ def checkParserExample (name : String) (input : ReleaseInput := .published) : Te
           checkChangedSource changed
           pure none
         catch error =>
-          Arta.ResourceLimit.rethrow error
+          Arta.Unanswered.rethrow error
           pure (some (← error.toMessageData.toString))
         let some failure := failure | throwError "meaningful byte mutation was accepted"
         unless expected.isEmpty || (failure.splitOn expected).length > 1 do
@@ -307,7 +308,7 @@ def checkParserExample (name : String) (input : ReleaseInput := .published) : Te
             checkChangedSource unusedCitation
             pure none
           catch error =>
-            Arta.ResourceLimit.rethrow error
+            Arta.Unanswered.rethrow error
             pure (some (← error.toMessageData.toString))
           let some unusedFailure := unusedFailure
             | throwError "chain accepted a leading citation used nowhere in its block"
@@ -322,19 +323,14 @@ def checkParserExample (name : String) (input : ReleaseInput := .published) : Te
           c.fuzz sourceInterface name proof goal info.type acceptedValue parsed scope
           progress s!"PARSER {name}: original checked; {differences} literal tree differences; mutation refused"
           checkpoint record report "complete"
+          return parsed
         | .error ex =>
           let failure ← ex.toMessageData.toString
           checkpoint record report "independent core/surface check"
           throwError "original published text was rejected: {failure}") fun error => do
     let current ← report.get
     writeManuscriptRecord record (current.fields ++ (← manuscriptFailure source current.stage error))
-    Arta.ResourceLimit.rethrow error
+    Arta.Unanswered.rethrow error
     throwError "PARSER {name} failed during {current.stage}: {← error.toMessageData.toString}"
-
-elab "#core_parse_check " name:str : command => do
-  liftTermElabM do
-    withTheReader Core.Context (fun ctx => { ctx with currNamespace := `Corpus.Axler }) do
-      IO.FS.createDirAll ".cache/prototype/parser"
-      checkParserExample name.getString
 
 end ArtaCore.Input

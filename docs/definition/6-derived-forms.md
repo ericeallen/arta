@@ -7,8 +7,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 *Normative. The translations below are written by hand. The private metatheory at this edition's
 pin, 59b079d45, has no surface syntax from which to print them. Each was checked against
-Arta Lean's text reader at private commit 31dd5d414, and the footnotes record most of the
-differences found so far.*
+Arta Lean's text reader at private commit 31dd5d414, and the footnotes record nearly all
+the differences found so far.*
 
 A book is written in surface sentences, and the core of Chapter 5 has ten. This chapter defines
 the surface by translation, following the *Haskell 2010 Report* and Appendix A of *The Definition
@@ -53,17 +53,18 @@ translation:
   formula is an equation in weak-head normal form.[^equation]
 
 **Renaming.** Cases binds each arm's fields and hypotheses, and copies of the generalized entries,
-under names fresh for Γ (Chapter 3, Fresh names), but a text reuses names, as in `Case n + 1`
-after `We use induction on n`. Here those names are hidden, and σ exchanges each with the name the
-text gives its entry, if any: for a field or hypothesis the name [Chapter 6, §6.12](#612-cases-and-induction) gives it, and for a copy
-that of the entry copied. σ renames every local name: in an entry's name, type, value and
+under names fresh for Γ (Chapter 3, Fresh names), but a text may give a field the name of the arm's
+target, as in `Case n + 1` after `We use induction on n`. Here those names are hidden, and σ
+exchanges each with the name the text gives its entry, if any: for a field or hypothesis the name
+[Chapter 6, §6.12](#612-cases-and-induction) gives it, and for a copy that of the entry copied. σ
+renames every local name: in an entry's name, type, value and
 equation mark; in host terms, supplied inputs included; and in a core proof's binders, labels,
 reasons, heads, and the targets and for-lists of Cases. For the arm's context Γ′ and goal G′, the
 arm's block translates to p′ in σ(Γ′) at σ(G′), and σ(Γ′) ⊢ p′ ⇐ σ(G′) ⇝ e′ must hold, which
 reads each written input by Rd-written, in its own context and mode and at its expected type. The
 arm's proof is σ(p′), in which a written input that this derivation reads as e becomes ⌈σ(e)⌉. An
 entry whose name the arm reuses is out of reach by that name there, though `this` and ‹φ› may
-still reach it. The names an arm gives must be distinct.[^renaming]
+still reach it. The names an arm gives must be distinct, and no other name in scope is among them.
 
 **Kept facts.** A fact the text introduces by its own choice, such as a case's supposition or a
 choice's property, must be used by the rest of the proof. Arta Lean's private specification at
@@ -292,11 +293,12 @@ a membership gives a collection, and the goal decides how the variable is introd
 | Let x ∈ S  s̄ | let x : ⌈↥S⌉ · ⟦s̄⟧ |
 | Let x  s̄ | let x : ⌈A⌉ · ⟦s̄⟧ |
 | Let B₁ and … and Bₖ  s̄ | ⟦Let B₁  …  Let Bₖ  s̄⟧ |
-| Let B be such that φ  s̄ | ⟦Let B  Suppose φ  s̄⟧ |
+| Let B [be] such that φ  s̄ | ⟦Let B  Suppose φ  s̄⟧ |
 
 **Side conditions.**
 
-1. In the first row n ≥ 1 and in the second n ≥ 2, and the names of a sentence are distinct.[^let-forms]
+1. In the first row n ≥ 1 and in the second n ≥ 2. The names of a sentence are distinct, and none of
+   them is in scope ([Chapter 3, §3.2](3-abstract-syntax.md#32-proofs), Fresh names).[^let-forms]
 2. The third row applies when S reads as a type, that is, when its reading has a type whose
    weak-head normal form is a sort.[^carrier]
 3. The fourth row applies when whnf(G) = Π y : A · B, and the weak-head normal form of B with y
@@ -310,7 +312,7 @@ a membership gives a collection, and the goal decides how the variable is introd
 5. The sixth row applies when whnf(G) = Π y : A · B.
 6. In the seventh row k ≥ 2 and each Bᵢ is a binder group of one of the forms above.[^groups] In
    the last row B is one such group, and the Suppose takes only the second row of
-   [Chapter 6, §6.10](#610-suppositions).[^suchthat]
+   [Chapter 6, §6.10](#610-suppositions).
 7. Each Let in the result is checked by the core rule Let, which requires the domain to be data,
    x to be fresh, and the domain to be convertible with the domain the goal exposes.[^baseline]
 
@@ -400,7 +402,7 @@ Cases on propositions apply Or.elim, and an induction applies its variable's pri
 
 | Surface form | Core equivalent |
 |---|---|
-| L W We consider the cases of φ  Case ψ₁ {p̄₁}  Case ψ₂ {p̄₂} | cases [] for [] via Or.elim [ψ₁, ψ₂] (reason R, side ⌈Classical.em F⌉) {inl [k₁] · keep k₁ as h₁ · ⟦p̄₁⟧, inr [k₂] · keep k₂ as h₂ · ⟦p̄₂⟧} |
+| L W We consider the cases ψ₁ and ψ₂  Case ψ₁ {p̄₁}  Case ψ₂ {p̄₂} | cases [] for [] via Or.elim [ψ₁, ψ₂] (reason R, side ⌈Classical.em F₁⌉) {inl [k₁] · keep k₁ as h₁ · ⟦p̄₁⟧, inr [k₂] · keep k₂ as h₂ · ⟦p̄₂⟧} |
 | L W We consider the cases ψ₁ and ψ₂ := j  Case ψ₁ {p̄₁}  Case ψ₂ {p̄₂} | cases [] for [] via Or.elim [ψ₁, ψ₂] (reason R, side j) {inl [k₁] · keep k₁ as h₁ · ⟦p̄₁⟧, inr [k₂] · keep k₂ as h₂ · ⟦p̄₂⟧} |
 | L W We consider the cases ψ₁, …, and ψₙ := j  Case ψ₁ {p̄₁}  …  Case ψₙ {p̄ₙ} | cases [] for [] via Or.elim [ψ₁, ⌈Ψ₂ ∨ ⋯ ∨ Ψₙ⌉] (reason R, side j) {inl [k₁] · keep k₁ as h₁ · ⟦p̄₁⟧, inr [k] · ⟦We consider the cases ψ₂, …, and ψₙ := ⌈k⌉  Case ψ₂ {p̄₂}  …  Case ψₙ {p̄ₙ}⟧} |
 | Q  In each case, {p̄} | ⟦Q  Case ψ₁ {p̄}  …  Case ψₙ {p̄}⟧ |
@@ -414,10 +416,14 @@ Cases on propositions apply Or.elim, and an induction applies its variable's pri
 1. L, W and R are as in [Chapter 6, §6.3](#63-claims). A case analysis ends its block, with one arm for each case; its
    arms' suppositions are kept, hᵢ is the name a naming clause on arm i's heading gives or else
    hidden, and k₁, …, kₙ and k are hidden.[^cases]
-2. In the first row F is φ's reading, and the headings are φ and its negation, ¬φ, or a ≠ b when
-   φ is a = b, in either order; ψ₁ is the heading for φ.
-3. In the second and third rows j proves the side premise ψ₁ ∨ ⋯ ∨ ψₙ with the reason R, and each
-   arm's heading is one of the ψᵢ. In the third row n ≥ 3, and Ψᵢ is ψᵢ's reading.
+2. A pair of cases needs no reason when the second is the negation of the first. So the first row
+   applies when F₂ ≡ᵣ ¬F₁, where Fᵢ is ψᵢ's reading. Then ψ₂ is ¬ψ₁, or it denies ψ₁ in other
+   words: a ≠ b for a = b, a ∉ S for a ∈ S, `x is not prime` for `x is prime`. A pair with the
+   negation first, or with a negation that a definition hides, gives its reason as the second row
+   does.
+3. In the second and third rows j proves the side premise ψ₁ ∨ ⋯ ∨ ψₙ with the reason R. In the
+   third row n ≥ 3, and Ψᵢ is ψᵢ's reading. In the first three rows each arm's heading is one of
+   the ψᵢ, and the arms come in any order.
 4. In the fourth row Q is the first sentence of one of the first three rows, without its arms, and
    ψ₁, …, ψₙ are its cases. `In each remaining case, {p̄}` stands for the arms not written.
 5. In the fifth row the targets are distinct variables, which `and` may join. E is the principle
@@ -435,10 +441,10 @@ Cases on propositions apply Or.elim, and an induction applies its variable's pri
 6. The sixth row applies when n is a variable of type ℕ, not a definition; z̄ gives the value and
    its hypothesis hidden names, and in the arm ([Chapter 6, §6.1](#61-conventions)) they bear the names n and ih. In the seventh,
    e′ is e read at ℕ; m is the name written, or else the first of n, m, k, n′, m′ and k′ that no
-   entry of Γ bears, or else a hidden name; hm is h followed by m when the text writes `m =`, and
-   hidden otherwise; and v̄ is the latest variable e′ mentions that is not a definition, a proof or
-   an instance, if there is one, followed by the variables of ȳ not already listed, `, for every
-   v̄` being omitted when v̄ is empty.[^strong]
+   entry of Γ bears and that no value of Γ has below the line, as aₙ has n, or else a hidden name;
+   hm is h followed by m when the text writes `m =`, and hidden otherwise; and v̄ is the latest
+   variable e′ mentions that is not a definition, a proof or an instance, if there is one, followed
+   by the variables of ȳ not already listed, `, for every v̄` being omitted when v̄ is empty.[^strong]
 7. Each induction relies on a premise of Cases (Figure 5.7). When Cases has targets,
    some arm's term uses a hypothesis that E declares. Arta Lean's private specification at
    commit 31dd5d414 describes this requirement under "Dependence." So an induction whose
@@ -496,11 +502,21 @@ for coming releases.
 [^further-forms]: Known nonconformance: Arta Lean's book reader also accepts sentences that no table
     of this chapter has, among them `By h, hence q`, `By h, by k, q`, `By h, we have q`,
     `By hypothesis, q`, `This implies q` without `that`, `Apply f to both sides of h, getting q`,
-    `Unfolding f, we consider the cases of p`, `In the case p,`,
+    `Unfolding f, we consider the cases p and ¬ p`, `In the case p,`,
     `Because p, it suffices to show that q`, `To prove uniqueness, let y ∈ ℕ`, and `Now suppose` for
     `Conversely, suppose`. It also accepts the citations `the definition of x` and
-    `the induction hypothesis for n`, and both readers accept `this equation above`.
-    [Chapter 6, §6.14](#614-forms-not-defined-here) names other such forms.
+    `the induction hypothesis for n`, and both readers accept `this equation above`. The range that
+    it accepts after a claim, `φ for every n ∈ ℕ`, binds n as a quantifier does, for φ and for what
+    the same sentence says to follow from φ.
+    In a proof that conditions are equivalent the book reader accepts `First suppose (a) holds`,
+    `Then (b) holds, proving that (a) implies (b)`, `This completes the proof that (a) implies (b)`
+    and `We have shown that (a) ⇒ (b) ⇒ (a)`. It accepts a number or a capital letter before a
+    sentence, as in `(2.29) We have m = k` and `(A) We have a = c`. Before a sentence that states no
+    fact, such as `It suffices to show that q`, the number names the latest fact. It accepts
+    `In each case, S` in an induction, and `By extensionality, it suffices to show that p`, but no
+    reason after it. And it accepts `We use induction on k, proving P for k = 0, …, n`, where the
+    proof need not use a hypothesis or the result. [Chapter 6, §6.14](#614-forms-not-defined-here)
+    names other such forms.
 
 [^leads]: Known nonconformance: Arta Lean's book reader refuses a lead before `We claim`, `Define`,
     an operation, `This completes the proof`, `For each`, `First suppose`, `We need to show`,
@@ -532,10 +548,6 @@ for coming releases.
     whereas both readers pass over an ordinary definition with its own notation such as
     a ≡ b [ZMOD n] to an earlier equation and refuse it cited by name.
 
-[^renaming]: Known nonconformance: Arta Lean's book reader refuses a case that gives a field the
-    name of another variable in scope, such as `Case (a, b)` after `Let a ∈ ℕ`, or `Case k + 1` in
-    an induction on n after `Let k, n ∈ ℕ`. It accepts the target's own name, as in `Case n + 1`.
-
 [^tactics]: Known nonconformance: Arta Lean's book reader does not accept the bare closer calls κ
     or κ[t₁, …, tₙ] of this table. Instead it accepts Lean `by …` tactic scripts (citation steps
     such as `rw`, `simp […]`, `unfold` and `exact` followed by at most one closing procedure from
@@ -544,8 +556,10 @@ for coming releases.
     Almanac-registered closers such as `linear_combination` and `simpa`), running in Lean's full
     local context without `J-Closer`'s signature and telescope restriction (`Restriction`,
     [Appendix D](D-auxiliary-definitions.md)) or its `usesFacts` and `usesResults` checks
-    ([Chapter 5, §5.4](5-sentences.md#54-justifications-arguments-and-components)). Inside a book,
-    however, closer registration is distinct from book scope: each arithmetic or algebraic
+    ([Chapter 5, §5.4](5-sentences.md#54-justifications-arguments-and-components)). So a fact that a
+    sentence cites can count as used though the claim does not need it: with a ≤ 3 and h : 1 ≤ a
+    among the facts, `By h, a ≤ 4` passes with `by omega`, which reads every fact in scope. Inside a
+    book, however, closer registration is distinct from book scope: each arithmetic or algebraic
     procedure (`ring`, `ring_nf`, `linear_combination`, `norm_num`, `omega`, `linarith`,
     `nlinarith`, `positivity`, `gcongr`, `field_simp`) is accepted only if an imported chunk
     declares it, and no shipped chunk declares `gcongr` or `field_simp`, so books refuse both as
@@ -581,7 +595,8 @@ for coming releases.
     Arta Lean's book reader strips unused local bindings and checks dependency occurrence without
     full βζ credit or context-definition unfolding. Both readers can therefore accept a citation
     that the term mentions without live credit, or diverge from `Credit.Occurs` on definitions
-    unfolded from Γ.
+    unfolded from Γ. The book reader also takes the words of an axiom of a structure in scope for a
+    citation of it, as in `By (multiplicative identity), 1 • v = v`.
 
 [^reason-words]: Known nonconformance: Arta Lean's book reader takes one reason word in a sentence,
     and counts `this`, `the equation above`, `Recall that`, `That is` and `Clearly` among them. So
@@ -593,7 +608,11 @@ for coming releases.
 [^word-claims]: Known nonconformance: in `If p, then q := j` Arta Lean's book reader reads j as a
     proof of q that may use p, and refuses a proof of p → q. The manuscript reader refuses a claim
     that begins with If, For all or There exists, except as a choice, and it accepts
-    `Remark: y = y`, where no word leads the claim.
+    `Remark: y = y`, where no word leads the claim. The book reader refuses `for all`, `for every`
+    and `for each` after ∧, ↔ or ¬ in a claim, as in `Then P 0 ∧ for all n ∈ ℕ, P n`, unless
+    parentheses stand around that part. It also refuses them at the beginning of a claim if a chunk
+    is open that has a sign beginning with `for`, such as `DirichletZeros`. It takes `For every` and
+    `For each` at the beginning of a claim as it takes `For all`.
 
 [^claimforms]: Known nonconformance: Arta Lean's manuscript reader accepts a reason before
     `We claim`, which it checks against the block's proof, except where the claim and the block both
@@ -611,7 +630,8 @@ for coming releases.
     name to appear in a reason, a contradiction's partners, an operation's operand or the `using` of
     `For each`; Arta Lean's book reader enforces visible citation by default under `arta.names`
     (`error`, overridable with `off`), refusing a name that no sentence cites outside justifications
-    and naming clauses.
+    and naming clauses. The book reader also refuses a reason such as `same (g 0)` when g is a
+    variable of the proof and an earlier result is called g too.
 
 [^naming-binders]: Known nonconformance: for the one-binder forms—claims (`We claim`, `We have`,
     `Remark:` claims and chains) and the directions of an equivalence (`First suppose` and
@@ -646,7 +666,10 @@ for coming releases.
     (position decides whether a claim closes the goal); and with `, as desired` or `, completing
     the proof` the book reader also closes a goal by automatically supplying witnesses or
     already-known parts, which this section does not define. Arta Lean's manuscript reader allows
-    a non-closing claim that states the goal.
+    a non-closing claim that states the goal. In `zero_smul` it refuses a last claim that repeats
+    the heading's formula, unless the claim ends `, as desired`. The book reader also lets a last
+    claim say more than the goal: `Then p ∧ q, as desired` closes the goal p. It does so, and
+    supplies witnesses and known parts, also after `, proving that (b) implies (a)`.
 
 [^unused-claims]: Known nonconformance: both readers of Arta Lean drop the remarks that nothing uses
     before they look for what a proof uses. So they refuse a claim, a choice's property or an
@@ -700,7 +723,10 @@ for coming releases.
     a conjunct where no partner is named. It accepts a result as a partner, and a fact such as p → ¬
     q, which it applies to the facts at hand. And it refuses `, a contradiction` when the
     contradiction that it finds does not use the claim, which can happen when the facts before the
-    claim already contradict each other.
+    claim already contradict each other. It takes any term as a partner, so a step can hide there,
+    as in `This contradicts hqr (hpq hp)`. Where no fact negates another, side condition 4 has the
+    inspection closer prove the goal. The book reader has it prove False, so for the goal p → p it
+    refuses `This is a contradiction` after `Suppose p`.
 
 [^desired-result]: Known nonconformance: Arta Lean's book reader refuses this sentence without
     `:= j`, and with `Hence` or `By h,` before it. The manuscript reader accepts all three.
@@ -713,20 +739,31 @@ for coming releases.
     that ψ repeats, which `this` names. It compares after `Recall that` without unfolding, but after
     `By h` it accepts a `Recall that` whose claim no fact states. It accepts `That is` before the
     latest equation with its sides exchanged. After either it refuses a claim that begins with If.
-    And it refuses `h and k show that q`, though it accepts the other three verbs.
+    And it refuses `h and k show that q`, though it accepts the other three verbs. After `Because p`
+    it accepts a j that uses only the conjunction from which p came. And after `Because p,` it
+    passes over `we know that`, so `Because p, we know that q` states a new q.
 
 [^operations]: Known nonconformance: Arta Lean's manuscript reader accepts only
     `Adding t to both sides` of an equation. Arta Lean's book reader accepts all five operations of
     this table, and also extends operations to `Taking` and `Replacing`, and to inequalities where a
     phrase declared with `@[operation]` does so, but not to `Adding t to both sides` of an
-    inequality ([Chapter 6, §6.14](#614-forms-not-defined-here)). It accepts `on the left`, and
-    `Subtracting these two equations`. In the book reader j cannot use the equation that the
-    operation starts from.
+    inequality ([Chapter 6, §6.14](#614-forms-not-defined-here)). It accepts `on the left`,
+    `Adding these two equations`, `Subtracting these two equations` and `Subtracting h from k`, and
+    it gives t • a = t • b for `Multiplying both sides of h by t` where t is a scalar. It takes any
+    term as the equation, a result or a chain of steps such as `(h.trans k)`.
+    It reads `the inequality above` as `the equation above`: after a = b and then a ≤ d,
+    `Adding 1 to both sides of the inequality above` gives a + 1 = b + 1.
+    `Dividing both sides of h by t` needs t ≠ 0 among the facts, since its check for junk values
+    asks for it. In the book reader j cannot use the equation that the operation starts from. The
+    manuscript reader refuses the equation of a definition there, as in
+    `Adding t to both sides of u_def`.
 
 [^let-forms]: Known nonconformance: in a proof Arta Lean's book reader also accepts `Let h` for a
-    hypothesis, `Let n, m` without a domain, `Let x : ℕ ∈ S`, `Let n ∈ ℕ such that φ` without `be`,
-    groups that a comma joins, `Let x : S` for a set S, and `Let x ∈ {y : ℕ | 3 < y}` where the goal
-    is ∀ x : ℕ, 3 < x → φ.
+    hypothesis, `Let n, m` without a domain, `Let x : ℕ ∈ S`, groups that a comma joins,
+    `Let x : S` for a set S, and `Let x ∈ {y : ℕ | 3 < y}` where the goal
+    is ∀ x : ℕ, 3 < x → φ. It also accepts a noun, as in `Let p be a prime`. And in both readers
+    `Let` unfolds a definition of the proof, which [Chapter 5, §5.6](5-sentences.md#56-binders) does
+    not: they accept `Let n : ℕ` after `Let q = (∀ n : ℕ, 0 ≤ n)` and `Take q`.
 
 [^carrier]: Known nonconformance: in the third and fifth rows both readers of Arta Lean read S at
     an expected sort, so the reader inserts any coercion. The core Let reads its domain with no
@@ -736,9 +773,6 @@ for coming releases.
 [^groups]: Known nonconformance: Arta Lean's manuscript reader refuses a proof `Let` of several
     groups, such as `Let m ∈ ℕ and v : Fin m → V`. Arta Lean's book reader accepts multi-group
     proof `Let`.
-
-[^suchthat]: Known nonconformance: Arta Lean's manuscript reader refuses `Let B be such that φ` in
-    a proof. Arta Lean's book reader accepts it.
 
 [^baseline]: Known nonconformance: after a variable introduced alone—`Let x : τ` or `Let x` in both
     readers, and in Arta Lean's book reader also `Let x ∈ S` whenever `S` reads as a type and
@@ -771,9 +805,15 @@ for coming releases.
     extends this table by accepting individually typed witnesses `Choose (x : τ) (y : σ) such that
     φ`, `and`-separated multi-group witnesses `Choose x₁ D₁ and x₂ D₂ such that φ`, untyped
     witnesses `Choose x such that φ` ([Chapter 6, §6.14](#614-forms-not-defined-here)), and other
-    binder predicates or noun phrases in `Choose`. It also accepts `Choose y ∈ S` for a list S,
+    binder predicates or noun phrases in `Choose`, as in `Choose x > t such that φ`, whose t is read
+    before x is bound. It also accepts `Choose y ∈ S` for a list S,
     `Choose x, y ∈ S` for a set S, and `For each k, choose` without `using` or with a domain written
-    for k.
+    for k. In the third row with a set S it keeps the one fact x ∈ S ∧ φ, as this rule does. So φ
+    can stay unused, and ‹φ› finds no fact. Where F is a type, it refuses `‹∃ a ∈ F, φ›` as the
+    justification of `Choose a ∈ F such that φ`, and takes `‹there exists a ∈ F such that φ›`. In
+    the fifth row it does not take the type of y from c, so the author writes a type that only c
+    gives, as in `For each k : ℕ, choose …`. After `Choose x, y ∈ D such that φ` it keeps no fact
+    ∃ y, φ, which the fourth row keeps, so ‹∃ y, φ› finds nothing.
 
 [^each-choice-binder]: Known nonconformance: Arta Lean's manuscript reader keeps the written index
     name y in the pointwise function's domain and property readings (for example, `i` for
@@ -788,11 +828,14 @@ for coming releases.
     accepts the last row (plain multiple witnesses `Take t₁, …, tₙ`), does not accept the
     named-witness syntax `Take x = t` of the sixth row, and extends `Take` beyond this table with
     bounded and justified `Take` (`Take t := j` and `Take t₁, …, tₙ := j`, discharging existential
-    bounds) and unique-existence `Take` for ∃!. After `Take t` for ∃! or a bounded existential the
-    parts of what is left are goals of their own, and it refuses a claim of the whole. It accepts a
-    claim of the whole for a bounded existential whose bound becomes visible only after more than
-    reducible unfolding of the goal, as for `y ∈ {y | ∃ x ∈ U, y = f x}`, or after any unfolding
-    inside the existential.
+    bounds) and unique-existence `Take` for ∃!. After `Take t` for ∃! the parts of what is left are
+    goals of their own, and it refuses a claim of the whole. For a bounded existential it refuses
+    `Take t` without j, and after `Take t := j` it accepts a claim of the whole only if that ends
+    `, as desired`. It refuses `Take`, with or without j, if the goal is a reducible name for a
+    bounded existential. Where the bound becomes visible only after more than reducible unfolding of
+    the goal, as for `y ∈ {y | ∃ x ∈ U, y = f x}`, or after any unfolding inside the existential,
+    `Take t` needs no j and leaves the whole as the goal. It reads `∃ n, 0 < n ∧ p n` as a bounded
+    existential, so `Take 1` needs a reason for 0 < 1, and `∃ x, p x ∧ ∀ y, p y → y = x` as ∃!.
 
 [^cases]: Known nonconformance: Arta Lean's manuscript reader accepts only the first two rows, with
     exactly two arms, and refuses three or more cases, `In each case`, and a naming clause, a
@@ -811,10 +854,19 @@ for coming releases.
     `Case` out of the cases' order; the manuscript reader accepts both. In cases of data and in an
     induction the book reader accepts the arms in any order. The book reader refuses a comma before
     `using`, and accepts a heading that equals its case only by conversion, such as `Case n + 1 ≤ 3`
-    for n < 3. In `We consider the cases of φ` it reduces each `if φ` in an arm's goal, and refuses
-    an arm whose goal this closes or whose supposition an earlier fact refutes. It also accepts
-    `using E` after `We consider the cases of n`, and the cases of a fact p ∧ q. The manuscript
-    reader accepts `¬ a = b` as the heading of the case a ≠ b.
+    for n < 3. In the first row it reduces each `if ψ₁` in an arm's goal and facts, and refuses an
+    arm whose goal this closes or whose supposition an earlier fact refutes. A text without that arm
+    passes. In the second row it reduces none, also where j is Classical.em ψ₁. In cases of data, of
+    a derivation and of a computation, and in an induction, the book reader also accepts a text
+    without an arm for a rule that the values or a fact such as n ≠ 0 rule out, and refuses that
+    arm. It reads a case's constructor by its last name alone, so in an induction on n ∈ ℕ
+    `Case Banana.succ k` is the case of a successor. After `Case a ≠ b` the fact is `¬ a = b`, which
+    ‹a ≠ b› finds too. It also accepts `using E` after `We consider the cases of n`, and the cases
+    of a fact p ∧ q. In the third row it gives the hidden fact k the name h. So in every arm but the
+    first a reason can cite an h that no sentence names, and an h of the text is out of reach. The
+    manuscript reader accepts a heading that equals its case when only reducible definitions are
+    unfolded, such as `Case ¬ a = b` for a ≠ b or `Case 3 > n` for n < 3. Both readers accept a
+    comma before the `and` of the second row, but a pair so written owes its reason.
 
 [^induction]: Known nonconformance: for one target of type ℕ by Nat.recAux or Nat.rec, Arta Lean's
     manuscript reader requires the numeric headings `Case 0` and `Case x + 1`, and names the
@@ -828,15 +880,19 @@ for coming releases.
     collections or properties, which the context must witness and this Definition leaves undefined.
     The book reader refuses these names in a sentence's reason, as in `By ihn`, and asks for
     `the induction hypothesis`. It does not count the index of an indexed type as a target: it
-    accepts an induction on v : Vec n that does not name n, and refuses one on n and v.
+    accepts an induction on v : Vec n that does not name n, and refuses one on n and v. It also
+    accepts an induction on a fact h that is a derivation of an inductive relation, and
+    `for every h` for a fact h. And where `this` repeats a named fact about a target, the induction
+    hypothesis takes only the named one.
 
 [^strong]: Known nonconformance: both readers of Arta Lean use ASCII apostrophes for the further
     names, n', m' and k', rather than the Unicode prime of
     [Chapter 2, §2.2](2-concrete-syntax.md#22-tokens). In strong induction on e the book reader's
     equation is e = m, not m = e, in hm and in the hypothesis. It refuses `By hm` and `By ih`. After
-    `Let c = e` it takes c for the variable. And when e is not a variable, n is in scope and the
-    text names no value, its own certified check refuses the proof. The manuscript reader does as
-    this rule says.
+    `Let c = e` it takes c for the variable. It also refuses strong induction on n when a local
+    definition such as `Let c = n + 1` depends on n. In strong induction on a + b it keeps a fixed,
+    as this rule does, unless the sentence ends `, for every a`. The manuscript reader does as this
+    rule says.
 
 [^no-hypothesis]: Known nonconformance: Arta Lean's book reader accepts an induction by a principle
     that declares no hypothesis, such as one on a `Bool` or an `Option`, or one `using Nat.casesOn`.
@@ -874,7 +930,12 @@ for coming releases.
     `Proof of (mul assoc)`), and a part named by its formula or as `… is well defined`. The book
     reader also accepts labels for a conjunction that the statement does not label,
     `Proof of the base case`, `To prove that q` where q is only a part of the goal or a claim used
-    later, and `To complete the proof that p`.
+    later, and `To complete the proof that p`. It also accepts `Proof of the inductive step`. In a
+    proof divided by labels it reads a label that the statement does not have by its place in the
+    alphabet, so under parts (i) and (ii) `(a)` proves (i). It accepts a label where the statement
+    has no parts, and a later part without its label. In a proof that conditions are equivalent it
+    counts every implication that a fact in scope states: a text may leave that implication out, and
+    is refused if it states one after the conditions are connected.
 
 [^undefined-forms]: Known nonconformance: Arta Lean's manuscript reader refuses all of these forms,
     as this section requires, but for `Similarly, suppose p` and `Similarly, let x ∈ τ`. Both

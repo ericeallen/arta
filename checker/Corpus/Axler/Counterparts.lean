@@ -5,13 +5,12 @@ import ArtaReader
 
 Each line names, by the number of Axler's result, the library constants that state it or
 generalize it (`ArtaReader.Counterparts`): no proof of that result or of one before it may use them,
-directly or through a chunk theorem's proof. `arta citations Corpus.Axler` checks it, every
+directly or through a chunk theorem's proof. `arta-lean dev citations Corpus.Axler` checks it, every
 chapter in scope. A result the book states without a number of its own is declared at the number
 it follows, and one within a proof at the number before that result.
 
-Migrated from `BookOrder.lean` by number, which survives the renaming of Axler's rewrite (AX1);
-the rows the book places only by an exercise were dropped. A chunk theorem declared here stands for
-the result it states, and the check does not look into its proof.
+A result that the book states only in an exercise has no line here. A chunk theorem declared here
+stands for the result it states, and the check does not look into its proof.
 
 The whole-book root imports the Mathlib modules containing these declarations for the audit.
 Names here are full declaration names: exported short names such as `norm_one` are not resolved.
@@ -54,7 +53,7 @@ arta_counterparts 3.21 LinearMap.finrank_range_add_finrank_ker
 arta_counterparts 3.22 LinearMap.finrank_le_finrank_of_injective
 arta_counterparts 3.24 LinearMap.finrank_range_le
 arta_counterparts 3.40 Module.finrank_matrix
-arta_counterparts 3.41 Matrix.mul_apply Matrix.toEuclideanLin_apply
+arta_counterparts 3.41 Matrix.mul_apply Matrix.toLpLin_apply
 arta_counterparts 3.43 LinearMap.toMatrix_comp Matrix.toLin'_mul
 arta_counterparts 3.46 Matrix.mul_apply'
 arta_counterparts 3.50 Matrix.mulVec_eq_sum Matrix.mul_apply_eq_vecMul Matrix.vecMul_eq_sum
@@ -64,7 +63,7 @@ arta_counterparts 3.65 LinearMap.injective_iff_surjective_of_finrank_eq_finrank
 arta_counterparts 3.68 LinearMap.comp_eq_id_comm
 arta_counterparts 3.70 FiniteDimensional.nonempty_linearEquiv_iff_finrank_eq
     LinearEquiv.finrank_map_eq
-arta_counterparts 3.71 Matrix.toEuclideanLin_eq_toLin LinearMap.toMatrix_toLin
+arta_counterparts 3.71 Matrix.toLpLin_eq_toLin LinearMap.toMatrix_toLin
     Matrix.toLin_toMatrix
 arta_counterparts 3.72 Module.finrank_linearMap LinearMap.finiteDimensional
     LinearMap.finiteDimensional' Module.Finite.linearMap
@@ -239,9 +238,11 @@ arta_counterparts 7.91 ContinuousLinearMap.adjoint
 arta_counterparts 7.95 Metric.mem_ball
 arta_counterparts 7.102 mem_parallelepiped_iff
 arta_counterparts 7.104 image_parallelepiped
--- Axler defines volume by an orthonormal basis (7.109) and takes for granted that it does not depend
--- on the basis. The chunk's `orthogonal_image` is the library's proof of that, by the change of
--- variables for linear maps, which is 7.111's counterpart.
+-- The book does not tie volume to one orthonormal basis: a box may lie along any (7.105). After 7.109
+-- it asks whether the boxes along another basis give the same volume, and says that analysis shows it
+-- for reasonably nice sets (p. 292). The chunk's `orthogonal_image`, that a rotation keeps volume, is
+-- the library's proof of the fact behind that answer, by the change of variables for linear maps,
+-- which is 7.111's counterpart.
 arta_counterparts 7.109 Arta.Almanac.Volume.orthogonal_image
 arta_counterparts 7.111 MeasureTheory.Measure.addHaar_image_linearMap
 arta_counterparts 8.1 LinearMap.ker_le_ker_comp

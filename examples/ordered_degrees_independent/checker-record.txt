@@ -1,9 +1,9 @@
 ACCEPTED
 Arta core derivation. Parsed-tree derivation.
-Implementation commit: d19c46b7e7d2f3825cde1cb9a915d212dd34405d
+Implementation commit: 0459b68aadf97452e44c4af6d483574d4997ccd7
 Input: examples/ordered_degrees_independent/proof.arta.lean
-Input SHA-256: 191800a12a83861a71a4cc3864676339f2d9829554a1562f217e6fa9eb5f74f9
-Input bytes: 5328
+Input SHA-256: 829ebbc1eb0f27f4462686c59d944c03515be38757221926fead1596c75f13b9
+Input bytes: 5346
 The complete closed term was accepted as a theorem by Lean's kernel.
 The independent checker reconstructed this parsed tree and compared its closed
 type and value structurally up to bound names with that accepted artifact.

@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "target": "checker/ArtaCli/RenderDocument.lean",
+  "presentationExemptions": [
+    {
+      "function": "tryParseCommentFormula",
+      "reason": "The writer itself parses the notation between backquotes in comments and docstrings, which no reader parses: a term, `fun <s>` unwrapped at stx[1], and `(<s>)` as a type ascription at stx[1..3].",
+      "pinnedOperations": [
+        "match Parser.runParserCategory env `term sm.clean \"<comment>\" with",
+        "match Parser.runParserCategory env `term (\"fun \" ++ sm.clean) \"<comment>\" with",
+        "stx[1].isOfKind ``Lean.Parser.Term.basicFun then",
+        "match origBounds? stx[1] with",
+        "let stxComments := ArtaCli.triviaComments env raw mapFun #[stx[1]]",
+        "match lowerFormula env raw stxComments mapFun false false .anonymous stx[1] with",
+        "match Parser.runParserCategory env `term (\"(\" ++ sm.clean ++ \")\") \"<comment>\" with",
+        "!stx[3].getArgs.isEmpty then",
+        "match origBounds? stx[1], origBounds? stx[2], origBounds? stx[3] with",
+        "let stxComments := ArtaCli.triviaComments env raw mapParen #[stx[1], stx[2], stx[3]]",
+        "let c1? := lowerFormula env raw stxComments mapParen false false ``Lean.Parser.Term.typeAscription stx[1]",
+        "let c2? := lowerFormula env raw stxComments mapParen false false ``Lean.Parser.Term.typeAscription stx[2]",
+        "let c3? := lowerFormula env raw stxComments mapParen false false ``Lean.Parser.Term.typeAscription stx[3]"
+      ]
+    },
+    {
+      "function": "origBounds?",
+      "reason": "The original byte bounds of a syntax tree, with one branch chosen where a choice node has several (args[0]!).",
+      "pinnedOperations": [
+        "let chosen := (args.find? fun a => a.getKind == `Corpus.Axler.QuotientNotation.«term_/_»).getD args[0]!"
+      ]
+    },
+    {
+      "function": "lowerFormula",
+      "reason": "Lean syntax is lowered only inside the formula spans that the reader supplies: one branch of a choice node (args[0]!), and the three children of a projection (args[0..2]!), whose numeric flag is the kind of its field (fieldIdxKind).",
+      "pinnedOperations": [
+        "lowerFormula env raw comments mapPos inTactic forceSlashInfix parentKind args[0]! (checkChoices := false)",
+        "match origBounds? stx, origBounds? args[0]!, origBounds? args[1]!, origBounds? args[2]! with",
+        "match lowerFormula env raw comments mapPos inTactic forceSlashInfix kind args[0]! (checkChoices := false) with",
+        "let numeric := args[2]!.isOfKind fieldIdxKind"
+      ]
+    }
+  ]
+}

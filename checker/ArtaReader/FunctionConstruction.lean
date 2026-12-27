@@ -38,12 +38,19 @@ def formulaParts (x : Ident) (formula : Syntax) : MetaM (Array Ident × Term) :=
   let vs : Array Ident ← args.mapM fun arg =>
     if arg.raw.isIdent then pure (⟨arg.raw⟩ : Ident)
     else throwErrorAt arg "an argument of a defining formula is a variable"
-  let mut names : NameSet := {}
+  let mut names := ({} : NameSet).insert x.getId
   for v in vs do
     if names.contains v.getId then
-      throwErrorAt v "the arguments of a defining formula must be distinct; `{v.getId}` is repeated"
+      throwErrorAt v "the names of a defining formula must be distinct; `{v.getId}` is repeated"
     names := names.insert v.getId
   return (vs, rhs)
+
+/-- The arguments `v₁ … vₙ` of a formula `x v₁ … vₙ = e`; none for a formula of another form, which
+`formulaParts` refuses. -/
+def formulaArguments (formula : Syntax) : Array Syntax :=
+  match formula with
+  | `($_:ident $args* = $_) => args.map (·.raw)
+  | _ => #[]
 
 /-- The defining property of `x : τ` that a formula states: `fun x => ∀ v, x v = e`. -/
 def formulaSpec (x : Ident) (type formula : Syntax) : TermElabM Expr := do

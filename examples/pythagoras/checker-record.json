@@ -3,7 +3,7 @@
  "structurallyEqual": false,
  "stage": "complete",
  "recordedWitnesses": 5,
- "recordCommit": "d19c46b7e7d2f3825cde1cb9a915d212dd34405d",
+ "recordCommit": "0459b68aadf97452e44c4af6d483574d4997ccd7",
  "record": "pythagoras.record.txt",
  "proofNodes": 8,
  "proof": "pythagoras",

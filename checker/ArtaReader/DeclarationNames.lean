@@ -34,6 +34,12 @@ def qualify (currNamespace name : Name) : Name :=
     { view with name := view.name.replacePrefix `_root_ Name.anonymous }.review
   else currNamespace ++ name
 
+/-- The constant `name` as a citation that reads as `name`, at the place of `ref`, fixed to that constant
+whatever the book has under a like name. A formula that the reader writes takes `mkCIdent`, which no
+variable can shadow. -/
+def fixedTo (name : Name) (ref : Syntax := .missing) : Ident :=
+  ⟨.ident (.fromRef ref) name.toString.toRawSubstring name [.decl name []]⟩
+
 /-- The constant the elaborator attached to this declaration's name, including root
 qualification, private names and macro scopes. With info trees disabled, use the constants'
 recorded declaration ranges; quoted declarations are only syntax data. -/

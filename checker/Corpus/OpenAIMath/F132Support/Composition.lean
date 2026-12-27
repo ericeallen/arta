@@ -38,12 +38,13 @@ Lemma compose_flip_sensitive_iff
 Proof
   Define y = fun k ↦ g (fun a ↦ x (k, a))
   Define y' = fun k ↦ g (fun a ↦ flip x {(i, j)} (k, a))
-  We consider the cases of g (flip (fun a ↦ x (i, a)) {j}) = g (fun a ↦ x (i, a))
+  We consider the cases g (flip (fun a ↦ x (i, a)) {j}) = g (fun a ↦ x (i, a))
+      and g (flip (fun a ↦ x (i, a)) {j}) ≠ g (fun a ↦ x (i, a))
   Case g (flip (fun a ↦ x (i, a)) {j}) = g (fun a ↦ x (i, a))
     We claim that y' = y
       By extensionality, it suffices to show that ∀ k, y' k = y k
       Let k ∈ I
-      We consider the cases of k = i
+      We consider the cases k = i and k ≠ i
       Case k = i
         Because g (flip (fun a ↦ x (i, a)) {j}) = g (fun a ↦ x (i, a)), y' k = y k, as desired using flip_prod_same
           := by
@@ -69,7 +70,7 @@ Proof
     We claim that y' = flip y {i}
       By extensionality, it suffices to show that ∀ k, y' k = flip y {i} k
       Let k ∈ I
-      We consider the cases of k = i
+      We consider the cases k = i and k ≠ i
       Case k = i
         Because g (flip (fun a ↦ x (i, a)) {j}) = Bool.not (g (fun a ↦ x (i, a))), y' k = flip y {i} k, as desired using flip_prod_same
           := by
@@ -116,7 +117,7 @@ Proof
     := by rw [‹g (fun _ ↦ false) = false›] at this; exact this
   We claim that ∀ i, g (fun j ↦ flip (fun _ ↦ false) (C ×ˢ D) (i, j)) = flip (fun _ ↦ false) C i
     Let i ∈ I
-    We consider the cases of i ∈ C
+    We consider the cases i ∈ C and i ∉ C
     Case i ∈ C
       We claim that (fun j ↦ flip (fun _ ↦ false) (C ×ˢ D) (i, j)) = flip (fun _ ↦ false) D
         By extensionality, it suffices to show that ∀ j,

@@ -4,54 +4,115 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<meta name="generator" content="arta-render">
 <title>Arta: Axler 6.21</title>
 <style>
 /* Secondary text is the ink around it, thinned: it stays readable on whatever that ink is read on
    (WCAG AA), so nothing here is a gray of its own. */
 :root { color-scheme: light dark; --muted: color-mix(in srgb, currentColor 72%, transparent);
   --ink: #1d232b; --rule: #dde1e6; --paper: #fbfbf9; --accent: #2c5aa0;
-  --soft: #eef2f8; --tag: #8a5a00; --tag-bg: #f6ecd8; --code: #f1f3f5;
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Source Serif 4", Georgia, serif;
+  --blue: #3770b0; --band: #cfe0f3; --panel: #ebf2fa;
+  --soft: #eef2f8; --pale: color-mix(in srgb, var(--soft) 50%, var(--paper)); --tag: #8a5a00; --tag-bg: #f6ecd8;
+  --code: #f1f3f5;
+  --row: 27px; /* from one line of text to the next */
+  --column: 0ch; /* where the claim stands whose proof this is */
+  --serif: "Not Equal", "STIX Two Text", "Iowan Old Style", "Palatino Linotype", Palatino, "Source Serif 4",
+    Georgia, serif;
   --mono: "SF Mono", Menlo, "JetBrains Mono", Consolas, monospace;
   --unchecked-bg: #f2f2f2; --unchecked-rule: #808080; --sans: system-ui, sans-serif; }
 @media screen and (prefers-color-scheme: dark) { :root { --ink: #e4e7eb; --rule: #2d343d;
   --paper: #15191e; --accent: #8fb0ec; --soft: #1e2632; --tag: #e0b04a; --tag-bg: #2c2412;
+  --blue: #86b4ea; --band: #2b3f58; --panel: #1d2733;
   --code: #1d2228; --unchecked-bg: #242a31; --unchecked-rule: #9aa3ae; } }
+/* STIX Two Text has no ≠: a browser would draw it as = with a stroke beside it. The math font on the
+   reader's machine has one. */
+@font-face { font-family: "Not Equal"; src: local("STIX Two Math"), local("STIXTwoMath-Regular");
+  unicode-range: U+2260; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.6 var(--serif);
+body { margin: 0; background: var(--paper); color: var(--ink); font: 19px/var(--row) var(--serif);
   -webkit-text-size-adjust: 100%; }
 header { position: sticky; top: 0; z-index: 2; color: var(--ink); background: var(--paper);
   border-bottom: 1px solid var(--rule); padding: .5rem 1rem; display: flex; flex-wrap: wrap;
   align-items: baseline; gap: .25rem 1rem; }
 header h1 { font-size: 1rem; font-weight: 600; margin: 0; flex: 1 1 auto; }
-nav { display: flex; gap: .5rem; font: 14px/1.4 system-ui, sans-serif; }
+nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; font: 14px/1.4 system-ui, sans-serif; }
 nav label { border: 1px solid var(--rule); border-radius: 999px; padding: .15rem .7rem;
   cursor: pointer; user-select: none; color: var(--muted); }
 /* Clipping keeps the native checkboxes in the Tab order; display:none would disable keyboard
    access. Their associated visible labels carry the focus ring. */
 .toggle, .jt { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-#t-just:focus-visible ~ header label[for="t-just"], .jt:focus-visible + .jl {
-  outline: 2px solid var(--accent); outline-offset: 2px; }
-#t-just:checked ~ header label[for="t-just"] {
+#t-args:focus-visible ~ header label[for="t-args"], #t-just:focus-visible ~ header label[for="t-just"],
+.jt:focus-visible + .jl { outline: 2px solid var(--accent); outline-offset: 2px; }
+#t-args:checked ~ header label[for="t-args"], #t-just:checked ~ header label[for="t-just"] {
   background: var(--soft); color: var(--accent); border-color: var(--accent); }
 main { max-width: 44rem; margin: 0 auto; padding: 1rem 1.1rem 4rem; }
 h2 { font-size: 1.15rem; margin: 2.2rem 0 .6rem; display: flex; flex-wrap: wrap;
   align-items: baseline; gap: .2rem .8rem; }
-h2 .title { font-weight: 700; }
+/* The bar, which is higher where it is narrow, covers no place that a link leads to, and the place is marked. */
+html { scroll-padding-top: 5rem; }
+@media (max-width: 640px) { html { scroll-padding-top: 9rem; } }
+.result:target > h2, :is(.other, .standing, .command, .unchecked, .s):target {
+  background: var(--tag-bg); box-shadow: -.35rem 0 0 var(--accent); }
+/* A result stands in a box: its heading in the band, its documentation and statement in the panel. */
+.result > h2 { margin: 1.6rem 0 0; padding: 6px 15px 5px; background: var(--band);
+  border-radius: 9px 9px 0 0; font-size: 1em; line-height: 1.3; }
+.result > h2 .title { font-weight: 500; }
+.result > .doc { display: flow-root; padding: 3px 15px 0; background: var(--panel); }
 .lean-name { font: .9em var(--mono); overflow-wrap: anywhere; }
-.stmt { margin: .6rem 0 1rem 2ch; }
+/* A heading's number and title show; the heading as written, with its Lean name and any
+   citation, shows with the justifications. */
+.heading-source { display: none; font-weight: normal; }
+#t-just:checked ~ main .heading-source { display: inline; }
+.prose-table { border-collapse: collapse; margin: .5rem 0; }
+.prose-table th, .prose-table td { border: 1px solid var(--rule, #bbb); padding: .2rem .5rem; text-align: left; }
+.stmt { padding: 8px 15px 11px; background: var(--panel); border-radius: 0 0 9px 9px; }
 .stmt math { font-style: normal; }
 .stmt p { margin: 0; padding-left: 1.25em; text-indent: -1.25em; }
 .stmt ul, .standing ul { list-style: none; padding-left: 0; }
-.standing { border-left: 2px solid var(--accent); padding: .3rem .8rem; margin: 1rem 0; }
-.standing p { margin: .2rem 0; }
-.proof-head { margin: .8rem 0 .3rem; font-weight: 700; }
-.s { position: relative; margin: .35rem 0; padding-right: 1.8rem;
-  padding-left: 1.25em; text-indent: -1.25em; }
+/* A statement that is only quoted says so where its proof would stand. */
+.stmt > .quoted { margin-top: 8px; padding-left: .8em; border-left: 3px double var(--muted); color: var(--muted);
+  font: .8em/1.5 var(--sans); text-indent: 0; }
+.standing p { margin: 0; }
+/* A proof stands at the margin, under its box: its steps are written two columns in, and what has no
+   column of its own, its heading or a comment, starts where they do. */
+.proof { margin-left: -2ch; }
+:is(.proof, .steps) > :not([style*="margin-left"]) { margin-left: calc(var(--column) + 2ch); }
+.proof-head { margin: 10px 0 0; font: .82em/var(--row) var(--sans); color: var(--blue); }
+/* A little air where the proof of a case opens and closes; in print around a claim's too. */
+.proof > [style*="margin-left: 4ch"] + [style*="margin-left: 2ch"],
+.proof > [style*="margin-left: 2ch"]:has(+ [style*="margin-left: 4ch"]) { margin-top: 7px; }
+/* The proof of a claim stays closed until a click, or until a link or a search leads into it, and one button
+   opens all. Its steps stand at the columns of their source, as every row does. */
+.claim > summary { position: relative; display: block; cursor: pointer; }
+.claim > summary::-webkit-details-marker { display: none; }
+.claim > summary::before { content: ""; position: absolute; left: -.6em; top: calc(var(--row) / 2 - .25em);
+  border: .25em solid transparent; border-left: .35em solid var(--blue); }
+.claim > summary > .s { padding-right: 0; } /* no justification, so no mark for one */
+.steps { margin-left: calc(-1 * var(--column)); }
+.count { margin-left: .4em; color: var(--muted); font: .72em var(--sans); white-space: nowrap; user-select: none; }
+#t-args:checked ~ main .claim::details-content { content-visibility: visible; }
+@media screen {
+  :is(.claim[open], #t-args:checked ~ main .claim) { background: var(--pale);
+    box-shadow: -.9em 0 var(--pale), .4em 0 var(--pale); }
+  :is(.claim[open], #t-args:checked ~ main .claim) > summary { background: var(--soft);
+    box-shadow: -.9em 0 var(--soft), .4em 0 var(--soft); }
+  :is(.claim[open], #t-args:checked ~ main .claim) > summary::before { left: -.7em; margin-top: .1em;
+    border: .25em solid transparent; border-top: .35em solid var(--blue); }
+  .steps { padding-bottom: .3em; }
+  .proof > .claim > .steps { --row: 25px; font-size: .9em; line-height: var(--row); }
+}
+body:not(:has(.claim)) :is(#t-args, label[for="t-args"]) { display: none; }
+@supports not selector(::details-content) { :is(#t-args, label[for="t-args"]) { display: none; } }
+/* Paper shows every proof, and where a browser cannot open them it says how much stays closed. */
+@supports selector(::details-content) { @media print { .count, .claim > summary::before { display: none; } } }
+@media print { .claim::details-content { content-visibility: visible; }
+  .proof > .claim[style*="margin-left: 2ch"], .proof > .claim + [style*="margin-left: 2ch"] { margin-top: 7px; } }
+/* What continues a sentence hangs twice as deep as a step of a claim's own proof. */
+.s { position: relative; padding-right: 1.8rem; padding-left: 2.6em; text-indent: -2.6em; }
 .blk { margin-top: .2rem; margin-bottom: .5rem; }
 .calculation { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr);
-  max-width: 100%; margin: .35rem 0; align-items: baseline; column-gap: .3em;
+  max-width: 100%; align-items: baseline; column-gap: .3em;
   container-type: inline-size; }
 .calc-row { display: contents; }
 .calc-right { min-width: 0; }
@@ -61,14 +122,20 @@ h2 .title { font-weight: 700; }
    across the calculation's whole width, so a left side that wraps only in its column rose over
    the line above. Its width is therefore its column's own, fit-content(45%), stated against the
    calculation (`cqw`), and it breaks into the same lines in both layouts. */
-.calc-lhs { display: inline-block; max-width: 45cqw; min-width: min-content;
-  padding-left: 1.25em; text-indent: -1.25em; }
-.calc-right .s { margin: 0; }
+.calc-lhs { display: inline-block; max-width: 45cqw; min-width: min-content; }
 .proof-line .txt { white-space: pre-wrap; }
-.qed { text-align: right; margin: .2rem 0 0; }
+/* The end mark stands on the proof's last line when that is a sentence, which leaves it room, and no
+   justification is open. On a phone it has a line of its own. */
+.qed { text-align: right; margin: 0; color: var(--blue); }
+@media (min-width: 640px) { :is(.proof-line, .calculation) + .qed { margin-top: calc(-1 * var(--row)); }
+  #t-just:checked ~ main .qed, .proof:has(.s .jt:checked) > .qed { margin-top: 0; } }
+/* No mark at rest: it comes when its sentence is pointed at or focused, and stays, faint, where
+   nothing can point. */
 .jl { position: absolute; right: 0; top: .05rem; width: 1.4rem; text-align: center;
-  color: var(--muted); cursor: pointer; font: 13px/1.6 var(--mono); border-radius: 4px;
-  user-select: none; text-indent: 0; }
+  color: var(--blue); cursor: pointer; font: 13px/1.6 var(--mono); border-radius: 4px;
+  user-select: none; text-indent: 0; opacity: 0; }
+.s:hover > .jl, .jt:focus-visible + .jl, .jt:checked + .jl { opacity: 1; }
+@media (hover: none) { .jl { opacity: .45; } }
 .jl:hover, .jt:checked + .jl { color: var(--accent); background: var(--soft); }
 .just { display: none; margin: .3rem 0 .5rem; padding: .5rem .7rem; background: var(--code);
   border-radius: 6px; font: 12.5px/1.45 var(--mono); white-space: pre-wrap; overflow-x: auto;
@@ -79,15 +146,20 @@ h2 .title { font-weight: 700; }
   font-family: var(--sans); font-style: normal; border-left: 3px solid var(--unchecked-rule);
   background: var(--unchecked-bg); overflow-wrap: anywhere; text-indent: 0; }
 .unchecked-tag { display: block; font: 700 .65rem/1.4 var(--sans); letter-spacing: .04em; }
-/* The author's comments: quiet, and in grayscale still not the mathematics. */
-.comment { margin: .3rem 0; padding-left: .6em; border-left: 1px solid var(--muted);
-  color: var(--muted); font: .82em/1.45 var(--sans); overflow-wrap: anywhere; text-indent: 0; }
-.comment p { margin: .2rem 0; }
+/* The author's comments: quiet, and in grayscale still not the mathematics. One between results
+   stands over the result it introduces, one beside the standing conventions reads on with them. */
+.comment { margin: .3rem 0; color: var(--muted); font: italic 1em/var(--row) var(--serif);
+  overflow-wrap: anywhere; text-indent: 0; }
+.comment p { margin: 0; }
+main > .comment { margin: 1.9rem 0 .5rem; }
+main > .comment + .comment { margin-top: -.5rem; }
+main > .comment + .result > h2 { margin-top: 0; }
+main > .standing + .comment, main > .comment:has(+ .standing) { margin: 0; }
 .comment > .unchecked-tag { display: inline; }
 .comment-inline { display: inline-block; max-width: 100%; margin: .1rem 0; vertical-align: baseline;
   white-space: normal; }
-.comment-math { margin: 0; padding: 0 .3em; font-family: var(--sans); }
-.prose p, .doc p { margin: .6rem 0; }
+.comment-math { margin: 0; padding: 0 .3em; }
+.prose p { margin: .6rem 0; }
 .prose h2, .prose h3, .prose h4, .prose h5 { display: block; margin: 2.2rem 0 .5rem; line-height: 1.25; }
 .prose h2 { font-size: 1.6rem; }
 .prose h3 { font-size: 1.45rem; }
@@ -107,6 +179,10 @@ code.lean { font: .82em var(--mono); color: var(--ink); background: var(--code);
   padding: 0 .25rem; white-space: pre-wrap; }
 .lean-fallback { font: .9em var(--mono); white-space: pre-wrap;
   overflow-wrap: anywhere; }
+/* The program's own rows, the setup and each result's source, show with the justifications. A
+   declaration written in Lean keeps its row: its name stands nowhere else on the page. */
+.setup, .result > details.src { display: none; }
+#t-just:checked ~ main :is(.setup, .result > details.src) { display: block; }
 details.src { margin: 1rem 0 0; font: 13px system-ui, sans-serif; color: var(--muted); }
 details.src summary { cursor: pointer; }
 details.src pre { font: 12px/1.45 var(--mono); background: var(--code); padding: .6rem .8rem;
@@ -114,7 +190,63 @@ details.src pre { font: 12px/1.45 var(--mono); background: var(--code); padding:
 section.other { margin: 1rem 0; }
 @media print { :root { --paper: white; }
   .unchecked { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
-math { font-size: 1.05em; }
+
+.book-nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem;
+  font: 14px/1.4 var(--sans); }
+.book-nav a { color: var(--accent); text-decoration: none; border: 1px solid var(--rule);
+  border-radius: 999px; padding: .15rem .7rem; }
+.book-nav a:hover { background: var(--soft); border-color: var(--accent); }
+.book-nav-footer { display: flex; justify-content: space-between; align-items: baseline;
+  margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--rule);
+  font: 14px/1.4 var(--sans); }
+.book-nav-footer a { color: var(--accent); text-decoration: none; }
+.book-nav-footer a:hover { text-decoration: underline; }
+/* What the page says of its own check. The mark stands only where something was checked. */
+.check { margin: .8rem 0 1.4rem; color: var(--muted); font: .8em/1.5 var(--sans); }
+.check p { margin: .4rem 0; }
+.check a { color: var(--accent); text-decoration: none; }
+.check a:hover { text-decoration: underline; }
+.check > .said { color: var(--ink); }
+.check.checked > .said::before { content: "✓ "; content: "✓ " / ""; color: var(--accent); font-weight: 700; }
+.check.partly { padding-left: .8rem; border-left: 3px solid var(--tag); }
+.check.draft { padding: .4rem .85rem; border-left: 4px solid var(--unchecked-rule); background: var(--unchecked-bg); }
+.check.draft > .said { font-weight: 600; }
+.meaning > summary { cursor: pointer; color: var(--accent); }
+.record { font-size: .87em; overflow-wrap: anywhere; }
+.meaning:not([open]) + .record { display: none; }
+.cite-link { color: var(--blue); text-decoration: none; text-underline-offset: 2px; }
+.cite-link:hover { text-decoration: underline solid; }
+.cite-ext { color: var(--blue); cursor: help; }
+.cite-local { font-style: inherit; }
+.index-table { width: 100%; border-collapse: collapse; margin: .8rem 0 1.6rem;
+  font: 15px/1.45 var(--sans); }
+.index-table th, .index-table td { text-align: left; padding: .4rem .6rem;
+  border-bottom: 1px solid var(--rule); vertical-align: top; }
+.index-table th { font-weight: 600; color: var(--muted); }
+.index-table a { color: var(--accent); text-decoration: none; }
+.index-table a:hover { text-decoration: underline; }
+@page { margin: 0.75in; }
+@media print {
+  :root { --paper: white; --ink: #000; --muted: #333; --rule: #bbb; --soft: #f5f5f5;
+    --tag: #333; --tag-bg: #eee; --code: #f5f5f5; --unchecked-bg: #f0f0f0; --unchecked-rule: #555;
+    --row: 16pt; }
+  body { font-size: 11pt; background: white; color: #000; }
+  header { position: static; border-bottom: 1px solid #999; padding: 0 0 .4rem; margin-bottom: .8rem; }
+  header nav, .book-nav, .book-nav-footer, .jl, .jt, .toggle, details.src:not([open]) {
+    display: none !important; }
+  main { max-width: none; margin: 0; padding: 0; }
+  .s { padding-right: 0; }
+  .proof > :nth-last-child(2) .s { padding-right: 1.8rem; } /* the end mark's room */
+  a, .cite-link, .cite-ext { color: inherit; text-decoration: none; }
+  .check.draft, .unchecked { print-color-adjust: exact; -webkit-print-color-adjust: exact;
+    break-inside: avoid; page-break-inside: avoid; }
+  .check.draft { border: 1.5pt solid #333; border-left-width: 4pt; }
+  .meaning:not([open]) { display: none; }
+  .meaning:not([open]) + .record { display: block; }
+  .result > h2 .title { font-weight: 700; } /* a printer leaves out the band behind it */
+  h1, h2, h3, h4, .proof-head, main > .comment { break-after: avoid; page-break-after: avoid; }
+  .stmt, .standing, blockquote { break-inside: avoid; page-break-inside: avoid; }
+}
 /* Temml-Local.css, the Temml stylesheet, is distributed under the MIT license. */
 /*
 Temml.woff2 is a clone of KaTeX_Script-Regular, except that the code points
@@ -486,21 +618,26 @@ body {
 </style>
 </head>
 <body>
+<input type="checkbox" id="t-args" class="toggle">
 <input type="checkbox" id="t-just" class="toggle">
 <header>
 <h1>Arta: Axler 6.21</h1>
 <nav>
+<label for="t-args">Arguments</label>
 <label for="t-just">Justifications</label>
 </nav>
 </header>
 <main>
-<section class="result" id="parallelogram">
-<h2><span class="title">Theorem 6.21 <span class="lean-name">parallelogram</span> (parallelogram equality)</span></h2>
-<div class="stmt"> <div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Let <span class="m" title="u"><math><mi>u</mi></math></span>, <span class="m" title="v ∈ V"><math><mrow><mi>v</mi><mo>∈</mo><mi>V</mi></mrow></math></span></span></div></div>
-<div class="proof-line" style="margin-left: 0ch"><div class="s"><span class="txt">Then <span class="m math-wrap" title="‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 = 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2)"><span class="math-chunk"><math><mrow><msup><mrow><mi>‖</mi><mi>u</mi><mo>+</mo><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>+</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><msup><mrow><mi>‖</mi><mi>u</mi><mo>−</mo><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>=</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mn>2</mn><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><msup><mrow><mi>‖</mi><mi>u</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mi>‖</mi><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></math></span></span></span></div></div></div>
-<div class="proof"><p class="proof-head">Proof</p>
-<div class="blk" style="margin-left: 2ch"><div class="calculation"><div class="calc-row"><div class="calc-left"><span class="calc-lhs">We have <span class="m" title="‖u + v‖ ^ 2 + ‖u - v‖ ^ 2"><math><mrow><msup><mrow><mi>‖</mi><mi>u</mi><mo>+</mo><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mi>‖</mi><mi>u</mi><mo>−</mo><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup></mrow></math></span></span></div><div class="calc-right"><div class="s" id="L5"><span class="txt"><span class="m" title="="><math><mo lspace="0em" rspace="0em">=</mo></math></span></span></div></div></div><div class="calc-row"><div class="calc-left"><span class="calc-lhs"></span></div><div class="calc-right" style="margin-left: 2ch"><div class="s" id="L6"><input type="checkbox" class="jt" id="j6" aria-label="Justification for line 6"><label class="jl" for="j6" title="Show the justification">⊢</label><span class="txt"><span class="m" title="⟪u + v, u + v⟫ + ⟪u - v, u - v⟫"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>u</mi><mo>+</mo><mi>v</mi><mo separator="true">,</mo><mi>u</mi><mo>+</mo><mi>v</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>u</mi><mo>−</mo><mi>v</mi><mo separator="true">,</mo><mi>u</mi><mo>−</mo><mi>v</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow></mrow></math></span></span><pre class="just">:= rw [norm_sq_eq_inner (F := F) (V := V) (u + v), norm_sq_eq_inner (F := F) (V := V) (u - v)]</pre></div></div></div><div class="calc-row"><div class="calc-left"><span class="calc-lhs"></span></div><div class="calc-right"><div class="s" id="L8"><span class="txt"><span class="m" title="= (⟪u, u⟫ + ⟪u, v⟫ + (⟪v, u⟫ + ⟪v, v⟫)) +"><math><mrow><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>u</mi><mo separator="true">,</mo><mi>u</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>u</mi><mo separator="true">,</mo><mi>v</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>v</mi><mo separator="true">,</mo><mi>u</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>v</mi><mo separator="true">,</mo><mi>v</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>+</mo></mrow></math></span></span></div></div></div><div class="calc-row"><div class="calc-left"><span class="calc-lhs"></span></div><div class="calc-right" style="margin-left: 4ch"><div class="s" id="L9"><input type="checkbox" class="jt" id="j9" aria-label="Justification for line 9"><label class="jl" for="j9" title="Show the justification">⊢</label><span class="txt"><span class="m" title="((⟪u, u⟫ - ⟪u, v⟫) - (⟪v, u⟫ - ⟪v, v⟫))"><math><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>u</mi><mo separator="true">,</mo><mi>u</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>−</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>u</mi><mo separator="true">,</mo><mi>v</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>−</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>v</mi><mo separator="true">,</mo><mi>u</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>−</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>v</mi><mo separator="true">,</mo><mi>v</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></math></span></span><pre class="just">:= rw [inner_add_first (F := F) (V := V), (inner_basic (F := F) (V := V)).2.2.2.1, (inner_basic (F := F) (V := V)).2.2.2.1, inner_sub_first (F := F) (V := V), inner_sub_second (F := F) (V := V), inner_sub_second (F := F) (V := V)]</pre></div></div></div><div class="calc-row"><div class="calc-left"><span class="calc-lhs"></span></div><div class="calc-right"><div class="s" id="L11"><input type="checkbox" class="jt" id="j11" aria-label="Justification for line 11"><label class="jl" for="j11" title="Show the justification">⊢</label><span class="txt"><span class="m" title="= 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2)"><math><mrow><mo>=</mo><mn>2</mn><mo>⋅</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><msup><mrow><mi>‖</mi><mi>u</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mi>‖</mi><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span><pre class="just">:= rw [norm_sq_eq_inner (F := F) (V := V) u, norm_sq_eq_inner (F := F) (V := V) v, sub_eq_add_neg (⟪u, u⟫ - ⟪u, v⟫) (⟪v, u⟫ - ⟪v, v⟫), add_add_add_comm (⟪u, u⟫ + ⟪u, v⟫) (⟪v, u⟫ + ⟪v, v⟫) (⟪u, u⟫ - ⟪u, v⟫) (-(⟪v, u⟫ - ⟪v, v⟫)), (sub_eq_add_neg (⟪v, u⟫ + ⟪v, v⟫) (⟪v, u⟫ - ⟪v, v⟫)).symm, add_add_sub_cancel ⟪u, u⟫ ⟪u, u⟫ ⟪u, v⟫, add_sub_sub_cancel ⟪v, u⟫ ⟪v, v⟫ ⟪v, v⟫, add_add_add_comm ⟪u, u⟫ ⟪u, u⟫ ⟪v, v⟫ ⟪v, v⟫, (two_mul (⟪u, u⟫ + ⟪v, v⟫)).symm]</pre></div></div></div></div>
-<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L13"><input type="checkbox" class="jt" id="j13" aria-label="Justification for line 13"><label class="jl" for="j13" title="Show the justification">⊢</label><span class="txt">Hence <span class="m math-wrap" title="‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 = 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2)"><span class="math-chunk"><math><mrow><msup><mrow><mi>‖</mi><mi>u</mi><mo>+</mo><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>+</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><msup><mrow><mi>‖</mi><mi>u</mi><mo>−</mo><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>=</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mn>2</mn><mo>⋅</mo><mrow></mrow></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><msup><mrow><mi>‖</mi><mi>u</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mi>‖</mi><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></math></span></span>, as desired</span><pre class="just">:= rw [(propext (real_cast_injective (F := F) (‖u + v‖ ^ 2 + ‖u - v‖ ^ 2) (2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2)))).symm, real_cast_sum (F := F), real_cast_power (F := F), real_cast_power (F := F), real_cast_product (F := F), real_cast_sum (F := F), real_cast_power (F := F), real_cast_power (F := F), real_cast_two (F := F), this]</pre></div></div></div>
+<section class="result" id="Corpus-Axler-parallelogram">
+<h2><span class="title">Theorem 6.21 (parallelogram equality)</span> <span class="heading-source">Theorem 6.21 parallelogram (parallelogram equality)</span></h2>
+<div class="stmt"> <div class="proof-line" style="margin-left: 0ch"><div class="s" id="L2"><span class="txt">Let <span class="m" title="u, v ∈ V"><math><mrow><mi>u</mi><mo separator="true">,</mo><mi>v</mi><mo>∈</mo><mi>V</mi></mrow></math></span></span></div></div>
+<div class="proof-line" style="margin-left: 0ch"><div class="s" id="L3"><span class="txt">Then <span class="m math-wrap" title="‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 = 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2)"><span class="math-chunk"><math><mrow><msup><mrow><mi>‖</mi><mi>u</mi><mo>+</mo><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>+</mo><mpadded><mi></mi></mpadded></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><msup><mrow><mi>‖</mi><mi>u</mi><mo>−</mo><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>=</mo><mpadded><mi></mi></mpadded></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mn>2</mn><mo>⋅</mo><mpadded><mi></mi></mpadded></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><msup><mrow><mi>‖</mi><mi>u</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mi>‖</mi><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></math></span></span></span></div></div></div>
+<div class="proof">
+<p class="proof-head">Proof</p>
+<div class="calculation" style="margin-left: 2ch"><div class="calc-row"><div class="calc-left"><span class="calc-lhs">We have <span class="m" title="‖u + v‖ ^ 2 + ‖u - v‖ ^ 2"><math><mrow><msup><mrow><mi>‖</mi><mi>u</mi><mo>+</mo><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mi>‖</mi><mi>u</mi><mo>−</mo><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup></mrow></math></span></span></div><div class="calc-right"><div class="s" id="L5"><input type="checkbox" class="jt" id="j5" aria-label="Justification for line 5"><label class="jl" for="j5" title="Show the justification">⊢</label><span class="txt"><span class="m math-wrap" title="=
+                                      ⟪u + v, u + v⟫ + ⟪u - v, u - v⟫"><span class="math-chunk"><math><mrow><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>u</mi><mo>+</mo><mi>v</mi><mo separator="true">,</mo><mi>u</mi><mo>+</mo><mi>v</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>+</mo><mpadded><mi></mi></mpadded></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>u</mi><mo>−</mo><mi>v</mi><mo separator="true">,</mo><mi>u</mi><mo>−</mo><mi>v</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow></math></span></span></span><pre class="just">:= rw [norm_sq_eq_inner (F := F) (V := V) (u + v), norm_sq_eq_inner (F := F) (V := V) (u - v)]</pre></div></div></div><div class="calc-row"><div class="calc-left"><span class="calc-lhs"></span></div><div class="calc-right"><div class="s" id="L8"><input type="checkbox" class="jt" id="j8" aria-label="Justification for line 8"><label class="jl" for="j8" title="Show the justification">⊢</label><span class="txt"><span class="m math-wrap" title="= (⟪u, u⟫ + ⟪u, v⟫ + (⟪v, u⟫ + ⟪v, v⟫)) +
+                                        ((⟪u, u⟫ - ⟪u, v⟫) - (⟪v, u⟫ - ⟪v, v⟫))"><span class="math-chunk"><math><mrow><mo>=</mo><mo form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mo form="prefix" stretchy="false">⟨</mo><mi>u</mi><mo separator="true">,</mo><mi>u</mi><mo form="postfix" stretchy="false">⟩</mo><mrow style="margin-left:-0.1667em;"></mrow><mo form="postfix" stretchy="false">⟩</mo><mo>+</mo><mpadded><mi></mi></mpadded></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>u</mi><mo separator="true">,</mo><mi>v</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>+</mo><mpadded><mi></mi></mpadded></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>v</mi><mo separator="true">,</mo><mi>u</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>v</mi><mo separator="true">,</mo><mi>v</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo form="postfix" stretchy="false">)</mo><mo>+</mo><mpadded><mi></mi></mpadded></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">(</mo><mo form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mo form="prefix" stretchy="false">⟨</mo><mi>u</mi><mo separator="true">,</mo><mi>u</mi><mo form="postfix" stretchy="false">⟩</mo><mrow style="margin-left:-0.1667em;"></mrow><mo form="postfix" stretchy="false">⟩</mo><mo>−</mo><mo form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mo form="prefix" stretchy="false">⟨</mo><mi>u</mi><mo separator="true">,</mo><mi>v</mi><mo form="postfix" stretchy="false">⟩</mo><mrow style="margin-left:-0.1667em;"></mrow><mo form="postfix" stretchy="false">⟩</mo><mo form="postfix" stretchy="false">)</mo><mo>−</mo><mpadded><mi></mi></mpadded></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>v</mi><mo separator="true">,</mo><mi>u</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>−</mo><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>v</mi><mo separator="true">,</mo><mi>v</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mrow style="margin-left:-0.1667em;"></mrow><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo form="postfix" stretchy="false">)</mo></mrow></math></span></span></span><pre class="just">:= rw [inner_add_first (F := F) (V := V), (inner_basic (F := F) (V := V)).2.2.2.1, (inner_basic (F := F) (V := V)).2.2.2.1, inner_sub_first (F := F) (V := V), inner_sub_second (F := F) (V := V), inner_sub_second (F := F) (V := V)]</pre></div></div></div><div class="calc-row"><div class="calc-left"><span class="calc-lhs"></span></div><div class="calc-right"><div class="s" id="L11"><input type="checkbox" class="jt" id="j11" aria-label="Justification for line 11"><label class="jl" for="j11" title="Show the justification">⊢</label><span class="txt"><span class="m" title="= 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2)"><math><mrow><mo>=</mo><mn>2</mn><mo>⋅</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><msup><mrow><mi>‖</mi><mi>u</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mi>‖</mi><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></span></span><pre class="just">:= rw [norm_sq_eq_inner (F := F) (V := V) u, norm_sq_eq_inner (F := F) (V := V) v, sub_eq_add_neg (⟪u, u⟫ - ⟪u, v⟫) (⟪v, u⟫ - ⟪v, v⟫), add_add_add_comm (⟪u, u⟫ + ⟪u, v⟫) (⟪v, u⟫ + ⟪v, v⟫) (⟪u, u⟫ - ⟪u, v⟫) (-(⟪v, u⟫ - ⟪v, v⟫)), (sub_eq_add_neg (⟪v, u⟫ + ⟪v, v⟫) (⟪v, u⟫ - ⟪v, v⟫)).symm, add_add_sub_cancel ⟪u, u⟫ ⟪u, u⟫ ⟪u, v⟫, add_sub_sub_cancel ⟪v, u⟫ ⟪v, v⟫ ⟪v, v⟫, add_add_add_comm ⟪u, u⟫ ⟪u, u⟫ ⟪v, v⟫ ⟪v, v⟫, (two_mul (⟪u, u⟫ + ⟪v, v⟫)).symm]</pre></div></div></div></div>
+<div class="proof-line" style="margin-left: 2ch"><div class="s" id="L13"><input type="checkbox" class="jt" id="j13" aria-label="Justification for line 13"><label class="jl" for="j13" title="Show the justification">⊢</label><span class="txt">Hence <span class="m math-wrap" title="‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 = 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2)"><span class="math-chunk"><math><mrow><msup><mrow><mi>‖</mi><mi>u</mi><mo>+</mo><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>+</mo><mpadded><mi></mi></mpadded></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><msup><mrow><mi>‖</mi><mi>u</mi><mo>−</mo><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>=</mo><mpadded><mi></mi></mpadded></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mn>2</mn><mo>⋅</mo><mpadded><mi></mi></mpadded></mrow></math></span><wbr/><span class="math-chunk"><math><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><msup><mrow><mi>‖</mi><mi>u</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mi>‖</mi><mi>v</mi><mi>‖</mi></mrow><mn>2</mn></msup><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></math></span></span>, as desired</span><pre class="just">:= rw [(propext (real_cast_injective (F := F) (‖u + v‖ ^ 2 + ‖u - v‖ ^ 2) (2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2)))).symm, real_cast_sum (F := F), real_cast_power (F := F), real_cast_power (F := F), real_cast_product (F := F), real_cast_sum (F := F), real_cast_power (F := F), real_cast_power (F := F), real_cast_two (F := F), this]</pre></div></div>
 <p class="qed">∎</p></div>
 <details class="src"><summary>Lean source (line 1)</summary><pre>Theorem 6.21 parallelogram (parallelogram equality)
   Let u, v ∈ V

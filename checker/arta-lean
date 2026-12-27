@@ -1,5 +1,7 @@
 #!/bin/sh
 set -eu
+# Lake runs Git in every package, and a Git hook's variables would lead it into the author's repository.
+for name in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$name"; done
 export LEAN_NUM_THREADS=2
 export ARTA_LEAN_CALLER="$(pwd -P)"
 target="$0"
@@ -24,30 +26,17 @@ if [ "$#" -eq 1 ] && [ "$1" = replay ] && [ -z "${ARTA_SCOPE_MIGRATION+x}" ]; th
     cd "$CHECKER_DIR"
     exec python3 -I "$CHECKER_DIR/scripts/installed.py" replay
 fi
-ws_dir="$ARTA_LEAN_CALLER"
-found_ws=""
-while :; do
-    if [ -f "$ws_dir/lakefile.toml" ] || [ -f "$ws_dir/lakefile.lean" ]; then
-        found_ws="$ws_dir"
-        break
-    fi
-    parent="$(dirname "$ws_dir")"
-    if [ "$parent" = "$ws_dir" ]; then
-        break
-    fi
-    ws_dir="$parent"
-done
-if [ -n "$found_ws" ] && [ "$found_ws" != "$CHECKER_DIR" ]; then
-    cd "$found_ws"
-    exec lake env sh -c '
-        ws_lib="$1/.lake/build/lib/lean"
-        shift
-        if [ -d "$ws_lib" ]; then
-            export LEAN_PATH="$ws_lib${LEAN_PATH:+:$LEAN_PATH}"
-        fi
-        exec "$@"
-    ' _ "$found_ws" "$CHECKER_DIR/.lake/build/bin/arta-lean" "$@"
-else
-    cd "$CHECKER_DIR"
-    exec lake env "$CHECKER_DIR/.lake/build/bin/arta-lean" "$@"
+if [ "${1-}" = render ]; then
+    for argument; do
+        case "$argument" in -h|--help) set -- --help render; break ;; esac
+    done
 fi
+if [ "${1-}" = render ]; then
+    shift
+    printf '%s\n' 'Arta Lean is for cooperative authors. Checking an author file runs its Lean code. Use only files you trust.' >&2
+    exec python3 -I "$CHECKER_DIR/scripts/render_command.py" "$@"
+fi
+# The command finds the project of a file itself. A search path for another project would hide its modules.
+unset LEAN_PATH
+cd "$CHECKER_DIR"
+exec "$CHECKER_DIR/.lake/build/bin/arta-lean" "$@"

@@ -49,7 +49,7 @@ open Lean Parser Elab
 
 /-- Whether `c` may be part of a word: a letter, or a hyphen inside a word. -/
 def isWordChar (c : Char) : Bool :=
-  c.isAlpha || isLetterLike c || c == '-'
+  Pattern.isLetter c || c == '-'
 
 /-- Read a word at `s.pos`, letters perhaps joined by hyphens, as an atom with its whitespace, as
 written: Lean's tokenizer would read `finite-dimensional` as three tokens, and `at` as a
@@ -238,6 +238,12 @@ attribute [term_parser high] phrase
 attribute [formatter Arta.Phrases.phrase] phrase.formatter
 attribute [parenthesizer Arta.Phrases.phrase] phrase.parenthesizer
 
+/-- The subject and non-atom hole terms of an `Arta.Phrases.phrase` node. -/
+def phraseTerms (stx : Syntax) : Array Syntax :=
+  if stx.isOfKind ``phrase && stx.getNumArgs ≥ 4 then
+    #[stx[0]] ++ stx[3].getArgs.filter (!·.isAtom)
+  else #[]
+
 /-- A phrase means its constant applied to its subject and holes by name. Read where a term
 binds tighter than a phrase, it is an error suggesting parentheses on the subject. -/
 @[macro phrase] def expandPhrase : Macro := fun stx => do
@@ -253,7 +259,7 @@ binds tighter than a phrase, it is an error suggesting parentheses on the subjec
       {rest}` is read inside notation that binds its subject `{subjectText}` more tightly than \
       a phrase. If the subject is more than `{subjectText}`, parenthesize it: \
       `(… {subjectText}) {rest}`"
-  let values := (#[subject] ++ parts.filter (!·.isAtom)).map (⟨·⟩)
+  let values := (phraseTerms stx).map (⟨·⟩)
   let some arguments := Pattern.namedArguments (stx[1].getArgs.map Syntax.getKind) values
     | Macro.throwErrorAt stx "a phrase must bind every written hole to its argument"
   -- A negative reading binds its holes by name too, then negates.

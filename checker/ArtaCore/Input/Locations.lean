@@ -2,7 +2,8 @@ import ArtaCore.Input.Texts
 import ArtaCore.Input.Bessel
 
 /-! External source locations for direct-AST timing measurements.
-Each checked Proof node maps to the first original line of its source entry.
+Each checked Proof node maps to the first line of its source entry in the listing,
+`manuscripts/NAME/original.lean`, wherever the listing stands in its chapter.
 Generated chain, congruence, choice, symmetry and contradiction nodes retain
 that originating line. Case headers introduce arms; they are not extra entries.
 
@@ -49,37 +50,45 @@ private def attachOrigins (proof : Proof) (origins : Array Nat) :
     throw s!"source-location count mismatch: {paths.size} Proof nodes, {origins.size} origins"
   return paths.zip origins
 
-/-- Original entry105, chain106, operation110, symmetric ending113: 9 nodes. -/
+/-- Entry at line 4, chain at 5, operation at 9, symmetric ending at 12: 9 nodes. -/
 private def zeroSmulOrigins : Array Nat :=
-  #[105, 106, 106, 106, 106, 110, 110, 113, 113]
+  #[4, 5, 5, 5, 5, 9, 9, 12, 12]
 
-private def scalarNegSmulOrigins : Array Nat := #[141, 143, 145, 147]
-private def linearMapZeroOrigins : Array Nat := #[553, 554, 556, 558, 560]
+private def scalarNegSmulOrigins : Array Nat := #[5, 7, 9, 11]
+private def linearMapZeroOrigins : Array Nat := #[5, 6, 8, 10, 12]
 
-/-- 61 nodes map to 57 entries. The choice contributes two nodes at711;
-the contradiction at780 contributes a claim and a Show; at778 it uses a projection witness.
-Each supposition for a contradiction (759, 784) contributes the inserted Suffices and its Suppose. -/
+/-- 61 nodes map to 57 entries. The choice at line 32 contributes two nodes;
+the contradiction at 101 contributes a claim and a Show; at 99 it uses a projection witness.
+Each supposition for a contradiction (80, 105) contributes the inserted Suffices and its Suppose. -/
 private def orderedDegreesIndependentOrigins : Array Nat := #[
-  685, 688, 689, 692, 693, 695,
-  697, 698, 699, 700,
-  702, 703, 704,
-  708,
-  711, 711,
-  715, 716, 717, 718,
-  719, 720, 722, 725,
-  727, 728, 729,
-  732, 734, 737,
-  739, 741, 742, 743, 744,
-  747, 748, 749, 750,
-  752, 755,
-  758, 759, 759, 760, 762, 764, 766, 767,
-  769, 771, 773, 775,
-  778,
-  780, 780,
-  783, 784, 784, 785, 787]
+  6, 9, 10, 13, 14, 16,
+  18, 19, 20, 21,
+  23, 24, 25,
+  29,
+  32, 32,
+  36, 37, 38, 39,
+  40, 41, 43, 46,
+  48, 49, 50,
+  53, 55, 58,
+  60, 62, 63, 64, 65,
+  68, 69, 70, 71,
+  73, 76,
+  79, 80, 80, 81, 83, 85, 87, 88,
+  90, 92, 94, 96,
+  99,
+  101, 101,
+  104, 105, 105, 106, 108]
 
-/-- The chain at558 contributes its aggregate, three link claims and its Show. -/
-private def pythagorasOrigins : Array Nat := #[554, 556, 558, 558, 558, 558, 558, 564]
+/-- The chain at line 10 contributes its aggregate, three link claims and its Show. -/
+private def pythagorasOrigins : Array Nat := #[6, 8, 10, 10, 10, 10, 10, 16]
+
+/-! The published proofs whose nodes come from the parser instead. -/
+def normBasicOrigins : Array Nat :=
+  #[6, 7, 9, 11, 13, 15, 19, 20, 20, 20, 20, 20, 20, 28, 31, 33, 35]
+def orthogonalityZeroOrigins : Array Nat := #[5, 6, 7, 10, 11]
+def parallelogramOrigins : Array Nat := #[5, 5, 5, 5, 5, 14]
+def orthonormalLinIndepOrigins : Array Nat := #[6, 7, 8, 11, 12, 13, 15, 17, 18, 20]
+def orthonormalLengthDimOrigins : Array Nat := #[8, 10, 13]
 
 /-- One record per checked Proof node. Unknown pilots and changed AST counts fail. -/
 def sourceLocations (name : String) : Except String (Array SourceLocation) :=

@@ -1,6 +1,6 @@
 ACCEPTED
 Arta core derivation. Parsed-tree derivation.
-Implementation commit: d19c46b7e7d2f3825cde1cb9a915d212dd34405d
+Implementation commit: 0459b68aadf97452e44c4af6d483574d4997ccd7
 Input: examples/zero_smul/proof.arta.lean
 Input SHA-256: 0d28f0c406e5417e5adfdc8c666c4780fb3b685bf8ab06db4bf6e699cbe1a364
 Input bytes: 662
@@ -63,7 +63,7 @@ Signature: 7386 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 Goal: 0 • v = (0 + 0) • v
 Term (display): Eq.mpr (id (congrArg (fun _a => 0 • v = _a • v) (ScalarField.additive_identity 0))) (Eq.refl (0 • v))
@@ -75,7 +75,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 Goal: 0 • v = (0 + 0) • v
 Term (display): Eq.mpr (id (congrArg (fun _a => 0 • v = _a • v) (ScalarField.additive_identity 0))) (Eq.refl (0 • v))
@@ -85,7 +85,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.0 : 0 • v = (0 + 0) • v
 Goal: (0 + 0) • v = 0 • v + 0 • v
@@ -96,7 +96,7 @@ Signature: 7386 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.0 : 0 • v = (0 + 0) • v
 artaParsed.1 : (0 + 0) • v = 0 • v + 0 • v
@@ -110,7 +110,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.0 : 0 • v = (0 + 0) • v
 artaParsed.1 : (0 + 0) • v = 0 • v + 0 • v
@@ -122,7 +122,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.0 : 0 • v = (0 + 0) • v
 artaParsed.1 : (0 + 0) • v = 0 • v + 0 • v
@@ -134,7 +134,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.0 : 0 • v = (0 + 0) • v
 Goal: 0 • v = 0 • v + 0 • v
@@ -146,7 +146,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 Goal: 0 • v = 0 • v + 0 • v
 Term (display): ArtaCore.Rule.note
@@ -160,7 +160,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 Goal: 0 • v = 0 • v + 0 • v
 Term (display): ArtaCore.Rule.note
@@ -174,7 +174,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.2 : 0 • v = 0 • v + 0 • v
 Goal: 0 • v + -(0 • v) = 0 • v + 0 • v + -(0 • v)
@@ -185,7 +185,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.2 : 0 • v = 0 • v + 0 • v
 artaParsed.3 : 0 • v + -(0 • v) = 0 • v + 0 • v + -(0 • v)
@@ -197,7 +197,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.2 : 0 • v = 0 • v + 0 • v
 artaParsed.3 : 0 • v + -(0 • v) = 0 • v + 0 • v + -(0 • v)
@@ -210,7 +210,7 @@ Signature: 7386 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.4 : 0 • v + -(0 • v) = 0 • v + 0 • v + -(0 • v)
 Goal: 0 = 0 • v
@@ -227,7 +227,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.2 : 0 • v = 0 • v + 0 • v
 artaParsed.3 : 0 • v + -(0 • v) = 0 • v + 0 • v + -(0 • v)
@@ -244,7 +244,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.2 : 0 • v = 0 • v + 0 • v
 artaParsed.3 : 0 • v + -(0 • v) = 0 • v + 0 • v + -(0 • v)
@@ -261,7 +261,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.2 : 0 • v = 0 • v + 0 • v
 artaParsed.3 : 0 • v + -(0 • v) = 0 • v + 0 • v + -(0 • v)
@@ -279,7 +279,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.2 : 0 • v = 0 • v + 0 • v
 artaParsed.3 : 0 • v + -(0 • v) = 0 • v + 0 • v + -(0 • v)
@@ -297,7 +297,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 artaParsed.2 : 0 • v = 0 • v + 0 • v
 Goal: 0 • v = 0
@@ -315,7 +315,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 v : V
 Goal: 0 • v = 0
 Term (display): ArtaCore.Rule.note
@@ -339,7 +339,7 @@ Signature: 10846 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch1B.2892704291._hygCtx._hyg.21 : VectorSpace V F
 Goal: ∀ (v : V), 0 • v = 0
 Term (display): fun v =>
   ArtaCore.Rule.note

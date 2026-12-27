@@ -34,13 +34,13 @@ Proof
       and call this determined
     := polynomial_coefficients_unique ‹∀ z : F, (∑ i, a i ⋅ z ^ i.val) = ∑ j, b j ⋅ z ^ j.val›
   Let k ∈ ℕ
-  We consider the cases of k < m + 1
+  We consider the cases k < m + 1 and ¬ k < m + 1
   Case k < m + 1
     Choose i ∈ Fin (m + 1) such that i.val = k
       := ⟨⟨k, ‹k < m + 1›⟩, rfl⟩
     By sum_filter_index, (∑ i ∈ Finset.univ.filter (fun i ↦ i.val = k), a i) = a i
       := by rw [← ‹i.val = k›]; exact sum_filter_index a i
-    We consider the cases of k < n + 1
+    We consider the cases k < n + 1 and ¬ k < n + 1
     Case k < n + 1
       Choose j ∈ Fin (n + 1) such that j.val = k
         := ⟨⟨k, ‹k < n + 1›⟩, rfl⟩
@@ -72,7 +72,7 @@ Proof
       := by omega
     By sum_filter_index_above, (∑ i ∈ Finset.univ.filter (fun i ↦ i.val = k), a i) = 0
       := sum_filter_index_above a this
-    We consider the cases of k < n + 1
+    We consider the cases k < n + 1 and ¬ k < n + 1
     Case k < n + 1
       Choose j ∈ Fin (n + 1) such that j.val = k
         := ⟨⟨k, ‹k < n + 1›⟩, rfl⟩
@@ -103,7 +103,7 @@ Definition polynomialCoefficient (coefficient of a polynomial)
       c = ∑ j ∈ Finset.univ.filter (fun j ↦ j.val = k), a j) ∧
     (¬ (p is a polynomial function) → c = 0)
 Proof of existence and uniqueness
-  We consider the cases of p is a polynomial function
+  We consider the cases p is a polynomial function and ¬ (p is a polynomial function)
   Case p is a polynomial function
     Choose m ∈ ℕ such that ∃ a : Fin (m + 1) → F, ∀ z : F, p z = ∑ j, a j ⋅ z ^ j.val
       := ‹PolynomialFunction p›
@@ -293,7 +293,7 @@ Proof
         := by rw [this, Arta.Almanac.FiniteSets.snoc_castSucc]; exact ‹(∀ z : F, (∏ i : Fin n, (z - μ i.castSucc)) = ∑ j, a j ⋅ z ^ j.val) ∧
             a (Fin.last n) = 1 ∧
             ∀ j : Fin (n + 1), j.val + 1 = n → a j = -(∑ i : Fin n, μ i.castSucc)›.2.1
-      We consider the cases of n = 0
+      We consider the cases n = 0 and n ≠ 0
       Case n = 0
         By sum_fin_empty, (∑ i : Fin n, μ i.castSucc) = 0
           := sum_fin_empty _ ‹n = 0›

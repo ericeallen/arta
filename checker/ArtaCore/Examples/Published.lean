@@ -1,6 +1,6 @@
-import ArtaCore.Examples.ExtensionRun
+import ArtaCore.Examples.PublishedRun
 
-/-! Check one released proof, read as data by its fixed example driver. -/
+/-! Check one released proof, read as data by its fixed example driver, and write its render document. -/
 namespace ArtaCore.Examples
 open Lean Elab Command
 
@@ -12,7 +12,7 @@ private def checkPublishedFile : Term.TermElabM Unit := do
   let entry ← IO.FS.readFile "published.json"
   let published : PublishedEntry ← IO.ofExcept (Json.parse entry >>= fromJson?)
   try
-    checkPublishedExample published.key
+    publishExample published.key
   finally
     ArtaCore.Input.Parser.closeModuleReaders
 

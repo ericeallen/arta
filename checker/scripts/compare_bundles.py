@@ -5,9 +5,9 @@ import argparse
 import json
 from pathlib import Path
 import re
-import subprocess
 import tempfile
 
+from ArtaCore import processes
 from ArtaCore.Examples.release_bundles import EXAMPLES, FILES, ROOT
 from ArtaCore.Examples.replay_bundles import replay
 from ArtaCore.Input.check_corpus import after_corpus_check
@@ -52,7 +52,7 @@ def compare(installed: Path, output: Path, commit: str, policy: ScanPolicy) -> N
     old = json.loads((installed / EXAMPLES[0].name / "checker-record.json").read_bytes())["recordCommit"]
     if not re.fullmatch("[0-9a-f]{40}", old):
         raise ValueError("expected the full published revision")
-    check(output, names, policy)
+    check(output, names, policy, prefix="examples")
     for name in sorted(names):
         fresh = (output / name).read_bytes()
         compare_file(name, (installed / name).read_bytes(), fresh, old, commit)
@@ -66,7 +66,7 @@ def compare(installed: Path, output: Path, commit: str, policy: ScanPolicy) -> N
 
 
 def check_bundles(sysroot: Path, policy: ScanPolicy) -> None:
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, timeout=30).strip()
+    commit = processes.output(["git", "rev-parse", "HEAD"], cwd=ROOT).strip()
     with tempfile.TemporaryDirectory() as directory:
         output = Path(directory)
         replay(sysroot, output, for_release=True)

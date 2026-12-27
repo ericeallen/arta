@@ -6,10 +6,8 @@ from __future__ import annotations
 
 import argparse
 from hashlib import file_digest, sha256
-import os
 from pathlib import Path
 import re
-import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -17,10 +15,10 @@ from tempfile import TemporaryDirectory
 CHECKER = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CHECKER / "scripts"))
 sys.path.insert(0, str(CHECKER / "conformance"))
+sys.path.append(str(CHECKER))
 
-RUN_SECONDS = 840
-STOP_SECONDS = 15
-
+from ArtaCore.Input.check_corpus import git_environment
+from ArtaCore.processes import run
 import lean_headers
 from conformance.cases import Case, ExecutableRole, Pin, parse_case, parse_pin
 from conformance.codec import (
@@ -137,32 +135,6 @@ def operands(invocation: Invocation, theorem: str) -> tuple[InputRole, list[str]
             raise Refusal("invocation", "expected an Arta Lean run")
 
 
-def run_checker(argv: list[str | Path], cwd: Path, env: dict[str, str],
-                *, timeout: int | None = None) -> subprocess.CompletedProcess[bytes]:
-    """Run the native checker in its own session and kill its process group on timeout."""
-    bound = RUN_SECONDS if timeout is None else timeout
-    command = [str(part) for part in argv]
-    with subprocess.Popen(command, cwd=cwd, env=env, start_new_session=True,
-                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as process:
-        try:
-            stdout, _ = process.communicate(timeout=bound)
-        except (subprocess.TimeoutExpired, KeyboardInterrupt):
-            try:
-                os.killpg(process.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            try:
-                process.communicate(timeout=STOP_SECONDS)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.communicate(timeout=5)
-            raise
-        return subprocess.CompletedProcess(command, process.returncode, stdout, b"")
-
-
 def observe(case: Case, index: int, pin: Pin, digest: str, work: Path) -> Record:
     if not 0 <= index < len(case.runs) or case.runs[index].side is not Side.ARTA_LEAN:
         raise Refusal("--run", "expected the index of an Arta Lean run")
@@ -192,14 +164,13 @@ def observe(case: Case, index: int, pin: Pin, digest: str, work: Path) -> Record
     with staged.open("xb") as stream:
         stream.write(text)
     with TemporaryDirectory(dir=work) as tmp:
-        env = dict(os.environ)
+        env = git_environment()
         for key in ("LEAN_PATH", "LEAN_SRC_PATH", "LEAN_SYSROOT", "ELAN_TOOLCHAIN"):
             env.pop(key, None)
         env.update(LEAN_NUM_THREADS="2", ARTA_LEAN_CALLER=str(CHECKER),
                    ARTA_READING_DIR=tmp, ARTA_READING_THEOREM=case.theorem)
-        result = run_checker(["lake", "env", binaries[ExecutableRole.ARTA_LEAN],
-                              "check", staged, *options, "--json"],
-                             cwd=CHECKER, env=env)
+        result = run(["lake", "env", binaries[ExecutableRole.ARTA_LEAN], "check", staged, *options, "--json"],
+                     cwd=CHECKER, env=env, stdout=subprocess.PIPE)
         native = read_arta_lean_native(JSON_OBJECT.parse(parse_json(result.stdout), "$"), result.returncode)
         if invocation.mode is Mode.F and native.record["target"] != str(staged):
             raise Refusal("target", "author check read another file")

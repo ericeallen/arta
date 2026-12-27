@@ -167,7 +167,7 @@ Proof
     By polynomial_product_degree and the induction hypothesis,
         (polynomial_product (fun z : F ↦ p z ^ n) p) has degree (d ⋅ n + d)
       := polynomial_product_degree ih ‹HasDegree p d›
-    We claim that ∀ z : F, polynomial_product (fun z : F ↦ p z ^ n) p z = p z ^ (n + 1)
+    We claim that ∀ z : F, polynomial_product (fun y : F ↦ p y ^ n) p z = p z ^ (n + 1)
       Let z ∈ F
       By scalar_power_successor, polynomial_product (fun z : F ↦ p z ^ n) p z = p z ^ (n + 1), as desired
         := (scalar_power_successor (p z) n).symm
@@ -423,7 +423,7 @@ Proof
       := monic_ne_zero this
     By linear_factors_polynomial, (product l) is a polynomial
       := linear_factors_polynomial l
-    We consider the cases of p a = 0
+    We consider the cases p a = 0 and ¬ p a = 0
     Case p a = 0
       Choose r ∈ F → F such that r is monic ∧ ∀ z : F, p z = (z - a) ⋅ r z using monic_factor_at_zero
         := monic_factor_at_zero ‹monic p› ‹p a = 0›

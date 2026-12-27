@@ -375,7 +375,7 @@ Theorem get_eraseIndex
   Let i ∈ Fin (((List.ofFn v).eraseIdx k.val).length)
   Then ((List.ofFn v).eraseIdx k.val).get i = v (eraseIndex v k i)
 Proof
-  We consider the cases of i.val < k.val
+  We consider the cases i.val < k.val and ¬ i.val < k.val
   Case i.val < k.val
     Then ((List.ofFn v).eraseIdx k.val).get i = v (eraseIndex v k i), as desired
       := by simp only [List.get_eq_getElem, List.getElem_eraseIdx,
@@ -390,7 +390,7 @@ Theorem eraseIndex_ne
   Let i ∈ Fin (((List.ofFn v).eraseIdx k.val).length)
   Then eraseIndex v k i ≠ k
 Proof
-  We consider the cases of i.val < k.val
+  We consider the cases i.val < k.val and ¬ i.val < k.val
   Case i.val < k.val
     Then eraseIndex v k i ≠ k, as desired
       := by simp only [ne_eq, Fin.ext_iff, eraseIndex, ite_eq_left ‹i.val < k.val›]; omega
@@ -418,7 +418,7 @@ Theorem ofFn_eraseIdx_position
 Proof
   By ofFn_eraseIdx_length, ((List.ofFn v).eraseIdx k.val).length = m - 1
     := ofFn_eraseIdx_length (v := v) (k := k)
-  We consider the cases of j < k
+  We consider the cases j < k and ¬ j < k
   Case j < k
     Choose i ∈ Fin (((List.ofFn v).eraseIdx k.val).length) such that i.val = j.val
       := ⟨⟨j.val, by rw [‹((List.ofFn v).eraseIdx k.val).length = m - 1›]; omega⟩, rfl⟩
@@ -458,7 +458,7 @@ Theorem get_ofFn_eraseIdx
   Suppose i.val = j.val
   Then ((List.ofFn v).eraseIdx k.val).get i = v (k.succAbove j)
 Proof
-  We consider the cases of i.val < k.val
+  We consider the cases i.val < k.val and ¬ i.val < k.val
   Case i.val < k.val
     Because i.val = j.val, ((List.ofFn v).eraseIdx k.val).get i = v (k.succAbove j), as desired, since i.val < k.val
       := by
@@ -856,7 +856,7 @@ Theorem append_index_cases
   Let m, n ∈ ℕ and i ∈ Fin (m + n)
   Then (∃ j : Fin m, i = Fin.castAdd n j) ∨ ∃ j : Fin n, i = Fin.natAdd m j
 Proof
-  We consider the cases of i.val < m
+  We consider the cases i.val < m and ¬ i.val < m
   Case i.val < m
     Choose j ∈ Fin m such that j.val = i.val
       := ⟨⟨i.val, this⟩, rfl⟩
@@ -983,7 +983,7 @@ Theorem list_cases
   Let l : List X
   Then l = [] ∨ ∃ a : X, ∃ r : List X, l = a :: r
 Proof
-  We consider the cases of l = []
+  We consider the cases l = [] and ¬ l = []
   Case l = []
     Then l = [] ∨ ∃ a : X, ∃ r : List X, l = a :: r
       := Or.inl this
@@ -1381,7 +1381,7 @@ Proof
   By sup_le, it suffices to show that ∀ x ∈ s, (if p x then f x else 0) ≤ n
     := fun this ↦ sup_le this
   Let x ∈ s
-  We consider the cases of p x
+  We consider the cases p x and ¬ p x
   Case p x
     Then f x ≤ n, as desired
       := ‹∀ x ∈ s, p x → f x ≤ n› x ‹x ∈ s› ‹p x›
@@ -1646,7 +1646,7 @@ Proof
     := Finset.mem_product.mp ‹x ∈ C p.1 ×ˢ D p.2›
   We have x.1 ∈ C q.1 ∧ x.2 ∈ D q.2
     := Finset.mem_product.mp ‹x ∈ C q.1 ×ˢ D q.2›
-  We consider the cases of p.1 = q.1
+  We consider the cases p.1 = q.1 and p.1 ≠ q.1
   Case p.1 = q.1
     We claim that p.2 ≠ q.2
       Suppose p.2 = q.2
@@ -1929,7 +1929,7 @@ Proof
     := fun _ _ h ↦ List.pairwise_ofFn.mp this h
   Let i, j ∈ Fin m
   Suppose i ≤ j
-  We consider the cases of i = j
+  We consider the cases i = j and i ≠ j
   Case i = j
     Then s j ≤ s i, as desired
       := by rw [this]
@@ -2154,7 +2154,7 @@ Theorem tuple_map_update
   Let n ∈ ℕ and g : Fin n → A → B and v : Fin n → A and k ∈ Fin n and x ∈ A
   Then (fun i ↦ g i (Function.update v k x i)) = Function.update (fun i ↦ g i (v i)) k (g k x)
 Proof
-  We claim that (∀ i, g i (Function.update v k x i) = Function.update (fun i ↦ g i (v i)) k (g k x) i)
+  We claim that (∀ i, g i (Function.update v k x i) = Function.update (fun j ↦ g j (v j)) k (g k x) i)
     Let i ∈ Fin n
     We consider the cases i = k and i ≠ k
       := Classical.em (i = k)

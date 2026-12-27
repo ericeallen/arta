@@ -3,25 +3,25 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
-from contextvars import ContextVar
 from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
-import signal
+import shutil
 import subprocess
 import sys
 import tempfile
-import threading
-import time
-from types import FrameType, TracebackType
-from typing import Any, IO, Literal, TypedDict
+from typing import Final, Literal, TypedDict, get_args
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ArtaCore.Input.check_corpus import after_corpus_check, manifest_entries, tracked_text
+from ArtaCore import processes
+from ArtaCore.Input.check_corpus import after_corpus_check, git_environment, manifest_entries, tracked_text
 from ArtaCore.Examples.release_bundles import EXAMPLES, Example
+
+# ArtaCore/Input/ParserRun.lean runs it after the check of a published proof, and some Linux images lack it.
+# Git and Lake run at once, so nobody waits to learn that one of them is absent.
+REPLAY_PROGRAMS: Final = ("shasum",)
 
 
 @dataclass(frozen=True)
@@ -69,7 +69,7 @@ def theorem_entry(name: str) -> TheoremEntry:
 
 def release_environment() -> dict[str, str]:
     # Only the release workspace supplies libraries, compiler plugins and Lake configuration.
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("LEAN_", "LAKE_", "GIT_"))}
+    env = {k: v for k, v in git_environment().items() if not k.startswith(("LEAN_", "LAKE_"))}
     env["LEAN_ABORT_ON_PANIC"] = "1"
     env["LEAN_NUM_THREADS"] = "2"
     env["ELAN_TOOLCHAIN"] = tracked_text(ROOT, "lean-toolchain").strip()
@@ -81,265 +81,32 @@ def release_environment() -> dict[str, str]:
     return env
 
 
+def staged_proof(prototype: Path, example: Example) -> Path:
+    """The copy of a proof that Lean reads. What was checked is this copy, not the manuscript's own file."""
+    return prototype / ("examples" if example.kind == "parser" else "6ab") / example.name / "proof.arta.lean"
+
+
 def prepare_proof(prototype: Path, example: Example, proof: bytes) -> Path:
+    """Stage `proof` for its check, and return where the check writes its record."""
+    staged = staged_proof(prototype, example)
+    staged.parent.mkdir(parents=True)
+    staged.write_bytes(proof)
     if example.kind == "parser":
-        folder = prototype / "examples" / example.name
-        record = prototype / "parser" / f"{example.name}.json"
-    else:
-        folder = prototype / "6ab" / example.name
-        record = folder / "checker-record.json"
-    folder.mkdir(parents=True)
-    (folder / "proof.arta.lean").write_bytes(proof)
-    return record
+        return prototype / "parser" / f"{example.name}.json"
+    return staged.with_name("checker-record.json")
 
 
-DRIVER_TIMEOUT = 3600.0
-SHUTDOWN_GRACE = 2.0
-KILL_WAIT = 5.0
-
-SignalHandler = Callable[[int, FrameType | None], Any] | int | None
-_CURRENT_OWNER: ContextVar[str | None] = ContextVar("_CURRENT_OWNER", default=None)
+DRIVER_TIMEOUT = processes.HANG_SECONDS
+# Less than what the callers of this script leave it.
+DRIVER_GRACE = 2.0
 
 
-class TerminationSignal(BaseException):
-    """Raised when SIGTERM requests cancellation of a managed operation."""
-
-    def __init__(self, signum: int) -> None:
-        self.signum = signum
-        super().__init__(f"terminated by signal {signum}")
-
-
-class ProcessCleanupError(RuntimeError):
-    """Raised when any recorded child process or process group remains alive after bounded cleanup."""
-
-
-@dataclass(frozen=True)
-class RecordedProcess:
-    owner: str
-    label: str
-    proc: subprocess.Popen[bytes]
-    pgid: int
-
-
-def _group_alive(pgid: int) -> bool:
-    try:
-        os.killpg(pgid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
-def _signal_group(pgid: int, sig: int) -> None:
-    try:
-        os.killpg(pgid, sig)
-    except (ProcessLookupError, PermissionError):
-        pass
-
-
-def _alive_records(records: Sequence[RecordedProcess]) -> list[RecordedProcess]:
-    alive: list[RecordedProcess] = []
-    for rec in records:
-        if rec.proc.poll() is None or _group_alive(rec.pgid):
-            alive.append(rec)
-    return alive
-
-
-def _wait_records_until(records: Sequence[RecordedProcess], deadline: float) -> list[RecordedProcess]:
-    """Wait once until every recorded process is reaped and its group is gone, or deadline passes."""
-    while True:
-        alive = _alive_records(records)
-        if not alive:
-            return []
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            return alive
-        unreaped = [rec for rec in alive if rec.proc.poll() is None]
-        if len(unreaped) == 1:
-            before = time.monotonic()
-            try:
-                unreaped[0].proc.wait(timeout=remaining)
-            except subprocess.TimeoutExpired:
-                if time.monotonic() <= before:
-                    return _alive_records(records)
-        else:
-            time.sleep(min(0.02, remaining))
-
-
-class ProcessOwner:
-    """Start child processes in their own process groups and tear them down once on every exit."""
-
-    def __init__(self, owner: str) -> None:
-        self.owner = owner
-        self._records: list[RecordedProcess] = []
-        self._cleaned = False
-        self._defer_depth = 0
-        self._pending_signal: int | None = None
-        self._installed_signals = False
-        self._old_term: SignalHandler = signal.SIG_DFL
-        self._old_int: SignalHandler = signal.default_int_handler
-        self._old_alrm: SignalHandler = signal.SIG_DFL
-        self._wrapped_alrm = False
-
-    def _handle_signal(self, signum: int, frame: FrameType | None) -> None:
-        if self._defer_depth > 0:
-            if self._pending_signal is None:
-                self._pending_signal = signum
-            return
-        if signum == signal.SIGTERM:
-            raise TerminationSignal(signum)
-        if signum == signal.SIGINT:
-            raise KeyboardInterrupt()
-        if signum == signal.SIGALRM and callable(self._old_alrm):
-            self._old_alrm(signum, frame)
-
-    def _raise_pending_signal(self) -> None:
-        pending = self._pending_signal
-        self._pending_signal = None
-        if pending is None:
-            return
-        if pending == signal.SIGTERM:
-            raise TerminationSignal(pending)
-        if pending == signal.SIGINT:
-            raise KeyboardInterrupt()
-        if pending == signal.SIGALRM and callable(self._old_alrm):
-            self._old_alrm(pending, None)
-
-    def __enter__(self) -> ProcessOwner:
-        if threading.current_thread() is threading.main_thread():
-            self._old_term = signal.getsignal(signal.SIGTERM)
-            self._old_int = signal.getsignal(signal.SIGINT)
-            self._old_alrm = signal.getsignal(signal.SIGALRM)
-            signal.signal(signal.SIGTERM, self._handle_signal)
-            signal.signal(signal.SIGINT, self._handle_signal)
-            if callable(self._old_alrm):
-                signal.signal(signal.SIGALRM, self._handle_signal)
-                self._wrapped_alrm = True
-            self._installed_signals = True
-        return self
-
-    def _restore_signals(self) -> None:
-        if self._installed_signals:
-            signal.signal(signal.SIGTERM, self._old_term)
-            signal.signal(signal.SIGINT, self._old_int)
-            if self._wrapped_alrm:
-                signal.signal(signal.SIGALRM, self._old_alrm)
-            self._installed_signals = False
-            self._wrapped_alrm = False
-
-    def spawn(
-        self,
-        label: str,
-        cmd: Sequence[Path | str],
-        *,
-        cwd: Path | None = None,
-        env: Mapping[str, str] | None = None,
-        stdout: int | IO[bytes] | IO[str] | None = None,
-        stderr: int | IO[bytes] | IO[str] | None = None,
-    ) -> RecordedProcess:
-        """Start one child in its own process group and record it before signals can interrupt."""
-        self._defer_depth += 1
-        try:
-            proc = subprocess.Popen(
-                list(cmd),
-                cwd=cwd,
-                env=env,
-                stdout=stdout,
-                stderr=stderr,
-                start_new_session=True,
-            )
-            recorded = RecordedProcess(owner=self.owner, label=label, proc=proc, pgid=proc.pid)
-            self._records.append(recorded)
-        finally:
-            self._defer_depth -= 1
-        self._raise_pending_signal()
-        return recorded
-
-    def cleanup(self, *, grace: float = SHUTDOWN_GRACE, kill_wait: float = KILL_WAIT) -> None:
-        """Signal recorded groups, wait once with a bound, kill survivors, and verify none remain."""
-        if self._cleaned:
-            return
-        self._cleaned = True
-        pending = _alive_records(self._records)
-        if pending:
-            for rec in pending:
-                _signal_group(rec.pgid, signal.SIGTERM)
-            _wait_records_until(pending, time.monotonic() + grace)
-        remaining = _alive_records(self._records)
-        if remaining:
-            for rec in remaining:
-                _signal_group(rec.pgid, signal.SIGKILL)
-            _wait_records_until(remaining, time.monotonic() + kill_wait)
-        survivors: list[str] = []
-        for rec in self._records:
-            unreaped = rec.proc.poll() is None
-            group_alive = _group_alive(rec.pgid)
-            if unreaped or group_alive:
-                states: list[str] = []
-                if unreaped:
-                    states.append("unreaped")
-                if group_alive:
-                    states.append("live group")
-                survivors.append(f"{rec.owner}/{rec.label} (pid={rec.proc.pid}, pgid={rec.pgid}: {', '.join(states)})")
-        if survivors:
-            raise ProcessCleanupError("child process group survived cleanup: " + "; ".join(survivors))
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: TracebackType | None,
-    ) -> None:
-        cleanup_error: BaseException | None = None
-        self._defer_depth += 1
-        try:
-            self.cleanup()
-        except BaseException as err:
-            cleanup_error = err
-        finally:
-            self._defer_depth -= 1
-            self._restore_signals()
-        if cleanup_error is not None:
-            raise cleanup_error
-        if self._pending_signal is not None:
-            if exc_type is None or (
-                self._pending_signal in (signal.SIGTERM, signal.SIGINT)
-                and not issubclass(exc_type, (TerminationSignal, KeyboardInterrupt))
-            ):
-                self._raise_pending_signal()
-
-
-def run_managed(
-    owner: str,
-    label: str,
-    cmd: Sequence[Path | str],
-    *,
-    cwd: Path | None = None,
-    env: Mapping[str, str] | None = None,
-    stdout: int | IO[bytes] | IO[str] | None = None,
-    timeout: float | None = DRIVER_TIMEOUT,
-) -> bytes:
-    """Run one child process under ProcessOwner so every exit reaches the single cleanup routine."""
-    with ProcessOwner(owner) as group_owner:
-        recorded = group_owner.spawn(label, cmd, cwd=cwd, env=env, stdout=stdout)
-        if stdout == subprocess.PIPE:
-            output, _ = recorded.proc.communicate(timeout=timeout)
-            returncode = recorded.proc.returncode
-        else:
-            output = b""
-            returncode = recorded.proc.wait(timeout=timeout)
-    if returncode != 0:
-        raise subprocess.CalledProcessError(returncode, list(cmd))
-    return output
-
-
-def run_driver(sysroot: Path, run: Path, driver: Path) -> None:
+def run_driver(sysroot: Path, run: Path, driver: Path, *operands: Path) -> None:
+    """Elaborate a driver in the run's directory, or call its `main` on the operands."""
     cmd: list[Path | str] = [sysroot / "bin/lean", "-DwarningAsError=true", "-DautoImplicit=false",
-                             "-DmaxHeartbeats=1000000", driver]
-    owner_name = _CURRENT_OWNER.get() or f"driver:{driver.name}"
-    run_managed(owner_name, driver.name, cmd, cwd=run, env=release_environment(),
-                stdout=sys.stderr, timeout=DRIVER_TIMEOUT)
+                             "-DmaxHeartbeats=1000000", *(["--run"] if operands else []), driver, *operands]
+    processes.run(cmd, cwd=run, env=release_environment(), stdout=sys.stderr, check=True,
+                  timeout=DRIVER_TIMEOUT, grace=DRIVER_GRACE)
 
 
 def _read_record(record: Path, proof: str, *, invalid: str) -> dict[str, object]:
@@ -350,6 +117,11 @@ def _read_record(record: Path, proof: str, *, invalid: str) -> dict[str, object]
     if type(actual) is not str or actual != proof:
         raise ValueError(f"proof mismatch in {record.name}: expected {proof!r}, got {actual!r}")
     return result
+
+
+def render_document(prototype: Path, example: Example) -> Path:
+    """Where the published run writes a manuscript's document, for the page made from it."""
+    return prototype / "examples" / example.name / "render-document.json"
 
 
 def require_verdict(record: Path, proof: str, *, published: bool) -> None:
@@ -374,14 +146,15 @@ def check_published(sysroot: Path, run: Path) -> None:
         if record.exists():
             raise ValueError(f"unexpected existing verdict in {record.name}")
         selection.write_text(json.dumps({"key": example.name}))
-        token = _CURRENT_OWNER.set(f"replay:{example.name}")
         try:
             run_driver(sysroot, run, driver)
         finally:
-            _CURRENT_OWNER.reset(token)
             selection.unlink(missing_ok=True)
         require_verdict(record, example.name, published=True)
         print(f"Checked {example.name}", flush=True)
+    documents = [path for example in EXAMPLES
+                 for path in (staged_proof(prototype, example), render_document(prototype, example))]
+    run_driver(sysroot, run, Path(__file__).with_name("DocumentControls.lean"), *documents)
 
 
 def check_examples(sysroot: Path) -> None:
@@ -390,18 +163,34 @@ def check_examples(sysroot: Path) -> None:
         check_published(sysroot, Path(work))
 
 
+def require_programs(*names: str) -> None:
+    """Refuse a replay that would miss a program only when most of it is done."""
+    if absent := [name for name in names if shutil.which(name) is None]:
+        raise ValueError(f"The replay needs {', '.join(absent)}, which is not on PATH.")
+
+
+def replay() -> None:
+    """Check every published proof."""
+    require_programs(*REPLAY_PROGRAMS)
+    after_corpus_check(ROOT, check_examples)
+
+
+# Why a check has no answer, as `Arta.Unanswered` writes it.
+Unanswered = Literal["heartbeats", "recursionDepth", "timeout", "memory", "certificateSearch", "fault"]
+
+
 class ManuscriptResult(TypedDict):
     target: str
     stage: str
     error: str
     span: object
     unsupported: bool
-    resourceLimit: Literal["heartbeats", "recursionDepth", "timeout"] | None
+    unanswered: Unanswered | None
 
 
 def timed_out(target: str, stage: str, error: Exception) -> ManuscriptResult:
     return ManuscriptResult(target=target, stage=stage, error=str(error), span=None,
-                            unsupported=False, resourceLimit="timeout")
+                            unsupported=False, unanswered="timeout")
 
 
 def check_manuscript(sysroot: Path, proof_file: Path, entry: TheoremEntry) -> ManuscriptResult:
@@ -415,11 +204,7 @@ def check_manuscript(sysroot: Path, proof_file: Path, entry: TheoremEntry) -> Ma
         (run / "theorem.json").write_text(json.dumps({"key": entry.example.name, "target": entry.target,
                                                       "declaringModule": entry.module}))
         try:
-            token = _CURRENT_OWNER.set(f"manuscript:{entry.example.name}")
-            try:
-                run_driver(sysroot, run, Path(__file__).with_name("Manuscript.lean"))
-            finally:
-                _CURRENT_OWNER.reset(token)
+            run_driver(sysroot, run, Path(__file__).with_name("Manuscript.lean"))
         except (subprocess.TimeoutExpired, TimeoutError) as exc:
             # The driver writes a checkpoint before entering each stage.
             if record.exists():
@@ -444,21 +229,22 @@ def check_manuscript(sysroot: Path, proof_file: Path, entry: TheoremEntry) -> Ma
             if not isinstance(stage, str) or not isinstance(message, str) or not message:
                 raise ValueError("missing failure record") from exc
             unsupported = result.get("unsupported")
-            limit = result.get("resourceLimit")
-            if type(unsupported) is not bool or "span" not in result or "resourceLimit" not in result:
+            if type(unsupported) is not bool or "span" not in result or "unanswered" not in result:
                 raise ValueError("incomplete manuscript diagnostic") from exc
-            if limit not in (None, "heartbeats", "recursionDepth", "timeout"):
-                raise ValueError("invalid manuscript resource limit") from exc
+            whys: tuple[Unanswered, ...] = get_args(Unanswered)
+            unanswered = next((why for why in whys if why == result["unanswered"]), None)
+            if unanswered is None and result["unanswered"] is not None:
+                raise ValueError("invalid reason for a manuscript without a verdict") from exc
             return ManuscriptResult(target=entry.target, stage=stage, error=message,
-                                    span=result["span"], unsupported=unsupported, resourceLimit=limit)
+                                    span=result["span"], unsupported=unsupported, unanswered=unanswered)
         require_verdict(record, entry.example.name, published=False)
         return ManuscriptResult(target=entry.target, stage="complete", error="", span=None,
-                                unsupported=False, resourceLimit=None)
+                                unsupported=False, unanswered=None)
 
 
 def main(args: list[str]) -> None:
     if not args:
-        after_corpus_check(ROOT, check_examples)
+        replay()
     elif len(args) == 2:
         proof, name = args
         entry = theorem_entry(name)
@@ -471,37 +257,5 @@ def main(args: list[str]) -> None:
         raise ValueError("usage: check_release.py [<proof-file> <theorem-name>]")
 
 
-def run_cli(action: Callable[[], int | None]) -> int:
-    """Run a release CLI entrypoint, routing SIGTERM through cleanup and preserving cancellation status."""
-    on_main = threading.current_thread() is threading.main_thread()
-    old_term: SignalHandler = signal.SIG_DFL
-    if on_main:
-        old_term = signal.getsignal(signal.SIGTERM)
-
-        def _handle_term(signum: int, _frame: FrameType | None) -> None:
-            raise TerminationSignal(signum)
-
-        signal.signal(signal.SIGTERM, _handle_term)
-    try:
-        code = action()
-    except (ProcessCleanupError, OSError, ValueError, subprocess.SubprocessError) as error:
-        print(str(error), file=sys.stderr)
-        return 1
-    except TerminationSignal as sig:
-        if on_main:
-            signal.signal(sig.signum, signal.SIG_DFL)
-            os.kill(os.getpid(), sig.signum)
-        return 128 + sig.signum
-    except KeyboardInterrupt:
-        if on_main:
-            signal.signal(signal.SIGINT, signal.SIG_DFL)
-            os.kill(os.getpid(), signal.SIGINT)
-        return 128 + signal.SIGINT
-    finally:
-        if on_main:
-            signal.signal(signal.SIGTERM, old_term)
-    return 0 if code is None else code
-
-
 if __name__ == "__main__":
-    sys.exit(run_cli(lambda: main(sys.argv[1:])))
+    sys.exit(processes.run_cli(lambda: main(sys.argv[1:])))

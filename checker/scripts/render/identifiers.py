@@ -1,4 +1,4 @@
-"""The Greek letter spellings shared by source and opt-in notation typography."""
+"""The Greek letter spellings and book heading/number patterns shared by rendering and headers."""
 
 from typing import Final
 
@@ -12,3 +12,10 @@ GREEK: Final[dict[str, str]] = {
 }
 # Fortress's rule: a name that spells a Greek letter is that letter.
 GREEK_NAMES: Final = frozenset(GREEK.values()) | {"epsilon", "phi", "lambda"}
+
+# Parts are adjacent to their number; the title follows the declaration's name instead.
+NUMBER_PART: Final = r"\((?:[a-z]|[ivxlcdm]+)\)"
+BOOK_NUMBER: Final = rf"\d+(?:\.\d+)?(?:[eE][+-]?\d+)?(?:{NUMBER_PART})?"
+CHAPTER_NUMBER: Final = rf"\d+\.\d+(?:{NUMBER_PART})?"
+HEADING_WORDS: Final = ("Theorem", "Lemma", "Proposition", "Corollary", "Example", "Exercise",
+                        "Conjecture", "Definition")

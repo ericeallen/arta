@@ -23,7 +23,7 @@ elab "#check_resource_limits " cmd:command : command => do
     unless exhausted do logError "the validator returned a mismatch after running out of heartbeats"
     let reports ← Arta.Certify.Certificates.certifyCommand cmd
     unless reports.size == 1 && reports.all (fun report =>
-        report.stage == .operational && report.resourceLimit == some .heartbeats) do
+        report.stage == .operational && report.unanswered == some (.limit .heartbeats)) do
       logError "the certifier returned a proof refusal after running out of heartbeats"
   finally
     modifyScope fun scope => { scope with opts }
@@ -63,7 +63,7 @@ elab "#check_domain_limits " cmd:command : command => do
     unless exhausted do logError "the validator lost the application-domain heartbeat limit"
     let reports ← Arta.Certify.Certificates.certifyCommand cmd
     unless reports.size == 1 && reports.all (fun report =>
-        report.stage == .operational && report.resourceLimit == some .heartbeats) do
+        report.stage == .operational && report.unanswered == some (.limit .heartbeats)) do
       logError m!"the certifier lost the application-domain heartbeat limit: {reports.map (·.why)}"
     -- Assemble at full budget so the validator cannot stop the separate source-formula check.
     let formulaExhausted ← try
@@ -101,3 +101,27 @@ run_cmd liftTermElabM do
   unless limitsPreserved do logError "inspection discarded the recursion limit"
   unless (← test [exhausted, prove]).isEmpty do
     logError "the fallback proof left an open goal"
+
+/-! ## A claim that runs out of a limit after one that is refused
+
+The certificate has its answer at the first claim that is refused, whatever a later one does. -/
+
+private def takesSteps : Nat → Nat
+  | 0 => 0
+  | n + 1 => takesSteps n
+
+run_cmd liftTermElabM do
+  let refused : ArtaSemantics.TrustedClaim := .conv [] (.natLit 0) (.natLit 1)
+  let unanswered : ArtaSemantics.TrustedClaim :=
+    .conv [] (.app (.ref (.const ``takesSteps)) (.natLit 100000)) (.natLit 0)
+  -- What a pass over the claims says, if it ends.
+  let pass (claims : List ArtaSemantics.TrustedClaim) :
+      Meta.MetaM (Option (Except Arta.Certify.Inputs.ClaimFailure Unit)) :=
+    tryCatchRuntimeEx (some <$> Arta.Certify.Inputs.dischargeClaimsDetailed {} claims) fun _ => return none
+  unless (← pass [unanswered]).isNone do throwError "the claim that runs out of a limit has an answer"
+  unless (← pass [unanswered, refused]).isNone do throwError "a claim after one with no answer is asked"
+  match ← pass [refused, unanswered] with
+  | some (.error failure) =>
+    unless failure.position == 0 && failure.later.isEmpty do throwError "another claim is named: {failure.message}"
+  | some (.ok _) => throwError "0 = 1 is accepted"
+  | none => throwError "a claim that is refused has no answer beside one that runs out of a limit"

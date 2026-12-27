@@ -420,7 +420,7 @@ private def definitions (records : Array Name) : MetaM String := do
     ("Restriction, dependency and exposure", #[``Arta.RestrictionCandidate, ``Arta.Restriction,
       ``Arta.Dependents, ``Arta.Closure, ``Arta.Exposes, ``Arta.HeadType, ``Arta.GenerationHeadType,
       ``Arta.HasBinders, ``Arta.productPrefix, ``Arta.Head.term]),
-    ("Telescopes and signatures", #[``Arta.Entry, ``Arta.Telescope, ``Arta.Telescope.names, ``Arta.Telescope.fresh,
+    ("Telescopes and signatures", #[``Arta.Entry, ``Arta.Entry.unmark, ``Arta.Telescope, ``Arta.Telescope.names, ``Arta.Telescope.fresh,
       ``Arta.Telescope.bind, ``Arta.Telescope.define, ``Arta.Telescope.mark, ``Arta.Telescope.equation,
       ``Arta.Telescope.mentions, ``Arta.Telescope.mentionsConst, ``Arta.Telescope.pi, ``Arta.Telescope.lambda,
       ``Arta.Telescope.arguments, ``Arta.Telescope.subst, ``Arta.Telescope.substMany, ``Arta.Declaration,
@@ -501,6 +501,8 @@ private def host : MetaM String := do
     "Unique typing, which would give H4b, remains open for Lean, as does telescope strengthening (X3). " ++
     "Section 2.5 of Carneiro’s *Lean4Lean* (TYPES 2025) gives unique typing as Conjecture 7 " ++
     "and strengthening as Conjecture 10, with the typed form in Corollary 11(2).\n\n" ++
+    "The equality judgment hides its common type. Conversion (H4a) and transitivity (H4_trans) " ++
+    "in this form, and beta reduction from a typed application (H4_beta), remain conditional. " ++
     "X4 also remains open for closed subsignatures with bodyless opaque entries. The Prop clause of " ++
     "X2(a), application generation X2(c) and substitution into a let type X5 remain assumptions. " ++
     "H6 is a reader contract. Kernel checks address typing and scoping, while proof arguments " ++

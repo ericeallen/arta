@@ -333,7 +333,7 @@ Theorem polar_coordinates
   Then ∃ r : ℝ, ∃ θ : ℝ, 0 ≤ r ∧
     r ⋅ ((Real.cos θ) + (Real.sin θ) ⋅ _root_.Complex.I) = w
 Proof
-  We consider the cases of w = 0
+  We consider the cases w = 0 and ¬ w = 0
   Case w = 0
     We have (0 : ℝ) ≤ 0
       := by norm_num

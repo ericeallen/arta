@@ -38,7 +38,7 @@ Definition 2.35 dim (dimension)
     ((U is finite-dimensional) ∧ ∃ v : Fin d → V, v is a basis of U) ∨
     (¬ (U is finite-dimensional) ∧ d = 0)
 Proof of existence and uniqueness
-  We consider the cases of U is finite-dimensional
+  We consider the cases U is finite-dimensional and U is not finite-dimensional
   Case U is finite-dimensional
     Choose m ∈ ℕ such that ∃ v : Fin m → V, v is a basis of U using finite_basis
       := finite_basis ‹IsFiniteDimensional U›
@@ -69,7 +69,7 @@ Proof of existence and uniqueness
         := independent_length_le_span (u := v) ‹IsBasis v U›.1 this
       Thus d = m, as desired
         := by omega
-  Case ¬ (U is finite-dimensional)
+  Case U is not finite-dimensional
     Take 0
     Then ((U is finite-dimensional) ∧ ∃ v : Fin 0 → V, v is a basis of U) ∨
         (¬ (U is finite-dimensional) ∧ 0 = 0), as desired

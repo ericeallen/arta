@@ -21,7 +21,8 @@ from conformance.cases import Pin, parse_pin
 from conformance.codec import Refusal
 from conformance.judge import RELEASE
 from conformance.record import Side
-from tests.test_cases import ROOT, arta_lean_pin, run, sample
+from scripts.frozen_corpus import INDEX, OUTPUT
+from tests.test_cases import ROOT, arta_lean_pin, list_cases, run, sample
 from tests.test_record import at, encode
 
 
@@ -41,6 +42,10 @@ class Artifacts(unittest.TestCase):
         toolchain = (ROOT.parent / "lean-toolchain").read_text()
         (checker / "lean-toolchain").write_text(toolchain)
         (checker / ".gitignore").write_text(".lake/\n")
+        # The pin holds the digests of these two. Neither has a part in this control.
+        for file in (OUTPUT, INDEX):
+            (checker / file).parent.mkdir(parents=True, exist_ok=True)
+            (checker / file).write_text(f"{file}\n")
         source = checker / "Book.lean"
         source.write_text("def answer : Nat := 1\n")
         self.build(checker)
@@ -60,6 +65,7 @@ class Artifacts(unittest.TestCase):
         case_file = work / "cases" / str(case["id"]) / "case.json"
         case_file.parent.mkdir(parents=True)
         case_file.write_bytes(encode(case))
+        list_cases(work / "cases", str(case["id"]))
         runner._git(checker, "init", "--quiet")
         runner._git(checker, "add", ".")
         runner._git(checker, "-c", "user.name=Artifact Control", "-c", "user.email=control@example.invalid",
@@ -74,11 +80,14 @@ class Artifacts(unittest.TestCase):
                               f"Path({str(called)!r}).touch()\nraise SystemExit(1)\n")
             script.chmod(0o700)
         pin_file = work / "pin.json"
+        digests = {field: hashlib.sha256((checker / file).read_bytes()).hexdigest() for field, file in
+                   (("lakeManifestSha256", "lake-manifest.json"), ("bookDataSha256", OUTPUT),
+                    ("signatureSha256", INDEX))}
         pin_bytes = encode({
             **arta_lean_pin(), "checkerDirectory": str(checker),
             "sourceCommit": runner._git(checker, "rev-parse", "HEAD"),
             "leanToolchain": toolchain.strip(),
-            "lakeManifestSha256": hashlib.sha256((checker / "lake-manifest.json").read_bytes()).hexdigest(),
+            **digests,
             "executables": [{"role": role, "path": str(path),
                              "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
                             for role, path in (("artaLean", executable), ("adapter", adapter))],

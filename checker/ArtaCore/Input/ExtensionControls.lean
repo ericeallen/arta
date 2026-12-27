@@ -67,7 +67,7 @@ private def loneIndentedSource : String :=
   "Theorem lone_scope_control\n  ∀ n : ℕ, n = n\nProof\n  Let n ∈ ℕ\n    Then n = n := Eq.refl n\n"
 
 private def negativeCaseSource : String :=
-  "Theorem negative_case_control\n  ∀ n : ℕ, n = 0 ∨ n ≠ 0\nProof\n  Let n ∈ ℕ\n  We consider the cases of n = 0\n  Case n = 0\n    Then n = 0 ∨ n ≠ 0 := Or.inl this\n  Case n ≠ 0\n    Then n = 0 ∨ n ≠ 0 := Or.inr ‹n ≠ 0›\n"
+  "Theorem negative_case_control\n  ∀ n : ℕ, n = 0 ∨ n ≠ 0\nProof\n  Let n ∈ ℕ\n  We consider the cases n = 0 and n ≠ 0\n  Case n = 0\n    Then n = 0 ∨ n ≠ 0 := Or.inl this\n  Case n ≠ 0\n    Then n = 0 ∨ n ≠ 0 := Or.inr ‹n ≠ 0›\n"
 
 private def thusSource : String :=
   "Theorem thus_control\n  (0 : ℕ) = 0\nProof\n  We have (0 : ℕ) = 0\n    := Eq.refl 0\n  Thus (0 : ℕ) = 0\n    := this\n"
@@ -101,7 +101,7 @@ elab "#extension_controls" : command => liftTermElabM do
     let _ ← Parser.parseProof (claimBlockSource ++ "\n#check Nat\n")
     pure ()
   logInfo "EXTENSION_REFUSED: trailing command cannot escape the byte read"
-  refuses "terminal scope with no sibling must stay flat" do
+  refuses "an indented block of sentences, other than a claim's proof" do
     verify loneIndentedSource "∀ n : ℕ, n = n"
   logInfo "EXTENSION_REFUSED: lone terminal scope is indented"
   refuses "Show states a different goal" do

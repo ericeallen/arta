@@ -11,7 +11,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
-from conformance.cases import Case, ExpectedReading, PageForm, Pin, parse_case, parse_pin
+from conformance.cases import (
+    CASE_LIST, CASE_LIST_SCHEMA, Case, ExpectedReading, PageForm, Pin, parse_case, parse_case_list,
+    parse_pin,
+)
 from conformance.codec import JSON, FormatError
 from conformance.record import Side, SpanSource, read_arta_lean_native, read_engine_native
 from fixtures.native import captured_run
@@ -21,11 +24,10 @@ SAMPLE: Final = ROOT / "cases/zero_smul-statement/case.json"
 DIGEST: Final = "a" * 64
 
 PIN: Final[dict[str, JSON]] = {
-    "schema": "arta-pin/1", "side": "engine", "sourceCommit": "592aa6db1",
+    "schema": "arta-pin/2", "side": "engine", "sourceCommit": "592aa6db1",
     "edition": json.loads(SAMPLE.read_bytes())["edition"],
     "recordSchema": "arta-reading/1", "leanToolchain": "leanprover/lean4:v4.36.0-rc1",
-    "lakeManifestSha256": DIGEST, "bookDataSha256": DIGEST, "signatureSha256": DIGEST,
-    "host": "qualifying-host", "platform": "darwin-arm64",
+    "lakeManifestSha256": None, "bookDataSha256": DIGEST, "signatureSha256": None,
     "checkerDirectory": None,
     "executables": [{"role": "engine", "path": "/opt/arta/bin/arta", "sha256": DIGEST},
                     {"role": "engineReader", "path": "/opt/arta/bin/reader", "sha256": DIGEST},
@@ -57,10 +59,15 @@ def run(document: dict[str, JSON], index: int) -> dict[str, JSON]:
 
 def arta_lean_pin() -> dict[str, JSON]:
     return {**PIN, "side": "artaLean", "checkerDirectory": "/opt/arta/checker",
+            "lakeManifestSha256": DIGEST, "signatureSha256": DIGEST,
             "executables": [{"role": "artaLean", "path": "/opt/arta/checker/.lake/build/bin/arta-lean",
                              "sha256": DIGEST},
                             {"role": "adapter", "path": "/opt/arta/bin/adapter", "sha256": DIGEST}],
             "adapterFiles": []}
+
+
+def list_cases(directory: Path, *names: str) -> None:
+    (directory / CASE_LIST).write_bytes(json.dumps({"schema": CASE_LIST_SCHEMA, "cases": names}).encode())
 
 
 class Cases(unittest.TestCase):
@@ -168,9 +175,13 @@ class Cases(unittest.TestCase):
         self.assertRefused(changed(sample(), lambda d: run(d, 0).pop("invocation")),
                            "$.runs[0]", "missing field 'invocation'")
 
-    def test_indexed_run_needs_an_interface(self) -> None:
-        self.assertRefused(changed(sample(), lambda d: d.update(interface=None)),
-                           "$.interface", "registered interface")
+    def test_case_records_no_interface_hash(self) -> None:
+        """The hash covers every source of the checker, and the manifest is its one record."""
+        for path in sorted((ROOT / "cases").glob("*/case.json")):
+            with self.subTest(case=path.parent.name):
+                self.assertNotIn("interface", sorted(json.loads(path.read_bytes())))
+        document = {**sample(), "interface": "0" * 64}
+        self.assertRefused(json.dumps(document).encode(), "$", "unknown field 'interface'")
 
     def test_negative_run_names_a_diagnostic(self) -> None:
         self.assertRefused(changed(sample(), lambda d: run(d, 0).update(outcome="defective")),
@@ -215,6 +226,20 @@ class Cases(unittest.TestCase):
                            "$.expected.reading.statement.conclusion.read", "missing field 'end'")
 
 
+class CaseLists(unittest.TestCase):
+    def test_a_list_names_each_case_once(self) -> None:
+        def raw(*cases: str, schema: str = CASE_LIST_SCHEMA) -> bytes:
+            return json.dumps({"schema": schema, "cases": cases}).encode()
+
+        self.assertEqual(parse_case_list(raw("two", "one")), ("one", "two"))
+        for refused, path in ((raw(), "$.cases"), (raw("one", "one"), "$.cases"),
+                              (raw("one/case"), "$.cases[0]"), (raw("one", schema="arta-case/1"), "$.schema")):
+            with self.subTest(refused):
+                error = parse_case_list(refused)
+                assert isinstance(error, FormatError), "the list was accepted"
+                self.assertEqual(error.path, path)
+
+
 class Pins(unittest.TestCase):
     def test_engine_pin_parses(self) -> None:
         self.assertIsInstance(parse_pin(json.dumps(PIN).encode()), Pin)
@@ -247,6 +272,16 @@ class Pins(unittest.TestCase):
                 assert isinstance(error, FormatError), "the pin was accepted"
                 self.assertEqual(error.path, "$.checkerDirectory")
                 self.assertIn("only", error.message)
+
+    def test_a_pin_fixes_what_the_runner_can_compare_on_its_side(self) -> None:
+        """The engine reports neither its dependencies nor its signatures, so an engine's pin has no word on them."""
+        for field in ("lakeManifestSha256", "signatureSha256"):
+            for pin in ({**arta_lean_pin(), field: None}, {**PIN, field: DIGEST}):
+                with self.subTest(field=field, side=pin["side"]):
+                    error = parse_pin(json.dumps(pin).encode())
+                    assert isinstance(error, FormatError), "the pin was accepted"
+                    self.assertEqual(error.path, f"$.{field}")
+                    self.assertIn("only", error.message)
 
     def test_engine_pin_owns_both_executables(self) -> None:
         document = copy.deepcopy(PIN)

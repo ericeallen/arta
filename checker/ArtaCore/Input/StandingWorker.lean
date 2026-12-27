@@ -23,10 +23,10 @@ def readStandingDeclaration (i : Interface) (declarations : HeadingLayouts)
     let groups := Arta.Binders.groupsOf clause[1]
     unless groups.size == 1 && groups.all (fun g => g.names.size == 1 && (g.domain matches .noun ..)) &&
         (Arta.Binders.suchThat? clause[1]).isNone do
-      throwErrorAt clause (outsidePrototype "standing binders" "this Throughout binding")
+      throwErrorAt clause (outsidePrototype .standingBinding)
   for clause in suppositions do
     unless clause[2][0].getSepArgs.size == 1 do
-      throwErrorAt clause (outsidePrototype "standing binders" "several Throughout suppositions")
+      throwErrorAt clause (outsidePrototype .severalStanding)
   (do for clause in lets ++ suppositions do visitClause clause (screenFormulaKinds i)).run' {}
   let stx ← (NativeReading.restrictIdentifiers i i.signature stx).run' {}
   let parameters ← Arta.Standing.standingParameters (← Arta.Standing.itemsOf stx)
@@ -35,14 +35,13 @@ def readStandingDeclaration (i : Interface) (declarations : HeadingLayouts)
   let conclusion ← withRef Syntax.missing `(∀ p : Prop, p → p)
   let formula ← `(∀ $binders*, $conclusion)
   let check : CheckM Expr := do
-    let value ← readStatedSyntax i i.signature outer formula (some (.sort .zero))
+    let value ← readStatedSyntax (withProseReading i stx) i.signature outer formula (some (.sort .zero))
       (headingParameters := parameters.size) (hypotheses := (parameters.filter (!·.isVariable)).map (·.type.raw))
     let mut earlier := outer
-    let mut names := telescopeNames outer
     let mut remaining := value
     for p in parameters do
       let .forallE _ domain body info := remaining.consumeMData | throwError "missing standing binder {p.name}"
-      names ← checkParameterName i earlier names p
+      checkParameter i earlier p
       let id ← mkFreshFVarId
       earlier := earlier.mkLocalDecl id p.name.getId domain info
       remaining := body.instantiate1 (.fvar id)
@@ -59,9 +58,8 @@ private def binderDomains : Nat → Expr → Option Expr
   | n+1, .forallE name type body info => (.forallE name type · info) <$> binderDomains n body
   | _, _ => none
 
-/-- The UIDs introduced by this original sentence, in native binder order.
-A later Throughout can replace earlier variables. Only the surviving earlier
-variables are visible to the new declaration. -/
+/-- The UIDs introduced by this original sentence, in native binder order, after those that were in
+scope before it. -/
 def Replay.readStandingAt (replay : Replay) (index : Nat) (interface : Interface)
     (declarations : HeadingLayouts) : HeadingReaderM (Array Name) := do
   let some frame := replay.commands[index]? | throwThe IO.Error <| .userError "missing standing declaration"

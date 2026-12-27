@@ -655,7 +655,7 @@ Proof
           (if i.val = 0 then 0 else b i.val ⋅ b (j - i.val)) =
             if i.val = 0 then 0 else a i.val ⋅ a (j - i.val)
         Let i ∈ Fin j
-        We consider the cases of i.val = 0
+        We consider the cases i.val = 0 and i.val ≠ 0
         Case i.val ≠ 0
           We have i.val < m + 1
             := by omega
@@ -670,7 +670,7 @@ Proof
       By sum_equal, (∑ i : Fin j, if i.val = 0 then 0 else b i.val ⋅ b (j - i.val)) =
           ∑ i : Fin j, if i.val = 0 then 0 else a i.val ⋅ a (j - i.val), and call this lower_terms
         := sum_equal (fun i _ ↦ this i)
-      We consider the cases of j = m + 1
+      We consider the cases j = m + 1 and j ≠ m + 1
       Case j = m + 1
         We have ¬ j < m + 1
           := by omega
@@ -793,7 +793,7 @@ Proof
       Then k = v
         := Fin.ext (by rw [this, ‹v.val = 1›])
       This is a contradiction
-    We consider the cases of k.val ≤ m
+    We consider the cases k.val ≤ m and ¬ k.val ≤ m
     Case k.val ≤ m
       We have 0 < k.val
         := by omega
@@ -1516,7 +1516,7 @@ Proof
     Define shifted = fun i : Fin (d k) ↦ if i = j then ν k else if i.val + 1 = j.val then 1 else 0
     We claim that ∀ i, shifted i • b k i = old i • b k i + (if i = j then a • b k j else 0), and call this terms
       Let i ∈ Fin (d k)
-      We consider the cases of i = j
+      We consider the cases i = j and i ≠ j
       Case i = j
         Then shifted i • b k i = old i • b k i + a • b k j
           := by simp only [shifted, old, ν, ‹i = j›, ite_true]; exact VectorSpace.distributivity_over_scalars _ _ _
@@ -1599,7 +1599,7 @@ Proof
     Let j ∈ Fin m
     We have j.val < m
       := j.isLt
-    We consider the cases of j.val = 0
+    We consider the cases j.val = 0 and j.val ≠ 0
     Case j.val = 0
       We have (m - 1 - j.val) + 1 = m
         := by omega
@@ -1629,7 +1629,7 @@ Proof
       We claim that ∀ i : Fin m, (if i = j then 0 else if i.val + 1 = j.val then 1 else 0) • w i =
           if i = p then w p else 0, and call this selected_column
         Let i ∈ Fin m
-        We consider the cases of i = p
+        We consider the cases i = p and i ≠ p
         Case i = p
           We have i ≠ j
             := by omega
@@ -1660,14 +1660,14 @@ Proof
   We claim that ∀ i : Fin m, a i • (T ^ (m - j.val - 1)) ((T ^ i.val) u) =
       if i = j then a j • (T ^ (m - 1)) u else 0, and call this terms
     Let i ∈ Fin m
-    We consider the cases of i = j
+    We consider the cases i = j and i ≠ j
     Case i = j
       We have (m - j.val - 1) + j.val = m - 1
         := by omega
       By operator_power_add, a i • (T ^ (m - j.val - 1)) ((T ^ i.val) u) = a j • (T ^ (m - 1)) u
         := by rw [‹i = j›, ← operator_composition_apply, ← operator_power_add, this]
     Case i ≠ j
-      We consider the cases of i < j
+      We consider the cases i < j and ¬ i < j
       Case i < j
         Because i < j, a i = 0
           := ‹∀ i : Fin m, i < j → a i = 0› i this
@@ -1744,7 +1744,7 @@ Proof
       := j.isLt
     By operator_power_successor, T (v j) = (T ^ (j.val + 1)) u
       := by rw [operator_power_successor, operator_composition_apply]
-    We consider the cases of j.val + 1 < m
+    We consider the cases j.val + 1 < m and ¬ j.val + 1 < m
     Case j.val + 1 < m
       Choose i ∈ Fin m such that i.val = j.val + 1
         := ⟨⟨j.val + 1, this⟩, rfl⟩
@@ -1881,7 +1881,7 @@ Proof
         := k.isLt
       By operator_power_add and operator_power_one, (T ^ k.val) (T x) = (T ^ (k.val + 1)) x
         := by rw [operator_power_add, operator_composition_apply, operator_power_one]
-      We consider the cases of k.val + 1 < m
+      We consider the cases k.val + 1 < m and ¬ k.val + 1 < m
       Case k.val + 1 < m
         Choose j ∈ Fin m such that j.val = k.val + 1
           := ⟨⟨k.val + 1, this⟩, rfl⟩
@@ -1917,11 +1917,11 @@ Proof
         Then x = 0
           := ‹x = ∑ i, a i • v i›.trans this
         This is a contradiction
-      Choose i ∈ Fin m such that a i ≠ 0
+      Choose q ∈ Fin m such that a q ≠ 0
         := Classical.not_forall.mp ‹¬ (∀ i, a i = 0)›
       Define P = fun t : ℕ ↦ ∃ j : Fin m, j.val = t ∧ a j ≠ 0
       We have ∃ t, P t
-        := ⟨i.val, i, rfl, ‹a i ≠ 0›⟩
+        := ⟨q.val, q, rfl, ‹a q ≠ 0›⟩
       By Arta.Almanac.Naturals.least_witness, choose t ∈ ℕ such that P t ∧ ∀ s, s < t → ¬ P s
         := Arta.Almanac.Naturals.least_witness this
       Choose j ∈ Fin m such that j.val = t ∧ a j ≠ 0
@@ -2007,7 +2007,7 @@ Proof
     := ‹P m ∧ ∀ j, j < m → ¬ P j›.1
   We claim that T ^ (m - 1) ≠ 0
     Suppose T ^ (m - 1) = 0
-    We consider the cases of m = 1
+    We consider the cases m = 1 and m ≠ 1
     Case m = 1
       We have m - 1 = 0
         := by omega
@@ -2067,7 +2067,7 @@ Proof
     := dim_eq_length this
   By cyclic_span_invariant and chain, U is invariant under T
     := cyclic_span_invariant u chain.2.1
-  We consider the cases of U = Set.univ
+  We consider the cases U = Set.univ and U ≠ Set.univ
   Case U = Set.univ
     Then v is a basis of V
       := by rw [← this]; exact ‹IsBasis v U›

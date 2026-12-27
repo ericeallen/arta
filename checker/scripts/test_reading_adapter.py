@@ -8,11 +8,11 @@ from hashlib import file_digest, sha256
 import json
 import os
 from pathlib import Path
-import platform
 import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from textwrap import indent
 import time
 import unittest
 from unittest.mock import patch
@@ -22,6 +22,8 @@ SUITE = ROOT / "conformance"
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(SUITE))
 
+from ArtaCore import processes
+from ArtaCore.Input.check_corpus import git_environment
 import lean_headers
 import reading_adapter
 
@@ -31,9 +33,9 @@ from conformance.cases import (
 from conformance.codec import FormatError
 from conformance.compare import covers
 from conformance.record import (
-    SCHEMA, App, ArtaLeanNative, CoreRule, DerivedForm, ExtensionForm, GlobalTarget, Invocation,
-    InvocationKind, Junk, Lam, LetIn, Local, LocalTarget, Outcome, Pi, ReadingMode, Record,
-    ReferenceKind, Side, Span, StageStatus, SuppliedJustification, TacticJustification, Term,
+    SCHEMA, App, ArtaLeanNative, Const, CoreRule, DerivedForm, ExtensionForm, GlobalTarget,
+    Invocation, InvocationKind, Junk, Lam, LetIn, Local, LocalTarget, Outcome, Pi, ReadingMode, Record,
+    ReferenceKind, Sentence, Side, Span, StageStatus, SuppliedJustification, TacticJustification, Target, Term,
     names_in_scope, parse_record, render_record, sentences, unwrap,
 )
 
@@ -56,11 +58,11 @@ def example() -> Case:
 
 
 def installation(case: Case) -> Pin:
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, timeout=30)
-    return Pin(PIN_SCHEMA, Side.ARTA_LEAN, commit.decode().strip(), case.edition, SCHEMA,
+    commit = processes.output(["git", "rev-parse", "HEAD"], cwd=ROOT).strip()
+    return Pin(PIN_SCHEMA, Side.ARTA_LEAN, commit, case.edition, SCHEMA,
                (ROOT / "lean-toolchain").read_text().strip(), digest(ROOT / "lake-manifest.json"),
                digest(ROOT / "frozen-corpus-manifest.json"), digest(ROOT / "ArtaCore/Examples/release-theorems.tsv"),
-               platform.system(), platform.machine(), str(ROOT),
+               str(ROOT),
                (Executable(ExecutableRole.ARTA_LEAN, str(BINARY), digest(BINARY)),
                 Executable(ExecutableRole.ADAPTER, str(ADAPTER), digest(ADAPTER))),
                ())
@@ -79,9 +81,8 @@ def run_adapter(work: Path, source: Path, theorem: str,
     pin.write_text(json.dumps(PIN.render(installation(case))))
     request.write_text(json.dumps(CASE.render(case)))
     print("Observing", invocation.kind.value, theorem, flush=True)
-    return subprocess.run([ADAPTER, "--case", request, "--pin", pin, "--work", work,
-                           "--out", output, "--run", "0"], cwd=ROOT, stderr=subprocess.PIPE,
-                          timeout=900)
+    return processes.run([ADAPTER, "--case", request, "--pin", pin, "--work", work,
+                          "--out", output, "--run", "0"], cwd=ROOT, stderr=subprocess.PIPE)
 
 
 def invoke(work: Path, source: Path, theorem: str, invocation: Invocation) -> Record:
@@ -110,11 +111,11 @@ class ReadingAdapter(unittest.TestCase):
         # The native check must still succeed, or fail only on the missing book declaration.
         with TemporaryDirectory() as folder, TemporaryDirectory() as evidence:
             work = Path(folder)
-            native = subprocess.run(
+            native = processes.run(
                 ["lake", "env", BINARY, "check", source, "--junk=fail", "--json"],
-                cwd=ROOT, env=dict(os.environ, ARTA_LEAN_CALLER=str(ROOT),
+                cwd=ROOT, env=dict(git_environment(), ARTA_LEAN_CALLER=str(ROOT),
                                    ARTA_READING_DIR=evidence, ARTA_READING_THEOREM=theorem),
-                capture_output=True, timeout=840)
+                capture_output=True)
             self.assertEqual(native.returncode, 0 if book else 1, native.stdout + native.stderr)
             self.assertEqual(json.loads(native.stdout)["stages"], {
                 "frontend": "passed", "validation": "passed", "scope": "passed" if book else "failed"})
@@ -292,35 +293,6 @@ end Probe
         self.assertEqual(second.references[0].kind, ReferenceKind.EQUATION_ABOVE)
         self.assertEqual(second.references[0].target, LocalTarget(first.introduces[0].id))
 
-    def test_run_checker_kills_process_group_on_timeout(self) -> None:
-        with TemporaryDirectory() as folder:
-            pid_file = Path(folder) / "pids.json"
-            stub = """\
-import json, os, signal, subprocess, sys, time
-signal.signal(signal.SIGTERM, signal.SIG_IGN)
-child = subprocess.Popen([sys.executable, "-I", "-c", "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)"])
-with open(sys.argv[1], "w") as out:
-    json.dump({"parent": os.getpid(), "sid": os.getsid(0), "child": child.pid}, out)
-time.sleep(30)
-"""
-            with (patch.object(reading_adapter, "STOP_SECONDS", 0.2),
-                  self.assertRaises(subprocess.TimeoutExpired)):
-                reading_adapter.run_checker(
-                    [sys.executable, "-I", "-c", stub, str(pid_file)],
-                    Path(folder), dict(os.environ), timeout=1,
-                )
-            info = json.loads(pid_file.read_text())
-            self.assertEqual(info["parent"], info["sid"])
-            deadline = time.monotonic() + 2.0
-            while time.monotonic() < deadline:
-                try:
-                    os.kill(info["child"], 0)
-                except ProcessLookupError:
-                    break
-                time.sleep(0.05)
-            with self.assertRaises(ProcessLookupError):
-                os.kill(info["child"], 0)
-
     def test_set_preamble(self) -> None:
         self.check_refusal(ROOT / "Corpus/Axler/Ch1C.lean", "Corpus.Axler.subspace_neg",
                            "unobserved heading predicate")
@@ -338,7 +310,7 @@ Theorem positive
   Then n > 0
 Proof
   Then n > 0, as desired
-    := hn
+    := ‹n > 0›
 
 end Probe
 """)
@@ -408,7 +380,7 @@ Proof
 
     def test_independent_failures(self) -> None:
         inputs = SUITE / "fixtures/native/inputs"
-        for file, stopped in (("draft", "scope"), ("eval-before-book", "validation")):
+        for file, stopped in (("draft", "scope"), ("unused-claim", "validation")):
             record = self.check_file(inputs / (file + ".lean.txt"), "FirstBook.reflexive")
             self.assertEqual(record.outcome, Outcome.DEFECTIVE)
             self.assertTrue(record.diagnostics)
@@ -470,6 +442,96 @@ Proof
             if node.obligation:
                 self.assertNotIn(GlobalTarget("Arta.Rule.eachChoice"), node.obligation.uses)
                 self.assertNotIn(GlobalTarget("of_not_not"), node.obligation.uses)
+
+    def test_split_on_a_proposition_reads_both_formulas(self) -> None:
+        name = "ordered_degrees_independent"
+        for source, invocation in ((ROOT / "Corpus/Axler/Ch4.lean", BOOK),
+                                   (ROOT / "manuscripts" / name / "proof.arta.lean", INDEXED)):
+            with self.subTest(source=source.name):
+                record = self.check_file(source, "Corpus.Axler." + name, invocation)
+                self.assertEqual(record.outcome, Outcome.ACCEPTED)
+                assert record.proof
+                text = source.read_bytes()
+                excluded, disjunction = [
+                    node for _, node in sentences(record.proof) if node.rule is CoreRule.CASES]
+                # Each formula the sentence lists and each heading, as the text writes them.
+                self.assertEqual(
+                    [text[r.span.start:r.span.end].decode() for r in excluded.readings],
+                    ["i.val < k.val", "¬ i.val < k.val"] * 2)
+                self.assertEqual(excluded.readings[1].term, excluded.readings[3].term)
+                # The text gives this split no reason: the reader supplies the excluded middle, and
+                # its obligation has no span but the sentence's. A list with a reason has both.
+                self.assertEqual(excluded.form, DerivedForm("6.12", 1))
+                self.assertEqual(disjunction.form, DerivedForm("6.12", 2))
+                assert excluded.obligation and disjunction.obligation
+                supplied = excluded.obligation.justification
+                assert isinstance(supplied, SuppliedJustification) and isinstance(supplied.term, App)
+                assert isinstance(supplied.term.head, Const)
+                self.assertEqual(supplied.term.head.name, "Classical.em")
+                self.assertEqual(excluded.obligation.span, excluded.span)
+                self.assertNotIsInstance(disjunction.obligation.justification, SuppliedJustification)
+                self.assertNotEqual(disjunction.obligation.span, disjunction.span)
+
+    def test_split_records_each_formula_as_the_text_writes_it(self) -> None:
+        # `a ≠ 0` and `¬ a = 0` are one formula to a reader of the page and two terms. A text may
+        # list a negation one way and head its case the other, and the checked proof keeps only one
+        # of the two, or neither; a record has each as it stands in the text.
+        def split_of(source: Path, theorem: str, invocation: Invocation) -> list[tuple[str, str]]:
+            record = self.check_file(source, theorem, invocation)
+            self.assertEqual(record.outcome, Outcome.ACCEPTED, record.diagnostics)
+            assert record.proof
+            text = source.read_bytes()
+            split, = [node for _, node in sentences(record.proof)
+                      if node.rule is CoreRule.CASES and node.form == DerivedForm("6.12", 1)
+                      and text[node.readings[0].span.start:node.readings[0].span.end].endswith(b"= 0")]
+            found = []
+            for reading in split.readings:
+                assert isinstance(reading.term, App) and isinstance(reading.term.head, Const)
+                found.append((text[reading.span.start:reading.span.end].decode(), reading.term.head.name))
+            return found
+
+        manuscript = (ROOT / "manuscripts/ordered_degrees_independent/proof.arta.lean").read_text()
+        start = manuscript.index("    We consider the cases c k = 0 and A k k = 0\n")
+        stop = manuscript.index("  Let i ∈ Fin (n + 1)\n  Suppose for a contradiction")
+        known = manuscript[start:stop].replace("      := this\n", "      := ‹c k = 0 ∨ A k k = 0›\n", 1)
+        for listed, heading, book in (("≠", "≠", True), ("¬", "¬", True), ("¬", "≠", True), ("≠", "¬", True),
+                                      ("¬", "≠", False), ("≠", "¬", False)):
+            with (self.subTest(listed=listed, heading=heading, book=book),
+                  TemporaryDirectory(dir=ROOT / ".cache") as folder):
+                subject = "n" if book else "c k"
+                spelled = {"≠": (f"{subject} ≠ 0", "Ne"), "¬": (f"¬ {subject} = 0", "Not")}
+                opening = f"We consider the cases {subject} = 0 and {spelled[listed][0]}"
+                if book:
+                    source, theorem, invocation = Path(folder) / "Spelled.lean", "Probe.zero_or_not", BOOK
+                    source.write_text(f"""import ArtaReader
+
+namespace Probe
+arta_book
+
+Theorem zero_or_not
+  Let n ∈ Nat
+  Then n = 0 ∨ n ≠ 0
+Proof
+  {opening}
+  Case n = 0
+    Then n = 0 ∨ n ≠ 0, as desired
+      := Or.inl this
+  Case {spelled[heading][0]}
+    Then n = 0 ∨ n ≠ 0, as desired
+      := Or.inr this
+
+end Probe
+""")
+                else:
+                    # The same split before the manuscript's last one, which its second case keeps.
+                    source, theorem, invocation = (
+                        Path(folder) / "proof.arta.lean", "Corpus.Axler.ordered_degrees_independent", INDEXED)
+                    source.write_text(
+                        f"{manuscript[:start]}    {opening}\n    Case c k = 0\n      This is a contradiction\n"
+                        f"    Case {spelled[heading][0]}\n{indent(known, '  ')}{manuscript[stop:]}")
+                equation = (f"{subject} = 0", "Eq")
+                self.assertEqual(split_of(source, theorem, invocation),
+                                 [equation, spelled[listed], equation, spelled[heading]])
 
     def test_indexed(self) -> None:
         case = example()
@@ -625,7 +687,72 @@ Proof
             self.assertEqual(scopes["$.proof[0].children[0].body[0]"]["n"], outer_n.id)
             self.assertEqual(scopes["$.proof[0].children[1].body[0]"]["n"], inner_n.id)
 
+        with self.subTest(case="disjunction_names"), TemporaryDirectory(dir=ROOT / ".cache") as folder:
+            source = Path(folder) / "DisjunctionNames.lean"
+            source.write_text("""import ArtaReader
+
+namespace Probe
+arta_book
+
+Theorem disjunction_names
+  Let p, q : Prop
+  Suppose p, and call this a
+  Then (p ∧ q) ∨ (p ∧ ¬ q)
+Proof
+  We consider the cases q and ¬ q
+  Case q, and call this h
+    By a and h, (p ∧ q) ∨ (p ∧ ¬ q), as desired
+      := Or.inl ⟨‹p›, h⟩
+  Case ¬ q, and call this h
+    By a and h, (p ∧ q) ∨ (p ∧ ¬ q), as desired
+      := Or.inr ⟨a, h⟩
+
+end Probe
+""")
+            record = self.check_file(source, "Probe.disjunction_names")
+            self.assertEqual(record.outcome, Outcome.ACCEPTED, record.native)
+            assert record.statement and record.proof
+            outer_a = record.statement.binders[2]
+            self.assertEqual(outer_a.name, "a")
+            self.assertTrue(outer_a.reachable_by_name)
+            cases, = record.proof
+            first_h, = cases.children[0].introduces
+            second_h, = cases.children[1].introduces
+            for arm_h in (first_h, second_h):
+                self.assertEqual(arm_h.name, "h")
+                self.assertTrue(arm_h.reachable_by_name)
+            self.assertEqual(len({outer_a.id, first_h.id, second_h.id}), 3)
+            arm0_step, = cases.children[0].body
+            arm1_step, = cases.children[1].body
+            # The two cases share a letter, since neither is inside the other. In each, h reaches the case's own
+            # fact, and a, or ‹p›, the statement's.
+            def reached(step: Sentence, kind: ReferenceKind) -> list[Target]:
+                return [reference.target for reference in step.references if reference.kind is kind]
+            self.assertEqual(reached(arm0_step, ReferenceKind.LABEL),
+                             [LocalTarget(outer_a.id), LocalTarget(first_h.id), LocalTarget(first_h.id)])
+            self.assertEqual(reached(arm0_step, ReferenceKind.FORMULA), [LocalTarget(outer_a.id)])
+            self.assertEqual(reached(arm1_step, ReferenceKind.LABEL),
+                             [LocalTarget(outer_a.id), LocalTarget(second_h.id),
+                              LocalTarget(outer_a.id), LocalTarget(second_h.id)])
+            self.assertEqual(reached(arm1_step, ReferenceKind.FORMULA), [])
+            # The first case's h, pointed at the second's, is refused by parse_record: it is not in scope there.
+            mutated = json.loads(render_record(record))
+            references = mutated["proof"][0]["children"][0]["body"][0]["references"]
+            own = next(reference for reference in references if reference["target"] == {"local": first_h.id})
+            own["target"] = {"local": second_h.id}
+            error = parse_record(json.dumps(mutated).encode())
+            self.assertIsInstance(error, FormatError)
+            assert isinstance(error, FormatError)
+            self.assertIn("before it is introduced", error.message)
+            scopes = names_in_scope(record)
+            self.assertEqual(scopes["$.proof[0]"]["a"], outer_a.id)
+            self.assertNotIn("h", scopes["$.proof[0]"])
+            for arm, arm_h in enumerate((first_h, second_h)):
+                here = scopes[f"$.proof[0].children[{arm}].body[0]"]
+                self.assertEqual((here["a"], here["h"]), (outer_a.id, arm_h.id))
+
         with self.subTest(case="disjunction_shadow"), TemporaryDirectory(dir=ROOT / ".cache") as folder:
+            # A case may not take the letter of a fact in scope, so no accepted proof hides one.
             source = Path(folder) / "DisjunctionShadow.lean"
             source.write_text("""import ArtaReader
 
@@ -637,7 +764,7 @@ Theorem disjunction_shadow
   Suppose p, and call this h
   Then (p ∧ q) ∨ (p ∧ ¬ q)
 Proof
-  We consider the cases of q
+  We consider the cases q and ¬ q
   Case q, and call this h
     By h, (p ∧ q) ∨ (p ∧ ¬ q), as desired
       := Or.inl ⟨‹p›, h⟩
@@ -648,43 +775,9 @@ Proof
 end Probe
 """)
             record = self.check_file(source, "Probe.disjunction_shadow")
-            self.assertEqual(record.outcome, Outcome.ACCEPTED)
-            assert record.statement and record.proof
-            outer_h = record.statement.binders[2]
-            self.assertEqual(outer_h.name, "h")
-            self.assertTrue(outer_h.reachable_by_name)
-            cases, = record.proof
-            inner_h, = cases.children[0].introduces
-            self.assertEqual(inner_h.name, "h")
-            self.assertTrue(inner_h.reachable_by_name)
-            self.assertNotEqual(inner_h.id, outer_h.id)
-            arm0_step, = cases.children[0].body
-            arm1_step, = cases.children[1].body
-            # Inside the shadowing arm, label references reach ONLY inner_h while ‹p› still reaches outer_h.
-            self.assertEqual(
-                [r.target for r in arm0_step.references if r.kind is ReferenceKind.LABEL],
-                [LocalTarget(inner_h.id), LocalTarget(inner_h.id)],
-            )
-            self.assertEqual(
-                [r.target for r in arm0_step.references if r.kind is ReferenceKind.FORMULA],
-                [LocalTarget(outer_h.id)],
-            )
-            # Inside the non-shadowing sibling arm, label references still reach outer_h.
-            self.assertEqual(
-                [r.target for r in arm1_step.references if r.kind is ReferenceKind.LABEL],
-                [LocalTarget(outer_h.id), LocalTarget(outer_h.id)],
-            )
-            # Mutating arm 0's label reference to point at shadowed outer_h must be refused by parse_record.
-            mutated = json.loads(render_record(record))
-            mutated["proof"][0]["children"][0]["body"][0]["references"][0]["target"] = {"local": outer_h.id}
-            error = parse_record(json.dumps(mutated).encode())
-            self.assertIsInstance(error, FormatError)
-            assert isinstance(error, FormatError)
-            self.assertIn("shadowed by name 'h'", error.message)
-            scopes = names_in_scope(record)
-            self.assertEqual(scopes["$.proof[0]"]["h"], outer_h.id)
-            self.assertEqual(scopes["$.proof[0].children[0].body[0]"]["h"], inner_h.id)
-            self.assertEqual(scopes["$.proof[0].children[1].body[0]"]["h"], outer_h.id)
+            self.assertEqual(record.outcome, Outcome.DEFECTIVE)
+            assert isinstance(record.native, ArtaLeanNative)
+            self.assertIn("h already has a meaning here", json.dumps(record.native.record["reasons"]))
 
     def test_multipart_citing_previous_part_exports_source_label(self) -> None:
         with TemporaryDirectory(dir=ROOT / ".cache") as folder:

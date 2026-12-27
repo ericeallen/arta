@@ -26,7 +26,7 @@ Theorem represented_polynomial_degree
   Suppose ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
   Then p = 0 ∨ ∃ m : ℕ, m ≤ n ∧ p has degree m
 Proof
-  We consider the cases of ∃ i : Fin (n + 1), a i ≠ 0
+  We consider the cases ∃ i : Fin (n + 1), a i ≠ 0 and ¬ ∃ i : Fin (n + 1), a i ≠ 0
   Case ∃ i : Fin (n + 1), a i ≠ 0
     Define nonzero = fun i : Fin (n + 1) ↦ a i ≠ 0
     Choose k ∈ Fin (n + 1) such that a k ≠ 0 ∧ ∀ j, a j ≠ 0 → j ≤ k
@@ -36,7 +36,7 @@ Proof
     We claim that (∀ j : Fin (n + 1), k.val < j.val → a j = 0)
       Let j ∈ Fin (n + 1)
       Suppose k.val < j.val
-      We consider the cases of a j = 0
+      We consider the cases a j = 0 and ¬ a j = 0
       Case a j = 0
         Then a j = 0
           := this
@@ -212,7 +212,7 @@ Definition degree (deg p)
     (∀ m : ℕ, p has degree m ↔ d = m) ∧
     (¬ (p is a polynomial) → d = ⊥)
 Proof of existence and uniqueness
-  We consider the cases of ∃ m : ℕ, p has degree m
+  We consider the cases ∃ m : ℕ, p has degree m and ¬ ∃ m : ℕ, p has degree m
   Case ∃ m : ℕ, p has degree m
     Choose m ∈ ℕ such that p has degree m
       := this
@@ -333,7 +333,7 @@ Theorem polyLE_coefficients
   Let n ∈ ℕ and p ∈ polyLE (F := F) n
   Then ∃ a : Fin (n + 1) → F, ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
 Proof
-  We consider the cases of p = 0
+  We consider the cases p = 0 and ¬ p = 0
   Case p = 0
     We claim that (∀ z : F, p z = ∑ i : Fin (n + 1), 0 ⋅ z ^ i.val)
       Let z ∈ F
@@ -374,7 +374,7 @@ Theorem finite_polynomial_degree
   Let m ∈ ℕ and a : Fin m → F
   Then degree (fun z : F ↦ ∑ i, a i ⋅ z ^ i.val) < (m)
 Proof
-  We consider the cases of m = 0
+  We consider the cases m = 0 and ¬ m = 0
   Case m = 0
     Substituting 0 for m
     Define p = fun z : F ↦ ∑ i, a i ⋅ z ^ i.val
@@ -415,7 +415,7 @@ Theorem polynomial_degree_lt_coefficients
   Suppose degree p < (m)
   Then ∃ a : Fin m → F, ∀ z : F, p z = ∑ i, a i ⋅ z ^ i.val
 Proof
-  We consider the cases of p = 0
+  We consider the cases p = 0 and ¬ p = 0
   Case p = 0
     We claim that ∀ z : F, p z = ∑ i : Fin m, 0 ⋅ z ^ i.val
       Let z ∈ F

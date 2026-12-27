@@ -6,13 +6,13 @@ import json
 import os
 import re
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from ArtaCore.Examples.release_bundles import EXAMPLES, ROOT
+from ArtaCore.processes import output, run
 from scripts import frozen_corpus
 from scripts.corpus_manifest import MANIFEST
 from scripts.frozen_corpus import (EMBEDDED, EditionChange, EditionFile, digest, freeze, interface_hashes,
@@ -64,21 +64,20 @@ class FrozenCorpus(unittest.TestCase):
     def test_release_documents_name_the_manifest_edition_and_the_definition_pin(self) -> None:
         record = json.loads((ROOT / frozen_corpus.OUTPUT).read_bytes())["editionChange"]
         pin = frozen_corpus.DEFINITION_COMMIT
-        notice = (ROOT / "EDITION-v0.4.2.md").read_text()
+        notice = (ROOT / "EDITION-v0.4.3.md").read_text()
         self.assertIn(f"The language edition is `{record['languageEdition']}`. Its Definition pin is `{pin}`.",
                       notice)
-        self.assertIn(f"uses the Definition at `{pin}`", (ROOT / "RELEASE-RECORD-v0.4.2.md").read_text())
+        self.assertIn(f"uses the Definition at `{pin}`", (ROOT / "RELEASE-RECORD-v0.4.3.md").read_text())
 
     def test_check_with_only_public_history(self) -> None:
         # Fetch the tree alone so the release cannot borrow its development history.
         record = json.loads((ROOT / frozen_corpus.OUTPUT).read_bytes())["editionChange"]
         public, edition = record["baselineCommit"], record["languageEdition"]
-        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory).resolve()
 
             def git(*args: str, cwd: Path = repo) -> str:
-                return subprocess.check_output(["git", *args], cwd=cwd, env=env, text=True, timeout=90).strip()
+                return output(["git", *args], cwd=cwd).strip()
 
             tree = git("rev-parse", "HEAD^{tree}", cwd=ROOT)
             git("init", "-q")
@@ -86,9 +85,8 @@ class FrozenCorpus(unittest.TestCase):
             release = git("-c", "user.name=Test", "-c", "user.email=test@example.org",
                           "commit-tree", tree, "-p", public, "-m", "Release")
             git("checkout", "-q", "--detach", release)
-            subprocess.run([sys.executable, "-B", "-m", "scripts.frozen_corpus",
-                            "--edition", edition, "--check"],
-                           cwd=repo / "checker", env=env, check=True, timeout=180)
+            run([sys.executable, "-B", "-m", "scripts.frozen_corpus", "--edition", edition, "--check"],
+                cwd=repo / "checker", check=True)
 
     def test_first_publication_of_starters_and_fixtures(self) -> None:
         additions = sorted(path for path in EXTRAS if path.startswith(("starters/", "fixtures/")))
@@ -251,6 +249,8 @@ class FrozenCorpus(unittest.TestCase):
 
     def test_local_library_coverage(self) -> None:
         extra = {"ArtaReader/New/Plugin.lean": b"import Lean\n",
+                 "ArtaCli/New.lean": b"import Lean\n",
+                 "ArtaRender/New.lean": b"import Lean\n",
                  "correspondence/ArtaSemantics/New.lean": b"import Lean\n",
                  "ArtaCore/New.lean": b"import Lean\n",
                  "ArtaReader/New/Plugin.olean": b"compiled"}
@@ -342,3 +342,7 @@ class FrozenCorpus(unittest.TestCase):
         for invalid_path in (b"lean-toolchain", b"published-texts.tsv"):
             with self.subTest(invalid_path=invalid_path), self.assertRaises(ValueError):
                 freeze({**self.files, "published-texts.tsv": INDEX + b"book\tF\t-\t" + invalid_path}, "test")
+
+    def test_input_of_the_renderers_tests_is_no_published_text(self) -> None:
+        book = {"scripts/render_document_fixtures/sources/one.lean": b"import ArtaReader\narta_book source New"}
+        self.assertEqual(freeze({**self.files, **book}, "test"), freeze(self.files, "test"))

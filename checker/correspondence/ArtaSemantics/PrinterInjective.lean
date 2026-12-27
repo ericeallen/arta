@@ -1428,7 +1428,7 @@ def _root_.ArtaSemantics.Split.kind : Split → SplitKind'
   | .cases .. => .casesOf
   | .simultaneous .. => .simultaneous
   | .computed .. => .computed
-  | .listed .. => .casesListed
+  | .listed .. | .excludedMiddle .. => .casesListed
   | .statedMotive .. => .statedMotive
   | .case .. => .case
   | .motiveCase .. => .motiveCase
@@ -1463,8 +1463,8 @@ def _root_.ArtaSemantics.Phrase.splitKind : Phrase → Option SplitKind'
 /-- A split begins with a phrase of its kind. -/
 theorem split_head (sp : Split) :
     ∃ p rest, split sp = .phrase p :: rest ∧ p.splitKind = some sp.kind := by
-  rcases sp with ⟨x, _ | ⟨r, name?⟩ | c, g⟩ | ⟨x, p?⟩ | ⟨y, cl⟩ | e | ⟨ls, ob⟩ | ⟨kn, st, a, b⟩ |
-    ⟨c?, ns, l?, ps, body⟩ | ⟨mc, body⟩
+  rcases sp with ⟨x, _ | ⟨r, name?⟩ | c, g⟩ | ⟨x, p?⟩ | ⟨y, cl⟩ | e | ⟨ls, ob⟩ | ⟨p, q⟩ |
+    ⟨kn, st, a, b⟩ | ⟨c?, ns, l?, ps, body⟩ | ⟨mc, body⟩
   all_goals try (exact ⟨_, _, rfl, rfl⟩)
   unfold split; split <;> exact ⟨_, _, rfl, rfl⟩
 
@@ -1795,9 +1795,9 @@ theorem split_unique : ∀ (a b : Split) (r s : List Token), Begins endsMove r �
     · rw [eg, List.cons_append, List.cons.injEq, Tok.phrase.injEq] at e
       exact hp e.1.symm
   rcases a with ⟨x, _ | ⟨rel, name?⟩ | ⟨c, ys⟩, g⟩ | ⟨x, p?⟩ | ⟨y, cl⟩ | e | ⟨ls, ob⟩ |
-      ⟨kn, st, sa, sb⟩ | ⟨c?, ns, l?, ps, body⟩ | ⟨mc, body⟩ <;>
+      ⟨p, q⟩ | ⟨kn, st, sa, sb⟩ | ⟨c?, ns, l?, ps, body⟩ | ⟨mc, body⟩ <;>
     rcases b with ⟨x', _ | ⟨rel', name?'⟩ | ⟨c', ys'⟩, g'⟩ | ⟨x', p?'⟩ | ⟨y', cl'⟩ | e' |
-      ⟨ls', ob'⟩ | ⟨kn', st', sa', sb'⟩ | ⟨c?', ns', l?', ps', body'⟩ | ⟨mc', body'⟩ <;>
+      ⟨ls', ob'⟩ | ⟨p', q'⟩ | ⟨kn', st', sa', sb'⟩ | ⟨c?', ns', l?', ps', body'⟩ | ⟨mc', body'⟩ <;>
     simp only [Split.kind, reduceCtorEq] at hk
   -- Induction, by the type's own principle, along a relation, or by one the text cites.
   · simp only [split, List.cons_append, List.cons.injEq, Tok.formula.injEq, true_and] at h
@@ -1878,6 +1878,18 @@ theorem split_unique : ∀ (a b : Split) (r s : List Token), Begins endsMove r �
   · simp only [split, List.cons_append, List.append_assoc, List.cons.injEq, true_and] at h
     obtain ⟨rfl, h₁⟩ := formulas_pf _ _ _ _ h
     obtain ⟨rfl, rfl⟩ := obligation_pf ob ob' r s h₁
+    exact ⟨rfl, rfl⟩
+  -- A list with its obligation, and a proposition and its negation, which has none.
+  · simp only [split, List.cons_append, List.append_assoc, List.cons.injEq, true_and] at h
+    obtain ⟨-, h₁⟩ := formulas_pf _ _ _ _ h
+    exact absurd h₁.symm (endsMove_ne_obligation hs ob r)
+  · simp only [split, List.cons_append, List.append_assoc, List.cons.injEq, true_and] at h
+    obtain ⟨-, h₁⟩ := formulas_pf _ _ _ _ h
+    exact absurd h₁ (endsMove_ne_obligation hr ob' s)
+  · simp only [split, List.cons_append, List.cons.injEq, true_and] at h
+    obtain ⟨same, rfl⟩ := formulas_pf _ _ _ _ h
+    simp only [List.cons.injEq, and_true] at same
+    obtain ⟨rfl, rfl⟩ := same
     exact ⟨rfl, rfl⟩
   -- A stated motive, a case, a stated motive's case.
   · simp only [split, List.cons_append, List.cons.injEq, Tok.formula.injEq, Tok.name.injEq,

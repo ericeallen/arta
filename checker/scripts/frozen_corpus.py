@@ -6,7 +6,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -16,16 +15,19 @@ from typing import Final, Literal, TypedDict
 from ArtaCore.Examples.check_release import TheoremEntry, select_theorem
 from ArtaCore.Examples.release_bundles import EXAMPLES, ROOT
 from ArtaCore.Input.check_corpus import manifest_entries, module_path
+from ArtaCore.processes import run
 from scripts.corpus_manifest import MANIFEST
 from scripts.lean_headers import code_lines, code_text
 
 INDEX = "ArtaCore/Examples/release-theorems.tsv"
 PUBLICATION = "published-texts.tsv"
 OUTPUT = "frozen-corpus-manifest.json"
+# Books that only the renderer's tests read. Some are wrong on purpose, and no reader is given any.
+TEST_BOOKS = "scripts/render_document_fixtures/"
 EDITION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 # The reviewed Definition commit every frozen text is read against. Only this line
 # names it; the tests import it.
-DEFINITION_COMMIT: Final = "70caea691"
+DEFINITION_COMMIT: Final = "0f7c0f972"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 # These inputs enter the driver through Lean's include_str rather than module imports.
 EMBEDDED = ("Corpus/Axler/Counterparts.lean", MANIFEST, INDEX, "lake-manifest.json",
@@ -92,16 +94,15 @@ def regular_file(path: Path) -> Path:
 def sources(root: Path, *, commit: str | None = None) -> dict[str, bytes]:
     """Read Git-selected inputs from the checkout or a frozen edition's commit."""
     root = root.resolve(strict=True)
-    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     listing = (["ls-tree", "-r", "--name-only", "-z", f"{commit}^{{commit}}"]
                if commit is not None else ["ls-files", "-z"])
-    names = subprocess.check_output(["git", *listing, "--", "."], cwd=root, env=env, timeout=30)
+    names = run(["git", *listing, "--", "."], cwd=root, check=True, stdout=subprocess.PIPE).stdout
     files: dict[str, bytes] = {}
     for name in names.decode().split("\0")[:-1]:
         if name in (*EMBEDDED, PUBLICATION, "lean-toolchain") or name.endswith((".lean", ".arta")):
             if commit is not None:
-                files[name] = subprocess.check_output(["git", "show", f"{commit}:./{name}"],
-                                                      cwd=root, env=env, timeout=30)
+                files[name] = run(["git", "show", f"{commit}:./{name}"], cwd=root, check=True,
+                                  stdout=subprocess.PIPE).stdout
             else:
                 files[name] = regular_file(root / name).read_bytes()
     return files
@@ -158,7 +159,8 @@ def inventory(files: Mapping[str, bytes], *, baseline: bool = False) -> list[Tex
         source = files[path]
         book = path.endswith(".lean") and b"arta_book" in source and any(
             re.match(r"\s*arta_book\b", line) for line in code_lines(source.decode()))
-        if book or path.endswith((".arta.lean", ".arta")) or path.startswith(("starters/", "fixtures/")):
+        if (book or path.endswith((".arta.lean", ".arta")) or path.startswith(("starters/", "fixtures/"))) \
+                and not path.startswith(TEST_BOOKS):
             raise ValueError(f"unregistered text: {path}")
     return sorted(texts, key=lambda t: t.path)
 
@@ -272,7 +274,8 @@ def interface_hashes(files: Mapping[str, bytes]) -> dict[str, str]:
     libraries = {"ArtaCore.lean", "ArtaReader.lean", "ArtaCli.lean", "lakefile.lean",
                  "correspondence/ArtaSemantics.lean", "correspondence/lakefile.lean"}
     libraries.update(name for name in files if name.endswith(".lean")
-                     and name.startswith(("ArtaCore/", "ArtaReader/", "Corpus/", "correspondence/")))
+                     and name.startswith(("ArtaCli/", "ArtaCore/", "ArtaReader/", "ArtaRender/", "Corpus/",
+                                          "correspondence/")))
     return {name: digest(files[name]) for name in seen.union(EMBEDDED, libraries)}
 
 

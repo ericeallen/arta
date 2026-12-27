@@ -13,8 +13,8 @@ namespace Corpus.Axler
 arta_book source Axler2024
 
 Throughout, let F be ℝ or ℂ
--- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
--- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
+-- LADR 1.1, p. 2: "we think of 𝐑 as a subset of 𝐂";
+-- with 1.6, p. 4: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
 Throughout, we think of ℝ as a subfield of F
 Throughout, let V be an inner product space over F
 Throughout, let W be an inner product space over F
@@ -141,7 +141,7 @@ Proof
   We claim that ∀ j : Fin n,
       ℳ(T, e) j k • e j = if j = k then ℳ(T, e) k k • e k else 0, and call this diagonal
     Let j ∈ Fin n
-    We consider the cases of j = k
+    We consider the cases j = k and j ≠ k
     Case j = k
       Then ℳ(T, e) j k • e j = ℳ(T, e) k k • e k
         := by rw [this]
@@ -174,7 +174,7 @@ Proof
   Define f = fun j : Fin indices.card ↦ e (q.symm j)
   We claim that f is orthonormal
     Let i, j ∈ Fin indices.card
-    We consider the cases of i = j
+    We consider the cases i = j and i ≠ j
     Case i = j
       Because IsOrthonormalBasis V e, ⟪f i, f j⟫ = 1
         := by rw [this]; simp only [f]; rw [‹IsOrthonormalBasis V e›.1 (q.symm j) (q.symm j), ite_eq_left rfl]
@@ -330,7 +330,7 @@ Theorem singular_orthonormal_basis_reindex
 Proof
   We claim that (e ∘ q) is orthonormal
     Let i, j ∈ Fin m
-    We consider the cases of i = j
+    We consider the cases i = j and i ≠ j
     Case i = j
       Because IsOrthonormalBasis V e, ⟪(e ∘ q) i, (e ∘ q) j⟫ = 1
         := by rw [this, Function.comp_apply, ‹IsOrthonormalBasis V e›.1 (q j) (q j), ite_eq_left rfl]
@@ -356,7 +356,7 @@ Theorem singular_spectral_data
       ∀ k, (adjoint T ⋅ T) (e k) = (s k : F) ^ 2 • e k
 Proof
   Define A = (adjoint T ⋅ T)
-  We consider the cases of V = {0}
+  We consider the cases V = {0} and V ≠ {0}
   Case V = {0}
     Choose n ∈ ℕ such that ∃ e : Fin n → V, IsOrthonormalBasis V e
         using 6.35
@@ -472,7 +472,7 @@ Definition 7.65 singularValues (singular values)
         dim E(a, adjoint T ⋅ T)) ∧
     (¬ (V is finite-dimensional) → s = 0)
 Proof of existence and uniqueness
-  We consider the cases of V is finite-dimensional
+  We consider the cases V is finite-dimensional and ¬ (V is finite-dimensional)
   Case V is finite-dimensional
     Choose n ∈ ℕ such that ∃ s : Fin n → ℝ, ∃ e : Fin n → V,
         IsOrthonormalBasis V e ∧
@@ -879,7 +879,7 @@ Proof
         ((s k : F)⁻¹ ⋅ ((s j) ^ 2 ⋅ (if j = k then 1 else 0))),
         and call this normalized_inner using image_inner
       := by rw [this, conjugate_real_inverse ‹(s k : F) ≠ 0›, image_inner]
-    We consider the cases of j = k
+    We consider the cases j = k and j ≠ k
     Case j = k
       By values and indexed_positive_real_cast_ne_zero, (s k : F) ≠ 0
         := indexed_positive_real_cast_ne_zero values.1 k
@@ -1025,7 +1025,7 @@ Proof
     := singular_inner_combination e a (e j)
   We claim that ∀ k ∈ Finset.univ, terms k = indicator k
     Let k ∈ (Finset.univ : Finset (Fin n))
-    We consider the cases of k = j
+    We consider the cases k = j and k ≠ j
     Case k = j
       Because e is orthonormal, ⟪e k, e j⟫ = 1
         := by rw [‹IsOrthonormal e› k j, ite_eq_left ‹k = j›]
@@ -1055,7 +1055,7 @@ Proof
   Define indicator = fun k ↦ if k = j then (s j : F) • f j else 0
   We claim that ∀ k ∈ Finset.univ, terms k = indicator k
     Let k ∈ (Finset.univ : Finset (Fin m))
-    We consider the cases of k = j
+    We consider the cases k = j and k ≠ j
     Case k = j
       Because e is orthonormal, ⟪e j, e k⟫ = 1
         := by rw [‹IsOrthonormal e› j k, ite_eq_left ‹k = j›.symm]

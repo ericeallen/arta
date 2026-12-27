@@ -23,9 +23,9 @@ Lemma hammingDist_flip_self
   Let i ∈ I
   Then hammingDist x (flip x {i}) = 1
 Proof
-  We claim that ∀ j, j ∈ (Finset.univ.filter fun j ↦ x j ≠ flip x {i} j) ↔ j ∈ ({i} : Finset I)
+  We claim that ∀ j, j ∈ (Finset.univ.filter fun k ↦ x k ≠ flip x {i} k) ↔ j ∈ ({i} : Finset I)
     Let j ∈ I
-    We consider the cases of j = i
+    We consider the cases j = i and j ≠ i
     Case j = i
       Then j ∈ (Finset.univ.filter fun j ↦ x j ≠ flip x {i} j) ↔ j ∈ ({i} : Finset I), as desired
         := by
@@ -71,9 +71,9 @@ Lemma hammingDist_flip_eq_add_one
 Proof
   We have i ∉ Finset.univ.filter (fun j ↦ x j ≠ z j)
     := by simp only [member_filter, member_univ, true_and, ‹x i = z i›, ne_self_iff_false, not_false_eq_true]
-  We claim that ∀ j, j ∈ (Finset.univ.filter fun j ↦ flip x {i} j ≠ z j) ↔ j ∈ insert i (Finset.univ.filter fun j ↦ x j ≠ z j)
+  We claim that ∀ j, j ∈ (Finset.univ.filter fun k ↦ flip x {i} k ≠ z k) ↔ j ∈ insert i (Finset.univ.filter fun k ↦ x k ≠ z k)
     Let j ∈ I
-    We consider the cases of j = i
+    We consider the cases j = i and j ≠ i
     Case j = i
       Then j ∈ (Finset.univ.filter fun j ↦ flip x {i} j ≠ z j) ↔ j ∈ insert i (Finset.univ.filter fun j ↦ x j ≠ z j), as desired
         := by

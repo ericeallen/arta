@@ -6,7 +6,8 @@ SPDX-License-Identifier: CC-BY-4.0
 -->
 
 *Normative. The formal statements are printed verbatim from `host.md` in the private metatheory
-at commit 59b079d45. The realizations of `definitions.md` follow FullHost, whose clause H8 uses
+at commit 59b079d45, with the Marks rows reprinted after the correction to assumption marks.
+The realizations of `definitions.md` follow FullHost, whose clause H8 uses
 them.*
 
 The rules of Chapter 5 consult the source checker, and the theorems of Chapter 9 conclude in the
@@ -54,8 +55,8 @@ Typing and conversion in the verifier. Its contracts describe the target type th
 | --- | --- | --- | --- |
 | Typing | `typing` | `TermRelation` | Typing. The verifier assigns a type to a term. |
 | Conversion | `equal` | `TermRelation` | Conversion. The verifier judges two terms definitionally equal. |
-| Marks | `marks_type` | `∀ (Σ : Signature) (U : Nat) (Γ : Telescope) (a A : Term) (Γ' : Telescope), [{e with equationFor := none} \| e ∈ Γ] = [{e with equationFor := none} \| e ∈ Γ'] → (Σ; U; Γ ⊢ a : A) ↔ (Σ; U; Γ' ⊢ a : A)` | Marks. Erasing equation marks preserves host typing. |
-| Marks | `marks_equal` | `∀ (Σ : Signature) (U : Nat) (Γ : Telescope) (a b : Term) (Γ' : Telescope), [{e with equationFor := none} \| e ∈ Γ] = [{e with equationFor := none} \| e ∈ Γ'] → (Σ; U; Γ ⊢ a ≡ b) ↔ (Σ; U; Γ' ⊢ a ≡ b)` | Marks. Erasing equation marks preserves host equality. |
+| Marks | `marks_type` | `∀ (Σ : Signature) (U : Nat) (Γ : Telescope) (a A : Term) (Γ' : Telescope), [Entry.unmark e \| e ∈ Γ] = [Entry.unmark e \| e ∈ Γ'] → (Σ; U; Γ ⊢ a : A) ↔ (Σ; U; Γ' ⊢ a : A)` | Marks. Erasing equation marks on assumptions preserves host typing. |
+| Marks | `marks_equal` | `∀ (Σ : Signature) (U : Nat) (Γ : Telescope) (a b : Term) (Γ' : Telescope), [Entry.unmark e \| e ∈ Γ] = [Entry.unmark e \| e ∈ Γ'] → (Σ; U; Γ ⊢ a ≡ b) ↔ (Σ; U; Γ' ⊢ a ≡ b)` | Marks. Erasing equation marks on assumptions preserves host equality. |
 | P0 | `P0_const` | `∀ (Σ : Signature) (U : Nat) (Γ : Telescope) (c : Name) (us : List Level) (A : Term), WFsig(Σ) → WFtel(Σ; U; Γ) → Declared(Σ; U; c; us; A) → Σ; U; Γ ⊢ c.⟨us⟩ : A` | P0. A declared constant has its instantiated type in a well-formed telescope. |
 | P0 | `P0_var` | `∀ (Σ : Signature) (U : Nat) (Γ : Telescope) (e : Entry) (x : Name), WFtel(Σ; U; Γ) → e ∈ Γ → e.name = x → Σ; U; Γ ⊢ x : e.type` | P0. A local name has the type recorded in its telescope entry. |
 | P0 | `P0_app` | `∀ (Σ : Signature) (U : Nat) (Γ : Telescope) (f A B a : Term), (Σ; U; Γ ⊢ f : Π y : A · B) → (Σ; U; Γ ⊢ a : A) → Σ; U; Γ ⊢ f a : B[a/y]` | P0. Application substitutes the argument in the codomain. |
@@ -201,4 +202,4 @@ Checking the host assumptions against Lean4Lean’s declarative formalization ex
 
 Unique typing, which would give H4b, remains open for Lean, as does telescope strengthening (X3). Carneiro’s [*Lean4Lean*](https://doi.org/10.4230/LIPIcs.TYPES.2025.2) (TYPES 2025, §2.5) gives unique typing as Conjecture 7 and strengthening as Conjecture 10, with the typed form in Corollary 11(2).
 
-X4 also remains open for closed subsignatures with bodyless opaque entries. The Prop clause of X2(a), application generation X2(c) and substitution into a let type X5 remain assumptions. H6 is a reader contract. Kernel checks address typing and scoping, while proof arguments and instance selection require reader checks.
+The equality judgment hides its common type. Conversion (H4a) and transitivity (H4_trans) in this form, and beta reduction from a typed application (H4_beta), remain conditional. X4 also remains open for closed subsignatures with bodyless opaque entries. The Prop clause of X2(a), application generation X2(c) and substitution into a let type X5 remain assumptions. H6 is a reader contract. Kernel checks address typing and scoping, while proof arguments and instance selection require reader checks.

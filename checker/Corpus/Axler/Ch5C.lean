@@ -84,7 +84,7 @@ Theorem initial_span_subset (nested initial parts have nested spans)
 Proof
   We claim that ∀ i, upTo v j i ∈ span (upTo v k)
     Let i ∈ Fin n
-    We consider the cases of i ≤ j
+    We consider the cases i ≤ j and ¬ i ≤ j
     Case i ≤ j
       Then i ≤ k
         := by omega
@@ -245,7 +245,7 @@ Proof
       Let k ∈ Fin n
       We claim that ∀ j, ℳ(T, v) j k • v j = ℳ(T, v) j k • upTo v k j
         Let j ∈ Fin n
-        We consider the cases of j ≤ k
+        We consider the cases j ≤ k and ¬ j ≤ k
         Case j ≤ k
           Then ℳ(T, v) j k • v j = ℳ(T, v) j k • upTo v k j, as desired
             := by simp only [upTo, ite_eq_left this]
@@ -267,7 +267,7 @@ Proof
       Let k ∈ Fin n
       We claim that ∀ j, T (upTo v k j) ∈ span (upTo v k)
         Let j ∈ Fin n
-        We consider the cases of j ≤ k
+        We consider the cases j ≤ k and ¬ j ≤ k
         Case j ≤ k
           We have T (v j) ∈ span (upTo v j)
             := ‹∀ k, T (v k) ∈ span (upTo v k)› j
@@ -305,7 +305,7 @@ Proof
       Define b = fun i : Fin n ↦ if i ≤ k then a i else 0
       We claim that ∀ i, a i • upTo v k i = b i • v i
         Let i ∈ Fin n
-        We consider the cases of i ≤ k
+        We consider the cases i ≤ k and ¬ i ≤ k
         Case i ≤ k
           Then a i • upTo v k i = b i • v i, as desired
             := by simp only [upTo, b, ite_eq_left this]
@@ -507,11 +507,11 @@ Proof
           exact operator_product_append (factors.take m) (T - μ k • I)
       Let j ∈ Fin n
       Suppose j.val < m + 1
-      We consider the cases of j.val < m
+      We consider the cases j.val < m and ¬ j.val < m
       Case j.val < m
         We claim that ∀ i, P m (upTo v j i) = 0
           Let i ∈ Fin n
-          We consider the cases of i ≤ j
+          We consider the cases i ≤ j and ¬ i ≤ j
           Case i ≤ j
             Then i.val < m
               := by omega
@@ -712,7 +712,7 @@ Theorem initial_span_before (an earlier initial span is contained in the span be
 Proof
   We claim that ∀ i, upTo v j i ∈ span (before v k)
     Let i ∈ Fin n
-    We consider the cases of i ≤ j
+    We consider the cases i ≤ j and ¬ i ≤ j
     Case i ≤ j
       Because j < k, i < k
         := by omega
@@ -792,8 +792,8 @@ Proof
       (u := b) (x := v k) ‹∀ i, D (b i) ∈ W› this
   By map_span_into and hW, ∀ x ∈ U, D x ∈ W
     := map_span_into hW this
-  Define f = fun x : U ↦
-    (⟨D x, ‹∀ x ∈ U, D x ∈ W› _ x.property⟩ : W)
+  Define f = fun u : U ↦
+    (⟨D u, ‹∀ x ∈ U, D x ∈ W› _ u.property⟩ : W)
   We claim that ∀ x y, f (x + y) = f x + f y
     Let x, y : U
     We have D (x + y) = D x + D y
@@ -939,7 +939,7 @@ Proof
         (fun j ↦ a j • upTo b k j) rfl (fun _ _ ↦ rfl)
   We claim that ∀ j, upTo b k j = upTo v k j
     Let j ∈ Fin n
-    We consider the cases of j ≤ k
+    We consider the cases j ≤ k and ¬ j ≤ k
     Case j ≤ k
       Then upTo b k j = upTo v k j, as desired
         := by simp only [upTo, ite_eq_left this]; exact rfl
@@ -1048,7 +1048,7 @@ Proof
     := (span_smallest _).1
   We claim that ∀ j, upTo u k j ∈ W
     Let j ∈ Fin n
-    We consider the cases of j ≤ k
+    We consider the cases j ≤ k and ¬ j ≤ k
     Case j ≤ k
       We have Fin.castAdd m j ≤ Fin.castAdd m k
         := this

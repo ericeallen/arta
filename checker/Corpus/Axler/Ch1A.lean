@@ -11,11 +11,11 @@ namespace Corpus.Axler
 
 arta_book source Axler2024
 
--- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂".
+-- LADR 1.1, p. 2: "we think of 𝐑 as a subset of 𝐂".
 Throughout, we think of ℝ as a subfield of ℂ
 
 Throughout, let F be ℝ or ℂ
--- LADR 1.6, line 731: "𝐅 stands for either 𝐑 or 𝐂", together with 1.1.
+-- LADR 1.6, p. 4: "𝐅 stands for either 𝐑 or 𝐂", together with 1.1.
 Throughout, we think of ℝ as a subfield of F
 Throughout, let n ∈ ℕ, and suppose 0 < n
 

@@ -323,6 +323,10 @@ elab "#visible_truth" : command => liftTermElabM do
     choiceTest refused s!"choice writes {spelling} only in its property" "Nat" aliasName "x" spelling "0"
   choiceTest none "an arrow is the entire index type" "Nat → Nat" "v = v" "x" "x k = x k" "(fun n ↦ n)"
   choiceTest none "the index type precedes the function" "Index" "v = v" "Index" "Index k = Index k" "(0 : Nat)"
+  -- A quantifier in the condition of such a choice takes neither the index's letter nor the function's.
+  for (letter, result) in [("k", some "k already has a meaning here"), ("x", some "the function x the choice makes is written applied"), ("j", none)] do
+    choiceTest result s!"the condition of a choice for each k binds {letter}" "Nat" "∀ j : Nat, j = j" "x"
+      s!"∀ {letter} : Nat, {letter} = {letter}" "0"
   choiceTest (some "written applied") "unapplied function in a property" "Nat" "ignoreFunction v" "x"
     "ignoreFunction x" "0"
   -- P4 (2a): a part heading `Proof that True`, selecting by conversion the part `T`, which is

@@ -498,14 +498,15 @@ def deriveDeclared (op : Syntax) (call : OperationCall) : TermElabM Derivation :
         | none => pure #[]
         | some operand =>
           if entry.functionOperand then
-            let x := mkIdent `x
-            pure #[← `(fun ($x : $(← exprToSyntax type)) => $(⟨operand⟩) $x)]
+            -- The `x` here is no name of the text's, so an `x` in the operand is the text's own.
+            pure #[← `(fun (x : $(← exprToSyntax type)) => $(⟨operand⟩) x)]
           else pure #[⟨operand⟩]
       let (proof, operands) ← operationProof entry (operands ++ equations) operands.size
       let (proof, fact) ← derived proof
       return { proof, fact, sources, operationName := entry.name, operands }
     catch error =>
       saved.restore
+      Unanswered.rethrow error
       failures := failures.push m!"{entry.name}: {error.toMessageData}"
   throwErrorAt op m!"no declaration of @[operation \"{call.phrase}\"] applies:\n{MessageData.joinSep failures.toList "\n"}"
 

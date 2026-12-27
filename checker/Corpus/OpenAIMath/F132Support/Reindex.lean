@@ -28,7 +28,7 @@ Lemma flip_reindex
         flip (fun i ↦ x (e i)) B
 Proof
   By extensionality, it suffices to show that
-      ∀ i, flip x (B.map e.toEmbedding) (e i) = flip (fun i ↦ x (e i)) B i
+      ∀ i, flip x (B.map e.toEmbedding) (e i) = flip (fun a ↦ x (e a)) B i
   Let i ∈ I
   Then flip x (B.map e.toEmbedding) (e i) = flip (fun i ↦ x (e i)) B i, as desired
     := by simp only [flip, member_map_equiv, inverse_apply]
@@ -66,8 +66,8 @@ Lemma sensitivityAt_reindex
 Proof
   We claim that sensitivityAt f (fun i ↦ x (e i)) = sensitivityAt (reindex e f) x
     By card_equiv, it suffices to show that ∀ i,
-        i ∈ Finset.univ.filter (fun i ↦
-          f (flip (fun a ↦ x (e a)) {i}) ≠ f (fun a ↦ x (e a))) ↔
+        i ∈ Finset.univ.filter (fun k ↦
+          f (flip (fun a ↦ x (e a)) {k}) ≠ f (fun a ↦ x (e a))) ↔
         e i ∈ Finset.univ.filter (fun j ↦ reindex e f (flip x {j}) ≠ reindex e f x)
       := fun this ↦ card_equiv (e := e) this
     Let i ∈ I

@@ -106,7 +106,7 @@ For a written input s read in a context Γ, the clauses promise three things: (*
 expected type A has type A (H6_expected); (*ii*) a reading with no expected type has some type
 (H6_infer); and (*iii*), in the full contract, a proof argument of a stated reading outside
 instance-implicit positions is a fact of Γ, whose formula is exactly the argument's type, and it
-occurs free in the reading (H6_proofArgument).
+occurs free in the reading (H6_proofArgument).[^proof-arguments]
 
 Clause (*iii*) concerns operations that take a proof. If the reading of x / y takes a proof of
 y ≠ 0, as an operation defined only for a nonzero divisor would, the clause requires that proof
@@ -120,8 +120,9 @@ in stated mode and by raw in raw mode. The source judgments supply statedTree, t
 supplies raw, and the language must ensure that every stated tree is raw. Appendix C describes
 what the two checks are for: raw admits only declared node kinds and identifiers that are bound in
 the input, local to Γ, or resolved through the open names to a constant of Σ that is not an
-eliminator, and stated further excludes facts, results and references.[^admissible] The metatheory defines
-neither check; both are parameters of the model.
+eliminator, and stated further excludes facts, results and references. Neither admits an
+identifier that begins with `_root_.`.[^admissible] The metatheory defines neither check; both are
+parameters of the model.
 
 **What rests on H6.** Of these clauses, the proofs of Chapter 9 use only H6_expected, through every
 reading at an expected type. A reading at no expected type is typed instead by a premise of its
@@ -171,11 +172,21 @@ declare nor how the reader combines rows, precedences and instances to read a fo
 are not yet mechanized. Until they are, a book's notation means what the reader makes of it,
 constrained only by the contract of [Chapter 4, §4.2](#42-what-h6-promises).
 
+[^proof-arguments]: Known nonconformance: Arta Lean's book reader can supply such a proof itself.
+    With the chunk `Functions`, for i : Fin n, it accepts
+    `(Arta.Almanac.Functions.Fin.cast (i := i) : Fin n) = i`, which takes a proof of n = n, though
+    no fact states that.
+
 [^admissible]: Known nonconformance: Arta Lean's book reader accepts a fact or a result in the term
     of a local definition, in a witness of `Take`, in the domain of a `Let` and in the property of a
     `Choose`. The manuscript reader refuses all four. The book reader also binds a name that nothing
     declares when a claim begins with If: in `If y < 3, then y ≤ 2`, y stands for every natural
-    number. And in a justification it accepts an eliminator, as in `:= Eq.rec rfl ‹a = b›`.
+    number. It also binds such a name in a statement whose conclusion has parts, if the project's
+    lakefile turns on Lean's option `autoImplicit`. In a justification it accepts an eliminator, as
+    in `:= Eq.rec rfl ‹a = b›`. In a term and in a claim it accepts a name that begins with
+    `_root_.`. The manuscript reader accepts there the recursor or `casesOn` of a type of the
+    theorem's interface, such as `Nat.casesOn`, unless the interface declares it for the reader's
+    own inductions.
 
 [^ambiguity]: The engine's reader refuses a formula that has two complete readings and asks for
     parentheses. This edition does not yet require that refusal, so here the Definition is weaker

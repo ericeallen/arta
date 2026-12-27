@@ -5,12 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 from ArtaCore.Input.check_corpus import after_corpus_check, verify
+from ArtaCore.processes import run
 
 
 class CorpusGateTests(unittest.TestCase):
@@ -31,11 +31,11 @@ class CorpusGateTests(unittest.TestCase):
             for file in ["lean-toolchain", "lake-manifest.json"]:
                 shutil.copyfile(release / file, root / file)
             source = root / "Corpus/Axler/Ch6B.lean"
-            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-            subprocess.run(["git", "add", "Corpus/Axler/Ch6B.lean", "ArtaCore/Input/release-corpus.tsv",
-                            "lake-manifest.json", "lean-toolchain"], cwd=root, check=True)
-            subprocess.run(["git", "-c", "user.email=test@example.invalid", "-c", "user.name=Arta test",
-                            "commit", "-q", "-m", "Fix the source for the startup control"], cwd=root, check=True)
+            run(["git", "init", "-q"], cwd=root, check=True)
+            run(["git", "add", "Corpus/Axler/Ch6B.lean", "ArtaCore/Input/release-corpus.tsv",
+                 "lake-manifest.json", "lean-toolchain"], cwd=root, check=True)
+            run(["git", "-c", "user.email=test@example.invalid", "-c", "user.name=Arta test",
+                 "commit", "-q", "-m", "Fix the source for the startup control"], cwd=root, check=True)
             source.write_text("theorem changed : 1 = 1 := rfl\n")
             started: list[Path] = []
             with self.assertRaisesRegex(ValueError, "outside this release's checked corpus: source hash differs for Corpus.Axler.Ch6B"):

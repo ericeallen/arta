@@ -101,7 +101,7 @@ Theorem sum_coordinate
 Proof
   We claim that ∀ i : Fin n, (if i = k then a else 0) • v i = if i = k then a • v k else 0
     Let i : Fin n
-    We consider the cases of i = k
+    We consider the cases i = k and ¬ i = k
     Case i = k
       Then a • v i = a • v k, as desired
         := congrArg (fun j : Fin n ↦ a • v j) this
@@ -245,11 +245,19 @@ Definition operator_matrix (matrix of a linear operator)
   Define ℳ(T, v) = fun j k ↦
     (@Classical.epsilon (Fin n → F) ⟨0⟩ (fun a : Fin n → F ↦ T (v k) = ∑ i, a i • v i)) j
 
-Theorem matrix_expansion (cited: Axler2024, Definition 5.35)
+Theorem matrix_expansion
   Let T : LinearOperator (F := F) V
   Let n ∈ ℕ and v : Fin n → V
   Suppose v is a basis
   Then ∀ k, T (v k) = ∑ j, ℳ(T, v) j k • v j
+Proof
+  Let k : Fin n
+  By 2.28, ∃! a : Fin n → F, T (v k) = ∑ i, a i • v i
+    := (basis_criterion v).mp ‹v is a basis› (T (v k))
+  Hence ∃ a : Fin n → F, T (v k) = ∑ i, a i • v i
+    := Arta.Almanac.Logic.unique_exists this
+  By Classical.epsilon_spec, T (v k) = ∑ j, ℳ(T, v) j k • v j, as desired
+    := Classical.epsilon_spec this
 
 Theorem diagonal_matrix_criterion
   Let T : LinearOperator (F := F) V
@@ -263,7 +271,7 @@ Proof
     Let k : Fin n
     We claim that ∀ j : Fin n, ℳ(T, v) j k • v j = (if j = k then a k else 0) • v j
       Let j : Fin n
-      We consider the cases of j = k
+      We consider the cases j = k and ¬ j = k
       Case j = k
         Because (ℳ(T, v)) is diagonal ∧ ∀ k, ℳ(T, v) k k = a k, ℳ(T, v) j k • v j = a k • v j, as desired
           := by rw [this, ‹(ℳ(T, v)) is diagonal ∧ ∀ k, ℳ(T, v) k k = a k›.2 k]

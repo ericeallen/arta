@@ -566,8 +566,22 @@ theorem equal_under_pi (H : Host) (Δ : Telescope)
     (typed : H.typing Sg U Γ (Δ.pi G) T) (eq : H.equal Sg U (Γ ++ Δ) G G') :
     H.equal Sg U Γ (Δ.pi G) (Δ.pi G') := by
   have eq' : H.equal Sg U (Γ ++ (piContext Δ).binders) G G' := by
+    have named : ∀ d ∈ Δ, d.value ≠ none → d.equationFor = none := by
+      obtain ⟨_, ht, _⟩ := H.equal_typed eq
+      intro d hd
+      exact (TelescopeLemmas.wf_named H (H.X1 ht).1 d (List.mem_append_right _ hd)).2.2
     apply (H.marks_equal (Γ := Γ ++ Δ) (Γ' := Γ ++ (piContext Δ).binders) ?_).mp eq
-    simp only [piContext_binders, List.map_append, List.map_map, Function.comp_def]
+    rw [piContext_binders, List.map_append, List.map_append, List.map_map]
+    congr 1
+    apply List.map_congr_left
+    intro d hd
+    rcases d with ⟨x, A, value, mark⟩
+    cases value with
+    | none => rfl
+    | some a =>
+      have unmarked : mark = none := named _ hd (by simp)
+      subst unmarked
+      rfl
   have ht : H.typing Sg U Γ ((piContext Δ).fill G) T := by simpa only [piContext_fill] using typed
   simpa only [piContext_fill] using H.H4_congr ht eq'
 

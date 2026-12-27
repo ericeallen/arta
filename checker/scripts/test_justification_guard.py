@@ -22,13 +22,11 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 import itertools
 import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import sys
 import tempfile
 from typing import Any
@@ -38,6 +36,7 @@ CHECKER = Path(__file__).resolve().parents[1]
 if str(CHECKER) not in sys.path:
     sys.path.insert(0, str(CHECKER))
 
+from ArtaCore.processes import command_pool, run
 from scripts import convert_periods, period_rewriter  # noqa: E402
 
 TOOL = CHECKER / "arta-lean"
@@ -60,7 +59,9 @@ RESOURCE_LIMIT_CODES: frozenset[str] = frozenset({
     "timeout",
 })
 TIMEOUT_REASON_CODES: frozenset[str] = frozenset({"heartbeat-limit", "timeout"})
-INCONCLUSIVE_REASON_CODES: frozenset[str] = RESOURCE_LIMIT_CODES | frozenset({"check-unavailable"})
+# A check that these stop has reached no stage.
+UNREACHED_REASON_CODES: frozenset[str] = frozenset({"stale-imports", "check-unavailable"})
+INCONCLUSIVE_REASON_CODES: frozenset[str] = RESOURCE_LIMIT_CODES | UNREACHED_REASON_CODES
 
 # Author-file defective diagnostic codes grouped by stage (ArtaCli.lean:check).
 FRONTEND_FAILURE_REASON_CODES: frozenset[str] = frozenset({
@@ -94,11 +95,15 @@ UNCHECKED_SCOPE_LABELS: frozenset[str] = frozenset({
     "scope unchecked",
     "chunk, scope unchecked",
 })
-DEFECTIVE_SCOPE_LABELS: frozenset[str] = frozenset({"book"}) | UNCHECKED_SCOPE_LABELS
+BOOK_SCOPE_LABELS: frozenset[str] = frozenset({"book", "book (external chunks)"})
+DEFECTIVE_SCOPE_LABELS: frozenset[str] = BOOK_SCOPE_LABELS | UNCHECKED_SCOPE_LABELS
 ANONYMOUS_EXAMPLE_PREFIX: str = "the check cannot validate an anonymous `example`:"
-# The v0.4.2 reader's refusal of a statement period (ArtaReader/Sentence.lean). A candidate
-# refusal that carries it stopped at the spelling, before the justification check under test.
-STATEMENT_PERIOD_REFUSAL: str = "Delete the final period"
+# The reader's refusals of a statement period (ArtaReader/Points.lean), the second after a number. A
+# candidate refusal that carries one stopped at the spelling, before the justification check under test.
+STATEMENT_PERIOD_REFUSALS: tuple[str, ...] = (
+    "Delete the final period",
+    "Delete the point, or write ",
+)
 
 # Complete approved list of status differences from v0.4.0 for the v0.4.2 checker at 47e649c
 # (measured over all 311 cases; each difference was reviewed, and is a stricter refusal or a
@@ -882,12 +887,11 @@ def run_checker(tool: Path, path: Path, strict: bool = False) -> dict[str, Any]:
     if strict:
         cmd.extend(["--prose-strict", "--junk=fail"])
     cmd.append("--json")
-    proc = subprocess.run(
+    proc = run(
         cmd,
         cwd=tool.parent,
         text=True,
         capture_output=True,
-        timeout=180,
     )
     try:
         record = json.loads(proc.stdout)
@@ -929,7 +933,7 @@ def _valid_inconclusive_stages(code: str) -> tuple[dict[str, str], ...]:
                 {"frontend": "unreached", "validation": "unreached", "scope": "unreached", "timeout": "failed"}
             )
         return tuple(allowed)
-    if code == "check-unavailable":
+    if code in UNREACHED_REASON_CODES:
         return ({"frontend": "unreached", "validation": "unreached", "scope": "unreached"},)
     return ()
 
@@ -1061,9 +1065,9 @@ def _validate_stages_and_reasons(
                             f"{cid}: {role} defective book record cannot have scope='unchecked' "
                             f"(scope={scope_label!r}, stages={valid_stages!r})"
                         )
-            if scope_label is not None and scope_stage == "passed" and scope_label != "book":
+            if scope_label is not None and scope_stage == "passed" and scope_label not in BOOK_SCOPE_LABELS:
                 violations.append(
-                    f"{cid}: {role} defective with stages.scope='passed' requires scope='book', "
+                    f"{cid}: {role} defective with stages.scope='passed' requires a book's scope, "
                     f"got scope={scope_label!r}"
                 )
             if not any(valid_stages[k] == "failed" for k in REQUIRED_STAGES):
@@ -1237,8 +1241,8 @@ def check_record(
             violations.append(f"{cid}: {role} scope must be a string, got {raw_scope!r}")
         else:
             scope_label = raw_scope
-            if status == "accepted" and scope_label != "book":
-                violations.append(f"{cid}: {role} accepted book check requires scope='book', got {scope_label!r}")
+            if status == "accepted" and scope_label not in BOOK_SCOPE_LABELS:
+                violations.append(f"{cid}: {role} accepted book check requires a book's scope, got {scope_label!r}")
             elif status == "inconclusive" and scope_label != "no verdict":
                 violations.append(
                     f"{cid}: {role} inconclusive requires scope='no verdict', got {scope_label!r}"
@@ -1260,6 +1264,11 @@ def check_record(
         )
     )
     return violations
+
+
+def refuses_statement_period(message: str) -> bool:
+    """Whether `message` is the reader's refusal of a statement period."""
+    return any(refusal in message for refusal in STATEMENT_PERIOD_REFUSALS)
 
 
 def evaluate_case(case: dict[str, Any], old: object, new: object) -> tuple[str, list[str]]:
@@ -1317,7 +1326,7 @@ def evaluate_case(case: dict[str, Any], old: object, new: object) -> tuple[str, 
 
     new_reasons = new.get("reasons", []) if isinstance(new, dict) else []
     if isinstance(new_reasons, list) and any(
-        isinstance(r, dict) and STATEMENT_PERIOD_REFUSAL in str(r.get("message", ""))
+        isinstance(r, dict) and refuses_statement_period(str(r.get("message", "")))
         for r in new_reasons
     ):
         violations.append(
@@ -1380,7 +1389,7 @@ def compare_with_baseline(
     validate_approved_diffs(cases)
     rows: list[dict[str, Any]] = []
     violations: list[str] = []
-    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=2) as pair_pool:
+    with tempfile.TemporaryDirectory() as tmp, command_pool(2) as pair_pool:
         baseline_dir = Path(tmp) / "v040"
         candidate_dir = Path(tmp) / "v042"
         baseline_dir.mkdir()
@@ -1457,7 +1466,7 @@ class CandidateSpellingTests(unittest.TestCase):
             dotted = run_checker(TOOL, path)
             self.assertEqual(dotted["status"], "defective", dotted)
             self.assertTrue(
-                any(STATEMENT_PERIOD_REFUSAL in r["message"] for r in dotted["reasons"]), dotted
+                any(refuses_statement_period(r["message"]) for r in dotted["reasons"]), dotted
             )
             path.write_text(candidate_spelling(case["source"], path.name))
             derived = run_checker(TOOL, path)

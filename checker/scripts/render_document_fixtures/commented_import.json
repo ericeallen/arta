@@ -1,0 +1,337 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 35,
+    "start": 0
+   },
+   "text": "import /- explanation -/ ArtaReader"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 37,
+    "start": 35
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 3,
+   "span": {
+    "end": 56,
+    "start": 37
+   },
+   "text": "namespace FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 58,
+    "start": 56
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 5,
+   "span": {
+    "end": 67,
+    "start": 58
+   },
+   "text": "arta_book"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 69,
+    "start": 67
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "FirstBook-demo",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "FirstBook.demo",
+    "line": 7,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "FirstBook.demo",
+     "demo"
+    ],
+    "shortName": "demo",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 81,
+        "start": 69
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 81,
+      "start": 69
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 84,
+      "start": 81
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 89,
+        "start": 84
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 85,
+           "start": 84
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 86,
+           "start": 85
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 87,
+           "start": 86
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 88,
+           "start": 87
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 89,
+           "start": 88
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 89,
+         "start": 84
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 89,
+      "start": 84
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 90,
+      "start": 89
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 95,
+        "start": 90
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 95,
+      "start": 90
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 98,
+      "start": 95
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 103,
+        "start": 98
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 108,
+        "start": 103
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 104,
+           "start": 103
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 105,
+           "start": 104
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 106,
+           "start": 105
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 107,
+           "start": 106
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 108,
+           "start": 107
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 108,
+         "start": 103
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 125,
+        "start": 108
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 131,
+       "start": 125
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 131,
+      "start": 98
+     }
+    }
+   ],
+   "span": {
+    "end": 131,
+    "start": 69
+   },
+   "text": "Theorem demo\n  0 = 0\nProof\n  Then 0 = 0, as desired\n    := rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 133,
+    "start": 131
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 13,
+   "span": {
+    "end": 146,
+    "start": 133
+   },
+   "text": "end FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 147,
+    "start": 146
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "FirstBook",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 147,
+ "sourceLabel": "commented_import.lean",
+ "sourceSha256": "86f220fcc170f76e41d70cc8cc148821fd89cc0f3a7812634503ba8664cd8559"
+}

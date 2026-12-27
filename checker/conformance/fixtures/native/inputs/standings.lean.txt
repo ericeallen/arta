@@ -1,0 +1,36 @@
+import ArtaReader
+import ArtaReader.Almanac.LeanLibrary.Nat
+
+namespace FirstBook
+
+arta_book
+
+Theorem identity (cited: Basics, Theorem 1)
+  Let n ∈ Nat
+  Then n = n
+
+Theorem use_identity
+  Let n ∈ Nat
+  Then n = n
+Proof
+  By identity, n = n, as desired
+    := identity n
+
+Conjecture one_is_two
+  (1 : Nat) = 2
+
+Theorem supposes_it
+  Suppose one_is_two
+  Then (2 : Nat) = 1
+Proof
+  Then (2 : Nat) = 1, as desired
+    := Eq.symm ‹one_is_two›
+
+Theorem supposes_it_in_a_formula
+  Suppose one_is_two ∧ (2 : Nat) = 2
+  Then (2 : Nat) = 1
+Proof
+  Then (2 : Nat) = 1, as desired
+    := Eq.symm ‹one_is_two ∧ (2 : Nat) = 2›.1
+
+end FirstBook

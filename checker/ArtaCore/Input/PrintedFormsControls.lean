@@ -63,6 +63,25 @@ run_cmd liftTermElabM do
   let i ← fixture
   refuses i "duplicate Let" "∀ x y : ℕ, x = y" "  Let x, x ∈ ℕ\n  Then x = x := rfl" "earlier binder"
 
+-- `Let B be such that φ`, with `be` and without it, is `Let B`, then `Suppose φ`.
+run_cmd liftTermElabM do
+  let i ← fixture
+  let zero := "∀ x : ℕ, x = 0 → x = 0"
+  let finish := "\n  Then x = 0, as desired := this"
+  for be in ["be ", ""] do
+    twins i s!"a condition, `{be}such that`" zero (s!"  Let x ∈ ℕ {be}such that x = 0" ++ finish)
+      ("  Let x ∈ ℕ\n  Suppose x = 0" ++ finish)
+  let equal := "\n  Then x = y, as desired := this"
+  twins i "a condition on two variables" "∀ x y : ℕ, x = y → x = y"
+    ("  Let x, y ∈ ℕ be such that x = y" ++ equal) ("  Let x, y ∈ ℕ\n  Suppose x = y" ++ equal)
+  refuses i "a condition that the goal does not suppose" zero ("  Let x ∈ ℕ be such that x = 1" ++ finish)
+    "the goal's next premise is `x = 0`, not `x = 1`"
+  refuses i "a condition that the goal supposes after another" "∀ x : ℕ, x ≠ 5 → x = 0 → x = 0"
+    ("  Let x ∈ ℕ be such that x = 0" ++ finish) "the goal's next premise is `x ≠ 5`, not `x = 0`"
+  -- `Suppose x ≠ 0` would begin a proof of `x = 0` by contradiction.
+  refuses i "a condition is no supposition for a contradiction" "∀ x : ℕ, x = 0"
+    "  Let x ∈ ℕ be such that x ≠ 0\n  Then False := False.elim this" "the goal has no premise `x ≠ 0`"
+
 run_cmd liftTermElabM do
   let i ← fixture
   let goal := "(0 : ℕ) = 0"
@@ -250,7 +269,7 @@ run_cmd liftTermElabM do
     name := ``Or.elim, cases := #[(`inl, 1), (`inr, 1)], positions := #[0, 1, 2, 5, 3, 4] }
   let i := {base with eliminators := #[casesRule]}
   let goal := "∀ a b : ℕ, b = a → a = b"
-  let cases := "  Let a, b : ℕ\n  Suppose b = a, and call this h\n  We consider the cases of a = b\n" ++
+  let cases := "  Let a, b : ℕ\n  Suppose b = a, and call this h\n  We consider the cases a = b and ¬ (a = b)\n" ++
     "  Case a = b\n    Then (b : ℕ) = a, as desired := Eq.symm this\n" ++
     "  Case ¬ (a = b)\n    By h, b = a, as desired := And.left (And.intro h this)"
   discard <| checked i goal cases

@@ -22,11 +22,11 @@ arta_book source Axler2024
 Throughout, we apply polynomial functions to operators
 
 Throughout, let F be ℝ or ℂ
--- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂".
+-- LADR 1.1, p. 2: "we think of 𝐑 as a subset of 𝐂".
 Throughout, we think of ℝ as a subfield of ℂ
--- LADR 1.6, line 731: "𝐅 stands for either 𝐑 or 𝐂", together with 1.1.
+-- LADR 1.6, p. 4: "𝐅 stands for either 𝐑 or 𝐂", together with 1.1.
 Throughout, we think of ℝ as a subfield of F
--- LADR 2.11, lines 1952 and 1955: "degree −∞" and "−∞ < 𝑚".
+-- LADR 2.11, p. 31: "degree −∞" and "−∞ < 𝑚".
 Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}
 Throughout, let V be a vector space over F
 
@@ -309,12 +309,12 @@ Definition 9.41 det (determinant of an operator)
         alternatingPullback α T = d • α) ∧
     (¬ (V is finite-dimensional) → d = 0)
 Proof of existence and uniqueness
-  We consider the cases of V is finite-dimensional
+  We consider the cases V is finite-dimensional and ¬ (V is finite-dimensional)
   Case V is finite-dimensional
     We claim that ∃! d : F,
         ∀ α : MultilinearForm (dim V),
           (α is an alternating multilinear form) → alternatingPullback α T = d • α
-      We consider the cases of V = {0}
+      We consider the cases V = {0} and V ≠ {0}
       Case V = {0}
         By dimension_zero, dim V = 0
           := by rw [‹V = {0}›]; exact dimension_zero
@@ -1613,7 +1613,7 @@ Proof
       Let r ∈ Fin n
       We claim that ∀ c : Fin n, v r c = Function.update u k (a • u k) r c
         Let c ∈ Fin n
-        We consider the cases of r = k
+        We consider the cases r = k and r ≠ k
         Case r = k
           Then the desired result holds using Arta.Almanac.Functions.update_at
             := by rw [‹r = k›]; simp only [v, ite_true, Arta.Almanac.Functions.update_at]; exact rfl
@@ -1639,7 +1639,7 @@ Proof
       Let r ∈ Fin n
       We claim that ∀ c : Fin n, v r c = Function.update u k (u k + a • u j) r c
         Let c ∈ Fin n
-        We consider the cases of r = k
+        We consider the cases r = k and r ≠ k
         Case r = k
           Then the desired result holds using Arta.Almanac.Functions.update_at
             := by rw [‹r = k›]; simp only [v, ite_true, Arta.Almanac.Functions.update_at]; exact rfl
@@ -2043,6 +2043,8 @@ Proof
   Then volume (T '' Ω) = 0, as desired using zeroProduct and Arta.Almanac.ExtendedReals.of_real_zero_multiply
     := by rw [this, zeroProduct]; exact Arta.Almanac.ExtendedReals.of_real_zero_multiply _
 
+-- The book takes this from 7.111 and 9.60 (p. 363). 7.111 supposes that T is invertible; the other case
+-- is `singular_image_volume_zero`.
 Theorem 9.61 determinant_volume (an operator changes volume by the absolute value of its determinant)
   Let n ∈ ℕ
   Suppose 0 < n
@@ -2054,7 +2056,7 @@ Proof
     := (coordinate_dimension (F := ℝ) n).1
   By coordinate_nonzero, (Set.univ : Set (Fin n → ℝ)) ≠ {0}
     := coordinate_nonzero ‹0 < n›
-  We consider the cases of T is invertible
+  We consider the cases T is invertible and ¬ (T is invertible)
   Case T is invertible
     By 7.111, volume (T '' Ω) = ENNReal.ofReal (∏ k, singularValues T k) ⋅ volume Ω
       := volume_image ‹IsFiniteDimensional (Set.univ : Set (Fin n → ℝ))›
@@ -2105,7 +2107,7 @@ Theorem combination_coordinate_scalar
 Proof
   We claim that ∀ j, (if j = k then z else 0) • e j = if j = k then z • e k else 0
     Let j ∈ Fin n
-    We consider the cases of j = k
+    We consider the cases j = k and j ≠ k
     Case j = k
       Because j = k, z • e j = z • e k
         := by rw [‹j = k›]
@@ -2231,14 +2233,14 @@ Theorem shifted_permutation_coefficients
 Proof
   By Arta.Almanac.FiniteSums.bijection_moves_up, choose i ∈ Fin n such that i < σ.val i
     := Arta.Almanac.FiniteSums.bijection_moves_up σ.property ‹σ.val ≠ id›
-  Define j = σ.val i
-  We have i ≠ j
+  Define q = σ.val i
+  We have i ≠ q
     := by omega
-  We claim that σ.val j ≠ j
-    Suppose σ.val j = j
-    We have σ.val j = σ.val i
+  We claim that σ.val q ≠ q
+    Suppose σ.val q = q
+    We have σ.val q = σ.val i
       := this
-    We have j = i
+    We have q = i
       := σ.property.1 this
     This is a contradiction
   Define fixed = fun k : Fin n ↦ σ.val k = k
@@ -2248,8 +2250,8 @@ Proof
   By Arta.Almanac.FiniteSets.filter_card_two_excluded, m + 2 ≤ n
     := by
       unfold m S
-      exact Arta.Almanac.FiniteSets.filter_card_two_excluded (P := fixed) ‹i ≠ j›
-        (by omega) ‹σ.val j ≠ j›
+      exact Arta.Almanac.FiniteSets.filter_card_two_excluded (P := fixed) ‹i ≠ q›
+        (by omega) ‹σ.val q ≠ q›
   By Arta.Almanac.FiniteSets.enumerate_finset, Nonempty (Fin m ≃ S)
     := Arta.Almanac.FiniteSets.enumerate_finset (s := S) rfl
   Define e = Classical.choice this
@@ -2353,7 +2355,7 @@ Proof
       a (Fin.last n) = (if σ = ι then 1 else 0) ∧
       ∀ j : Fin (n + 1), j.val + 1 = n → a j = if σ = ι then -(∑ k, A k k) else 0
     Let σ ∈ Permutation n
-    We consider the cases of σ = ι
+    We consider the cases σ = ι and σ ≠ ι
     Case σ = ι
       By linear_factors_coefficients, choose a ∈ Fin (n + 1) → F such that
           (∀ z : F, (∏ k, (z - diagonal k)) = ∑ j, a j ⋅ z ^ j.val) ∧
@@ -2502,7 +2504,7 @@ Theorem complexified_matrix_action
   Let n ∈ ℕ and f : F →+* ℂ and A : Fin n → Fin n → F and x ∈ Fin n → F
   Then matrix_vec (fun j k ↦ f (A j k)) (fun k ↦ f (x k)) = fun j ↦ f (matrix_vec A x j)
 Proof
-  It suffices to show that ∀ j, matrix_vec (F := ℂ) (fun j k ↦ f (A j k)) (fun k ↦ f (x k)) j =
+  It suffices to show that ∀ j, matrix_vec (F := ℂ) (fun i k ↦ f (A i k)) (fun k ↦ f (x k)) j =
       f (matrix_vec A x j)
     := funext
   Let j ∈ Fin n
@@ -2699,7 +2701,7 @@ Proof
     Define shifted = fun j k ↦ (if j = k then (x : F) else 0) - A j k
     We claim that ∀ j k : Fin n, f (shifted j k) = (if j = k then (x : ℂ) else 0) - B j k
       Let j, k ∈ Fin n
-      We consider the cases of j = k
+      We consider the cases j = k and j ≠ k
       Case j = k
         By scalar_embedding_subtract, the desired result holds using embedding
           := by simp only [shifted, ite_eq_left ‹j = k›, scalar_embedding_subtract, embedding.2 x, B]
@@ -2977,7 +2979,7 @@ Proof
     Let k ∈ Fin n
     By norm_nonnegative, 0 ≤ ‖col A k‖
       := norm_nonnegative (col A k)
-  We consider the cases of matrixDet A = 0
+  We consider the cases matrixDet A = 0 and matrixDet A ≠ 0
   Case matrixDet A = 0
     By scalar_norm_zero, ‖matrixDet A‖ = 0
       := (scalar_norm_zero _).mpr this

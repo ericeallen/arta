@@ -88,15 +88,6 @@ def statedSubstitution (clause : Syntax) : Array (Syntax × Syntax) :=
   let names := clause[3].getArgs.map (·[0])
   names.zip clause[1].getSepArgs
 
-/-- Whether `a` and `b` unify: up to reducible unfolding, or else further within a small budget,
-never more than the declaration has left (`withinBudget`), a unification that would not finish
-counting as failing. -/
-def unifiesWithin (a b : Expr) : MetaM Bool := do
-  if ← withReducible (isDefEq a b) then return true
-  tryCatchRuntimeEx
-    (withinBudget (20000 * 1000) <| isDefEq a b)
-    fun _ => pure false
-
 /-- The variables of `block`'s context that its proof or conclusion mentions, with those their
 types and values mention, in the context's order: the variables a replay substitutes. -/
 def replayedVariables (block : Blocks.Completed) : MetaM (Array LocalDecl) := do
@@ -133,8 +124,9 @@ text's `claim` of the sentence `stx`: those `stated` gives first, then by unifyi
 conclusion with the claim. With `exchange`, as `By symmetry` says, a variable that takes
 another's place gives that one its own, where nothing else has. Each hypothesis the block uses
 must then be a hypothesis here, its statement under the substitution unifying with that one's;
-of the ways they can be, the one that changes fewest of the block's variables is the
-substitution, and two such are a choice, an error, the substitution to be stated. A variable
+of the ways they are found to be, the one that changes fewest of the block's variables is the
+substitution, and two such are a choice, an error, the substitution to be stated. If none is found
+and a limit stopped a comparison, there is no telling whether there is one. A variable
 still open keeps its own value, if it is here. Under `By symmetry`, a variable whose substituted
 type prevents keeping it may exchange with a unique other open variable of the required type;
 both directions must typecheck. This also works when drafting erased justifications has removed
@@ -163,7 +155,8 @@ def substitution (stx : Syntax) (block : Blocks.Completed) (vars : Array LocalDe
       throwErrorAt image m!"{image} cannot replace {name.getId}, of type\
         {indentExpr (← inferType unknowns[i]!)}"
   let conclusion ← instantiateMVars (← block.goal.getType)
-  unless ← unifiesWithin (conclusion.replaceFVars fvars unknowns) claim do
+  let concludes ← sameByDefinition (conclusion.replaceFVars fvars unknowns) claim
+  unless ← concludes.at stx[2] m!"whether this claim is the conclusion of {what}, which this sentence replays" do
     throwErrorAt stx[2] m!"this claim is not the conclusion of {what}, which this sentence \
       replays,{indentExpr conclusion}\nfor any values of that block's variables\
       {if stated.isEmpty then m!"" else m!" with the substitution stated"}"
@@ -180,9 +173,11 @@ def substitution (stx : Syntax) (block : Blocks.Completed) (vars : Array LocalDe
   let hypotheses := (List.range vars.size).filter (isHypothesis[·]!)
   let (found, missing?) ← solutions unknowns vars hypotheses 16
   if found.isEmpty then
-    if let some (i, statement) := missing? then
-      throwErrorAt stx m!"the replay of {what} needs a hypothesis{indentExpr statement}\nfor its \
-        {vars[i]!.userName}, but none is known here"
+    if let some (i, statement, answer) := missing? then
+      unless ← answer.at stx m!"whether a hypothesis here states{indentExpr statement}\nwhich the replay of \
+          {what} needs for its {vars[i]!.userName}" do
+        throwErrorAt stx m!"the replay of {what} needs a hypothesis{indentExpr statement}\nfor its \
+          {vars[i]!.userName}, but none is known here"
   let data := ((List.range vars.size).filter (!isHypothesis[·]!)).toArray
   let mut ranked : Array (Nat × Array Expr × MetavarContext) := #[]
   for mctx in found do
@@ -243,47 +238,54 @@ where
     return found
   /-- The ways the block's hypotheses `pending` can each be a hypothesis here, at most `limit`,
   each the metavariable context its unifications leave; if there is none, the first hypothesis
-  that none is, with its statement then. -/
+  that none is, with its statement then and `.no`, or one that a limit kept from being compared
+  with some, with what stopped it. -/
   solutions (unknowns : Array Expr) (vars : Array LocalDecl) (pending : List Nat) (limit : Nat) :
-      MetaM (Array MetavarContext × Option (Nat × Expr)) := do
+      MetaM (Array MetavarContext × Option (Nat × Expr × Answer)) := do
     match pending with
     | [] => return (#[← getMCtx], none)
     | i :: rest =>
       unless (← instantiateMVars unknowns[i]!).isMVar do
         return ← solutions unknowns vars rest limit
-      let groups ← candidates unknowns i vars[i]!
-      if groups.isEmpty then
-        return (#[], some (i, ← instantiateMVars (← inferType unknowns[i]!)))
+      let (groups, another) ← candidates unknowns i vars[i]!
+      let mut missing := #[]
+      if groups.isEmpty || another matches .stopped _ then
+        missing := #[(i, ← instantiateMVars (← inferType unknowns[i]!), another)]
       let saved ← getMCtx
       let mut found := #[]
-      let mut missing := none
       for (_, mctx) in groups do
         setMCtx mctx
-        let (more, missing') ← solutions unknowns vars rest (limit - found.size)
+        let (more, missing?) ← solutions unknowns vars rest (limit - found.size)
         found := found ++ more
-        if missing.isNone then missing := missing'
+        missing := missing ++ missing?.toArray
         if found.size ≥ limit then break
       setMCtx saved
-      return (found, if found.isEmpty then missing else none)
+      unless found.isEmpty do return (found, none)
+      return (found, missing.find? (·.2.2 matches .stopped _) <|> missing[0]?)
   /-- The hypotheses here that the block's hypothesis `d`, unknown `i`, may be, grouped by the
   values they give the variables, each group with the metavariable context its first
-  unification leaves: the hypothesis itself first where it is here, then the latest first. -/
+  unification leaves: the hypothesis itself first where it is here, then the latest first. And
+  whether another may be: `.no`, or what stopped the comparison with one. -/
   candidates (unknowns : Array Expr) (i : Nat) (d : LocalDecl) :
-      MetaM (List (List FVarId × MetavarContext)) := do
+      MetaM (List (List FVarId × MetavarContext) × Answer) := do
     let data ← unknowns.filterM fun u => return !(← isProp (← inferType u))
     let here := (← getLCtx).decls.toArray.filterMap id |>.filter (!·.isAuxDecl) |>.reverse
     let ordered := here.filter (·.fvarId == d.fvarId) ++ here.filter (·.fvarId != d.fvarId)
     let mut groups : Array (Array Expr × List FVarId × MetavarContext) := #[]
+    let mut another := Answer.no
     for c in ordered do
       let saved ← saveState
-      if ← unifiesWithin unknowns[i]! c.toExpr then
+      match ← sameByDefinition unknowns[i]! c.toExpr with
+      | .yes =>
         let values ← data.mapM instantiateMVars
         let mctx ← getMCtx
         groups := match groups.findIdx? (·.1 == values) with
           | some j => groups.modify j fun (v, cs, m) => (v, cs ++ [c.fvarId], m)
           | none => groups.push (values, [c.fvarId], mctx)
+      | .no => pure ()
+      | stopped => another := stopped
       saved.restore
-    return groups.toList.map fun (_, cs, m) => (cs, m)
+    return (groups.toList.map fun (_, cs, m) => (cs, m), another)
 
 /-- The first of `lets` that does not exchange two variables, if one does not. `lets` are the
 names a replay binds, each with its value and whether it is a variable's, not a hypothesis's. A

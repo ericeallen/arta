@@ -55,20 +55,14 @@ register_option arta.names : String := {
     error (the default), or off for a file not yet respelled"
 }
 
-/-- Whether the check is on; an unknown value is an error, so that it cannot turn the check off. -/
-def enabled {m : Type → Type} [Monad m] [MonadOptions m] [MonadError m] : m Bool := do
-  match arta.names.get (← getOptions) with
-  | "error" => return true
-  | "off" => return false
-  | mode => throwError "unknown arta.names value `{mode}`; use error or off"
-
 /-! ## What the text names -/
 
-/-- A naming clause: the name it gives, as written for messages, the identifier it binds, where
-the refusal is reported, and the range of the clause. -/
+/-- A naming clause: the name it gives, as written for messages, the identifier it binds, where the
+text writes it, where the refusal is reported, and the range of the clause. -/
 structure Site where
   name : Name
   written : String
+  named : Syntax
   ref : Syntax
   start : String.Pos.Raw
   stop : String.Pos.Raw
@@ -92,8 +86,8 @@ def siteOf (clause named : Syntax) : Option Site := do
   let (start, stop) ← rangeOf? clause
   let name := clauseName named
   if name.isAnonymous then none
-  return { name, written := (named.reprint.getD (toString name)).trimAscii.toString, ref := clause,
-           start, stop }
+  return { name, written := (named.reprint.getD (toString name)).trimAscii.toString, named,
+           ref := clause, start, stop }
 
 /-- Whether `stx` is a justification, `:= j`, which is Lean: nothing in it is visible text. -/
 def isJustification (stx : Syntax) : Bool :=
@@ -109,30 +103,33 @@ def typedPremiseSites (c : Syntax) : Array Site :=
       | .type _ => g.names.filterMap fun x => siteOf x x
       | _ => #[]
 
+/-- The naming clauses that the node `stx` is, or that it writes itself (see the module's
+description). -/
+def sitesHere (stx : Syntax) : Array Site :=
+  if stx.getKind == ``Arta.namingClause then (siteOf stx stx[4]).toArray
+  else if let some clause := namingOfEnding? stx then (siteOf stx clause[4]).toArray
+  else if stx.getKind == ``Arta.numberedDisplay then
+    match stx[1].isLit? scientificLitKind with
+    | some number => (do
+        let (start, stop) ← rangeOf? stx[1]
+        some { name := .mkSimple number, written := s!"({number})", named := stx[1], ref := stx[1],
+               start, stop }
+          : Option Site).toArray
+    | none => #[]
+  else if stx.getKind == ``Arta.caseSentence then typedPremiseSites stx
+  else if stx.getKind == ``Arta.partSentence && stx[3].getNumArgs != 0 && isBlockTag stx[1] then
+    -- `(A) S`: a block's tag names `S`'s fact `A`, as `nameFact` does; a part's label names
+    -- the part, not a fact.
+    (do
+      let (start, stop) ← rangeOf? stx[1]
+      some { name := stx[1].getId, written := s!"({stx[1].getId})", named := stx[1], ref := stx[1],
+             start, stop }
+        : Option Site).toArray
+  else #[]
+
 /-- The naming clauses of `stx`, outside its justifications (see the module's description). -/
 partial def sitesIn (stx : Syntax) : Array Site :=
-  if isJustification stx then #[] else
-  let here : Array Site :=
-    if stx.getKind == ``Arta.namingClause then (siteOf stx stx[4]).toArray
-    else if let some clause := namingOfEnding? stx then (siteOf stx clause[4]).toArray
-    else if stx.getKind == ``Arta.numberedDisplay then
-      match stx[1].isLit? scientificLitKind with
-      | some number => (do
-          let (start, stop) ← rangeOf? stx[1]
-          some { name := .mkSimple number, written := s!"({number})", ref := stx[1], start, stop }
-            : Option Site).toArray
-      | none => #[]
-    else if stx.getKind == ``Arta.caseSentence then typedPremiseSites stx
-    else if stx.getKind == ``Arta.partSentence && stx[3].getNumArgs != 0 &&
-        isBlockTag stx[1] then
-      -- `(A) S`: a block's tag names `S`'s fact `A`, as `nameFact` does; a part's label names
-      -- the part, not a fact.
-      (do
-        let (start, stop) ← rangeOf? stx[1]
-        some { name := stx[1].getId, written := s!"({stx[1].getId})", ref := stx[1], start, stop }
-          : Option Site).toArray
-    else #[]
-  here ++ stx.getArgs.flatMap sitesIn
+  if isJustification stx then #[] else sitesHere stx ++ stx.getArgs.flatMap sitesIn
 
 /-- Whether `stx` is a clause, which is not a citation of what it names. -/
 def isNaming (stx : Syntax) : Bool :=
@@ -286,7 +283,7 @@ partial def notedCitationsIn (stx : Syntax) : Array Syntax :=
 
 /-- Check the command `stx` (see the module's description). -/
 def check (stx : Syntax) : CommandElabM Unit := do
-  let on ← try enabled catch e => do logException e; pure false
+  let on ← try withRef stx (checkIsOn arta.names) catch e => do logException e; pure false
   unless on do return
   let trace := arta.names.trace.get (← getOptions)
   if stx.getKind == `Arta.Standing.throughout then return
@@ -337,7 +334,9 @@ def check (stx : Syntax) : CommandElabM Unit := do
         if let some i := latest then citedSites := citedSites.insert i
   for ((site, found?), i) in named.zipIdx do
     match found? with
-    | none => logErrorAt site.ref (unprovedRefusal site.written)
+    | none =>
+      -- What was refused has no proof here for that reason, which is reported.
+      unless (← get).messages.hasErrors do logErrorAt site.ref (unprovedRefusal site.written)
     | some (d, ctx, mctx, lctx) =>
       let isCited := cited.contains d.fvarId || citedSites.contains i
       if trace then

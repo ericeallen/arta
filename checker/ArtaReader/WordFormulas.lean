@@ -88,6 +88,40 @@ syntax desiredHolds := &"holds" ("for" (atomic(desiredSmaller) <|> withoutForbid
 syntax (name := desiredResult) (&"the" <|> &"The") &"desired" &"result" (desiredHolds)? :
   arta_word_formula
 
+/-- The condition body of `wordSuchThat` (`such that p`). -/
+def wordSuchThatBody? (stx : Syntax) : Option Syntax :=
+  if stx.isOfKind ``wordSuchThat && stx.getNumArgs ≥ 3 then some stx[2] else none
+
+/-- The `(groups, conditionBody?, body)` parts of `forAll` (`for all B [such that p], φ`). -/
+def forAllParts? (stx : Syntax) : Option (Syntax × Option Syntax × Syntax) :=
+  if stx.isOfKind ``forAll && stx.getNumArgs ≥ 6 then
+    some (stx[2], stx[3].getOptional?.bind wordSuchThatBody?, stx[5])
+  else none
+
+/-- The `(groups, body)` parts of `thereExists` (`there exists B such that φ`). -/
+def thereExistsParts? (stx : Syntax) : Option (Syntax × Syntax) :=
+  if stx.isOfKind ``thereExists && stx.getNumArgs ≥ 4 then
+    (wordSuchThatBody? stx[3]).map fun body => (stx[2], body)
+  else none
+
+/-- The `(premise, conclusion)` parts of `ifThen` (`if p, then q`). -/
+def ifThenParts? (stx : Syntax) : Option (Syntax × Syntax) :=
+  if stx.isOfKind ``ifThen && stx.getNumArgs ≥ 5 then some (stx[1], stx[4]) else none
+
+/-- The target value of `desiredResult` (`the desired result [holds [for t | for all smaller
+values of n]]`): `some (true, n)` for `all smaller values of n`, `some (false, t)` for `for t`,
+or `none` for bare `the desired result [holds]`. -/
+def desiredResultValue? (stx : Syntax) : Option (Bool × Syntax) :=
+  if !stx.isOfKind ``desiredResult || stx.getNumArgs < 4 then none
+  else
+    stx[3].getOptional?.bind fun holds =>
+      if holds.getNumArgs ≥ 2 && holds[1].getNumArgs == 2 then
+        let values := holds[1][1]
+        if values.isOfKind ``desiredSmaller && values.getNumArgs ≥ 5 then
+          some (true, values[4])
+        else some (false, values)
+      else none
+
 /-! ## The goal reference -/
 
 /-- The goal in force at the sentence being elaborated, which `the desired result` names: set by
@@ -144,21 +178,19 @@ open Elab Term Meta in
 (`desiredGoal`); in a strong induction, the motive at `t`, with the generalized variables
 quantified as the hypothesis quantifies them, or `∀ m, m < n → B m`. -/
 @[term_elab desiredResult] def elabDesiredResult : TermElab := fun stx _ => do
-  -- `holds`'s optional `for …` is a null node holding `for` and the values, or nothing.
-  let values? := stx[3].getOptional?.bind fun holds =>
-    if holds[1].getNumArgs == 2 then some holds[1][1] else none
-  let result ← match values? with
+  let value? := desiredResultValue? stx
+  let result ← match value? with
     | none =>
       let some goal ← desiredGoal.get
         | throwErrorAt stx "`the desired result` is the goal of the sentence it is written in, \
             and nothing here says what that goal is"
       pure goal
-    | some values =>
+    | some (isSmaller, termStx) =>
       let some ih ← strongHypothesis?
         | throwErrorAt stx "`the desired result holds for …` reads the hypothesis `ih` of a strong \
             induction, `∀ m, m < n → …`, and none is in scope"
-      if values.isOfKind ``desiredSmaller then
-        let stated ← instantiateMVars (← elabTermEnsuringType values[4] ih.domain)
+      if isSmaller then
+        let stated ← instantiateMVars (← elabTermEnsuringType termStx ih.domain)
         let n ← ih.valueOf stated
         withLocalDeclD ih.binderName ih.domain fun m => do
           -- The bound `m < n'`: the hypothesis's own `m < n`, its value replaced by `n`.
@@ -166,12 +198,12 @@ quantified as the hypothesis quantifies them, or `∀ m, m < n → B m`. -/
           let bound := mkAppN bound.getAppFn (bound.getAppArgs.set! 3 n)
           mkForallFVars #[m] (← mkArrow bound (ih.property.instantiate1 m))
       else
-        let t ← instantiateMVars (← elabTermEnsuringType values ih.domain)
+        let t ← instantiateMVars (← elabTermEnsuringType termStx ih.domain)
         pure (ih.property.instantiate1 t)
   -- Each reference has its own outer kind. A goal may already contain a reference from
   -- an earlier restatement; its metadata cannot classify this new reference. Both kinds
   -- are opaque, and only the current-goal kind is a closing.
-  let kind := if values?.isNone then `arta.currentResult else `arta.desiredResult
+  let kind := if value?.isNone then `arta.currentResult else `arta.desiredResult
   return mkAnnotation kind result
 
 /-! ## Quantifiers -/
@@ -179,15 +211,17 @@ quantified as the hypothesis quantifies them, or `∀ m, m < n → B m`. -/
 open Elab Term in
 /-- `for all B [such that p], φ`: `∀ B, φ`, the condition `∀ _ : p, φ`. -/
 @[macro forAll] def expandForAll : Macro := fun stx => do
-  let body : Term := ⟨stx[5]⟩
-  let body ← match stx[3].getOptional? with
-    | some cond => `(∀ _ : $(⟨cond[2]⟩), $body)
+  let some (groupsStx, cond?, bodyStx) := forAllParts? stx | Macro.throwUnsupported
+  let body : Term := ⟨bodyStx⟩
+  let body ← match cond? with
+    | some condBody => `(∀ _ : $(⟨condBody⟩), $body)
     | none => pure body
-  Preamble.quantifyGroups true (Binders.groupsOf stx[2]) body
+  Preamble.quantifyGroups true (Binders.groupsOf groupsStx) body
 
 /-- `if p, then q`: `∀ _ : p, q`. -/
-@[macro ifThen] def expandIfThen : Macro := fun stx =>
-  `(∀ _ : $(⟨stx[1]⟩), $(⟨stx[4]⟩))
+@[macro ifThen] def expandIfThen : Macro := fun stx => do
+  let some (premise, conclusion) := ifThenParts? stx | Macro.throwUnsupported
+  `(∀ _ : $(⟨premise⟩), $(⟨conclusion⟩))
 
 open Elab Term Meta in
 /-- `there exists a unique x B such that φ`, for `x` the one name of its binding `binding`: `∃ x,
@@ -206,12 +240,12 @@ def elabUnique (stx : Syntax) (g : Binders.Group) (body : Syntax) : TermElabM Ex
       match Preamble.boundedBy? pred with
       | some (relation, set) =>
         if ← Preamble.isType set then
-          let type ← if relation == "∈" then pure set else `($(mkIdent `Set) $set)
+          let type ← if relation == "∈" then pure set else `($(mkCIdent `Set) $set)
           `(fun ($x:ident : $type) => $body)
         else `(fun $x:ident => satisfies_binder_pred% $x $pred ∧ $body)
       | none => `(fun $x:ident => satisfies_binder_pred% $x $pred ∧ $body)
     | .noun .. =>
-      let some said ← liftMacroM (g.property x) | throwErrorAt g.ref "a noun phrase says nothing"
+      let some said := g.bound x | throwErrorAt g.ref "a noun phrase says nothing"
       `(fun $x:ident => $said ∧ $body)
   let property ← withMacroExpansion stx lam <| elabTerm lam none
   synthesizeSyntheticMVarsNoPostponing
@@ -228,13 +262,13 @@ def elabUnique (stx : Syntax) (g : Binders.Group) (body : Syntax) : TermElabM Ex
 open Elab Term in
 /-- `there exists B such that φ`: `∃ B, φ`; with `a unique`, `elabUnique`. -/
 @[term_elab thereExists] def elabThereExists : TermElab := fun stx expected? => do
-  let groups := Binders.groupsOf stx[2]
-  let body := stx[3][2]
+  let some (groupsStx, body) := thereExistsParts? stx | throwUnsupportedSyntax
+  let groups := Binders.groupsOf groupsStx
   if stx[1][1].isNone then
     let term ← liftMacroM <| Preamble.quantifyGroups false groups ⟨body⟩
     return ← withMacroExpansion stx term <| elabTerm term expected?
   unless groups.size == 1 do
-    throwErrorAt stx[2] "`there exists a unique` binds one name, the witness that is unique"
+    throwErrorAt groupsStx "`there exists a unique` binds one name, the witness that is unique"
   elabUnique stx groups[0]! body
 
 end Arta.WordFormulas

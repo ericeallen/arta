@@ -5,27 +5,51 @@
 # Each entry maps a Lean term to LaTeX. The key is written in Lean, with holes:
 #   #1 … #9   any term, inserted where the template says
 #   #x        a bound name, as in "Finset.univ.filter fun #x => #1"
-# In the template, #1 inserts the term as it is (put it where brackets already surround it, as
-# in \sqrt{#1} or \lvert #1 \rvert), and #^1 inserts it as a base, bracketed unless it is an
-# atom or an application. A value is a string, or { tex = '…', prec = '…' } where the template's
-# outermost construct is not what the key's is: prec is one of atom, application, power, product,
-# sum, big, relation, not, and, or, implies, iff, binder, low.
+# A value is a string, or { tex = '…', prec = '…' } where the template's outermost construct is not
+# what the key's is: prec is one of, from the tightest to the loosest, atom, application, power,
+# unary, product, big, sum, relation, not, and, or, implies, iff, binder, low.
+#
+# The renderer adds the parentheses that these levels call for. A term gets them where it is looser
+# than a sign beside it, a sign of the template that holds it or of the formula around its row:
+# '#1 \otimes #2' sets a + b in parentheses and a ⋅ b without. In particular:
+#   - An opening parenthesis or a script right after #1 is a sign. '#1(#2)' and '#1^{2}' set f x in
+#     parentheses, and f(x) without.
+#   - A number or a letter right before #1 multiplies it. '4#1' sets a + b, a ⋅ b and -a in
+#     parentheses, and f x without.
+#   - The body of a big operator, '\sum_i #1', may be a product and not a sum, and before a product
+#     the whole gets them. An integral's body may be either where a dt comes after it and ends it.
+#   - A term as loose as the sign gets them where it would be regrouped: on the right of a minus, a
+#     division or a set difference, on the left of an arrow, and on both sides of ×.
+#   - A product written × is a little looser than one written ⋅.
+#   - Whatever its prec says, a row is no tighter than a sign at its top that no prec names: ×, \bullet,
+#     \circ, which is just looser than an application, and mod, which is looser than a sum. And the
+#     row '#1' is as loose as the term in it.
+# #^1 asks for more: parentheses around all but an atom and an application f x. Write it where a loose
+# term would mislead beside something that asks for nothing:
+#   - the name of a function, another hole, or a letter after the hole: '\log #1', '#1 #2', '#1 x';
+#   - a sign that the renderer does not know, words, or a big operator after the hole: '#1 \between #2',
+#     '#1 \text{ at late stages}', '#1 \sum_i #2'. arta_render.py names a row that has one of these
+#     beside '#1', but not beside '{#1}'. Beside words, only a quantifier gets parentheses;
+#   - a relation, for a term that is one too: '#1 = #2' sets a < b bare.
+# Three things the renderer does not see:
+#   - a digit after a digit: '4#1' sets 2 as 42;
+#   - an accent on a sign, without braces: write '\hat{\otimes}', not '\hat\otimes';
+#   - that a row is looser than its prec says, where its sign stands in braces, '{#1 \times #2}', or the
+#     body of a big operator before its last one runs on, '\prod_i \int #1 \, dt'.
 #
 # Use TOML's literal strings, in single quotes, so that a backslash is a backslash.
 #
 # More specific patterns win: "#1 ∈ Finset.univ \\ #2" before "#1 ∈ #2". A section
 # [namespace."A.B".names] or [namespace."A.B".patterns] applies in files whose namespace is A.B or
-# inside it, ahead of the global entries, so a paper's notation lives here with the rest.
+# inside it, ahead of global entries as specific as its own, so a paper's notation lives here with
+# the rest.
 #
 # What no entry covers is typeset by rule: Fortress's identifiers (a single letter in italic, a
 # spelled-out Greek name as its letter, a name's trailing digits or Lean subscripts as a subscript,
-# a capitalized word in roman), the operators as their symbols, multiplication written `*` as
-# juxtaposition, division as a fraction; multiplication written `⋅` stays a centred dot.
-# Type ascriptions, coercion marks, casts and named arguments always remain visible.
-# A publication rule must include every bound argument in its template; a rule omitting
-# an argument leaves the matched source written instead.
-# A qualified name with no entry is set in monospace;
-# `arta_render.py --unknown` lists them, which is the list of entries to write next.
+# a longer name in roman), the operators as their symbols, and division as a fraction.
+# Type ascriptions, coercion marks, casts and named arguments remain visible unless the key writes them.
+# A template writes every argument of its key, and no other: a row that does not is refused when
+# the table is read.
 
 [names]
 "ℝ" = '\mathbb{R}'
@@ -145,7 +169,7 @@
 "symbolChar (Ideal.span {#1})" = { tex = '\chi_{#1}', prec = 'atom' }
 "q #1" = { tex = 'q_{#1}', prec = 'atom' }
 "traceChar #1" = { tex = 'e(\,\cdot\,/#1)', prec = 'atom' }
-"gaussSum #1 #2" = { tex = '\tau(#1)', prec = 'application' }
+"gaussSum #1 #2" = { tex = '\tau(#1, #2)', prec = 'application' }
 "τ #1" = { tex = '\tau_{#1}', prec = 'atom' }
 # The embedding 𝒪 → ℂ, which the paper does not write.
 "embed #1" = { tex = '#^1', prec = 'application' }

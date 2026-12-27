@@ -14,7 +14,7 @@ gives with their plurals. They bind names in two word orders:
   of V" writes them.
 
 Either binds each name and says of it what the phrase says, `v is a basis of V`
-(`Arta.Binders.Group.property`). A singular noun phrase binds one name, a plural one several.
+(`Arta.Binders.Group.bound`). A singular noun phrase binds one name, a plural one several.
 
 The forms are declared here, after the noun phrases of definitions and structures exist, into the
 category `arta_noun_binder` that the binder grammar reads, so that every slot of the grammar

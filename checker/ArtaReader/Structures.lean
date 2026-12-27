@@ -291,6 +291,89 @@ def existentialItem : Parser := leading_parser
   patternText >> " ∈ " >> Preamble.statementTerm >> nonReservedSymbol "such" >>
   nonReservedSymbol "that" >> Preamble.sentenceTerm
 
+/-- The formula inside a `fieldResult` node (`∈ V`). -/
+def fieldResultTerm? (stx : Syntax) : Option Syntax :=
+  if stx.isOfKind ``fieldResult && stx.getNumArgs ≥ 2 then some stx[1] else none
+
+/-- Parts of a `fieldClause` (`<label>, written <pattern> [∈ <result>] [, for <binders>]`). -/
+structure FieldClauseParts where
+  label : Syntax
+  pattern : Syntax
+  result? : Option Syntax
+  binders? : Option Syntax
+  deriving Inhabited
+
+/-- Destructure a `fieldClause` into its grammar parts. -/
+def fieldClauseParts? (clause : Syntax) : Option FieldClauseParts := do
+  guard (clause.isOfKind ``fieldClause && clause.getNumArgs ≥ 6)
+  return {
+    label := clause[0]
+    pattern := clause[3]
+    result? := clause[4].getOptional?
+    binders? := clause[5].getOptional?
+  }
+
+/-- Parts of a `structureSentence` (`A <noun> is a <carrier> [together with <fields>] [such that <axioms>]`). -/
+structure StructureSentenceParts where
+  articleStx : Syntax
+  noun : Syntax
+  pluralNote? : Option Syntax
+  carrierArticleStx : Syntax
+  carrierText : Syntax
+  togetherWithEnd? : Option Syntax
+  fields : Array (Syntax × Option Syntax)
+  axiomsIntro? : Option (Syntax × Syntax)
+  axioms : Array (Syntax × Option Syntax)
+  deriving Inhabited
+
+/-- Destructure a `structureSentence` into its grammar parts. -/
+def structureSentenceParts? (stx : Syntax) : Option StructureSentenceParts := do
+  guard (stx.isOfKind ``structureSentence && stx.getNumArgs ≥ 8)
+  let togetherOpt := stx[6]
+  let (togetherWithEnd?, fields) := Id.run do
+    if togetherOpt.getNumArgs ≥ 3 then
+      let fieldList := togetherOpt[2]
+      if fieldList.getNumArgs > 0 then
+        let args := fieldList[0].getArgs
+        let mut out : Array (Syntax × Option Syntax) := #[]
+        let mut idx := 0
+        while idx < args.size do
+          let sep? := if idx + 1 < args.size then some args[idx + 1]! else none
+          out := out.push (args[idx]!, sep?)
+          idx := idx + 2
+        return (some togetherOpt[1], out)
+      return (some togetherOpt[1], #[])
+    return (none, #[])
+  let (axiomsIntro?, axioms) := match stx[7].getOptional? with
+    | some axList =>
+      if axList.getNumArgs ≥ 3 then
+        (some (axList[0], axList[1]), LabelledLists.labelledItemsWithSep axList[2])
+      else (none, #[])
+    | none => (none, #[])
+  return {
+    articleStx := stx[0]
+    noun := stx[1]
+    pluralNote? := stx[2].getOptional?
+    carrierArticleStx := stx[4]
+    carrierText := stx[5]
+    togetherWithEnd?
+    fields
+    axiomsIntro?
+    axioms
+  }
+
+/-- The `(preambleSentences, structureSentence)` children of a `structureBody` node. -/
+def structureBodyParts? (stx : Syntax) : Option (Array Syntax × Syntax) :=
+  if stx.isOfKind ``structureBody && stx.getNumArgs ≥ 2 then
+    some (stx[0].getArgs, stx[1])
+  else none
+
+/-- The `(patternText, setTerm, bodyTerm)` children of an `existentialItem` axiom. -/
+def existentialItemParts? (stx : Syntax) : Option (Syntax × Syntax × Syntax) :=
+  if stx.isOfKind ``existentialItem && stx.getNumArgs ≥ 9 then
+    some (stx[3], stx[5], stx[8])
+  else none
+
 /-! ## Reading the data -/
 
 /-- What a piece of data is, by its pattern's shape. -/
@@ -379,7 +462,7 @@ def extendedClass (operation : Name) (holes : Array Expr) (result : Expr) (numer
           if isClass env c && isStructure env c && (getStructureFields env c).size == 1 &&
               !source.hasExprMVar then
             found := found.push (candidate.priority, source)
-    catch _ => pure ()
+    catch error => Unanswered.rethrow error
     saved.restore
   let some best := found.foldl (init := none) fun best (p, e) => match best with
       | some (q, _) => if p > q then some (p, e) else best
@@ -407,7 +490,7 @@ def holesOfBinders (binders? : Option Syntax) : TermElabM (Array (Ident × Term)
               throwErrorAt set "the holes of a field range over types: `u, v ∈ V` with V the \
                 carrier or another type"
             pure set
-          | some ("⊆", set) => `($(mkIdent `Set) $set)
+          | some ("⊆", set) => `($(mkCIdent `Set) $set)
           | _ => throwErrorAt stated "a field's holes are written `u, v ∈ V` or `x : τ`"
       | none => throwErrorAt binding "say what the hole ranges over: `u ∈ V`"
     for x in names do out := out.push (x, type)
@@ -420,13 +503,17 @@ def arrows (domains : Array Term) (result : Term) : MacroM Term :=
 /-- Read a piece of data (a `fieldClause`), with the carrier and the preamble's parameters bound:
 its holes and their types, its result, and its pattern's shape. -/
 def readDatum (clause : Syntax) : TermElabM Datum := do
-  let label := clause[0]
+  let parts := (fieldClauseParts? clause).getD {
+    label := clause[0], pattern := clause[3],
+    result? := clause[4].getOptional?, binders? := clause[5].getOptional?
+  }
+  let label := parts.label
   let words := labelWords label
   let labelText := " ".intercalate words.toList
-  let pattern := clause[3]
+  let pattern := parts.pattern
   let patternString := pattern.getAtomVal
-  let result? : Option Term := clause[4].getOptional?.map fun r => ⟨r[1]⟩
-  let bound ← holesOfBinders clause[5].getOptional?
+  let result? : Option Term := parts.result?.bind fun r => (fieldResultTerm? r).map (⟨·⟩)
+  let bound ← holesOfBinders parts.binders?
   -- The holes in the order the pattern writes them, which is the order of the field's arguments.
   let boundNames := bound.toList.map (·.1.getId)
   let written := match Pattern.tokens (← getEnv) patternString with
@@ -446,8 +533,14 @@ def readDatum (clause : Syntax) : TermElabM Datum := do
     | none => `(Prop)
   let type ← liftMacroM <| arrows (holes.map (·.2)) resultType
   let fieldName := Name.mkSimple ("_".intercalate words.toList)
-  let shape? ← try some <$> withRef pattern (Pattern.classify patternString holeNames.toList)
+  let shapeSpan? ← try some <$> withRef pattern (Pattern.classifyWithSpan patternString holeNames.toList)
     catch _ => pure none
+  let shape? := shapeSpan?.map (·.1)
+  if let (some pos, some (_, cSpan)) := (pattern.getPos?, shapeSpan?) then
+    Definitions.recordPattern {
+      ref := pattern, baseStart := pos.byteIdx,
+      patternStart := 0, patternStop := patternString.utf8ByteSize, classified := cSpan
+    }
   let shape ← match shape? with
     | some (.owned _ operation) =>
       let holeTypes ← holes.mapM fun (_, t) => Term.elabType t
@@ -459,15 +552,26 @@ def readDatum (clause : Syntax) : TermElabM Datum := do
         fun xs => withRef pattern <| extendedClass operation xs resultExpr numeral?
       let some parentClass := parent.getAppFn.constName?
         | throwErrorAt pattern "cannot tell the class that supplies {patternString}"
-      pure (.owned (← PrettyPrinter.delab parent) parentClass)
+      pure (.owned (← syntaxOf parent) parentClass)
     | some (.delimited parts) => pure (.delimited parts)
-    | some (.application head _) => pure (.application head)
+    | some (.application head _) =>
+      Names.refuseBoundName (← Names.scopeHere) head pattern
+      pure (.application head)
     | some (.phrase ..) =>
       throwErrorAt pattern "a structure's relation written as a phrase is not built yet: write it \
         with notation, `x ∼ y`, and define the phrase after the structure"
     | none =>
       match infix? patternString holeNames.toList with
-      | some symbol => pure (.infix symbol)
+      | some symbol =>
+        if let some pos := pattern.getPos? then
+          let spWords := Definitions.splitWordsWithSpans patternString
+          if let [(a, aLo, aHi), (sym, sLo, sHi), (b, bLo, bHi)] := spWords.toList then
+            Definitions.recordPattern {
+              ref := pattern, baseStart := pos.byteIdx,
+              patternStart := 0, patternStop := patternString.utf8ByteSize,
+              classified := .infixOp a.toName (aLo, aHi) sym (sLo, sHi) b.toName (bLo, bHi) none none
+            }
+        pure (.infix symbol)
       | none =>
         throwErrorAt pattern "the pattern {patternString} is none of: notation Lean already has \
           (`u + v`), notation with delimiters (`⟪u, v⟫`), an infix symbol between two holes \
@@ -517,6 +621,8 @@ structure Introduced where
   set : Term
   label : String
   parent? : Option (Term × Name) := none
+  /-- The atom the pattern is written in, where its classification is recorded for display. -/
+  patternRef : Syntax := .missing
   deriving Inhabited
 
 /-- An axiom, read. -/
@@ -526,18 +632,10 @@ structure Axiom where
   statement : Term
   /-- The datum it introduces, if it introduces one. -/
   introduces? : Option Introduced := none
+  /-- The element that it says there is, if no later axiom uses its name. -/
+  element? : Option Ident := none
   ref : Syntax
   deriving Inhabited
-
-/-- Copy `stx` with every atom and identifier at `ref`'s position: syntax parsed from generated
-text, reported where the text was written. -/
-partial def positionedAt (ref : Syntax) (stx : Syntax) : Syntax :=
-  let info := SourceInfo.fromRef ref
-  match stx with
-  | .atom _ val => .atom info val
-  | .ident _ raw val pre => .ident info raw val pre
-  | .node _ kind args => .node info kind (args.map (positionedAt ref))
-  | .missing => .missing
 
 /-- The text of each labelled item, for telling whether a later axiom uses a symbol. -/
 def mentionsToken (env : Environment) (text symbol : String) : Bool :=
@@ -557,24 +655,33 @@ def readAxioms (env : Environment) (items : Array Syntax) : CommandElabM (Array 
   let texts := items.map (·[1].getAtomVal)
   let mut out := #[]
   for item in items, i in [0:items.size] do
-    let label := item[0]
+    let (label, textStx) := (LabelledLists.labelledItemParts? item).getD (item[0], item[1])
     Numbering.addWordLabel (Definitions.itemLabelWords label)
     let field := Definitions.itemLabelName label
     let labelText := " ".intercalate (Definitions.itemLabelWords label)
-    let (start, stop) ← Definitions.rangeOf item[1]
+    let (start, stop) ← Definitions.rangeOf textStx
     let stx ← Definitions.parseSource env axiomParser start stop
-    if stx.getKind == ``existentialItem then
-      let pattern := stx[3].getAtomVal.trimAscii.toString
-      let set : Term := ⟨stx[5]⟩
-      let body : Term := ⟨stx[8]⟩
+    if let some (patStx, setStx, bodyStx) := existentialItemParts? stx then
+      let pattern := patStx.getAtomVal.trimAscii.toString
+      let set : Term := ⟨setStx⟩
+      let body : Term := ⟨bodyStx⟩
       let later := (texts.extract (i + 1) texts.size).any (mentionsToken env · pattern)
       let isName := (Pattern.tokens env pattern).toOption.any fun ts =>
         ts.size == 1 && ts[0]!.isIdent
       if isName && !later then
-        let x := mkIdentFrom stx[3] pattern.toName
-        out := out.push { field := field, statement := ← `(∃ $x:ident : $set, $body), ref := item }
+        -- Read as a name: record that reading for display.
+        if let some pos := patStx.getPos? then
+          let (lo, hi) := Definitions.trimmedBounds patStx.getAtomVal
+          Definitions.recordPattern {
+            ref := patStx, baseStart := pos.byteIdx, patternStart := lo, patternStop := hi,
+            classified := .application pattern.toName (0, hi - lo) #[]
+          }
+        let x := mkIdentFrom patStx pattern.toName
+        out := out.push { field := field, statement := ← `(∃ $x:ident : $set, $body),
+                          element? := some x, ref := item }
       else
-        let introduced : Introduced := { pattern := pattern, set := set, label := labelText }
+        let introduced : Introduced :=
+          { pattern := pattern, set := set, label := labelText, patternRef := patStx }
         out := out.push { field := field, statement := body, introduces? := some introduced,
                           ref := item }
     else
@@ -592,35 +699,72 @@ inductive Carrier where
   | function (name : Ident) (type : Term)
   deriving Inhabited
 
+/-- Positioned carrier parts recorded during `elabStructure` (`carrierSpanOf`), carrying normalized
+byte offsets in the source file for the carrier name and any parent-phrase holes. -/
+structure CarrierSpan where
+  carrier : Carrier
+  nameStart : Nat
+  nameStop : Nat
+  /-- The first byte, the one after the last, and the syntax of each hole of a `.parent` phrase. -/
+  parentHoles : Array (Nat × Nat × Syntax) := #[]
+  deriving Inhabited, TypeName
+
+/-- Record a structure's elaborated `CarrierSpan` in the command's info tree. -/
+def recordCarrier (ref : Syntax) (cs : CarrierSpan) : CommandElabM Unit :=
+  pushInfoLeaf (.ofCustomInfo { stx := ref, value := Dynamic.mk cs })
+
+/-- Read all `CarrierSpan` entries recorded during command elaboration. -/
+def recordedCarriers (trees : PersistentArray InfoTree) : Array CarrierSpan :=
+  trees.foldl (init := #[]) fun found tree =>
+    tree.foldInfo (init := found) fun _ info found =>
+      match info with
+      | .ofCustomInfo custom =>
+        match custom.value.get? CarrierSpan with
+        | some cs => found.push cs
+        | none => found
+      | _ => found
+
+/-- The holes of a parent's phrase, each with its bytes in the source, where `ReadText.term` places it. -/
+private def holesInSource (phrase : Syntax) : Array (Nat × Nat × Syntax) :=
+  phrase[3].getArgs.filterMap fun part => do
+    guard !part.isAtom
+    let (start, stop) := (← part.getPos?, ← part.getTailPos?)
+    guard (start < stop)
+    return (start.byteIdx, stop.byteIdx, part)
+
 /-- Read what the structure is from its text (`carrierText`): `set V`; `function T : V → W`; or a
 noun phrase in scope with the carrier's name after its noun, `vector space V over F`, read as the
-phrase `V is a vector space over F`. -/
-def carrierOf (article : String) (text : Syntax) : CommandElabM Carrier := do
+phrase `V is a vector space over F`. With it, where the carrier's name and the holes of a parent's
+phrase stand in the source. -/
+def carrierSpanOf (article : String) (text : Syntax) : CommandElabM CarrierSpan := do
   let raw := text.getAtomVal
-  let words := (raw.splitOn " ").filter (!·.isEmpty) |>.toArray
+  let written := ReadText.wordsOf raw.toRawSubstring text.getPos?
+  let words := written.map (·.text)
   let identifier (w : String) : Bool :=
     !w.isEmpty && (w.front.isAlpha || isLetterLike w.front) && w.all fun c =>
       c.isAlphanum || c == '_' || c == '\'' || isLetterLike c || isSubScriptAlnum c
+  let named (name : ReadText.Word) (carrier : Ident → Carrier)
+      (parentHoles : Array (Nat × Nat × Syntax) := #[]) : CarrierSpan :=
+    let (nameStart, nameStop) := name.bytes
+    { carrier := carrier (mkIdentFrom text name.text.toName), nameStart, nameStop, parentHoles }
   if words.size == 2 && words[0]! == "set" && identifier words[1]! then
-    return .set (mkIdentFrom text words[1]!.toName)
+    return named written[1]! .set
   if words.size ≥ 4 && words[0]! == "function" && identifier words[1]! && words[2]! == ":" then
     let (start, stop) ← Definitions.rangeOf text
     let some colon := (raw.splitOn ":")[0]? | throwErrorAt text "a function's type follows `:`"
     let typeStart : String.Pos.Raw := ⟨start.byteIdx + colon.utf8ByteSize + 1⟩
     let type ← Definitions.parseSource (← getEnv) termParser typeStart stop
-    return .function (mkIdentFrom text words[1]!.toName) ⟨type⟩
+    return named written[1]! (.function · ⟨type⟩)
   for i in [1:words.size] do
-    let w := words[i]!
-    unless identifier w do continue
-    let rest := (words.toList.eraseIdx i)
-    let phraseText := s!"{w} is {article} {" ".intercalate rest}"
-    if let .ok stx := Parser.runParserCategory (← getEnv) `term phraseText then
+    unless identifier words[i]! do continue
+    let phrase := #[written[i]!, { text := "is" }, { text := article }] ++ written.eraseIdx! i
+    if let some stx ← liftCoreM do (← ReadText.term phrase).thrown then
       if stx.isOfKind ``Phrases.phrase then
         if let some message := Phrases.ambiguityMessage? stx[2] then
           throwErrorAt text message
         if Phrases.isNegated stx[2] then
           throwErrorAt text "a structure's parent must be a positive noun phrase"
-        return .parent (mkIdentFrom text w.toName) ⟨positionedAt text stx⟩
+        return named written[i]! (.parent · ⟨stx⟩) (holesInSource stx)
   throwErrorAt text m!"`{raw}` is not what a structure is: write `a set V`, a structure in scope \
     with the carrier named after its noun, `a vector space V over F`, or `a function T : V → W`"
 
@@ -742,6 +886,7 @@ def declareStructure (h : Theorems.Heading) (parameters : Array Preamble.Paramet
   let (carrierName, isMap) := match carrier with
     | .set x | .parent x _ => (x, false)
     | .function x _ => (x, true)
+  Definitions.refuseBoundBy preambleBinders #[carrierName]
   let binders ← if isMap then pure preambleBinders else do
     let carrierBinder ← `(Lean.Parser.Term.bracketedBinderF| ($carrierName : Type _))
     pure (#[carrierBinder] ++ preambleBinders)
@@ -753,23 +898,40 @@ def declareStructure (h : Theorems.Heading) (parameters : Array Preamble.Paramet
     for datum in data do
       declareNotationText datum.ref (notationCommand "local " datum datum.field.toString)
     let axioms ← readAxioms (← getEnv) items
-    -- What an introduced symbol extends, read with the carrier bound.
+    -- What an introduced symbol extends, read with the carrier bound. An axiom's element may not have
+    -- a name that already has a meaning, that of an operation or of an earlier axiom's element included.
     let introduced ← runTermElabM fun _ => Term.elabBinders binders fun _ => do
+      let operations := data.filterMap fun datum => match datum.shape with
+        | .application head => some head
+        | _ => none
+      let scope ← IO.mkRef <| operations.foldl (·.enter ·) (← Names.scopeHere)
       axioms.mapM fun a => do
+        if let some x := a.element? then Names.refuseBoundName (← scope.get) x.getId a.ref
         let some introduced := a.introduces? | return a
         let type ← Term.elabType introduced.set
         let withParent (parent : Expr) : TermElabM Axiom := do
           let some name := parent.getAppFn.constName?
             | throwErrorAt a.ref "cannot tell the class that supplies {introduced.pattern}"
           return { a with introduces? := some { introduced with
-            parent? := some (← PrettyPrinter.delab parent, name) } }
+            parent? := some (← syntaxOf parent, name) } }
+        -- The pattern's classification, recorded at its atom for display.
+        let classified ← withRef a.ref <| Pattern.classifyWithSpan introduced.pattern []
+        if let some pos := introduced.patternRef.getPos? then
+          let (lo, hi) := Definitions.trimmedBounds introduced.patternRef.getAtomVal
+          Definitions.recordPattern {
+            ref := introduced.patternRef, baseStart := pos.byteIdx, patternStart := lo,
+            patternStop := hi, classified := classified.2
+          }
         match introduced.pattern.toNat? with
         | some n => withParent (← withRef a.ref <| extendedClass ``OfNat.ofNat #[] type (some n))
         | none =>
-          match ← withRef a.ref <| Pattern.classify introduced.pattern [] with
+          match classified.1 with
           | .owned _ operation =>
             withParent (← withRef a.ref <| extendedClass operation #[] type none)
-          | .application _ _ => return a
+          | .application name _ =>
+            Names.refuseBoundName (← scope.get) name a.ref
+            scope.modify (·.enter name)
+            return a
           | _ => throwErrorAt a.ref "a symbol an axiom introduces is notation Lean owns, as `0`, \
               or a name, as `e`"
     let mut parents : Array Term := #[]
@@ -809,11 +971,24 @@ def declareStructure (h : Theorems.Heading) (parameters : Array Preamble.Paramet
       let symbol ← a.introduces?
       if symbol.parent?.isSome then none else some symbol.pattern.toName
   unless exports.isEmpty do
-    elabCommand (← `(command| export $(mkIdent structName):ident ($(exports.map mkIdent)*)))
+    elabCommand (← `(command| export $(mkIdent (`_root_ ++ structName)):ident ($(exports.map mkIdent)*)))
   -- The phrase and the noun phrase.
   let subject := carrierName.getId
   let arguments ← runTermElabM fun _ => Pattern.constantArguments structName
   let argumentNames := arguments.toList.map (·.1)
+  -- The noun's holes are the structure's arguments, as the noun phrase below reads them; record
+  -- those positioned parts for display, never another reading of the noun.
+  if let some pos := noun.getPos? then
+    if let .ok spTokens := Pattern.tokensWithSpans env noun.getAtomVal then
+      let holes := (Pattern.partsWithSpans argumentNames spTokens).filterMap fun sp =>
+        match sp.part with
+        | .hole n => some (n, sp.start, sp.stop)
+        | .fixed .. => none
+      Definitions.recordPattern {
+        ref := noun, baseStart := pos.byteIdx,
+        patternStart := 0, patternStop := noun.getAtomVal.utf8ByteSize,
+        classified := .holesOnly holes
+      }
   if isMap then
     let parts := Pattern.parts argumentNames nounTokens
     let phraseParts ← parts.mapM fun
@@ -920,20 +1095,22 @@ def elabStructure : Theorems.HeadingElab := fun h => do
   let items ← Theorems.preambleItems h.body
   liftTermElabM <| Preamble.refuseNoted items "a structure's definition"
   let parameters ← runTermElabM fun _ => do
-    Standing.withDeterminedParameters (← Preamble.decide items)
-  let sentence := h.body[1]
-  let article := (firstWord sentence[0]).toLower
-  let carrierArticle := firstWord sentence[4]
-  -- An optional sequence is a node of its parts, or of none.
-  let clauses := if sentence[6].getNumArgs == 0 then #[] else sentence[6][2][0].getSepArgs
-  let axioms := match sentence[7].getOptional? with
-    | some a => Definitions.labelledItems a[2]
-    | none => #[]
-  let carrier ← carrierOf carrierArticle sentence[5]
+    Standing.withDeterminedParameters (← Preamble.decide items (conditions := false))
+  Theorems.recordPreamble h.body parameters
+  let sentence := (structureBodyParts? h.body).map (·.2) |>.getD h.body[1]
+  let some sp := structureSentenceParts? sentence
+    | throwErrorAt sentence "malformed structure sentence"
+  let article := (firstWord sp.articleStx).toLower
+  let carrierArticle := firstWord sp.carrierArticleStx
+  let clauses := sp.fields.map (·.1)
+  let axioms := sp.axioms.map (·.1)
+  let carrierSpan ← carrierSpanOf carrierArticle sp.carrierText
+  recordCarrier sp.carrierText carrierSpan
+  let carrier := carrierSpan.carrier
   if let .function .. := carrier then
     unless clauses.isEmpty do
       throwErrorAt sentence[6] "a map's one datum is its function: its axioms follow `such that`"
-  declareStructure h parameters article sentence[1] sentence[2].getOptional? carrier clauses axioms
+  declareStructure h parameters article sp.noun sp.pluralNote? carrier clauses axioms
 
 /-! ## `with`: a structure on given operations -/
 
@@ -997,11 +1174,11 @@ syntax:50 (name := withPhrase) term:max atomic(", " "with ") withText ", "
   Arta.Phrases.phraseBody : term
 
 /-- An operation a `with` clause names, with its definition if the clause gives one: the pattern it
-writes the operation with, the pattern's holes, and the value. -/
+writes the operation with, one atom at its place, the pattern's holes, and the value. -/
 structure WithItem where
   operation : Operation
   ref : Syntax
-  definition? : Option (String × Array Ident × Syntax) := none
+  definition? : Option (Syntax × Array Ident × Syntax) := none
   deriving Inhabited
 
 /-- Whether the clause renames its operation: writes it with other notation than the structure's. -/
@@ -1012,7 +1189,7 @@ def WithItem.renamed (env : Environment) (item : WithItem) : Bool :=
     let shape (text : String) : Option (List String) := match Pattern.tokens env text with
       | .ok tokens => some (tokens.toList.map fun t => if t.isIdent then "_" else t.text)
       | .error _ => none
-    match shape pattern, shape item.operation.pattern with
+    match shape pattern.getAtomVal, shape item.operation.pattern with
     | some a, some b => a != b
     | _, _ => true
 
@@ -1022,27 +1199,10 @@ structure WithClause where
   source? : Option Syntax := none
   deriving Inhabited
 
-/-- Parse the source from `start` to `stop` with `p`, in this scope, keeping source positions. -/
+/-- Parse the source from `start` to `stop` with `p`, in this scope (`ReadText.source`). The first thing
+that Arta refuses in the text is thrown. -/
 def parseRange (p : Parser) (start stop : String.Pos.Raw) : TermElabM Syntax := do
-  let fileMap ← getFileMap
-  let input := fileMap.source
-  let fileName ← getFileName
-  let some ictx := (if valid : stop ≤ input.rawEndPos then
-      some ({ inputString := input, fileName, fileMap, endPos := stop, endPos_valid := valid } :
-        InputContext)
-    else none)
-    | throwErrorAt (Definitions.atPosition start) "the text to read is not in this file"
-  let env ← getEnv
-  let pmctx : ParserModuleContext := {
-    env := env, options := ← getOptions, currNamespace := ← getCurrNamespace,
-    openDecls := ← getOpenDecls }
-  let s := (andthenFn whitespace p.fn).run ictx pmctx (getTokenTable env)
-    ((mkParserState input).setPos start)
-  if let some error := s.errorMsg then
-    throwErrorAt (Definitions.atPosition s.pos) "{error}"
-  unless (String.Pos.Raw.extract input s.pos stop).trimAscii.isEmpty do
-    throwErrorAt (Definitions.atPosition s.pos) "unexpected text: a formula ends here"
-  return s.stxStack.back
+  (← ReadText.source (← getEnv) p start stop).thrown
 
 /-- The position after whitespace from `pos`, before `stop`. -/
 partial def skipSpace (input : String) (pos stop : String.Pos.Raw) : String.Pos.Raw :=
@@ -1110,25 +1270,34 @@ def readWithClause (info : Info) (text : Syntax) : TermElabM WithClause := do
     let some equals := Definitions.findStop input rest segmentStop [{ text := "=" }]
       | throwErrorAt ref m!"after the {operation.label}, write its definition, `{operation.pattern} = …`, \
           or nothing"
-    let pattern := (String.Pos.Raw.extract input rest (Definitions.trimmedEnd input rest equals))
+    let patternStop := Definitions.trimmedEnd input rest equals
+    let pattern := String.Pos.Raw.extract input rest patternStop
     let env ← getEnv
-    let identifiers (text : String) : Array Name :=
-      match Pattern.tokens env text with
-      | .ok tokens => tokens.filterMap fun (t : Pattern.Token) =>
-          if t.isIdent then some t.text.toName else none
-      | .error _ => ((text.splitOn " ").filter fun (w : String) =>
-          !w.isEmpty && (w.front.isAlpha || isLetterLike w.front)).toArray.map String.toName
+    -- The identifiers of a pattern that begins at `origin`, each where the source writes it.
+    let identifiers (text : String) (origin : String.Pos.Raw) : Array Ident :=
+      let names : Array (String × Nat) := match Pattern.tokensWithSpans env text with
+        | .ok tokens => tokens.filterMap fun (t : Pattern.SpannedToken) =>
+            if t.token.isIdent then some (t.token.text, t.start) else none
+        | .error _ => (ReadText.wordsOf text.toRawSubstring (some 0)).filterMap fun word =>
+            if word.text.front.isAlpha || isLetterLike word.text.front then
+              some (word.text, word.bytes.1) else none
+      names.map fun (name, start) =>
+        let start := origin.byteIdx + start
+        -- The author wrote it there, so that a check of the names that a text binds asks about it.
+        mkIdentFrom (.atom (.synthetic ⟨start⟩ ⟨start + name.utf8ByteSize⟩ (canonical := true)) "") name.toName
+          (canonical := true)
     -- The operation's own fixed words, such as the name in `open_set s`, are written again, not
     -- bound: only the declared pattern's other identifiers are holes.
-    let fixed := (identifiers operation.pattern).filter (!operation.holes.contains ·)
-    let holes := (identifiers pattern).filter (!fixed.contains ·)
+    let fixed := (identifiers operation.pattern 0).map (·.getId) |>.filter
+      (!operation.holes.contains ·)
+    let holes := (identifiers pattern rest).filter (!fixed.contains ·.getId)
     unless holes.size == operation.holes.size do
       throwErrorAt ref m!"the {operation.label} takes {operation.holes.size} arguments, written \
         `{operation.pattern}`, and `{pattern}` has {holes.size}"
     let value ← parseRange termParser (String.Pos.Raw.next input equals) segmentStop
     items := items.push {
       operation := operation, ref := ref,
-      definition? := some (pattern, holes.map (mkIdentFrom ref ·), value) }
+      definition? := some (.atom (.synthetic rest patternStop) pattern, holes, value) }
   -- Every operation is named, once.
   for op in info.operations do
     let count := (items.filter (·.operation.label == op.label)).size
@@ -1137,6 +1306,23 @@ def readWithClause (info : Info) (text : Syntax) : TermElabM WithClause := do
         name the {op.label}"
     if count > 1 then throwErrorAt text m!"the `with` clause names the {op.label} twice"
   return { items := items, source? := source? }
+
+/-- The definition of an operation in a `with` clause as the equation that it is, `u + v = e`, which a page
+sets as one formula. The pattern reads as a term, but for one whose sign gets its meaning from this very
+clause: that one is read word by word. -/
+def WithItem.equation? (item : WithItem) : TermElabM (Option Syntax) := do
+  let some (pattern, holes, value) := item.definition? | return none
+  let (some start, some stop) := (pattern.getPos?, pattern.getTailPos?) | return none
+  let input := (← getFileMap).source
+  let place (start stop : String.Pos.Raw) : SourceInfo :=
+    .original "".toRawSubstring start "".toRawSubstring stop
+  let left ← try parseRange termParser start stop catch _ =>
+    pure <| mkNullNode <| (wordsIn input start stop).map fun (word, stop) =>
+      let info := place ⟨stop.byteIdx - word.utf8ByteSize⟩ stop
+      if holes.any (·.getId == word.toName) then .ident info word.toRawSubstring word.toName []
+      else .atom info word
+  let equals := skipSpace input stop input.rawEndPos
+  return some <| mkNode ``«term_=_» #[left, .atom (place equals (equals + '=')) "=", value]
 
 /-- A `with` phrase, read and elaborated: the structure, the class applied to the carrier the
 operations are taken on, where the carrier is among the class's arguments, the clause, and for a
@@ -1178,26 +1364,37 @@ private def denotesCarrier (value carrier : Expr) : MetaM Bool := do
   | some type => isDefEq type carrier
   | none => pure false
 
+/-- The `(structName, subject, withText, holes)` parts of an `Arta.Structures.withPhrase` node. -/
+def withPhraseParts? (stx : Syntax) : Option (Name × Syntax × Syntax × Array Syntax) :=
+  if stx.isOfKind ``withPhrase && stx.getNumArgs ≥ 8 then
+    some (stx[5].getKind, stx[0], stx[3], stx[7].getArgs.filter (!·.isAtom))
+  else none
+
+/-- The `with` phrase `stx` with `parts` in the place of its clause's text, for a reader that sets it. -/
+def withPhraseOpened (stx : Syntax) (parts : Array Syntax) : Syntax :=
+  stx.setArg 3 (mkNullNode parts)
+
 /-- Read a `with` phrase (see the module's description) in this context. -/
 def analyze (stx : Syntax) : TermElabM Analysis := do
   if let some message := Phrases.ambiguityMessage? stx[6] then
     throwErrorAt stx message
   if Phrases.isMisplaced stx[6] then
     throwErrorAt stx "a `with` phrase stands where a proposition does"
-  let structName := stx[5].getKind
+  let some (structName, subjectStx, withTextStx, holeStxs) := withPhraseParts? stx
+    | throwUnsupportedSyntax
   let some info := infoOf? (← getEnv) structName
     | throwErrorAt stx m!"{MessageData.ofConstName structName} is not a structure ArtaReader \
         declared, whose operations a `with` clause can name"
   if info.isMap then throwErrorAt stx "a `with` clause gives a structure's operations; a map's \
     function is its value"
-  let subject ← Term.elabTerm stx[0] none
+  let subject ← Term.elabTerm subjectStx none
   Term.synthesizeSyntheticMVarsNoPostponing
   let subject ← instantiateMVars subject
-  let holes ← (stx[7].getArgs.filter (!·.isAtom)).mapM fun hole => do
+  let holes ← holeStxs.mapM fun hole => do
     let e ← Term.elabTerm hole none
     Term.synthesizeSyntheticMVarsNoPostponing
     instantiateMVars e
-  let clause ← readWithClause info stx[3]
+  let clause ← readWithClause info withTextStx
   let subjectType ← whnfR (← inferType subject)
   let carrierIndex ← carrierIndexOf structName
   if let some carrier ← Binders.typeCarrier? subject then
@@ -1494,7 +1691,8 @@ def declareInstance (h : Theorems.Heading) (aux : Name) (conclusion : Syntax)
           -- The renamed operations' notation: the structure's own on the synonym.
           let flags ← carrierFlags.get
           for item in renamed do
-            let some (pattern, holes, _) := item.definition? | continue
+            let some (written, holes, _) := item.definition? | continue
+            let pattern := written.getAtomVal
             -- An operation owned through a relation's class, as `≤` through `LE`, has no data
             -- field (`leavesOf`), so there is nothing to carry the new notation.
             let some leaf := item.operation.leaves[0]?

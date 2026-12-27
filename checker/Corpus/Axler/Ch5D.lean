@@ -64,7 +64,7 @@ Proof
   We claim that ∀ v : V,
       v ∈ E(μ, T) ↔ v ∈ {w : V | w is an eigenvector of T with eigenvalue μ} ∪ {0}
     Let v ∈ V
-    We consider the cases of v = 0
+    We consider the cases v = 0 and v ≠ 0
     Case v = 0
       By 3.10 and 1.31, T v = μ • v
         := by rw [this, linear_map_zero, smul_zero]
@@ -203,7 +203,7 @@ Theorem single_coefficient_sum (a linear combination with one coefficient)
 Proof
   We claim that ∀ i : Fin n, (if i = k then a else 0) • v i = if i = k then a • v k else 0
     Let i ∈ Fin n
-    We consider the cases of i = k
+    We consider the cases i = k and i ≠ k
     Case i = k
       Then a • v i = a • v k, as desired
         := congrArg (fun j ↦ a • v j) this
@@ -246,7 +246,7 @@ Proof
     Let k ∈ Fin n
     We claim that ∀ j : Fin n, ℳ(T, v) j k • v j = (if j = k then a k else 0) • v j
       Let j ∈ Fin n
-      We consider the cases of j = k
+      We consider the cases j = k and j ≠ k
       Case j = k
         By h, ℳ(T, v) j k • v j = a k • v j, as desired
           := by rw [this, h.2 k]

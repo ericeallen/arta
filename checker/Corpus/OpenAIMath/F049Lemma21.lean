@@ -136,42 +136,42 @@ Proof
         e₁ (Ideal.Quotient.mk (I(h, x, y, s)) p) =
           Ideal.Quotient.mk (J(h, x, y, s)) (σ p)
     := quotient_equiv_unique (I(h, x, y, s)) σ (J(h, x, y, s)) this
-  Define U = Ideal.Quotient.mk (Ideal.span {r(h, x, y)}) (X 0)
-  Define G = Ideal.Quotient.mk (Ideal.span {r(h, x, y)}) (X 1)
-  Note that (algebraMap B (A(h, x, y))) h ⋅ G -
-      (algebraMap B (A(h, x, y))) y ⋅ U = (algebraMap B (A(h, x, y))) x
+  Define u = Ideal.Quotient.mk (Ideal.span {r(h, x, y)}) (X 0)
+  Define g = Ideal.Quotient.mk (Ideal.span {r(h, x, y)}) (X 1)
+  Note that (algebraMap B (A(h, x, y))) h ⋅ g -
+      (algebraMap B (A(h, x, y))) y ⋅ u = (algebraMap B (A(h, x, y))) x
     := quotient_two_linear_relation h x y
   Define c = algebraMap B (A(h, x, y))
-  Define a : A(h, x, y) = c y + U ^ 2
-  Define b : A(h, x, y) = c s - c h ⋅ G ^ 2 + 2 ⋅ U ⋅ c y ⋅ G
-  Define W : Polynomial (A(h, x, y)) = Polynomial.X
+  Define a : A(h, x, y) = c y + u ^ 2
+  Define b : A(h, x, y) = c s - c h ⋅ g ^ 2 + 2 ⋅ u ⋅ c y ⋅ g
+  Define w : Polynomial (A(h, x, y)) = Polynomial.X
   Define ι to be the unique ι ∈ (D(h, x, y, s) ≃ₐ[B]
-      (Polynomial (A(h, x, y)) ⧸ Ideal.span {Polynomial.C (c h) ⋅ W - Polynomial.C a,
-        Polynomial.C (c y ^ 2) ⋅ W - Polynomial.C b})) such that
+      (Polynomial (A(h, x, y)) ⧸ Ideal.span {Polynomial.C (c h) ⋅ w - Polynomial.C a,
+        Polynomial.C (c y ^ 2) ⋅ w - Polynomial.C b})) such that
       ∀ p, ι (Ideal.Quotient.mk _ p) = Ideal.Quotient.mk _
         ((splitLast B 2 p).map (Ideal.Quotient.mk (Ideal.span {r(h, x, y)})))
     := quotient_stages_unique (r(h, x, y))
       (C h ⋅ X 1 - C y ⋅ X 0 - C x) (C h ⋅ X 2 - C y - X 0 ^ 2)
       (C y ^ 2 ⋅ X 2 - C s + C h ⋅ X 1 ^ 2 - 2 ⋅ X 0 ⋅ C y ⋅ X 1)
-      (Polynomial.C (c h) ⋅ W - Polynomial.C a) (Polynomial.C (c y ^ 2) ⋅ W - Polynomial.C b)
+      (Polynomial.C (c h) ⋅ w - Polynomial.C a) (Polynomial.C (c y ^ 2) ⋅ w - Polynomial.C b)
       (by simp only [hom_sub, hom_mul, split_three_zero, split_three_one, splitLast_constant, linear_relation])
       (by
         simp only [hom_sub, hom_mul, hom_pow, split_three_zero, split_three_two,
           splitLast_constant, polynomial_map_sub, polynomial_map_mul, polynomial_map_pow,
-          polynomial_map_constant, polynomial_map_variable, quotient_coefficient, a, c, W, U, hom_add]
+          polynomial_map_constant, polynomial_map_variable, quotient_coefficient, a, c, w, u, hom_add]
         rw [subtract_sum])
       (by
         simp only [hom_sub, hom_add, hom_mul, hom_pow, hom_ofNat, split_three_zero, split_three_one,
           split_three_two, splitLast_constant, polynomial_map_sub, polynomial_map_add,
           polynomial_map_mul, polynomial_map_pow, polynomial_map_constant,
-          polynomial_map_variable, polynomial_map_ofNat, quotient_coefficient, b, c, W, U, G]
+          polynomial_map_variable, polynomial_map_ofNat, quotient_coefficient, b, c, w, u, g]
         rw [subtract_sum, ← subtract_difference])
   By cusp, c x ^ 2 + c y ^ 3 = c h ⋅ c s
     := by simpa only [hom_add, hom_pow, hom_mul] using congrArg c cusp
-  (2.4) We have c y ^ 2 ⋅ a - c h ⋅ b = (c h ⋅ G - c y ⋅ U) ^ 2 + c y ^ 3 - c h ⋅ c s
+  (2.4) We have c y ^ 2 ⋅ a - c h ⋅ b = (c h ⋅ g - c y ⋅ u) ^ 2 + c y ^ 3 - c h ⋅ c s
                                         := by simp only [a, b]; ring
                                       = c x ^ 2 + c y ^ 3 - c h ⋅ c s
-                                        := by rw [‹c h ⋅ G - c y ⋅ U = c x›]
+                                        := by rw [‹c h ⋅ g - c y ⋅ u = c x›]
                                       = 0
                                         := by rw [‹c x ^ 2 + c y ^ 3 = c h ⋅ c s›]; ring
   Define r = α ⋅ (1 + β ⋅ y)
@@ -198,30 +198,30 @@ Proof
     := by
       simpa only [hom_add, hom_mul, hom_pow, hom_one] using
       congrArg Polynomial.C ‹c r ⋅ c h + c q ⋅ c y ^ 2 = 1›
-  Then W - Polynomial.C W₀ = Polynomial.C (c r) ⋅ (Polynomial.C (c h) ⋅ W - Polynomial.C a) +
-      Polynomial.C (c q) ⋅ (Polynomial.C (c y ^ 2) ⋅ W - Polynomial.C b)
+  Then w - Polynomial.C W₀ = Polynomial.C (c r) ⋅ (Polynomial.C (c h) ⋅ w - Polynomial.C a) +
+      Polynomial.C (c q) ⋅ (Polynomial.C (c y ^ 2) ⋅ w - Polynomial.C b)
     := by
       simp only [W₀, hom_add, hom_mul, hom_pow]
-      linear_combination -W ⋅ this
+      linear_combination -w ⋅ this
   Note that Polynomial.C (c h) ⋅ Polynomial.C W₀ =
       Polynomial.C a
     := by simpa only [hom_mul] using congrArg Polynomial.C ‹c h ⋅ W₀ = a›
-  Also Polynomial.C (c h) ⋅ W - Polynomial.C a = Polynomial.C (c h) ⋅ (W - Polynomial.C W₀)
+  Also Polynomial.C (c h) ⋅ w - Polynomial.C a = Polynomial.C (c h) ⋅ (w - Polynomial.C W₀)
     := by linear_combination this
   Note that Polynomial.C (c y ^ 2) ⋅ Polynomial.C W₀ =
       Polynomial.C b
     := by simpa only [hom_mul, hom_pow] using congrArg Polynomial.C ‹c y ^ 2 ⋅ W₀ = b›
-  Also Polynomial.C (c y ^ 2) ⋅ W - Polynomial.C b = Polynomial.C (c y ^ 2) ⋅ (W - Polynomial.C W₀)
+  Also Polynomial.C (c y ^ 2) ⋅ w - Polynomial.C b = Polynomial.C (c y ^ 2) ⋅ (w - Polynomial.C W₀)
     := by linear_combination this
-  Hence Ideal.span {Polynomial.C (c h) ⋅ W - Polynomial.C a, Polynomial.C (c y ^ 2) ⋅ W - Polynomial.C b} =
-      Ideal.span {W - Polynomial.C W₀}
+  Hence Ideal.span {Polynomial.C (c h) ⋅ w - Polynomial.C a, Polynomial.C (c y ^ 2) ⋅ w - Polynomial.C b} =
+      Ideal.span {w - Polynomial.C W₀}
     := span_pair_eq_singleton _ _ _ _ _ _ _
-      ‹W - Polynomial.C W₀ = Polynomial.C (c r) ⋅ (Polynomial.C (c h) ⋅ W - Polynomial.C a) +
-        Polynomial.C (c q) ⋅ (Polynomial.C (c y ^ 2) ⋅ W - Polynomial.C b)›
-      ‹Polynomial.C (c h) ⋅ W - Polynomial.C a = Polynomial.C (c h) ⋅ (W - Polynomial.C W₀)›
-      ‹Polynomial.C (c y ^ 2) ⋅ W - Polynomial.C b = Polynomial.C (c y ^ 2) ⋅ (W - Polynomial.C W₀)›
+      ‹w - Polynomial.C W₀ = Polynomial.C (c r) ⋅ (Polynomial.C (c h) ⋅ w - Polynomial.C a) +
+        Polynomial.C (c q) ⋅ (Polynomial.C (c y ^ 2) ⋅ w - Polynomial.C b)›
+      ‹Polynomial.C (c h) ⋅ w - Polynomial.C a = Polynomial.C (c h) ⋅ (w - Polynomial.C W₀)›
+      ‹Polynomial.C (c y ^ 2) ⋅ w - Polynomial.C b = Polynomial.C (c y ^ 2) ⋅ (w - Polynomial.C W₀)›
   Define ε to be the unique ε ∈ ((Polynomial (A(h, x, y)) ⧸
-      Ideal.span {Polynomial.C (c h) ⋅ W - Polynomial.C a, Polynomial.C (c y ^ 2) ⋅ W - Polynomial.C b})
+      Ideal.span {Polynomial.C (c h) ⋅ w - Polynomial.C a, Polynomial.C (c y ^ 2) ⋅ w - Polynomial.C b})
       ≃ₐ[B] A(h, x, y)) such that
       ∀ p, ε (Ideal.Quotient.mk _ p) = Polynomial.eval W₀ p
     := evaluation_quotient_unique _ W₀ this
@@ -233,18 +233,18 @@ Proof
   Remark: Note that ∀ p, ε (Ideal.Quotient.mk _ p) = Polynomial.eval W₀ p, and call this evaluation
     := ‹∀ p, ε (Ideal.Quotient.mk _ p) = Polynomial.eval W₀ p›
   Define e₂ = e₁.trans (ι.trans ε)
-  Remark: By 2.3, stages and evaluation, e₂ (Ideal.Quotient.mk _ (X 0)) = U
+  Remark: By 2.3, stages and evaluation, e₂ (Ideal.Quotient.mk _ (X 0)) = u
     := by
       simp only [e₂]
       rw [equiv_trans_apply, equiv_trans_apply, «2.3», substitutionU, stages, evaluation]
-      simp only [split_three_zero, polynomial_map_constant, polynomial_evaluation_constant, U]
-  Remark: By 2.3, stages and evaluation, e₂ (Ideal.Quotient.mk _ (X 1)) = G - U ⋅ W₀
+      simp only [split_three_zero, polynomial_map_constant, polynomial_evaluation_constant, u]
+  Remark: By 2.3, stages and evaluation, e₂ (Ideal.Quotient.mk _ (X 1)) = g - u ⋅ W₀
     := by
       simp only [e₂]
       rw [equiv_trans_apply, equiv_trans_apply, «2.3», substitutionV]
       simp only [hom_sub, hom_mul, stages, evaluation, split_three_zero, split_three_one, split_three_two,
         polynomial_map_constant, polynomial_map_variable, polynomial_evaluation_constant,
-        polynomial_evaluation_variable, U, G, W]
+        polynomial_evaluation_variable, u, g, w]
   Remark: By 2.3, stages and evaluation, e₂ (Ideal.Quotient.mk _ (X 2)) = W₀
     := by
       simp only [e₂]
@@ -256,10 +256,10 @@ Proof
           φ (X 1) = Polynomial.C y ⋅ T + Polynomial.C α ⋅ Polynomial.C x
     := mv_two_unique _ _
   Define ψ to be the unique ψ ∈ (Polynomial B →ₐ[B] A(h, x, y)) such that
-      ψ T = c α ⋅ U + c β ⋅ G
+      ψ T = c α ⋅ u + c β ⋅ g
     := polynomial_unique _
-  Note that ψ T = c α ⋅ U + c β ⋅ G, and call this parameter
-    := ‹ψ T = c α ⋅ U + c β ⋅ G›
+  Note that ψ T = c α ⋅ u + c β ⋅ g, and call this parameter
+    := ‹ψ T = c α ⋅ u + c β ⋅ g›
   By 2.2, Polynomial.C α ⋅ Polynomial.C h + Polynomial.C β ⋅ Polynomial.C y = 1
     := by simpa only [hom_add, hom_mul, hom_one] using congrArg Polynomial.C «2.2»
   This gives φ (C h ⋅ X 1 - C y ⋅ X 0) = Polynomial.C x
@@ -270,12 +270,12 @@ Proof
         ‹Polynomial.C α ⋅ Polynomial.C h + Polynomial.C β ⋅ Polynomial.C y = 1›
   By 2.2, c α ⋅ c h + c β ⋅ c y = 1
     := by simpa only [hom_add, hom_mul, hom_one] using congrArg c «2.2»
-  Furthermore c h ⋅ (c α ⋅ U + c β ⋅ G) = U + c β ⋅ c x
+  Furthermore c h ⋅ (c α ⋅ u + c β ⋅ g) = u + c β ⋅ c x
     := by
-      linear_combination U ⋅ ‹c α ⋅ c h + c β ⋅ c y = 1› +
-      c β ⋅ ‹c h ⋅ G - c y ⋅ U = c x›
-  Furthermore c y ⋅ (c α ⋅ U + c β ⋅ G) = G - c α ⋅ c x
-    := by linear_combination G ⋅ ‹c α ⋅ c h + c β ⋅ c y = 1› - c α ⋅ ‹c h ⋅ G - c y ⋅ U = c x›
+      linear_combination u ⋅ ‹c α ⋅ c h + c β ⋅ c y = 1› +
+      c β ⋅ ‹c h ⋅ g - c y ⋅ u = c x›
+  Furthermore c y ⋅ (c α ⋅ u + c β ⋅ g) = g - c α ⋅ c x
+    := by linear_combination g ⋅ ‹c α ⋅ c h + c β ⋅ c y = 1› - c α ⋅ ‹c h ⋅ g - c y ⋅ u = c x›
   By 2.6, φ (C α ⋅ X 0 + C β ⋅ X 1) = T
     := by
       rw [hom_add, hom_mul, hom_mul, ← coefficient_map, hom_scalars, hom_scalars,
@@ -289,52 +289,52 @@ Proof
             ← coefficient_map, hom_scalars, polynomial_scalars, difference_self])
   Note that ∀ p, f (Ideal.Quotient.mk _ p) = φ p, and call this descent
     := ‹∀ p, f (Ideal.Quotient.mk _ p) = φ p›
-  By descent, parameter and 2.6, ψ (f U) = U
+  By descent, parameter and 2.6, ψ (f u) = u
     := by
-      simp only [U]
+      simp only [u]
       rw [descent, «2.6».1, hom_sub, hom_mul, hom_mul, ← polynomial_scalars,
         hom_scalars, hom_scalars, hom_scalars, parameter]
-      linear_combination ‹c h ⋅ (c α ⋅ U + c β ⋅ G) = U + c β ⋅ c x›
-  By descent, parameter and 2.6, ψ (f G) = G
+      linear_combination ‹c h ⋅ (c α ⋅ u + c β ⋅ g) = u + c β ⋅ c x›
+  By descent, parameter and 2.6, ψ (f g) = g
     := by
-      simp only [G]
+      simp only [g]
       rw [descent, «2.6».2, hom_add, hom_mul, hom_mul, ← polynomial_scalars,
         hom_scalars, hom_scalars, hom_scalars, parameter]
-      linear_combination ‹c y ⋅ (c α ⋅ U + c β ⋅ G) = G - c α ⋅ c x›
+      linear_combination ‹c y ⋅ (c α ⋅ u + c β ⋅ g) = g - c α ⋅ c x›
   By descent and parameter, f (ψ T) = T
     := by
       rw [parameter, hom_add, hom_mul, hom_mul, hom_scalars, hom_scalars]
-      simp only [U, G, descent]
+      simp only [u, g, descent]
       simpa only [hom_add, hom_mul, ← coefficient_map, hom_scalars] using
         ‹φ (C α ⋅ X 0 + C β ⋅ X 1) = T›
   Define e to be the unique e ∈ (A(h, x, y) ≃ₐ[B] Polynomial B) such that
       e.toAlgHom = f ∧ e.symm.toAlgHom = ψ
-    := inverse_quotient_two_polynomial_unique _ f ψ ‹ψ (f U) = U› ‹ψ (f G) = G› ‹f (ψ T) = T›
-  Remark: Note that ∀ u, e u = f u, and call this equivalenceMap
+    := inverse_quotient_two_polynomial_unique _ f ψ ‹ψ (f u) = u› ‹ψ (f g) = g› ‹f (ψ T) = T›
+  Remark: Note that ∀ z, e z = f z, and call this equivalenceMap
     := equiv_apply_of_hom_eq e f ‹e.toAlgHom = f ∧ e.symm.toAlgHom = ψ›.1
   Define E = e₂.trans e
   Remark: By equivalenceMap and descent, E (Ideal.Quotient.mk _
       (C α ⋅ X 0 + C β ⋅ (X 1 + X 0 ⋅ X 2))) = T
     := by
       simp only [E, equiv_trans_apply, hom_add, hom_sub, hom_mul, ← coefficient_map,
-        quotient_scalars, equiv_scalars, ‹e₂ (Ideal.Quotient.mk _ (X 0)) = U›,
-        ‹e₂ (Ideal.Quotient.mk _ (X 1)) = G - U ⋅ W₀›,
+        quotient_scalars, equiv_scalars, ‹e₂ (Ideal.Quotient.mk _ (X 0)) = u›,
+        ‹e₂ (Ideal.Quotient.mk _ (X 1)) = g - u ⋅ W₀›,
         ‹e₂ (Ideal.Quotient.mk _ (X 2)) = W₀›, equivalenceMap,
-        U, G, descent, polynomial_scalars]
+        u, g, descent, polynomial_scalars]
       linear_combination (norm := (simp only [hom_add, hom_mul, ← coefficient_map,
         hom_scalars, polynomial_scalars]; ring)) ‹φ (C α ⋅ X 0 + C β ⋅ X 1) = T›
   Remark: By equivalenceMap, descent and 2.6, E (Ideal.Quotient.mk _ (X 0)) =
       Polynomial.C h ⋅ T - Polynomial.C β ⋅ Polynomial.C x
     := by
-      simp only [E, equiv_trans_apply, ‹e₂ (Ideal.Quotient.mk _ (X 0)) = U›,
-        equivalenceMap, U, descent, «2.6».1]
+      simp only [E, equiv_trans_apply, ‹e₂ (Ideal.Quotient.mk _ (X 0)) = u›,
+        equivalenceMap, u, descent, «2.6».1]
   Remark: By equivalenceMap, descent and 2.6, E (Ideal.Quotient.mk _ (X 1 + X 0 ⋅ X 2)) =
       Polynomial.C y ⋅ T + Polynomial.C α ⋅ Polynomial.C x
     := by
       simp only [E, equiv_trans_apply, hom_add, hom_sub, hom_mul,
-        ‹e₂ (Ideal.Quotient.mk _ (X 0)) = U›,
-        ‹e₂ (Ideal.Quotient.mk _ (X 1)) = G - U ⋅ W₀›,
-        ‹e₂ (Ideal.Quotient.mk _ (X 2)) = W₀›, subtract_then_add, equivalenceMap, G, descent, «2.6».2]
+        ‹e₂ (Ideal.Quotient.mk _ (X 0)) = u›,
+        ‹e₂ (Ideal.Quotient.mk _ (X 1)) = g - u ⋅ W₀›,
+        ‹e₂ (Ideal.Quotient.mk _ (X 2)) = W₀›, subtract_then_add, equivalenceMap, g, descent, «2.6».2]
   Remark: Note that E (Ideal.Quotient.mk _ (X 2)) = e W₀
     := by
       simp only [E, equiv_trans_apply, ‹e₂ (Ideal.Quotient.mk _ (X 2)) = W₀›]

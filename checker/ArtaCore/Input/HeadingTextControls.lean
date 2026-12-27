@@ -117,15 +117,24 @@ elab "#heading_text" : command => liftTermElabM do
   let innerEq ← withLocalDeclD `x nat fun inner => do mkForallFVars #[inner] (← mkEq inner inner)
   checkText none "a formula quantifier may reuse the name of a sentence variable" interface
     "Theorem formula\n  Let x ∈ ℕ\n  Then ∀ x : Nat, x = x\nProof\n  Then ∀ x : Nat, x = x, as desired := fun x ↦ Eq.refl x\n" innerEq outerX
+  let xEq ← withLCtx outerX #[] <| mkEq x x
+  let (withCondition, _) ← (addVariable outerX `h innerEq).run' {}
+  let takenX := some "x already has a meaning here (x ∈ ℕ)"
+  checkText takenX "a quantifier in a heading's condition takes the letter of its own `Let`" interface
+    "Theorem condition\n  Let x ∈ ℕ be such that ∀ x : ℕ, x = x\n  Then x = x\nProof\n  Then x = x, as desired := Eq.refl x\n" xEq withCondition
+  let conditional ← withLocalDeclD `x nat fun x => do mkForallFVars #[x] (← mkArrow innerEq (← mkEq x x))
+  for (opening, refusal) in [("Let x ∈ ℕ be such that ∀ x : ℕ, x = x", takenX), ("Let x ∈ ℕ\n  Suppose ∀ x : ℕ, x = x", none)] do
+    checkText refusal s!"a quantifier in a proof, `{opening.replace "\n" ""}`" interface
+      s!"Theorem condition\n  Then ∀ x : ℕ, ((∀ y : ℕ, y = y) → x = x)\nProof\n  {opening}\n  Then x = x, as desired := Eq.refl x\n" conditional
   let (namedX, _) ← (addVariable outerX `hx xZero).run' {}
-  checkText (some "earlier binder `x`") "a named heading fact repeats its variable" interface
+  checkText (some "x already has a meaning here (x ∈ ℕ)") "a named heading fact repeats its variable" interface
     "Theorem duplicate\n  Let x ∈ ℕ\n  Suppose x = 0, and call this x\n  Then 0 = 0\nProof\n  Then 0 = 0 := rfl\n" zeroEq namedX
   let (overStanding, _) ← (do
     let (ctx, _) ← addVariable outerX `y (mkApp (Lean.mkConst ``Fin) x)
     addVariable ctx `x (Lean.mkConst ``Int)).run' {}
   let integers ← `(ℤ)
   let intInterface := {interface with rawKinds := interface.rawKinds.insert integers.raw.getKind}
-  checkText (some "earlier binder `x`") "a heading rebinds a standing variable" intInterface
+  checkText (some "x already has a meaning here (x ∈ ℕ)") "a heading rebinds a standing variable" intInterface
     "Theorem standing\n  Let y ∈ Fin x\n  Let x ∈ ℤ\n  Then 0 = 0\nProof\n  Then 0 = 0 := rfl\n"
     zeroEq overStanding (({} : FVarIdSet).insert x.fvarId!)
   let threeEq ← mkEq (mkNatLit 3) (mkNatLit 3)
@@ -172,6 +181,9 @@ elab "#heading_text" : command => liftTermElabM do
   for indent in ["      ", "          "] do
     checkText (some "first link writes its relation as an infix symbol") "continued prefix equality"
       interface (prefixChain indent) zeroEq
+  for (letter, refusal) in [("x", takenX), ("y", none)] do
+    checkText refusal s!"a choice of x whose condition binds {letter}" interface
+      (proofOf "" s!"  Choose x ∈ ℕ such that ∀ {letter} : ℕ, {letter} = {letter}\n    := ⟨0, fun y ↦ Eq.refl y⟩\n  Then 0 = 0, as desired := this 0") zeroEq
   checkText none "one-line prefix equality" interface
     (proofOf "" "  We have Eq 0 (0 + 0) := rfl\n  Hence 0 = 0, as desired := this") zeroEq
   let unnamed := "  Suppose 0 = 0\n"
@@ -324,6 +336,17 @@ elab "#heading_text" : command => liftTermElabM do
   let (ctxNH, _) ← (addVariable ctxN `hn nZero).run' {}
   checkText hidden "heading Let's unnamed such-that" interface
     "Theorem names\n  Let n ∈ Nat such that n = 0\n  Then n = 0\nProof\n  By «hn✝», n = 0, as desired := this\n" nZero ctxNH
+  for be in ["be ", ""] do
+    checkText none s!"a heading's condition, `{be}such that`" interface
+      s!"Theorem condition\n  Let n ∈ ℕ {be}such that n = 0\n  Then n = 0\nProof\n  Then n = 0, as desired := this\n" nZero ctxNH
+  -- A second group about n binds a second n, a natural number by itself.
+  let (ctxSecond, second) ← (addVariable ctxN `n nat).run' {}
+  let secondZero ← withLCtx ctxSecond #[] <| mkEq second (mkNatLit 0)
+  let (ctxTwice, _) ← (addVariable ctxSecond `h secondZero).run' {}
+  for (join, line) in [(", ", 2), (" and ", 2), ("\n  Let ", 3)] do
+    checkText (some "n already has a meaning here (n ∈ ℕ). To say more about it, write `Let n ∈ ℕ be such that n ≥ 1`.")
+      s!"a heading binds its variable again after `{join.replace "\n" ""}`" interface
+      s!"Theorem again\n  Let n ∈ ℕ{join}n ≥ 1\n  Then 0 = 0\nProof\n  Then 0 = 0, as desired := rfl\n" zeroEq ctxTwice (refusalLine := some line)
   -- P6 (1), U1, U2: a heading's names are the text's.
   let (ctxA, aVar) ← (addVariable {} `a nat).run' {}
   let allEq ← withLocalDeclD `y nat fun y => do mkForallFVars #[y] (← mkEq y y)

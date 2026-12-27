@@ -1,4 +1,5 @@
 import ArtaCore.Input.Grammar
+import ArtaCore.Input.SentenceRules
 import ArtaCore.Checker
 import ArtaReader.Cases
 
@@ -168,8 +169,7 @@ def freezeInductionInterface (i : Interface) : TermElabM Interface := do
 /-- A source name selects an existing schema. Both its name and its roles belong to the
 frozen interface, including when the source relies on an imported default. -/
 def frozenInductionDescriptor (i : Interface) (name : Name) : TermElabM InductionDescriptor := do
-  unless i.signature.contains name do
-    throwError "pilot induction: principle outside the frozen interface: {name}"
+  unless i.signature.contains name do throwError (outsidePrinciple name)
   let some declared := i.eliminatorRules.find? (·.name == name)
     | throwError "pilot induction: no frozen induction schema for {name}"
   let descriptor ← importedInductionDescriptor name
@@ -186,10 +186,9 @@ def readInductionPrinciple (i : Interface) (clause : Syntax) (targets : Array Ex
       (← getCurrNamespace) (← getOpenDecls) written
     match candidates.filter (fun (name, fields) => fields.isEmpty && i.signature.contains name) with
     | [(name, _)] =>
-      unless i.eliminatorRules.any (·.name == name) do
-        throwError "pilot induction: no frozen induction schema for {name}"
+      unless i.eliminatorRules.any (·.name == name) do throwErrorAt clause (outsidePrinciple name)
       return name
-    | [] => throwError "pilot induction: principle outside the frozen interface: {written}"
+    | [] => throwErrorAt clause (outsidePrinciple written)
     | _ => throwError "pilot induction: ambiguous principle in the frozen interface: {written}"
   let name ← defaultInductionPrinciple targets
   if i.eliminatorRules.any (·.name == name) then return name
@@ -198,6 +197,6 @@ def readInductionPrinciple (i : Interface) (clause : Syntax) (targets : Array Ex
     if let some owner := type.getAppFn.constName? then
       let recursor := mkRecName owner
       if i.eliminatorRules.any (·.name == recursor) then return recursor
-  throwError "pilot induction: principle outside the frozen interface: {name}"
+  throwError (outsidePrinciple name)
 
 end ArtaCore.Input.Parser

@@ -94,9 +94,9 @@ private def natural (s : Syntax) : TermElabM Expr := do
 
 private def natural? (s : Syntax) : TermElabM Bool := do
   let saved ← saveState
-  let yes ← try withoutErrToSorry do let _ ← natural s; pure true catch _ => pure false
+  let index? ← Unanswered.trial? (natural s)
   saved.restore
-  return yes
+  return index?.isSome
 
 /-- Maximal proper natural subterms mentioning a bound name absent from the leading terms. -/
 private partial def boundPositions (s : Syntax) (fresh : Array Name) (path : Path := []) :

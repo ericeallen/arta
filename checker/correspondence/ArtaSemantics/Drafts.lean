@@ -107,6 +107,11 @@ def Text.drafted : Text → Bool
 
 end
 
+/-- A split on a proposition by the excluded middle has no obligation, so no draft. -/
+theorem Split.drafted_of_proposition {s : Split} {p : Term × Term} (on : s.proposition? = some p) :
+    s.drafted = false := by
+  cases s <;> first | rfl | simp [Split.proposition?] at on
+
 /-- Interpreting a link's formulas preserves its written discharge and its draft status. -/
 @[simp] theorem Link.drafted_instantiate (xs : Binders) (first : Nat) :
     ∀ link : Link, (link.instantiate xs first).drafted = link.drafted
@@ -210,6 +215,7 @@ theorem Split.drafted_rename (f : Nat → Nat) : ∀ s : Split, (s.rename f).dra
   | .cases .. => rfl
   | .listed _ ob => by
     simp only [Split.rename, Split.drafted, Obligation.drafted_rename f ob]
+  | .excludedMiddle .. => rfl
   | .computed .. => rfl
   | .simultaneous .. => rfl
   | .statedMotive .. => rfl
@@ -339,6 +345,7 @@ theorem Split.drafted_erase : ∀ s : Split, (Justifications.split s).drafted = 
   | .cases .. => rfl
   | .listed _ ob => by
     simp only [Justifications.split, Split.drafted, Obligation.drafted_erase ob]
+  | .excludedMiddle .. => rfl
   | .computed .. => rfl
   | .simultaneous .. => rfl
   | .statedMotive .. => rfl
@@ -1167,17 +1174,19 @@ theorem Matches.undrafted {J : Judgments} {sig : Signature} {aux : Auxiliaries} 
     exact Step.Undrafted.append ⟨fun _ mem => by simp at mem, fun _ mem => by simp at mem⟩
       ⟨original.1, views.undrafted original.2⟩
   case unfoldingCases =>
-    simp only [Text.drafted_cons, Bool.or_eq_false_iff] at ht
+    simp only [Text.drafted_cons, moveSentence, Sentence.drafted_mk, Move.drafted,
+      Bool.or_eq_false_iff] at ht
     refine Step.Undrafted.of_continuations rfl fun c mem => ?_
     simp only [List.mem_singleton] at mem; subst mem
-    simp [Continuation.drafted, moveSentence, Sentence.drafted_mk, Move.drafted, Split.drafted,
-      Obligation.drafted?, Consequence.draftedAny, ht.2]
+    simp [Continuation.drafted, moveSentence, Sentence.drafted_mk, Move.drafted,
+      Consequence.draftedAny, ht.1.1, ht.2]
   case unfoldingBeforeView =>
-    simp only [Text.drafted_cons, Bool.or_eq_false_iff] at ht
+    simp only [Text.drafted_cons, moveSentence, Sentence.drafted_mk, Move.drafted,
+      Bool.or_eq_false_iff] at ht
     refine Step.Undrafted.of_continuations rfl fun c mem => ?_
     simp only [List.mem_singleton] at mem; subst mem
-    simp [Continuation.drafted, hRp, moveSentence, Sentence.drafted_mk, Move.drafted, Split.drafted,
-      Obligation.drafted?, Consequence.draftedAny, ht.2]
+    simp [Continuation.drafted, hRp, moveSentence, Sentence.drafted_mk, Move.drafted,
+      Consequence.draftedAny, ht.1.1, ht.2]
   case partTail =>
     rename_i head whole
     subst whole
@@ -1832,9 +1841,9 @@ theorem Matches.covered {J : Judgments} {sig : Signature} {aux : Auxiliaries} {R
     simp [moveSentence, Sentence.drafted_mk, Move.drafted, Split.drafted, Obligation.drafted?,
       Consequence.draftedAny, hi]
   case propositionCases =>
-    rename_i _ items
+    rename_i on _ _ items
     have hi := DisjunctItems.covered items h.right.2
-    simp [moveSentence, Sentence.drafted_mk, Move.drafted, Split.drafted, Obligation.drafted?,
+    simp [moveSentence, Sentence.drafted_mk, Move.drafted, Split.drafted_of_proposition on,
       Consequence.draftedAny, hi]
   case disjunctionViewed =>
     have items := (show DisjunctItems _ _ _ _ _ _ _ _ _ _ from ‹_›)
@@ -1850,10 +1859,11 @@ theorem Matches.covered {J : Judgments} {sig : Signature} {aux : Auxiliaries} {R
     simp [moveSentence, Sentence.drafted_mk, Move.drafted, Split.drafted, Obligation.drafted?,
       Consequence.draftedAny, hi]
   case propositionCasesViewed =>
+    have on := (show Split.proposition? _ = _ from ‹_›)
     have items := (show DisjunctItems _ _ _ _ _ _ _ _ _ _ from ‹_›)
     have views := (show CaseContinuations _ _ _ from ‹_›)
     have hi := DisjunctItems.covered items (views.covered h.right.2)
-    simp [moveSentence, Sentence.drafted_mk, Move.drafted, Split.drafted, Obligation.drafted?,
+    simp [moveSentence, Sentence.drafted_mk, Move.drafted, Split.drafted_of_proposition on,
       Consequence.draftedAny, hi]
 mutual
 

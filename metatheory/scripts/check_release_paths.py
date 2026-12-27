@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 import sys
 import tarfile
 from collections.abc import Iterator
@@ -50,21 +51,35 @@ def reference_problem(text: str) -> str | None:
     return None
 
 
-def release_files(root: Path) -> Iterator[Path]:
-    inputs = root / "inputs"
-    has_inputs = inputs.is_dir()
+def tracked_files(root: Path) -> list[Path] | None:
+    """The files below `root` that Git tracks, or None where Git does not track this script: in an unpacked copy."""
+    # In a Git hook these variables name the repository that runs it, which need not be this one.
+    environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    try:
+        listed = subprocess.run(["git", "ls-files", "-z"], cwd=root, env=environment, capture_output=True, timeout=60)
+    except FileNotFoundError:
+        return None
+    files = [Path(os.fsdecode(name)) for name in listed.stdout.split(b"\0") if name]
+    return files if Path("scripts/check_release_paths.py") in files else None
+
+
+def files_in_folder(root: Path) -> Iterator[Path]:
     for directory, dirs, files in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in {".git", ".lake", ".cache", "__pycache__"})
-        parent = Path(directory)
-        if parent == root and "evidence" in dirs:
-            dirs.remove("evidence")
-        for name in sorted(files):
-            if parent == root and name == ".git":
-                continue
-            # The source checkout keeps its editorial material alongside the package and its inputs.
-            if has_inputs and parent in (root, inputs) and DEVELOPMENT_NOTE.fullmatch(name):
-                continue
-            yield parent / name
+        yield from (Path(directory).relative_to(root) / name for name in sorted(files))
+
+
+def release_files(root: Path) -> Iterator[Path]:
+    """The files of the package: those that Git tracks, or every file of an unpacked copy."""
+    tracked = tracked_files(root)
+    has_inputs = (root / "inputs").is_dir()
+    for path in files_in_folder(root) if tracked is None else tracked:
+        if path.parts[0] in (".git", "evidence"):
+            continue
+        # The source checkout keeps its editorial material alongside the package and its inputs.
+        if has_inputs and path.parent in (Path(), Path("inputs")) and DEVELOPMENT_NOTE.fullmatch(path.name):
+            continue
+        yield root / path
 
 
 def release_texts(path: Path) -> Iterator[tuple[str, str]]:
@@ -90,15 +105,22 @@ def main() -> int:
         if problem := reference_problem(str(path)):
             print(f"{path}: {problem} in filename", file=sys.stderr)
             failures += 1
-        for label, content in release_texts(path):
-            checked += 1
-            for number, line in enumerate(content.splitlines(), 1):
-                if number == 1:
-                    line = PORTABLE_SHEBANG.sub("", line)
-                if problem := reference_problem(line):
-                    print(f"{label}:{number}: {problem}", file=sys.stderr)
-                    failures += 1
+        try:
+            for label, content in release_texts(path):
+                checked += 1
+                for number, line in enumerate(content.splitlines(), 1):
+                    if number == 1:
+                        line = PORTABLE_SHEBANG.sub("", line)
+                    if problem := reference_problem(line):
+                        print(f"{label}:{number}: {problem}", file=sys.stderr)
+                        failures += 1
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"{path}: {error.strerror if isinstance(error, OSError) else 'not UTF-8 text'}", file=sys.stderr)
+            failures += 1
     if failures:
+        return 1
+    if not checked:
+        print("no files to check here", file=sys.stderr)
         return 1
     print(f"Checked {checked} files and archive members for local paths and private references.")
     return 0

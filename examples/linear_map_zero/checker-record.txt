@@ -1,6 +1,6 @@
 ACCEPTED
 Arta core derivation. Parsed-tree derivation.
-Implementation commit: d19c46b7e7d2f3825cde1cb9a915d212dd34405d
+Implementation commit: 0459b68aadf97452e44c4af6d483574d4997ccd7
 Input: examples/linear_map_zero/proof.arta.lean
 Input SHA-256: e7b288daf55864c65ac98311454b393e60aa39d6b1495ae4b4bbf7306a0e9341
 Input bytes: 569
@@ -52,9 +52,9 @@ Signature: 7383 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.21 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.31 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 Goal: z = T (0 + 0)
@@ -67,9 +67,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.21 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.31 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -81,9 +81,9 @@ Signature: 7383 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.21 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.31 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 artaParsed.0 : z = T (0 + 0)
@@ -98,9 +98,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.21 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.31 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -114,9 +114,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.21 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.31 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -130,9 +130,9 @@ Signature: 7383 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.21 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.31 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 artaParsed.2 : z + -z = z + z + -z
@@ -150,9 +150,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.21 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.31 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -171,9 +171,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.21 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.31 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -192,9 +192,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.21 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.31 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -213,9 +213,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.21 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.31 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -237,9 +237,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.21 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.31 : VectorSpace W F
 T : LinearMap V W
 z : W := T 0
 z_def : z = T 0
@@ -262,9 +262,9 @@ Signature: 10843 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.17 : VectorSpace V F
+standing1._@.Corpus.Axler.Ch3A.2892704291._hygCtx._hyg.21 : VectorSpace V F
 W : Type u_2
-standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.21 : VectorSpace W F
+standing2._@.Corpus.Axler.Ch3A.1142230667._hygCtx._hyg.31 : VectorSpace W F
 T : LinearMap V W
 Goal: T 0 = 0
 Term (display): let z := T 0;

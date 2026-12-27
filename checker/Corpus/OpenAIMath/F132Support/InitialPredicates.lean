@@ -103,7 +103,7 @@ Lemma flip_zero_baseBlock
 Proof
   We claim that ∀ p : Fin M × Fin L, flip (fun _ ↦ false) (baseBlock j) p = blockCenter j p
     Let p ∈ Fin M × Fin L
-    We consider the cases of p.1 = j
+    We consider the cases p.1 = j and p.1 ≠ j
     Case p.1 = j
       By mem_baseBlock, p ∈ baseBlock j
         := (mem_baseBlock j p).mpr this
@@ -122,7 +122,7 @@ Lemma hammingDist_zero_blockCenter
   Let j : Fin M
   Then hammingDist (fun _ : Fin M × Fin L ↦ false) (blockCenter j) = L
 Proof
-  We claim that ∀ p : Fin M × Fin L, p ∈ (Finset.univ.filter fun p ↦ false ≠ blockCenter j p) ↔ p ∈ baseBlock j
+  We claim that ∀ p : Fin M × Fin L, p ∈ (Finset.univ.filter fun q ↦ false ≠ blockCenter j q) ↔ p ∈ baseBlock j
     Let p ∈ Fin M × Fin L
     By mem_baseBlock, p ∈ (Finset.univ.filter fun p ↦ false ≠ blockCenter j p) ↔ p ∈ baseBlock j, as desired
       := by
@@ -139,9 +139,9 @@ Lemma hammingDist_blockCenter
   Suppose i ≠ j
   Then hammingDist (blockCenter (L := L) i) (blockCenter j) = 2 ⋅ L
 Proof
-  We claim that ∀ p : Fin M × Fin L, p ∈ (Finset.univ.filter fun p ↦ blockCenter i p ≠ blockCenter j p) ↔ p ∈ baseBlock i ∪ baseBlock j
+  We claim that ∀ p : Fin M × Fin L, p ∈ (Finset.univ.filter fun q ↦ blockCenter i q ≠ blockCenter j q) ↔ p ∈ baseBlock i ∪ baseBlock j
     Let p ∈ Fin M × Fin L
-    We consider the cases of p.1 = i
+    We consider the cases p.1 = i and p.1 ≠ i
     Case p.1 = i
       We have p.1 ≠ j
         := by rw [‹p.1 = i›]; exact ‹i ≠ j›

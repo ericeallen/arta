@@ -60,7 +60,7 @@ Definition 3.61 inverse (inverse)
   Define inverse T to be the unique S ∈ LinearMap (F := F) W V such that
     ((T is invertible) → S is an inverse of T) ∧ (¬ (T is invertible) → S = 0)
 Proof of existence and uniqueness
-  We consider the cases of T is invertible
+  We consider the cases T is invertible and ¬ (T is invertible)
   Case T is invertible
     By 3.60, ∃! S : LinearMap W V, S is an inverse of T
       := unique_inverse ‹IsInvertible T›
@@ -463,7 +463,8 @@ Definition matrix_map (3.71 the map taking each linear map to its matrix)
 Proof of existence and uniqueness
   We claim that (∀ S T : LinearMap V W, matrixOf (S + T) v w = matrixOf S v w + matrixOf T v w)
     Let S, T ∈ LinearMap V W
-    We consider the cases of (v is a basis of V) ∧ (w is a basis of W)
+    We consider the cases (v is a basis of V) ∧ (w is a basis of W)
+        and ¬ ((v is a basis of V) ∧ (w is a basis of W))
     Case (v is a basis of V) ∧ (w is a basis of W)
       By 3.35, matrixOf (S + T) v w = matrixOf S v w + matrixOf T v w
         := matrixOf_add S T this.1 this.2
@@ -475,7 +476,8 @@ Proof of existence and uniqueness
   We claim that (∀ a : F, ∀ T : LinearMap V W, matrixOf (a • T) v w = a • matrixOf T v w)
     Let a ∈ F
     Let T ∈ LinearMap V W
-    We consider the cases of (v is a basis of V) ∧ (w is a basis of W)
+    We consider the cases (v is a basis of V) ∧ (w is a basis of W)
+        and ¬ ((v is a basis of V) ∧ (w is a basis of W))
     Case (v is a basis of V) ∧ (w is a basis of W)
       By 3.38, matrixOf (a • T) v w = a • matrixOf T v w
         := matrixOf_smul a T this.1 this.2
@@ -568,7 +570,7 @@ Theorem matrix_dimension
   Then (Set.univ : Set (Fin m → Fin n → F)) is finite-dimensional ∧
     dim (Set.univ : Set (Fin m → Fin n → F)) = m ⋅ n
 Proof
-  We consider the cases of m = 0 ∨ n = 0
+  We consider the cases m = 0 ∨ n = 0 and ¬ (m = 0 ∨ n = 0)
   Case m = 0 ∨ n = 0
     We claim that (∀ A : Fin m → Fin n → F, A = 0)
       Let A ∈ Fin m → Fin n → F
@@ -642,7 +644,7 @@ Definition 3.73 vectorMatrix (matrix of a vector)
     ((v is a basis of V) → x = ∑ k, b k • v k) ∧
     (¬ (v is a basis of V) → b = 0)
 Proof of existence and uniqueness
-  We consider the cases of v is a basis of V
+  We consider the cases v is a basis of V and ¬ (v is a basis of V)
   Case v is a basis of V
     We have ∃! b : Fin n → F, x = ∑ k, b k • v k using 2.28
       := (isBasis_iff_unique v).mp ‹IsBasis v Set.univ› x
@@ -771,8 +773,8 @@ Proof
     Hence ∀ k, a k = 0
       := ‹IsBasis b U›.1 a this
   We claim that (span c = {y : W | ∃ x ∈ U, y = T x})
-    It suffices to show that ∀ y : W,
-        (y ∈ span c) = (y ∈ {y : W | ∃ x ∈ U, y = T x})
+    It suffices to show that ∀ z : W,
+        (z ∈ span c) = (z ∈ {y : W | ∃ x ∈ U, y = T x})
       := Arta.Almanac.Sets.equal_of_membership_eq
     Let y ∈ W
     It suffices to show that y ∈ span c ↔ y ∈ {y : W | ∃ x ∈ U, y = T x}
@@ -886,8 +888,8 @@ Proof
   We have C is an isomorphism using 3.63
     := (invertible_iff C).mpr ⟨‹Function.Injective (fun x ↦ C x)›, this⟩
   We claim that ({y : Fin m → F | ∃ x ∈ range T, y = C x} = span (col (matrixOf T v w)))
-    It suffices to show that ∀ y : Fin m → F,
-        (y ∈ {y : Fin m → F | ∃ x ∈ range T, y = C x}) = (y ∈ span (col (matrixOf T v w)))
+    It suffices to show that ∀ z : Fin m → F,
+        (z ∈ {y : Fin m → F | ∃ x ∈ range T, y = C x}) = (z ∈ span (col (matrixOf T v w)))
       := Arta.Almanac.Sets.equal_of_membership_eq
     Let y ∈ Fin m → F
     It suffices to show that
@@ -1066,7 +1068,7 @@ Definition 3.80(b) matrixInverse (inverse of a matrix)
       matrix_product A B = identity_matrix n ∧ matrix_product B A = identity_matrix n) ∧
     (¬ (A is an invertible matrix) → B = 0)
 Proof of existence and uniqueness
-  We consider the cases of A is an invertible matrix
+  We consider the cases A is an invertible matrix and ¬ (A is an invertible matrix)
   Case A is an invertible matrix
     Choose B ∈ Fin n → Fin n → F such that
         matrix_product A B = identity_matrix n ∧ matrix_product B A = identity_matrix n

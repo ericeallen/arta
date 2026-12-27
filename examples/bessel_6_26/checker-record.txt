@@ -1,6 +1,6 @@
 ACCEPTED
 Arta core derivation. Parsed-tree derivation.
-Implementation commit: d19c46b7e7d2f3825cde1cb9a915d212dd34405d
+Implementation commit: 0459b68aadf97452e44c4af6d483574d4997ccd7
 Input: examples/bessel_6_26/proof.arta.lean
 Input SHA-256: 8768ba9852043982dabc8cb33718e6c115e12b3cdecca98751467ad03a441ba6
 Input bytes: 1421
@@ -78,7 +78,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -95,7 +95,7 @@ Signature: 7421 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -112,7 +112,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -131,7 +131,7 @@ Signature: 7426 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -156,7 +156,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -183,7 +183,7 @@ Signature: 7420 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -202,7 +202,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -223,7 +223,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -244,7 +244,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -273,7 +273,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -304,7 +304,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -335,7 +335,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -366,7 +366,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -398,7 +398,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -430,7 +430,7 @@ Signature: 7429 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -461,7 +461,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -494,7 +494,7 @@ Signature: 7422 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -513,7 +513,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -535,7 +535,7 @@ Signature: 7421 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -554,7 +554,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -576,7 +576,7 @@ Signature: 7885 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -779,7 +779,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -988,7 +988,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -1011,7 +1011,7 @@ Signature: 7420 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -1030,7 +1030,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -1054,7 +1054,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -1078,7 +1078,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -1102,7 +1102,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -1319,7 +1319,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -1545,7 +1545,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -1771,7 +1771,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -1997,7 +1997,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -2231,7 +2231,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -2481,7 +2481,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -2753,7 +2753,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -3032,7 +3032,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V
@@ -3314,7 +3314,7 @@ Signature: 10891 declarations
 Telescope:
 F : RealOrComplex
 V : Type u_1
-standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.17 : InnerProductSpace V F
+standing1._@.Corpus.Axler.Ch6B.3489208650._hygCtx._hyg.21 : InnerProductSpace V F
 m : ℕ
 e : Fin m → V
 v : V

@@ -205,7 +205,7 @@ elab "#contextual_induction_controls" : command => liftTermElabM do
           logInfo "CONTEXTUAL_INDUCTION_REFUSED: omitted annotation, replaced binding, extra generalized variable, changed type"
         let explicitNat := typedSource.replace "induction on j," "induction on j using Nat.rec,"
         let _ ← verify interface explicitNat "∀ n m : Nat, n = n"
-        refuses "no frozen induction schema for Eq.refl" do
+        refuses "does not have (induction): `Eq.refl`" do
           let _ ← verify interface (explicitNat.replace "using Nat.rec," "using Eq.refl,")
             "∀ n m : Nat, n = n"
         logInfo "CONTEXTUAL_INDUCTION_ACCEPTED: stated generalized type and explicit imported Nat.rec; changed principle refused"

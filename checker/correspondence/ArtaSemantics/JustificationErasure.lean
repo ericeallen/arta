@@ -92,6 +92,7 @@ def split : Split → Split
   | .simultaneous x claims => .simultaneous x claims
   | .computed e => .computed e
   | .listed ps ob => .listed ps (obligation ob)
+  | .excludedMiddle p q => .excludedMiddle p q
   | .statedMotive k state start last => .statedMotive k state start last
   | .case c? ns l? ps body => .case c? ns l? ps (text body)
   | .motiveCase c body => .motiveCase c (text body)

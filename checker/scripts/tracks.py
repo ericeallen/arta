@@ -29,6 +29,8 @@ import tempfile
 import textwrap
 from typing import Final, Literal, Sequence, Union
 
+from ArtaCore.processes import run
+
 ROOT: Final = Path(__file__).resolve().parents[2]
 SOURCE: Final = PurePosixPath("README.md")
 SECTION: Final = "arta-lean-and-the-arta-engine"
@@ -38,7 +40,6 @@ COMMAND: Final = PurePosixPath("checker/ArtaMain.lean")
 PROGRAM: Final = PurePosixPath("checker/arta-lean")
 ENGINE_WORDS: Final = ("arta", "check", "PAGE", "--theorem", "T", "--export", "FILE")
 ENGINE_COMMAND: Final = " ".join(ENGINE_WORDS)
-HELP_TIMEOUT_SECONDS: Final = 300
 # The README's lines are filled to this width; the block as first written fits it exactly.
 WIDTH: Final = 116
 
@@ -204,14 +205,15 @@ def commands(block: Sequence[Paragraph]) -> list[Command]:
     return [segment for paragraph in block for segment in paragraph.segments if isinstance(segment, Command)]
 
 
-def region(text: str, where: str) -> tuple[int, int]:
-    """The character range strictly between the one pair of markers in ``text``."""
-    if text.count(BEGIN) != 1 or text.count(END) != 1:
-        raise ValueError(f"{where}: needs exactly one {BEGIN} and one {END}")
-    begin, stop = text.index(BEGIN), text.index(END)
-    start = begin + len(BEGIN)
+def region(text: str, where: str, markers: tuple[str, str] = (BEGIN, END)) -> tuple[int, int]:
+    """The character range strictly between the one pair of ``markers`` in ``text``."""
+    first, last = markers
+    if text.count(first) != 1 or text.count(last) != 1:
+        raise ValueError(f"{where}: needs exactly one {first} and one {last}")
+    begin, stop = text.index(first), text.index(last)
+    start = begin + len(first)
     alone = (text[:begin] == "" or text[:begin].endswith("\n")) and text[start:].startswith("\n") \
-        and text[:stop].endswith("\n") and text[stop + len(END):][:1] in ("", "\n")
+        and text[:stop].endswith("\n") and text[stop + len(last):][:1] in ("", "\n")
     if stop < start or not alone:
         raise ValueError(f"{where}: each marker must stand on its own line, BEGIN first")
     return start + 1, stop
@@ -369,8 +371,7 @@ def command_problems(block: Sequence[Paragraph], main: str, help_text: str) -> l
 def help_of(program: Path) -> str:
     """What ``program --help`` prints. Raises ``ValueError`` when it cannot run or fails."""
     try:
-        done = subprocess.run([str(program), "--help"], capture_output=True, text=True,
-                              timeout=HELP_TIMEOUT_SECONDS, check=False)
+        done = run([str(program), "--help"], capture_output=True, text=True, check=False)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ValueError(f"{program} --help did not run: {error}") from error
     if done.returncode != 0:

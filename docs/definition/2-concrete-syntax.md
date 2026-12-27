@@ -11,7 +11,7 @@ chapter is written by hand. Its rules for characters, tokens and the top level o
 checked against the engine's statement reader. Its rules for sentences and layout were checked
 against Arta Lean's proof reader. Both readers are from private commit 31dd5d414
 ([Chapter 1, §1.4](1-introduction.md#14-sources-and-the-pinned-commits)). The footnotes record
-most of the differences found so far.*
+nearly all the differences found so far.*
 
 A book is a text, and this chapter says how a text divides into the sentences that Chapter 6
 translates. Characters form tokens (Chapter 2, [§2.1](#21-characters) and [§2.2](#22-tokens)).
@@ -47,7 +47,8 @@ possibly on a later line. Block comments nest, and a text that leaves one open i
 ## 2.2 Tokens
 
 Outside comments, a text is a sequence of tokens, with whitespace between two tokens wherever
-they would otherwise read as one. A token is a word, a name, a numeral, a symbol or a delimiter.
+they would otherwise read as one.[^spacing] A token is a word, a name, a numeral, a symbol or a
+delimiter.
 
 **Words.** The grammar spells some tokens out: the words that begin sentences, such as Let,
 Suppose, Then and Hence, and the words within them, such as `such that` and `as desired`. Among
@@ -64,9 +65,10 @@ public name, such as the theorem name zero_smul, joins with underscores parts of
 letters each, and contains a lowercase letter.[^spelling]
 
 **Numerals and symbols.** A numeral is a run of decimal digits, such as 0 or 42, and a result is
-cited by its number, such as 1.30 (Chapter 7). Each symbol has one spelling. The ASCII spellings
-<=, >=, ->, => and != are refused with the spelling to use instead, ≤, ≥, →, ↦ and ≠, and so are
-the middle dot · (write ⋅) and the minus sign − (write -).[^numerals] `:=` begins a justification.
+cited by its number, such as 1.30 (Chapter 7). A numeral is never written with a bare trailing
+point: 1. is refused, and is written 1. Each symbol has one spelling. The ASCII spellings <=, >=,
+->, => and != are refused with the spelling to use instead, ≤, ≥, →, ↦ and ≠, and so are the middle
+dot · (write ⋅) and the minus sign − (write -).[^numerals] `:=` begins a justification.
 
 **Delimiters.** Delimiters come in pairs, among them ( ), [ ], { }, ⟨ ⟩, ⟪ ⟫, ⌊ ⌋, ⌈ ⌉ and ‹ ›,
 and the bars | and ‖ stand on both sides of what they enclose. Appendix A lists every symbol and
@@ -164,7 +166,7 @@ s      ::=  L W φ [, and call this h] := j
          |  L W Choose x : τ such that φ [, and call this h] := j
          |  Take t
          |  Let x = t
-         |  L W We consider the cases of φ  Case ψ₁ {p̄₁}  Case ψ₂ {p̄₂}
+         |  L W We consider the cases φ and ¬φ  Case φ {p̄₁}  Case ¬φ {p̄₂}
          |  We use induction on x [using E] [, for every y₁, …, yₘ]  Case π₁ {p̄₁}  …  Case πₘ {p̄ₘ}
 
 c      ::=  x  |  n  |  (ℓ)  |  ‹φ›  |  this  |  the equation above  |  the induction hypothesis
@@ -188,11 +190,16 @@ Suffices or a kept fact
 Chapter 6 gives each translation with its side conditions, which also say which of these forms a
 position admits: a closing claim takes no naming clause, for example.
 
-[^characters]: Known nonconformance: in a comment both readers of Arta Lean refuse only the
-    bidirectional controls, the zero-width characters U+200B to U+200D and U+2060 to U+2064, and
-    U+FEFF. They accept the other characters of this list there, as the book reader does in a
-    theorem's title, and a carriage return that stands alone. The book reader also refuses a text
-    that begins with a byte order mark, and gives no verdict on a text that is not valid UTF-8.
+[^characters]: Known nonconformance: Arta Lean's book reader also refuses a text that begins with a
+    byte order mark, and neither of its readers gives a verdict on a text that is not valid UTF-8.
+    Both read a block comment after the label in `Proof of (a)` as part of the label. The engine at
+    4b03e0464 gives no verdict on a page that begins with a byte order mark.
+
+[^spacing]: Known nonconformance: the page reader of the engine at 4b03e0464 looks for the words of
+    a sentence with exact spacing. It refuses `Let u, v: V`, `Let u,v∈V`, and a second space after
+    `Throughout,` or before `be`, and gives no verdict on a second space in `a vector space`. It
+    divides a `Let` at each ` : `, also at one inside the type, so it refuses
+    `Let e : Fin (m : ℕ) → V`.
 
 [^spelling]: Known nonconformance: neither reader of Arta Lean enforces the lexicon's canonical
     identifier and Greek look-alike rules of this section and
@@ -203,10 +210,17 @@ position admits: a closing claim takes no naming clause, for example.
     both readers accept identifier spellings that this Definition refuses, including ASCII
     apostrophe primes such as `w'`, spelled-out Greek names such as `alpha`, letter-and-digit
     names such as `x1`, Greek look-alike and variant letters such as `Α`, `ο` and `ϕ`, and
-    multi-letter ordinary variable binders. Both readers also refuse names that this Definition
-    allows: a prime written ′, as in x′, so that no primed name is in both languages; the accented
-    letters x̄, x̂, x⃗, ȳ and ẋ; λ, Π and Σ; and the bold, italic, sans-serif and typewriter
-    letters. The book reader accepts `=>` in a `match`.
+    multi-letter ordinary variable binders. The book reader also accepts names with a period, such
+    as `Nat.add_comm`, and `x_def`, two kinds of name that this Definition uses and the rule above
+    does not admit. Both readers also refuse names that this Definition allows: a prime written ′,
+    as in x′, so that no primed name is in both languages; the accented letters x̄, x̂, x⃗, ȳ and ẋ;
+    λ, Π and Σ; and the bold, italic, sans-serif and typewriter letters. The book reader accepts
+    `=>` in a `match`. The engine at 4b03e0464 asks more of a public name than this section does.
+    Each part must hold a lowercase letter, and may be neither a doubled letter nor the name of a
+    Greek letter; and no part after the first may be `bar`, `hat`, `dot`, `vec`, `star`, `splat`,
+    `prime`, `super` or `sub`. It applies the same rule to the label of a part, so it refuses
+    `(ii)`, which it takes for 𝕚. Of the letters from a mathematical alphabet it knows about a
+    third, and refuses 𝑣.
 
 [^numerals]: Known nonconformance: both readers of Arta Lean also accept `0x1F`, `0b11`, `0o17` and
     `1_000`. The book reader also accepts `1.5`, `1e3`, the string `"a"`, the character `'a'`,
@@ -226,17 +240,18 @@ position admits: a closing claim takes no naming clause, for example.
     engine returns. Arta Lean through v0.4.1 also required a period at the end of a statement
     sentence. Arta Lean v0.4.2 refuses it, in books and in manuscripts, with the message it gives
     for a `Let`, a `Suppose` or a claim in a proof that ends with one: “Delete the final period. A
-    sentence ends by layout.” So a published theorem's heading has periods on the engine's page and
-    none in Arta Lean's manuscript.
-    [Updating an earlier book](../../checker/README.md#updating-a-v040-or-v041-book)
+    sentence ends by layout.” Where the sentence ends with a numeral, as `Suppose n = 2.` does,
+    Arta Lean v0.4.3 says instead “Delete the point, or write 2.0.” So a published theorem's heading
+    has periods on the engine's page and none in Arta Lean's manuscript.
+    [Updating an earlier book](../../checker/README.md#updating-a-book-from-v040-v041-or-v042)
 
 [^suchthat-column]: Known nonconformance: Arta Lean's book reader also accepts a structure
     definition whose `such that` line stands to the left of the sentence's first line, at any column
     except zero. At column zero it refuses the definition, since a line there begins an item.
 
 [^tabs]: Known nonconformance: both readers of Arta Lean read proofs with their host's lexer, which
-    refuses a tab between tokens or in indentation. The engine treats a tab as whitespace, and a
-    line that begins with one as indented.
+    refuses a tab between tokens or in indentation. The engine at 4b03e0464 accepts a tab that
+    indents a line. Where a tab stands between two words of a statement page, it gives no verdict.
 
 [^layout]: Known nonconformance: Arta Lean's book reader wants each `:=` at the beginning of a line,
     so it refuses `Then x + 0 = x := ring` ([Chapter 2, §2.3](#23-where-a-sentence-begins-and-ends))
@@ -245,5 +260,12 @@ position admits: a closing claim takes no naming clause, for example.
     column, and a comment `/-- … -/` or `/-! … -/` inside a statement or a proof. The book reader
     also refuses a comment line of a justification that begins at the sentence's column or before
     it. Both accept a statement whose sentences stand in different columns or at column zero, an
-    indented heading or `Proof`, and a proof in braces. The book reader also accepts two items on
-    one line, as in `section section`.
+    indented heading or `Proof`, and a proof in braces. Both read a statement that begins on its
+    heading's line. The manuscript reader refuses `the induction hypothesis` with a line break
+    between its words. The book reader refuses a line that continues the formula of
+    `We claim that φ` and stands at the column of the block beneath it. It accepts two items on one
+    line, as in `section section`. The engine at 4b03e0464 ends a sentence of a statement page at
+    its period, whatever the columns of its lines. So it accepts a sentence that is deeper than the
+    one before it, or that continues at its own column or to the left of it, and it accepts a
+    heading that follows a comment on its line. It gives no verdict on a `Throughout` that continues
+    on a second line.

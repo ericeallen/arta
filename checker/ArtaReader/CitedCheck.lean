@@ -1,3 +1,4 @@
+import ArtaReader.Budget
 import ArtaReader.Cited
 import ArtaReader.Counterparts
 
@@ -31,7 +32,10 @@ with no cycle, latest declared first, as synthesis tries them.
 **The check fails** when an in-book class has no discharge in the book, when its residual still
 holds an in-book class, when any class's resolution is a cycle, or when the discharge a class
 resolves by uses an axiom beyond the standard three, as `sorryAx` where the proving theorem is
-still open: such a discharge carries no proof.
+still open: such a discharge carries no proof. It also fails, even if every citation is discharged,
+when a result breaks the book's order (`Arta.Counterparts.violations`), which only a check of the
+whole book can see, and when no module's name begins with `PREFIX`: a mistyped name selects
+nothing, and a check of nothing says nothing of the book.
 
 **Independent evidence.** For each theorem of the book, its cited hypotheses and its residual are
 printed, and the residual is confirmed by Lean's own instance synthesis rather than by the
@@ -161,7 +165,8 @@ structure Report where
   (`ArtaReader.Counterparts`). -/
   numbered : Nat := 0
   counterparts : Nat := 0
-  /-- The counterparts it declares that its environment does not hold. -/
+  /-- The counterparts it declares that its environment does not hold: failures where the book has a
+  numbered result, and otherwise only named, since nothing was held to them. -/
   absent : Array Name := #[]
   failures : Array String
   deriving Inhabited
@@ -253,6 +258,25 @@ where
       withLocalDecl `cited .instImplicit (mkConst cls levels) fun x =>
         withExtra rest (added.push (x, cls)) k
 
+/-- Why a check of the modules under `pfx` fails if there are none: a mistyped name selects nothing,
+and a check of nothing says nothing of the book. -/
+def nothingUnder? (env : Environment) (pfx : Name) : Option String :=
+  if env.header.moduleNames.any (pfx.isPrefixOf ·) then none
+  else some s!"no imported module has a name that begins with {pfx}"
+
+/-- The axioms beyond the standard three of the instance term that synthesis builds for `cls`, which resolves by
+`inst`: of every discharge that the term reaches, not only of `inst` (audit I6), since a discharge that rests, two
+levels down, on a theorem still open rests on `sorryAx`. -/
+def nonstandardAxioms (cls inst : Name) : MetaM (Array Name) := do
+  let term? ← try synthInstance? (← mkConstWithFreshMVarLevels cls)
+    catch error => Unanswered.rethrow error; pure none
+  let constants := match term? with
+    | some term => (term.getUsedConstants.push inst).toList.eraseDups.toArray
+    | none => #[inst]
+  let axioms ← constants.foldlM (init := (#[] : Array Name)) fun found c => do
+    return (← collectAxioms c).foldl (fun acc a => if acc.contains a then acc else acc.push a) found
+  return (axioms.filter (!Cited.standardAxioms.contains ·)).qsort Name.lt
+
 /-- Check the citations of the book made of the modules under `pfx` (`ArtaReader.CitedCheck`). -/
 def check (pfx : Name) : MetaM Report := Cited.withReachabilityCache fun reachable => do
   let env ← getEnv
@@ -296,28 +320,14 @@ def check (pfx : Name) : MetaM Report := Cited.withReachabilityCache fun reachab
   let classReports ← classes.filterMapM fun cls => do
     let some citation := Cited.citation? env cls | return none
     let resolution := resolve table #[] cls
-    -- The axioms of the instance term synthesis builds for the class, every discharge it reaches
-    -- included, not only the one the class resolves by (audit I6): a discharge that rests, two
-    -- levels down, on a theorem still open rests on `sorryAx`.
     let nonstandard ← match resolution with
-      | .residual _ (some inst) => do
-        let term? ← try
-            let cls ← mkConstWithFreshMVarLevels cls
-            pure (← synthInstance? cls)
-          catch _ => pure none
-        let constants := match term? with
-          | some term => (term.getUsedConstants.push inst).toList.eraseDups.toArray
-          | none => #[inst]
-        let axioms ← constants.foldlM (init := (#[] : Array Name)) fun found c => do
-          return (← collectAxioms c).foldl (fun acc a => if acc.contains a then acc else acc.push a)
-            found
-        pure ((axioms.filter (!Cited.standardAxioms.contains ·)).qsort Name.lt)
+      | .residual _ (some inst) => nonstandardAxioms cls inst
       | _ => pure #[]
     return some { cls, citation, inBook := sources.contains citation.source,
                   bookDischarges := (table.getD cls #[]).filter (pfx.isPrefixOf ·.module),
                   resolution, nonstandard }
   -- The failures.
-  let mut failures := #[]
+  let mut failures := (nothingUnder? env pfx).toArray
   for c in classReports do
     let text := classText env c.cls
     match c.resolution with
@@ -347,10 +357,17 @@ def check (pfx : Name) : MetaM Report := Cited.withReachabilityCache fun reachab
     failures := failures.push v.text
   let numbered := (Counterparts.numbered env).foldl (init := 0) fun n name _ =>
     if inBook name then n + 1 else n
+  -- A counterpart that is no theorem of the environment holds no result to the book's order.
+  let absent := Counterparts.absent env pfx
+  unless numbered == 0 do
+    for name in absent do
+      failures := failures.push s!"`{name}` is declared as a counterpart, and nothing that the \
+        book imports has this name: correct it, or import the module that declares it into the \
+        book's root"
   let counterparts := (Counterparts.extension.getState env).foldl (init := 0) fun n entry =>
     if pfx.isPrefixOf entry.module then n + entry.names.size else n
   return { pfx, modules, sources, classes := classReports, theorems := theoremReports, numbered,
-           counterparts, absent := Counterparts.absent env pfx, failures }
+           counterparts, absent, failures }
 
 /-- The theorems whose residual holds `cls`. -/
 def Report.restingOn (report : Report) (cls : Name) : Array Name :=

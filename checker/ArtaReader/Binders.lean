@@ -1,6 +1,8 @@
 import ArtaReader.Reserved
 import ArtaReader.Pattern
 import ArtaReader.LineStart
+import ArtaReader.Points
+import ArtaReader.Bounds
 import Lean.Meta.Coe
 
 /-!
@@ -23,7 +25,7 @@ type, a binder predicate, or nothing) or a noun phrase in scope (`arta_noun_bind
 joined by `and`, the next group's determiner repeated or not (`and every a : τ`); a comma ends the
 binders, as it ends `for all x ∈ S, φ`.
 
-What a group says of a name it binds (`Group.property`) is read once here, for every slot: nothing,
+What a group says of a name it binds (`Group.bound`) is read once here, for every slot: nothing,
 a type, `x ∈ S` (over a type `T`, `x : T`), `x > 0`, or the noun phrase's proposition, `v is a basis
 of V`; `such that p` is said of all the names together, after them.
 
@@ -179,18 +181,57 @@ def isStatementOpener (c : ParserContext) (s : ParserState) (pos : String.Pos.Ra
 def isBookCommandOpener (c : ParserContext) (s : ParserState) (pos : String.Pos.Raw) : Bool :=
   Layout.isCommandAt c s pos c.endPos
 
+/-- `p`, a form of a statement's sentence or a book's command, read to the end of its text: an error
+where `p` stops short of it. A space or comment after the last token is that token's. -/
+def toEndFn (isBookCommand : Bool) (p : ParserFn) : ParserFn := fun c s =>
+  let r := p c s
+  if r.hasError then r else
+  let r' := whitespace c r
+  if r'.pos < c.endPos then
+    let message := if isBookCommand then
+        Layout.joinedCommandMessage ((Layout.wordsAt c r' r'.pos).headD "command")
+      else "unexpected input before the end of the sentence"
+    r'.mkUnexpectedErrorAt message r'.pos
+  else if r'.pos > r.pos && r.stxStack.size > s.stxStack.size then
+    let trailing := c.substring (startPos := r.pos) (stopPos := r'.pos)
+    r'.popSyntax.pushSyntax (r.stxStack.back.addTrailing trailing)
+  else r'
+
+/-- The first command joined to the book's command `p` that begins at `s.pos`, in the text of `c`:
+where it begins, and its first word. The text before it reads as `p`; for a command with a slot of raw
+wording, `rawWording?` gives the parser of its words before the slot and the lengths its wording may
+have. -/
+def joinedCommandChecked? (c : ParserContext) (s : ParserState) (p : ParserFn)
+    (rawWording? :
+      Option (ParserFn × (ParserContext → Array (String.Pos.Raw × String) → Array Nat))) :
+    Except String (Option (String.Pos.Raw × String)) :=
+  match rawWording? with
+  | some (guardFn, candidateSplits) =>
+    let g := withResetCacheFn guardFn c s
+    if g.hasError then .ok none
+    else Layout.findJoinedCommandSplitsChecked c s g.pos c.endPos candidateSplits
+  | none =>
+    let skipTokens : List String :=
+      [",", ":", "=", "∈", "⊆", "and", "or", "such", "that", "be", "of", "by", "is", "proved", ")",
+        "]", "}", "⟩"]
+    Layout.findJoinedCommandChecked c s s.pos c.endPos fun c _ toks i =>
+      let (splitPos, tokText) := toks[i]!
+      if skipTokens.contains tokText then false else
+      let before := Layout.contextUpTo c splitPos
+      let r := withResetCacheFn p before s
+      !r.hasError && (whitespace before r).pos ≥ splitPos
+
 /-- Outer layout-boundary combinator for statement sentences and standalone book commands.
 Computes the layout stop via `Layout.boundedEndChecked` using the grammar's bound (for book
 commands, honoring any outer margin carried in `c.savedPos?` projected onto `start`'s line so
 wrapped joined suffixes parse at the original command's margin with exact source bytes; for
-`lineStartBoundary`, column 0; for statement/noted sentences, `Layout.lineMarginPos` so an inline
+`lineStartBoundary`, column 0; for statement sentences, `Layout.lineMarginPos` so an inline
 statement on a heading's line preserves the heading's margin while each later line keeps its own
-indentation), checks for a same-line two-sentence separator period, a joined standalone book
-command, or a final period (before any valid justification `:=` when `hasJustification` is set,
-preserving formula-internal `:=` such as `let`/`have`), runs `p` inside the bounded region with a
-reset parser cache, requires full consumption up to the layout stop, and resumes past trailing
-trivia. Bypasses layout bounds inside syntax quotations (`c.quotDepth > 0`). -/
-def statementSentenceFn (useLineStart hasJustification isBookCommand : Bool) (p : ParserFn)
+indentation), and reads `p` to that stop (`toEndFn`) with a reset parser cache. Whether it reads or
+not, it is refused at its first point that means something (`Points.refusal?`), or, a book's command,
+where another is joined to it (`joinedCommandChecked?`), whichever comes first. Bypasses layout
+bounds inside syntax quotations (`c.quotDepth > 0`). -/
+def statementSentenceFn (useLineStart isBookCommand : Bool) (p : ParserFn)
     (rawWording? :
       Option (ParserFn × (ParserContext → Array (String.Pos.Raw × String) → Array Nat)) := none) :
     ParserFn := fun c s =>
@@ -204,88 +245,50 @@ def statementSentenceFn (useLineStart hasJustification isBookCommand : Bool) (p 
         | some saved => Layout.marginPosOnLine c start (c.fileMap.toPosition saved).column
         | none => Layout.lineIndentPos c start
       else Layout.lineMarginPos c start
-    Layout.withSavedPosFn marginPos (fun cMargin s =>
-      match Layout.boundedEndChecked cMargin s start with
-      | .error msg => s.mkUnexpectedErrorAt msg start
-      | .ok stop =>
-        let cStop := Layout.contextUpTo cMargin stop
-        let runIn (bound : String.Pos.Raw) (fn : ParserFn) : ParserState :=
-          withResetCacheFn fn (Layout.contextUpTo cMargin bound) s
-        let authoredStopRes : Except String String.Pos.Raw :=
-          if hasJustification then
-            let prefixOk (cPre : ParserContext) (_ : ParserState) (prefixStop : String.Pos.Raw) :
-                Bool :=
-              let r := runIn prefixStop p
-              !r.hasError && (whitespace cPre r).pos ≥ prefixStop
-            match Layout.findJustificationChecked cStop s start stop prefixOk with
-            | .error msg => .error msg
-            | .ok (some (justPos, _)) => .ok justPos
-            | .ok none => .ok stop
-          else .ok stop
-        match authoredStopRes with
-        | .error msg => s.mkUnexpectedErrorAt msg start
-        | .ok authoredStop =>
-          let isOpener := if isBookCommand then isBookCommandOpener else isStatementOpener
-          match Layout.findSameLineDotCandidatesChecked cStop s start authoredStop isOpener with
-          | .error msg => s.mkUnexpectedErrorAt msg start
-          | .ok candidates =>
-            let sameLine? := candidates.findSome? fun dotPos =>
-              let r := runIn dotPos p
-              let codeEnd := (Layout.lastTokenEndChecked cStop s start dotPos).toOption.join.getD dotPos
-              if !r.hasError && r.pos ≥ codeEnd then some dotPos else none
-            if let some dotPos := sameLine? then
-              s.mkUnexpectedErrorAt Layout.sameLinePeriodMessage dotPos
-            else
-              let joinedErr? : Option ParserState :=
-                if isBookCommand then
-                  let joinedRes : Except String (Option (String.Pos.Raw × String)) :=
-                    match rawWording? with
-                    | some (guardFn, candidateSplits) =>
-                      let g := withResetCacheFn guardFn cStop s
-                      if g.hasError then .ok none
-                      else
-                        Layout.findJoinedCommandSplitsChecked cStop s g.pos stop candidateSplits
-                    | none =>
-                      let skipTokens : List String :=
-                        [",", ":", "=", "∈", "⊆", "and", "or", "such", "that", "be", "of", "by",
-                          "is", "proved", ")", "]", "}", "⟩"]
-                      Layout.findJoinedCommandChecked cStop s start stop
-                        (fun c' _ toks i =>
-                          let (splitPos, tokText) := toks[i]!
-                          if skipTokens.contains tokText then false
-                          else
-                            let r := runIn splitPos p
-                            !r.hasError &&
-                              (whitespace (Layout.contextUpTo c' splitPos) r).pos ≥ splitPos)
-                  match joinedRes with
-                  | .error msg => some (s.mkUnexpectedErrorAt msg start)
-                  | .ok (some (openerPos, openerWord)) =>
-                    some (s.mkUnexpectedErrorAt (Layout.joinedCommandMessage openerWord) openerPos)
-                  | .ok none => none
-                else none
-              match joinedErr? with
-              | some err => err
-              | none =>
-                match Layout.finalDotPosChecked cStop s start authoredStop with
-                | .error msg => s.mkUnexpectedErrorAt msg start
-                | .ok (some dotPos) => s.mkUnexpectedErrorAt Layout.finalPeriodMessage dotPos
-                | .ok none =>
-                  let r := runIn stop p
-                  if r.hasError then r else
-                  let r' := whitespace cStop r
-                  if r'.pos < stop then
-                    if isBookCommand then
-                      let opener := (Layout.wordsAt cStop r' r'.pos).headD "command"
-                      r'.mkUnexpectedErrorAt (Layout.joinedCommandMessage opener) r'.pos
-                    else
-                      r'.mkUnexpectedErrorAt "unexpected input before the end of the sentence" r'.pos
-                  else if r'.pos > r.pos && r.stxStack.size > s.stxStack.size then
-                    let trailing := cStop.substring (startPos := r.pos) (stopPos := r'.pos)
-                    r'.popSyntax.pushSyntax (r.stxStack.back.addTrailing trailing)
-                  else r') c s
+    Layout.withSavedPosFn marginPos (fun c s =>
+      let read := withResetCacheFn (toEndFn isBookCommand p)
+      let begins := if isBookCommand then isBookCommandOpener else isStatementOpener
+      let judged : Except String ParserState := do
+        let stop ← Layout.boundedEndChecked c s start
+        let c := Layout.contextUpTo c stop
+        match ← if isBookCommand then joinedCommandChecked? c s p rawWording? else pure none with
+        | some (joined, opener) =>
+          return match ← Points.refusal? read begins .statement c s joined none with
+            | some refusal => Points.refuse c s refusal
+            | none => s.mkUnexpectedErrorAt (Layout.joinedCommandMessage opener) joined
+        | none =>
+          let whole := read c s
+          let stx? := if whole.hasError then none
+            else some (mkNullNode (whole.stxStack.extract s.stxStack.size whole.stxStack.size))
+          return match ← Points.refusal? read begins .statement c s stop stx? with
+            | some refusal => Points.refuse c s refusal
+            | none => whole
+      match judged with
+      | .ok result => result
+      | .error msg => s.mkUnexpectedErrorAt msg start) c s
+
+/-- `p`, refused at the first number with a bare trailing point in what it read
+(`Layout.bareDecimal?`). It stands around the choice among a heading's bodies, for what is no
+sentence of theirs, as the item of a citation, `(cited: Source, Theorem 1.)`: a sentence has its own
+points judged (`statementSentenceFn`). -/
+def withoutBareDecimalFn (p : ParserFn) : ParserFn := fun c s =>
+  let r := p c s
+  if r.hasError || c.quotDepth > 0 then r else
+  match (r.stxStack.extract s.stxStack.size r.stxStack.size).findSome? Layout.bareDecimal? with
+  | some (number, written) => s.mkUnexpectedErrorAt (Layout.bareDecimalMessage written) number
+  | none => r
+
+/-- `p`, refused at a number with a bare trailing point (`withoutBareDecimalFn`). -/
+def withoutBareDecimal : Parser → Parser := withFn withoutBareDecimalFn
+
+@[combinator_formatter withoutBareDecimal] def withoutBareDecimal.formatter
+    (p : PrettyPrinter.Formatter) : PrettyPrinter.Formatter := p
+
+@[combinator_parenthesizer withoutBareDecimal] def withoutBareDecimal.parenthesizer
+    (p : PrettyPrinter.Parenthesizer) : PrettyPrinter.Parenthesizer := p
 
 /-- Enclose a statement sentence in its layout boundary (`statementSentenceFn`). -/
-def statementBoundary : Parser → Parser := withFn (statementSentenceFn false false false)
+def statementBoundary : Parser → Parser := withFn (statementSentenceFn false false)
 
 @[combinator_formatter statementBoundary] def statementBoundary.formatter
     (p : PrettyPrinter.Formatter) : PrettyPrinter.Formatter := p
@@ -293,17 +296,8 @@ def statementBoundary : Parser → Parser := withFn (statementSentenceFn false f
 @[combinator_parenthesizer statementBoundary] def statementBoundary.parenthesizer
     (p : PrettyPrinter.Parenthesizer) : PrettyPrinter.Parenthesizer := p
 
-/-- Enclose a noted-fact preamble sentence, checking authored text before its justification `:=`. -/
-def notedBoundary : Parser → Parser := withFn (statementSentenceFn false true false)
-
-@[combinator_formatter notedBoundary] def notedBoundary.formatter
-    (p : PrettyPrinter.Formatter) : PrettyPrinter.Formatter := p
-
-@[combinator_parenthesizer notedBoundary] def notedBoundary.parenthesizer
-    (p : PrettyPrinter.Parenthesizer) : PrettyPrinter.Parenthesizer := p
-
 /-- Enclose a `structureSentence` (`withLineStart`, column 0 stop) in its layout boundary. -/
-def lineStartBoundary : Parser → Parser := withFn (statementSentenceFn true false false)
+def lineStartBoundary : Parser → Parser := withFn (statementSentenceFn true false)
 
 @[combinator_formatter lineStartBoundary] def lineStartBoundary.formatter
     (p : PrettyPrinter.Formatter) : PrettyPrinter.Formatter := p
@@ -324,7 +318,7 @@ def guardedBookBoundary (guard : Parser) (p : Parser)
       if g.hasError then g.setPos s.pos
       else
         let rawWording? := rawSplits?.map (guard.fn, ·)
-        statementSentenceFn false false true p.fn rawWording? c s
+        statementSentenceFn false true p.fn rawWording? c s
   info := p.info
 
 @[combinator_formatter guardedBookBoundary] def guardedBookBoundary.formatter
@@ -349,7 +343,7 @@ def throughoutBoundary : Parser → Parser := withFn fun f c s =>
        nonReservedSymbol "suppose" <|> nonReservedSymbol "Suppose")
     let g := lookaheadFn guard.fn c s
     if g.hasError then g.setPos s.pos
-    else statementSentenceFn false false true f none c s
+    else statementSentenceFn false true f none c s
 
 @[combinator_formatter throughoutBoundary] def throughoutBoundary.formatter
     (p : PrettyPrinter.Formatter) : PrettyPrinter.Formatter := p
@@ -359,7 +353,6 @@ def throughoutBoundary : Parser → Parser := withFn fun f c s =>
 
 initialize
   register_parser_alias statementBoundary { stackSz? := none }
-  register_parser_alias notedBoundary { stackSz? := none }
   register_parser_alias lineStartBoundary { stackSz? := none }
   register_parser_alias throughoutBoundary { stackSz? := none }
 
@@ -423,6 +416,10 @@ syntax bindings := sepBy1(binding, ", ", listSep)
 (The separator's text is `,`, which only printing uses, so that no splice token `and*` is
 declared.) -/
 syntax rangeBindings := sepBy1(binding, ", ", &"and")
+
+/-- The bindings of a `rangeBindings` node (`x ∈ S and y ∈ T`). -/
+def rangeBindingsList (stx : Syntax) : Array Syntax :=
+  if stx.isOfKind ``rangeBindings && stx.getNumArgs > 0 then stx[0].getSepArgs else #[]
 
 /-- The names and the type or predicate of a `binding`. -/
 def bindingParts (binding : Syntax) : Array Ident × Option Syntax :=
@@ -528,10 +525,15 @@ structure Group where
   ref : Syntax
   deriving Inhabited
 
+/-- The relation atom of a binder predicate, `∈` in `∈ S`, if the predicate has one. -/
+def predRelationAtom? (pred : Syntax) : Option Syntax :=
+  if pred.getNumArgs == 2 && pred[0].isAtom then some pred[0] else none
+
 /-- The relation and the side of a binder predicate, `∈ S`. -/
 def predParts (pred : Syntax) : String × Term :=
-  if pred.getNumArgs == 2 && pred[0].isAtom then (pred[0].getAtomVal.trimAscii.toString, ⟨pred[1]⟩)
-  else ("", ⟨pred⟩)
+  match predRelationAtom? pred with
+  | some rel => (rel.getAtomVal.trimAscii.toString, ⟨pred[1]⟩)
+  | none => ("", ⟨pred⟩)
 
 /-- The group of a statement's binding (`Arta.Preamble.binding`). -/
 def bindingGroup (binding : Syntax) : Group :=
@@ -584,10 +586,16 @@ def groupsOf (stx : Syntax) : Array Group :=
       stx.getKind == `Arta.proofLetBinders then stx[0] else stx
   stx[0].getSepArgs.map groupOf
 
+/-- The condition body of a `suchThat` (`such that p`) or `letSuchThat` (`[be] such that p`) node. -/
+def suchThatBody? (stx : Syntax) : Option Syntax :=
+  if stx.isOfKind ``suchThat && stx.getNumArgs ≥ 3 then some stx[2]
+  else if stx.isOfKind ``letSuchThat && stx.getNumArgs ≥ 4 then some stx[3]
+  else none
+
 /-- What a `binders` or `letBinders` node says all its names satisfy together, `such that p`. -/
 def suchThat? (stx : Syntax) : Option Term :=
-  if stx.getKind == ``binders then stx[1].getOptional?.map fun st => ⟨st[2]⟩
-  else if stx.getKind == ``letBinders then stx[1].getOptional?.map fun st => ⟨st[3]⟩
+  if stx.getKind == ``binders || stx.getKind == ``letBinders then
+    stx[1].getOptional?.bind fun st => (suchThatBody? st).map (⟨·⟩)
   -- A proof's `Let` (`Arta.proofLetBinders`), its condition with what may follow it.
   else if stx.getKind == `Arta.proofLetBinders then
     if stx[1].getNumArgs == 0 then none else some ⟨stx[1][0][3]⟩
@@ -599,6 +607,72 @@ def Group.stated? (g : Group) : Option Syntax :=
   match g.domain with
   | .type _ => g.ref[1].getOptional?
   | .pred pred _ _ => some pred
+  | _ => none
+
+/-- The text of `stx` on one line, where the source has it. -/
+def written? (stx : Syntax) : Option String := do
+  let text ← stx.getSubstring? (withLeading := false) (withTrailing := false)
+  return " ".intercalate <| (text.toString.split Char.isWhitespace).toList.map (·.toString)
+    |>.filter (!·.isEmpty)
+
+/-- How a `Let` binds the name `x` of the group, in the text's words: `x ∈ ℝ`, `f : ℝ → ℝ`, `V be a
+vector space over F`, `a basis v of V`, or `x` alone. Of several names, a noun phrase is about no
+one. -/
+def Group.binds? (g : Group) (x : Ident) : Option String :=
+  match g.domain with
+  | .none => some x.getId.toString
+  | .type _ | .pred .. => do return s!"{x.getId} {← written? (← g.stated?)}"
+  | .noun .. => if g.names.size == 1 then written? g.ref else none
+
+/-- What the group says of its name `x`, in the text's words: `x ∈ ℝ`, `x > 0`, `f : ℝ → ℝ`, `V is a
+vector space over F`; none where it says nothing. -/
+def Group.says? (g : Group) (x : Ident) : Option String :=
+  match g.domain with
+  | .none => none
+  | .type _ | .pred .. => g.binds? x
+  | .noun .. =>
+    if g.names.size != 1 then none
+    else if g.ref.isOfKind nounBeKind then do return s!"{x.getId} is {← written? g.ref[2]}"
+    -- `a basis v of V`: its words before the name, then those after it.
+    else do
+      let before ← written? (mkNullNode (g.ref.getArgs.extract 0 4))
+      return s!"{x.getId} is {before}" ++ ((written? g.ref[5]).map (" " ++ ·)).getD ""
+
+/-- The names-list syntax node of a non-noun `Group` (`Preamble.binding`'s `sepBy1(bindingName)`). -/
+def Group.namesSyntax? (g : Group) : Option Syntax :=
+  if g.ref.isOfKind ``Preamble.binding && g.ref.getNumArgs > 0 then some g.ref[0] else none
+
+/-- The `Arta.Preamble.nameSep` comma separators between names of a non-noun `Group`. -/
+def Group.nameSeparators (g : Group) : Array Syntax :=
+  match g.namesSyntax? with
+  | some ns =>
+    let args := ns.getArgs
+    (List.range (args.size / 2)).toArray.map fun i => args[2 * i + 1]!
+  | none => #[]
+
+/-- Each binder name of a non-noun `Group` paired with its following `nameSep` comma (if any). -/
+def Group.nameItems? (g : Group) : Option (Array (Ident × Option Syntax)) := do
+  let ns ← g.namesSyntax?
+  let args := ns.getArgs
+  let n := (args.size + 1) / 2
+  if n == 0 then none
+  else
+    some <| (List.range n).toArray.map fun i =>
+      let item := args[2 * i]!
+      let ident : Ident := ⟨if item.isIdent then item else item[0]⟩
+      let sep? := args[2 * i + 1]?
+      (ident, sep?)
+
+/-- The `:` atom syntax of a typed `Group` (`x : τ`). -/
+def Group.typeColon? (g : Group) : Option Syntax :=
+  match g.domain with
+  | .type _ => g.stated?.bind fun tb => if tb.getNumArgs ≥ 2 then some tb[0] else none
+  | _ => none
+
+/-- The relation atom syntax and spelling of a predicate `Group` (`x ∈ S`, `x ≤ n`). -/
+def Group.predRelation? (g : Group) : Option (Syntax × String) :=
+  match g.domain with
+  | .pred pred rel _ => (predRelationAtom? pred).map (·, rel)
   | _ => none
 
 /-- Every name a binding binds, in order. -/
@@ -630,17 +704,19 @@ def nounProposition (constant : Name) (x : Term) (holes : Array Term) (ref : Syn
   | some arguments => ⟨Syntax.mkApp (mkCIdentFrom ref constant) (#[x] ++ arguments)⟩
   | none => ⟨Pattern.lostArguments ref "a noun phrase"⟩
 
-/-- What the group says of its name `x`, as a proposition, if anything: `x ∈ S` (or the binder
-predicate, `x > 0`), the noun phrase's `v is a basis of V`; nothing for a type or nothing. -/
+/-- What the group says of `x`, a variable already in scope, as a proposition, if anything: `x ∈ S`
+(or the binder predicate, `x > 0`), the noun phrase's `v is a basis of V`; nothing for a type or
+nothing. The brackets say that `x` is in scope (`Bounds.readPredicateBefore`). -/
 def Group.propertyTerm (g : Group) (x : Ident) : Option Term :=
   match g.domain with
   | .none | .type _ => none
-  | .pred pred _ _ => some (Unhygienic.run `(satisfies_binder_pred% $x $(⟨pred⟩)))
+  | .pred pred _ _ => some (Unhygienic.run `(satisfies_binder_pred% ($x) $(⟨pred⟩)))
   | .noun constant _ holes => some (nounProposition constant x holes g.ref)
 
-/-- The shared property syntax, in a macro reader. -/
-def Group.property (g : Group) (x : Ident) : MacroM (Option Term) :=
-  pure (g.propertyTerm x)
+/-- What the group says of its own name `x` (`Group.propertyTerm`), read before `x` is bound
+(`Bounds.beforeVariable`). -/
+def Group.bound (g : Group) (x : Ident) : Option Term :=
+  (g.propertyTerm (Bounds.hiddenIdent x)).map fun p => Bounds.beforeVariable x fun _ => p
 
 /-- The type the group gives its names, if it writes one: `x : τ`. -/
 def Group.type? (g : Group) : Option Term :=

@@ -414,12 +414,6 @@ private def candidatesAmong (expr : Expr) (phrases : Array Phrases.Phrase) :
       found := found.push { phrase, arguments, expected, wrapperInfo? := some info }
   return found
 
-/-- Info-tree contexts retain the local declarations but not the instance cache. Rebuild
-that cache as Lean does when introducing those declarations, preserving their order. -/
-private def withRecordedInstances {α : Type} (k : MetaM α) : MetaM α := do
-  let declarations := (← getLCtx).foldl (fun decls decl => decl :: decls) [] |>.reverse
-  Meta.withLocalInstances declarations k
-
 /-- A phrase the text should use for a predicate (or a colliding phrase noted for the engine
 list when `collision` is `true`), the namespace to open first if its scope is not open here,
 and any `open ns hiding id` clauses needed to clear colliding phrases from other namespaces. -/
@@ -433,7 +427,7 @@ structure Applicable where
 at this site. Its own constant wins over wrapper aliases. Non-propositions, partial
 applications, function types and unresolvable phrase collisions have none. -/
 def phraseForExpr? (expr : Expr) (openDecls : List OpenDecl) : MetaM (Option Phrases.Phrase) :=
-  withRecordedInstances do
+  Spelling.withRecordedInstances do
     for candidate in ← candidatesAmong expr (phrasesInForce (← getEnv) openDecls) do
       if let .ok _ ← checkPhraseAtSite expr candidate.phrase candidate.arguments
           candidate.expected candidate.wrapperInfo? openDecls none then
@@ -443,7 +437,7 @@ def phraseForExpr? (expr : Expr) (openDecls : List OpenDecl) : MetaM (Option Phr
 /-- The phrase for this predicate: one in force, else one scoped to a namespace the file has
 not opened, with that namespace. -/
 def applicablePhrase? (expr : Expr) (openDecls : List OpenDecl) : MetaM (Option Applicable) :=
-  withRecordedInstances do
+  Spelling.withRecordedInstances do
     let env ← getEnv
     let mut firstCollision? : Option Applicable := none
     for candidate in ← candidatesAmong expr (phrasesInForce env openDecls) do

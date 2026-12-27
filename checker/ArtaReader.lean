@@ -1,6 +1,7 @@
 import ArtaReader.DeclarationNames
 import ArtaReader.RealizeCases
 import ArtaReader.Layout
+import ArtaReader.Points
 import ArtaReader.Modes
 import ArtaReader.Notation
 import ArtaReader.CarrierEquality
@@ -10,6 +11,8 @@ import ArtaReader.Phase
 import ArtaReader.SkippedKernel
 import ArtaReader.Reserved
 import ArtaReader.Sentence
+import ArtaReader.Names
+import ArtaReader.Bounds
 import ArtaReader.Binders
 import ArtaReader.GeneralizedBinders
 import ArtaReader.Rules
@@ -37,6 +40,7 @@ import ArtaReader.StatementParts
 import ArtaReader.Theorems
 import ArtaReader.ChainLayout
 import ArtaReader.SpellingData
+import ArtaReader.ReadText
 import ArtaReader.AttributeTargets
 import ArtaReader.AsWritten
 import ArtaReader.LabelledLists

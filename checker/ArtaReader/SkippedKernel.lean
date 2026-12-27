@@ -34,6 +34,13 @@ def skippedKernelMessage : MessageData :=
 def refuseSkippedKernel {m : Type → Type} [Monad m] [MonadOptions m] [MonadError m] : m Unit := do
   if debug.skipKernelTC.get (← getOptions) then throwError skippedKernelMessage
 
+/-- `elaborator`, Lean's own of a declaration or of a `mutual` block, refused while the option is on. Every
+elaborator of this reader that hands one to Lean does it so: Lean asks the one that was imported last
+first, and none of the others once that one has elaborated it. -/
+def elabUnlessSkipped (elaborator : Command.CommandElab) : Command.CommandElab := fun stx => do
+  refuseSkippedKernel
+  elaborator stx
+
 /-- A declaration, or a `mutual` block, is not elaborated while the option is on; otherwise it is
 Lean's own. Incremental, as Lean's elaborators are, so that an edit does not elaborate every
 declaration again. -/

@@ -77,6 +77,76 @@ initialize transcriptionDecls : SimplePersistentEnvExtension Name NameSet ←
 
 /-! ## The scope of a module -/
 
+private unsafe def sameObjectUnsafe {α : Type} (a b : α) : Bool := ptrAddrUnsafe a == ptrAddrUnsafe b
+
+/-- Whether `a` and `b` are the same object in memory. -/
+@[implemented_by sameObjectUnsafe] private opaque sameObject {α : Type} (a b : α) : Bool
+
+/-- The `duplicateDeclarations` of the environment last asked about, by its header, which this
+retains so that its address is never reused: a process may read the scopes of several books in one
+environment. -/
+private initialize duplicatesCache : IO.Ref (Option (EnvironmentHeader × DuplicateDeclarations)) ←
+  IO.mkRef none
+
+/-- `duplicateDeclarations env`, computed once for each environment. -/
+private def duplicatesOf (env : Environment) : IO DuplicateDeclarations := do
+  if let some (header, found) := ← duplicatesCache.get then
+    if sameObject header env.header then return found
+  let found := duplicateDeclarations env
+  duplicatesCache.set (some (env.header, found))
+  return found
+
+/-- What the modules of a built book's load (`BookLoad`) register, read from those modules alone:
+an environment's own tables (`getState`) hold what every module it loaded registers,
+another root's too, so that another root could change the book's verdict. -/
+structure Loaded where
+  load : BookLoad
+  /-- What the modules declare above their `arta_book` (`setupDeclarations`), each with the module
+  that does, the first of them in the book's order. That need not be `moduleOf` the name: Lean lets
+  several modules declare one theorem, and another may come before. -/
+  setupDeclarations : NameMap Name
+  /-- The global instances they declare (`Meta.isInstanceCore`). -/
+  instances : NameSet
+  /-- The classes they declare (`Lean.isClass`). -/
+  classes : NameSet
+  /-- The classes they record as cited results (`Cited.isCitedClass`). -/
+  citedClasses : NameSet
+  /-- The adoption equations they record (`Identification.adoptionFor?`). -/
+  adoptions : NameMap Identification.Adoption
+
+/-- What the modules of `load` register in `env`. -/
+def Loaded.of (env : Environment) (load : BookLoad) : Loaded :=
+  let empty : Loaded := {
+    load
+    setupDeclarations := {}
+    instances := {}
+    classes := {}
+    citedClasses := {}
+    adoptions := {} }
+  let moduleNames := env.header.moduleNames
+  load.order.foldl (init := empty) fun loaded index =>
+    let module : ModuleIdx := index
+    let setup := (Arta.Prerequisites.setupDeclarations.getModuleEntries env module).foldl
+      (init := loaded.setupDeclarations) fun found name =>
+        if found.contains name then found else found.insert name moduleNames[index]!
+    let instances := (instanceExtension.ext.getModuleEntries env module).foldl
+      (init := loaded.instances) fun found entry =>
+        match entry with
+        | .global inst => match inst.globalName? with
+          | some name => found.insert name
+          | none => found
+        | .scoped .. => found
+    let classes := (classExtension.getModuleEntries env module).foldl
+      (fun found entry => found.insert entry.name) loaded.classes
+    let citedClasses := (Cited.extension.getModuleEntries env module).foldl
+      (init := loaded.citedClasses) fun found entry =>
+        match entry with
+        | .cited cls _ => found.insert cls
+        | _ => found
+    let adoptions := (Identification.adoptionEquations.getModuleEntries env module).foldl
+      (fun found adoption => found.insert adoption.declaration adoption) loaded.adoptions
+    { loaded with setupDeclarations := setup, instances, classes, citedClasses, adoptions }
+
 /-- What deciding the scope of a module reads from the environment, read once for a whole check
 (`Environment.header` is slow to reach, about 0.1 ms an access, and a check judges thousands of
 constants). -/
@@ -90,46 +160,145 @@ structure Scope where
   /-- Whether the module is a book, so that its proofs are judged at all. -/
   isBook : Bool
   moduleNames : Array Name
-  /-- The modules it imports, directly or not, by index; `none`: every module of `env`. -/
-  closure? : Option (Std.HashSet Nat)
+  /-- For a built book, the modules its own check loads, in its order, and what they register;
+  `none` for the module being elaborated, whose environment is its own load. -/
+  loaded? : Option Loaded
   /-- ArtaReader's own modules (`artaModules`). -/
   arta : NameSet
   /-- The recorded books and chunks the module imports, and itself. -/
   libraries : NameMap LibraryKind
-  /-- The libraries the module transcribes. -/
+  /-- External chunks imported by this module (excluding itself), in name order. -/
+  externalChunks : Array Name
+  /-- The libraries the module explicitly transcribes (`arta_book transcribing L`), kept narrow
+  for ordinary scope admission. -/
   transcribed : Array Name
-  /-- The theories the chunks it imports declare. -/
+  /-- Combined explicit `transcribing` targets and `@[transcribes]` tagged library roots, used
+  exclusively for overlapping-chunk refusal. -/
+  overlapTargets : Array Name
+  /-- Imported external chunks whose module root overlaps a library transcribed by this book. -/
+  overlappingChunks : Array OverlappingChunk
+  /-- `@[transcribes]` `(target, decl)` pairs whose target cannot be resolved in the book's
+  loaded modules: requires rebuilding the book. -/
+  unresolvedTranscriptionTargets : Array (Name × Name)
+  /-- The theories the shipped Almanac chunks it imports declare. -/
   theories : Array Theory
   /-- Each constant a theory names, with the theory's index. -/
   theoryConstants : NameMap Nat
-  /-- The plumbing the chunks it imports register. -/
+  /-- The plumbing the chunks (shipped or external) it imports register. -/
   plumbing : Array Plumbing
   /-- Each constant registered by name, with its registration's index. -/
   plumbingNames : NameMap Nat
-  /-- The constants registered as sources (`arta_plumbing … sources`), from whose values a
-  proof may be taken. -/
-  sourceNames : NameSet
+  /-- Each named plumbing constant that a non-book module imported by the judged module registers
+  as a global or scoped instance, with its registration's index. -/
+  plumbingInstances : NameMap Nat
+  /-- Each constant registered as a source (`arta_plumbing … sources`), with its registration's
+  index in `plumbing`, preferring shipped Almanac chunks over external chunks regardless of
+  import order. -/
+  sourceNames : NameMap Nat
   /-- Each class a pattern names, with its registration's index. -/
   patternClasses : NameMap Nat
   /-- The book's transcriptions. -/
   transcriptions : NameSet
 
-/-- Whether the module `index` is among those the judged module imports. -/
+/-- Whether the module `index` is among those the judged module imports or assumes. -/
 def Scope.imports (scope : Scope) (index : Nat) : Bool :=
-  scope.closure?.map (·.contains index) |>.getD true
+  scope.loaded?.all fun loaded => loaded.load.contains index && scope.moduleIndex? != some index
+
+/-- The module, by index, that declares `name` for the judged module: the first in its load that
+declares it (`ownerIn`); `none` for the module being elaborated's own declarations. -/
+def Scope.ownerIndex? (scope : Scope) (name : Name) : Option Nat :=
+  ownerIn scope.env (scope.loaded?.map (·.load)) name
+
+/-- The declaration of `name` the judged module's load holds (`BookLoad.find?`). -/
+def Scope.find? (scope : Scope) (name : Name) : Option ConstantInfo :=
+  match scope.loaded? with
+  | some loaded => loaded.load.find? scope.env name
+  | none => scope.env.find? name
 
 /-- The module that declares `name`: an imported one's, or the module being elaborated. -/
 def Scope.moduleOf (scope : Scope) (name : Name) : Name :=
-  match scope.env.getModuleIdxFor? name with
-  | some index => scope.moduleNames[index.toNat]!
+  match scope.ownerIndex? name with
+  | some index => scope.moduleNames[index]!
   | none => scope.env.mainModule
 
 /-- Whether `name` is declared in the judged module. -/
 def Scope.isOwn (scope : Scope) (name : Name) : Bool :=
-  match scope.env.getModuleIdxFor? name, scope.moduleIndex? with
+  match scope.ownerIndex? name, scope.moduleIndex? with
   | none, none => true
-  | some index, some own => index.toNat == own
+  | some index, some own => index == own
   | _, _ => false
+
+/-- Whether `name` is an instance for the judged module: one its load declares, or one of the
+scope's environment, never the ambient one, which a retained scope may predate. -/
+def Scope.isInstance (scope : Scope) (name : Name) : Bool :=
+  match scope.loaded? with
+  | some loaded => loaded.instances.contains name
+  | none => Meta.isInstanceCore scope.env name
+
+/-- Whether `name` is a class for the judged module. -/
+def Scope.isClass (scope : Scope) (name : Name) : Bool :=
+  match scope.loaded? with
+  | some loaded => loaded.classes.contains name
+  | none => Lean.isClass scope.env name
+
+/-- Whether the class `cls` states a cited result for the judged module. -/
+def Scope.isCitedClass (scope : Scope) (cls : Name) : Bool :=
+  match scope.loaded? with
+  | some loaded => loaded.citedClasses.contains cls
+  | none => Cited.isCitedClass scope.env cls
+
+/-- The module that declares `name` above its `arta_book`, if one does: `name` is then setup for the
+judged module. If several do, it is the first in the order that the judged module loads them. -/
+def Scope.setupModule? (scope : Scope) (name : Name) : Option Name :=
+  match scope.loaded? with
+  | some loaded => loaded.setupDeclarations.find? name
+  | none => do
+    guard <| (setupDeclarations.getState scope.env).contains name
+    let imported := (Array.range scope.moduleNames.size).find? fun index =>
+      (setupDeclarations.getModuleEntries scope.env (show ModuleIdx from index)).contains name
+    return (imported.bind (scope.moduleNames[·]?)).getD scope.env.mainModule
+
+/-- The adoption whose equation `name` is, for the judged module. -/
+def Scope.adoptionFor? (scope : Scope) (name : Name) : Option Identification.Adoption :=
+  match scope.loaded? with
+  | some loaded => loaded.adoptions.find? name
+  | none => Identification.adoptionFor? scope.env name
+
+/-- The named plumbing constants that the judged module's non-book imports register as global or
+scoped instances, each with its plumbing registration's index. Reading per-module entries from the
+scope's import closure keeps instance status independent of unrelated roots in `env`, prevents
+books from promoting non-instance theorems into plumbing instances, and preserves scoped instances
+after their namespace closes or across reimports. -/
+private def importedPlumbingInstances (env : Environment) (imports : Nat → Bool)
+    (libraries : NameMap LibraryKind) (plumbingNames : NameMap Nat) : NameMap Nat := Id.run do
+  if plumbingNames.isEmpty then return {}
+  let mut found : NameMap Nat := {}
+  for (moduleName, index) in env.header.moduleNames.zipIdx do
+    unless imports index && libraries.get? moduleName != some .book do continue
+    for entry in instanceExtension.ext.getModuleEntries env (show ModuleIdx from index) do
+      let inst := match entry with
+        | .global value => value
+        | .scoped _ value => value
+      if let some name := inst.globalName? then
+        if let some i := plumbingNames.find? name then
+          found := found.insert name i
+  return found
+
+/-- The classes named by `plumbing`'s class patterns, each with its registration's index.
+Computed on each call (never cached in `scopeCache`) because `patternClasses` runs `whnfR` in
+`MetaM`, which depends on caller Lean options (such as `backward.whnf.reducibleClassField`) and
+`Meta.Context` callbacks (such as `withCanUnfoldPred`). A built book's classes are those its own
+load declares, in its modules. -/
+private def plumbingPatternClasses (env : Environment) (loaded? : Option Loaded)
+    (plumbing : Array Plumbing) : MetaM (NameMap Nat) := do
+  let mut classOwners : NameMap Nat := {}
+  for (entry, i) in plumbing.zipIdx do
+    if let .classes modules _ := entry.rule then
+      let (classes, _) ← withConfig (fun _ => {}) <| match loaded? with
+        | some loaded => patternClassesIn env loaded.load.order loaded.classes.contains modules
+        | none => patternClasses modules
+      classOwners := classes.foldl (fun map c => map.insert c i) classOwners
+  return classOwners
 
 /-- The scope of the module `module` of `env`: `index` is its index if it is imported, `none` if it
 is the module being elaborated. `assumed` are modules treated as imported too, with their own
@@ -140,66 +309,167 @@ def scopeIn (env : Environment) (index? : Option Nat) (assumed : Array Name := #
   let module := match index? with
     | some index => moduleNames[index]!
     | none => env.mainModule
-  let closure? := index?.map fun index =>
-    let byName := moduleIndices env
-    assumed.foldl (init := importClosure env byName index) fun closure m =>
-      match byName.get? m with
-      | some i => (importClosure env byName i).fold (·.insert ·) (closure.insert i)
-      | none => closure
-  let imports (i : Nat) := closure?.map (·.contains i) |>.getD true
   let byName := moduleIndices env
-  let importsModule (m : Name) : Bool :=
-    m == module || (byName.get? m).any imports
-  let libraries := (libraries.getState env).foldl (init := {}) fun map m kind =>
-    if importsModule m then map.insert m kind else map
+  -- A built book is judged in what its own check loads, in that check's order, whatever else
+  -- `env` holds; the module being elaborated has no other environment.
+  let loaded? ← match index? with
+    | some index => do
+      let load := BookLoad.of env byName index (assumed.filterMap (byName.get? ·))
+        (← duplicatesOf env)
+      pure (some (Loaded.of env load))
+    | none => pure none
+  let imports (i : Nat) := loaded?.all fun loaded => loaded.load.contains i && index? != some i
+  let mut libraries : NameMap LibraryKind := {}
+  for (m, i) in moduleNames.zipIdx do
+    if m == module || imports i then
+      if let some kind := verifiedImportedLibraryAt env i then
+        libraries := libraries.insert m kind
+  if index?.isNone then
+    for (m, kind) in (Arta.Prerequisites.libraries.getEntries env).reverse do
+      if m == module || (byName.get? m).any imports then
+        libraries := libraries.insert m kind
   let isBook := libraries.get? module == some .book
-  let transcribed := (transcribedLibraries.getState env).getD module #[]
-  -- Only chunks register theories and plumbing; a book honours those of the chunks it imports.
-  let fromImportedChunk (chunk : Name) : Bool :=
-    chunk != module && libraries.get? chunk == some .chunk
-  let theories := (theoryExtension.getState env).filter (fromImportedChunk ·.chunk)
+  let externalChunks := (libraries.foldl (init := (#[] : Array Name)) fun found m kind =>
+    if m != module && kind == .externalChunk then found.push m else found).qsort Name.lt
+  let transcribed : Array Name := match index? with
+    | some idx =>
+      (transcribedLibraries.getModuleEntries env (show ModuleIdx from idx)).foldl (init := #[])
+        fun found (claimed, lib) => if claimed == module then found.push lib else found
+    | none =>
+      (transcribedLibraries.getEntries env).reverse.foldl (init := #[])
+        fun found (claimed, lib) => if claimed == module then found.push lib else found
+  let tagPairs : Array (Name × Name) := match index? with
+    | some idx =>
+      Arta.Transcription.extension.getModuleEntries env (show ModuleIdx from idx)
+    | none =>
+      (Arta.Transcription.extension.getEntries env).reverse.toArray ++
+        Arta.Transcription.failedOverlapTagPairs.getState env
+  let tagResolution := tagOverlapRoots env tagPairs (loaded?.map (·.load))
+  let overlapTargets := tagResolution.roots.foldl (init := transcribed) fun targets root =>
+    if targets.any (·.getRoot == root.getRoot) then targets else targets.push root
+  let overlappingChunks := overlappingExternalChunks libraries module overlapTargets
+  let unresolvedTranscriptionTargets := tagResolution.unresolved
+  -- Only verified shipped Almanac chunks declare theories; both shipped and external chunks
+  -- register plumbing. Read per-module entries and verify each entry's owning chunk equals the
+  -- module's header name. A later registration of a constant takes an earlier one's place,
+  -- so the modules are read in the order the book's own check loads them.
+  let order : Array Nat := match loaded? with
+    | some loaded => loaded.load.order
+    | none => Array.range moduleNames.size
+  let mut theories : Array Theory := #[]
+  let mut plumbing : Array Plumbing := #[]
+  for i in order do
+    let m := moduleNames[i]!
+    unless imports i && m != module do continue
+    let modIdx : ModuleIdx := i
+    if libraries.get? m == some .chunk && mayBeShippedChunk m then
+      for theory in theoryExtension.getModuleEntries env modIdx do
+        if theory.chunk == m then
+          theories := theories.push theory
+    if (libraries.get? m).any (·.isChunk) then
+      for entry in plumbingExtension.getModuleEntries env modIdx do
+        if entry.chunk == m then
+          plumbing := plumbing.push entry
   let theoryConstants := theories.zipIdx.foldl (init := {}) fun map (theory, i) =>
     theory.constants.foldl (fun map c => map.insert c i) map
-  let plumbing := (plumbingExtension.getState env).filter (fromImportedChunk ·.chunk)
   let mut plumbingNames : NameMap Nat := {}
-  let mut sourceNames : NameSet := {}
-  let mut classOwners : NameMap Nat := {}
+  let mut sourceNames : NameMap Nat := {}
   for (entry, i) in plumbing.zipIdx do
+    let isExternal := libraries.get? entry.chunk == some .externalChunk
+    let insertPreferShipped (map : NameMap Nat) (c : Name) : NameMap Nat :=
+      match map.find? c with
+      | some prev =>
+        -- A shipped Almanac chunk's registration takes precedence over an external chunk's
+        -- regardless of import order.
+        if isExternal && libraries.get? plumbing[prev]!.chunk == some .chunk then map
+        else map.insert c i
+      | none => map.insert c i
     match entry.rule with
-    | .names constants => plumbingNames := constants.foldl (fun map c => map.insert c i) plumbingNames
+    | .names constants => plumbingNames := constants.foldl insertPreferShipped plumbingNames
     | .sources constants =>
-      plumbingNames := constants.foldl (fun map c => map.insert c i) plumbingNames
-      sourceNames := constants.foldl NameSet.insert sourceNames
-    | .classes modules _ =>
-      let (classes, _) ← patternClasses modules
-      classOwners := classes.foldl (fun map c => map.insert c i) classOwners
-  let transcriptions := (transcriptionDecls.getState env).foldl (init := {}) fun set decl =>
-    let own := match env.getModuleIdxFor? decl, index? with
-      | none, none => true
-      | some i, some j => i.toNat == j
-      | _, _ => false
-    if own then set.insert decl else set
-  return { env, module, moduleIndex? := index?, isBook, moduleNames, closure?,
-           arta := artaModules env, libraries, transcribed, theories, theoryConstants,
-           plumbing, plumbingNames, sourceNames, patternClasses := classOwners, transcriptions }
+      plumbingNames := constants.foldl insertPreferShipped plumbingNames
+      sourceNames := constants.foldl insertPreferShipped sourceNames
+    | .classes _ _ => pure ()
+  let classOwners ← plumbingPatternClasses env loaded? plumbing
+  let plumbingInstances := importedPlumbingInstances env imports libraries plumbingNames
+  -- The module's own `@[transcribes]` declarations, as its load records them.
+  let transcriptions : NameSet := match loaded?, index? with
+    | some loaded, some index => loaded.load.order.foldl (init := {}) fun set i =>
+      (transcriptionDecls.getModuleEntries env (show ModuleIdx from i)).foldl (init := set)
+        fun set decl => if loaded.load.owner? env decl == some index then set.insert decl else set
+    | _, _ => (transcriptionDecls.getState env).foldl (init := {}) fun set decl =>
+      if (env.getModuleIdxFor? decl).isNone then set.insert decl else set
+  -- ArtaReader's own modules are those of the `ArtaReader` the module loads, if it loads it.
+  let arta := match loaded? with
+    | some loaded => if (byName.get? `ArtaReader).any loaded.load.contains then artaModules env
+      else {}
+    | none => artaModules env
+  return { env, module, moduleIndex? := index?, isBook, moduleNames, loaded?, arta, libraries,
+           externalChunks, transcribed, overlapTargets, overlappingChunks,
+           unresolvedTranscriptionTargets, theories, theoryConstants, plumbing, plumbingNames,
+           plumbingInstances, sourceNames, patternClasses := classOwners, transcriptions }
 
-/-- The scope cache: the scope of the module being elaborated, by what it depends on. -/
-private initialize scopeCache : IO.Ref (Option ((Name × Nat × Nat × Nat × Nat × Option LibraryKind) × Scope)) ←
+/-- What the cached static `Scope` tables of the module being elaborated depend on. Retaining each
+value in `scopeCache` keeps its heap identity live (preventing address reuse and in-place
+mutation), so `sameObject` matches only identical immutable objects: `header` pins `module`
+(`mainModule`), `moduleNames` in order, and `moduleData` (hence `arta`); `importedInstances` (read
+from `env.setExporting false` to match `getModuleEntries` at `level := .exported`) pins the
+per-module instance entries read by `importedPlumbingInstances`; and `isExporting`, `libraries`,
+`transcribed`, `theories`, and `plumbing` pin every mutable extension read by the cached fields of
+`scopeIn env none`. None of these fields reads Lean options or caller `CoreM`/`MetaM` state.
+`env`, `patternClasses`, and `transcriptions` are computed afresh on every call. -/
+private structure ScopeKey where
+  header : EnvironmentHeader
+  importedInstances : Array (Array (ScopedEnvExtension.Entry Meta.InstanceEntry))
+  isExporting : Bool
+  libraries : NameMap LibraryKind
+  transcribed : NameMap (Array Name)
+  transcriptionPairs : Arta.Transcription.Transcriptions
+  failedOverlapTags : Array (Name × Name)
+  theories : Array Theory
+  plumbing : Array Plumbing
+
+private def ScopeKey.ofEnv (env : Environment) : ScopeKey := {
+  header := env.header
+  importedInstances := (instanceExtension.ext.toEnvExtension.getState (env.setExporting false)).importedEntries
+  isExporting := env.isExporting
+  libraries := Arta.Prerequisites.libraries.getState env
+  transcribed := transcribedLibraries.getState env
+  transcriptionPairs := Arta.Transcription.extension.getState env
+  failedOverlapTags := Arta.Transcription.failedOverlapTagPairs.getState env
+  theories := theoryExtension.getState env
+  plumbing := plumbingExtension.getState env
+}
+
+private def ScopeKey.matches (a b : ScopeKey) : Bool :=
+  a.isExporting == b.isExporting &&
+  sameObject a.header b.header &&
+  sameObject a.importedInstances b.importedInstances &&
+  sameObject a.libraries b.libraries &&
+  sameObject a.transcribed b.transcribed &&
+  sameObject a.transcriptionPairs b.transcriptionPairs &&
+  sameObject a.failedOverlapTags b.failedOverlapTags &&
+  sameObject a.theories b.theories &&
+  sameObject a.plumbing b.plumbing
+
+/-- The scope cache: the static scope tables of the module being elaborated, by what they depend on. -/
+private initialize scopeCache : IO.Ref (Option (ScopeKey × Scope)) ←
   IO.mkRef none
 
 /-- The scope of the module being elaborated. -/
 def scope : MetaM Scope := do
   let env ← getEnv
-  let key := (env.mainModule, env.header.moduleNames.size, (libraries.getState env).size,
-    (theoryExtension.getState env).size, (plumbingExtension.getState env).size, libraryKindOf env)
+  let key := ScopeKey.ofEnv env
   if let some (cached, found) := ← scopeCache.get then
-    if cached == key then
-      -- The transcriptions grow as the module is elaborated; read them afresh.
+    if cached.matches key then
+      -- The transcriptions grow as the module is elaborated, and class patterns depend on caller
+      -- options and `Meta.Context` callbacks; compute both afresh through the shared path.
       let transcriptions := (transcriptionDecls.getState env).foldl (init := {}) fun set decl =>
         if (env.getModuleIdxFor? decl).isNone then set.insert decl else set
-      return { found with env, transcriptions }
+      let patternClasses ← plumbingPatternClasses env none found.plumbing
+      return { found with env, patternClasses, transcriptions }
   let found ← scopeIn env none
-  scopeCache.set (some (key, found))
+  scopeCache.set (some (key, { found with patternClasses := {} }))
   return found
 
 /-- The class of an instance's type `∀ xs, C as`, if it has one. -/
@@ -273,6 +543,32 @@ def isPropInductive (ind : Name) : MetaM Bool := do
   let some info := (← getEnv).find? ind | return false
   forallTelescopeReducing info.type fun _ body => return body.isProp
 
+/-- Whether the declaration `info` proves a result: its type is a proposition, whatever its keyword,
+`theorem`, `def`, `abbrev` or `instance`, and its value holds a proof. A constructor given only data, as an
+instance of a class without fields, `⟨⟩` (`Arta.Standing.Scalars`), has no step to hide. Nor has a structure's
+propositional field: it is a law that the structure assumes, and what proves it is the value that the field is
+taken of. -/
+def provesResult (info : ConstantInfo) : MetaM Bool := do
+  if (← getEnv).isProjectionFn info.name then return false
+  let some value := info.value? (allowOpaque := true) | return false
+  unless ← isProp info.type do return false
+  lambdaTelescope value fun _ body => do
+    let .const head _ := body.getAppFn | return true
+    unless (← getEnv).find? head matches some (.ctorInfo _) do return true
+    body.getAppArgs.anyM isProof
+
+/-- Whether the value of the data `info` holds a proof of its own, and not only what its arguments
+bring. A type holds none: what a formula in it needs is a part of what the formula says. -/
+def holdsProof (info : ConstantInfo) : MetaM Bool := do
+  let some value := info.value? (allowOpaque := true) | return false
+  let found ← IO.mkRef false
+  forEachExpr' value fun e => do
+    if (← found.get) || e.isSort || e.isForall then return false
+    unless ← isProof e do return true
+    unless e.getAppFn.isFVar do found.set true
+    return false
+  found.get
+
 /-- The kind of an eliminator of the inductive `ind`: a proof if `ind` is a proposition, an
 eliminator if its values hold proofs, otherwise a notion. -/
 def eliminatorKind (ind : Name) : MetaM Kind := do
@@ -280,44 +576,57 @@ def eliminatorKind (ind : Name) : MetaM Kind := do
   if ← carriesProofs ind then return .eliminator ind
   return .notion
 
+/-- The kind of the constant `name` (§3.3) when it is declared by `info?`; `none` when nothing
+declares it. -/
+def kindOfDeclaration (env : Environment) (name : Name) (info? : Option ConstantInfo) :
+    MetaM Kind := do
+  let some info := info? | return .notion
+  match info with
+  | .axiomInfo _ =>
+    if name == ``sorryAx then return .admitted
+    if Cited.standardAxioms.contains name then return .standardAxiom
+    return .nonstandardAxiom
+  | .inductInfo _ => return .typeFormer
+  | .recInfo r => eliminatorKind r.getMajorInduct
+  | .ctorInfo _ =>
+    conclusionOf info.type fun body => do return if ← isProp body then .proof else .notion
+  | _ =>
+    if isAuxRecursor env name || isNoConfusion env name then
+      if let some (.inductInfo _) := env.find? name.getPrefix then
+        return ← eliminatorKind name.getPrefix
+    if let some structure_ := env.getProjectionStructureName? name then
+      let proof ← conclusionOf info.type fun body => isProp body
+      if proof then return .proof
+      -- A projection onto a decision procedure decides a proposition: judged by name.
+      let decides ← conclusionOf info.type fun body => do
+        return (← whnf body).getAppFn.constName? == some ``Decidable
+      if decides then return .proofData
+      return ← eliminatorKind structure_
+    conclusionOf info.type fun body => do
+      if ← isProp body then return .proof
+      if (← whnf body).isSort then return .typeFormer
+      if ← valueCarriesProofs info.type then return .proofData
+      return .notion
+
 /-- The kind of the constant `name` (§3.3). -/
 def kindOf (name : Name) : MetaM Kind := do
   let env ← getEnv
   let imported := (env.getModuleIdxFor? name).isSome
   if imported then
     if let some kind := (← kindCache.get).find? name then return kind
-  let kind ← compute env
+  let kind ← kindOfDeclaration env name (env.find? name)
   if imported then kindCache.modify (·.insert name kind)
   return kind
-where
-  compute (env : Environment) : MetaM Kind := do
-    let some info := env.find? name | return .notion
-    match info with
-    | .axiomInfo _ =>
-      if name == ``sorryAx then return .admitted
-      if Cited.standardAxioms.contains name then return .standardAxiom
-      return .nonstandardAxiom
-    | .inductInfo _ => return .typeFormer
-    | .recInfo r => eliminatorKind r.getMajorInduct
-    | .ctorInfo _ =>
-      conclusionOf info.type fun body => do return if ← isProp body then .proof else .notion
-    | _ =>
-      if isAuxRecursor env name || isNoConfusion env name then
-        if let some (.inductInfo _) := env.find? name.getPrefix then
-          return ← eliminatorKind name.getPrefix
-      if let some structure_ := env.getProjectionStructureName? name then
-        let proof ← conclusionOf info.type fun body => isProp body
-        if proof then return .proof
-        -- A projection onto a decision procedure decides a proposition: judged by name.
-        let decides ← conclusionOf info.type fun body => do
-          return (← whnf body).getAppFn.constName? == some ``Decidable
-        if decides then return .proofData
-        return ← eliminatorKind structure_
-      conclusionOf info.type fun body => do
-        if ← isProp body then return .proof
-        if (← whnf body).isSort then return .typeFormer
-        if ← valueCarriesProofs info.type then return .proofData
-        return .notion
+
+/-- The kind of the constant `name` for the judged module (§3.3): of the declaration its load holds
+(`Scope.find?`). Only a name that several modules declare, a theorem or an axiom of one statement,
+can have another kind in another load; its kind is never cached. -/
+def Scope.kindOf (scope : Scope) (name : Name) : MetaM Kind := do
+  let some loaded := scope.loaded? | Arta.Prerequisites.kindOf name
+  let info? := loaded.load.find? scope.env name
+  if info?.isNone || loaded.load.duplicates.contains name then
+    return ← kindOfDeclaration scope.env name info?
+  Arta.Prerequisites.kindOf name
 
 /-! ## Generated declarations -/
 
@@ -338,15 +647,42 @@ lemma, a functional induction or cases principle, a congruence theorem or a matc
 (Lean's reserved names), or a type's recursor, injectivity or size lemma. These state what their
 definition or type means and inherit its scope (§3.2). An auxiliary proof inside a definition,
 `f.proof_1`, is not one: it is looked through to what it uses. A reserved name or structural
-suffix with a source range of its own is authored and never inherits its base's admission. -/
-def generatedBase? (env : Environment) (name : Name) : Option Name :=
+suffix with a source range of its own is authored and never inherits its base's admission.
+`contains` and `find?` read declarations, `range?` source ranges (`Scope.generatedBase?`). -/
+def generatedBaseIn? (env : Environment) (contains : Name → Bool)
+    (find? : Name → Option ConstantInfo) (range? : Name → Option DeclarationRanges)
+    (name : Name) : Option Name :=
   match name with
   | .str base suffix =>
     let structural := structuralSuffixes.contains suffix &&
-      (env.find? base).any fun info => info.isInductive || info.isCtor
-    if env.contains base && (structural || isReservedName env name) &&
-        (sourceRange? env name).isNone then some base else none
+      (find? base).any fun info => info.isInductive || info.isCtor
+    if contains base && (structural || isReservedName env name) &&
+        (range? name).isNone then some base else none
   | _ => none
+
+/-- What `name` is generated from in `env` (`generatedBaseIn?`). -/
+def generatedBase? (env : Environment) (name : Name) : Option Name :=
+  generatedBaseIn? env (env.contains ·) (env.find? ·) (sourceRange? env) name
+
+/-- The source ranges of `name` for the judged module: those its owner records
+(`Scope.ownerIndex?`). `declRangeExt.find?` reads those of the first loaded module that declares
+the name (`MapDeclarationExtension.find?`, `Lean/EnvExtension.lean:192–199`), which may be another
+root's. -/
+def Scope.rangesOf? (scope : Scope) (name : Name) : Option DeclarationRanges :=
+  match scope.loaded? with
+  | none => sourceRange? scope.env name
+  | some _ => do
+    let owner ← scope.ownerIndex? name
+    let ranges (level : OLeanLevel) : Option DeclarationRanges :=
+      ((declRangeExt.getModuleEntries (level := level) scope.env owner).binSearch
+        (name, default) fun a b => Name.quickLt a.1 b.1).map (·.2)
+    ranges .exported <|> ranges .server
+
+/-- What `name` is generated from for the judged module: its base is one its load declares. -/
+def Scope.generatedBase? (scope : Scope) (name : Name) : Option Name :=
+  match scope.loaded? with
+  | none => Arta.Prerequisites.generatedBase? scope.env name
+  | some _ => generatedBaseIn? scope.env (scope.find? · |>.isSome) scope.find? scope.rangesOf? name
 
 /-! ## Admission -/
 
@@ -389,9 +725,12 @@ inductive Reason where
   | procedureLemma (theory : Nat)
   /-- A procedure no imported chunk declares, written in the justification. -/
   | procedure (name : Name)
-  /-- A theorem its module declares above its first `arta_book`: setup, never a result of the
-  book (D2(a)). -/
+  /-- What proves a result above the first `arta_book` of `module`, whatever its keyword: setup, never
+  a result of the book (D2(a)). -/
   | setup (module : Name)
+  /-- A declaration from an external chunk whose module root overlaps a library transcribed by
+  this book. -/
+  | overlappingChunk (chunk libraryRoot : Name)
   deriving Inhabited, BEq, Repr
 
 /-- Why `reason` refuses a constant, in a word or two, for tests and traces. -/
@@ -404,6 +743,7 @@ def Reason.describe : Reason → String
   | .procedureLemma _ => "a procedure's lemma named by hand"
   | .procedure name => s!"the procedure {name}, undeclared"
   | .setup module => s!"setup above {module}'s arta_book"
+  | .overlappingChunk chunk root => s!"external chunk {chunk} overlapping transcribed root {root}"
 
 /-- Whether a constant is in scope, and how, or why not, in a word or two. -/
 def describeAdmission : Except Reason Admission → String
@@ -426,7 +766,7 @@ structure Context where
 proof rests on. -/
 def Scope.isCitedField (scope : Scope) (name : Name) : Bool :=
   match scope.env.getProjectionStructureName? name with
-  | some structure_ => Cited.isCitedClass scope.env structure_
+  | some structure_ => scope.isCitedClass structure_
   | none => false
 
 /-- The theory that names `name`, by name or by module, if one does. -/
@@ -467,23 +807,31 @@ def Scope.admitsModule (scope : Scope) (module : Name) : Option Admission :=
     | some _ => some (.library module)
     | none => if isCoreModule scope.arta module then some .core else none
 
+/-- The plumbing registration that admits a proof constant `name`, if one does: a chunk the book
+imports registers `name` by name, and a non-book module the book imports registers `name` as a
+global or scoped instance. -/
+def Scope.plumbingInstance? (scope : Scope) (name : Name) : Option Nat :=
+  scope.plumbingInstances.find? name
+
 /-- How the constant `name` is in scope, or why it is not (§3.3). -/
 partial def Scope.admit (scope : Scope) (context : Context) (name : Name) :
     MetaM (Except Reason Admission) := do
-  if let some base := generatedBase? scope.env name then
+  if let some base := scope.generatedBase? name then
     return ← scope.admit context base
-  let kind ← kindOf name
+  let kind ← scope.kindOf name
   match kind with
   | .admitted | .standardAxiom => return .ok .core
   | .nonstandardAxiom => return .error .nonstandardAxiom
   | _ => pure ()
-  -- A theorem above a module's first `arta_book` is setup, never a result (D2(a)): otherwise a
-  -- Lean helper moved above the line would pass as one.
-  if scope.isBook && (setupDeclarations.getState scope.env).contains name &&
-      (scope.env.find? name matches some (.thmInfo _)) && !(← isInstance name) then
-    return .error (.setup (scope.moduleOf name))
+  -- What proves a result above a module's first `arta_book` is setup, never a result (D2(a)): otherwise
+  -- a Lean helper moved above the line would pass as one.
+  if let (some declaring, some info) := (scope.setupModule? name, scope.find? name) then
+    if scope.isBook && (← provesResult info) then return .error (.setup declaring)
   if scope.isOwn name then return .ok .own
   let module := scope.moduleOf name
+  if scope.libraries.get? module == some .externalChunk &&
+      scope.overlapTargets.any (chunkOverlapsLibrary · module) then
+    return .error (.overlappingChunk module module.getRoot)
   if let some admission := scope.admitsModule module then return .ok admission
   if coreConstants.contains name then return .ok .core
   -- A transcribed library's definitions are what the book talks about, admitted everywhere: its
@@ -496,20 +844,22 @@ partial def Scope.admit (scope : Scope) (context : Context) (name : Name) :
   -- and one taken from the library's instance is refused.
   if let some library := scope.transcribed.find? (·.isPrefixOf module) then
     let result := kind == .proof && (scope.env.getProjectionStructureName? name).isNone &&
-      (scope.env.find? name).any fun info => info matches .thmInfo _ | .defnInfo _ | .opaqueInfo _
-    return match kind with
-      | .notion | .typeFormer => .ok .notion
-      | _ => if !result || context.inTranscription then .ok (.transcribed library)
-        else .error (.transcribedOutside library)
+      (scope.find? name).any fun info => info matches .thmInfo _ | .defnInfo _ | .opaqueInfo _
+    match kind with
+    | .notion | .typeFormer => return .ok .notion
+    | _ =>
+      if !result || context.inTranscription then return .ok (.transcribed library)
+      -- A Prop-valued instance a chunk registers by name.
+      if let some i := scope.plumbingInstance? name then return .ok (.plumbing i)
+      return .error (.transcribedOutside library)
   if scope.isCitedField name then return .ok .cited
-  let some info := scope.env.find? name | return .ok .notion
+  let some info := scope.find? name | return .ok .notion
   match kind with
   | .notion | .typeFormer => return .ok .notion
   | .proof =>
     if let some i := scope.theoryOf? name then return .ok (.theory i)
     -- A Prop-valued instance a chunk registers by name.
-    if let some i := scope.plumbingNames.find? name then
-      if ← isInstance name then return .ok (.plumbing i)
+    if let some i := scope.plumbingInstance? name then return .ok (.plumbing i)
     return .error (.outside kind module)
   | _ =>
     if let some i := scope.plumbingNames.find? name then return .ok (.plumbing i)
@@ -540,16 +890,38 @@ def Source.merge : Source → Source → Source
   | .inScope, s | s, .inScope => s
   | .constants a, .constants b => .constants (b.foldl (fun a n => if a.contains n then a else a.push n) a)
 
-/-- Whether a datum's value may come from the constant `c` (§3.4): it is in scope other than as a
-notion, the book's, a library's or the core's, or a chunk registers it as a source. A constant a
-chunk registers only by name, or an instance of a class a pattern names, is admitted in a term,
-but its value's proofs are the library's: taking one out of it is refused. -/
-def Scope.admitsSource (scope : Scope) (context : Context) (c : Name) : MetaM Bool := do
-  if scope.sourceNames.contains c then return true
+/-- How an extraction site's source constant is admitted (§3.4). -/
+inductive SourceAdmission where
+  | refused
+  | builtin
+  | plumbing (index : Nat)
+  deriving Inhabited, BEq
+
+/-- Whether and how a datum's value may come from the constant `c` (§3.4): it is in scope other
+than as a notion (the book's, a library's or the core's), or a chunk registers it as a source.
+A constant whose own module is an overlapping external chunk is always refused.
+An external chunk's `arta_plumbing … sources` registration cannot admit a constant belonging to a
+library this book transcribes. Any other constant is admitted as without external chunks (a shipped
+Almanac chunk's `sources` registration takes precedence over an external chunk's regardless of
+import order, and `scope.admit` handles own, library, core, and in-transcription sources).
+Non-transcribed and shipped `sources` registrations return their plumbing index for per-use
+disclosure. -/
+def Scope.admitsSource (scope : Scope) (context : Context) (c : Name) :
+    MetaM SourceAdmission := do
+  let base := (scope.generatedBase? c).getD c
+  let module := scope.moduleOf base
+  if scope.libraries.get? module == some .externalChunk &&
+      scope.overlapTargets.any (chunkOverlapsLibrary · module) then
+    return .refused
+  if let some i := scope.sourceNames.find? c then
+    let isExternal := scope.plumbing[i]?.any fun p =>
+      scope.libraries.get? p.chunk == some .externalChunk
+    if !(isExternal && scope.transcribed.any (·.isPrefixOf module)) then
+      return .plumbing i
   match ← scope.admit context c with
-  | .ok (.own) | .ok (.library _) | .ok .core => return true
-  | .ok (.transcribed _) => return context.inTranscription
-  | _ => return false
+  | .ok .own | .ok (.library _) | .ok .core => return .builtin
+  | .ok (.transcribed _) => return if context.inTranscription then .builtin else .refused
+  | _ => return .refused
 
 /-- If `c` is the function that takes a structure to a parent that is not a subobject, which Lean
 defines from the structure's fields: the number of the structure's parameters, after which the
@@ -577,8 +949,8 @@ is applied to may pass data through to it, so each must be in scope as well, by 
 an instance of a pattern's class, whose proofs are the class's own axioms that the chunk attests,
 passes there. -/
 partial def Scope.sourceOf (scope : Scope) (context : Context) (binders : List (Option Expr))
-    (e : Expr) (strict : Bool := true) (fuel : Nat := 64) : MetaM Source := do
-  if fuel == 0 then return .unknown
+    (e : Expr) (strict : Bool := true) (fuel : Nat := 64) : MetaM (Source × Array Nat) := do
+  if fuel == 0 then return (.unknown, #[])
   let e := e.consumeMData.headBeta
   match e with
   | .fvar id =>
@@ -587,23 +959,24 @@ partial def Scope.sourceOf (scope : Scope) (context : Context) (binders : List (
     -- metavariables the elaborator may not yet have instantiated.
     | some (.ldecl (value := value) ..) =>
       scope.sourceOf context [] (← instantiateMVars value) strict (fuel - 1)
-    | _ => return .inScope
+    | _ => return (.inScope, #[])
   | .bvar i =>
     match binders.drop i with
     | some value :: rest => scope.sourceOf context rest value strict (fuel - 1)
-    | _ => return .inScope
+    | _ => return (.inScope, #[])
   | .proj _ _ b => scope.sourceOf context binders b strict (fuel - 1)
   | .letE _ _ v b _ => scope.sourceOf context (some v :: binders) b strict (fuel - 1)
-  | .lit _ | .sort _ | .forallE .. => return .inScope
+  | .lit _ | .sort _ | .forallE .. => return (.inScope, #[])
   | .lam _ _ b _ => scope.sourceOf context (none :: binders) b strict (fuel - 1)
-  | .mvar _ => return .unknown
+  | .mvar _ => return (.unknown, #[])
   | _ =>
     let args := e.getAppArgs
-    let arguments (strict : Bool) : MetaM Source :=
-      args.foldlM (init := .inScope) fun found arg => do
-        return found.merge (← scope.sourceOf context binders arg strict (fuel - 1))
+    let arguments (strict : Bool) : MetaM (Source × Array Nat) :=
+      args.foldlM (init := (.inScope, #[])) fun (found, used) arg => do
+        let (s, u) ← scope.sourceOf context binders arg strict (fuel - 1)
+        return (found.merge s, used ++ u)
     match e.getAppFn.consumeMData with
-    | .fvar _ | .bvar _ => return .inScope
+    | .fvar _ | .bvar _ => return (.inScope, #[])
     | .const c _ =>
       let env := scope.env
       if (env.find? c).any (·.isCtor) then return ← arguments false
@@ -616,14 +989,20 @@ partial def Scope.sourceOf (scope : Scope) (context : Context) (binders : List (
         if h : parameters < args.size then
           return ← scope.sourceOf context binders args[parameters] strict (fuel - 1)
       if transparentCore.contains c then return ← arguments strict
-      match ← kindOf c with
-      | .proof | .typeFormer => return .inScope
+      match ← scope.kindOf c with
+      | .proof | .typeFormer => return (.inScope, #[])
       | _ =>
-        let admitted ← if strict then scope.admitsSource context c
-          else pure ((← scope.admit context c) matches .ok _)
-        let head : Source := if admitted then .inScope else .constants #[c]
-        return head.merge (← arguments false)
-    | _ => return .unknown
+        let (head, headPlumbing) : Source × Array Nat ← if strict then
+          match ← scope.admitsSource context c with
+          | .builtin => pure (.inScope, #[])
+          | .plumbing i => pure (.inScope, #[i])
+          | .refused => pure (.constants #[c], #[])
+        else
+          let admitted := (← scope.admit context c) matches .ok _
+          pure (if admitted then .inScope else .constants #[c], #[])
+        let (argSource, argPlumbing) ← arguments false
+        return (head.merge argSource, headPlumbing ++ argPlumbing)
+    | _ => return (.unknown, #[])
 
 /-- The extraction site `e` is, if it is one: the eliminator, and the major premise whose value
 the proof is taken from. A projection onto a proof field of a data structure, or a recursor or
@@ -695,15 +1074,28 @@ def isAuxiliary (name : Name) : Bool :=
 context. A name is only a candidate: Lean must identify it as generated, or give it no source
 range. In particular, `where` and `let rec` declarations have source ranges whose selection may
 start at the same position as the declaration; they still need their own scope judgement. A
-command elaborator with that shape has positive provenance in Lean's elaborator registry. -/
-def isGeneratedAuxiliary (env : Environment) (name : Name) : Bool :=
-  isAuxiliary name && !Meta.isInstanceCore env name &&
+command elaborator with that shape has positive provenance in Lean's elaborator registry.
+`isInstance` and `range?` read instances and source ranges (`Scope.isGeneratedAuxiliary`). -/
+def isGeneratedAuxiliaryIn (env : Environment) (isInstance : Name → Bool)
+    (range? : Name → Option DeclarationRanges) (name : Name) : Bool :=
+  isAuxiliary name && !isInstance name &&
     (Meta.isMatcherCore env name || isAuxRecursor env name ||
       -- Reserved spelling adds no provenance: an authored `where eq_1` has its own range.
-      (let range? := sourceRange? env name
+      (let range? := range? name
        range?.isNone ||
          (range?.any (fun range => range.range.pos == range.selectionRange.pos) &&
            (commandElabAttribute.ext.getState env).declNames.contains name)))
+
+/-- Whether `name` is a generated auxiliary in `env` (`isGeneratedAuxiliaryIn`). -/
+def isGeneratedAuxiliary (env : Environment) (name : Name) : Bool :=
+  isGeneratedAuxiliaryIn env (Meta.isInstanceCore env) (sourceRange? env) name
+
+/-- Whether `name` is a generated auxiliary for the judged module: its instances and source ranges
+are its load's. -/
+def Scope.isGeneratedAuxiliary (scope : Scope) (name : Name) : Bool :=
+  match scope.loaded? with
+  | none => Arta.Prerequisites.isGeneratedAuxiliary scope.env name
+  | some _ => isGeneratedAuxiliaryIn scope.env scope.isInstance scope.rangesOf? name
 
 /-- Whether a primitive projection's field is a proof, read from the sole constructor when
 the inductive has no registered structure metadata. As `kindOf` does for a named projection,
@@ -729,16 +1121,16 @@ partial def Scope.judgeConstant (scope : Scope) (context : Context) (name : Name
     StateT WalkState MetaM Unit := do
   if (← get).constants.contains name then return
   modify fun s => { s with constants := s.constants.insert name }
-  let adoption? := Identification.adoptionFor? scope.env name
+  let adoption? := scope.adoptionFor? name
   if let some adoption := adoption? then
     modify fun s => { s with judgement := { s.judgement with
       identifications := s.judgement.identifications.insert adoption.declaration } }
-  let auxiliary := adoption?.isNone && isGeneratedAuxiliary scope.env name &&
-    (generatedBase? scope.env name).isNone
+  let auxiliary := adoption?.isNone && scope.isGeneratedAuxiliary name &&
+    (scope.generatedBase? name).isNone
   if auxiliary && (scope.isOwn name ||
       scope.libraries.get? (scope.moduleOf name) == some .book ||
       (scope.admitsModule (scope.moduleOf name)).isNone) then
-    if let some info := scope.env.find? name then
+    if let some info := scope.find? name then
       scope.judgeTerm context [] info.type
       if let some value := info.value? (allowOpaque := true) then
         scope.judgeTerm context [] value
@@ -754,7 +1146,11 @@ partial def Scope.judgeConstant (scope : Scope) (context : Context) (name : Name
 /-- Judge the extraction site of `eliminator` over `major` (§3.4). -/
 partial def Scope.judgeSite (scope : Scope) (context : Context) (binders : List (Option Expr))
     (eliminator : Name) (major : Expr) : StateT WalkState MetaM Unit := do
-  match ← scope.sourceOf context binders major with
+  let (source, plumbingUsed) ← scope.sourceOf context binders major
+  for i in plumbingUsed do
+    modify fun s =>
+      { s with judgement := { s.judgement with plumbing := s.judgement.plumbing.insert i } }
+  match source with
   | .inScope => pure ()
   | .constants sources =>
     for source in sources do
@@ -775,7 +1171,7 @@ partial def Scope.judgeTerm (scope : Scope) (context : Context) (binders : List 
       if h : index < fields.size then
         let projection := structure_ ++ fields[index]
         scope.judgeConstant context projection
-        if (← kindOf projection) == .proof then
+        if (← scope.kindOf projection) == .proof then
           unless ← isPropInductive structure_ do
             scope.judgeSite context binders projection b
     else
@@ -818,7 +1214,7 @@ def Scope.contextOf (scope : Scope) (decl : Name) : Context :=
 type's constructors. -/
 private def Scope.walkDeclaration (scope : Scope) (decl : Name)
     (context : Context := scope.contextOf decl) : MetaM (Judgement × NameSet) := do
-  let some info := scope.env.find? decl | return ({}, {})
+  let some info := scope.find? decl | return ({}, {})
   let mut terms := #[info.type]
   if let some value := info.value? (allowOpaque := true) then terms := terms.push value
   if let .inductInfo ind := info then
@@ -844,8 +1240,8 @@ private def Scope.ownNames (scope : Scope) : Array Name :=
 auxiliaries are read where they are used; a source declaration's name never exempts it. -/
 def Scope.declarations (scope : Scope) : Array Name :=
   let judged := scope.ownNames.filter fun name =>
-    (Identification.adoptionFor? scope.env name).isSome ||
-      (!isGeneratedAuxiliary scope.env name && (generatedBase? scope.env name).isNone)
+    (scope.adoptionFor? name).isSome ||
+      (!scope.isGeneratedAuxiliary name && (scope.generatedBase? name).isNone)
   judged.qsort Name.lt
 
 /-- The source declaration among `sources` whose elaboration made the generated name `name`:
@@ -875,11 +1271,11 @@ def Scope.judgeModule (scope : Scope) : MetaM (Array (Name × Judgement)) := do
   -- It was made while its owner was elaborated, so it may use what its owner may: a
   -- transcription's `simp [← r]` makes `_simp_N` from the library's `r` even when unused.
   let sourceSet := sources.foldl NameSet.insert {}
-  let auxiliaries := scope.ownNames.filter (isGeneratedAuxiliary scope.env) |>.qsort Name.lt
+  let auxiliaries := scope.ownNames.filter scope.isGeneratedAuxiliary |>.qsort Name.lt
   for decl in auxiliaries do
     unless reached.contains decl do
       let owner := (ownerOf? sourceSet decl).getD decl
-      let (judgement, constants) ← if (generatedBase? scope.env decl).isSome then do
+      let (judgement, constants) ← if (scope.generatedBase? decl).isSome then do
           -- A lazily generated equation lemma may belong to an imported notion. Its
           -- base still supplies its scope; being an orphan does not expose its backing.
           let (_, state) ← (scope.judgeConstant (scope.contextOf owner) decl).run {}
@@ -889,28 +1285,32 @@ def Scope.judgeModule (scope : Scope) : MetaM (Array (Name × Judgement)) := do
       reached := constants.foldl NameSet.insert reached
   return judgements
 
-/-- The chunk theorems a declaration uses, directly or through the book's own declarations and
-imported books' results, for the report: a chunk's boundary is where its Mathlib backing begins,
-which is the adaptor's proof, not the book's prerequisite. -/
-partial def chunkTheoremsUsed (decl : Name) : MetaM (Array Name) := do
+/-- The shipped Almanac and external chunk theorems a declaration uses, directly or through
+the book's own declarations, imported books' results, and recorded nonproof chunk values, for
+the report: stops at proof constants of shipped (`.chunk`) and external (`.externalChunk`)
+chunks separately. -/
+partial def chunkTheoremsUsedByKind (decl : Name) : MetaM (Array Name × Array Name) := do
   let scope ← scope
-  let rec visit (pending : List Name) (seen found : NameSet) : MetaM NameSet := do
+  let rec visit (pending : List Name) (seen almanac external : NameSet) :
+      MetaM (NameSet × NameSet) := do
     match pending with
-    | [] => return found
+    | [] => return (almanac, external)
     | name :: rest =>
-      if seen.contains name then return ← visit rest seen found
+      if seen.contains name then return ← visit rest seen almanac external
       let seen := seen.insert name
-      let some info := scope.env.find? name | return ← visit rest seen found
+      let some info := scope.env.find? name | return ← visit rest seen almanac external
       let module := scope.moduleOf name
-      if module != scope.env.mainModule && scope.libraries.get? module == some .chunk &&
-          (← kindOf name) == .proof then
-        return ← visit rest seen (found.insert name)
+      if module != scope.env.mainModule && (← kindOf name) == .proof then
+        match scope.libraries.get? module with
+        | some .chunk => return ← visit rest seen (almanac.insert name) external
+        | some .externalChunk => return ← visit rest seen almanac (external.insert name)
+        | _ => pure ()
       let inner := if scope.isOwn name || (scope.libraries.get? module).isSome then
           (info.value? (allowOpaque := true)).map (·.getUsedConstants.toList) |>.getD []
         else []
-      visit (inner ++ rest) seen found
-  let found ← visit [decl] {} {}
-  return found.toArray.qsort Name.lt
+      visit (inner ++ rest) seen almanac external
+  let (almanac, external) ← visit [decl] {} {} {}
+  return (almanac.toArray.qsort Name.lt, external.toArray.qsort Name.lt)
 
 /-! ## Messages (§6) -/
 
@@ -941,13 +1341,14 @@ def suggestedChunk? (module : Name) (name : Name := .anonymous) : Option Name :=
 
 /-- Where the module `module` is from, in a message: "Lean's library of ℕ", "Mathlib". -/
 def describeModule (module : Name) : String :=
+  let text := moduleText module
   match module.getRoot with
-  | `Mathlib => if (`Mathlib.Tactic).isPrefixOf module then s!"Mathlib's tactic `{module}`"
-    else s!"Mathlib (`{module}`)"
-  | `Init => s!"Lean's library (`{module}`)"
-  | `Std => s!"Lean's `Std` library (`{module}`)"
-  | `Lean => s!"Lean's implementation (`{module}`)"
-  | _ => s!"`{module}`"
+  | `Mathlib => if (`Mathlib.Tactic).isPrefixOf module then s!"Mathlib's tactic `{text}`"
+    else s!"Mathlib (`{text}`)"
+  | `Init => s!"Lean's library (`{text}`)"
+  | `Std => s!"Lean's `Std` library (`{text}`)"
+  | `Lean => s!"Lean's implementation (`{text}`)"
+  | _ => s!"`{text}`"
 
 /-- Whether the module `module` is part of a library a chunk adapts (Lean's, Mathlib, Batteries):
 its declarations reach a book only through chunks. -/
@@ -959,29 +1360,55 @@ def isAdaptedLibrary (module : Name) : Bool :=
 def suggestedProcedureChunk? (procedure : Name) : Option Name :=
   (ScopeIndex.theories.find? (·.procedures.contains procedure)).map (·.chunk)
 
-/-- The restatements cache: for the module being judged, by its name and its imports' count, each
-library theorem that a chunk theorem restates, with that theorem. -/
-private initialize restatementCache : IO.Ref (Option ((Name × Nat) × NameMap Name)) ← IO.mkRef none
+/-- Cache key for `Scope.restatement?`: pins the exact environment header (preventing reuse across
+different environments with equal module counts), the exact sorted list of selected chunk
+modules in `scope.libraries`, the active instance table of the scope's environment,
+which `Scope.isInstance` reads, and a built book's load, which decides its
+declarations, instances and the order chunks are read in. -/
+private structure RestatementKey where
+  header : EnvironmentHeader
+  module : Name
+  chunks : Array Name
+  load : Option (Array Nat)
+  isExporting : Bool
+  instances : Meta.Instances
 
-/-- A theorem of a chunk this book imports that states the library theorem `name`: one whose proof
-uses no other theorem of an adapted library, its instances aside, as `Arta.Almanac.Ring.mul_add`
-restates `mul_add`. -/
+private def RestatementKey.matches (a b : RestatementKey) : Bool :=
+  a.module == b.module && a.isExporting == b.isExporting &&
+  sameObject a.header b.header && sameObject a.instances b.instances &&
+  a.chunks == b.chunks && a.load == b.load
+
+/-- The restatements cache: for the module being judged, by its exact environment header,
+selected chunks, and active instance table, each library theorem that a chunk theorem restates,
+with that theorem. -/
+private initialize restatementCache : IO.Ref (Option (RestatementKey × NameMap Name)) ←
+  IO.mkRef none
+
+/-- A theorem of a chunk (shipped or external) this book imports that states the library theorem
+`name`: one whose proof uses no other theorem of an adapted library, its instances aside, as
+`Arta.Almanac.Ring.mul_add` restates `mul_add`. -/
 def Scope.restatement? (scope : Scope) (name : Name) : MetaM (Option Name) := do
   let env := scope.env
-  let key := (scope.module, env.header.moduleNames.size)
+  let chunks := (scope.libraries.foldl (init := (#[] : Array Name)) fun found m kind =>
+    if kind.isChunk then found.push m else found).qsort Name.lt
+  let load := scope.loaded?.map (·.load.order)
+  let key : RestatementKey := {
+    header := env.header, module := scope.module, chunks, load,
+    isExporting := env.isExporting, instances := instanceExtension.getState env
+  }
   if let some (cached, found) := ← restatementCache.get then
-    if cached == key then return found.find? name
+    if cached.matches key then return found.find? name
   let mut found : NameMap Name := {}
-  for (module, index) in env.header.moduleNames.zipIdx do
-    unless scope.libraries.get? module == some .chunk do continue
+  -- In the order the book's own check loads its chunks: the first that restates a theorem is cited.
+  for index in load.getD (Array.range env.header.moduleNames.size) do
+    unless (scope.libraries.get? env.header.moduleNames[index]!).any (·.isChunk) do continue
     for decl in env.header.moduleData[index]!.constNames do
-      if isGeneratedAuxiliary env decl then continue
-      let some (.thmInfo info) := env.find? decl | continue
-      let used ← info.value.getUsedConstants.filterM fun c => do
-        unless (env.find? c).any (· matches .thmInfo _) do return false
-        unless (env.getModuleIdxFor? c).any fun i => isAdaptedLibrary env.header.moduleNames[i.toNat]! do
-          return false
-        return !(← isInstance c)
+      if scope.isGeneratedAuxiliary decl then continue
+      let some (.thmInfo info) := scope.find? decl | continue
+      let used := info.value.getUsedConstants.filter fun c =>
+        (scope.find? c).any (· matches .thmInfo _) &&
+          (scope.ownerIndex? c).any (isAdaptedLibrary env.header.moduleNames[·]!) &&
+          !scope.isInstance c
       if let #[restated] := used then
         unless found.contains restated do found := found.insert restated decl
   restatementCache.set (some (key, found))
@@ -1002,23 +1429,42 @@ def Scope.describeRefusal (scope : Scope) (refusal : Refusal) : MetaM MessageDat
         return m!"{what}, which is outside this book's scope: the chunk theorem \
           `{.ofConstName theorem_}` states it; cite that"
     if let some chunk := suggestedChunk? module refusal.constant then
+      let chunk := moduleText chunk
       return m!"{what}, which the chunk `{chunk}` provides and this book does not import: import \
         {chunk}, or {cite}"
     if let some (_, chunk) := ScopeIndex.decisions.find? (·.1 == refusal.constant) then
+      let chunk := moduleText chunk
       return m!"{what}, which the chunk `{chunk}` registers and this book does not import: import \
         {chunk}"
     if isAdaptedLibrary module then
       return m!"{what}, which is outside this book's scope: {cite}"
-    return m!"{what}, which is neither a ArtaReader book nor a chunk: {cite}, or make `{module}` a \
-      book"
+    return m!"{what}, which is neither an ArtaReader book nor a chunk: {cite}, or make \
+      `{moduleText module}` a book"
   | .nonstandardAxiom =>
     return m!"{name}, an axiom: a proof rests on `propext`, `Classical.choice` and `Quot.sound` \
       only"
   | .transcribedOutside library =>
-    return m!"{name}, a result of `{library}`, which the book transcribes, in a proof that \
-      transcribes nothing: only a `@[transcribes]` result's proof uses the library; cite the \
+    return m!"{name}, a result of `{moduleText library}`, which the book transcribes, in a proof \
+      that transcribes nothing: only a `@[transcribes]` result's proof uses the library; cite the \
       book's own transcription of it"
   | .site eliminator source =>
+    let base := (scope.generatedBase? source).getD source
+    let module := scope.moduleOf base
+    if scope.libraries.get? module == some .externalChunk &&
+        scope.overlapTargets.any (chunkOverlapsLibrary · module) then
+      return m!"a proof taken out of the value of `{.ofConstName source}` (by \
+        `{.ofConstName eliminator}`), from external chunk `{moduleText module}`, which overlaps \
+        transcribed library root `{moduleText module.getRoot}`: move the chunk outside \
+        `{moduleText module.getRoot}.*`"
+    if let some library := scope.transcribed.find? (·.isPrefixOf module) then
+      if let some i := scope.sourceNames.find? source then
+        if let some entry := scope.plumbing[i]? then
+          if scope.libraries.get? entry.chunk == some .externalChunk then
+            return m!"a proof taken out of the value of `{.ofConstName source}` (by \
+              `{.ofConstName eliminator}`), which belongs to `{moduleText library}`, a library \
+              this book transcribes: external chunk `{moduleText entry.chunk}`'s registration \
+              cannot admit it outside a `@[transcribes]` proof. Cite a result that states the fact, \
+              or transcribe the library's result with `@[transcribes]`"
     return m!"a proof taken out of the value of `{.ofConstName source}` (by \
       `{.ofConstName eliminator}`), which no chunk this book imports registers as a source: a proof \
       inside a definition is a citation of that definition. Cite a result that states the fact, or \
@@ -1027,18 +1473,22 @@ def Scope.describeRefusal (scope : Scope) (refusal : Refusal) : MetaM MessageDat
     return m!"a proof taken out of a datum (by `{.ofConstName eliminator}`) whose value the \
       check cannot follow: take the fact from a stated result"
   | .procedureLemma i =>
-    let theory := (scope.theories[i]?.map fun t => s!"{t.description} ({t.chunk})").getD "a theory"
+    let theory := (scope.theories[i]?.map fun t =>
+      s!"{t.description} ({moduleText t.chunk})").getD "a theory"
     return m!"{name}, a lemma of {theory} named by hand: a justification cites results, and a \
       procedure's lemmas belong to its proofs"
   | .procedure procedure =>
-    let chunk := (suggestedProcedureChunk? procedure).map (s!"import {·}, or ") |>.getD ""
+    let chunk := (suggestedProcedureChunk? procedure).map (s!"import {moduleText ·}, or ")
+      |>.getD ""
     return m!"the procedure `{procedure}`, which no chunk this book imports declares: {chunk}\
       cite the results it would use"
   | .setup module =>
-    return m!"{name}, which `{module}` declares above its `arta_book`: what a module declares \
-      before its book begins is setup, never one of the book's results, since a book holds no \
-      result proved in Lean. State it as a `Lemma` of the book, proved in \
-      ArtaReader text"
+    return m!"{name}, which `{moduleText module}` declares above its `arta_book`: what a module \
+      declares before its book begins is setup, never one of the book's results, since a book \
+      holds no result proved in Lean. State it as a `Lemma` of the book, proved in ArtaReader text"
+  | .overlappingChunk chunk libraryRoot =>
+    return m!"{name}, from external chunk `{moduleText chunk}`, which overlaps transcribed library \
+      root `{moduleText libraryRoot}`: move the chunk outside `{moduleText libraryRoot}.*`"
 
 /-- That `what` uses what is refused for `refusals`, each with why and what would put it in
 scope. -/
@@ -1128,14 +1578,6 @@ register_option arta.declarations : String := {
     judges them whatever this says"
 }
 
-/-- Whether a book's declarations are judged where they are made (`arta.declarations` is
-`error`). The mode is checked when used, so an unknown value cannot disable it. -/
-def judgesDeclarations {m : Type → Type} [Monad m] [MonadOptions m] [MonadError m] : m Bool := do
-  match arta.declarations.get (← getOptions) with
-  | "error" => return true
-  | "off" => return false
-  | mode => throwError "unknown arta.declarations value `{mode}`; use error or off"
-
 /-- Whether the declaration `info` is built from ArtaReader's rules, its proof ArtaReader text. -/
 def builtFromRules (info : ConstantInfo) : Bool :=
   (info.value? (allowOpaque := true)).any fun value =>
@@ -1168,7 +1610,7 @@ def declarationLinter : Linter where
   name := `arta.declarations
   run := withSetOptionIn fun stx => do
     unless libraryKindOf (← getEnv) == some .book do return
-    unless ← judgesDeclarations do return
+    unless ← withRef stx (checkIsOn arta.declarations) do return
     if migrating then return
     if (stx.find? (·.isOfKind `Arta.Transcription.transcribes)).isSome then return
     let env ← getEnv
@@ -1206,7 +1648,7 @@ library's, plumbing or a notion. -/
 def Scope.isRule (scope : Scope) (name : Name) : MetaM Bool := do
   -- An equation or injectivity lemma Lean generates states what its definition or type means:
   -- a rule wherever its base is in scope.
-  if let some base := generatedBase? scope.env name then
+  if let some base := scope.generatedBase? name then
     return (← scope.admit { inTranscription := true } base) matches .ok _
   match ← scope.admit { inTranscription := true } name with
   | .ok .core => return true
@@ -1299,11 +1741,6 @@ def routineLemmas : MetaM RoutineLemmas := do
     simp := simp }
   routineCache.set (some (key, lemmas))
   return lemmas
-
-private unsafe def sameObjectUnsafe {α : Type} (a b : α) : Bool := ptrAddrUnsafe a == ptrAddrUnsafe b
-
-/-- Whether `a` and `b` are the same object in memory. -/
-@[implemented_by sameObjectUnsafe] private opaque sameObject {α : Type} (a b : α) : Bool
 
 /-- The background a merged set was built from, kept so that its identity stays meaningful,
 with the merged set. -/

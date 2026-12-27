@@ -337,11 +337,11 @@ def hiddenInductionName (context : Telescope) (stem : Name) : Name := Id.run do
   while (context.findFromUserName? (.num stem index)).isSome do index := index + 1
   return .num stem index
 
-/-- The textbook value names are available in order. Only the internal fallback
-and the equation of an unnamed induction have no source spelling. -/
-def inductionValueName (context : Telescope) (scope : NameSet) (written : Option Name) : Name :=
-  written.orElse (fun _ => [`n, `m, `k, `n', `m', `k'].find? fun name =>
-    !scope.contains name) |>.getD (hiddenInductionName context `artaInductionValue)
+/-- The name written for the value, or else the letter that a value gets (`Arta.Names.forValue?`). Only the
+internal fallback and the equation of an unnamed induction have no source spelling. -/
+def inductionValueName (context : Telescope) (scope : NameSet) (written : Option Name) : MetaM Name := do
+  if let some name := written then return name
+  return (← Arta.Names.forValue? (namesIn scope)).getD (hiddenInductionName context `artaInductionValue)
 
 def inductionEquationName (context : Telescope) (written : Option Name) : Name :=
   match written with
@@ -365,7 +365,7 @@ core position, following the existing supplied-leaf convention. -/
 private def prepareInductionValue (context : Context) (scope : NameSet) (value : Expr)
     (writtenName : Option Name) (writtenGeneralized : Array Name)
     (annotation : Option GeneralizationEvidence) (goal : Expr) : TermElabM ExpressionInduction := do
-  let valueName := inductionValueName context.telescope scope writtenName
+  let valueName ← inductionValueName context.telescope scope writtenName
   let scope ← enterSentenceBinder scope (← getRef) valueName
   let equationName := inductionEquationName context.telescope writtenName
   discard <| enterSentenceBinder scope (← getRef) equationName

@@ -98,7 +98,7 @@ Proof
     We claim that for all j ∈ Fin m,
         a j • v j = if j = k then v k else 0
       Let j ∈ Fin m
-      We consider the cases of j = k
+      We consider the cases j = k and j ≠ k
       Case j = k
         Then a j • v j = v k
           := by simp only [a, this, ite_true, VectorSpace.multiplicative_identity]
@@ -201,7 +201,7 @@ Definition 2.10 PolynomialFunction (polynomial)
 Definition 2.10(b) polynomials (𝒫(𝐅))
   Define polynomials = {p : F → F | p is a polynomial}
 
--- LADR 2.11, lines 1952 and 1955: "degree −∞" and "−∞ < 𝑚".
+-- LADR 2.11, p. 31: "degree −∞" and "−∞ < 𝑚".
 Throughout, we think of ℕ as an ordered submonoid of ℕ ∪ {-∞}
 
 Definition 2.11 HasDegree (degree of a polynomial)
@@ -303,7 +303,7 @@ Definition 2.11(c) degree (deg p)
     (∀ m : ℕ, p has degree m ↔ d = m) ∧
     (¬ (p is a polynomial) → d = -∞)
 Proof of existence and uniqueness
-  We consider the cases of ∃ m : ℕ, p has degree m
+  We consider the cases ∃ m : ℕ, p has degree m and ¬ ∃ m : ℕ, p has degree m
   Case ∃ m : ℕ, p has degree m
     Choose m ∈ ℕ such that p has degree m
       := this
@@ -546,7 +546,7 @@ Proof
       := this ‹v k ∈ span (before v k)›
     We claim that for all j ∈ Fin m, v j ∈ span (removeAt v k)
       Let j ∈ Fin m
-      We consider the cases of j = k
+      We consider the cases j = k and j ≠ k
       Case j = k
         Then v j ∈ span (removeAt v k)
           := by rw [this]; exact ‹v k ∈ span (removeAt v k)›

@@ -465,6 +465,9 @@ theorem split_mask : ∀ (s : Split) (r : List Token),
     apply mask_noAssign
     simpa [Print.split, Tok.isAssign] using ⟨inducted_noAssign x,
       noAssign_flatMap (fun (c : Char × Term) => by simp [claimOf, Tok.isAssign]) claims⟩
+  | .excludedMiddle p q, r => by
+    apply mask_noAssign
+    simpa [Print.split, Tok.isAssign] using noAssign_andList formula_noAssign [p, q]
   | .computed e, r => mask_noAssign (by simp [Print.split, Tok.isAssign]) r
   | .statedMotive k state start last, r => mask_noAssign (by simp [Print.split, Tok.isAssign]) r
 termination_by structural s _ => s

@@ -180,7 +180,7 @@ def quotationSlots (formulas : IO.Ref (Std.HashMap String Syntax)) :
     | .negatedGoal _ => return holeTerm .negatedGoal
     | .condition c _ => return holeTerm (.condition c)
     | .equivalence cs _ => return holeTerm (.equivalence cs)
-    | .property .. | .nounProperty .. => return some (holeTerm .property)
+    | .property .. | .nounProperty .. | .hypothesis .. => return some (holeTerm .property)
     | .generalizedProperty _ => return some (holeTerm .generalizedProperty)
     | .generalizedType x => return holeTerm (.generalizedType x.getId)
     | .witnessType _ _ i => return holeTerm (.witnessType i)
@@ -202,6 +202,8 @@ def quotationSlots (formulas : IO.Ref (Std.HashMap String Syntax)) :
         cannot be quoted: the elaborator resolves it to a constructor and its fields" }
     | .binderNames stx => throwThe Refusal { kind := .unread, ref := stx, why := "the names \
         `If p` binds cannot be quoted: the elaborator finds them, those of `p` not in scope" }
+    | .binderTypes stx => throwThe Refusal { kind := .unread, ref := stx, why := "the types of \
+        the names that a claim's binding lists cannot be quoted: the elaborator finds them" }
 
 /-! ## Antiquotations
 

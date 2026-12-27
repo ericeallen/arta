@@ -1,0 +1,743 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 17,
+    "start": 0
+   },
+   "text": "import ArtaReader"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 19,
+    "start": 17
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 3,
+   "span": {
+    "end": 45,
+    "start": 19
+   },
+   "text": "namespace FindingsCommands"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 47,
+    "start": 45
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 5,
+   "span": {
+    "end": 56,
+    "start": 47
+   },
+   "text": "arta_book"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 58,
+    "start": 56
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "commandCode",
+   "line": 7,
+   "span": {
+    "end": 134,
+    "start": 58
+   },
+   "text": "register_junk_convention \"demo\" for \"op\" at \"x = 0\"\n  demo_eq : 0 = 0 := rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 136,
+    "start": 134
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "FindingsCommands-first",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "FindingsCommands.first",
+    "line": 10,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "FindingsCommands.first",
+     "first"
+    ],
+    "shortName": "first",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 149,
+        "start": 136
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 149,
+      "start": 136
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 152,
+      "start": 149
+     }
+    },
+    {
+     "clauseKind": "noted",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 162,
+        "start": 152
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 167,
+        "start": 162
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 163,
+           "start": 162
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 164,
+           "start": 163
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 165,
+           "start": 164
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 166,
+           "start": 165
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 167,
+           "start": 166
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 167,
+         "start": 162
+        }
+       }
+      },
+      {
+       "kind": "whitespace",
+       "span": {
+        "end": 172,
+        "start": 167
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": {
+      "indent": 4,
+      "isTactic": true,
+      "span": {
+       "end": 193,
+       "start": 172
+      }
+     },
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 193,
+      "start": 152
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 196,
+      "start": 193
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 201,
+        "start": 196
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 206,
+        "start": 201
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 202,
+           "start": 201
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 203,
+           "start": 202
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 204,
+           "start": 203
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 205,
+           "start": 204
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 206,
+           "start": 205
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 206,
+         "start": 201
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 206,
+      "start": 196
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 207,
+      "start": 206
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 212,
+        "start": 207
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 212,
+      "start": 207
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 215,
+      "start": 212
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 220,
+        "start": 215
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 225,
+        "start": 220
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 221,
+           "start": 220
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 222,
+           "start": 221
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 223,
+           "start": 222
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 224,
+           "start": 223
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 225,
+           "start": 224
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 225,
+         "start": 220
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 242,
+        "start": 225
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 248,
+       "start": 242
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 248,
+      "start": 215
+     }
+    }
+   ],
+   "span": {
+    "end": 248,
+    "start": 136
+   },
+   "text": "Theorem first\n  Note that 0 = 0\n    := by\n      exact rfl\n  Then 0 = 0\nProof\n  Then 0 = 0, as desired\n    := rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 250,
+    "start": 248
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "FindingsCommands-second",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "FindingsCommands.second",
+    "line": 19,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "FindingsCommands.second",
+     "second"
+    ],
+    "shortName": "second",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 264,
+        "start": 250
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 264,
+      "start": 250
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 267,
+      "start": 264
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 272,
+        "start": 267
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 277,
+        "start": 272
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 273,
+           "start": 272
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 274,
+           "start": 273
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 275,
+           "start": 274
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 276,
+           "start": 275
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 277,
+           "start": 276
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 277,
+         "start": 272
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 277,
+      "start": 267
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 278,
+      "start": 277
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 283,
+        "start": 278
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 283,
+      "start": 278
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 286,
+      "start": 283
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 291,
+        "start": 286
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 296,
+        "start": 291
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 292,
+           "start": 291
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 293,
+           "start": 292
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 294,
+           "start": 293
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 295,
+           "start": 294
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 296,
+           "start": 295
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 296,
+         "start": 291
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 313,
+        "start": 296
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 319,
+       "start": 313
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 319,
+      "start": 286
+     }
+    }
+   ],
+   "span": {
+    "end": 319,
+    "start": 250
+   },
+   "text": "Theorem second\n  Then 1 = 1\nProof\n  Then 1 = 1, as desired\n    := rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 321,
+    "start": 319
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "commandCode",
+   "line": 25,
+   "span": {
+    "end": 343,
+    "start": 321
+   },
+   "text": "realize_cases List.map"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 345,
+    "start": 343
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 27,
+   "span": {
+    "end": 365,
+    "start": 345
+   },
+   "text": "end FindingsCommands"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 366,
+    "start": 365
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "FindingsCommands",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 366,
+ "sourceLabel": "findings_commands.lean",
+ "sourceSha256": "a885f5e247a4e757701c66e9a4650d892cb4941caf40be61d24016d170422215"
+}

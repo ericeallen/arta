@@ -43,7 +43,7 @@ private def addTheorem (name : Name) (value : Expr) : Term.TermElabM Unit := do
   let name ← liftCoreM <| realizeGlobalConstNoOverload stx[1]
   let env ← getEnv
   unless propertyDefinitions.isTagged env name do
-    throwErrorAt stx[1] "an identification relation must be a ArtaReader Definition with an iff clause"
+    throwErrorAt stx[1] "an identification relation must be an ArtaReader Definition with an iff clause"
   if (relations.getState env).contains name then
     throwErrorAt stx[1] "this definition is already an identification relation"
   let phrases := Phrases.complementPhrases env (← getScope).openDecls
@@ -103,7 +103,7 @@ partial def indexInstances : CommandElab := fun cmd => do
     let some relation := (relations.getState env).find? head | continue
     if (instances.getState (← getEnv)).find? relation.name |>.getD #[] |>.contains name then continue
     unless declaration.block?.isSome && Validate.builtFromRules (.thmInfo info) do
-      throwError "an identification instance must have a ArtaReader proof"
+      throwError "an identification instance must have an ArtaReader proof"
     if info.value.hasSorry then throwError "an identification instance cannot contain admissions"
     let (_, failures) ← Validate.validateCommand cmd
     unless failures.isEmpty do
@@ -481,7 +481,7 @@ private def sameStatement (recorded current : Expr) : TermElabM Bool := do
         let statement ← instantiateMVars query
         if proof.hasExprMVar || statement.hasExprMVar then throwError "undetermined instance"
         foundInstances := foundInstances.push (candidate, proof, statement)
-      catch _ => pure ()
+      catch error => Unanswered.rethrow error
       saved.restore
     let (instanceName, proof, statement) ← match foundInstances.toList with
       | [matched] => pure matched
@@ -502,8 +502,8 @@ private def sameStatement (recorded current : Expr) : TermElabM Bool := do
     if ← earlier.anyM (fun first => pure (first.parameters == parameters) <&&>
         sameStatement first.statement adopted) then
       return
-    -- A variable that a later `Throughout, let` replaced can no longer be written, so an adoption at
-    -- it says nothing of what can be written now, and the replacement needs a fresh one.
+    -- A variable that a later `variable` of the same name hides can no longer be written, so an
+    -- adoption at it says nothing of what can be written now, and the later one needs a fresh one.
     let stillWritable (first : ScopedAdoption) : TermElabM Bool :=
       first.parameters.allM fun parameter => do
         let some i := scope.varUIds.findIdx? (· == parameter) | return false

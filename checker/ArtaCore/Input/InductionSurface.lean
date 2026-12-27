@@ -236,8 +236,8 @@ private def validateInductionSource (interface : Interface) (source : String)
           consumed := consumed.insert d.fvarId
     let names := original.telescope.foldl (init := ({} : NameSet)) fun scope d =>
       if consumed.contains d.fvarId then scope else scope.insert d.userName
-    unless declaration.userName == node.targets[0]! &&
-        declaration.userName == inductionValueName original.telescope names writtenName &&
+    let valueName ← inductionValueName original.telescope names writtenName
+    unless declaration.userName == node.targets[0]! && declaration.userName == valueName &&
         equation.userName == inductionEquationName original.telescope writtenName do
       throwError "surface induction: expression value or equation has a different source name"
     let expected ← withReadingTelescope outer.telescope <| mkEq variableValue value

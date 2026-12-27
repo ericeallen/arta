@@ -29,7 +29,7 @@ private def claim (name : Name) (formula : Written) (proof : Justification)
 private def finish (formula : Written) (proof : Justification)
     (reason : Reason := plain) : Proof := .show reason formula proof
 
-/-- Ch1B:105–114, including chain and equation-operation translations. -/
+/-- The listing of `zero_smul` from line 4, including chain and equation-operation translations. -/
 def zeroSmul : Proof :=
   .let `v (.carrier "V") <|
   claim `h1 (.chainFormula #["0 • v = (0 + 0) • v", "= 0 • v + 0 • v"]) (.block <|
@@ -45,7 +45,7 @@ def zeroSmul : Proof :=
   .suffices closed "0 = 0 • v" (term "Eq.symm") <|
   finish "0 = 0 • v" (leaf `rw #["inverse_equation (F := F) (V := V)", "VectorSpace.associativity (F := F) (V := V)", "inverse_equation (F := F) (V := V)", "VectorSpace.additive_identity (F := F) (V := V)", "h2"]) hence
 
-/-- Ch2A:141–148. The result citation 1.32 resolves to neg_one_smul. -/
+/-- The listing of `scalar_neg_smul` from line 5. The result citation 1.32 resolves to neg_one_smul. -/
 def scalarNegSmul : Proof :=
   claim `h1 "-a = (-1) ⋅ a" (leaf `ring) <|
   claim `h2 "(-a) • x = ((-1) ⋅ a) • x"
@@ -55,7 +55,8 @@ def scalarNegSmul : Proof :=
   finish "(-a) • x = -(a • x)" (leaf `rw #["h2", "h3", "neg_one_smul (F := F) (a • x)"])
     (byResult `Corpus.Axler.neg_one_smul)
 
-/-- Ch3A:553–562. The let z replaces the old generated definition equation. -/
+/-- The listing of `linear_map_zero` from line 5. The let z replaces the old generated
+definition equation. -/
 def linearMapZero : Proof :=
   .letDef `z "T 0" <|
   claim `h1 "z = T (0 + 0)" (leaf `rw #["VectorSpace.additive_identity (F := F) (0 : V)"]) <|
@@ -158,7 +159,8 @@ private def noNonzeroCoefficientBody : Proof :=
       claim `hNonzero "A k k ≠ 0" (term "(hA k).1") <|
       finish "False" (.contradiction (.label `hCaseZero) true #[] #[]) (byFact `hNonzero))]
 
-/-- Ch4:685–787. The three contradiction respellings use explicit pairs. -/
+/-- The listing of `ordered_degrees_independent` from line 6. The three contradiction
+respellings use explicit pairs. -/
 def orderedDegreesIndependent : Proof :=
   claim `representations representationFormula (.block representationBody) <|
   claim `choicePointwise representationFormula (term "representations")
@@ -182,7 +184,7 @@ def orderedDegreesIndependent : Proof :=
     (.tuple #[.term "i", .term "hNotZero"]) <|
   finish "False" (.contradiction (.label `hNoNonzero) false #[] #[]) (byFact `hExists)
 
-/-- Ch6A:554–566. The casted chain precedes the real-valued conclusion. -/
+/-- The listing of `pythagoras` from line 6. The casted chain precedes the real-valued conclusion. -/
 def pythagoras : Proof :=
   claim `h1 "⟪u, v⟫ = 0" (term "hOrth") <|
   claim `h2 "⟪v, u⟫ = 0" (leaf `rw #["inner_conjugate_symmetry (F := F) (V := V)", "h1", "conjugate_zero (F := F)"]) <|

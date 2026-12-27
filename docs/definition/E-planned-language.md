@@ -57,7 +57,9 @@ declares what writing two things side by side means:
 | `(a ⋅ b) • T = a • (b • T)` | `(a b) T = a (b T)` |
 
 An application takes its arguments first, so `Re z ^ 2` means (Re z)², and the page shows the
-parentheses. A juxtaposition that two of a book's declarations would read differently is refused.
+parentheses. It shows every sign that the author typed: as itself, as its symbol, or as a place
+(raised, lowered, or above or below a sign), as `^` shows as the raised exponent. A juxtaposition
+that two of a book's declarations would read differently is refused.
 
 **Books as data.** A book defines its own notions in its own formulation, and the engine has no
 particular book or library built in. What the engine at private commit e739a5fbb knows of Axler's

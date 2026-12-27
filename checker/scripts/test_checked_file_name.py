@@ -1,7 +1,8 @@
 """Controls for the module name of a checked file.
 
 A checked file bears the name Lake gives it, not its path from the current directory, and a file
-that bears the name of a module its imports load is refused.
+that bears the name of a module its imports load is refused. These controls use no external chunk:
+`scripts.test_external_chunks` has those that do.
 
 Run from checker/ after building ArtaReader and arta-lean:
     python3 -m unittest -v scripts.test_checked_file_name
@@ -9,7 +10,6 @@ Run from checker/ after building ArtaReader and arta-lean:
 from __future__ import annotations
 
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -19,6 +19,7 @@ import tempfile
 from typing import ClassVar
 import unittest
 
+from ArtaCore.processes import command_pool, run
 from scripts.external_manifest import CHECKER, init_external_workspace
 
 PARITY = "import Mathlib.Algebra.Ring.Parity\n"
@@ -52,7 +53,7 @@ def book(name: str, imports: str, body: str, directive: str = "arta_book") -> st
 
 
 def run_in(directory: Path, *command: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(command, cwd=directory, text=True, capture_output=True, timeout=300)
+    return run(command, cwd=directory, text=True, capture_output=True)
 
 
 class NamedFilesWorkspace(unittest.TestCase):
@@ -78,7 +79,17 @@ class NamedFilesWorkspace(unittest.TestCase):
 
     @classmethod
     def module(cls, src_dir: str, module: str, source: str) -> Path:
-        """Write a module below `src_dir` and compile it under its own name, as Lake does."""
+        """Write a module below `src_dir` and have Lake build it."""
+        path = cls.write(src_dir, module, source)
+        res = cls.run_in_project("lake", "build", f"+{module}")
+        if res.returncode != 0:
+            raise AssertionError(f"{path} does not build:\n{res.stdout}\n{res.stderr}")
+        return path
+
+    @classmethod
+    def compiled(cls, src_dir: str, module: str, source: str) -> Path:
+        """Write a module that Lake does not build, for an import cycle or because no library has it, and compile it
+        under its own name."""
         path = cls.write(src_dir, module, source)
         olean = cls.olean(module)
         olean.parent.mkdir(parents=True, exist_ok=True)
@@ -210,7 +221,7 @@ class FileOfAnImportedNameTests(NamedFilesWorkspace):
             self.assertIn(olean, res.stdout)
         # Compiled over the module it replaces, the file imports itself. Lean's loader would follow
         # that until its stack overflows.
-        self.module(".", "Own.Fact", book("Own.Another", "import Own.Between\n", REFLEXIVE))
+        self.compiled(".", "Own.Fact", book("Own.Another", "import Own.Between\n", REFLEXIVE))
         for form in ((), ("--json",)):
             with self.subTest(command="dev scope", form=form):
                 res = self.run_in_project(
@@ -223,6 +234,67 @@ class FileOfAnImportedNameTests(NamedFilesWorkspace):
                     [row] = [json.loads(line) for line in res.stdout.splitlines()]
                     self.assertEqual((row["module"], row["reason"]), ("Own.Fact", "ambiguousModule"))
 
+    def test_module_that_imports_itself(self) -> None:
+        """A module compiled with an import of its own name is named once, with its file."""
+        self.module(".", "Own.Self", "theorem Own.self (n : Nat) : n = n := rfl\n")
+        self.compiled(".", "Own.Self", "import Own.Self\n")
+        res = self.run_in_project(str(CHECKER / "arta-lean"), "dev", "scope", "Own.Self")
+        self.assertEqual(res.returncode, 1, res.stderr + res.stdout)
+        said = f"the module `Own.Self` (`{self.olean('Own.Self')}`) imports itself"
+        self.assertIn(said, res.stderr)
+        self.assertEqual(res.stderr.count("`Own.Self`"), 1, res.stderr)
+
+
+class LetterCaseTests(NamedFilesWorkspace):
+    """A module has the name that its source has on the disk. A disk that ignores letter case, as a Mac's, opens the
+    source for other spellings too. On one that does not, no file opens for them."""
+
+    libraries = library("Shop", ".", "Shop") + library("Shelf", ".", "Book")
+
+    def scope(self, code: int, module: str) -> str:
+        """What `dev scope` says of `module`, which must exit `code`."""
+        res = self.run_in_project(str(CHECKER / "arta-lean"), "dev", "scope", module)
+        self.assertEqual(res.returncode, code, res.stderr + res.stdout)
+        return res.stderr
+
+    def test_an_import_in_another_letter_case(self) -> None:
+        """`import Shop.Leaf` for `Shop/leaf.lean`, in the file itself and in a module that it imports."""
+        self.module(".", "Shop.leaf", book("Shop.leaf", "", REFLEXIVE))
+        part = self.write(".", "Shop.Part", book("Shop.Part", "import Shop.Leaf\n", REFLEXIVE))
+        whole = self.write(".", "Shop.Whole", book("Shop.Whole", "import Shop.Part\n", REFLEXIVE))
+        built = self.run_in_project("lake", "build", "+Shop.Whole")
+        if not (self.ws_dir / "Shop/Leaf.lean").exists():
+            self.assertNotEqual(built.returncode, 0, "this disk has no file for the import")
+            return
+        self.assertEqual(built.returncode, 0, built.stderr + built.stdout)
+        said = "imports `Shop.Leaf`, whose source has the name `Shop.leaf` on the disk: write `import Shop.leaf`"
+        self.assertIn(f"the file {said}", self.refusal(self.record(1, part), "misspelled-import"))
+        self.assertIn(f"`Shop.Part` {said}", self.refusal(self.record(1, whole), "misspelled-import"))
+        for module in ("Shop.Part", "Shop.Whole"):
+            self.assertIn(f"`Shop.Part` {said}", self.scope(1, module))
+        # The import is written as the message says. The build may keep the file that it wrote for the other spelling.
+        self.module(".", "Shop.Part", book("Shop.Part", "import Shop.leaf\n", REFLEXIVE))
+        self.assertEqual(self.record(0, part)["status"], "accepted")
+        for module in ("Shop.Part", "Shop.leaf"):
+            self.assertIn("passes: 1 books", self.scope(0, module))
+
+    def test_a_folder_that_is_renamed(self) -> None:
+        """The build keeps the folder's old name, which is no reason to refuse a book that is built again."""
+        self.module(".", "Book.Leaf", book("Book.Leaf", "", REFLEXIVE))
+        old = self.olean("Book.Leaf").parent
+        (self.ws_dir / "Book").rename(self.ws_dir / "book")
+        init_external_workspace(
+            self.ws_dir, "fileNames", library("Shop", ".", "Shop") + library("Shelf", ".", "book"))
+        opened = self.olean("book.Leaf").exists()
+        said = self.scope(1, "book.Leaf")
+        self.assertIn(f"Remove `{old}`, and build again" if opened else "does not exist", said)
+        built = self.run_in_project("lake", "build", "+book.Leaf")
+        self.assertEqual(built.returncode, 0, built.stderr + built.stdout)
+        self.assertEqual(self.record(0, self.ws_dir / "book/Leaf.lean")["status"], "accepted")
+        self.assertIn("passes: 1 books", self.scope(0, "book.Leaf"))
+        if opened:
+            self.assertIn("the source of `Book.Leaf` has the name `book.Leaf` on the disk: write `book.Leaf`",
+                          self.scope(1, "Book.Leaf"))
 
 
 NARROW = library("Narrow", "Book", "Own")
@@ -236,7 +308,7 @@ class HiddenLibraryTests(NamedFilesWorkspace):
 
     def test_false_claim_does_not_hide_the_files_library(self) -> None:
         """A book that transcribes the library it is in is refused with the reason `lake build` gives."""
-        self.module(".", "BookXOwn.Sub", "theorem BookXOwn.Sub.r : True := trivial\n")
+        self.compiled(".", "BookXOwn.Sub", "theorem BookXOwn.Sub.r : True := trivial\n")
         path = self.write(".", "BookXOwn", book(
             "Again", "import BookXOwn.Sub\n", REFLEXIVE, "arta_book transcribing BookXOwn"))
         reason = "`BookXOwn` is under `BookXOwn`"
@@ -385,6 +457,14 @@ def other_case_layout() -> Layout:
         "Lowers/Lowered.lean", ("Lowers/Lowered.lean", "Lowers/lowered.lean"))
 
 
+def other_case_link_layout() -> Layout:
+    """A link that `check` is given in another letter case than the disk's."""
+    return Layout(
+        "a link given in another letter case", "Linking.Inner.Leaf",
+        library("Linkings", "Linkings", "Linking"), "Raw/Cased/Leaf.lean",
+        ("Linkings/Linking/inner/Leaf.lean",), links=(("Linkings/Linking/Inner", "Raw/Cased"),))
+
+
 def other_case_below_root_layout() -> Layout:
     """A file whose directory `check` is given in another letter case than the disk's."""
     return Layout(
@@ -448,8 +528,13 @@ def linked_layouts() -> tuple[Layout, ...]:
         Layout(
             "a linked directory in a library", "Top.Inner.Leaf", library("Tops", "Tops", "Top"),
             "Raw/Leaves/Leaf.lean",
-            ("Tops/Top/Inner/Leaf.lean", "Tops/Top/../Top/./Inner/Leaf.lean"),
+            # The last is the file's real path, which does not go through the link.
+            ("Tops/Top/Inner/Leaf.lean", "Tops/Top/../Top/./Inner/Leaf.lean", "Raw/Leaves/Leaf.lean"),
             links=(("Tops/Top/Inner", "Raw/Leaves"),)),
+        Layout(
+            "a link with another name than its file", "Under.Linked", library("Unders", "Unders", "Under"),
+            "Raw/Named.lean", ("Unders/Under/Linked.lean", "Raw/Named.lean"),
+            links=(("Unders/Under/Linked.lean", "Raw/Named.lean"),)),
         # One file that is two modules: the path given says which.
         Layout(
             "a linked directory to another of the library", "Twin.Linked.Leaf",
@@ -491,7 +576,7 @@ class GeneratedLayoutTests(unittest.TestCase):
     and the disk spell the way to it."""
 
     def test_check_gives_a_file_the_name_lake_builds_it_under(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=6) as pool:
+        with tempfile.TemporaryDirectory() as tmp, command_pool(6) as pool:
             top = Path(tmp).resolve()
             (top / "case").mkdir()
             ignores_case = (top / "CASE").exists()
@@ -499,7 +584,8 @@ class GeneratedLayoutTests(unittest.TestCase):
             projects = {
                 layouts: Project((
                     *spelled_layouts(layouts, ignores_case), *linked_layouts(), *unused_link_layouts(),
-                    *((other_case_layout(), other_case_below_root_layout()) if ignores_case else ()))),
+                    *((other_case_layout(), other_case_below_root_layout(), other_case_link_layout())
+                      if ignores_case else ()))),
                 top / "shadowed": Project(tuple(shadowed_layouts())),
                 top / "numbered": Project(numbered_layouts()),
                 **dict(package_projects(top, ignores_case)),

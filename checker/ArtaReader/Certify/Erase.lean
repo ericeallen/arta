@@ -27,8 +27,10 @@ def Numbering.of (xs : Array FVarId) : Numbering :=
 
 /-- The kernel term `e` in the term model, the context's variables numbered by `numbering`.
 Structural, one case for each of `Expr`'s constructors, and it drops exactly two things, which
-the model does not represent and no assertion of ArtaReader's is about:
-- universe levels, of constants and sorts (`Term.sort` is every sort);
+the model does not represent:
+- universe levels, of constants and sorts (`Term.sort` is every sort), so that no claim is about
+  them: the formulas of a split on a disjunction are compared with the proof's, levels included,
+  before this (`Formulas.splitMismatch?`), and those of other sentences by the validator alone;
 - metadata (`mdata`), which the kernel ignores.
 It keeps everything else as it is: each binder's name, as Lean gives it, hygiene and all, bound variables as the same de Bruijn indices, both of Lean's local definitions as
 `letE`, projections, literals, and every rule of ArtaReader, its markers (`Rule.case`,

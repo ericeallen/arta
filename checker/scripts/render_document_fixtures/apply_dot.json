@@ -1,0 +1,481 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 17,
+    "start": 0
+   },
+   "text": "import ArtaReader"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 19,
+    "start": 17
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 3,
+   "span": {
+    "end": 38,
+    "start": 19
+   },
+   "text": "namespace FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 40,
+    "start": 38
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 5,
+   "span": {
+    "end": 49,
+    "start": 40
+   },
+   "text": "arta_book"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 51,
+    "start": 49
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 7,
+   "span": {
+    "end": 98,
+    "start": 51
+   },
+   "text": "arta_application Nat.add \"addition of naturals\""
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 100,
+    "start": 98
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 9,
+   "span": {
+    "end": 107,
+    "start": 100
+   },
+   "text": "section"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 108,
+    "start": 107
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "inline": [
+    {
+     "kind": "prose",
+     "span": {
+      "end": 149,
+      "start": 108
+     }
+    }
+   ],
+   "kind": "convention",
+   "line": 10,
+   "span": {
+    "end": 149,
+    "start": 108
+   },
+   "text": "Throughout, we apply addition of naturals"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 150,
+    "start": 149
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 11,
+   "span": {
+    "end": 153,
+    "start": 150
+   },
+   "text": "end"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 155,
+    "start": 153
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 13,
+   "span": {
+    "end": 162,
+    "start": 155
+   },
+   "text": "section"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 163,
+    "start": 162
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "inline": [
+    {
+     "kind": "prose",
+     "span": {
+      "end": 205,
+      "start": 163
+     }
+    }
+   ],
+   "kind": "convention",
+   "line": 14,
+   "span": {
+    "end": 205,
+    "start": 163
+   },
+   "text": "Throughout , we apply addition of naturals"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 206,
+    "start": 205
+   },
+   "text": "\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 15,
+   "span": {
+    "end": 209,
+    "start": 206
+   },
+   "text": "end"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 211,
+    "start": 209
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "FirstBook-ok",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "FirstBook.ok",
+    "line": 17,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "FirstBook.ok",
+     "ok"
+    ],
+    "shortName": "ok",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 221,
+        "start": 211
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 221,
+      "start": 211
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 224,
+      "start": 221
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 229,
+        "start": 224
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 225,
+           "start": 224
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 226,
+           "start": 225
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 227,
+           "start": 226
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 228,
+           "start": 227
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 229,
+           "start": 228
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 229,
+         "start": 224
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 229,
+      "start": 224
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 230,
+      "start": 229
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 235,
+        "start": 230
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 235,
+      "start": 230
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 238,
+      "start": 235
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 243,
+        "start": 238
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 248,
+        "start": 243
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 244,
+           "start": 243
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 245,
+           "start": 244
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 246,
+           "start": 245
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 247,
+           "start": 246
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 248,
+           "start": 247
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 248,
+         "start": 243
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 265,
+        "start": 248
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 271,
+       "start": 265
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 271,
+      "start": 238
+     }
+    }
+   ],
+   "span": {
+    "end": 271,
+    "start": 211
+   },
+   "text": "Theorem ok\n  0 = 0\nProof\n  Then 0 = 0, as desired\n    := rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 273,
+    "start": 271
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 23,
+   "span": {
+    "end": 286,
+    "start": 273
+   },
+   "text": "end FirstBook"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 287,
+    "start": 286
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "FirstBook",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 287,
+ "sourceLabel": "apply_dot.lean",
+ "sourceSha256": "05a44f0fd2519d3ec5c00c4235f073e8e2686caeeaeee7fe48b0ebb93dfd72a5"
+}

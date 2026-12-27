@@ -1012,7 +1012,7 @@ Proof
   Suppose dim U = n
   By 2.25, U is finite-dimensional
     := subspace_finite_dimensional ‹IsFiniteDimensional V› ‹Subspace U›
-  We consider the cases of ∀ u ∈ U, ∀ w ∈ U, ρ u w = 0
+  We consider the cases ∀ u ∈ U, ∀ w ∈ U, ρ u w = 0 and ¬ (∀ u ∈ U, ∀ w ∈ U, ρ u w = 0)
   Case ∀ u ∈ U, ∀ w ∈ U, ρ u w = 0
     Choose e ∈ Fin n → V such that e is a basis of U using basis_at_dimension
       := by rw [← ‹dim U = n›]; exact basis_at_dimension ‹IsFiniteDimensional U›

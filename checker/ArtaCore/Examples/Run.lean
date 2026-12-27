@@ -43,10 +43,11 @@ private def binderCount : Expr → Nat
   | .forallE _ _ body _ => 1 + binderCount body
   | _ => 0
 
+/-- Check one manuscript and return the parse that was accepted. A refused manuscript throws. -/
 def runOne (name : String) (target : Name)
     (origins : Array Nat) (before after : String)
     (mutationError : String := "Show states a different goal")
-    (keepGoalBinders : Nat := 0) (input : ReleaseInput := .published) (includeStudy : Bool := false) : TermElabM Unit := do
+    (keepGoalBinders : Nat := 0) (input : ReleaseInput := .published) (includeStudy : Bool := false) : TermElabM ParsedProof := do
   let start ← IO.monoMsNow
   let directory := s!".cache/prototype/6ab/{name}"
   let record := s!"{directory}/checker-record.json"
@@ -66,7 +67,7 @@ def runOne (name : String) (target : Name)
     let info ← getConstInfo target
     let sourceInterface ← FrozenInterface.forTarget target includeStudy
     add [("interfaceSeeds", toJson (sourceInterface.rootNames.map Name.toString))]
-    forallBoundedTelescope info.type (some (binderCount info.type - keepGoalBinders)) fun _ goal => do
+    let accepted ← forallBoundedTelescope info.type (some (binderCount info.type - keepGoalBinders)) fun _ goal => do
       let scope ← theoremHeadingScope target (← getLCtx)
       let env ← getEnv
       checkpoint "parse"
@@ -74,16 +75,16 @@ def runOne (name : String) (target : Name)
       -- once the heading has passed the interface's kind screen.
       let ctx ← try sourceInterface.headingTelescope (← parseStatement source scope.closure) (← getLCtx) scope
         catch error =>
-          Arta.ResourceLimit.rethrow error
+          Arta.Unanswered.rethrow error
           getLCtx
       withLCtx ctx #[] <| withNewLocalInstances
           (ctx.foldl (init := #[]) fun xs d => xs.push d.toExpr) 0 do
         let parsed ← sourceInterface.parseProof source goal scope
         let checkedInterface ← sourceInterface.checkInductions parsed.inductions
         checkedInterface.assertSubsetOf sourceInterface
-        unless parsed.theoremName.toString == target.getString! do throwError "theorem name differs"
         add [("parsed", toJson true), ("topLevelSentences", toJson parsed.sentenceCount)]
         checkpoint "heading"
+        parsed.verifyFirstLine scope
         checkedInterface.verifyHeading parsed.statement ctx goal scope
         add [("headingChecked", toJson true)]
         if input.isPublished then
@@ -98,7 +99,7 @@ def runOne (name : String) (target : Name)
             checkedInterface.verifyHeading (← parseStatement changedHeading scope.closure) ctx goal scope
             pure none
           catch error =>
-            Arta.ResourceLimit.rethrow error
+            Arta.Unanswered.rethrow error
             pure (some (← error.toMessageData.toString))
           let some headingFailure := headingFailure | throwError "negated heading accepted"
           unless (headingFailure.splitOn "parsed heading differs").length > 1 do
@@ -127,12 +128,13 @@ def runOne (name : String) (target : Name)
         let proof ← sourceInterface.checkedProof ctx parsed read.judgments scope
         let (_, checked) ← c.check proof goal info.type acceptedValue
         unless input.isPublished do
-          Observation.observe target info.levelParams checkedInterface.results parsed checked goal
+          Observation.observe target info.levelParams checkedInterface.results
+            checkedInterface.readFormula parsed checked goal
         add [("coreChecked", toJson true), ("leaves", toJson leaves.size), ("kernelCalls", toJson checked.kernelCalls)]
         add [("surfaceChecked", toJson true)]
         unless input.isPublished do
           checkpoint "complete"
-          return
+          return parsed
         checkpoint "body mutation"
         let [first, last] := source.splitOn before | throwError "body mutation must match exactly once"
         let changed := first ++ after ++ last
@@ -145,7 +147,7 @@ def runOne (name : String) (target : Name)
           discard <| sourceInterface.checkedProof ctx mutant mutated.judgments scope
           pure none
         catch error =>
-          Arta.ResourceLimit.rethrow error
+          Arta.Unanswered.rethrow error
           pure (some (← error.toMessageData.toString))
         let some failure := failure | throwError "changed body accepted"
         unless (failure.splitOn mutationError).length > 1 do
@@ -164,29 +166,23 @@ def runOne (name : String) (target : Name)
         checkpoint "record fuzzer"
         c.fuzz sourceInterface name proof goal info.type acceptedValue parsed scope
         checkpoint "complete"
+        return parsed
     add [("elapsedMs", toJson ((← IO.monoMsNow) - start)), ("stage", toJson (← stage.get))]
-    writeManuscriptRecord record (← fields.get)) fun error => do
+    writeManuscriptRecord record (← fields.get)
+    return accepted) fun error => do
     add [("elapsedMs", toJson ((← IO.monoMsNow) - start))]
     add (← manuscriptFailure source (← stage.get) error)
     writeManuscriptRecord record (← fields.get)
     throw error
 
-def checkOrthonormalLinIndep (input : ReleaseInput := .published) : TermElabM Unit := do
+def checkOrthonormalLinIndep (input : ReleaseInput := .published) : TermElabM ParsedProof := do
   runOne "orthonormal_linIndep" ``Corpus.Axler.orthonormal_linIndep
-    #[124, 125, 126, 129, 130, 131, 133, 135, 136, 138]
+    orthonormalLinIndepOrigins
     "Then a k = 0, as desired" "Then a k = 1, as desired" (input := input)
 
-elab "#admit_6_25" : command => liftTermElabM do
-  withTheReader Core.Context (fun ctx => { ctx with currNamespace := `Corpus.Axler }) do
-    checkOrthonormalLinIndep
-
-def checkParallelogram (input : ReleaseInput := .published) : TermElabM Unit := do
+def checkParallelogram (input : ReleaseInput := .published) : TermElabM ParsedProof := do
   runOne "parallelogram" ``Corpus.Axler.parallelogram
-    #[851, 851, 851, 851, 851, 860]
+    parallelogramOrigins
     "2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2), as desired" "3 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2), as desired" (input := input)
-
-elab "#admit_6_21" : command => liftTermElabM do
-  withTheReader Core.Context (fun ctx => { ctx with currNamespace := `Corpus.Axler }) do
-    checkParallelogram
 
 end ArtaCore.Examples

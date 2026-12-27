@@ -27,7 +27,7 @@ def generalizedDomainProperty (binding : Syntax) : TermElabM (Option Expr) := do
   for g in Binders.groupsOf binding do
     if (← generalizedTypeSide g).isSome then continue
     for x in g.names do
-      if let some p ← liftMacroM (g.property x) then
+      if let some p := g.propertyTerm x then
         let p ← withoutErrToSorry (elabTerm p (some (mkSort .zero)))
         synthesizeSyntheticMVarsNoPostponing
         properties := properties.push (← instantiateMVars p)

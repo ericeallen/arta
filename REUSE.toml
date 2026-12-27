@@ -8,6 +8,13 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Eric Allen"
 SPDX-License-Identifier = "Apache-2.0"
 
+# The manifests of the skills. JSON has no comment for a license header.
+[[annotations]]
+path = [".claude-plugin/marketplace.json", "plugins/arta/.claude-plugin/plugin.json"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Eric Allen"
+SPDX-License-Identifier = "Apache-2.0"
+
 # The semantics document and nine examples contain Axler's transcribed text.
 # Code, generated records and authored mathematical justifications retain their license.
 [[annotations]]
@@ -70,7 +77,7 @@ path = [
     "engine/engine/gate.py", "engine/engine/kernel/*", "engine/engine/keys/**",
     "engine/engine/modules/**", "engine/engine/reader/**", "engine/engine/row-check/*",
     "engine/engine/runtime/*", "engine/engine/slot_identity.c",
-    "engine/scripts/public-features.tsv", "engine/scripts/public_status.py",
+    "engine/scripts/doc_examples.py", "engine/scripts/public-features.tsv", "engine/scripts/public_status.py",
     "engine/semantics/lakefile.lean", "engine/validation/arta-engine/regression/status_data.py",
 ]
 precedence = "aggregate"

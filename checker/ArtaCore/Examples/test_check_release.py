@@ -1,27 +1,64 @@
 """The public theorem name selects one of the existing reviewed interfaces."""
 
 from contextlib import redirect_stdout
+from dataclasses import replace
 from io import StringIO
 import json
 import os
 from pathlib import Path
-import shutil
+import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from types import FrameType
 from typing import Any
 import unittest
 from unittest.mock import patch
 
-from ArtaCore.Examples.check_release import ROOT, release_environment, select_theorem
-from ArtaCore.Examples import check_release
-from ArtaCore.Examples.release_bundles import EXAMPLES
+from ArtaCore import processes
+from ArtaCore.Examples.check_release import (
+    ROOT, prepare_proof, release_environment, render_document, run_driver, select_theorem, staged_proof)
+from ArtaCore.Examples import check_release, replay_bundles
+from ArtaCore.Examples.release_bundles import EXAMPLES, FILES, Run, verify_run
 from ArtaCore.Input import check_corpus
+from ArtaCore.Input.check_corpus import after_corpus_check, tracked_text
+from ArtaCore.Input.justifications import justification_slots
 from scripts import installed
+from scripts.test_processes import heed_signals
+
+# The Python of a release operation, for a test that builds a checker of its own. `ArtaCore/Input/check_corpus.py`
+# belongs to it, but most of these tests write one that needs no Git.
+OPERATION_FILES = ("scripts/installed.py", "scripts/publish.py", "ArtaCore/processes.py",
+                   "ArtaCore/Examples/check_release.py", "ArtaCore/Examples/release_bundles.py",
+                   "ArtaCore/Input/justifications.py")
+
+
+def stand_in_corpus(sysroot: Path) -> str:
+    """A `check_corpus.py` that finds nothing to check and gives the driver this folder in place of Lean's."""
+    return (
+        "from collections.abc import Callable\n"
+        "import os\n"
+        "from pathlib import Path\n"
+        "from typing import TypeVar\n"
+        "Result = TypeVar('Result')\n"
+        "def git_environment() -> dict[str, str]:\n"
+        "    return dict(os.environ)\n"
+        "def manifest_entries(_manifest: str) -> dict[str, tuple[str, str]]:\n"
+        "    return {}\n"
+        "def tracked_text(_root: Path, file: str) -> str:\n"
+        "    if file == 'lean-toolchain':\n"
+        "        return 'leanprover/lean4:v4.36.0\\n'\n"
+        "    if file == 'lake-manifest.json':\n"
+        "        return '{\"packagesDir\": \".lake/packages\", \"packages\": []}'\n"
+        "    raise ValueError(f'unexpected tracked_text: {file}')\n"
+        "def after_corpus_check(_root: Path, driver: Callable[[Path], Result]) -> Result:\n"
+        f"    return driver(Path({str(sysroot)!r}))\n"
+    )
 
 
 class ReleaseEnvironment(unittest.TestCase):
@@ -69,7 +106,7 @@ class ReleaseTheoremIndex(unittest.TestCase):
                 with patch.object(check_release, "ROOT", root), patch.object(check_release, "run_driver", expire):
                     result = check_release.check_manuscript(root, proof, entry)
                 self.assertEqual(result["stage"], stage or "startup")
-                self.assertEqual(result["resourceLimit"], "timeout")
+                self.assertEqual(result["unanswered"], "timeout")
                 self.assertFalse(result["unsupported"])
                 self.assertTrue(result["error"])
 
@@ -113,7 +150,7 @@ class ReleaseTheoremIndex(unittest.TestCase):
                 result = json.loads(out.getvalue())
                 self.assertEqual(result["stage"], stage)
                 self.assertEqual(result["target"], "zero_smul" if stage == "selection" else entry.target)
-                self.assertEqual(result["resourceLimit"], "timeout")
+                self.assertEqual(result["unanswered"], "timeout")
                 self.assertFalse(result["unsupported"])
 
 
@@ -143,10 +180,16 @@ class ReplayOneAtATime(unittest.TestCase):
 
     def test_check_published_runs_one_driver_per_example(self) -> None:
         seen: list[str] = []
+        read_back: list[tuple[Path, ...]] = []
         published_driver = Path(check_release.__file__).with_name("Published.lean")
+        document_driver = published_driver.with_name("DocumentControls.lean")
         out = StringIO()
 
-        def fake_driver(_sysroot: Path, run: Path, driver: Path) -> None:
+        def fake_driver(_sysroot: Path, run: Path, driver: Path, *operands: Path) -> None:
+            if driver == document_driver:
+                self.assertEqual(len(seen), len(EXAMPLES), "the documents are read back before the last check")
+                read_back.append(operands)
+                return
             self.assertEqual(driver, published_driver)
             selection = run / "published.json"
             self.assertTrue(selection.is_file(), "published.json must select the single proof to check")
@@ -167,8 +210,14 @@ class ReplayOneAtATime(unittest.TestCase):
                 check_release.check_published(Path("/sysroot"), run)
             self.assertFalse((run / "published.json").exists())
 
+            expected_documents = tuple(
+                path for example in EXAMPLES
+                for path in (staged_proof(run / ".cache/prototype", example),
+                             render_document(run / ".cache/prototype", example)))
+
         expected_names = [example.name for example in EXAMPLES]
         self.assertEqual(seen, expected_names)
+        self.assertEqual(read_back, [expected_documents])
         self.assertEqual(
             out.getvalue().splitlines(),
             ["Checking every published proof and its heading and body controls.",
@@ -297,10 +346,11 @@ class ReplayOneAtATime(unittest.TestCase):
     def test_run_driver_reaps_busy_descendant_on_timeout_and_cancellation(self) -> None:
         orig_wait = subprocess.Popen.wait
 
-        def short_driver_wait(proc: subprocess.Popen[Any], timeout: float | None = None) -> int:
-            if timeout is not None and timeout >= 60:
-                timeout = 1.0
-            return orig_wait(proc, timeout=timeout)
+        def started(pid_file: Path) -> None:
+            """Wait for the reader, which takes longer to start on a busy machine."""
+            deadline = time.monotonic() + 60.0
+            while not pid_file.is_file() and time.monotonic() < deadline:
+                time.sleep(0.01)
 
         cases: tuple[tuple[str, str], ...] = (
             ("timeout", "busy"),
@@ -350,7 +400,12 @@ class ReplayOneAtATime(unittest.TestCase):
                 driver_arg = run / "Published.lean"
                 driver_arg.write_text("")
 
-                started = time.monotonic()
+                def short_driver_wait(proc: subprocess.Popen[Any], timeout: float | None = None) -> int:
+                    if timeout is not None and timeout >= 60:
+                        started(pid_file)
+                        timeout = 0.5
+                    return orig_wait(proc, timeout=timeout)
+
                 try:
                     if trigger == "timeout":
                         with (patch.object(subprocess.Popen, "wait", short_driver_wait),
@@ -360,17 +415,22 @@ class ReplayOneAtATime(unittest.TestCase):
                         def cancel(_sig: int, _frame: FrameType | None) -> None:
                             raise TimeoutError("cancelled")
 
+                        def cancel_when_started() -> None:
+                            started(pid_file)
+                            os.kill(os.getpid(), signal.SIGALRM)
+
                         old_handler = signal.getsignal(signal.SIGALRM)
                         signal.signal(signal.SIGALRM, cancel)
-                        signal.setitimer(signal.ITIMER_REAL, 1.0)
+                        canceler = threading.Thread(target=cancel_when_started)
+                        canceler.start()
                         try:
                             with self.assertRaises(TimeoutError):
                                 check_release.run_driver(sysroot, run, driver_arg)
                         finally:
-                            signal.setitimer(signal.ITIMER_REAL, 0.0)
+                            canceler.join()
                             signal.signal(signal.SIGALRM, old_handler)
-                    elapsed = time.monotonic() - started
                     self.assertTrue(pid_file.is_file(), "busy reader did not start before driver shutdown")
+                    elapsed = time.time() - pid_file.stat().st_mtime
                     reader_pid = int(pid_file.read_text().strip())
                     self.assertLess(elapsed, 15.0, "driver cleanup was not bounded")
                     with self.assertRaises(ProcessLookupError,
@@ -407,30 +467,14 @@ class ReplayOneAtATime(unittest.TestCase):
     def _prepare_fake_replay_tree(tmp: Path, *, driver_mode: str,
                                   driver_pid_file: Path, reader_pid_file: Path) -> tuple[Path, Path]:
         tree = tmp / "tree"
-        for rel in ("scripts/installed.py", "ArtaCore/Examples/check_release.py",
-                    "ArtaCore/Examples/release_bundles.py", "ArtaCore/Input/justifications.py"):
+        for rel in OPERATION_FILES:
             dst = tree / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / rel, dst)
         (tree / "manuscripts").symlink_to(ROOT / "manuscripts")
         sysroot = tmp / "sysroot"
         (tree / "ArtaCore/Input").mkdir(parents=True, exist_ok=True)
-        (tree / "ArtaCore/Input/check_corpus.py").write_text(
-            "from collections.abc import Callable\n"
-            "from pathlib import Path\n"
-            "from typing import TypeVar\n"
-            "Result = TypeVar('Result')\n"
-            "def manifest_entries(_manifest: str) -> dict[str, tuple[str, str]]:\n"
-            "    return {}\n"
-            "def tracked_text(_root: Path, file: str) -> str:\n"
-            "    if file == 'lean-toolchain':\n"
-            "        return 'leanprover/lean4:v4.36.0\\n'\n"
-            "    if file == 'lake-manifest.json':\n"
-            "        return '{\"packagesDir\": \".lake/packages\", \"packages\": []}'\n"
-            "    raise ValueError(f'unexpected tracked_text: {file}')\n"
-            "def after_corpus_check(_root: Path, driver: Callable[[Path], Result]) -> Result:\n"
-            f"    return driver(Path({str(sysroot)!r}))\n"
-        )
+        (tree / "ArtaCore/Input/check_corpus.py").write_text(stand_in_corpus(sysroot))
         reader_script = tmp / "busy_reader.py"
         reader_script.write_text(
             "import os, pathlib, signal, sys, time\n"
@@ -451,7 +495,10 @@ class ReplayOneAtATime(unittest.TestCase):
             "driver_pid_file = pathlib.Path(sys.argv[3])\n"
             "reader_pid_file = pathlib.Path(sys.argv[4])\n"
             "run_dir = pathlib.Path.cwd()\n"
-            "key = json.loads((run_dir / 'published.json').read_text())['key']\n"
+            "selection = run_dir / 'published.json'\n"
+            "if not selection.is_file():  # the driver that reads the documents back\n"
+            "    raise SystemExit(0)\n"
+            "key = json.loads(selection.read_text())['key']\n"
             "parser_keys = {'zero_smul', 'scalar_neg_smul', 'linear_map_zero',\n"
             "               'ordered_degrees_independent', 'pythagoras', 'bessel_6_26'}\n"
             "def write_verdict() -> None:\n"
@@ -490,7 +537,8 @@ class ReplayOneAtATime(unittest.TestCase):
         return tree, sysroot
 
     def test_replay_all_exits_leave_zero_surviving_processes(self) -> None:
-        cases = ("normal", "error", "timeout-alrm", "timeout-driver", "sigterm", "sigint")
+        heed_signals(self)
+        cases = ("normal", "error", "timeout-alrm", "timeout-driver", "sigterm", "sigint", "sighup")
         for case in cases:
             with self.subTest(exit_mode=case), tempfile.TemporaryDirectory() as work:
                 tmp = Path(work).resolve()
@@ -524,7 +572,7 @@ class ReplayOneAtATime(unittest.TestCase):
                         start_new_session=True,
                     )
                 try:
-                    if case in ("timeout-alrm", "sigterm", "sigint"):
+                    if case in ("timeout-alrm", "sigterm", "sigint", "sighup"):
                         wait_until = time.monotonic() + 10.0
                         while (not driver_pid_file.is_file() or not reader_pid_file.is_file()) and time.monotonic() < wait_until:
                             self.assertIsNone(launcher.poll(), "launcher exited before driver and reader started")
@@ -537,6 +585,8 @@ class ReplayOneAtATime(unittest.TestCase):
                             os.kill(launcher.pid, signal.SIGALRM)
                         elif case == "sigterm":
                             os.killpg(launcher.pid, signal.SIGTERM)
+                        elif case == "sighup":  # The terminal is closed.
+                            os.killpg(launcher.pid, signal.SIGHUP)
                         else:
                             os.killpg(launcher.pid, signal.SIGINT)
 
@@ -554,6 +604,8 @@ class ReplayOneAtATime(unittest.TestCase):
                         self.assertEqual(launcher.returncode, -signal.SIGTERM, stdout + stderr)
                     elif case == "sigint":
                         self.assertEqual(launcher.returncode, -signal.SIGINT, stdout + stderr)
+                    elif case == "sighup":
+                        self.assertEqual(launcher.returncode, -signal.SIGHUP, stdout + stderr)
                     else:
                         self.assertNotEqual(launcher.returncode, 0, stdout + stderr)
 
@@ -662,6 +714,8 @@ class ReplayOneAtATime(unittest.TestCase):
                 self.now += max(0.0, seconds)
 
         class StubbornProc:
+            stdin = stdout = stderr = None
+
             def __init__(self, pid: int, clock: SimulatedClock, *, initial_rc: int | None,
                          reap_after_kill: float | None = None) -> None:
                 self.pid = pid
@@ -698,6 +752,14 @@ class ReplayOneAtATime(unittest.TestCase):
                 self._clock.now += wait_for
                 raise subprocess.TimeoutExpired(["lean"], wait_for)
 
+            @property
+            def returncode(self) -> int | None:
+                return self._rc
+
+            def communicate(self, _input: None, timeout: float) -> tuple[None, None]:
+                self.wait(timeout)
+                return None, None
+
         with self.subTest("timeout with unreaped driver and persistent group uses one 7s budget and names group"):
             clock = SimulatedClock()
             proc = StubbornProc(42424, clock, initial_rc=None)
@@ -718,7 +780,7 @@ class ReplayOneAtATime(unittest.TestCase):
             self.assertIn("42424", str(raised.exception))
             self.assertLessEqual(clock.now, 7.0 + 1e-6, f"cleanup consumed {clock.now:.2f}s")
             self.assertEqual([sig for _, sig in signals if sig == signal.SIGTERM], [signal.SIGTERM])
-            self.assertEqual([sig for _, sig in signals if sig == signal.SIGKILL], [signal.SIGKILL])
+            self.assertIn((proc.pid, signal.SIGKILL), signals)
 
         with self.subTest("zero-exit driver with persistent group fails before next proof"):
             clock = SimulatedClock()
@@ -752,7 +814,7 @@ class ReplayOneAtATime(unittest.TestCase):
                 self.assertNotIn("Checked ", out.getvalue())
                 self.assertLessEqual(clock.now, 7.0 + 1e-6, f"cleanup consumed {clock.now:.2f}s")
                 self.assertEqual([sig for _, sig in signals if sig == signal.SIGTERM], [signal.SIGTERM])
-                self.assertEqual([sig for _, sig in signals if sig == signal.SIGKILL], [signal.SIGKILL])
+                self.assertIn((proc.pid, signal.SIGKILL), signals)
 
         with self.subTest("reaping and group disappearance share one 5s escalation deadline"):
             clock = SimulatedClock()
@@ -774,7 +836,7 @@ class ReplayOneAtATime(unittest.TestCase):
             self.assertIn("42426", str(raised.exception))
             self.assertLessEqual(clock.now, 7.0 + 1e-6, f"escalation exceeded shared 5s deadline ({clock.now:.2f}s)")
             self.assertEqual([sig for _, sig in signals if sig == signal.SIGTERM], [signal.SIGTERM])
-            self.assertEqual([sig for _, sig in signals if sig == signal.SIGKILL], [signal.SIGKILL])
+            self.assertIn((proc.pid, signal.SIGKILL), signals)
 
         with self.subTest("replay CLI exits nonzero and names surviving group on stderr"):
             with tempfile.TemporaryDirectory() as work:
@@ -795,7 +857,8 @@ class ReplayOneAtATime(unittest.TestCase):
                     "parser_keys = {'zero_smul', 'scalar_neg_smul', 'linear_map_zero',\n"
                     "               'ordered_degrees_independent', 'pythagoras', 'bessel_6_26'}\n"
                     "class PersistentProc:\n"
-                    "    pid = 42427\n"
+                    "    pid, returncode = 42427, 0\n"
+                    "    stdin = stdout = stderr = None\n"
                     "    def __init__(self, cwd):\n"
                     "        run_dir = pathlib.Path(cwd)\n"
                     "        key = json.loads((run_dir / 'published.json').read_text())['key']\n"
@@ -810,6 +873,8 @@ class ReplayOneAtATime(unittest.TestCase):
                     "        return 0\n"
                     "    def wait(self, timeout=None):\n"
                     "        return 0\n"
+                    "    def communicate(self, input, timeout):\n"
+                    "        return None, None\n"
                     "subprocess.Popen = lambda *a, **kw: PersistentProc(kw['cwd'])\n"
                     "os.killpg = lambda pgid, sig: None\n"
                     "time.monotonic = fake_monotonic\n"
@@ -817,9 +882,107 @@ class ReplayOneAtATime(unittest.TestCase):
                     f"sys.argv = [{str(tree / 'scripts/installed.py')!r}, 'replay']\n"
                     f"runpy.run_path({str(tree / 'scripts/installed.py')!r}, run_name='__main__')\n"
                 )
-                result = subprocess.run(
-                    [sys.executable, "-I", "-c", harness], cwd=tree,
-                    capture_output=True, text=True, timeout=15,
-                )
+                result = processes.run([sys.executable, "-I", "-c", harness], cwd=tree, capture_output=True,
+                                       text=True, timeout=15)
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn("42427", result.stderr)
+
+
+class CheckedProof(unittest.TestCase):
+    """A bundle holds the bytes that were checked, whatever happens to the manuscript's file afterwards."""
+
+    def test_manuscript_changed_after_its_check_is_not_packaged(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(ROOT / "manuscripts", root / "manuscripts")
+            manuscripts = {example.name: root / "manuscripts" / example.name / "proof.arta.lean"
+                           for example in EXAMPLES}
+            checked = {name: manuscript.read_bytes() for name, manuscript in manuscripts.items()}
+            prototype = root / ".cache/prototype"
+            compared: list[Path] = []
+
+            def check_then_edit(_sysroot: Path, run: Path, driver: Path, *operands: Path) -> None:
+                """What Lean leaves behind for an accepted proof, and then an edit to its manuscript."""
+                if driver.name == "DocumentControls.lean":
+                    compared.extend(operands[::2])
+                    return
+                key = json.loads((run / "published.json").read_text())["key"]
+                example = next(example for example in EXAMPLES if example.name == key)
+                folder = render_document(prototype, example).parent
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / "checker-record.txt").write_text("SOURCE_NODE #[] LINE 1\n")
+                (folder / "render-document.json").write_text("{}")
+                record = (prototype / "parser" / f"{example.name}.json" if example.kind == "parser"
+                          else prototype / "6ab" / example.name / "checker-record.json")
+                record.write_text("{}")
+                manuscripts[example.name].write_bytes(checked[example.name] + b"-- edited\n")
+
+            with (patch.object(check_release, "ROOT", root), patch.object(check_release, "run_driver", check_then_edit),
+                  patch.object(check_release, "require_verdict"), redirect_stdout(StringIO())):
+                check_release.check_published(root, root)
+            with self.subTest("the proofs that the documents are compared with"):
+                self.assertEqual([path.read_bytes() for path in compared], list(checked.values()))
+            with patch.object(replay_bundles, "ROOT", root), patch.object(processes, "run"):
+                for example in EXAMPLES:
+                    with self.subTest(example.name):
+                        replay_bundles.prepare_bundle(prototype, example)
+                        packaged = prototype / "examples" / example.name / "proof.arta.lean"
+                        self.assertEqual(packaged.read_bytes(), checked[example.name])
+
+    def test_listing_that_its_chapter_does_not_hold_stops_the_replay_before_the_proofs(self) -> None:
+        index = tracked_text(ROOT, "ArtaCore/Examples/release-theorems.tsv")
+        moved = index.replace("Ch6A\tpythagoras", "Ch1B\tpythagoras")
+        self.assertNotEqual(moved, index)
+        with (patch.object(replay_bundles, "tracked_text", return_value=moved),
+              patch.object(replay_bundles, "check_published") as proofs,
+              self.assertRaisesRegex(ValueError, "listing of pythagoras must occur once in its chapter")):
+            replay_bundles.replay(ROOT, ROOT)
+        proofs.assert_not_called()
+
+    def test_record_answers_for_no_other_proof(self) -> None:
+        for example in EXAMPLES:
+            files = {name: (ROOT.parent / "examples" / example.name / name).read_text() for name in FILES}
+            record = files["checker-record.json"]
+            run = Run(original=files["original.lean"], proof=files["proof.arta.lean"],
+                      record_text=files["checker-record.txt"], record_json=record.encode(), record=json.loads(record),
+                      rendered=files["rendered.html"], closers=files["closers.txt"], source_map=files["source-map.tsv"])
+            commit = str(run.record["recordCommit"])
+            verify_run(example, run, commit)
+            # As long as the checked proof, and different only in the last letter of its last justification.
+            reason = justification_slots(run.proof)[-1].text
+            edited = replace(run, proof=run.proof.replace(reason, re.sub("[a-z](?=[^a-z]*$)", "q", reason)))
+            with self.subTest(example.name), self.assertRaisesRegex(ValueError, "checked source differs"):
+                verify_run(example, edited, commit)
+
+
+class PublishedDocument(unittest.TestCase):
+    """The published run writes no render document for a manuscript it refuses. `check_published`
+    reads back the documents it does write, one for each published manuscript."""
+
+    # One manuscript of each kind. Each false step parses, so the refused run had a tree it could have written.
+    false_steps = {"zero_smul": ("Hence 0 = 0 • v,", "Hence 0 = 1 • v,"),
+                   "orthogonality_zero": ("v is orthogonal to v ↔ v = 0, as desired",
+                                          "v is orthogonal to v ↔ v ≠ 0, as desired")}
+
+    def test_a_refused_manuscript_has_no_document(self) -> None:
+        after_corpus_check(ROOT, self.check_refusals)
+
+    def check_refusals(self, sysroot: Path) -> None:
+        examples = {example.name: example for example in EXAMPLES}
+        (ROOT / ".cache").mkdir(exist_ok=True)
+        for name, false_step in self.false_steps.items():
+            published = (ROOT / "manuscripts" / name / "proof.arta.lean").read_text(encoding="utf-8")
+            self.assertEqual(published.count(false_step[0]), 1)
+            with (self.subTest(name=name),
+                  tempfile.TemporaryDirectory(dir=ROOT / ".cache", prefix="arta-document-") as work):
+                run = Path(work)
+                prototype = run / ".cache/prototype"
+                (prototype / "parser").mkdir(parents=True)
+                record = prepare_proof(prototype, examples[name], published.replace(*false_step).encode())
+                (run / "published.json").write_text(json.dumps({"key": name}))
+                with self.assertRaises(subprocess.CalledProcessError):
+                    run_driver(sysroot, run, Path(check_release.__file__).with_name("Published.lean"))
+                result = json.loads(record.read_bytes())
+                self.assertTrue(result["parsed"])
+                self.assertIn("Show states a different goal", json.dumps(result))
+                self.assertFalse(render_document(prototype, examples[name]).exists())

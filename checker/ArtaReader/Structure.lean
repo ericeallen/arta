@@ -5,6 +5,7 @@ import ArtaReader.ProofLocal
 import ArtaReader.Blocks
 import ArtaReader.DefinitionSyntax
 import ArtaReader.PremiseSyntax
+import ArtaReader.PhraseTable
 import ArtaReader.Library.Premises
 import ArtaReader.CaseNames
 import ArtaReader.ProofPartsSyntax
@@ -166,9 +167,9 @@ def restDependsOnBinderHypothesis : TacticM Bool := withMainContext do
     | .forallE _ _ rest _ => return rest.hasLooseBVars
     | _ => return false
 
-/-- Introduce `x` with a hypothesis `hx : p`, where `p` mentions `x`: `Rule.letSuch`, or
-`Rule.letSuchDep` where the rest of the goal depends on the hypothesis. The binder type is
-`type`, or the goal's. -/
+/-- Introduce `x` with a hypothesis `hx : p`, `p` a bound of `x` (`ArtaReader.Bounds`):
+`Rule.letSuch`, or `Rule.letSuchDep` where the rest of the goal depends on the hypothesis. The binder
+type is `type`, or the goal's. -/
 def introSuch (x : Ident) (type? : Option Term) (p : Term) : TacticM Unit := do
   let binder ← match type? with
     | some type => `(Lean.Parser.Term.funBinder| ($x:ident : $type))
@@ -188,17 +189,18 @@ coercion to its subtype, but `x ∈ S` means an element of the set, not of the s
 no trace. -/
 def elaboratesToType (d : Syntax) : TermElabM Bool := do
   let saved ← saveState
-  let result ← try
-      let e ← Term.withoutErrToSorry <| Term.elabTerm d none
-      Term.synthesizeSyntheticMVarsNoPostponing
-      pure (← Binders.typeCarrier? (← instantiateMVars e)).isSome
-    catch _ =>
+  let term? ← Unanswered.trial? do
+    let e ← Term.elabTerm d none
+    Term.synthesizeSyntheticMVarsNoPostponing
+    return (← Binders.typeCarrier? (← instantiateMVars e)).isSome
+  let result ← match term? with
+    | some result => pure result
+    | none =>
       -- What is no term may still be a type, as a binder's type written without a sort.
-      try
-        discard <| Term.withoutErrToSorry <| Term.elabType d
+      let type? ← Unanswered.trial? do
+        discard <| Term.elabType d
         Term.synthesizeSyntheticMVarsNoPostponing
-        pure true
-      catch _ => pure false
+      pure type?.isSome
   saved.restore
   return result
 
@@ -242,7 +244,7 @@ def introElement (x : Ident) (s : Term) (typedFirst : Bool := false) : TacticM U
   -- instead of being admitted.
   let asMember : TacticM Unit :=
     withTheReader Term.Context ({ · with errToSorry := false }) <|
-      introSuch x none (← `($x ∈ $s))
+      introSuch x none (← `(satisfies_binder_pred% $x ∈ $s))
   let asTerm : TacticM Unit :=
     withTheReader Term.Context ({ · with errToSorry := false }) <| introTyped x s
   let memberFirst ← if typedFirst then pure false
@@ -302,13 +304,12 @@ def isType (stx : Syntax) : TacticM Bool := withMainContext do
 /-- Whether `stx` elaborates to a proposition here; leaves no trace. -/
 def isProposition (stx : Syntax) : TacticM Bool := withMainContext do
   let saved ← saveState
-  let result ← try
-      let e ← Term.withoutErrToSorry <| Term.elabType stx
-      Term.synthesizeSyntheticMVarsNoPostponing
-      isProp (← instantiateMVars e)
-    catch _ => pure false
+  let result? ← Unanswered.trial? do
+    let e ← Term.elabType stx
+    Term.synthesizeSyntheticMVarsNoPostponing
+    isProp (← instantiateMVars e)
   saved.restore
-  return result
+  return result?.getD false
 
 /-- What is reported of `Let h : p` for a proposition `p`: `Let` introduces variables, and a
 hypothesis is introduced by `Suppose`, named in prose, `Suppose p, and call this h`. -/
@@ -349,7 +350,7 @@ def introduceStated (stx : Syntax) (xs : Array Ident) (stated? : Option Syntax) 
       if rel == "=" then
         throwErrorAt stx "`Let x : τ = t` defines one term, and is a sentence of its own"
       for x in xs do
-        introSuch x (some ⟨type⟩) (← `($x ∈ $(⟨rest⟩)))
+        introSuch x (some ⟨type⟩) (← `(satisfies_binder_pred% $x ∈ $(⟨rest⟩)))
     | (_, none) =>
       if ← isProposition τ then refuseLetHypothesis stx xs[0]! τ
       for x in xs do introElement x ⟨τ⟩ (typedFirst := true)
@@ -1068,8 +1069,7 @@ are no constructor cases: the text splits the cases itself, as Axler does with `
 the desired result holds` and `Now suppose n > 1, and the desired result holds for all smaller
 values of n` (or `for n - 1`, a smaller value the hypothesis includes). `, for every y`
 generalizes `y` too. `We use strong induction on m = l.length` names the value `m`, and its
-equation `hm`, as "We will use induction on m, the length of the list" does; a name in scope is
-not renamed.
+equation `hm`, as "We will use induction on m, the length of the list" does.
 -/
 syntax (name := strongInductionSentence) (priority := high)
   (&"We" <|> &"we") &"use" &"strong" &"induction" &"on" formula (inductionGeneralizing)? : arta_induction
@@ -1104,31 +1104,21 @@ def inductionTargetParts (t : Syntax) : Array Syntax × Syntax :=
 def furtherTargetsOf (stx : Syntax) : Array Syntax :=
   stx[5].getArgs.map (inductionTargetParts · |>.2)
 
-/-- Name the step's variable and induction hypothesis, the first two inaccessible locals the
-induction introduced: they come before the variables it generalized and those variables'
-instances, which `rename_i` would name instead. -/
-def nameInductionStep (before : Array FVarId) (n : Name) : TacticM Unit := do
-  let goal ← getMainGoal
-  let fresh ← goal.withContext do
-    return (← getLCtx).decls.toArray.filterMap id |>.filter fun d =>
-      !d.isImplementationDetail && !before.contains d.fvarId && d.userName.hasMacroScopes
-  let #[value, ih] := fresh.extract 0 2 | throwError "the induction introduced no step"
-  let goal ← goal.rename value.fvarId n
-  let goal ← goal.rename ih.fvarId `ih
-  replaceMainGoal [goal]
-
 /-- The name a text gives the value of the expression it inducts on, as `m` in `We use strong
-induction on m = l.length`, and the expression: an equation whose left side is a name not in
-scope. -/
-def namedInducted? (lctx : LocalContext) (stx : Syntax) : Option (Name × Syntax) :=
-  if stx.getKind == ``«term_=_» && stx[0].isIdent && (lctx.findFromUserName? stx[0].getId).isNone
-  then some (stx[0].getId, stx[2]) else none
+induction on m = l.length`, and the expression. An equation is no number, so its left side is always
+such a name, bound by the sentence (`refuseBoundNames`). -/
+def namedInducted? (stx : Syntax) : Option (Syntax × Syntax) := do
+  guard <| stx.isOfKind ``«term_=_»
+  -- The name of a standing definition stands in a node of its own (`ArtaReader.IdentSlot`).
+  let name := if stx[0].isOfKind IdentSlot.fixedNameKind then stx[0][0] else stx[0]
+  guard name.isIdent
+  return (name, stx[2])
 
-/-- The name an expression's value gets where the text gives it none: `n`, or the first of
-`m`, `k`, `n'`, `m'`, `k'` that no variable in scope has, so that it hides none of the
-statement's, as the length `n` of a vector would be. -/
-def freshValueName (lctx : LocalContext) : Name :=
-  ([`n, `m, `k, `n', `m', `k'].find? fun n => (lctx.findFromUserName? n).isNone).getD `n
+/-- The name an expression's value gets where the text gives it none (`Names.forValue?`), so that it hides none of
+the statement's, as the length `n` of a vector would be; where each letter has a meaning, one no source can write. -/
+def freshValueName : MetaM Name := do
+  let some name ← Names.forValue? (← Names.scopeHere) | Hygiene.internalName `n
+  return name
 
 /-- `goal` without the second copy of a fact that an induction generalizing what mentions
 `targets` would generalize twice: a fact called `this` whose statement another fact the text
@@ -1158,28 +1148,29 @@ def inductionTargets (value : Expr) (generalized : Array Ident) : TermElabM (Arr
   return mentioned ++ named
 
 /-- Strong induction on `e`, a natural number: `Rule.induction`, its step marked
-`Rule.inductionStep e`. `m = e` names the value `m`, and its equation `hm`; otherwise an
-expression's value is `n`, and its equation `hn`. -/
+`Rule.inductionStep e`. `m = e` names the value `m`, and its equation `hm`; otherwise
+`freshValueName` names an expression's value, and its equation has that name after `h`. -/
 def induceStrongly (e : Term) (generalized : Array Ident := #[]) : TacticM Unit :=
     withMainContext do
-  let before := (← getLCtx).decls.toArray.filterMap id |>.map (·.fvarId)
-  let (named?, e) : Option Name × Term := match namedInducted? (← getLCtx) e with
-    | some (name, rhs) => (some name, ⟨rhs⟩)
+  let (named?, e) : Option Name × Term := match namedInducted? e with
+    | some (name, rhs) => (some name.getId, ⟨rhs⟩)
     | none => (none, e)
   -- The value's name, chosen once, where the text gives none.
-  let valueName := named?.getD (freshValueName (← getLCtx))
+  let valueName ← named?.elim freshValueName pure
+  let equation := Name.mkSimple ("h" ++ valueName.eraseMacroScopes.toString)
   let value ← instantiateMVars (← classically (elabTerm e (some (mkConst ``Nat))))
   replaceMainGoal [← withoutDuplicateFacts (← getMainGoal) (← inductionTargets value generalized)]
-  -- `induction … with` would require each case closed; the step stays open for the text,
-  -- its new variable and hypothesis named afterwards.
-  if value.isFVar && named?.isNone then
-    let n : Ident := ⟨e.raw⟩
+  -- The step stays open for the text. It binds the value and the hypothesis under their names, so that whatever
+  -- reads the proof term finds the names there.
+  let induct (n : Ident) (generalized : Array Ident) : TacticM Unit := do
+    let (value, ih) := (mkIdent n.getId, mkIdent `ih)
     if generalized.isEmpty then
-      evalTactic (← `(tactic| induction $n:ident using Arta.Rule.induction))
+      evalTactic (← `(tactic| induction $n:ident using Arta.Rule.induction with | step $value $ih => ?_))
     else
       evalTactic (← `(tactic| induction $n:ident using Arta.Rule.induction
-        generalizing $generalized*))
-    nameInductionStep before n.getId
+        generalizing $generalized* with | step $value $ih => ?_))
+  if value.isFVar && named?.isNone then
+    induct ⟨e.raw⟩ generalized
   else
     -- The last variable the expression mentions, which is not an instance or a proof.
     let lctx ← getLCtx
@@ -1190,21 +1181,14 @@ def induceStrongly (e : Term) (generalized : Array Ident := #[]) : TacticM Unit 
       if (← isProp decl.type) || (← isClass? decl.type).isSome then continue
       if last?.all (·.index < decl.index) then last? := some decl
     let n := mkIdent valueName
-    let hn := mkIdent (← Hygiene.generatedName (.mkSimple ("h" ++ valueName.toString)))
+    let hn := mkIdent (← Hygiene.generatedName equation)
     evalTactic (← `(tactic| obtain ⟨$n:ident, $hn:ident⟩ : ∃ n, $e = n := ⟨_, rfl⟩))
     let inferred := (last?.map (mkIdent ·.userName)).toArray
-    let all := inferred ++ generalized.filter fun x => !inferred.any (·.getId == x.getId)
-    if all.isEmpty then
-      evalTactic (← `(tactic| induction $n:ident using Arta.Rule.induction))
-    else
-      evalTactic (← `(tactic| induction $n:ident using Arta.Rule.induction
-        generalizing $all*))
-    nameInductionStep before n.getId
+    induct n (inferred ++ generalized.filter fun x => !inferred.any (·.getId == x.getId))
   -- Mark where the text continues, recording what the induction is on, as the text says it.
   let goal ← getMainGoal
   goal.withContext do
     let inducted ← if value.isFVar && named?.isNone then classically (elabTerm e (some (mkConst ``Nat))) else do
-      let equation := Name.mkSimple ("h" ++ valueName.toString)
       let some hn ← Hygiene.findGenerated? equation
         | throwError "the induction lost `{equation}`"
       let some (_, lhs, _) := (← instantiateMVars hn.type).eq? | throwError "`hn` is not an equation"
@@ -1889,14 +1873,14 @@ def unfoldInCase (unfolding : CaseUnfolding) (goal : MVarId) :
       unfoldedInCase.set true
   return (goal, byProof, renamed)
 
-/-- `goal` with each of `indices` still in its context made inaccessible, `s` shown as `s✝`.
+/-- `goal` with each of `replaced` still in its context made inaccessible, `s` shown as `s✝`.
 -/
-def hideIndices (goal : MVarId) (indices : Array FVarId) : MetaM MVarId := goal.withContext do
+def hideReplaced (goal : MVarId) (replaced : Array FVarId) : MetaM MVarId := goal.withContext do
   let mut goal := goal
-  for index in indices do
-    let some decl := (← getLCtx).find? index | continue
+  for x in replaced do
+    let some decl := (← getLCtx).find? x | continue
     if decl.userName.hasMacroScopes then continue
-    goal ← goal.rename index (← mkFreshUserName decl.userName)
+    goal ← goal.rename x (← mkFreshUserName decl.userName)
   return goal
 
 /-- Structural induction on `e`, a variable: `Rule.structural e`, around the eliminator Lean
@@ -1944,6 +1928,7 @@ def induceStructurally (e : Term) (generalized : Array Ident := #[]) (induction 
   let target ← goal.getType
   let type ← inferType value
   let indexNames ← Cases.indexNamesOf type
+  let targetNames ← ((#[value] ++ furtherValues).filter (·.isFVar)).mapM (·.fvarId!.getUserName)
   let inner ← mkFreshExprSyntheticOpaqueMVar target (← goal.getTag)
   -- A value at indices that are not variables is inducted on at every index equal to them.
   let indexed := induction && further.isEmpty && value.isFVar && (← hasFixedIndex value)
@@ -1993,20 +1978,21 @@ def induceStructurally (e : Term) (generalized : Array Ident := #[]) (induction 
   -- Lean generalizes by itself what depends on the value inducted on and its type's indices,
   -- as an environment `η : UEnv B k` for `e : Tm B D j k`, and refuses to be told to; the text
   -- names them all the same, and the validator checks what was generalized from the term.
-  let (generalized, indices) ← withMainContext do
+  let (generalized, replaced) ← withMainContext do
     let mut automatic : Array FVarId := #[]
-    let mut indices : Array FVarId := #[]
+    let mut replaced : Array FVarId := #[]
     let major ← instantiateMVars (← classically (elabTerm e none))
     for major in #[major] ++ furtherValues do
       unless major.isFVar do continue
       automatic := automatic.push major.fvarId!
+      replaced := replaced.push major.fvarId!
       -- The indices, not the parameters: `j`, `k` of `Tm B D j k`, not `B`, `D`.
       let majorType ← whnfD (← inferType major)
       if let some (.inductInfo info) := (← getEnv).find? (majorType.getAppFn.constName?.getD .anonymous) then
         for index in majorType.getAppArgs.extract info.numParams (info.numParams + info.numIndices) do
           if index.isFVar then
             automatic := automatic.push index.fvarId!
-            indices := indices.push index.fvarId!
+            replaced := replaced.push index.fvarId!
     for decl in ← getLCtx do
       if decl.isImplementationDetail || automatic.contains decl.fvarId then continue
       if (← instantiateMVars decl.type).hasAnyFVar automatic.contains then
@@ -2014,7 +2000,7 @@ def induceStructurally (e : Term) (generalized : Array Ident := #[]) (induction 
     let generalized ← generalized.filterM fun x => do
       let some decl := (← getLCtx).findFromUserName? x.getId | return true
       return !automatic.contains decl.fvarId
-    return (generalized, indices)
+    return (generalized, replaced)
   let targets : Array (TSyntax ``Lean.Parser.Tactic.elimTarget) ←
     (#[e] ++ further).mapM fun t => `(Lean.Parser.Tactic.elimTarget| $t:term)
   -- A principle's parameters before its motive, as a definition's fixed arguments in its
@@ -2024,7 +2010,7 @@ def induceStructurally (e : Term) (generalized : Array Ident := #[]) (induction 
     match ← (try Cases.fixedParameters elimName (#[major] ++ furtherValues) (← getMainTarget)
         catch ex => throwErrorAt e ex.toMessageData) with
     | some applied => Term.exprToSyntax applied
-    | none => pure (mkIdent elimName : Term)
+    | none => pure (mkCIdent elimName : Term)
   if generalized.isEmpty then
     evalTactic (← `(tactic| induction $targets,* using $elimTerm))
   else
@@ -2037,8 +2023,9 @@ def induceStructurally (e : Term) (generalized : Array Ident := #[]) (induction 
   let mut marked := #[]
   for case in cases do
     -- The statement's indices, which the induction generalized, are not the case's: hidden, as
-    -- `s✝`, as those its fields shadow are, so that a text naming one means the case's.
-    let case ← hideIndices case indices
+    -- `s✝`, as those its fields shadow are, so that a text naming one means the case's. So is a standing
+    -- variable that the cases are of: Lean keeps it, since the theorem being proved depends on it.
+    let case ← hideReplaced case replaced
     -- Lean names a case after its rule, below the tag of the goal it split.
     let tag := (← case.getTag).eraseMacroScopes
     let some k := rules.findIdx? fun alt =>
@@ -2052,7 +2039,7 @@ def induceStructurally (e : Term) (generalized : Array Ident := #[]) (induction 
       let new := (← getLCtx).decls.toArray.filterMap id |>.filter fun d =>
         !d.isImplementationDetail && !before.contains d.fvarId
       let alt := { ← Cases.altOf elimApp k ((new.extract 0 numFields).map (·.toExpr)) with
-        indexNames }
+        indexNames, targetNames }
       let caseTarget ← case.getType
       let proof ← mkFreshExprSyntheticOpaqueMVar caseTarget (.mkSimple s!"case_{alt.name}")
       if induction then
@@ -2139,7 +2126,8 @@ def sizeInducted (stx : Syntax) : MacroM Term := do
 principle `P` instead of the type's own, as `We consider the cases of i using Fin.cases`, whose
 rules are `zero` and `succ m`. A value of a family at an index that is not a variable, as
 `t : Sized (n + 1)`, has only the cases its index allows, found as an inversion finds them,
-whose fields a case names as an inversion's does.
+whose fields a case names as an inversion's does. A proposition has no such sentence: its two cases
+are both named (`enumeratedCases`).
 -/
 syntax (name := casesSentence) (priority := high)
   (&"We" <|> &"we") &"consider" &"the" &"cases" &"of" formula (" using " ident)? : arta_case_split
@@ -2188,7 +2176,10 @@ partial def splitDisjunction (disjunction proof : Expr) (count? : Option Nat := 
 them holds, `p ∨ q ∨ r`, and the proof goes on with a `Case` for each, in order, `Case p`,
 supposing it as `this`, which the case's proof must use. Each case listed is one case, a
 disjunction among them included: the cases `p` and `q ∨ r` are two. A justification left out is
-drafted.
+drafted, except where none is owed: `We consider the cases p and ¬ p`, with no reason, also `q = 0
+and q ≠ 0`, `x ∈ S and x ∉ S` and a notion's `is` and `is not`, is the excluded middle, and each
+case begins with the `if`s on `p` reduced (`splitProposition`). With a reason, as `:= Classical.em
+p`, it is a list like any other, and reduces none.
 `We consider the cases of h`, for `h` a disjunction, takes its disjuncts as the cases.
 -/
 syntax (name := enumeratedCases) (&"We" <|> &"we") &"consider" &"the" &"cases" caseItem
@@ -2197,14 +2188,104 @@ syntax (name := enumeratedCases) (&"We" <|> &"we") &"consider" &"the" &"cases" c
 /-- The cases an `enumeratedCases` lists. -/
 def listedCases (stx : Syntax) : Array Syntax := #[stx[4]] ++ stx[5].getArgs.map (·[1])
 
-@[tactic enumeratedCases] def elabEnumeratedCases : Tactic := fun stx => withMainContext do
-  let props ← (listedCases stx).mapM fun item => do
-    instantiateMVars (← elabProposition item)
-  let disjunction := props.pop.foldr (fun p rest => mkApp2 (mkConst ``Or) p rest) props.back!
-  let proof ← discharge stx disjunction ((← usingCited stx[6])) (justificationTerm stx[7])
-    ((← lineIndent stx) + 2)
-  -- The cases the text lists, the last of them perhaps itself a disjunction.
-  splitDisjunction disjunction proof (some props.size)
+/-- The two formulas of an `enumeratedCases` that gives no reason, `p and q`: exactly two, joined
+by `and` alone, with neither a citation nor a justification. Where the second is the negation of
+the first (`isNegationOf`) they are the cases of the proposition `p`; otherwise the list owes its
+reason, as any list does. -/
+def unjustifiedPair? (stx : Syntax) : Option (Syntax × Syntax) :=
+  if stx[5].getNumArgs == 1 && stx[5][0][0][0].isToken "and" && stx[6].getNumArgs == 0 &&
+      stx[7].getNumArgs == 0 then
+    some (stx[4], stx[5][0][1])
+  else none
+
+/-- Whether `p` and `q` are one formula to a reader of the page, as `¬ a = b` and `a ≠ b` are:
+equal with no definition unfolded but a reducible one, for some choice of the universe levels the
+text leaves open. That choice is made, as `isDefEq` makes it, so what is read next has the same
+levels; a caller that only asks undoes it (`withoutModifyingState`). A formula not fully read is no
+other's. -/
+def sameFormula (p q : Expr) : MetaM Bool := do
+  let (p, q) := (← instantiateMVars p, ← instantiateMVars q)
+  if p.hasExprMVar || q.hasExprMVar then return false
+  withReducible <| isDefEq p q
+
+/-- Whether `q` is `¬ p` as it stands, as `¬ p`, `a ≠ b`, `a ∉ s` and a notion's `is not` are. A
+definition is not unfolded to find the negation in it, for a reader of the page sees none there:
+its text gives a reason. -/
+def isNegationOf (q p : Expr) : MetaM Bool := sameFormula q (mkNot p)
+
+/-- The tokens of `stx`, in the order the source writes them. -/
+def tokensOf (stx : Syntax) : Array Syntax := Id.run do
+  let mut tokens := #[]
+  for part in stx.topDown (firstChoiceOnly := true) do
+    if part.isAtom || part.isIdent then tokens := tokens.push part
+  return tokens
+
+/-- `tokens` as `source` writes them, with one space where white space or a comment parts two, and with
+each name for which `rename` has another written so. A token keeps its own white space, as the string
+`"a  b"` does. (`Syntax.reprint` keeps the line breaks and comments between tokens too.) -/
+def onOneLine (source : String) (tokens : Array Syntax)
+    (rename : Name → Option Name := fun _ => none) : String := Id.run do
+  let mut text := ""
+  let mut previous? : Option String.Pos.Raw := none
+  for token in tokens do
+    let (some start, some stop) := (token.getPos?, token.getTailPos?) | continue
+    if previous?.any (· < start) then text := text.push ' '
+    let renamed? := if token.isIdent then rename token.getId else none
+    text := text ++ (renamed?.map (·.toString)).getD (String.Pos.Raw.extract source start stop)
+    previous? := some stop
+  return text
+
+/-- `p` denied as a text denies it, `p`'s formulas written as `written` gives them: `a ≠ b` of
+`a = b`, `a ∉ s` of `a ∈ s`, `n is not prime` of `n is prime`, and otherwise `¬ p`, with `p` in
+parentheses where `¬` would take only the first part of it. -/
+def denialText (env : Environment) (written : Syntax → String) (p : Syntax) : String :=
+  if p.isOfKind `«term_=_» then s!"{written p[0]} ≠ {written p[2]}"
+  else if p.isOfKind `«term_∈_» then s!"{written p[0]} ∉ {written p[2]}"
+  else if p.isOfKind `Arta.Phrases.phrase && p[2].isOfKind nullKind && p[3][0].isAtom then
+    let verb := Phrases.negativeVerbWords p[3][0].getAtomVal
+    " ".intercalate (written p[0] :: verb.toList ++ (p[3].getArgs.extract 1).toList.map written)
+  else
+    let denied := s!"¬ {written p}"
+    match Parser.runParserCategory env `term denied with
+    | .ok stx => if stx.isOfKind `«term¬_» && stx[1].structEq p then denied else s!"¬ ({written p})"
+    | .error _ => s!"¬ ({written p})"
+
+/-- The case split that `sentence` writes at the margin of a block, by which a formula of several
+lines is bounded. -/
+def caseSplitAtMargin? (env : Environment) (sentence : String) : Option Syntax :=
+  let input := Parser.mkInputContext sentence "<sentence>"
+  let read := Layout.withSavedPosFn 0 (Parser.categoryParser `arta_case_split 0).fn
+  let state := read.run input { env, options := {} } (Parser.getTokenTable env)
+    (Parser.mkParserState sentence)
+  if state.allErrors.isEmpty && input.atEnd state.pos then some state.stxStack.back else none
+
+/-- Why `opening of p` is refused, `opening` the sentence's words to `the cases` and `p` a
+proposition, and what to write: `opening p and ¬ p`, on one line. A list ends a formula at the word
+`and`, so that one with the word in it stands in parentheses; one that reads otherwise on one line,
+as a proof by several tactics does, also keeps its lines. Only what has been read back with `p` its
+first formula is given to paste, for a line's columns can matter too. -/
+def casesOfPropositionMessage (env : Environment) (source opening : String) (p : Syntax) :
+    String :=
+  let written (stx : Syntax) : String := onOneLine source (tokensOf stx)
+  let inParentheses (text : String) : String × String := (s!"({text})", s!"¬ ({text})")
+  let statesP : String × String → Bool := fun (first, second) =>
+    let split? := caseSplitAtMargin? env s!"We consider the cases {first} and {second}"
+    (split?.bind unjustifiedPair?).any fun (stated, _) =>
+      stated.structEq p || stated.isOfKind ``Parser.Term.paren && stated[1].structEq p
+  let cases := match [(written p, denialText env written p), inParentheses (written p),
+      inParentheses (sourceText source p)].find? statesP with
+    | some (first, second) => s!"{first} and {second}"
+    | none => "p and ¬ p, where p is the proposition"
+  s!"a split on a proposition names both of its cases. Write {opening} {cases}."
+
+/-- Refuse `the cases of p`, `p` a proposition, in `sentence`, whose word `of` is `ofWord`
+(`casesOfPropositionMessage`). -/
+def refuseCasesOfProposition {α : Type} (sentence ofWord p : Syntax) : TacticM α := do
+  let source := (← getFileMap).source
+  let opening := match ofWord.getPos? with
+    | some stop => onOneLine source ((tokensOf sentence).filter (·.getPos?.any (· < stop)))
+    | none => "We consider the cases"
+  throwErrorAt sentence (casesOfPropositionMessage (← getEnv) source opening p)
 
 /--
 `We consider how h was derived` (also `how ‹p› was derived`, the derivation named by its
@@ -2314,8 +2395,8 @@ for each argument it matches on, `Case p, q`, nested as deeply as the definition
 conditions it tests, each whole, `Case [x], where x > 0, and call this hx`, naming the values they
 introduce. The branches a hypothesis makes visibly impossible are omitted, as a case analysis
 omits them. The arguments `f` matches on are variables: name another value first. A definition
-that matches on no argument has its cases by the propositions it tests, `We consider the cases
-of p`.
+that matches on no argument has its cases by the propositions it tests, `We consider the cases p
+and ¬ p`.
 -/
 syntax (name := computationSentence) (priority := high)
   (&"We" <|> &"we") &"consider" &"how" computedTerm &"was" &"computed" : arta_case_split
@@ -2473,7 +2554,7 @@ def computeCases (ref : Syntax) (value : Expr) : TacticM Unit := withMainContext
   let targets := shape.targetPos.filterMap argumentOf
   if shape.targetPos.isEmpty then
     throwErrorAt ref m!"{f} matches on none of its arguments: its cases are those of the \
-      propositions it tests, `We consider the cases of p`"
+      propositions it tests, `We consider the cases p and ¬ p`"
   unless targets.size == shape.targetPos.size && targets.all (·.isFVar) do
     throwErrorAt ref m!"the cases of how{indentExpr value}\nwas computed take apart the \
       arguments {f} matches on, which must be variables: name each value first"
@@ -3123,14 +3204,27 @@ def splitProposition (c : Expr) : TacticM Unit := do
     { analysis with cases := analysis.cases.filterMap renew }
   setGoals ((← getGoals).filterMap renew)
 
+@[tactic enumeratedCases] def elabEnumeratedCases : Tactic := fun stx => withMainContext do
+  let props ← (listedCases stx).mapM fun item => do
+    instantiateMVars (← elabProposition item)
+  -- A pair that owes no reason: a proposition and its negation, by the excluded middle, at the
+  -- universe levels that make them so, whichever of the two writes them.
+  if let #[p, q] := props then
+    if (unjustifiedPair? stx).isSome && (← isNegationOf q p) then
+      return ← splitProposition (← instantiateMVars p)
+  let disjunction := props.pop.foldr (fun p rest => mkApp2 (mkConst ``Or) p rest) props.back!
+  let proof ← discharge stx disjunction ((← usingCited stx[6])) (justificationTerm stx[7])
+    ((← lineIndent stx) + 2)
+  -- The cases the text lists, the last of them perhaps itself a disjunction.
+  splitDisjunction disjunction proof (some props.size)
+
 @[tactic casesSentence] def elabCases : Tactic := fun stx => withMainContext do
   -- The cases of a disjunction are its disjuncts.
   let value ← instantiateMVars (← classically (elabTerm stx[5] none))
   let type ← whnfR (← inferType value)
   let principle? := if stx[6].getNumArgs != 0 then some ⟨stx[6][1]⟩ else none
   if type.isAppOfArity ``Or 2 && principle?.isNone then return ← splitDisjunction type value
-  -- The cases of a proposition, as of the condition of an `if`.
-  if type.isProp && principle?.isNone then return ← splitProposition value
+  if type.isProp && principle?.isNone then return ← refuseCasesOfProposition stx stx[4] stx[5]
   -- A value of a family at an index that is not a variable has the cases its index allows,
   -- found as an inversion finds them.
   if value.isFVar && principle?.isNone && (← hasFixedIndex value) then
@@ -3162,18 +3256,25 @@ syntax unfoldedName := notFollowedBy(&"we") ident
 /-- Where an unfolding unfolds: a hypothesis, by its name or its statement, or `the goal`. -/
 syntax unfoldLocation := notFollowedBy(&"we") ((&"the" &"goal") <|> term:max)
 
+/-- What `the cases` of an unfolding are of, `of e`, by a principle or by its type's. -/
+syntax casesOfValue := &"of" formula (" using " ident)?
+
+/-- The two cases of a proposition after an unfolding, `p and ¬ p` (`unjustifiedPair?`). -/
+syntax casesOfPair := caseItem &"and" caseItem
+
 /--
 `Unfolding f, we consider the cases of e` (also `Unfolding f and g in h, …`, and `in h and the
 goal`): the definitions named are unfolded by their equations, in the goal and every hypothesis
 or only where the text says, then the cases of `e` are considered, as `We consider the cases of
 e` considers them. So a `match` on `e` that a definition hides is reached, as an evaluator's
-match on a subterm's value, and each case states it reduced.
+match on a subterm's value, and each case states it reduced. `Unfolding f, we consider the cases p
+and ¬ p` reaches an `if` on `p` so. No other list of cases follows an unfolding.
 -/
 syntax (name := unfoldingCasesSentence) (priority := high) (&"Unfolding" <|> &"unfolding")
   unfoldedName
   (atomic(((", " (&"and")?) <|> &"and") unfoldedName))*
   (" in " unfoldLocation (atomic(((", " (&"and")?) <|> &"and") unfoldLocation))*)? ","
-  &"we" &"consider" &"the" &"cases" &"of" formula (" using " ident)? : arta_sentence
+  &"we" &"consider" &"the" &"cases" (casesOfValue <|> casesOfPair) : arta_sentence
 
 /-- The definitions an unfolding names. -/
 def unfoldedNames (stx : Syntax) : Array Ident :=
@@ -3189,9 +3290,15 @@ def unfoldLocations? (stx : Syntax) : Option (Array (Option Syntax)) :=
     else some place
   some (#[location stx[3][1]] ++ stx[3][2].getArgs.map (location ·[1]))
 
-/-- The case analysis an unfolding goes on with, as its own sentence. -/
+/-- The case analysis an unfolding goes on with, as its own sentence: `We consider the cases of e`,
+or a list of two cases with no reason. -/
 def unfoldedCases (stx : Syntax) : Syntax :=
-  mkNode ``casesSentence (stx.getArgs.extract 5 12)
+  let words := stx.getArgs.extract 5 9
+  let cases := stx[9]
+  if cases.isOfKind ``casesOfPair then
+    let second := mkNode groupKind #[mkNode `token.and #[cases[1]], cases[2]]
+    mkNode ``enumeratedCases (words ++ #[cases[0], mkNullNode #[second], mkNullNode, mkNullNode])
+  else mkNode ``casesSentence (words ++ cases.getArgs)
 
 /-- `goal` with each of `restated`, a hypothesis's new statement under its name and its proof
 from the old, bound by a `fun` the proof applies to those proofs; `goal` itself if there are
@@ -3361,7 +3468,28 @@ def definitionalUnfolding (names : Array Ident) (locations? : Option (Array (Opt
       pure (hypotheses, places.any (·.isNone))
   return { ctx, hypotheses, inGoal, names := names.map (·.getId), simpCtx }
 
+/-- Refuse, before anything is unfolded, an analysis that an unfolding does not go on with: two
+cases of which the second does not deny the first, and `the cases of p`, `p` a proposition, whose
+message quotes the whole sentence. -/
+def checkUnfoldedCases (stx : Syntax) : TacticM Unit := withMainContext <| withoutModifyingState do
+  let cases := unfoldedCases stx
+  if let some (p, q) := unjustifiedPair? cases then
+    let (first, second) := (← elabProposition p, ← elabProposition q)
+    unless ← isNegationOf second first do
+      let (env, source) := (← getEnv, (← getFileMap).source)
+      let written (part : Syntax) : String := onOneLine source (tokensOf part)
+      let advice := if ← isNegationOf first second then
+          let opening := onOneLine source <| (tokensOf stx).filter fun token =>
+            token.getPos?.any fun place => p.getPos?.any (place < ·)
+          s!"Put {written q} first: `{opening} {written q} and {written p}`"
+        else s!"Here it is to be `{denialText env written p}`"
+      throwErrorAt q "after an unfolding, the second case denies the first. {advice}"
+  else if cases[6].getNumArgs == 0 then
+    let value ← classically (elabTerm cases[5] none)
+    if (← whnfR (← inferType value)).isProp then refuseCasesOfProposition stx cases[4] cases[5]
+
 @[tactic unfoldingCasesSentence] def elabUnfoldingCases : Tactic := fun stx => do
+  checkUnfoldedCases stx
   let some pending ← unfoldDefinitions (unfoldedNames stx) (unfoldLocations? stx)
     | evalTactic (unfoldedCases stx)
   pendingUnfolding.set (some pending)
@@ -3602,6 +3730,29 @@ def checkNotOmitted (pattern : Syntax) (patterns : Array Syntax := #[pattern])
           m!"this case needs no proof: with its `if`s reduced by its supposition, its goal holds, \
             so the case analysis omits it")
 
+/-- `case` with the binders of `alt` named `names`, where a name is given. A name that the text writes
+in `patterns` is new in the case (`Names.meaning?`), as any name that a sentence binds: the variable
+that the cases are of is gone from there. In `In the case succ m, S` it stands for the case's value,
+and so has a meaning there too (`value?`). -/
+def nameCaseBinders (case : MVarId) (alt : Cases.Alt) (names : Array Name)
+    (patterns : Array Syntax := #[]) (value? : Option Name := none) : MetaM MVarId := do
+  case.withContext do
+    let written := patterns.flatMap Cases.patternIdents
+    let here := { ← Names.scopeHere with takenApart := alt.targetNames }
+    let mut scope := value?.elim here (here.enter ·)
+    for (binder, name) in alt.binders.zip names do
+      let some x := written.findRev? (·.getId == name) | continue
+      let advice := if binder.isFVar then Names.chooseAnother
+        else "The statement fixes this field: write `_`."
+      let isFact ← isProof binder
+      Names.refuseBoundName scope name x advice (pure isFact)
+      scope := scope.enter name (isFact := isFact)
+  let mut named := case
+  for (binder, name) in alt.binders.zip names do
+    -- An inversion's field that its rule's conclusion fixed is no value of the case.
+    unless name.isAnonymous || !binder.isFVar do named ← named.rename binder.fvarId! name
+  return named
+
 /-- A `Case` of a computation's analysis, open as `cases` among `goals`: the first open case whose
 branch's patterns are the case's, and whose conditions, if the case states any, the branch tests,
 each whole; its values named as the patterns and premises name them, and its block elaborated. -/
@@ -3619,16 +3770,14 @@ def elabComputationCase (stx : Syntax) (goals : List MVarId)
     -- A rename assigns the goal renamed, which the open goals then drop: a candidate whose
     -- conditions fail is put back as it was, its goal open for `In each remaining case`.
     let beforeRenames ← saveState
-    let mut named := goal
-    for (binder, name) in alt.binders.zip names do
-      unless name.isAnonymous || !binder.isFVar do named ← named.rename binder.fvarId! name
+    let mut named ← nameCaseBinders goal alt names patterns
     -- `, where p`: conditions the branch tests, or anything else it knows, each whole.
     if clause.getNumArgs != 0 then
       let current := named
       let renames? ← try
           some <$> current.withContext (Cases.premiseNames (statedPremises clause) alt.premises
             (premiseLabels clause) (whole := true))
-        catch e => failure? := some e; pure none
+        catch error => Unanswered.rethrow error; failure? := some error; pure none
       let some renames := renames?
         | beforeRenames.restore
           continue
@@ -3654,7 +3803,8 @@ def patternTypes (pattern : Syntax) (cases : List (MVarId × Nat × Cases.Alt)) 
     TermElabM (Array Expr) := do
   let mut types := #[]
   for (goal, (_, alt)) in cases do
-    let names? ← try goal.withContext (Cases.patternNames? pattern alt) catch _ => pure none
+    let names? ← try goal.withContext (Cases.patternNames? pattern alt)
+      catch error => Unanswered.rethrow error; pure none
     if names?.isNone then continue
     let type ← goal.withContext do instantiateMVars (← inferType alt.value)
     unless types.contains type do types := types.push type
@@ -3729,10 +3879,7 @@ def hypothesesOf (alt : Cases.Alt) : Array FVarId :=
         goal.withContext (Cases.fieldPremiseNames (statedPremises clause) (premiseLabels clause)
           alt names)
       else pure names
-    let mut named := goal
-    for (binder, name) in alt.binders.zip names do
-      -- An inversion's field that its rule's conclusion fixed is no value of the case.
-      unless name.isAnonymous || !binder.isFVar do named ← named.rename binder.fvarId! name
+    let mut named ← nameCaseBinders goal alt names #[pattern]
     -- `, where p`: an inversion's case states its premises, naming the values they introduce;
     -- a case of an expression, its equation, `this`, which a label names.
     if clause.getNumArgs != 0 && !fields then
@@ -3760,10 +3907,24 @@ def hypothesesOf (alt : Cases.Alt) : Array FVarId :=
     setGoals (goals.filter (· != goal))
     return
   checkNotOmitted pattern
+  -- A value is about the names in scope: after `Let k ∈ ℕ`, `k + 1` is no rule's, though `n + 1` may be.
+  for (goal, (_, alt)) in cases do goal.withContext do
+    let mut scope ← Names.scopeHere
+    let mut taken : Array (Name × Names.Meaning × Name) := #[]
+    for x in (Cases.patternIdents pattern).map (·.getId) do
+      if taken.any (·.1 == x) then continue
+      let (some meaning, some new) := (Names.meaning? scope x, ← Names.forValue? scope) | continue
+      taken := taken.push (x, meaning, new)
+      scope := scope.enter new
+    let some (x, meaning, _) := taken[0]? | return
+    let another (n : Name) : Option Name := (taken.find? (·.1 == n)).map (·.2.2)
+    if (← Cases.patternNames? (Cases.renamePatternIdents another pattern) alt).isSome then
+      let written := onOneLine (← getFileMap).source (tokensOf pattern) another
+      let letters := if taken.size == 1 then "a letter that has" else "letters that have"
+      throwErrorAt pattern (← Names.refusal x meaning s!"Write `Case {written}`, with {letters} none.")
   let rules ← cases.mapM fun (goal, (_, alt)) => goal.withContext do
     return m!"{alt.name} ({← ppExpr alt.value})"
-  throwErrorAt pattern m!"this case names none of the rules open here: \
-    {MessageData.joinSep rules ", "}"
+  throwErrorAt pattern m!"this case names none of the rules open here: {MessageData.joinSep rules ", "}"
 
 /--
 `We use induction on k, proving P for k = a, …, b`: the stated motive, the textbook's "we prove by induction on k that P(k)" for
@@ -4136,13 +4297,6 @@ def noCaseRemains : String :=
 /-- The proof `In … , S` gives each case it speaks of: the sentence, or the block. -/
 def eachCaseBody (stx : Syntax) : Syntax := stx[3]
 
-/-- `case` with the binders of `alt` named `names`, where a name is given. -/
-def nameCaseBinders (case : MVarId) (alt : Cases.Alt) (names : Array Name) : MetaM MVarId := do
-  let mut named := case
-  for (binder, name) in alt.binders.zip names do
-    unless name.isAnonymous || !binder.isFVar do named ← named.rename binder.fvarId! name
-  return named
-
 /-- `goal` with `name`, the variable a case analysis is of, defined as the case's value, so
 that a text speaking of each case may state what it says of it. Nothing where the value
 mentions a variable gone from the case, as a case whose indices were unified may have. -/
@@ -4183,8 +4337,8 @@ def withOwnMessages {α : Type} (x : TacticM α) : TacticM α := do
     | throwErrorAt stx "the text speaks of the cases, but no case analysis is in progress"
   let open_ := goals.filter analysis.cases.contains
   let given := analysis.cases.filter (!goals.contains ·)
-  -- Each case spoken of, with the names its pattern gives its binders, if it has one.
-  let selected : Array (MVarId × Option (Array Name)) ← match caseSelectionOf stx with
+  -- Each case spoken of, with its pattern and the names that it gives the binders, if it has one.
+  let selected : Array (MVarId × Option (Syntax × Array Name)) ← match caseSelectionOf stx with
     | .each remaining =>
       if remaining && given.isEmpty then
         throwErrorAt stx[1] "the text has given no case yet, so every case remains: say `In \
@@ -4213,7 +4367,7 @@ def withOwnMessages {α : Type} (x : TacticM α) : TacticM α := do
             found? := some (goal, none)
             break
           if let some names ← goal.withContext (Cases.patternNames? pattern alt) then
-            found? := some (goal, some names)
+            found? := some (goal, some (pattern, names))
             break
         let some found := found?
           | checkNotOmitted pattern
@@ -4227,15 +4381,14 @@ def withOwnMessages {α : Type} (x : TacticM α) : TacticM α := do
   let record ← IO.mkRef ({ current := #[], ownOnly := analysis.induction } : EachCaseHypotheses)
   for ((case, names?), i) in selected.zipIdx do
     let some (_, alt) := table[case]? | continue
-    let names ← match names? with
-      | some names => pure names
+    let named ← match names? with
+      | some (pattern, names) => nameCaseBinders case alt names #[pattern] analysis.value?
       | none => case.withContext do
         let lctx ← getLCtx
         let binderNames ← alt.binders.mapM fun b =>
           if b.isFVar then b.fvarId!.getUserName else pure .anonymous
         let inScope (n : Name) : Bool := (lctx.findFromUserName? n).isSome
-        pure (defaultCaseNames alt binderNames inScope)
-    let named ← nameCaseBinders case alt names
+        nameCaseBinders case alt (defaultCaseNames alt binderNames inScope)
     -- The case of an induction is the record's innermost induction in it.
     let frame? ← Hygiene.caseFrame? case named (hypothesesOf alt)
     let named ← unifyCase named case alt
@@ -5405,7 +5558,7 @@ def bindersTelescope (groups : Array Binders.Group) :
     for x in g.names do
       binders := binders.push (x, typeOfSide?)
       if typeOfSide?.isNone then
-        if let some q ← liftMacroM (g.property x) then said := said.push q
+        if let some q := g.bound x then said := said.push q
   return (binders, said)
 
 /-- The witnesses of `groups`, each with the type its group gives it, and what the claim that they
@@ -5471,7 +5624,10 @@ def elabWitnessClaim (witnesses : Syntax) (p : Term) (expected? : Option Expr) :
         instantiateMVars claim
       unless claim.hasExprMVar do return claim
       pure m!"the claim that witnesses exist is not fully determined:{indentExpr claim}"
-    catch e => pure e.toMessageData
+    catch e =>
+      -- A name that has no meaning has none whatever the witnesses' types are.
+      if Bounds.saysUnknown e.toMessageData then throw e
+      pure e.toMessageData
   saved.restore
   let some expected := expected? | throwErrorAt witnesses error
   -- The witnesses' types from the existential, each introduced in turn, then `p` under them.

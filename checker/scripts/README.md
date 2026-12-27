@@ -10,28 +10,48 @@ You need the dependencies in [the Arta Lean build instructions](../README.md#bui
 path, and run
 
 ```sh
-lake build --wfail
+python3 -m scripts.build_modules
 ARTA_BASELINE_CHECKER="$ARTA_BASELINE_CHECKER" ./check-controls
 ./arta-lean doctor
 python3 -m scripts.tracks
-python3 -m unittest scripts.test_modes scripts.test_command scripts.test_tracks
+python3 -m unittest scripts.test_modes scripts.test_command scripts.test_tracks scripts.test_skills
 python3 -m unittest scripts.test_release_tools scripts.test_frozen_corpus
 python3 -m unittest scripts.test_reading_adapter
+python3 -m unittest scripts.test_render_document scripts.test_render_publish scripts.test_render_p3a_site scripts.test_render_command
+python3 -m unittest scripts.test_render_document_comparison scripts.test_render_document_lint scripts.test_sentence_parts_extractor
+python3 -m unittest scripts.test_render_document_bytes  # about 45 minutes
 python3 -m scripts.corpus_manifest --check
-npm ci --prefix scripts/render/mathml
 python3 -m scripts.compare_bundles --policy "$scan_policy"
 python3 -m scripts.check_licenses
+python3 -m scripts.readme_paths
 python3 -m scripts.public_scan --arta-lean --policy "$scan_policy"
 ```
 
+**The build** (`scripts.build_modules`) makes `arta-lean` and every module of `checker/`, also the chapters that no
+other module imports. `controls.tsv` lists the Lean files that it leaves out, each with the program that runs it, and
+`./check-controls` takes its controls from the same table. A new Lean file is built until it has a row there.
+
 **The reading adapter's tests** (`scripts.test_reading_adapter`) need Python 3.13 or later. `./check-controls`
 leaves them out, because it also has to run on Python 3.10, the oldest version Arta Lean supports. With Python 3.10,
-install `tomli` before you run it.
+install `tomli` before you run the renderer's tests.
 
 **The two-track check** (`scripts.tracks`) renders the root README's two-track block from the segments that
 `scripts/tracks.py` holds. It compares the README and every copy with the rendering byte for byte, and checks the
 block's commands and warning against `./arta-lean --help`, so it runs after the build. To change the block, edit
 `BLOCK` in `scripts/tracks.py` and run `python3 -m scripts.tracks --write`.
+
+**The table of diagnostics** (`fixtures/diagnostics.json`) has a row for every reason that a check can give: its cause,
+its repair, and a small edit of a published file that shows it. A person writes these. What the check then says is
+recorded by `python3 -m scripts.diagnostics --write`: its status and its reasons, of which the first is the row's.
+Without `--write`, the command checks that nothing recorded has changed, as `scripts.test_modes` does. A new reason
+needs a row. One that no edit causes says so, and `WITHOUT_EXAMPLE` in the script lists its code.
+
+**The skills** (`scripts.test_skills`). Each fenced example of Arta in a skill says what the check must make of it, and
+the test checks each in a file of its own; its docstring gives the three forms. The parts of the skills that follow
+from the checker, such as the table of diagnostics, are written by `python3 -m scripts.skill_refs --write` between
+markers in the document that wants them. The test refuses a part that has changed. `WITHOUT_DOCUMENT` in that script
+lists the parts that no document wants yet. The test also reads what the scripts import and run, so that none needs
+the network.
 
 **The module inventory** (`scripts.corpus_manifest`) keeps the selection and order committed in
 `ArtaCore/Input/release-corpus.tsv`. After rebuilding changed chapters or dependencies, omit `--check` to print a
@@ -43,13 +63,23 @@ changed-body controls. It regenerates the examples with release-relative links a
 [the Arta Lean bundle instructions](../README.md#reproduce-the-bundles) and add `--for-release` to the replay command.
 The bundle check tests the examples' renderer (`scripts/arta_render.py`) on the published texts only.
 
-**The license check** (`scripts.check_licenses`) runs REUSE, installed or through uv, on the repository, and checks
-the individual SPDX assignments.
+**The license check** (`scripts.check_licenses`) runs REUSE, installed or through uv, on the repository, checks the
+individual SPDX assignments (including strict Apache-2.0 coverage under `plugins/`), and accepts repeatable
+`--require-apache PATH` arguments for additional files or directories that must carry Apache-2.0 alone.
 
-**The Arta Lean scan** (`scripts.public_scan --arta-lean`) checks paths, text and the contents of the comparison
-archives in `checker/`, `examples/`, `semantics/` and `metatheory/`. Review any matches before distribution. Without
-`--arta-lean` the command is meant to scan all tracked files, but in this release it stops at the first compressed
-file under `engine/validation/`.
+**The commands of the pages** (`scripts.readme_paths`). Each path in a command that a page prints is a file or folder
+of this repository, or something below `.cache/` that a command makes. A page may print a command that needs more, if
+it says that the public repository does not have it; the script's docstring gives the rule. `KNOWN` in the script lists
+the pages that do not say so yet, each with the reason and with what ends the entry. An entry whose fault is gone fails.
+
+**The Arta Lean scan** (`scripts.public_scan --arta-lean`) checks paths, UTF-8 text and the contents of the comparison
+archives in `checker/`, `examples/`, `semantics/`, `metatheory/`, `plugins/`, and any validated extra paths supplied
+by `# scan-path:` directives in the policy file or repeatable `--include-path PATH` arguments (matching both directory
+prefixes and exact tracked files). Omit `--arta-lean` to scan every tracked file, with `engine/`, `docs/` and the root
+documents. The scan unpacks the `.tar.gz` archives and the engine's `.xz` records. It names each file that it cannot
+read and goes on, and such a file fails the scan, as a match does. It ends with the number of files that it read. The
+whole tree takes about a minute and a half on an idle machine. Review any matches before distribution. The Arta
+engine's publication scan has rules of its own for `engine/`, so run it too for a release.
 
 ### The policy file
 
@@ -59,11 +89,21 @@ The scan and the bundle comparison read the same policy format, in UTF-8.
   the remaining lines without separators into one case-insensitive regular expression. Both reject an empty
   expression, the `(?x)` verbose flag, and patterns that match the empty string. A missing policy fails both commands
   with `no policy`.
-- **Exemptions.** To exempt a content line, start a policy line at column one with `# exact-line: ` and follow it with
-  the full line to exempt. Both commands compare bytes after trimming trailing ASCII whitespace from the policy entry
-  and from the scanned line. Each path, and each content line that is not exempt, still goes through the regular
-  expression. Empty entries and line separators within entries are invalid.
-- **Byte-order mark.** An initial byte-order mark is allowed only in a policy without exemptions.
+- **Extra scan paths.** In `--arta-lean` mode, a column-one `# scan-path: PATH` directive adds a canonical
+  repository-relative file or directory path to the scanned set. Every listed path must match at least one tracked file.
+- **Exemptions.** Column-one directives narrow exceptions without changing the regular expression:
+  - `# exact-line: LINE` exempts a content line everywhere (used for required attribution notices), comparing bytes
+    after trimming trailing ASCII whitespace from the policy entry and from the scanned line.
+  - `# allow-path: PATH` exempts only the path check for the exact file at canonical release-relative `PATH` (never
+    subdirectories, archive members, symlinks or content lines).
+  - `# path-exact-line: PATH: LINE` exempts an exact content line only inside the exact file at canonical
+    release-relative `PATH` (never other files or archive members), preserving leading spaces in `LINE` and trimming
+    trailing ASCII whitespace.
+
+  Both commands match `PATH` relative to the release root (`scripts.compare_bundles` resolves replayed bundle files
+  under `examples/`). Each unexempted path and content line still goes through the regular expression. Empty entries,
+  malformed paths and line separators within directives are invalid.
+- **Byte-order mark.** An initial byte-order mark is allowed only in a policy without directives.
 - **Output.** On success, each command reports the SHA-256 of the original policy bytes, including comments and
   directives.
 
@@ -110,10 +150,14 @@ treat a missing record as a failure, never as a pass.
 | --- | --- |
 | `schemaVersion`, `track`, `trust` | `1`, `arta-lean`, `cooperative` |
 | `mode`, `target` | `M` and the indexed theorem, or `F` and the file path |
-| `scope` | What the verdict covers, including `scope unchecked` for a draft |
+| `scope` | What the verdict covers, including `scope unchecked` for a draft. A book that imports external chunks has `book (external chunks)`, and an external chunk checked by itself `external chunk, scope unchecked`. |
 | `stages` | Stage names mapped to `passed`, `failed`, `unchecked` or `unreached`. A resource failure also names its limit as a failed stage. |
-| `qualifications` | Lines reporting premises, conventions, opt-outs and junk findings |
-| `reasons` | Diagnostics with `code`, `message` and `span`. Lines `line` through `endLine` are one-based and inclusive. A null span supplies no location evidence. |
+| `qualifications` | Lines reporting premises, conventions, opt-outs, names given by `open … renaming` and junk findings |
+| `optOuts` | Each check that the file switches off or waives, with its `text` and `span`, and each that the lakefile switches off, whose `span` is null. Null if the check cannot tell, because it stopped or left some of the text unread. |
+| `standings` | What each theorem of an accepted author file rests on besides its own proof: `declaration`, `cited`, `conjectures`, `conjecturesWithin`, `provedCitations`, `chunkTheorems` and `externalChunkTheorems`. A cited result has `name`, `source`, `item` and `notion`. `conjectures` are those that the theorem supposes, and `conjecturesWithin` the others that a formula it supposes speaks of. A proved citation has the `cited` result and the theorem it is `provedBy`. A theorem that rests on none of these has no entry. Null for every other check. |
+| `externalChunks` | For an author file only: the names of the [external chunks](../README.md#chunks-of-your-own-project) that it imports, directly or not. Null if the check ended before it could list them, as after an import that does not load. |
+| `externalChunkChecking`, `externalChunkWarning`, `externalChunkBoundary`, `externalChunkChecksStopped`, `externalChunkChecksRun` | For an accepted book that imports external chunks, and no other record: `consent-only`; what was not checked about the chunks; where each check stopped, in words; and the codes of the checks that stopped at the chunks and of those that went on. |
+| `reasons` | Diagnostics with `code`, `message` and `span`. Lines `line` through `endLine` are one-based and inclusive. A null span supplies no location evidence. `arta-lean dev reasons --json` gives every `code` with its `meaning`. |
 | `status` | `accepted` (0), `defective` (1), `unsupported` (2) or `inconclusive` (3) |
 | `summary` | Human-readable detail |
 
@@ -142,7 +186,7 @@ including negative examples. Store generated starter snapshots under
 unlisted text in either directory, an unlisted manuscript with an `.arta` or
 `.arta.lean` suffix, or an unlisted book with an `arta_book` command.
 
-Set `edition` to the ID in the [edition notice](../EDITION-v0.4.2.md). The Definition commit
+Set `edition` to the ID in the [edition notice](../EDITION-v0.4.3.md). The Definition commit
 each entry names is `DEFINITION_COMMIT` in `frozen_corpus.py`, the only place it is written. Regeneration reads the
 `editionChange` record from the existing manifest. The record names the
 baseline commit and supplies source digests and a reason for every changed

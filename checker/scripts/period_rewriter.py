@@ -584,7 +584,7 @@ def apply_outputs(
     Checks before every write that each output equals its input with only ASCII '.' bytes removed,
     so that a fault in either tool can drop a period but change nothing else. Replaces nothing
     anywhere, skips nothing into an existing destination, and deletes
-    nothing on failure (leaving and naming any partial output directory).
+    nothing on failure: `out_root` is whole or absent, and the error names what was written beside it.
     """
     ensure_disjoint_outputs(outputs, out_root=out_root)
     for item in outputs:

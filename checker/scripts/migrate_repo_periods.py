@@ -32,7 +32,6 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 from typing import Literal, TypeGuard
@@ -42,6 +41,8 @@ REPO_ROOT = ROOT.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from ArtaCore.Input.check_corpus import git_environment
+from ArtaCore.processes import run
 from scripts import convert_periods, period_rewriter, publish
 from scripts.period_rewriter import (
     ApplyStats,
@@ -241,7 +242,8 @@ def classify_family(path: Path, *, repo_root: Path | None = None) -> str:
     if (
         posix.startswith("checker/Corpus/")
         or posix.startswith("checker/ArtaReader/Almanac/")
-        or posix == "checker/ArtaReader/Certify/ResourceControls.lean"
+        or posix in ("checker/ArtaReader/Certify/ResourceControls.lean",
+                     "checker/ArtaReader/Certify/SharedTermControls.lean")
         or (posix.startswith("checker/starters/") and posix.endswith(".lean"))
     ) and posix.endswith(".lean"):
         return "lean_book"
@@ -640,7 +642,7 @@ def run_parse_trees(
     else:
         cmd = ["lake", "env", "lean", "--run", *book_args]
 
-    proc = subprocess.run(
+    proc = run(
         cmd,
         cwd=checker_root,
         env=env,
@@ -674,7 +676,7 @@ def run_heading_prefix_tree(
         declaring_module,
     ]
     cmd = ["lean", "--run", *base_args] if env is not None else ["lake", "env", "lean", "--run", *base_args]
-    proc = subprocess.run(
+    proc = run(
         cmd,
         cwd=checker_root,
         env=env,
@@ -1213,7 +1215,7 @@ def confirm_engine_submission_with_old_reader(
             raise ConflictError(str(exc)) from exc
         page_path = run_dir / "submission.arta"
         missing_export = run_dir / "missing.ndjson"
-        proc = subprocess.run(
+        proc = run(
             [str(engine_bin), "check", str(page_path), "--theorem", target, "--export", str(missing_export)],
             capture_output=True,
             text=True,
@@ -1735,7 +1737,7 @@ def _lean_run_env(lean_path: str | None) -> dict[str, str] | None:
     effective = lean_path or os.environ.get("ARTA_MIGRATE_LEAN_PATH")
     if not effective:
         return None
-    env = dict(os.environ)
+    env = git_environment()
     env["LEAN_PATH"] = effective
     return env
 

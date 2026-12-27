@@ -24,9 +24,9 @@ To trace a sentence, find its line in `original.lean`, look up that number under
 
 ## How they were checked
 
-Arta Lean checked every example at commit `d19c46b7e7d2f3825cde1cb9a915d212dd34405d`, and accepted each one. For each example:
+Arta Lean checked every example at commit `0459b68aadf97452e44c4af6d483574d4997ccd7`, and accepted each one. For each example:
 
-- The Arta Lean manuscript parser read `proof.arta.lean` as bytes and produced its core proof. Every formula and justification that the file writes is read from its slice of the file, and `checker-record.txt` shows what the elaboration adds. The files hold 15,360 bytes in all.
+- The Arta Lean manuscript parser read `proof.arta.lean` as bytes and produced its core proof. Every formula and justification that the file writes is read from its slice of the file, and `checker-record.txt` shows what the elaboration adds. The files hold 15,378 bytes in all.
 - The heading's name and statement were checked against the theorem in the imported interface.
 - The checker checked the tree, and Lean's kernel accepted the complete closed term as a theorem.
 - An independent check reread the tree, and compared the type and value it reconstructed, structurally up to bound names, with that accepted declaration.
@@ -53,7 +53,7 @@ The Arta Lean manuscript parser and checker cover the fragment that these proofs
 
 ## Trusted reader
 
-The Lean 4.36.0 toolchain and its kernel (commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`), Mathlib and the eight other libraries below supply the host for reading formulas. The release's own Arta library supplies its sentence elaborators, the Almanac and the correspondence package (`artaSemantics` in `checker/correspondence/`) at the checked commit `d19c46b7e7d2f3825cde1cb9a915d212dd34405d`. The Arta checker verifies each derivation against this reader. A defect in the reader's elaborators, notation, instances or initialization code can change how a formula reads.
+The Lean 4.36.0 toolchain and its kernel (commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`), Mathlib and the eight other libraries below supply the host for reading formulas. The release's own Arta library supplies its sentence elaborators, the Almanac and the correspondence package (`artaSemantics` in `checker/correspondence/`) at the checked commit `0459b68aadf97452e44c4af6d483574d4997ccd7`. The Arta checker verifies each derivation against this reader. A defect in the reader's elaborators, notation, instances or initialization code can change how a formula reads.
 
 From `checker/`, run `./arta-lean check FILE --theorem T` to check a new proof; see [`../checker/README.md`](../checker/README.md) for build instructions, the per-theorem reviewed interfaces, and Arta Lean's sentence and closer rules. The checker takes the theorem and its interface from the committed index and verifies the corpus sources and their compiled imports before reading the proof. The names in `Corpus.Axler` are `zero_smul`, `scalar_neg_smul`, `linear_map_zero`, `ordered_degrees_independent`, `pythagoras`, `norm_basic`, `orthogonality_zero`, `parallelogram`, `orthonormal_linIndep`, `bessel`, `orthonormal_length_dim`.
 

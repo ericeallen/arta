@@ -101,7 +101,7 @@ Proof
     We use strong induction on t
     Let j ∈ Fin n
     Suppose j.val = t
-    We consider the cases of j ∈ Set.range e
+    We consider the cases j ∈ Set.range e and ¬ j ∈ Set.range e
     Case j ∈ Set.range e
       Choose i ∈ Fin r such that e i = j
         := this

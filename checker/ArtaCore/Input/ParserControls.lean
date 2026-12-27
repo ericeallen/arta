@@ -27,7 +27,7 @@ private def requireRefusal (fragment : String) (action : TermElabM Unit) : TermE
 run_cmd liftTermElabM do
   let source := "Theorem grouped\n  Then (0 : ℕ) = 0\nProof\n" ++
     "  Choose x, y ∈ ℕ such that x = y := ⟨0, 0, rfl⟩\n  Then (0 : ℕ) = 0, as desired := rfl\n"
-  requireRefusal (← (Parser.outsidePrototype "choice" "multiple witnesses in one Choose").toString) do
+  requireRefusal "outside the indexed grammar: multiple witnesses in one Choose (choice)" do
     discard <| Parser.parseProof source
 
 run_cmd liftTermElabM do
@@ -54,9 +54,58 @@ run_cmd liftTermElabM do
         "  Multiplying both sides of the equation above by 1, we get 0 = 0 := rfl\n"),
       ("pointwise choice", "a pointwise choice with an explicit prefix domain",
         "  For each k : ℕ, choose f k : ℕ such that f k = f k using h := h\n  Then 0 = 0 := rfl\n")] do
-    requireRefusal (← (Parser.outsidePrototype row form).toString) do
+    requireRefusal s!"outside the indexed grammar: {form} ({row})" do
       discard <| Parser.parseProof (header ++ body)
   logInfo "PROTOTYPE_FORMS: boundary clauses refused"
+
+/-! The summary of the indexed grammar says that a manuscript can have each kind of sentence in
+`Parser.indexedSentences`. So the reader must have a reading for each: here is a sentence of every
+kind, which it reads, or refuses for a reason other than its kind. -/
+run_cmd liftTermElabM do
+  let done := "  Then (0 : ℕ) = 0 := rfl\n"
+  let cases (opening : String) := opening ++
+    "  Case (0 : ℕ) = 0\n    Then 0 = 0 := rfl\n  Case (0 : ℕ) ≠ 0\n    Then 0 = 0 := rfl\n"
+  let induction (opening : String) := opening ++
+    "  Case 0\n    Then 0 = 0 := rfl\n  Case m + 1\n    Then m + 1 = m + 1 := rfl\n"
+  let mut known : NameSet := {}
+  for body in [
+      "  Remark: (0 : ℕ) = 0 := rfl\n" ++ done,
+      "  Remark: we have (0 : ℕ) = 0 := rfl\n" ++ done,
+      "  Let x ∈ ℕ\n  Define y = x\n  Suppose x = y\n" ++ done,
+      "  Suppose for a contradiction that (0 : ℕ) = 1\n  This is a contradiction\n",
+      "  Suppose (0 : ℕ) = 1, and call this h\n  We have 0 = 0 := rfl\n  This contradicts h\n",
+      "  First suppose (0 : ℕ) = 0\n    Then 0 = 0 := rfl\n  Conversely, suppose 0 = 0\n    Then 0 = 0 := rfl\n",
+      "  We claim that (0 : ℕ) = 0\n    Then (0 : ℕ) = 0 := rfl\n" ++ done,
+      "  Choose x such that x = (0 : ℕ) := ⟨0, rfl⟩\n" ++ done,
+      "  There exists x such that x = (0 : ℕ) := ⟨0, rfl⟩\n" ++ done,
+      "  For each k, choose f k : ℕ such that f k = k using h := h\n" ++ done,
+      "  Take 0\n" ++ done,
+      "  It suffices to show (0 : ℕ) = 0 := fun h ↦ h\n" ++ done,
+      "  We have (0 : ℕ) = 0 := rfl\n" ++
+        "  Adding 1 to both sides of the equation above, we get 0 + 1 = 0 + 1 := rfl\n",
+      cases "  We consider the cases (0 : ℕ) = 0 and (0 : ℕ) ≠ 0 := Classical.em _\n",
+      induction "  We use induction on n\n",
+      "  We use strong induction on n\n" ++ done,
+      induction "  We use induction on the size of n\n",
+      "  The desired result follows from h\n",
+      done ++ "  This completes the proof\n"] do
+    let source := "Theorem form\n  Then (0 : ℕ) = 0\nProof\n" ++ body
+    let stx ← ofExcept <| Lean.Parser.runParserCategory (← getEnv) `command source
+    known := Parser.indexedSentences.foldl (init := known) fun known kind =>
+      if (stx.find? (·.isOfKind kind)).isSome then known.insert kind else known
+    let refused ← try
+      discard <| Parser.parseProof source
+      pure ""
+    catch error => error.toMessageData.toString
+    if (refused.splitOn "outside the indexed grammar: a sentence of the form").length > 1 then
+      throwError "the reader has no reading for a sentence of{indentD body}\n{refused}"
+  -- The manuscripts' own induction production, imported here, comes before the book reader's.
+  let missing := (Parser.indexedSentences.erase ``Arta.inductionProduction).filter (!known.contains ·)
+  unless missing.isEmpty do throwError "no control has a sentence of the kinds {missing}"
+  requireRefusal "outside the indexed grammar: a sentence of the form `If p, then q` (sentences)" do
+    discard <| Parser.parseProof
+      "Theorem form\n  Then (0 : ℕ) = 0\nProof\n  If (0 : ℕ) = 0, then 0 = 0 := fun _ ↦ rfl\n"
+  logInfo "SENTENCE_FORMS: a reading for each kind of sentence in the summary"
 
 elab "#parser_controls" : command => liftTermElabM do
   let base : Proof := .show {} "P" (.term "hp")
@@ -89,9 +138,9 @@ elab "#parser_controls" : command => liftTermElabM do
 
   let statement := "Theorem multipart\n  the following hold:\n    (a) (0 : ℕ) = 0;\n    (b) (1 : ℕ) = 1\n"
   let parts := statement ++ "Proof of (a)\n  Then 0 = 0 := rfl\nProof of (b)\n  Then 1 = 1"
-  requireRefusal "outside the indexed grammar: the claim ending `completing the proof` (proof endings)" do
+  requireRefusal "outside the indexed grammar: the claim ending `completing the proof` in a proof of labeled parts (proof endings)" do
     discard <| Parser.parseProof (parts ++ ", completing the proof := rfl\n")
-  requireRefusal "outside the indexed grammar: the sentence `This completes the proof` (proof endings)" do
+  requireRefusal "outside the indexed grammar: the sentence `This completes the proof` in a proof of labeled parts (proof endings)" do
     discard <| Parser.parseProof (parts ++ " := rfl\n  This completes the proof\n")
 
   let inductionSupposition (clause : String) :=

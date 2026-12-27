@@ -83,7 +83,7 @@ Theorem exists_append_of_keeps
     Fin.append u w' = (Fin.append u w ∘ e) ∘ f
 Proof
   We claim that m ≤ r
-    We consider the cases of m = 0
+    We consider the cases m = 0 and m ≠ 0
     Case m = 0
       Then m ≤ r
         := by omega

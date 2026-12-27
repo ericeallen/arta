@@ -341,8 +341,8 @@ def Context.readWrittenUsing (c : Context) (reading : FormulaReading) (value : W
         let formula ← `(∀ $(mkIdent index):ident : $type, $(⟨body⟩):term)
         reading.statedSyntax c.interface c.signature c.telescope formula expected source.formula
           (pointwise := some source)
-  | .inductionSubject .. | .inductionEquation | .pointwiseRange .. | .caseSubject ..
-  | .authoredClaim .. | .bareEnding .. => throwError "unresolved surface claim"
+  | .inductionSubject .. | .inductionEquation | .pointwiseRange .. | .statedCases ..
+  | .refusedSubject .. | .authoredClaim .. | .bareEnding .. => throwError "unresolved surface claim"
   | .typedDefinition type value =>
     let annotation ← reading.stated c.interface c.signature c.telescope type none c.referenceTelescope
     let term ← reading.stated c.interface c.signature c.telescope value (some annotation) c.referenceTelescope (formulaRoot := some false)
@@ -594,8 +594,8 @@ def Context.readChoiceUsing (c : Context) (reading : FormulaReading) (binder : N
     if (← c.whnfUsing reading collectionType).isSort then
       return ← introduce collection (← c.writtenSource (.text source) collection none) fun inside _ => readProperty inside formula
     unless collectionType.isAppOfArity `Set 1 do
-      throwError "pilot contextual reader: `Choose {binder} ∈ {source}` ranges over a type or \
-        a set `Set α`; the pilot reads no other collection"
+      throwError MessageData.tagged unsupportedTag m!"pilot contextual reader: `Choose {binder} ∈ {source}` \
+        ranges over a type or a set `Set α`; the pilot reads no other collection"
     introduce collectionType.appArg! (anonymousBinders collectionType.appArg!) fun inside element => do
       let membership ← membershipIn inside collection element
       let (property, written) ← readProperty inside formula

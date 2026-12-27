@@ -67,6 +67,25 @@ def finalPeriodMessage : String :=
 def sameLinePeriodMessage : String :=
   "Put the next sentence on a new line. A period cannot separate two sentences on one line."
 
+/-- What the refusal of a number with a bare trailing point begins with (`bareDecimalMessage`). To delete the point
+comes first, for `2.0` is none of the numbers that a text about ℕ speaks of. -/
+def bareDecimalAdvice : String :=
+  "Delete the point, or write "
+
+/-- Diagnostic reported where a number written with a bare trailing point begins, `written` being
+the number as written, `1.`. -/
+def bareDecimalMessage (written : String) : String :=
+  s!"{bareDecimalAdvice}{written}0."
+
+/-- The first number in `stx` written with a bare trailing point, as `1.`, which a sentence never
+holds: where it begins, and the number as written, which `bareDecimalMessage` refuses. `1.0`, `1` and
+`1.e3` do not end in a point. -/
+def bareDecimal? (stx : Syntax) : Option (String.Pos.Raw × String) := do
+  let endsInPoint (part : Syntax) : Bool :=
+    (part.isLit? scientificLitKind).any (·.endsWith ".")
+  let number ← stx.find? endsInPoint
+  return (← number.getPos?, ← number.isLit? scientificLitKind)
+
 /-- Diagnostic reported when two standalone book commands are joined without a line break. -/
 def joinedCommandMessage (opener : String) : String :=
   s!"put each command on its own line; `{opener}` begins a new command here"
@@ -426,169 +445,10 @@ where
               return some (tokPos, justEnd)
         go within nextState (depth + bracketDelta text) rem
 
-/-- The words that begin a consequence on its own line (shared with `Claims.beginsPart`). -/
+/-- The words that begin a consequence on its own line (`Claims.beginsPart`). -/
 def consequenceLeads : List String :=
   ["which implies", "which shows", "which proves", "showing", "so", "thus", "hence",
     "and hence", "and thus"]
-
-/-- Consequence leads split into token lists. -/
-def consequenceLeadWords : List (List String) :=
-  consequenceLeads.map (·.splitOn " ")
-
-/-- Consequence and witness line leads that end a preceding authored claim segment. -/
-def segmentLeads : List (List String) :=
-  consequenceLeadWords ++ [["taking"]]
-
-/-- Check an authored segment `[segStart, segStop)` (containing no justification `:=`) for a final
-period before any top-level consequence/witness line lead or before `segStop`. -/
-def checkAuthoredSegmentChecked (c : ParserContext) (s : ParserState)
-    (segStart segStop : String.Pos.Raw) (fuel : Nat := scanFuel) :
-    Except String (Option String.Pos.Raw) := do
-  let within := contextUpTo c segStop
-  let lines ← linesAfterChecked within s segStart segStop (fun _ => false) fuel
-  let mut cur := segStart
-  for line in lines do
-    let isLead := segmentLeads.any fun lead => lead.isPrefixOf line.words
-    if isLead && bracketDepth within s cur line.begins ≤ 0 then
-      if let some dotPos ← finalDotPosChecked within s cur line.begins fuel then
-        return some dotPos
-      cur := line.begins
-  finalDotPosChecked within s cur segStop fuel
-
-/-- Prefix completeness check for a later proof segment (chain step `= e`, `↔ p`, consequence
-`which implies …`, or witness `taking e`) starting at `segStart` within `[segStart, prefixStop)`. -/
-def isLaterSegmentPrefix (c : ParserContext) (s : ParserState)
-    (segStart prefixStop : String.Pos.Raw) : Bool :=
-  let cPre := contextUpTo c prefixStop
-  let s0 := whitespace cPre (s.setPos segStart)
-  if s0.hasError || s0.pos ≥ prefixStop then false else
-  let t0 := tokenFn [] cPre s0
-  if t0.hasError then false else
-  let s1 := if tokenText t0.stxStack.back == "," then t0.popSyntax else s0
-  let ws := wordsAt cPre s1 s1.pos
-  let formulaStart :=
-    match segmentLeads.find? (·.isPrefixOf ws) with
-    | some lead =>
-      let afterLead := afterWords cPre s1 s1.pos lead.length
-      let maybeThat := tokenFn [] cPre (s1.setPos afterLead)
-      if !maybeThat.hasError && tokenText maybeThat.stxStack.back == "that" then
-        maybeThat.popSyntax.pos
-      else afterLead
-    | none =>
-      -- Chain relation (`=`, `≤`, `↔`, etc.): skip the single relation token.
-      let relTok := tokenFn [] cPre s1
-      if relTok.hasError then s1.pos else relTok.popSyntax.pos
-  isCompleteFormulaPrefix (termParser 0).fn cPre s formulaStart prefixStop (allowClauses := true)
-
-/-- Default prefix completeness check for segment 0 when no full sentence parser is supplied
-(used by direct callers of `checkProofSegmentsChecked`; `Sentence.lean` supplies `readFormsFn`). -/
-private def defaultFirstSegmentPrefix (c : ParserContext) (s : ParserState)
-    (start prefixStop : String.Pos.Raw) : Bool :=
-  let cPre := contextUpTo c prefixStop
-  let s0 := whitespace cPre (s.setPos start)
-  if s0.hasError || s0.pos ≥ prefixStop then false else
-  let ws := wordsAt cPre s0 s0.pos
-  let formulaStart :=
-    match ws with
-    | "We" :: "have" :: _ => afterWords cPre s0 s0.pos 2
-    | "Note" :: "that" :: _ => afterWords cPre s0 s0.pos 2
-    | w :: _ =>
-      if ["Then", "Thus", "Hence", "So", "Suppose", "Assume", "Take"].contains w then
-        afterWords cPre s0 s0.pos 1
-      else s0.pos
-    | [] => s0.pos
-  isCompleteFormulaPrefix (termParser 0).fn cPre s formulaStart prefixStop (allowClauses := true)
-
-/-- Check every authored segment of a proof sentence in `[start, stop)` — before each valid
-justification `:=` (skipping formula-internal `:=` such as `have`/`let`, and leaving justification
-terms untouched), before consequence/witness leads, and at any trailing unjustified segment.
-Runs `segmentCheck?` (e.g. same-line two-sentence detection) on each authored segment before
-`checkAuthoredSegmentChecked`. Bounded by the advancing byte position so >256 segments never
-silently truncate, failing explicitly with `scanFuelMessage` if fuel is exhausted with input left. -/
-partial def checkProofSegmentsDetailChecked (c : ParserContext) (s : ParserState)
-    (start stop : String.Pos.Raw) (fuel : Nat := scanFuel)
-    (firstSegPrefixOk? : Option (ParserContext → ParserState → String.Pos.Raw → Bool) := none)
-    (segmentCheck? : Option (ParserContext → ParserState → String.Pos.Raw → String.Pos.Raw →
-      Except String (Option (String.Pos.Raw × String))) := none) :
-    Except String (Option (String.Pos.Raw × String)) :=
-  let segBound := (stop.byteIdx - start.byteIdx) + 1
-  go start true segBound
-where
-  checkOne (segStart segEnd : String.Pos.Raw) :
-      Except String (Option (String.Pos.Raw × String)) := do
-    if let some extra := segmentCheck? then
-      if let some err ← extra c s segStart segEnd then
-        return some err
-    match ← checkAuthoredSegmentChecked c s segStart segEnd fuel with
-    | some dotPos => return some (dotPos, finalPeriodMessage)
-    | none => return none
-  go (segStart : String.Pos.Raw) (isFirst : Bool) :
-      Nat → Except String (Option (String.Pos.Raw × String))
-    | 0 =>
-      if segStart < stop then .error scanFuelMessage else .ok none
-    | segFuel + 1 => do
-      if segStart ≥ stop then return none
-      let prefixOk : ParserContext → ParserState → String.Pos.Raw → Bool :=
-        if isFirst then
-          firstSegPrefixOk?.getD (fun c' s' p => defaultFirstSegmentPrefix c' s' segStart p)
-        else
-          fun c' s' p => isLaterSegmentPrefix c' s' segStart p
-      match ← findJustificationChecked c s segStart stop prefixOk fuel with
-      | none => checkOne segStart stop
-      | some (justPos, justEnd) =>
-        if let some hit ← checkOne segStart justPos then
-          return some hit
-        if justEnd ≥ stop then return none
-        if justEnd ≤ segStart then return ← .error scanFuelMessage
-        go justEnd false segFuel
-
-/-- Check every authored segment of a proof sentence in `[start, stop)` for a trailing period,
-returning the exact byte offset of the first offending period if any. -/
-def checkProofSegmentsChecked (c : ParserContext) (s : ParserState)
-    (start stop : String.Pos.Raw) (fuel : Nat := scanFuel) :
-    Except String (Option String.Pos.Raw) := do
-  return (← checkProofSegmentsDetailChecked c s start stop fuel).map (·.1)
-
-/-- Find candidate ASCII `.` positions in `[start, stop)` at bracket depth 0 that are followed on
-the same line by a token satisfying `isOpener`. Used to diagnose two sentences separated by a
-period on one line (including fused tokens such as `2.`). -/
-partial def findSameLineDotCandidatesChecked (c : ParserContext) (s : ParserState)
-    (start stop : String.Pos.Raw) (isOpener : ParserContext → ParserState → String.Pos.Raw → Bool)
-    (fuel : Nat := scanFuel) : Except String (Array String.Pos.Raw) :=
-  let within := contextUpTo c stop
-  go within (whitespace within (s.setPos start)) 0 #[] fuel
-where
-  go (within : ParserContext) (s : ParserState) (depth : Int) (found : Array String.Pos.Raw) :
-      Nat → Except String (Array String.Pos.Raw)
-    | 0 =>
-      if !s.hasError && s.pos < stop && !within.atEnd s.pos then .error scanFuelMessage
-      else .ok found
-    | fuel + 1 =>
-      if s.hasError || s.pos ≥ stop || within.atEnd s.pos then .ok found else
-      let tokStart := s.pos
-      let read := tokenFn [] within s
-      if read.hasError then
-        let next := String.Pos.Raw.next within.inputString s.pos
-        go within (whitespace within (s.setPos next)) depth found fuel
-      else
-        let tok := read.stxStack.back
-        let text := tokenText tok
-        let nextState := read.popSyntax
-        let found' :=
-          if depth ≤ 0 && !endsLine tok && nextState.pos < stop && !within.atEnd nextState.pos then
-            match tok.getTailPos? (canonicalOnly := false) with
-            | some tokEnd =>
-              if tokEnd > tokStart then
-                let prev := String.Pos.Raw.prev within.inputString tokEnd
-                if prev ≥ tokStart && String.Pos.Raw.get within.inputString prev == '.' &&
-                    isOpener within s nextState.pos then
-                  found.push prev
-                else found
-              else found
-            | none => found
-          else found
-        let depth' := depth + bracketDelta text
-        go within nextState depth' found' fuel
 
 /-- Collect `(pos, text)` for every token in `[start, stop)` (ignoring bracket depth so an
 unbalanced bracket inside raw wording cannot hide a joined command). Fails explicitly on scan

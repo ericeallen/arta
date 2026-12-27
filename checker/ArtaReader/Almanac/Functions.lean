@@ -331,7 +331,7 @@ theorem composition_update {I X Y : Type*} [DecidableEq I]
     (fun j ↦ f (Function.update u k v j)) = Function.update (fun j ↦ f (u j)) k (f v) := by
   We claim that ∀ j, f (Function.update u k v j) = Function.update (fun j ↦ f (u j)) k (f v) j
     Let j ∈ I
-    We consider the cases of j = k
+    We consider the cases j = k and j ≠ k
     Case j = k
       Substituting k for j
       The desired result follows from the definition of Function.update
@@ -367,7 +367,7 @@ Theorem dependent_update_unchanged
 Proof
   We claim that ∀ j, Function.update u k (u k) j = u j
     Let j ∈ I
-    We consider the cases of j = k
+    We consider the cases j = k and j ≠ k
     Case j = k
       Substituting k for j
       The desired result follows from update_at

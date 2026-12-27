@@ -777,6 +777,17 @@ value : Option Term
 equationFor : Option Name
 ```
 
+### Entry.unmark
+
+Erase the equation mark of an assumption, and leave a definition as it is.
+
+```text
+Entry.unmark (e : Entry) :=
+  match e.value with
+  | none => { name := e.name, type := e.type, value := e.value, equationFor := none }
+  | some val => e
+```
+
 ### Telescope
 
 A telescope Γ lists entries in dependency order, oldest first.
@@ -833,7 +844,7 @@ Telescope.mark (Γ : Telescope) (h : Name) (x : Name) (A : Term) :=
 
 ### Telescope.equation
 
-Marks survive subsequences and substitution and do not participate in typing.
+Marks survive subsequences and substitution. On assumptions they do not affect typing or equality.
 
 ```text
 Telescope.equation (Γ : Telescope) (x : Name) (h : Name) :=

@@ -80,7 +80,7 @@ Proof
   Define y = fun k ↦ f (fun a ↦ x (k, a))
   We claim that ∀ k, orBits (flip y {k}) = orBits y
     Let k ∈ K
-    We consider the cases of i = k
+    We consider the cases i = k and i ≠ k
     Case i = k
       We claim that j ≠ k
         Suppose j = k
@@ -150,7 +150,7 @@ Proof
   Define y = fun k ↦ f (fun a ↦ x (k, a))
   Choose i ∈ K such that y i = true
     := (orBits_eq_true y).mp ‹orCopies f x = true›
-  We consider the cases of ∃ j, j ≠ i ∧ y j = true
+  We consider the cases ∃ j, j ≠ i ∧ y j = true and ¬ ∃ j, j ≠ i ∧ y j = true
   Case ∃ j, j ≠ i ∧ y j = true
     By sensitivityAt_orCopies_two, sensitivityAt (orCopies f) x = 0
       := sensitivityAt_orCopies_two (f := f) (x := x)

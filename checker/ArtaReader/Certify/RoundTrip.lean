@@ -78,7 +78,8 @@ def sourceSlots : Slots StubM where
     | .pattern stx => do
       return CasePattern.constructor (.mkSimple (Hole.pattern (← textAt stx)).spelling) []
     | .binderNames _ => return [Name.mkSimple Hole.binderNames.spelling]
-    | .property .. | .nounProperty .. => return some (holeTerm .property)
+    | .binderTypes _ => return ArtaSemantics.BinderTypes.each [holeTerm .binderTypes]
+    | .property .. | .nounProperty .. | .hypothesis .. => return some (holeTerm .property)
     | .generalizedProperty _ => return some (holeTerm .generalizedProperty)
     | .generalizedType x => return holeTerm (.generalizedType x.getId)
     | .witnessType _ _ i => return holeTerm (.witnessType i)
@@ -107,6 +108,8 @@ def fillHole : Hole → Option (List (Tok String))
   | .operation names => names.head?.map fun name => [.name name]
   | .pattern text => some [.name (.mkSimple (Hole.pattern text).spelling)]
   | .binderNames => some [.name (.mkSimple Hole.binderNames.spelling), .punct .comma]
+  | .binderTypes =>
+    some [.phrase .ofTheTypes, .formula Hole.binderTypes.spelling, .punct .comma]
   | .property => some [.phrase .suchThat, .formula Hole.property.spelling]
   | .generalizedProperty => some [.phrase .suchThat, .formula Hole.generalizedProperty.spelling]
   | .asType => some [.phrase .asTheType, .formula Hole.asType.spelling]
@@ -409,6 +412,7 @@ def quoted (stx : Syntax) : CoreM String := do return s!"`{oneLineText (← text
 def _root_.Arta.Certify.Core.BinderDomain.describe : BinderDomain → CoreM String
   | .type τ => return s!": {← quoted τ}"
   | .bound r side => return s!"{firstAtomText r} {← quoted side}"
+  | .binding form => return s!"bound by {← quoted form}"
   | .inferred form => return s!"inferred from {← quoted form}"
   | .goal => return "from the goal"
   | .step => return "a value of a stated motive"

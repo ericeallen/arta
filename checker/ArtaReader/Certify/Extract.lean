@@ -1439,7 +1439,7 @@ def shownName (n : Name) : String :=
 mutual
 
 /-- The outline of a skeleton, one line for each node but the justifications, indented by its
-depth: what a test pins. -/
+depth. -/
 partial def _root_.ArtaSemantics.Skeleton.outline (s : Skeleton) (depth : Nat := 0) :
     List String :=
   let line (text : String) : List String := ["".pushn ' ' (2 * depth) ++ text]
@@ -1580,13 +1580,13 @@ def Verdict.render : Verdict → String
   | .mismatch _ why => s!"extracts, but does not check: {why}"
 
 /-- Extract the skeleton of `value`, a proof of `type`, and check it: it must denote the term
-erased (`Skeleton.denotes`). `mutate?` changes the skeleton before the check, for the tests that a
-wrong extraction is caught. -/
+erased (`Skeleton.denotes`). `mutate?` changes the skeleton before the check, to see that a wrong
+extraction is caught. -/
 def check (type value : Expr) (mutate? : Option (Skeleton → Skeleton) := none) :
     MetaM Verdict := do
   let (levels, node, reads, body) ← try extract type value
     catch e =>
-      ResourceLimit.rethrow e
+      Unanswered.rethrow e
       return .refused (← e.toMessageData.toString)
   let skeleton := (mutate?.getD id) node.skeleton
   let kinds := skeleton.nodes.map (·.kind)
@@ -1607,8 +1607,8 @@ def check (type value : Expr) (mutate? : Option (Skeleton → Skeleton) := none)
         | none => "the skeleton denotes the term"
     return .mismatch kinds why
 
-/-- The verdict on the theorem `name`, and, if it checks, its skeleton's outline: what the tests
-pin. `mutate` changes the skeleton before the check. -/
+/-- The verdict on the theorem `name`, and, if it checks, its skeleton's outline. `mutate?` changes the
+skeleton before the check. -/
 def outlineOf (name : Name) (mutate? : Option (Skeleton → Skeleton) := none) :
     MetaM String := do
   let some (.thmInfo t) := (← getEnv).find? name | throwError "no theorem {name}"

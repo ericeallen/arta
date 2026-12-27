@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -19,15 +20,15 @@ from typing import Final
 from unittest.mock import patch
 
 from conformance import run as runner
-from conformance.cases import Case, Edition, Pin, parse_case, parse_pin
+from conformance.cases import CASE_LIST, Case, Edition, Pin, parse_case, parse_pin
 from conformance.codec import JSON, Refusal
 from conformance.compare import DIFFERENCE
-from conformance.judge import RELEASE, Decision, Observed, judge, run_key
+from conformance.judge import RELEASE, Allowance, Decision, Observed, judge, run_key
 from conformance.periods import ENGINE_PAGE, CaseTexts, case_texts
 from conformance.record import InputRole, Record, Side, parse_record
 from fixtures.native import captured_run
 from scripts.frozen_corpus import DEFINITION_COMMIT, OUTPUT
-from tests.test_cases import PIN, ROOT, SAMPLE, arta_lean_pin, sample
+from tests.test_cases import PIN, ROOT, SAMPLE, arta_lean_pin, list_cases, sample
 from tests.test_record import FIXTURE, at, encode, engine_refusal, put, wrap_capture
 
 ARGS: Final = ("--theorem", "Corpus.Axler.zero_smul", "--proof")
@@ -41,6 +42,7 @@ class Runner(unittest.TestCase):
         self.cases = self.root / "cases"
         self.case_file = self.cases / "zero_smul-statement/case.json"
         self.case_file.parent.mkdir(parents=True)
+        list_cases(self.cases, "zero_smul-statement")
         self.work = self.root / "work"
         self.work.mkdir()
         self.reader = self.root / "arta"
@@ -99,8 +101,8 @@ from pathlib import Path
 args = dict(zip(sys.argv[1::2], sys.argv[2::2], strict=True))
 work, output = Path(args["--work"]), Path(args["--out"])
 fault = os.environ.get("R3_RUN_FAULT")
-if fault == "timeout":
-    time.sleep(30)
+while fault == "timeout":
+    time.sleep(60)
 if fault == "exit":
     sys.exit(1)
 if fault == "absent":
@@ -138,8 +140,8 @@ if fault == "executable":
         path.write_text(f"#!{sys.executable}\n{body}")
         path.chmod(0o700)
 
-    def evaluate(self, fault: str = "", reference_pin: runner.Pinned | None = None
-                 ) -> tuple[int, dict[str, JSON]]:
+    def evaluate(self, fault: str = "", reference_pin: runner.Pinned | None = None,
+                 allowances: tuple[Allowance, ...] = ()) -> tuple[int, dict[str, JSON]]:
         self.replayed.unlink(missing_ok=True)
         raw = encode(self.pin)
         self.pin_file.write_bytes(raw)
@@ -152,9 +154,12 @@ if fault == "executable":
         stdout = io.StringIO()
         kept = self.work / "run-evidence"
         kept.mkdir(exist_ok=True)
-        with (patch.dict(os.environ, {"R3_RUN_FAULT": fault}), patch.object(runner, "RUN_SECONDS", 1),
+        # Only the program that never ends meets its limit. The others keep the runner's own, which they do
+        # not reach however slowly a busy machine starts them.
+        limit = 1 if fault == "timeout" else runner.RUN_SECONDS
+        with (patch.dict(os.environ, {"R3_RUN_FAULT": fault}), patch.object(runner, "RUN_SECONDS", limit),
               contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(io.StringIO())):
-            status = runner._run_cases(runner.Pair(pins, (), {}), self.cases,
+            status = runner._run_cases(runner.Pair(pins, allowances, {}), self.cases,
                                        RELEASE.parse("0.4.0", "$"), None, kept)
         result = json.loads(stdout.getvalue())
         assert isinstance(result, dict)
@@ -169,6 +174,46 @@ if fault == "executable":
         self.assertEqual(Path(expected[-1]).name, "proof.arta")
         self.assertIsNone(at(result, "runs", 0, "evidence", "untouched", "engine", "record",
                              "installation"))
+
+    def test_a_run_looks_at_each_listed_case_and_at_no_other(self) -> None:
+        elsewhere = self.root / "elsewhere"
+        renamed = self.case_file.with_name("case.json.bak")
+        another = self.cases / "another-statement"
+        empty = self.cases / "empty"
+        for name, change, undo, reason in (
+            ("absent", lambda: self.case_file.rename(renamed), lambda: renamed.rename(self.case_file),
+             "absent: zero_smul-statement/case.json"),
+            ("one level up", lambda: shutil.copy(self.case_file, self.cases / "case.json"),
+             lambda: (self.cases / "case.json").unlink(), "not listed: case.json"),
+            ("a folder", lambda: shutil.copytree(self.case_file.parent, another),
+             lambda: another.rename(elsewhere), "not listed: another-statement"),
+            ("a folder without a case", empty.mkdir, empty.rmdir, "not listed: empty"),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.evaluate()[0], 0)
+                change()
+                with self.assertRaisesRegex(Refusal, reason):
+                    self.evaluate()
+                undo()
+        (self.cases / CASE_LIST).unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.evaluate()
+
+    def test_a_case_has_the_name_of_its_folder(self) -> None:
+        self.case_file.parent.rename(self.cases / "another-statement")
+        list_cases(self.cases, "another-statement")
+        status, result = self.evaluate()
+        self.assertEqual((status, result["decision"]), (1, "inconclusive"))
+        self.assertIn("zero_smul-statement", str(result["cause"]))
+
+    def test_an_allowance_for_a_case_that_is_not_listed_is_refused(self) -> None:
+        run = parse_case(self.case_file.read_bytes())
+        assert isinstance(run, Case), run
+        allowance = Allowance("zero_smul-statement", Side.ENGINE, run.runs[0].invocation, "0" * 64, (),
+                              "7-books-and-modules.md[^clauses]", "engine", RELEASE.parse("0.5.0", "$"))
+        self.evaluate(allowances=(allowance,))
+        with self.assertRaisesRegex(Refusal, "zero_smul-statment"):
+            self.evaluate(allowances=(replace(allowance, case="zero_smul-statment"),))
 
     def test_adapter_and_replay_faults_are_inconclusive(self) -> None:
         for fault, reason in (
@@ -257,6 +302,7 @@ if fault == "executable":
             (("inputs", 1, "observedSha256"), hashlib.sha256(self.operand_bytes.read_bytes()).hexdigest(),
              "observed input digests differ"),
             (("installation", "bookManifestSha256"), "f" * 64, "bookManifestSha256"),
+            (("installation", "reader", "executionProfile"), "v4.36.0-Darwin-arm64-O2-minimal", "toolchain"),
         ):
             with self.subTest(path=path):
                 changed = copy.deepcopy(native)
@@ -407,12 +453,45 @@ if fault == "executable":
         }))
         return pair_file
 
+    def test_every_file_that_an_arta_lean_pin_fixes_is_compared(self) -> None:
+        checker = self.root / "checker"
+        fixed = {"leanToolchain": "lean-toolchain", "lakeManifestSha256": "lake-manifest.json",
+                 "bookDataSha256": "frozen-corpus-manifest.json",
+                 "signatureSha256": "ArtaCore/Examples/release-theorems.tsv"}
+        (checker / "ArtaCore/Examples").mkdir(parents=True)
+        for file in fixed.values():
+            (checker / file).write_text(f"the text of {file}\n")
+        for arguments in (("init", "--quiet"), ("add", "."),
+                          ("-c", "user.name=Control", "-c", "user.email=control@example.invalid",
+                           "commit", "--quiet", "-m", "A checker")):
+            runner._git(checker, *arguments)
+        tools = self.root / "tools"
+        tools.mkdir()
+        self.script(tools / "lake", 'print("1")')
+        right = arta_lean_pin() | {
+            "checkerDirectory": str(checker), "sourceCommit": runner._git(checker, "rev-parse", "HEAD"),
+            "leanToolchain": (checker / "lean-toolchain").read_text().strip(),
+            **{field: hashlib.sha256((checker / file).read_bytes()).hexdigest()
+               for field, file in fixed.items() if field != "leanToolchain"}}
+        executables = right["executables"]
+        assert isinstance(executables, list) and isinstance(executables[0], dict)
+        executables[0]["path"] = str(checker / ".lake/build/bin/arta-lean")
+
+        def verify(document: dict[str, JSON]) -> None:
+            pin = parse_pin(encode(document))
+            assert isinstance(pin, Pin), pin
+            runner._verify_checker(runner.Pinned(pin, self.pin_file, "0" * 64))
+
+        with patch.dict(os.environ, {"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"}):
+            verify(right)
+            for field, file in fixed.items():
+                with self.subTest(field), self.assertRaisesRegex(Refusal, file):
+                    verify({**right, field: "a" * 64})
+
     def test_every_case_names_the_edition_the_checker_ships(self) -> None:
         manifest = json.loads((ROOT.parent / OUTPUT).read_bytes())
         shipped = Edition(DEFINITION_COMMIT, manifest["editionChange"]["languageEdition"])
-        case_files = sorted((ROOT / "cases").glob("*/case.json"))
-        self.assertTrue(case_files)
-        for case_file in case_files:
+        for case_file in runner.listed_cases(ROOT / "cases"):
             with self.subTest(case=case_file.parent.name):
                 case = parse_case(case_file.read_bytes())
                 assert isinstance(case, Case), case

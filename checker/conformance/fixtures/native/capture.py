@@ -16,25 +16,28 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
 CHECKER = HERE.parents[2]
+sys.path.append(str(CHECKER))
+
+from ArtaCore import processes
+from ArtaCore.Input.check_corpus import git_environment
+
 SCRATCH = Path("/tmp/arta-native-capture")
-TIMEOUT_SECONDS = 900
 
 # (name, operands after `check`): an author file is named by its input file.
 RUNS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("book accepted", ("@book.lean", "--json")),
-    ("validation failed, scope passed", ("@eval-before-book.lean", "--json")),
+    ("validation failed, scope passed", ("@unused-claim.lean", "--json")),
     ("draft, scope unchecked", ("@draft.lean", "--not-a-book", "--json")),
     ("missing book declaration", ("@draft.lean", "--json")),
     ("frontend failed", ("@frontend-error.lean", "--json")),
     ("junk reported", ("@book.lean", "--junk=report", "--prose-strict", "--json")),
+    ("results that rest on others", ("@standings.lean", "--json")),
     ("indexed accepted", ("manuscripts/zero_smul/proof.arta.lean", "--theorem",
                           "Corpus.Axler.zero_smul", "--json")),
     ("indexed wrong step", ("@zero_smul-wrong-step.arta.lean", "--theorem",
@@ -64,12 +67,10 @@ def main() -> int:
     # names the checker is the last one to change anything else, with no edits since.
     outside = [".", ":(exclude)conformance"]
     git = ["git", "-C", str(CHECKER)]
-    dirty = subprocess.run([*git, "status", "--porcelain", "--", *outside], check=True,
-                           capture_output=True, text=True, timeout=30).stdout
+    dirty = processes.output([*git, "status", "--porcelain", "--", *outside])
     if dirty:
         raise SystemExit(f"the checker has uncommitted changes:\n{dirty}")
-    commit = subprocess.run([*git, "log", "-1", "--format=%H", "--", *outside], check=True,
-                            capture_output=True, text=True, timeout=30).stdout.strip()
+    commit = processes.output([*git, "log", "-1", "--format=%H", "--", *outside]).strip()
     executable = CHECKER / ".lake/build/bin/arta-lean"
     SCRATCH.mkdir()  # fails if a previous capture left it behind
     try:
@@ -80,8 +81,8 @@ def main() -> int:
             argv = ["./arta-lean", "check",
                     *(str(SCRATCH / o[1:]) if o.startswith("@") else o for o in operands)]
             input_sha256 = sha256((CHECKER / argv[2]).read_bytes())
-            run = subprocess.run(argv, cwd=CHECKER, capture_output=True, timeout=TIMEOUT_SECONDS,
-                                 env={**os.environ, "LEAN_NUM_THREADS": "2"})
+            run = processes.run(argv, cwd=CHECKER, capture_output=True,
+                                env={**git_environment(), "LEAN_NUM_THREADS": "2"})
             record = json.loads(run.stdout)
             lines.append(json.dumps({"name": name, "argv": argv, "exit": run.returncode,
                                      "inputSha256": input_sha256, "stdoutSha256": sha256(run.stdout),

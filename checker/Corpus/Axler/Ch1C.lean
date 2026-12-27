@@ -162,7 +162,7 @@ Proof
     Define w = fun j : Fin m ↦ if j = k then v else 0
     We claim that for all j ∈ Fin m, w j ∈ U j
       Let j ∈ Fin m
-      We consider the cases of j = k
+      We consider the cases j = k and j ≠ k
       Case j = k
         Then w j ∈ U j
           := by simp only [w, this]; exact ‹v ∈ U k›

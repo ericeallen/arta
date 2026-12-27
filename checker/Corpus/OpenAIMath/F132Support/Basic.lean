@@ -55,7 +55,7 @@ Proof
   By extensionality, it suffices to show that
       ∀ i, flip (flip x B) B i = x i
   Let i ∈ I
-  We consider the cases of i ∈ B
+  We consider the cases i ∈ B and i ∉ B
   Case i ∈ B
     Then flip (flip x B) B i = x i, as desired
       := by simp only [flip, ‹i ∈ B›, ↓reduceIte, Bool.not_not]
@@ -73,7 +73,7 @@ Proof
   By extensionality, it suffices to show that
       ∀ j, flip x (insert i B) j = flip (flip x B) {i} j
   Let j ∈ I
-  We consider the cases of j = i
+  We consider the cases j = i and j ≠ i
   Case j = i
     Then flip x (insert i B) j = flip (flip x B) {i} j, as desired
       := by simp only [flip, member_insert, member_singleton, ‹j = i›, ‹i ∉ B›, true_or, ↓reduceIte]
@@ -88,7 +88,7 @@ Lemma flip_prod_same
   Then (fun a ↦ flip x {(j, i)} (j, a)) = flip (fun a ↦ x (j, a)) {i}
 Proof
   By extensionality, it suffices to show that
-      ∀ a, flip x {(j, i)} (j, a) = flip (fun a ↦ x (j, a)) {i} a
+      ∀ a, flip x {(j, i)} (j, a) = flip (fun c ↦ x (j, c)) {i} a
   Let a ∈ I
   Then flip x {(j, i)} (j, a) = flip (fun a ↦ x (j, a)) {i} a, as desired
     := by simp only [flip, member_singleton, Prod.mk.injEq, true_and]
@@ -111,7 +111,7 @@ Lemma flip_false
   Let i ∈ I
   Then flip (fun _ ↦ false) B i = decide (i ∈ B)
 Proof
-  We consider the cases of i ∈ B
+  We consider the cases i ∈ B and i ∉ B
   Case i ∈ B
     Then flip (fun _ ↦ false) B i = decide (i ∈ B), as desired
       := by simp only [flip, ‹i ∈ B›, ↓reduceIte, decide_true, Bool.not_false]
@@ -284,8 +284,10 @@ Proof
     := exists_maximum (f := score) this
   We have blockSensitivityAt f x = score blocks, and call this maximum
     := (‹blocks ∈ Finset.univ ∧ blockSensitivityAt f x = score blocks›).2
-  We consider the cases of (∀ A ∈ blocks, ∀ B ∈ blocks, A ≠ B → Disjoint A B) ∧
+  We consider the cases (∀ A ∈ blocks, ∀ B ∈ blocks, A ≠ B → Disjoint A B) ∧
       (∀ B ∈ blocks, B is nonempty ∧ f (flip x B) ≠ f x)
+      and ¬ ((∀ A ∈ blocks, ∀ B ∈ blocks, A ≠ B → Disjoint A B) ∧
+      (∀ B ∈ blocks, B is nonempty ∧ f (flip x B) ≠ f x))
   Case (∀ A ∈ blocks, ∀ B ∈ blocks, A ≠ B → Disjoint A B) ∧
       (∀ B ∈ blocks, B is nonempty ∧ f (flip x B) ≠ f x)
     By maximum, blocks.card = blockSensitivityAt f x

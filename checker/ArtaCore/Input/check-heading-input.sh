@@ -3,6 +3,7 @@
 set -euo pipefail
 project=$PWD
 work=$(mktemp -d "${TMPDIR:-/tmp}/arta-heading-input.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
 # The outer project's compiled modules must remain on the search path when the
 # test moves into the fixture's directory.
 libs=$(python3 -c 'import os; print(os.pathsep.join(os.path.abspath(p) for p in os.environ["LEAN_PATH"].split(os.pathsep)))')

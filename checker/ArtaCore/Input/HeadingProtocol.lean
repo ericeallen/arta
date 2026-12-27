@@ -1,5 +1,6 @@
 import ArtaCore.Syntax
 import ArtaCore.Input.HeadingSyntax
+import ArtaReader.PeriodConversion
 
 /-! Requests a theorem reader can answer without exposing its environment or
 running a callback supplied by the caller. -/
@@ -8,15 +9,19 @@ open Lean
 
 open scoped HeadingWire
 
-/-- A required native reading stopped at its configured limit. -/
-structure HeadingLimit where
-  kind : Arta.ResourceLimit
+/-- A required native reading that stopped, at a limit or at an error of its own. -/
+structure HeadingStop where
+  why : Arta.Unanswered
   message : String
   deriving ToJson, FromJson
 
+/-- Why there is no reading. `refused` is what the declaring module's reader finds wrong with the text that it
+was sent. An `io` error is, in that reader, what it refuses the text for. In the process that asks, it is a
+fault of the check, such as a reader that ended, and says nothing of the text. -/
 inductive HeadingFailure where
   | io (error : IO.Error)
-  | limited (diagnostic : HeadingLimit)
+  | refused (message : String)
+  | stopped (stop : HeadingStop)
   deriving Inhabited
 
 abbrev HeadingReaderM := EIO HeadingFailure
@@ -32,30 +37,34 @@ instance : MonadExceptOf IO.Error HeadingReaderM where
   tryCatch body handle := try body catch error : HeadingFailure =>
     match error with
     | .io cause => handle cause
-    | .limited _ => throwThe HeadingFailure error
+    | .refused _ | .stopped _ => throwThe HeadingFailure error
 
 inductive HeadingReply where
   | read (value : Json)
   | refused (message : String)
-  | limited (diagnostic : HeadingLimit)
+  | stopped (stop : HeadingStop)
   deriving ToJson, FromJson
 
 def HeadingReply.capture (query : HeadingReaderM Json) : IO HeadingReply := do
   match ← query.toBaseIO with
   | .error (.io error) => return .refused (toString error)
-  | .error (.limited limit) => return .limited limit
+  | .error (.refused reason) => return .refused reason
+  | .error (.stopped stop) => return .stopped stop
   | .ok value => return .read value
 
 def HeadingReply.result : HeadingReply → HeadingReaderM Json
   | .read value => pure value
-  | .refused reason => throwThe IO.Error (.userError reason)
-  | .limited limit => throwThe HeadingFailure (.limited limit)
+  | .refused reason => throwThe HeadingFailure (.refused reason)
+  | .stopped stop => throwThe HeadingFailure (.stopped stop)
 
+/-- The answer that the process which asks gets, or its error. Only what a reader refuses the text for can be
+a defect of the text. -/
 def HeadingReaderM.runMeta {α : Type} (query : HeadingReaderM α) : MetaM α := do
   match ← query.toBaseIO with
   | .ok value => return value
-  | .error (.io error) => throwError "{error}"
-  | .error (.limited limit) => throwError (limit.kind.tagMessage (toMessageData limit.message))
+  | .error (.refused reason) => throwError "{reason}"
+  | .error (.io error) => throwError (Arta.Unanswered.fault.tagMessage m!"{error}")
+  | .error (.stopped stop) => throwError (stop.why.tagMessage (toMessageData stop.message))
 
 private structure ReaderEliminator where
   name : Name
@@ -120,12 +129,25 @@ structure PartRule where
 
 inductive HeadingQuery where
   | declaration
+  | firstLine
   | standing
   | name (reading : NameReading)
   | parsePrefix (source : String)
+  /-- Asks for the `HeadingConversion` of the manuscript `source`. -/
+  | convertPeriods (source : String)
   | verify (source : String) (completeCommand : Bool) (binderCount : Nat) (interface : HeadingInterface)
   | parts (source : String) (descriptors : Array String) (binderCount : Nat) (interface : HeadingInterface)
   deriving Inhabited, ToJson, FromJson
+
+/-- What a manuscript is without the periods that ended the sentences of its heading in Arta v0.4.1. -/
+inductive HeadingConversion where
+  /-- The manuscript `text` has lost the periods `deletions`, and its proof begins at the byte `proof`.
+  The heading reads, and `faults` is what else is wrong with it. -/
+  | converted (text : String) (deletions : Array Arta.PeriodConversion.Deletion)
+      (faults : Array Arta.PeriodConversion.Fault) (proof : Nat)
+  /-- The heading does not read, for a fault that is no period. -/
+  | stopped (fault : Arta.PeriodConversion.Fault)
+  deriving ToJson, FromJson
 
 /-- An executable parser, expander or pretty-printer named by compiled data. -/
 inductive RegistrationKind where

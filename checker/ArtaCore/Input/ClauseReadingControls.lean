@@ -12,6 +12,7 @@ def impossible : Prop := False
 def P : Prop := 0 = 1
 def Q : Prop := 1 = 2
 abbrev Pr : Type := Prop
+def Unlike : Prop := ¬ P
 def carried (n : Nat) (_ : n = n) : Nat := n
 theorem carried_eq (n : Nat) (h : n = n) : carried n h = n := rfl
 
@@ -222,10 +223,11 @@ elab "#boundary_unread_clauses" : command => liftTermElabM do
   -- the Cases rule checks the sentence's reason at the side premise.
   let excluded := mkOr p (mkNot p)
   let casesBody := "  Case P\n    Then P ∨ ¬ P, as desired\n      := Or.inl this\n  Case ¬ P\n    Then P ∨ ¬ P, as desired\n      := Or.inr this\n"
-  checkText (some "cited result or definition does not occur") "`By R, we consider the cases of P`, R unused" interface
-    s!"Theorem unused_case_reason\n  Then P ∨ ¬ P\nProof\n  By unrelated, we consider the cases of P\n{casesBody}" excluded
+  checkText (some "cited result or definition does not occur")
+    "`By R, we consider the cases P and ¬ P`, R unused" interface
+    s!"Theorem unused_case_reason\n  Then P ∨ ¬ P\nProof\n  By unrelated, we consider the cases P and ¬ P\n{casesBody}" excluded
   checkText none "control: no reason on the case split" interface
-    s!"Theorem case_split\n  Then P ∨ ¬ P\nProof\n  We consider the cases of P\n{casesBody}" excluded
+    s!"Theorem case_split\n  Then P ∨ ¬ P\nProof\n  We consider the cases P and ¬ P\n{casesBody}" excluded
   -- a supposition has no obligation, so nothing justifies it.
   let imp : Expr := .forallE `a p p .default
   let suppose := fun (slot : String) =>
@@ -246,6 +248,93 @@ elab "#boundary_unread_clauses" : command => liftTermElabM do
     "`Now suppose ¬ G` where the goal has no such premise" interface
     (negated.replace "Suppose ¬" "Now suppose ¬") zeroEq
 #boundary_unread_clauses
+
+/-- A split names both cases, and each formula it writes is checked: `We consider the cases p and
+¬ p`, with no reason, is the excluded middle, and a list with a reason is as it was. -/
+elab "#boundary_case_wording" : command => liftTermElabM do
+  let interface ← interface
+  let p := Lean.mkConst ``P
+  let excluded := mkOr p (mkNot p)
+  let arm := fun (formula side : String) =>
+    s!"  Case {formula}\n    Then P ∨ ¬ P, as desired\n      := Or.{side} this\n"
+  let split := fun (opening arms : String) =>
+    s!"Theorem case_wording\n  Then P ∨ ¬ P\nProof\n  {opening}\n{arms}"
+  let arms := arm "P" "inl" ++ arm "¬ P" "inr"
+  let pair := "We consider the cases P and ¬ P"
+  checkText none "a proposition and its negation" interface (split pair arms) excluded
+  checkText none "the arms in the other order" interface
+    (split pair (arm "¬ P" "inr" ++ arm "P" "inl")) excluded
+  checkText none "a list with a reason" interface
+    (split s!"{pair}\n    := Classical.em P" arms) excluded
+  -- Each formula is checked, against the other and against the heading of its case.
+  checkText (some "case heading differs") "another proposition denied" interface
+    (split "We consider the cases P and ¬ Q" arms) excluded
+  checkText (some "missing justification") "another proposition denied, and its case" interface
+    (split "We consider the cases P and ¬ Q" (arm "P" "inl" ++ arm "¬ Q" "inr")) excluded
+  checkText (some "case heading differs") "another proposition affirmed" interface
+    (split "We consider the cases Q and ¬ P" arms) excluded
+  checkText (some "missing justification: write `the cases P and ¬ P`, with the negation second, or give a \
+      reason on the next line") "the negation first" interface
+    (split "We consider the cases ¬ P and P" arms) excluded
+  checkText (some "missing justification") "a comma before `and`" interface
+    (split "We consider the cases P, and ¬ P" arms) excluded
+  checkText (some "case heading differs") "another heading" interface
+    (split pair (arm "P" "inl" ++ arm "¬ Q" "inr")) excluded
+  checkText (some "repeated case heading") "one heading twice" interface
+    (split pair (arm "P" "inl" ++ arm "P" "inl")) excluded
+  checkText (some "case heading differs") "another heading, of a list with a reason" interface
+    (split s!"{pair}\n    := Classical.em P" (arm "P" "inl" ++ arm "¬ Q" "inr")) excluded
+  checkText (some "a split on propositions into other than two cases") "three formulas" interface
+    (split "We consider the cases P, P, and ¬ P" arms) excluded
+  -- A disequality is the negation of the equation, and a case is supposed as its heading says.
+  let equation ← mkEq (mkNatLit 0) (mkNatLit 1)
+  let unequal := fun (second heading fact : String) =>
+    "Theorem case_wording_equation\n  Then 0 = 1 ∨ 0 ≠ 1\nProof\n" ++
+    s!"  We consider the cases 0 = 1 and {second}\n" ++
+    "  Case 0 = 1\n    Then 0 = 1 ∨ 0 ≠ 1, as desired\n      := Or.inl this\n" ++
+    s!"  Case {heading}\n    Then 0 = 1 ∨ 0 ≠ 1, as desired\n      := Or.inr ‹{fact}›\n"
+  let unequalGoal := mkOr equation (← mkAppM ``Ne #[mkNatLit 0, mkNatLit 1])
+  let interface := {interface with
+    rawKinds := interface.rawKinds.insert `«term_≠_», signature := interface.signature.insert ``Ne}
+  checkText none "a disequality" interface (unequal "0 ≠ 1" "0 ≠ 1" "0 ≠ 1") unequalGoal
+  checkText none "`¬` listed and `≠` in the heading" interface
+    (unequal "¬ 0 = 1" "0 ≠ 1" "0 ≠ 1") unequalGoal
+  checkText none "`≠` listed and `¬` in the heading" interface
+    (unequal "0 ≠ 1" "¬ 0 = 1" "¬ 0 = 1") unequalGoal
+  checkText (some "case heading differs") "another equation denied" interface
+    (unequal "0 ≠ 2" "0 ≠ 1" "0 ≠ 1") unequalGoal
+  checkText (some "repeated case heading: `0 ≠ 1` is the case `¬ 0 = 1` again")
+    "one case under two spellings" interface
+    ((unequal "0 ≠ 1" "0 ≠ 1" "0 ≠ 1").replace "Case 0 = 1" "Case ¬ 0 = 1") unequalGoal
+  -- The second formula is a negation as it stands, not by a definition. (`PhraseControls`, whose
+  -- phrases are imported, shows that a notion's `is not` is one.) A `Bool` listed as a formula is
+  -- the proposition that it is true, as in any formula a text states.
+  let extended := {interface with
+    signature := #[``Unlike, ``Bool, ``Bool.true].foldl (·.insert ·) interface.signature}
+  let trivial := fun (binder first second : String) =>
+    s!"Theorem case_wording_trivial\n  Then {binder}0 = 0\nProof\n" ++
+    (if binder.isEmpty then "" else "  Let b ∈ Bool\n") ++
+    s!"  We consider the cases {first} and {second}\n" ++
+    s!"  Case {first}\n    Then 0 = 0, as desired := And.left (And.intro rfl this)\n" ++
+    s!"  Case {second}\n    Then 0 = 0, as desired := And.left (And.intro rfl this)\n"
+  let zeroEq ← mkEq (mkNatLit 0) (mkNatLit 0)
+  checkText (some "missing justification") "a negation by a definition" extended
+    (trivial "" "P" "Unlike") zeroEq
+  checkText (some "case heading differs from the listed proposition: `Unlike`")
+    "a heading by a definition" extended
+    ((trivial "" "P" "¬ P").replace "Case ¬ P" "Case Unlike") zeroEq
+  let forEachBool := Expr.forallE `b (Lean.mkConst ``Bool) zeroEq .default
+  checkText none "a Boolean and its negation" extended
+    (trivial "∀ b : Bool, " "b" "¬ b") forEachBool
+  checkText none "a Boolean equation and its negation" extended
+    (trivial "∀ b : Bool, " "b = true" "b ≠ true") forEachBool
+  -- `the cases of P` names one case alone. Its refusal comes before any other, whatever its headings.
+  let one := "We consider the cases of P"
+  for (label, arms) in [("both headings", arms), ("another heading", arm "P" "inl" ++ arm "¬ Q" "inr"),
+      ("one heading", arm "P" "inl")] do
+    checkText (some "Write We consider the cases P and ¬ P.") s!"`the cases of P`, with {label}"
+      interface (split one arms) excluded
+#boundary_case_wording
 
 elab "#boundary_names_and_spellings" : command => liftTermElabM do
   let interface ← interface

@@ -1,0 +1,475 @@
+{
+ "elements": [
+  {
+   "kind": "headerItem",
+   "line": 1,
+   "span": {
+    "end": 17,
+    "start": 0
+   },
+   "text": "import ArtaReader"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 19,
+    "start": 17
+   },
+   "text": "\n\n"
+  },
+  {
+   "inline": [
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 22,
+      "start": 19
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 62,
+      "start": 22
+     }
+    },
+    {
+     "display": null,
+     "kind": "formula",
+     "role": "notationSpan",
+     "span": {
+      "end": 69,
+      "start": 62
+     },
+     "tree": {
+      "children": [
+       {
+        "kind": "num",
+        "span": {
+         "end": 64,
+         "start": 63
+        }
+       },
+       {
+        "kind": "whitespace",
+        "span": {
+         "end": 65,
+         "start": 64
+        }
+       },
+       {
+        "kind": "symbol",
+        "prec": 50,
+        "role": "infixRel",
+        "span": {
+         "end": 66,
+         "start": 65
+        }
+       },
+       {
+        "kind": "whitespace",
+        "span": {
+         "end": 67,
+         "start": 66
+        }
+       },
+       {
+        "kind": "num",
+        "span": {
+         "end": 68,
+         "start": 67
+        }
+       }
+      ],
+      "kind": "node",
+      "nodeKind": "infix",
+      "op": "=",
+      "prec": 50,
+      "span": {
+       "end": 68,
+       "start": 63
+      }
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 71,
+      "start": 69
+     }
+    },
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 73,
+      "start": 71
+     }
+    }
+   ],
+   "kind": "moduleDoc",
+   "span": {
+    "end": 73,
+    "start": 19
+   },
+   "text": "/-!\n<script>alert(1)</script> **bold** and `0 = 0`.\n-/"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 75,
+    "start": 73
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 7,
+   "span": {
+    "end": 92,
+    "start": 75
+   },
+   "text": "namespace Hostile"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 94,
+    "start": 92
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 9,
+   "span": {
+    "end": 103,
+    "start": 94
+   },
+   "text": "arta_book"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 105,
+    "start": 103
+   },
+   "text": "\n\n"
+  },
+  {
+   "commentKind": "line",
+   "inline": [
+    {
+     "kind": "commentDelim",
+     "span": {
+      "end": 107,
+      "start": 105
+     }
+    },
+    {
+     "kind": "prose",
+     "span": {
+      "end": 200,
+      "start": 107
+     }
+    }
+   ],
+   "isLicenseHeader": false,
+   "kind": "comment",
+   "span": {
+    "end": 200,
+    "start": 105
+   },
+   "text": "-- A comment with markup: <img src=x onerror=alert(2)> and $\\href{javascript:alert(3)}{click}$."
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 202,
+    "start": 200
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "result",
+   "metadata": {
+    "anchor": "Hostile-demo",
+    "citedPremise": null,
+    "conventions": [],
+    "declKind": "theorem",
+    "fullName": "Hostile.demo",
+    "line": 13,
+    "module": "_stdin",
+    "ref": null,
+    "selectors": [
+     "Hostile.demo",
+     "demo"
+    ],
+    "shortName": "demo",
+    "title": null
+   },
+   "parts": [
+    {
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 214,
+        "start": 202
+       }
+      }
+     ],
+     "kind": "heading",
+     "lead": "Theorem",
+     "span": {
+      "end": 214,
+      "start": 202
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 217,
+      "start": 214
+     }
+    },
+    {
+     "clauseKind": "conclusion",
+     "indent": 2,
+     "inline": [
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 222,
+        "start": 217
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 218,
+           "start": 217
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 219,
+           "start": 218
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 220,
+           "start": 219
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 221,
+           "start": 220
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 222,
+           "start": 221
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 222,
+         "start": 217
+        }
+       }
+      }
+     ],
+     "isListItem": false,
+     "justification": null,
+     "kind": "statementClause",
+     "label": null,
+     "span": {
+      "end": 222,
+      "start": 217
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 223,
+      "start": 222
+     }
+    },
+    {
+     "headerKind": "proof",
+     "indent": 0,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 228,
+        "start": 223
+       }
+      }
+     ],
+     "kind": "proofHeader",
+     "span": {
+      "end": 228,
+      "start": 223
+     }
+    },
+    {
+     "kind": "whitespace",
+     "span": {
+      "end": 231,
+      "start": 228
+     }
+    },
+    {
+     "aligned": false,
+     "children": [],
+     "indent": 2,
+     "inline": [
+      {
+       "kind": "prose",
+       "span": {
+        "end": 236,
+        "start": 231
+       }
+      },
+      {
+       "display": null,
+       "kind": "formula",
+       "role": "term",
+       "span": {
+        "end": 241,
+        "start": 236
+       },
+       "tree": {
+        "children": [
+         {
+          "kind": "num",
+          "span": {
+           "end": 237,
+           "start": 236
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 238,
+           "start": 237
+          }
+         },
+         {
+          "kind": "symbol",
+          "prec": 50,
+          "role": "infixRel",
+          "span": {
+           "end": 239,
+           "start": 238
+          }
+         },
+         {
+          "kind": "whitespace",
+          "span": {
+           "end": 240,
+           "start": 239
+          }
+         },
+         {
+          "kind": "num",
+          "span": {
+           "end": 241,
+           "start": 240
+          }
+         }
+        ],
+        "kind": "node",
+        "nodeKind": "infix",
+        "op": "=",
+        "prec": 50,
+        "span": {
+         "end": 241,
+         "start": 236
+        }
+       }
+      },
+      {
+       "kind": "prose",
+       "span": {
+        "end": 258,
+        "start": 241
+       }
+      }
+     ],
+     "justification": {
+      "indent": 4,
+      "isTactic": false,
+      "span": {
+       "end": 264,
+       "start": 258
+      }
+     },
+     "kind": "proofStep",
+     "relation": null,
+     "span": {
+      "end": 264,
+      "start": 231
+     }
+    }
+   ],
+   "span": {
+    "end": 264,
+    "start": 202
+   },
+   "text": "Theorem demo\n  0 = 0\nProof\n  Then 0 = 0, as desired\n    := rfl"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 266,
+    "start": 264
+   },
+   "text": "\n\n"
+  },
+  {
+   "disclosures": [],
+   "kind": "setup",
+   "line": 19,
+   "span": {
+    "end": 277,
+    "start": 266
+   },
+   "text": "end Hostile"
+  },
+  {
+   "kind": "whitespace",
+   "span": {
+    "end": 278,
+    "start": 277
+   },
+   "text": "\n"
+  }
+ ],
+ "module": "_stdin",
+ "namespace": "Hostile",
+ "schema": "arta-render-doc/1",
+ "sourceBytes": 278,
+ "sourceLabel": "hostile.lean",
+ "sourceSha256": "55314604e3a94ed761628f42e4597025cc2c48824dc757cca23053ef9d62253b"
+}

@@ -615,7 +615,82 @@ _ARTA_LEAN_EXIT: Final[Mapping[Outcome, int]] = {
 }
 _ARTA_LEAN_KEYS: Final = ("schemaVersion", "track", "trust", "mode", "scope", "target", "stages",
                           "qualifications", "reasons", "status", "summary")
+# An author file's record from v0.4.3 on adds the external chunks it imports (null when the check
+# ended before listing them). A book that has any says so in its scope, and an accepted one has the
+# whole disclosure: a refused one has none, since the checks it names may not have run. Older
+# records have none of these fields, and the schema version is the same.
+_EXTERNAL_CHUNKS_KEY: Final = "externalChunks"
+_BOOK_SCOPE: Final = "book"
+_EXTERNAL_CHUNKS_SCOPE: Final = "book (external chunks)"
+# What the records of each mode can say of their scope: whether an indexed check found its target, and
+# what an author file is. A check that reached no verdict says so in either mode.
+_ARTA_LEAN_SCOPES: Final[Mapping[str, frozenset[str]]] = {
+    "M": frozenset({"selected theorem only", "no target selected", "no verdict"}),
+    "F": frozenset({_BOOK_SCOPE, _EXTERNAL_CHUNKS_SCOPE, "chunk, scope unchecked",
+                    "external chunk, scope unchecked", "scope unchecked", "no verdict"}),
+}
+_EXTERNAL_DISCLOSURE: Final[Mapping[str, Codec[object]]] = {
+    "externalChunkChecking": erase(STRING), "externalChunkWarning": erase(STRING),
+    "externalChunkBoundary": erase(STRING), "externalChunkChecksStopped": erase(list_of(STRING)),
+    "externalChunkChecksRun": erase(list_of(STRING)),
+}
 _REASON_KEYS: Final = ("code", "message", "span")
+
+
+@dataclass(frozen=True)
+class NativeSpan:
+    line: int
+    end_line: int
+
+
+@dataclass(frozen=True)
+class OptOut:
+    """A check that the file switches off or waives, in its words, or that its project does."""
+    text: str
+    span: NativeSpan | None
+
+
+@dataclass(frozen=True)
+class CitedResult:
+    name: str
+    source: str
+    item: str
+    notion: bool
+
+
+@dataclass(frozen=True)
+class ProvedCitation:
+    cited: CitedResult
+    proved_by: str
+
+
+@dataclass(frozen=True)
+class Standing:
+    """What one theorem of an accepted author file rests on besides its own proof."""
+    declaration: str
+    cited: tuple[CitedResult, ...]
+    conjectures: tuple[str, ...]
+    conjectures_within: tuple[str, ...]
+    proved_citations: tuple[ProvedCitation, ...]
+    chunk_theorems: tuple[str, ...]
+    external_chunk_theorems: tuple[str, ...]
+
+
+_CITED_RESULT: Final = struct(CitedResult, name=erase(STRING), source=erase(STRING), item=erase(STRING),
+                              notion=erase(BOOL))
+# Fields that schema version 1 gained. A record has all of them or, if an older checker wrote it,
+# none. A check that stopped before it could tell gives null.
+_ARTA_LEAN_ADDED: Final[Mapping[str, Codec[object]]] = {
+    "optOuts": erase(optional(list_of(struct(
+        OptOut, text=erase(STRING),
+        span=erase(optional(struct(NativeSpan, line=erase(NAT), end_line=erase(NAT)))))))),
+    "standings": erase(optional(list_of(struct(
+        Standing, declaration=erase(STRING), cited=erase(list_of(_CITED_RESULT)),
+        conjectures=erase(list_of(STRING)), conjectures_within=erase(list_of(STRING)),
+        proved_citations=erase(list_of(struct(ProvedCitation, cited=erase(_CITED_RESULT),
+                                              proved_by=erase(STRING)))),
+        chunk_theorems=erase(list_of(STRING)), external_chunk_theorems=erase(list_of(STRING)))))),
+}
 
 
 def _native_string(record: Mapping[str, JSON], key: str, path: str) -> str:
@@ -630,7 +705,15 @@ def read_arta_lean_native(record: dict[str, JSON], exit_code: int, path: str = "
     outcome and stages it states. Validation and scope report their own results after the
     frontend, so both may fail."""
     path = f"{path}.record"
-    fields_of(record, path, _ARTA_LEAN_KEYS)
+    of_author_file = record.get("mode") == "F"
+    rests_on_chunks = of_author_file and record.get("scope") == _EXTERNAL_CHUNKS_SCOPE
+    lists_chunks = rests_on_chunks or (of_author_file and _EXTERNAL_CHUNKS_KEY in record)
+    discloses = rests_on_chunks and record.get("status") == Outcome.ACCEPTED.value
+    added = _ARTA_LEAN_ADDED if any(key in record for key in _ARTA_LEAN_ADDED) else {}
+    fields_of(record, path, (*_ARTA_LEAN_KEYS, *added, *((_EXTERNAL_CHUNKS_KEY,) if lists_chunks else ()),
+                             *(_EXTERNAL_DISCLOSURE if discloses else ())))
+    for key, codec in added.items():
+        codec.parse(record[key], f"{path}.{key}")
     if record["schemaVersion"] != 1 or record["track"] != "arta-lean":
         raise Refusal(path, "expected Arta Lean's schema version 1 record")
     for key in ("trust", "scope", "target", "summary"):
@@ -638,7 +721,19 @@ def read_arta_lean_native(record: dict[str, JSON], exit_code: int, path: str = "
     mode = _native_string(record, "mode", path)
     if mode not in ARTA_LEAN_STAGES:
         raise Refusal(f"{path}.mode", f"unknown mode {mode!r}")
+    if record["scope"] not in _ARTA_LEAN_SCOPES[mode]:
+        raise Refusal(f"{path}.scope", f"mode {mode} has no scope {record['scope']!r}")
     list_of(STRING).parse(record["qualifications"], f"{path}.qualifications")
+    if lists_chunks and record[_EXTERNAL_CHUNKS_KEY] is not None:
+        list_of(STRING).parse(record[_EXTERNAL_CHUNKS_KEY], f"{path}.{_EXTERNAL_CHUNKS_KEY}")
+    if rests_on_chunks and not record[_EXTERNAL_CHUNKS_KEY]:
+        raise Refusal(f"{path}.{_EXTERNAL_CHUNKS_KEY}",
+                      "a book that rests on external chunks names no external chunk")
+    if record["scope"] == _BOOK_SCOPE and record.get(_EXTERNAL_CHUNKS_KEY):
+        raise Refusal(f"{path}.scope", "the book imports external chunks, and its scope does not say so")
+    if discloses:
+        for key, codec in _EXTERNAL_DISCLOSURE.items():
+            codec.parse(record[key], f"{path}.{key}")
     reasons = record["reasons"]
     if not isinstance(reasons, list):
         raise Refusal(f"{path}.reasons", f"expected an array, found {describe(reasons)}")

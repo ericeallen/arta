@@ -16,6 +16,8 @@ arta_chunk
 -- Negated relations use the same interpretation and instances as their positive forms.
 notation:50 a:51 " ∤ " b:51 => ¬ (a ∣ b)
 binder_predicate x " ∤ " y:term => `($x ∤ $y)
+-- These too are read before their variable is bound: the latest macro is tried first.
+attribute [macro Lean.«termSatisfies_binder_pred%__»] Bounds.readPredicateBefore
 
 -- The junk value a source relies on deliberately when it subtracts a larger natural number
 -- (`Arta.Junk.Convention`): `a - b = 0` when `a < b`.

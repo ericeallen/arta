@@ -95,68 +95,73 @@ space. A noun takes its article, `a` or `an`, and the parameters that its defini
 such as `over F` in `Let V be a vector space over F`.[^nouns]
 
 **Phrases.** A phrase definition reads a sentence of words as a proposition, and a parenthesis after
-a noun gives its plural. These are the almanac's forty:
+a noun gives its plural. The almanac has forty. A phrase can be used only for the types in the
+second column. ℕ contains 0, there as everywhere in Arta.
 
-| Phrase | Means |
-|---|---|
-| f has derivative d at x | HasDerivAt f d x |
-| f is differentiable at x | DifferentiableAt ℝ f x |
-| f is differentiable | Differentiable ℝ f |
-| f is smooth | ContDiff ℝ (⊤ : ℕ∞) f |
-| f is integrable from a to b | IntervalIntegrable f MeasureTheory.volume a b |
-| z is real | z.im = 0 |
-| x is a positive real | 0 < x |
-| x is a nonnegative real | 0 ≤ x |
-| x is finite | x ≠ ⊤ |
-| v is linearly independent | LinearIndependent F v |
-| S is nonempty | S.Nonempty |
-| K is a subfield of L via f | Function.Injective f ∧ f 0 = 0 ∧ f 1 = 1 ∧ (∀ a b, f (a + b) = f a + f b) ∧ (∀ a b, f (a ⋅ b) = f a ⋅ f b) |
-| M is an ordered submonoid of N via f | Function.Injective f ∧ f 0 = 0 ∧ (∀ a b, f (a + b) = f a + f b) ∧ (∀ a b, f a ≤ f b ↔ a ≤ b) |
-| u is orthogonal to v | (⟪u, v⟫ : F) = 0 |
-| v is orthonormal | Orthonormal F v |
-| U is a subspace | (0 : V) ∈ U ∧ (∀ u ∈ U, ∀ v ∈ U, u + v ∈ U) ∧ ∀ a : F, ∀ u ∈ U, a • u ∈ U |
-| v is a basis (plural bases) | v is linearly independent ∧ Submodule.span F (Set.range v) = ⊤ |
-| S is a subalgebra | (0 : A) ∈ S ∧ (1 : A) ∈ S ∧ (∀ a ∈ S, ∀ b ∈ S, a + b ∈ S) ∧ (∀ a ∈ S, ∀ b ∈ S, a ⋅ b ∈ S) ∧ ∀ r : R, embed r ∈ S |
-| I is an ideal of R | (0 : R) ∈ I ∧ (∀ a ∈ I, ∀ b ∈ I, a + b ∈ I) ∧ (∀ a : R, ∀ b ∈ I, a ⋅ b ∈ I) |
-| p is a polynomial function | ∃ m : ℕ, ∃ a : Fin (m + 1) → F, ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val |
-| u converges to L | Filter.Tendsto u Filter.atTop (nhds L) |
-| f tends to L along l | Filter.Tendsto f l (nhds L) |
-| u tends to infinity | Filter.Tendsto u Filter.atTop Filter.atTop |
-| p holds eventually | Filter.Eventually p Filter.atTop |
-| u has sum s | HasSum u s |
-| u is summable | Summable u |
-| s is measurable | measurable_set s |
-| f is integrable with respect to μ | Integrable f μ |
-| μ is a probability measure (plural measures) | μ Set.univ = 1 |
-| a is congruent to b modulo n | a = (b : ZMod n) |
-| m divides n | m ∣ n |
-| x is a root of p | evaluate p x = 0 |
-| p is a prime | Nat.Prime p |
-| x is nonnegative | 0 ≤ x |
-| x is positive | 0 < x |
-| A is disjoint from B | Disjoint A B |
-| s is open | open_set s |
-| s is closed | sᶜ is open |
-| s is compact | IsCompact s |
-| f is continuous | Continuous f |
+| Phrase | For | Means |
+|---|---|---|
+| f has derivative d at x | f : ℝ → ℝ and d, x ∈ ℝ | HasDerivAt f d x |
+| f is differentiable at x | f : ℝ → ℝ and x ∈ ℝ | DifferentiableAt ℝ f x |
+| f is differentiable | f : ℝ → ℝ | Differentiable ℝ f |
+| f is smooth | f : ℝ → ℝ | ContDiff ℝ (⊤ : ℕ∞) f |
+| f is integrable from a to b | f : ℝ → ℝ and a, b ∈ ℝ | IntervalIntegrable f MeasureTheory.volume a b |
+| z is real | z ∈ ℂ | z.im = 0 |
+| x is a positive real | x ∈ ℝ | 0 < x |
+| x is a nonnegative real | x ∈ ℝ | 0 ≤ x |
+| x is finite | x ∈ ℝ≥0∞ | x ≠ ⊤ |
+| v is linearly independent | v : I → V, V a vector space | LinearIndependent F v |
+| S is nonempty | S : Finset X | S.Nonempty |
+| K is a subfield of L via f | f : K → L, K and L with the host's Field | Function.Injective f ∧ f 0 = 0 ∧ f 1 = 1 ∧ (∀ a b, f (a + b) = f a + f b) ∧ (∀ a b, f (a ⋅ b) = f a ⋅ f b) |
+| M is an ordered submonoid of N via f | f : M → N, M and N with the host's AddCommMonoid, PartialOrder and IsOrderedAddMonoid | Function.Injective f ∧ f 0 = 0 ∧ (∀ a b, f (a + b) = f a + f b) ∧ (∀ a b, f a ≤ f b ↔ a ≤ b) |
+| u is orthogonal to v | u, v ∈ V, V an inner product space | (⟪u, v⟫ : F) = 0 |
+| v is orthonormal | v : I → V, V an inner product space | Orthonormal F v |
+| U is a subspace | U ⊆ V, V a vector space | (0 : V) ∈ U ∧ (∀ u ∈ U, ∀ v ∈ U, u + v ∈ U) ∧ ∀ a : F, ∀ u ∈ U, a • u ∈ U |
+| v is a basis (plural bases) | v : I → V, V a vector space | v is linearly independent ∧ Submodule.span F (Set.range v) = ⊤ |
+| S is a subalgebra | S ⊆ A, A an algebra | (0 : A) ∈ S ∧ (1 : A) ∈ S ∧ (∀ a ∈ S, ∀ b ∈ S, a + b ∈ S) ∧ (∀ a ∈ S, ∀ b ∈ S, a ⋅ b ∈ S) ∧ ∀ r : R, embed r ∈ S |
+| I is an ideal of R | I ⊆ R, R a commutative ring | (0 : R) ∈ I ∧ (∀ a ∈ I, ∀ b ∈ I, a + b ∈ I) ∧ (∀ a : R, ∀ b ∈ I, a ⋅ b ∈ I) |
+| p is a polynomial function | p : F → F, F with the host's Field | ∃ m : ℕ, ∃ a : Fin (m + 1) → F, ∀ z : F, p z = ∑ k, a k ⋅ z ^ k.val |
+| u converges to L | u : ℕ → X and L ∈ X, X with the host's TopologicalSpace | Filter.Tendsto u Filter.atTop (nhds L) |
+| f tends to L along l | f : I → X, L ∈ X and l : Filter I, X with the host's TopologicalSpace | Filter.Tendsto f l (nhds L) |
+| u tends to infinity | u : ℕ → ℝ | Filter.Tendsto u Filter.atTop Filter.atTop |
+| p holds eventually | p : ℕ → Prop | Filter.Eventually p Filter.atTop |
+| u has sum s | u : ℕ → ℝ and s ∈ ℝ | HasSum u s |
+| u is summable | u : ℕ → ℝ | Summable u |
+| s is measurable | s ⊆ X, X a measure space | measurable_set s |
+| f is integrable with respect to μ | f : X → ℝ and μ a measure on X, X a measure space | Integrable f μ |
+| μ is a probability measure (plural measures) | μ a measure on X, X a measure space | μ Set.univ = 1 |
+| a is congruent to b modulo n | a, b, n ∈ ℕ | a = (b : ZMod n) |
+| m divides n | m, n ∈ ℕ | m ∣ n |
+| x is a root of p | x ∈ R and p : Polynomial R, R a commutative ring | evaluate p x = 0 |
+| p is a prime | p ∈ ℕ | Nat.Prime p |
+| x is nonnegative | x ∈ ℝ | 0 ≤ x |
+| x is positive | x ∈ ℝ | 0 < x |
+| A is disjoint from B | A, B ⊆ X | Disjoint A B |
+| s is open | s ⊆ X, X a topological space | open_set s |
+| s is closed | s ⊆ X, X a topological space | sᶜ is open |
+| s is compact | s ⊆ X, X a topological space | IsCompact s |
+| f is continuous | f : X → Y, X and Y topological spaces | Continuous f |
 
 Fourteen more phrases name predicates and classes that are already declared:
 
-| Phrase | Means |
-|---|---|
-| K is ℝ or ℂ | RCLike K |
-| α is a commutative ring | CommRing α |
-| α is linearly ordered | LinearOrder α |
-| α has at least two elements | Nontrivial α |
-| X is a set, X is a sort | IsSet X, which holds of every type; IsSort X, which holds of every sort |
-| X has no elements | HasNoElements X, that is, ∀ _ : X, False |
-| f is injective, f is surjective, f is a bijection | Function.Injective f, Function.Surjective f, Function.Bijective f |
-| f is monotone, f is strictly increasing | Monotone f, StrictMono f |
-| s is nonempty, s is finite | Set.Nonempty s, Set.Finite s |
+| Phrase | For | Means |
+|---|---|---|
+| K is ℝ or ℂ | K a type | RCLike K |
+| α is a commutative ring | α a type | CommRing α |
+| α is linearly ordered | α a type | LinearOrder α |
+| α has at least two elements | α a type | Nontrivial α |
+| X is a set, X is a sort | X a type, X a sort | IsSet X, which holds of every type; IsSort X, which holds of every sort |
+| X has no elements | X a type | HasNoElements X, that is, ∀ _ : X, False |
+| f is injective, f is surjective, f is a bijection | f : α → β | Function.Injective f, Function.Surjective f, Function.Bijective f |
+| f is monotone, f is strictly increasing | f : α → β, α and β with the host's Preorder | Monotone f, StrictMono f |
+| s is nonempty, s is finite | s : Set α | Set.Nonempty s, Set.Finite s |
 
 In a statement, `Let x be P` reads the P of a phrase `x is P` as it reads a noun ([Chapter 7, §7.2](7-books-and-modules.md#72-headings-and-statements)). So
 `Let F be ℝ or ℂ` binds F and its structure RCLike F, and `Let X be a set` binds a type X and
 nothing more.
+
+`S is nonempty` and `s is nonempty` have the same words, and so have `x is finite` and
+`s is finite`. Arta Lean refuses such a sentence where the chunks of both rows are open, so a
+chapter opens only one of the two.
 
 **Symbols.** These rows install book symbols (Appendix A). Each negated relation binds at precedence
 50, as the relation it negates does, and may also bound a quantifier, as in ∀ x ≰ y, ….

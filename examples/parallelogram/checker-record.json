@@ -2,7 +2,7 @@
  "surfaceChecked": true,
  "stage": "complete",
  "sourceNodes": 6,
- "recordCommit": "d19c46b7e7d2f3825cde1cb9a915d212dd34405d",
+ "recordCommit": "0459b68aadf97452e44c4af6d483574d4997ccd7",
  "proof": "parallelogram",
  "parsed": true,
  "mutationRejected": true,
@@ -33,7 +33,7 @@
  "headingMutationError":
  "parsed heading differs from the frozen theorem type: ∀ (u v : V),\n  ¬‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 =\n      2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2) versus ∀ (u v : V), ‖u + v‖ ^ 2 + ‖u - v‖ ^ 2 = 2 ⋅ (‖u‖ ^ 2 + ‖v‖ ^ 2)",
  "headingChecked": true,
- "elapsedMs": 116484,
+ "elapsedMs": 357505,
  "coreRevision": "1.0",
  "coreChecked": true,
  "checkedSource":

@@ -311,7 +311,7 @@ theorem all_extended_derivatives (f : MvPolynomial (Fin m) K) (P : Fin m → K)
     (h₂ : ∀ i : Fin n, m ≤ i.val → pderiv i (rename ((fun i ↦ initialVariables i)) f) = 0) :
     ∀ i, eval (extendPoint (n := n) P) (pderiv i (rename ((fun i ↦ initialVariables i)) f)) = 0 := by
   Let i ∈ Fin n
-  We consider the cases of i.val < m
+  We consider the cases i.val < m and ¬ i.val < m
   Case i.val < m
     Define j : Fin m = ⟨i.val, by assumption⟩
     Note that initialVariables j = i

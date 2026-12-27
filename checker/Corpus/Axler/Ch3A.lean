@@ -136,7 +136,7 @@ Theorem combination_coordinate
 Proof
   We claim that (∀ j : Fin n, (if j = k then 1 else 0) • v j = if j = k then v k else 0)
     Let j ∈ Fin n
-    We consider the cases of j = k
+    We consider the cases j = k and j ≠ k
     Case j = k
       Then 1 • v j = v k
         := by rw [this, VectorSpace.multiplicative_identity]

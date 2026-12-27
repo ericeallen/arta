@@ -33,13 +33,16 @@ It misses others: it accepts `1 / 2 = 0` in `ℕ` without a remark. With
 
 ## Linear algebra
 
-[Axler](Axler.lean) collects 35 sections from 1A through 9D. They cover
-the numbered definitions and results of Sheldon Axler's *Linear Algebra
-Done Right*, fourth edition, except twelve whose content comes from Lean, the
-library or a neighboring definition: 1.1, 1.3, 1.5, 1.8, 1.15, 1.17, 1.18,
-1.19, 1.21, 1.22, 1.24 and 2.1. Most examples and the exercises are omitted.
+[Axler](Axler.lean) collects 35 sections from 1A through 9D. They give the
+numbered definitions and results of Sheldon Axler's *Linear Algebra Done
+Right*, fourth edition, with proofs. No check compares them with the printed
+book. [Where they differ from it](Axler/DIFFERENCES.md) lists what is left
+out (twelve numbers, most examples and the exercises), what says something
+other than the book, and which proofs take another way.
 Each section uses its own imports. After building `Corpus.Axler`, run `./arta-lean dev citations Corpus.Axler`
-to check citations across sections against [Counterparts](Axler/Counterparts.lean).
+to check citations across sections. It also checks that no numbered theorem, whether or not it cites anything,
+uses a later result, or the library's version of itself or of a later one, as
+[Counterparts](Axler/Counterparts.lean) lists them.
 
 In Section 7B the proof about quadratic factors of the minimal polynomial
 derives `m + 2 ≤ m` for a natural number. It states the opposite inequality
@@ -56,9 +59,11 @@ work independently of the long transcription. Start with
 then read [the equivalent conditions for diagonalizability](LinearAlgebraAndSequences/Diagonalizable.lean)
 (5.55). The latter cites earlier results, including the basis criterion.
 
-The Axler files and these two excerpts adapt the [August 16, 2026 edition](https://linear.axler.net/)
-by translating the statements and proofs into Arta Lean and adding Lean
-justifications. They are copyright 2024 Sheldon Axler and 2026 Eric Allen,
+The Axler files and these two excerpts adapt the [August 16, 2026 edition](https://linear.axler.net/).
+They restate its definitions and results in Arta Lean and add Lean
+justifications. Their proofs follow the book's, except where
+[that list](Axler/DIFFERENCES.md) says otherwise.
+They are copyright 2024 Sheldon Axler and 2026 Eric Allen,
 licensed as a whole under [CC BY-NC 4.0](../../LICENSES/CC-BY-NC-4.0.txt).
 No endorsement by Sheldon Axler is implied.
 
@@ -67,11 +72,18 @@ No endorsement by Sheldon Axler is implied.
 * [F049](OpenAIMath/F049.lean), *An explicit noncoordinate polynomial with
   affine three-space zero fibre*, follows the paper's lifting argument
   from the unit ideal through the obstruction using the Jacobian.
+  Lemmas 3.1 and 3.3 are the paper's equations (3.1) and (3.3).
   [Appendix A](OpenAIMath/F049AppendixA.lean) checks the explicit inverse maps.
 * [F132](OpenAIMath/F132.lean), *A superquadratic separation between
-  sensitivity and block sensitivity*, has six sections and
-  [supporting proofs](OpenAIMath/F132Support/). For the comparison sequences in
-  Section 4, start with the separate [excerpt](LinearAlgebraAndSequences/ComparisonSequences.lean).
+  sensitivity and block sensitivity*, has six files for the paper's four
+  sections. They state and prove the paper's eight numbered results. The
+  results do not cite one another as in the paper: each rests on the
+  [supporting proofs](OpenAIMath/F132Support/), which take the paper's steps.
+  Lemma 2.1 counts tables of labels, where the paper draws labels at random.
+  The second half of Theorem 1.1 speaks of every regular tournament and every
+  good labeling, where the paper speaks of its construction. For the comparison
+  sequences in Section 4, start with the separate
+  [excerpt](LinearAlgebraAndSequences/ComparisonSequences.lean).
 
 The files under `OpenAIMath/` and the comparison sequences excerpt are
 modified versions of the papers and their accompanying proofs. Each file

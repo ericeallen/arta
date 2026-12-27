@@ -38,7 +38,7 @@ Arta.CasesSoundness	Arta.CasesRepresentation.leaking_minor_generation_impossible
 Arta.CasesSoundness	Arta.CasesRepresentation.override_untyped_preserves_H5	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
 Arta.CasesSoundness	Arta.CasesSoundness.Binding.append_typed_prefixes	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
 Arta.CasesSoundness	Arta.CasesSoundness.Binding.arrow_domains	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
-Arta.CasesSoundness	Arta.CasesSoundness.Binding.equal_under_pi	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
+Arta.CasesSoundness	Arta.CasesSoundness.Binding.equal_under_pi	type, axioms #[propext] → #[propext, Quot.sound]	Use scoped host equality and well-formedness to show each definition under the product is unmarked.
 Arta.CasesSoundness	Arta.CasesSoundness.Binding.replay_prop	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
 Arta.CasesSoundness	Arta.CasesSoundness.Binding.replay_prop_prefixes	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
 Arta.CasesSoundness	Arta.CasesSoundness.Binding.wf_mentions	type	Check case assembly and its typing lemmas with the scoped eliminator and host judgments.
@@ -181,6 +181,11 @@ Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.Level.wf.match_1
 Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.Level.wf.match_1.eq_5	added theorem	Define level and term scope recursively, including Lean’s generated equations and recursors.
 Arta.FidelityRegression	_private.Arta.FidelityRegression.0.Arta.Level.wf.match_1.splitter	added def	Define level and term scope recursively, including Lean’s generated equations and recursors.
 Arta.Host	Arta.Declared	type, body	Require every level of a constant instance to be in the item’s universe context.
+Arta.Host	Arta.Entry.unmark	added def	Erase only the mark of a valueless entry. A marked definition must stay distinct from an unmarked one.
+Arta.Host	Arta.Entry.unmark.match_1	added def	Match on the optional definiens in Entry.unmark.
+Arta.Host	Arta.Entry.unmark_assumption	added theorem	An assumption loses its mark.
+Arta.Host	Arta.Entry.unmark_definition	added theorem	A definition retains all its fields.
+Arta.Host	Arta.Entry.unmark_of_none	added theorem	Use the assumption equation when a binder has no value.
 Arta.Host	Arta.FullHost.H2_sigEqual	added theorem	Keep signature weakening for equality in the appendix contract for FullHost.
 Arta.Host	Arta.FullHost.H6_proofArgument	added theorem	Keep the requirement that a proof argument identified in a stated read is a local fact at its exact formula.
 Arta.Host	Arta.FullHost.H8_equal	type	Transport judgments at U between well-formed signatures through a congruent realization.
@@ -250,8 +255,8 @@ Arta.Host	Arta.Host._sizeOf_1	body	Reflect universe-indexed judgments, H1_level,
 Arta.Host	Arta.Host.casesOn	type, body	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
 Arta.Host	Arta.Host.equal	type	Give the host judgment and its premises the item’s universe context.
 Arta.Host	Arta.Host.equal_typed	type	Give the host judgment and its premises the item’s universe context.
-Arta.Host	Arta.Host.marks_equal	type	Give the host judgment and its premises the item’s universe context.
-Arta.Host	Arta.Host.marks_type	type	Give the host judgment and its premises the item’s universe context.
+Arta.Host	Arta.Host.marks_equal	type	Preserve U and transfer equality only across changes to the marks of assumptions.
+Arta.Host	Arta.Host.marks_type	type	Preserve U and transfer typing only across changes to the marks of assumptions.
 Arta.Host	Arta.Host.mk	type, constructor	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
 Arta.Host	Arta.Host.mk._flat_ctor	type, body	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
 Arta.Host	Arta.Host.mk.inj	type	Reflect universe-indexed judgments, H1_level, and the fields retained on Host.
@@ -1103,6 +1108,7 @@ Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.elimin
 Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.eliminate_identity_equal	type	Preserve the item’s U in telescope formation, typing and equality.
 Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.entry_type	type	Preserve the item’s U in telescope formation, typing and equality.
 Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.equal_transport	type	Preserve the item’s U in telescope formation, typing and equality.
+Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.erase_marks_insert	type	Inserting a valueless binder preserves the telescope after erasing assumption marks.
 Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.erase_wf	type	Preserve the item’s U in telescope formation, typing and equality.
 Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.fresh_of_wf_cons	type	Preserve the item’s U in telescope formation, typing and equality.
 Arta.TelescopeLemmas	_private.Arta.TelescopeLemmas.0.Arta.TelescopeLemmas.instantiate_aux	type	Preserve the item’s U in telescope formation, typing and equality.

@@ -104,7 +104,7 @@ Proof
   We claim that ∀ c', F (Fin.last H) (recursiveChild (flip x {((j, c), a)}) i c') = F (Fin.last H)
       (recursiveChild x i c')
     Let c' : Fin r
-    We consider the cases of (i, c') = (j, c)
+    We consider the cases (i, c') = (j, c) and (i, c') ≠ (j, c)
     Case (i, c') = (j, c)
       We have i = j ∧ c' = c
         := Prod.mk.inj ‹(i, c') = (j, c)›
@@ -121,7 +121,7 @@ Proof
       i j')) = F (gateIndex q) (recursiveChild x j' (label i j'))
     Let j' : Fin k
     Suppose T.Adj i j'
-    We consider the cases of (j', label i j') = (j, c)
+    We consider the cases (j', label i j') = (j, c) and (j', label i j') ≠ (j, c)
     Case (j', label i j') = (j, c)
       We have j' = j ∧ label i j' = c, and call this matching
         := Prod.mk.inj ‹(j', label i j') = (j, c)›

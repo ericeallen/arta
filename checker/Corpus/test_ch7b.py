@@ -1,9 +1,10 @@
 """Check both endings of Axler 7B after building arta-lean and its chapter imports."""
 import json
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+
+from ArtaCore.processes import run
 
 CHECKER = Path(__file__).resolve().parents[1]
 CHAPTER = CHECKER / "Corpus/Axler/Ch7B.lean"
@@ -22,9 +23,9 @@ class DegreeContradiction(unittest.TestCase):
                 if path == changed:
                     self.assertEqual(original.count(ending), 1)
                     path.write_text(original.replace(ending, "  This is a contradiction"))
-                result = subprocess.run(
+                result = run(
                     ["./arta-lean", "check", path, "--json"],
-                    cwd=CHECKER, check=False, text=True, capture_output=True, timeout=900,
+                    cwd=CHECKER, check=False, text=True, capture_output=True,
                 )
                 self.assertEqual(result.returncode, expected, result.stderr + result.stdout)
                 record = json.loads(result.stdout)

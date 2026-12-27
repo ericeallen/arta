@@ -44,16 +44,21 @@ structure Token where
   spaced : Bool
   deriving Inhabited, BEq, Repr
 
-/-- The tokens of `text`, as Lean's tokenizer reads them in `env`, with its notation; an error
-if Lean cannot read a token of it. A symbol character no token begins with, as the `⟫` of new
-notation `⟪u, v⟫` that a structure's field introduces (`ArtaReader.Structures`), is a token of its own:
-it is what the notation will declare. -/
-def tokens (env : Environment) (text : String) : Except String (Array Token) := Id.run do
+/-- A token of a pattern with its UTF-8 byte range `[start, stop)` inside the tokenized text. -/
+structure SpannedToken where
+  token : Token
+  start : Nat
+  stop : Nat
+  deriving Inhabited, BEq, Repr
+
+/-- The tokens of `text`, as Lean's tokenizer reads them in `env`, with their UTF-8 byte ranges
+`[start, stop)` inside `text`. -/
+def tokensWithSpans (env : Environment) (text : String) : Except String (Array SpannedToken) := Id.run do
   let ictx := mkInputContext text "<pattern>"
   let pmctx : ParserModuleContext := { env, options := {} }
   let table := getTokenTable env
   let mut s := whitespace.run ictx pmctx table (mkParserState text)
-  let mut found : Array Token := #[]
+  let mut found : Array SpannedToken := #[]
   let mut previousEnd := s.pos
   while s.pos < text.rawEndPos do
     let start := s.pos
@@ -64,7 +69,9 @@ def tokens (env : Environment) (text : String) : Except String (Array Token) := 
         return .error s!"cannot read the pattern {text} at position {start.byteIdx}: {error}"
       let next := String.Pos.Raw.next text start
       found := found.push
-        { text := c.toString, isIdent := false, spaced := start != previousEnd || found.isEmpty }
+        { token := { text := c.toString, isIdent := false, spaced := start != previousEnd || found.isEmpty }
+          start := start.byteIdx
+          stop := next.byteIdx }
       previousEnd := next
       s := whitespace.run ictx pmctx table ((mkParserState text).setPos next)
       continue
@@ -73,12 +80,22 @@ def tokens (env : Environment) (text : String) : Except String (Array Token) := 
       | .ident _ raw _ _ => raw.toString
       | _ => (stx.getTailPos?.map fun stop => String.Pos.Raw.extract text start stop).getD
           (stx.reprint.getD "").trimAscii.toString
+    let stopPos := (stx.getTailPos?).getD ⟨start.byteIdx + tokenText.utf8ByteSize⟩
     found := found.push
-      { text := tokenText, isIdent := stx.isIdent, spaced := start != previousEnd || found.isEmpty }
+      { token := { text := tokenText, isIdent := stx.isIdent, spaced := start != previousEnd || found.isEmpty }
+        start := start.byteIdx
+        stop := stopPos.byteIdx }
     previousEnd := (stx.getTailPos?).getD s.pos
     if s.pos == start then
       return .error s!"cannot read the pattern {text}: no token at position {start.byteIdx}"
   return .ok found
+
+/-- The tokens of `text`, as Lean's tokenizer reads them in `env`, with its notation; an error
+if Lean cannot read a token of it. A symbol character no token begins with, as the `⟫` of new
+notation `⟪u, v⟫` that a structure's field introduces (`ArtaReader.Structures`), is a token of its own:
+it is what the notation will declare. -/
+def tokens (env : Environment) (text : String) : Except String (Array Token) :=
+  (tokensWithSpans env text).map (·.map (·.token))
 
 /-- A part of a pattern: a hole, or text the pattern fixes. -/
 inductive Part where
@@ -88,32 +105,61 @@ inductive Part where
   | fixed (text : String) (isWord : Bool) (spaced : Bool)
   deriving Inhabited, BEq, Repr
 
+/-- Whether a word may have the letter `c`: an ASCII letter, or one of those that Lean's names have beyond them, as
+the σ of `σ-finite`. -/
+def isLetter (c : Char) : Bool := c.isAlpha || isLetterLike c
+
 /-- Whether a fixed text is a word: letters, perhaps joined by hyphens, as `injective` or
 `finite-dimensional`. -/
 def isWordText (text : String) : Bool :=
-  let letter (c : Char) : Bool := c.isAlpha || isLetterLike c
-  !text.isEmpty && letter text.front && letter text.back && text.all fun c => letter c || c == '-'
+  !text.isEmpty && isLetter text.front && isLetter text.back && text.all fun c => isLetter c || c == '-'
+
+/-- A positioned part of a pattern, carrying its UTF-8 byte span `[start, stop)` inside the
+tokenized text. -/
+structure SpannedPart where
+  part : Part
+  start : Nat
+  stop : Nat
+  isIdent : Bool := false
+  deriving Inhabited, BEq, Repr
+
+/-- Positioned parts of a pattern's spanned tokens, the identifiers in `holes` its holes. Words
+joined by a hyphen with no space around it, as `finite-dimensional`, are one word. -/
+def partsWithSpans (holes : List Name) (tokens : Array SpannedToken) : Array SpannedPart := Id.run do
+  let mut out : Array SpannedPart := #[]
+  for st in tokens do
+    let token := st.token
+    if token.isIdent && holes.contains token.text.toName then
+      out := out.push { part := .hole token.text.toName, start := st.start, stop := st.stop, isIdent := true }
+      continue
+    -- A hyphen against a word before it, or a word against such a hyphen, continues the word.
+    match out.back?, token.spaced with
+    | some prev, false =>
+      if let .fixed before _ spaced := prev.part then
+        let joined := before ++ token.text
+        if (isLetter before.back && token.text == "-") ||
+            (before.back == '-' && isWordText token.text) then
+          out := out.pop.push {
+            part := .fixed joined (isWordText joined) spaced
+            start := prev.start
+            stop := st.stop
+            isIdent := false
+          }
+          continue
+    | _, _ => pure ()
+    out := out.push {
+      part := .fixed token.text (isWordText token.text) token.spaced
+      start := st.start
+      stop := st.stop
+      isIdent := token.isIdent
+    }
+  return out
 
 /-- The parts of a pattern's tokens, the identifiers in `holes` its holes. Words joined by a hyphen
 with no space around it, as `finite-dimensional`, which Lean reads as three tokens, are one
 word. -/
-def parts (holes : List Name) (tokens : Array Token) : Array Part := Id.run do
-  let mut out : Array Part := #[]
-  for token in tokens do
-    if token.isIdent && holes.contains token.text.toName then
-      out := out.push (.hole token.text.toName)
-      continue
-    -- A hyphen against a word before it, or a word against such a hyphen, continues the word.
-    match out.back?, token.spaced with
-    | some (.fixed before _ spaced), false =>
-      let joined := before ++ token.text
-      if (before.back.isAlpha && token.text == "-") ||
-          (before.back == '-' && isWordText token.text) then
-        out := out.pop.push (.fixed joined (isWordText joined) spaced)
-        continue
-    | _, _ => pure ()
-    out := out.push (.fixed token.text (isWordText token.text) token.spaced)
-  return out
+def parts (holes : List Name) (tokens : Array Token) : Array Part :=
+  (partsWithSpans holes (tokens.map fun t => { token := t, start := 0, stop := 0 })).map (·.part)
 
 /-- A part after a phrase's subject: a word, or a hole. -/
 inductive PhrasePart where
@@ -150,6 +196,31 @@ def functionWords : List String :=
 
 /-- The articles: a hole named one of these is an argument only where no article can stand. -/
 def articles : List String := ["a", "an"]
+
+/-- Whether spanned token `i` is an article (`a`/`an`) standing before a non-function word,
+matching `checkArgumentWords`. -/
+def isArticleAt (tokens : Array SpannedToken) (i : Nat) : Bool :=
+  match tokens[i]? with
+  | some st =>
+    articles.contains st.token.text && i > 0 &&
+    match tokens[i + 1]? with
+    | some next => !functionWords.contains next.token.text
+    | none => false
+  | none => false
+
+/-- Positioned hole identifiers in `text` (byte spans relative to byte 0 of `text`) matching
+`holes`, excluding `a`/`an` where an article stands before a non-function word. -/
+def holeSpans (env : Environment) (holes : List Name) (text : String) :
+    Array (Name × Nat × Nat) :=
+  match tokensWithSpans env text with
+  | .error _ => #[]
+  | .ok toks => Id.run do
+    let mut out : Array (Name × Nat × Nat) := #[]
+    for i in [:toks.size] do
+      let st := toks[i]!
+      if st.token.isIdent && holes.contains st.token.text.toName && !isArticleAt toks i then
+        out := out.push (st.token.text.toName, st.start, st.stop)
+    return out
 
 /-- Refuse a hole named like an English function word (`functionWords`) in `text`, a phrase or
 noun phrase as the message names it, with the subject `subject?` and the words and holes `parts`.
@@ -281,20 +352,50 @@ where
     | .node _ _ args => args.toList.flatMap identifiers
     | _ => []
 
-/-- Read `text`, a pattern whose holes are `holes`, and say its shape (see the module's
-description); an error naming what the pattern is not. -/
-def classify (text : String) (holes : List Name) : TermElabM Shape := do
-  let tokens ← ofExcept (tokens (← getEnv) text)
-  let parts := parts holes tokens
-  if let some shape := phrase? parts then return shape
-  if let some shape := application? tokens parts then return shape
+/-- The classified shape of a pattern together with its positioned parts and, for `.owned`
+notation Lean already reads, the parsed Lean term syntax that `classify` produced. -/
+inductive ClassifiedSpan where
+  | application (head : Name) (headSpan : Nat × Nat) (args : Array (Name × Nat × Nat))
+  | owned (owner operation : Name) (termStx : Syntax) (parts : Array SpannedPart)
+  | delimited (parts : Array SpannedPart)
+  | phrase (subject : Name) (subjectSpan : Nat × Nat) (parts : Array SpannedPart)
+  | infixOp (left : Name) (leftSpan : Nat × Nat)
+            (symbol : String) (symbolSpan : Nat × Nat)
+            (right : Name) (rightSpan : Nat × Nat)
+            (prec? : Option Nat := none)
+            (model? : Option (String × Nat × Nat) := none)
+  | holesOnly (holes : Array (Name × Nat × Nat))
+  deriving Inhabited
+
+/-- Read `text`, a pattern whose holes are `holes`, returning both its `Shape` and its positioned
+`ClassifiedSpan` (preserving byte offsets and, for `.owned`, the parsed `Syntax` term). -/
+def classifyWithSpan (text : String) (holes : List Name) : TermElabM (Shape × ClassifiedSpan) := do
+  let spTokens ← ofExcept (tokensWithSpans (← getEnv) text)
+  let rawTokens := spTokens.map (·.token)
+  let spParts := partsWithSpans holes spTokens
+  let rawParts := spParts.map (·.part)
+  if let some shape@(.phrase subject _) := phrase? rawParts then
+    let subjSpan := match spParts[0]? with | some p => (p.start, p.stop) | none => (0, 0)
+    return (shape, .phrase subject subjSpan (spParts.extract 1 spParts.size))
+  if let some shape@(.application head _) := application? rawTokens rawParts then
+    let headSpan := match spParts[0]? with | some p => (p.start, p.stop) | none => (0, 0)
+    let argSpans := (spParts.extract 1 spParts.size).filterMap fun sp =>
+      match sp.part with | .hole n => some (n, sp.start, sp.stop) | _ => none
+    return (shape, .application head headSpan argSpans)
   let owned ← match Parser.runParserCategory (← getEnv) `term text with
-    | .ok stx => owner? stx
+    | .ok stx => pure ((← owner? stx).map fun (o, op) => (o, op, stx))
     | .error _ => pure none
-  if let some (owner, operation) := owned then return .owned owner operation
-  if let some shape := delimited? parts then return shape
+  if let some (owner, operation, termStx) := owned then
+    return (.owned owner operation, .owned owner operation termStx spParts)
+  if let some shape@(.delimited _) := delimited? rawParts then
+    return (shape, .delimited spParts)
   throwError "the pattern {text} is none of: a name applied to its holes (`U ℓ`), notation Lean \
     already has (`u + v`), notation with delimiters (`E(a, T)`, `⟨u, v⟩`), or a phrase, its \
     subject first and then words and holes (`T is injective`)"
+
+/-- Read `text`, a pattern whose holes are `holes`, and say its shape (see the module's
+description); an error naming what the pattern is not. -/
+def classify (text : String) (holes : List Name) : TermElabM Shape :=
+  Prod.fst <$> classifyWithSpan text holes
 
 end Arta.Pattern

@@ -9,10 +9,8 @@ reader of a fixed name is a parser:
 
 - **Fixed names** (`fixedExtension`). A definition made under standing variables takes them as
   arguments; inside the file the text writes it without them, `U ℓ` for `Useq ε L ℓ`.
-Each fixed name records the
-  constant and the section variables it applies, by their unique ids, so that it applies the same
-  variables wherever it is read, as hygiene makes `local notation` do, and so that a later
-  `Throughout` that replaces one of them is noticed.
+  Each fixed name records the constant and the section variables it applies, by their unique ids, so
+  that it applies the same variables wherever it is read, as hygiene makes `local notation` do.
 - **Numerals as scalars**. `Scalars V F` says that the scalars acting on `V` by `•` are
   elements of `F`, `F` an output, and a default instance makes a numeral acting by `•` on such a
   `V` an element of `F` rather than a natural number.
@@ -55,11 +53,6 @@ def Fixed.meaning (fixed : Fixed) (current : Name) : String :=
   let shown := fixed.arguments.filter (·.explicit) |>.map (·.userName.eraseMacroScopes.toString)
   " ".intercalate (constant.toString :: shown.toList)
 
-/-- The refusal of a name that would shadow a fixed name. -/
-def Fixed.shadowMessage (fixed : Fixed) (current : Name) : MessageData :=
-  m!"{fixed.name} stands for the standing definition {fixed.meaning current} here; choose \
-    another name"
-
 /-- The fixed names in force, local to their section, as `local notation` is. -/
 initialize fixedExtension : SimpleScopedEnvExtension Fixed (NameMap Fixed) ←
   registerSimpleScopedEnvExtension {
@@ -71,26 +64,34 @@ initialize fixedExtension : SimpleScopedEnvExtension Fixed (NameMap Fixed) ←
 def fixedIn (env : Environment) : NameMap Fixed :=
   fixedExtension.getState env
 
-/-- Whether `fixed` still applies the variables of the scope whose unique ids are `uids`: none
-of its variables has been replaced by a later `Throughout`. -/
-def Fixed.current (fixed : Fixed) (uids : Array Name) : Bool :=
-  fixed.arguments.all (uids.contains ·.uid)
-
 /-! ## Standing variables -/
 
-/-- The section variables a `Throughout` introduced, by their unique ids
-(`Command.Scope.varUIds`), local to their section, as `variable` is. They are text the reader
-sees, so a theorem may take them as premises; a variable of the Lean setup it may take only if it
+/-- A section variable that a `Throughout` introduced, one of its variables or suppositions: its unique id
+(`Command.Scope.varUIds`), its name, how a text states it, `x ∈ ℝ`, if a message can say that, and whether it is
+a supposition, a fact that has no value. -/
+structure Introduced where
+  uid : Name
+  name : Name
+  words? : Option String
+  isFact : Bool
+  deriving Inhabited
+
+/-- What the `Throughout`s in force introduced, local to their section, as `variable` is. It is text the reader
+sees, so a theorem may take it as a premise; a variable of the Lean setup it may take only if it
 is plumbing (`ArtaReader.Plumbing`, `ArtaReader.StatementCheck`). -/
-initialize standingVariables : SimpleScopedEnvExtension Name NameSet ←
+initialize introducedExtension : SimpleScopedEnvExtension Introduced (Array Introduced) ←
   registerSimpleScopedEnvExtension {
-    addEntry := NameSet.insert
+    addEntry := Array.push
     initial := {}
   }
 
+/-- What the `Throughout`s in force in `env` introduced. -/
+def introducedIn (env : Environment) : Array Introduced :=
+  introducedExtension.getState env
+
 /-- Whether the section variable with the unique id `uid` was introduced by a `Throughout`. -/
 def isStandingVariable (env : Environment) (uid : Name) : Bool :=
-  (standingVariables.getState env).contains uid
+  (introducedIn env).any (·.uid == uid)
 
 /-! ## Numerals as scalars -/
 
@@ -229,6 +230,10 @@ initialize adaptorExtension :
 /-- The adaptors registered for the structure `structure_`. -/
 def adaptorsOf (env : Environment) (structure_ : Name) : Array Name :=
   (adaptorExtension.getState env).getD structure_ #[]
+
+/-- Whether `name` is registered as an adaptor, of whichever structure. -/
+def isAdaptor (env : Environment) (name : Name) : Bool :=
+  (adaptorExtension.getState env).any fun _ adaptors => adaptors.contains name
 
 /-- Register `adaptor` for the structure its structure argument is (`structureClasses`): one
 class, which a `Throughout` installs it for. -/

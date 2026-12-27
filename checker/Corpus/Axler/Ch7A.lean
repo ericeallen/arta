@@ -14,8 +14,8 @@ namespace Corpus.Axler
 arta_book source Axler2024
 
 Throughout, let F be ℝ or ℂ
--- LADR 1.1, lines 626–627: "we think of 𝐑 as a subset of 𝐂";
--- with 1.6, line 731: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
+-- LADR 1.1, p. 2: "we think of 𝐑 as a subset of 𝐂";
+-- with 1.6, p. 4: "Throughout this book, 𝐅 stands for either 𝐑 or 𝐂."
 Throughout, we think of ℝ as a subfield of F
 Throughout, let V be an inner product space over F
 Throughout, let W be an inner product space over F
@@ -52,7 +52,7 @@ Definition 7.1 adjoint (adjoint)
       ∀ v : V, ∀ w : W, ⟪T v, w⟫ = ⟪v, S w⟫) ∧
     (¬ (V is finite-dimensional) → S = 0)
 Proof of existence and uniqueness
-  We consider the cases of V is finite-dimensional
+  We consider the cases V is finite-dimensional and ¬ (V is finite-dimensional)
   Case V is finite-dimensional
     We claim that ∀ w : W, ∃ x : V, ∀ v : V, ⟪T v, w⟫ = ⟪v, x⟫
       Let w ∈ W
@@ -810,7 +810,7 @@ Theorem 7.16 selfAdjoint_inner_self_eq_zero (self-adjoint quadratic form charact
 Proof
   First suppose ∀ v : V, ⟪T v, v⟫ = 0
     We claim that ∀ u w : V, ⟪T u, w⟫ = 0
-      We consider the cases of (RCLike.I : F) = 0
+      We consider the cases (RCLike.I : F) = 0 and (RCLike.I : F) ≠ 0
       Case (RCLike.I : F) = 0
         Let u, w ∈ V
         By 7.1, ⟪T w, u⟫ = ⟪w, adjoint T u⟫

@@ -172,6 +172,10 @@ def FrozenInterface.verifyHeading (i : FrozenInterface) (statement : Syntax) (ct
 def FrozenInterface.parseProof (i : FrozenInterface) (source : String) (goal : Expr)
     (scope : HeadingScope) : TermElabM ParsedProof := Parser.parseManuscript i.permissions source goal scope
 
+/-- The proposition that the formula `text` states in `context`, under the manifest's permissions. -/
+def FrozenInterface.readFormula (i : FrozenInterface) (context : Telescope) (text : String) :
+    TermElabM Expr := Parser.readFormula (readingContext i.permissions context) text
+
 def FrozenInterface.checkInductions (i : FrozenInterface) (selections : Array ParsedInduction) :
     TermElabM FrozenInterface := do
   checkInductionPermissions i.permissions selections i.forbidden

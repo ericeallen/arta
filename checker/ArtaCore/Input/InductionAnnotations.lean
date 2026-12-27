@@ -53,7 +53,7 @@ def readGeneralizedBound (context : Context) (source : String)
   unless [">", "≥", "<", "≤", "≠", "∈", "∉", "⊆", "⊂", "⊇", "⊃"].contains relation &&
       predicate.getNumArgs == 2 && predicate[0].isAtom &&
       predicate[0].getAtomVal.trimAscii.toString == relation do
-    throwError "pilot induction: unsupported imported bound relation"
+    throwErrorAt name (outsidePrototype .generalization)
   let _ ← context.readWritten (.text (← inductionSourceText source side)) (formulaRoot := some false) |>.run' {}
   let formula := s!"{← inductionSourceText source name} {relation} {← inductionSourceText source side}"
   (annotationContext context).readWritten (.text formula) (some (.sort .zero)) |>.run' {}

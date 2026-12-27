@@ -529,6 +529,18 @@ def refsDistinctWalk (e : Term) : List Ref := (walk e [] (Squash.mk Table.empty)
   funext e
   simp only [refsDistinctWalk, (walk e [] (Squash.mk Table.empty)).1.2.2, refsDistinct]
 
+/-- Whether `e` refers to `r`, anywhere in the bindings it uses (`refs`). -/
+@[reducible] def refersTo (e : Term) (r : Ref) : Bool := e.refs.contains r
+
+/-- `refersTo`, over the references of `e` each once. -/
+def refersToShared (e : Term) (r : Ref) : Bool := e.refsDistinct.contains r
+
+/-- Compiled code asks whether a term refers to `r` without listing every occurrence. -/
+@[csimp] theorem refersTo_eq_shared : @refersTo = @refersToShared := by
+  funext e r
+  apply Bool.eq_iff_iff.2
+  simp only [refersTo, refersToShared, List.contains_iff_mem, mem_refsDistinct]
+
 /-- Query the same dependency mask computed once per shared subterm by the existing walk. -/
 def mentionsShared (index : Nat) (term : Term) : Bool :=
   (walk term [] (Squash.mk Table.empty)).1.1.1.testBit index
