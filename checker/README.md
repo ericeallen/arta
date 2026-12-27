@@ -25,12 +25,14 @@ You need:
   is 3.9. With it, `doctor`, `new`, `theorems`, `render`, `replay` and the check of an indexed manuscript stop with
   a Python error, such as `SyntaxError: invalid syntax`, so install a newer Python and put it ahead of `/usr/bin`
   on your `PATH`;
-- about 13 GiB of free disk: 3 GiB for the Lean 4.36.0 toolchain, which elan downloads the first time `lake` runs,
-  and 9.4 GiB for the build and the archives it downloads. The first build took 13 minutes on Apple silicon; the
-  table below gives the measurements;
-- 16 GiB of memory to check a proof from Axler's section 6B, such as the worked example, and to run
-  `./arta-lean replay`, which checks three of them. The build, `doctor` and the two starters passed on Linux with 7.65
-  GiB.
+- about 13 GiB of free disk: 3 GiB for the Lean 4.36.0 toolchain, which elan downloads the first time `lake` runs, and
+  9.5 GiB for the build and the archives it downloads. On a busy Mac with Apple silicon the first build took 37 to 46
+  minutes, and 33 in a Linux container. With Mathlib and the other packages compiled already, as after an update, a
+  build took 17 minutes on a Mac. The table below has v0.4.0's time on a quiet Mac;
+- 16 GiB of memory on Linux, and more than 16 GB on a Mac, to check a proof from Axler's section 6B, such as the worked
+  example, and to run `./arta-lean replay`, which checks three of them. On macOS these took up to 15.6 GiB. So a Mac
+  with 16 GB is too small to count on, and we have not tried one. On Linux a container with 16 GiB was enough for both,
+  with about 1 GiB left. The build, `doctor` and the two starters passed on Linux with 7.65 GiB.
 
 Clone the repository with Git. Its `main` branch is the latest release, and each release is also a tag.
 
@@ -62,16 +64,16 @@ project.
 
 | Clean default installation | What it built | First `lake build` | Installed `.lake` directories |
 | --- | --- | ---: | ---: |
-| Lean 4.36 | `arta-lean`, the manuscript checker, and Axler chapters 1–6 (32 corpus modules) | 13 min 21 s | 8.97 GiB |
+| Lean 4.36 | `arta-lean`, the manuscript checker, and Axler chapters 1–6 (32 corpus modules) | 13 min 21 s | 9.07 GiB |
 | Published Lean 4.33 release | `arta`, the manuscript checker, and 25 indexed Axler corpus modules | 45 min 59 s | 9.1 GiB |
 
 Both measurements used Apple silicon and two Lean threads. The disk figures include dependency checkouts in the
 checker and correspondence `.lake` directories. Elan keeps the Lean toolchain outside the clone, and it takes another
 3.0 GiB.
 
-- **Lean 4.36.** The run began with a fresh clone and an empty cache. Before the first build, fetching the
-  dependencies and downloading and unpacking 9,117 cache files took 49 seconds. The archives occupied another
-  0.45 GiB.
+- **Lean 4.36.** The run began with a fresh clone and an empty cache. Before the first build, fetching the dependencies
+  and downloading and unpacking 9,117 cache files took 49 seconds. The archives occupied another 0.45 GiB. The times are
+  v0.4.0's, on a quiet Mac, and the disk figures v0.4.3's.
 - **Published Lean 4.33.** The installation used older dependency versions. It reported 1 min 24 s for 8,690 cache
   files and 0.42 GiB of archives.
 
@@ -240,7 +242,11 @@ every proof step that a justification hides ([Known issues](#known-issues)).
 
 A justification takes one of these forms:
 
-- a term that applies a result to stated facts and values, such as `identity n` or `(‹a = b›).symm`;
+- a term that applies a result to stated facts and values, such as `identity n` or `(‹a = b›).symm`. Leave out a
+  variable of the result's own `Let` if one of its facts or a later variable mentions it: Lean finds it. So
+  `subspace_neg` in [`Corpus/Axler/Ch1C.lean`](Corpus/Axler/Ch1C.lean), which has `Let U ⊆ V`,
+  `Suppose U is a subspace of V` and `Let u ∈ U`, is cited with its two facts alone, as
+  `subspace_neg ‹Subspace U› ‹w ∈ U›`;
 - stated facts assembled with `⟨…⟩`;
 - a result's arguments passed with `fun`;
 - `by`, followed by citation steps (`rw [h]`, `simp [h]`, `exact t`, `unfold f`) and at most one closing tactic, in
@@ -361,6 +367,9 @@ Once defined, the phrase is a formula like any other:
 - in a justification, as a reference to the stated fact: `‹T is an isomorphism›`.
 
 Its negation needs no definition: write `T is not an isomorphism`.
+
+A subject that is more than a name stands in parentheses, as in `(n + n) is twice a number` and
+`(U k) is a subspace of V`. Without them the check refuses the phrase, and says where to put them.
 
 **Nouns and plurals.** A phrase of the form `x is a N` or `x is an N` also makes `N` a noun that `Let` can use, in
 the singular and the plural, as in `Let a and b be bases`. A plural that only adds `s` needs nothing. Give any other
@@ -628,15 +637,18 @@ The top of each page says what was checked, what is only cited, and what is take
 | `-o OUT` | Give the page or the directory another name. `render` never replaces anything: if the name exists, it stops before the first check. |
 | `--only RESULT` | Show only this result of a chapter, by its number or its Lean name. Repeat the option for more results. |
 | `--draft` | Leave the checks out, to see sooner how a text looks. Each page then says that nothing on it was checked. |
-| `--pdf` | Make a PDF of one chapter instead. This needs LuaLaTeX, which TeX Live and MacTeX have. |
+| `--pdf` | Make a PDF of one chapter instead. This needs LuaLaTeX from a full TeX Live or MacTeX of 2026 or later. With an older one, such as Debian 13's, it stops with an error of `luaotfload` and writes nothing. You can then print the web page from a recent browser. |
 | `--trust-chunks PFX[,PFX…]` | As in `check`: accept the book's own chunks (`arta_chunk external`) whose names begin with `PFX`. Give it only for chunks that you have inspected. The pages name them, and say what was not checked about them. |
 
 `check` also warns about some chapters that it accepts. `render` does not show these warnings.
 
+A page printed from Chrome 131, Safari 18.4, Firefox 143 or a later version shows every proof in full. An older browser
+leaves the proofs of claims folded. We tried Chrome 159 and the engine of a current Safari, not Firefox.
+
 ### Updating a book from v0.4.0, v0.4.1 or v0.4.2
 
-First build Arta Lean again. Until then the old checker runs, and a check does not always say so; `./arta-lean doctor`
-does.
+First build Arta Lean again. Until then a check of an author file gives no verdict and `render` makes no page. Both name
+a wrong cause, such as `no Lean or Lake installation found`; `./arta-lean doctor` names the right one.
 
 ```sh
 cd /path/to/arta/checker
@@ -829,7 +841,7 @@ Arta Lean · indexed manuscript · selected theorem only
 Corpus.Axler.orthonormal_length_dim: accepted — The heading, kernel, independent artifact and surface checks passed.
 ```
 
-This check needs much memory. On macOS the most that we measured was 14.5 GiB, and on Linux 13.0 GiB. It passed there
+This check needs much memory. On macOS the most that we measured was 15.6 GiB, and on Linux 14.3 GiB. It passed there
 with 16 GiB, and with 7.65 GiB it ended `inconclusive`.
 
 [Published proof of 6.28](manuscripts/orthonormal_length_dim/proof.arta.lean)
@@ -959,14 +971,15 @@ that finds it, and the verdict names the stage.
 
 `./arta-lean replay` rechecks the published proof of each indexed theorem, one at a time, with its changed-heading and
 changed-body controls, and prints a `Checked` line for each manuscript. It does not recheck the chapters of the books.
-It needs `shasum`, which some Linux images lack, and looks for it before the first proof.
-Measured shortly before v0.4.2 on macOS (Apple silicon), the replay took
-1,393.73 s and peaked at 14.45 GiB of simultaneous physical memory across its process tree (up to six `lean` processes
-during a section 6B proof) and 5.36 GiB maximum resident set size for a single process (`/usr/bin/time -l`). A replay
-that has not finished after 70 minutes stops with `The release operation reached its time limit.` That limit, Ctrl-C,
-`kill` and a closed terminal end every process that the replay started, and under `nohup` it goes on when the terminal
-closes. After `kill -9` or Ctrl-\ some can be left running, among them `lean`, `python3`, `arta-lean` and `git`; end them
-before starting another replay. The earlier command, `./arta-check FILE T`, still checks one manuscript, and `./arta-check`
+It needs `shasum`, which some Linux images lack, and looks for it before the first proof. On macOS (Apple M5 Max), while
+one other Lean process ran most of the time, v0.4.3's replay took 1,973.64 s, about 33 minutes. It peaked at 15.59 GiB
+of simultaneous physical memory across its process tree (up to six `lean` processes during a section 6B proof) and 5.59
+GiB maximum resident set size for a single process (`/usr/bin/time -l`). On Linux, in a container with 16 GiB and no
+swap (Debian 13, Apple M5 Max), it took 2,094.72 s, about 35 minutes, and at most 14.29 GiB. A replay that has not
+finished after 70 minutes stops with `The release operation reached its time limit.` That limit, Ctrl-C, `kill` and a
+closed terminal end every process that the replay started, and under `nohup` it goes on when the terminal closes. After
+`kill -9` or Ctrl-\ some can be left running, among them `lean`, `python3`, `arta-lean` and `git`; end them before
+starting another replay. The earlier command, `./arta-check FILE T`, still checks one manuscript, and `./arta-check`
 with no arguments runs the same replay. Set `ARTA_BASELINE_CHECKER` to the path of a built v0.4.0 `checker/arta-lean`
 binary and run `./check-controls` to exercise the core rules, the sentence reader, the justification guard, the heading
 checks and the public commands.
@@ -1129,24 +1142,24 @@ registers such a pair, and v0.4.2 has this fault too. `KNOWN_WRONG_READINGS` in
   A theorem can also be taken from a library's data where no proof shows in the data's type, and a book that transcribes
   a library may use that library's data in any proof. Lean still checks the proof; what is missed is where it came
   from. If a proof uses a library's data, look up how the library defines it, and cite each result that the proof takes
-  from it. v0.4.0 and v0.4.1 have this too. A later release will fix this.
+  from it. v0.4.0, v0.4.1 and v0.4.2 have this too. A later release will fix this.
   [The Definition, Chapter 7](../docs/definition/7-books-and-modules.md), lists the cases.
   Numbered order does not look into the book's own definitions: a `def` that holds the library's version of a result
   hides it from the check. A `def` can also hold a result that the book proves in Lean, as
   `def packed : {n : ℕ // ∀ m : ℕ, n + m = m}` does, and a proof may cite it as `packed.2 m`. The verdict says that
-  `packed` holds a Lean proof. It does not say which step uses `packed.2 m`. v0.4.1 has both of these too.
+  `packed` holds a Lean proof. It does not say which step uses `packed.2 m`. v0.4.1 and v0.4.2 have both of these too.
 - **The proof in a numbered definition.** A definition such as `Define grown a n to be the unique m ∈ ℕ such that …`
   has a `Proof of existence and uniqueness`. The check does not hold it to the numbered order, so it may use the
   library's version of a result that the book numbers later. The same proof of a numbered theorem is refused. Compare
   such a proof with your source yourself. v0.4.2 has this too.
 - **A fact noted in a statement.** A statement can give a fact with its reason, as in `By one_is_two, (2 : ℕ) = 1`. If
   an imported book left that reason unproved, the check still counts the sentence as justified; in a proof it refuses
-  the same citation. So cite such a result in the proof, and check the imported book too. v0.4.1 has this too. The fix
-  is planned for v0.5.0.
+  the same citation. So cite such a result in the proof, and check the imported book too. v0.4.1 and v0.4.2 have this
+  too. The fix is planned for v0.5.0.
 - **A condition that only Lean states.** A `variable` line above a theorem can say more than the theorem's text:
   `variable (i : Fin k)` gives i < k. Such a line can also assume what is false: `variable [Fintype ℕ]` says that ℕ is
   finite, and then every theorem with a sum over ℕ in its statement can be proved. Write `Let i : Fin k` in the theorem.
-  v0.4.1 has this too.
+  v0.4.1 and v0.4.2 have this too.
 - **A mistyped name in a rule.** In a definition by rules, a name that nothing declares stands for every value. With m
   typed for n in `(step) if n is greedy, then (m + 2) is greedy`, every number from 2 on is greedy. The check accepts
   this and names no m, and a page shows m as if the text had introduced it. So look in each rule for a letter that
@@ -1161,7 +1174,7 @@ registers such a pair, and v0.4.2 has this fault too. `KNOWN_WRONG_READINGS` in
   v0.5.0.
 - **A value that Mathlib assigns.** The check for junk values knows a fixed list of operations and says nothing of the
   others. ζ(1), for example, is a value that Mathlib assigns at the pole of the zeta function, so suppose `s ≠ 1` where
-  your text means ζ(s). v0.4.1 has this too.
+  your text means ζ(s). v0.4.1 and v0.4.2 have this too.
 - **A convention at a type that it does not fit.** A [convention](#values-outside-an-operations-domain) that is
   registered without a type, such as `total field inversion`, covers its operation at every type, even where its
   equation is false. So the check accepts a draft that says `Under total field inversion, (0 : ℝ≥0∞)⁻¹ = ⊤`, and the
@@ -1218,7 +1231,7 @@ registers such a pair, and v0.4.2 has this fault too. `KNOWN_WRONG_READINGS` in
   “the kernel checked the reworded statement equal to the registered theorem”. The engine's reader compares the two; the
   kernel never sees the page. The engine does not refuse a changed label of a part: the page shows
   `(for some norms only)` where the source has `(a)`. And the page shows no reading of the statement, though the
-  Definition says that it does. v0.4.0 and v0.4.1 have this too.
+  Definition says that it does. v0.4.0, v0.4.1 and v0.4.2 have this too.
 - **A structure given by its operations.** In a book, the check accepts a sentence which says that a set with given
   operations is a structure, as in
   `U, with the additive identity, addition and scalar multiplication of V, is a vector space over F`. The clause may
@@ -1269,6 +1282,11 @@ registers such a pair, and v0.4.2 has this fault too. `KNOWN_WRONG_READINGS` in
   `We use strong induction on m, for every n`: after the second one, `ih` then means the second hypothesis.
 - **The cases of a value that cannot exist.** `We consider the cases of x`, for an x ∈ Empty, is refused, with a message
   that says `the proof applies no eliminator with cases`. Write `Then f x = 0, as desired`, with the reason `x.elim`.
+- **Building a chapter.** For our Axler chapters `lake build` takes about two to three times as long as in v0.4.2. That
+  changes no verdict, and our times of `arta-lean check` show no such rise: 39 files of Axler took 3,303 s together, and
+  3,692 s in v0.4.2, though not at the same load. To build the 32 modules of chapters 1 to 6 took 714 s in all on a Mac,
+  in place of 410 s. In a Linux container it took 1,095 s, in place of 350 s, and section 6C alone took 4.8 times as
+  long. Arta Lean's own modules took about as long as before. The cause is not known yet. The fix is planned for v0.5.0.
 - **A proof with hundreds of reasons of the same kind.** The check stops after 200,000 steps. The verdict is then
   `inconclusive`, and the message names the theorem and the limit. That took 400 sentences that begin with a fact the
   proof has not stated, such as `Because 0 < 2, …`, or 800 whose reason has a variable without a name, such as
@@ -1289,7 +1307,8 @@ registers such a pair, and v0.4.2 has this fault too. `KNOWN_WRONG_READINGS` in
   and `nlinarith` failed on every claim about natural numbers and on every equality, and `norm_num` failed on most
   claims. Use `omega` for natural numbers, and `ring` for an equality that holds by algebra alone. `omega` fails in the
   same way on some claims, in our tests on those with `↔`, `%`, `/` or `∣`. It sees a fact in its brackets only if the
-  proof has stated it, so state a library's fact in a sentence first and write `omega [this]`. v0.4.1 has this too.
+  proof has stated it, so state a library's fact in a sentence first and write `omega [this]`. v0.4.1 and v0.4.2 have
+  this too.
 - **A leftover period before a continuation line.** It is refused at its own line, and most often with “Delete the final
   period”. Before a next line that begins with a word such as `and`, inside brackets, and in the last step of a chain,
   the message is another, such as `unexpected input before the end of the sentence`. Delete the period all the same.
@@ -1298,10 +1317,10 @@ registers such a pair, and v0.4.2 has this fault too. `KNOWN_WRONG_READINGS` in
   says nothing about your proof. The registered statements were made with Mathlib v4.36.0-rc1, and the corpus uses
   Mathlib v4.36.0, where some definitions beneath ℝ have changed. The engine also wants every record of its own export
   for that theorem, even those that your proof does not use, and it refuses a new lemma whose name begins with
-  `Corpus.Axler`. There is no supported way around this yet. v0.4.0 and v0.4.1 have this too.
+  `Corpus.Axler`. There is no supported way around this yet. v0.4.0, v0.4.1 and v0.4.2 have this too.
 - **A statement page that you write yourself, in the Arta engine.** Start from the page that ships with the theorem. The
   engine turns away some pages that the Definition allows, such as one with `Let u, v: V`, with a tab after `Suppose`,
-  with a part labeled `(ii)`, or with a byte order mark. v0.4.0 and v0.4.1 have this too.
+  with a part labeled `(ii)`, or with a byte order mark. v0.4.0, v0.4.1 and v0.4.2 have this too.
 
 ## Commands
 
@@ -1400,11 +1419,13 @@ checker records and a README. The text and JSON records identify the local imple
 With `--table TABLE`, `scripts/arta_render.py` typesets the formulas by a notation table of your own, which gives a Lean
 term its TeX. The head of [`scripts/render/notation.toml`](scripts/render/notation.toml) says how to write one. The
 renderer now adds the parentheses that the levels of the signs call for: a row `'#1 \otimes #2'` sets a + b in
-parentheses and a ⋅ b without. In v0.4.2 only a hole written `#^1` got them. A key can now be nearly any formula, also
-one with a book's own words, as in `image(#1, #2)`. The renderer checks the syntax of each row, refuses a table with a
-faulty one, and names each such row with its line. A row is faulty too if its template leaves out an argument of its
-key. Give a command its argument in braces, `\sqrt{#1}`: without them TeX takes only the first letter of what the hole
-holds, and the renderer does not refuse such a row.
+parentheses and a ⋅ b without. In v0.4.2 only a hole written `#^1` got them. Signs such as + and ⊔, or ⋅ and ⊗, share a
+level, and the renderer adds none between them. So if a row prints another sign of a sum's or a product's level, write
+the parentheses into the row and give it `prec = 'atom'`, as in `{ tex = '(#^1 \sqcup #^2)', prec = 'atom' }`. A key can
+now be nearly any formula, also one with a book's own words, as in `image(#1, #2)`. The renderer checks the syntax of
+each row, refuses a table with a faulty one, and names each such row with its line. A row is faulty too if its template
+leaves out an argument of its key. Give a command its argument in braces, `\sqrt{#1}`: without them TeX takes only the
+first letter of what the hole holds, and the renderer does not refuse such a row.
 
 In the records of `norm_basic`, `orthogonality_zero`, `parallelogram`, `orthonormal_linIndep` and
 `orthonormal_length_dim`, `coreRevision` is `"1.0"`, the version of the calculus printed in *The Core Semantics of

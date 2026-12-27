@@ -68,11 +68,12 @@ You need:
 - Python 3.10 or later, first on your `PATH` as `python3`. The `python3` that comes with the Xcode tools is 3.9, and
   with it `doctor`, `new`, `theorems`, `render`, `replay` and the check of an indexed manuscript stop at a Python
   error, such as a `SyntaxError`;
-- about 13 GiB of free disk: 3 GiB for the Lean toolchain that elan downloads, and 9.4 GiB for the build and the
+- about 13 GiB of free disk: 3 GiB for the Lean toolchain that elan downloads, and 9.5 GiB for the build and the
   archives it downloads;
-- 16 GiB of memory to check a proof from Axler's section 6B, such as the worked example, and to run
-  `./arta-lean replay`, which checks three of them. The build, `doctor` and the two starters passed on Linux with 7.65
-  GiB.
+- 16 GiB of memory on Linux, and more than 16 GB on a Mac, to check a proof from Axler's section 6B, such as the worked
+  example, and to run `./arta-lean replay`, which checks three of them. On macOS these took up to 15.6 GiB. So a Mac
+  with 16 GB is too small to count on, and we have not tried one. On Linux a container with 16 GiB was enough for both,
+  with about 1 GiB left. The build, `doctor` and the two starters passed on Linux with 7.65 GiB.
 
 Clone the repository, whose `main` branch is the latest release, and build Arta Lean:
 
@@ -84,10 +85,11 @@ LEAN_NUM_THREADS=2 lake build
 ./arta-lean doctor
 ```
 
-The first build took 13 minutes on Apple silicon. It builds the checker, what the examples need, and Axler chapters
-1–6. `doctor` reports the Lean toolchain, the free disk space, whether the build is present and as new as its sources,
-and whether indexed manuscripts can be checked. After `git pull`, run both `lake` commands again. A check does not say
-that its build is old, but `doctor` does.
+On a busy Mac with Apple silicon the first build took 37 to 46 minutes, and 33 in a Linux container. It builds the
+checker, what the examples need, and Axler chapters 1–6. `doctor` reports the Lean toolchain, the free disk space,
+whether the build is present and as new as its sources, and whether indexed manuscripts can be checked. After
+`git pull`, run both `lake` commands again. With Mathlib and the other packages compiled already, the build took 17
+minutes on a Mac. A check does not say that its build is old, but `doctor` does.
 [The checker's guide](checker/README.md#build) gives the installation details and the optional book targets.
 
 ### A book of your own
@@ -138,7 +140,7 @@ proof of Theorem 6.28:
 ./arta-lean check manuscripts/worked-6.28.arta.lean --theorem orthonormal_length_dim
 ```
 
-This check needs much memory. On macOS the most that we measured was 14.5 GiB, and on Linux 13.0 GiB. It passed there
+This check needs much memory. On macOS the most that we measured was 15.6 GiB, and on Linux 14.3 GiB. It passed there
 with 16 GiB, and with 7.65 GiB it ended `inconclusive`.
 
 These checks need a Git clone. So does `./arta-lean replay`, which checks the published proof of each indexed theorem
