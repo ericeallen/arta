@@ -15,7 +15,7 @@ today.
 | v0.4.0 | 2026-12-15 | The Arta Lean MVP: your own theorems | yes |
 | v0.4.1 | 2026-12-18 | Clearer documentation | yes |
 | v0.4.2 | 2026-12-23 | Statements without final periods, and an engine fix | yes |
-| v0.4.3 | — | Rendering your book, and skills for agents | no |
+| v0.4.3 | — | Rendering your book, and skills for agents | yes |
 | v0.4.4 | — | Logic in words, and no case left out | no |
 | v0.5.0 | — | Arta Lean in sync with the Definition | no |
 | v0.5.1 | — | Arta Lean checks a book's own chunks | no |
