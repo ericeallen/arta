@@ -2,6 +2,7 @@
 
 ## v0.4.4
 
+- Correct the guides after testing both releases
 - Print logic in words and catch missing cases in proofs
 
 ## v0.4.3

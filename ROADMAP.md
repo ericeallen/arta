@@ -166,7 +166,7 @@ rests on an open result, taking the result as given. The file still fails the ch
 More proofs now need a `Take`. For the goal `∃ k : ℕ, n ≤ k`, a proof that ends with `Then n ≤ n, as desired`
 must first say `Take n`. The [guide](checker/README.md#updating-a-book-from-v043) says when the goal's own
 letter suffices, what a substitution has to state and how to cite the supposition of a case.
-The [edition notice](checker/EDITION-v0.4.4.md) gives two endings that v0.4.3 refused and v0.4.4 accepts.
+The [edition notice](checker/EDITION-v0.4.4.md) gives an ending that v0.4.3 refused and v0.4.4 accepts.
 
 ## v0.5.0: the book reader and its certificate
 

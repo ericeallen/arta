@@ -45,12 +45,9 @@ refuses some texts that v0.4.3 accepted. The guide has
   v0.4.3 could cite `n = 1 ∨ n = 2` as `h`, a name that no sentence gives. `By h` is refused there
   now. The case makes that claim from its own supposition, as in `Or.inl ‹n = 1›`.
 
-It accepts two closing sentences that v0.4.3 refused.
-
-- After a k with k > n, `Then k ≤ n + 2, as desired` closes the goal
-  `there exists k > n such that k ≤ n + 2`: the text has said already that k > n.
-- After an a, `Then there exists b ∈ ℕ such that a < b, as desired` closes the goal
-  `there exist a, b ∈ ℕ such that a < b`.
+It accepts a closing sentence that v0.4.3 refused: after an a,
+`Then there exists b ∈ ℕ such that a < b, as desired` closes the goal
+`there exist a, b ∈ ℕ such that a < b`.
 
 A proof can be complete and still rest on an open result, one whose own proof holds `sorry`. The
 certified check of v0.4.3 did not read the text of such a proof. It does now, with the statement

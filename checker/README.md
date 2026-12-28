@@ -25,12 +25,13 @@ You need:
   is 3.9. With it, `doctor`, `new`, `theorems`, `render`, `replay` and the check of an indexed manuscript stop with
   a Python error, such as `SyntaxError: invalid syntax`, so install a newer Python and put it ahead of `/usr/bin`
   on your `PATH`;
-- about 13 GiB of free disk: 3 GiB for the Lean 4.36.0 toolchain, which elan downloads the first time `lake` runs, and
-  9.5 GiB for the build and the archives it downloads. On a busy Mac with Apple silicon the first build took 37 to 46
-  minutes, and 33 in a Linux container. With Mathlib and the other packages compiled already, as after an update, a
+- about 14 GiB of free disk, with 3 GiB for the Lean 4.36.0 toolchain, which elan downloads the first time `lake` runs,
+  and up to 10 GiB for the build and the archives it downloads. On a Mac with Apple silicon the first build took
+  19 to 46 minutes, depending on what else was running. In a Linux container it took 19 to 33 minutes.
+  With Mathlib and the other packages compiled already, as after an update, a
   build took 17 minutes on a Mac. The table below has v0.4.0's time on a quiet Mac;
 - 16 GiB of memory on Linux, and more than 16 GB on a Mac, to check a proof from Axler's section 6B, such as the worked
-  example, and to run `./arta-lean replay`, which checks three of them. On macOS these took up to 15.6 GiB. So a Mac
+  example, and to run `./arta-lean replay`, which checks three of them. On macOS these took up to 15.7 GiB. So a Mac
   with 16 GB is too small to count on, and we have not tried one. On Linux a container with 16 GiB was enough for both,
   with about 1 GiB left. The build, `doctor` and the two starters passed on Linux with 7.65 GiB.
 
@@ -891,7 +892,7 @@ Arta Lean · indexed manuscript · selected theorem only
 Corpus.Axler.orthonormal_length_dim: accepted — The heading, kernel, independent artifact and surface checks passed.
 ```
 
-This check needs much memory. On macOS the most that we measured was 15.6 GiB, and on Linux 14.3 GiB. It passed there
+This check needs much memory. Allow up to 15.7 GiB on macOS. On Linux we measured 14.3 GiB. It passed there
 with 16 GiB, and with 7.65 GiB it ended `inconclusive`. Linux ends a process when no memory is left. The reason can then
 say of a process that it “ended with status 137, possibly signal 9”.
 
@@ -1022,11 +1023,11 @@ that finds it, and the verdict names the stage.
 
 `./arta-lean replay` rechecks the published proof of each indexed theorem, one at a time, with its changed-heading and
 changed-body controls, and prints a `Checked` line for each manuscript. It does not recheck the chapters of the books.
-It needs `shasum`, which some Linux images lack, and looks for it before the first proof. On macOS (Apple M5 Max), while
-one other Lean process ran most of the time, v0.4.3's replay took 1,973.64 s, about 33 minutes. It peaked at 15.59 GiB
-of simultaneous physical memory across its process tree (up to six `lean` processes during a section 6B proof) and 5.59
-GiB maximum resident set size for a single process (`/usr/bin/time -l`). On Linux, in a container with 16 GiB and no
-swap (Debian 13, Apple M5 Max), it took 2,094.72 s, about 35 minutes, and at most 14.29 GiB. A replay that has not
+It needs `shasum`, which some Linux images lack, and looks for it before the first proof. On macOS (Apple M5 Max),
+v0.4.4's replay took 2,020 seconds, about 34 minutes. We measured up to 15.65 GiB of physical memory across its
+processes. Other Lean work and a Linux build ran alongside it. On the same Mac, in a Debian 13 container with
+16 GiB and no swap, the replay took 1,873 seconds, about 31 minutes. The container used up to 14.36 GiB of
+anonymous memory. The Mac ran the frozen corpus and conformance tests during part of that replay. A replay that has not
 finished after 70 minutes stops with `The release operation reached its time limit.` That limit, Ctrl-C, `kill` and a
 closed terminal end every process that the replay started, and under `nohup` it goes on when the terminal closes. After
 `kill -9` or Ctrl-\ some can be left running, among them `lean`, `python3`, `arta-lean` and `git`; end them before
@@ -1298,6 +1299,11 @@ Where two rows of a notation table print the signs, a page can show A ∪ (B ∖
 that would remove C from A too. In ℕ, a page can show 1 + (1 − 2) as 1 + 1 − 2. The first is 1 and the second is 0.
 Where the order is in doubt, look at the source. To make it clear on the page, write the parentheses into the
 row itself, for example `(#1 \setminus #2)`. These formulas keep their parentheses when printed in Lean's own signs.
+
+### Reading a page on a phone
+
+A long formula with words in it can be wider than the screen. At 390 pixels we had to scroll sideways on three
+of the 11 example pages.
 
 ### What is refused or slow though it is right
 
