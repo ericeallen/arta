@@ -16,7 +16,7 @@ today.
 | v0.4.1 | 2026-12-18 | Clearer documentation | yes |
 | v0.4.2 | 2026-12-23 | Statements without final periods, and an engine fix | yes |
 | v0.4.3 | 2026-12-27 | Rendering your book, and skills for agents | yes |
-| v0.4.4 | — | Logic in words, and no case left out | no |
+| v0.4.4 | — | Logic in words, and no case left out | yes |
 | v0.5.0 | — | The book reader and its certificate agree with the Definition | no |
 | v0.5.1 | — | Both readers agree with the Definition, with one command for books and manuscripts | no |
 | v0.5.2 | — | Arta Lean checks a book's own chunks | no |

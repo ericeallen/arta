@@ -1,8 +1,8 @@
 # The engine provides `arta check`.
 
-X-2 measured engine commit `4b03e04646d705da8bf4c44cec9570aea4ae468c` on 2026-12-23.
+X-2 measured engine commit `188d15065d91fb5188347637d1c3f9f9a0f211ad` on 2026-12-27.
 
-Arta Lean's latest release is v0.4.2. The Arta Lean sources in this checkout were last replayed on 2026-12-23.
+Arta Lean's latest release is v0.4.4. The Arta Lean sources in this checkout were last replayed on 2026-12-28.
 
 ## Promised features
 

@@ -33,7 +33,7 @@ typed shows on the page: as itself, as its symbol, or as a place. In `x ^ (n + 1
 ## Status
 
 <!-- BEGIN ARTA STATUS -->
-**v0.4.2** · The engine provides `arta check`. [Engine status](STATUS.md)
+**v0.4.4** · The engine provides `arta check`. [Engine status](STATUS.md)
 <!-- END ARTA STATUS -->
 
 [The architecture of Arta](ARCHITECTURE.md) shows in five diagrams how Arta is built and what it trusts. The
